@@ -14,8 +14,10 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
  * public one, which is tab lanes only. The role comes off the account node the
  * caller already holds, so it costs no extra request, and asking the wrong
  * endpoint would answer 403 rather than an empty list.
+ *
+ * `enabled: false` reads nothing (a post menu that offers no "Move to lane").
  */
-export function usePublisherLanes(publishAs?: AccountNode | null) {
+export function usePublisherLanes(publishAs?: AccountNode | null, enabled = true) {
   const { user, canUsePrivateApi } = useAuth();
   const managesPublisher =
     publishAs != null &&
@@ -33,7 +35,7 @@ export function usePublisherLanes(publishAs?: AccountNode | null) {
         ? lanesService.listMine(publishAs.accountId)
         : lanesService.listForOwner(publishAs.accountId);
     },
-    enabled: canUsePrivateApi,
+    enabled: canUsePrivateApi && enabled,
   });
 
   return { lanes, isLoading };

@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuLabel,
@@ -23,14 +23,20 @@ export interface ReplySettingsMenuItemsProps {
  * Who can reply and whether the post can be quoted, as Bloom menu rows: the
  * composer's own menu and the "Reply options" submenu of a published post's
  * menu. Rows keep the menu open so several audiences can be chosen in one visit.
+ *
+ * A function that returns the rows, not a component: Bloom reads a menu's rows
+ * as written inside its content to present them as the native menu, and rows
+ * inside a component of ours would be out of its sight (a sheet instead).
  */
-export function ReplySettingsMenuItems({
-  replyPermission,
-  onReplyPermissionChange,
-  quotesDisabled,
-  onQuotesDisabledChange,
-}: ReplySettingsMenuItemsProps) {
-  const { t } = useTranslation();
+export function replySettingsMenuRows(
+  {
+    replyPermission,
+    onReplyPermissionChange,
+    quotesDisabled,
+    onQuotesDisabledChange,
+  }: ReplySettingsMenuItemsProps,
+  t: TFunction,
+) {
   const isAnyone = replyPermission.includes('anyone');
   const isNobody = replyPermission.includes('nobody');
   const isGranular = !isAnyone && !isNobody;

@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
+import type { TFunction } from 'i18next';
 import type { HydratedPost } from '@mention/shared-types';
-import { PostLaneSubmenu, PostReplySettingsSubmenu } from '../PostMenuSubmenus';
+import { postLaneRows, postReplySettingsRows } from '../PostMenuSubmenus';
 
 const mockUpdate = jest.fn();
 jest.mock('@/stores/postsStore', () => ({
@@ -15,13 +16,8 @@ jest.mock('@/services/lanesService', () => ({
   lanesService: { setPostLane: (id: string, lane: string | null) => mockSetLane(id, lane) },
 }));
 jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() }));
-jest.mock('@/hooks/usePublisherLanes', () => ({
-  usePublisherLanes: () => ({ lanes: [{ id: 'l2', name: 'Dev notes' }], isLoading: false }),
-}));
-jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 const mockToast = jest.fn();
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/dropdown-menu', () => ({
   DropdownMenuItem: 'DropdownMenuItem',
   DropdownMenuRadioGroup: 'DropdownMenuRadioGroup',
@@ -29,10 +25,13 @@ jest.mock('@oxy.so/bloom/dropdown-menu', () => ({
   DropdownMenuSeparator: 'DropdownMenuSeparator',
 }));
 jest.mock('@/components/Compose/ReplySettingsMenuItems', () => ({
-  ReplySettingsMenuItems: 'ReplySettingsMenuItems',
+  replySettingsMenuRows: (props: object) =>
+    require('react').createElement('ReplySettingsMenuRows', props),
 }));
 
 const post = { id: 'p1', metadata: { replyPermission: ['anyone'] } } as unknown as HydratedPost;
+const t = ((key: string) => key) as unknown as TFunction;
+const router = { push: jest.fn() } as unknown as Parameters<typeof postLaneRows>[3];
 
 function render(element: React.ReactElement) {
   let tree!: TestRenderer.ReactTestRenderer;
@@ -45,8 +44,8 @@ function render(element: React.ReactElement) {
 beforeEach(() => jest.clearAllMocks());
 
 it('saves reply settings as they change, and says when one is refused', async () => {
-  const tree = render(<PostReplySettingsSubmenu post={post} />);
-  const items = () => tree.root.findByType('ReplySettingsMenuItems' as never).props;
+  const tree = render(postReplySettingsRows(post, t));
+  const items = () => tree.root.findByType('ReplySettingsMenuRows' as never).props;
   expect(items().replyPermission).toEqual(['anyone']);
 
   await act(() => items().onReplyPermissionChange(['followers']));
@@ -62,7 +61,8 @@ it('saves reply settings as they change, and says when one is refused', async ()
 });
 
 it('moves the post to the chosen lane, or off every lane, and says when it fails', async () => {
-  const tree = render(<PostLaneSubmenu post={post} />);
+  const lanes = { lanes: [{ id: 'l2', name: 'Dev notes' }], isLoading: false } as never;
+  const tree = render(postLaneRows(post, lanes, t, router));
   const group = () => tree.root.findByType('DropdownMenuRadioGroup' as never).props;
 
   await act(() => group().onValueChange('l2'));

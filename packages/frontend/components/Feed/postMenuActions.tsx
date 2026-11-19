@@ -40,7 +40,12 @@ import { communityService } from '@/services/communityService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { invalidateProfileCounts } from '@/stores/profileCountsInvalidation';
 import { postPermalink } from '@/utils/postPermalink';
-import { PostLaneSubmenu, PostReplySettingsSubmenu, PostSourcesSubmenu } from './PostMenuSubmenus';
+import {
+  PostSourcesSubmenu,
+  postLaneRows,
+  postReplySettingsRows,
+  type PublisherLanes,
+} from './PostMenuSubmenus';
 import { savePostSettings } from './postSettings';
 
 /**
@@ -107,6 +112,8 @@ export interface PostMenuParams {
    * server re-checks every action (`assertCanModerateCommunity`).
    */
   moderatesCommunity: boolean;
+  /** The author's lanes, read by the menu when it offers "Move to lane" (`canMoveToLane`). */
+  publisherLanes: PublisherLanes;
   onSave: () => Promise<void>;
   onOpenArticle: () => void;
   onInsights: () => void;
@@ -135,6 +142,14 @@ export interface PostMenuActions {
   copyLinkAction: ActionMenuAction[];
 }
 
+/**
+ * Whether the menu offers "Move to lane": the author's own post that is neither
+ * a reply nor a boost, which cannot carry a lane at all.
+ */
+export function canMoveToLane(post: HydratedPost | undefined, isOwner: boolean): boolean {
+  return isOwner && !post?.parentPostId && !post?.boost;
+}
+
 export function buildPostMenuActions(
   {
     viewPost,
@@ -145,6 +160,7 @@ export function buildPostMenuActions(
     isSaved,
     hasArticle,
     moderatesCommunity,
+    publisherLanes,
     onSave,
     onOpenArticle,
     onInsights,
@@ -286,12 +302,11 @@ export function buildPostMenuActions(
     //
     // A reply or a boost cannot carry a lane at all, so the action is absent
     // rather than present-and-failing.
-    const isReplyOrBoost = Boolean(viewPost?.parentPostId) || Boolean(viewPost?.boost);
-    if (isOwner && !isReplyOrBoost) {
+    if (canMoveToLane(viewPost, isOwner)) {
       saveActionGroup.push({
         icon: <RiNodeTree width={20} height={20} fill={theme.colors.textSecondary} />,
         label: t('lanes.postActions.moveToLane'),
-        submenu: <PostLaneSubmenu post={viewPost} />,
+        submenu: postLaneRows(viewPost, publisherLanes, t, router),
       });
     }
 
@@ -314,7 +329,7 @@ export function buildPostMenuActions(
       saveActionGroup.push({
         icon: <RiChat3Line width={20} height={20} fill={theme.colors.textSecondary} />,
         label: t('postActions.replyOptions'),
-        submenu: <PostReplySettingsSubmenu post={viewPost} />,
+        submenu: postReplySettingsRows(viewPost, t),
       });
     }
 

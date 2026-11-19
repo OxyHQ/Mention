@@ -1,4 +1,4 @@
-import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
@@ -9,10 +9,9 @@ import { RiLinkM } from '@oxy.so/bloom/icons/RiLinkM';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
-import type { HydratedPost, PostSourceLink } from '@mention/shared-types';
-import { ReplySettingsMenuItems } from '@/components/Compose/ReplySettingsMenuItems';
-import { usePublisherLanes } from '@/hooks/usePublisherLanes';
-import { useRouter } from '@/lib/navigation/router';
+import type { HydratedPost, Lane, PostSourceLink } from '@mention/shared-types';
+import { replySettingsMenuRows } from '@/components/Compose/ReplySettingsMenuItems';
+import type { useRouter } from '@/lib/navigation/router';
 import { lanesService } from '@/services/lanesService';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { savePostSettings, type PostSettingsPatch } from './postSettings';
@@ -59,34 +58,42 @@ export function PostSourcesSubmenu({ sources }: { sources: PostSourceLink[] }) {
  * "Reply options": who can reply and whether the post can be quoted. The rows
  * keep the menu open; each change is shown at once through the posts store, and
  * a refused write puts it back.
+ *
+ * This and the lane rows are functions that return rows, not components: Bloom
+ * reads a menu's rows as written inside its content to present them as the
+ * native menu, and rows inside a component of ours would keep the sheet.
  */
-export function PostReplySettingsSubmenu({ post }: { post: HydratedPost }) {
-  const { t } = useTranslation();
-
+export function postReplySettingsRows(post: HydratedPost, t: TFunction) {
   const change = async (patch: PostSettingsPatch, failureKey: string) => {
     if (!(await savePostSettings(post.id, patch))) toast(t(failureKey), { type: 'error' });
   };
 
-  return (
-    <ReplySettingsMenuItems
-      replyPermission={post.metadata?.replyPermission ?? ['anyone']}
-      onReplyPermissionChange={(replyPermission) =>
-        change({ replyPermission }, 'postActions.failedToUpdateReplyPermissions')
-      }
-      quotesDisabled={post.metadata?.quotesDisabled ?? false}
-      onQuotesDisabledChange={(quotesDisabled) =>
-        change({ quotesDisabled }, 'postActions.failedToUpdateQuoteSettings')
-      }
-    />
+  return replySettingsMenuRows(
+    {
+      replyPermission: post.metadata?.replyPermission ?? ['anyone'],
+      onReplyPermissionChange: (replyPermission) =>
+        change({ replyPermission }, 'postActions.failedToUpdateReplyPermissions'),
+      quotesDisabled: post.metadata?.quotesDisabled ?? false,
+      onQuotesDisabledChange: (quotesDisabled) =>
+        change({ quotesDisabled }, 'postActions.failedToUpdateQuoteSettings'),
+    },
+    t,
   );
 }
 
-/** "Move to lane": the author's lanes, "No lane" first, and a way to manage them. */
-export function PostLaneSubmenu({ post }: { post: HydratedPost }) {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const { lanes, isLoading } = usePublisherLanes();
+/** The author's lanes, as `usePublisherLanes` reads them for the open menu. */
+export interface PublisherLanes {
+  lanes: Lane[];
+  isLoading: boolean;
+}
 
+/** "Move to lane": the author's lanes, "No lane" first, and a way to manage them. */
+export function postLaneRows(
+  post: HydratedPost,
+  { lanes, isLoading }: PublisherLanes,
+  t: TFunction,
+  router: ReturnType<typeof useRouter>,
+) {
   const moveTo = async (value: string) => {
     const laneId = value === NO_LANE ? null : value;
     try {

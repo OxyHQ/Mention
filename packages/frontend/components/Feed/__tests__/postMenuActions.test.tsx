@@ -68,8 +68,8 @@ jest.mock('@/services/communityService', () => ({
 jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() }));
 // The submenus' rows have their own suite; here only which entries are submenus.
 jest.mock('../PostMenuSubmenus', () => ({
-  PostLaneSubmenu: 'PostLaneSubmenu',
-  PostReplySettingsSubmenu: 'PostReplySettingsSubmenu',
+  postLaneRows: () => 'lane rows',
+  postReplySettingsRows: () => 'reply settings rows',
   PostSourcesSubmenu: 'PostSourcesSubmenu',
 }));
 const mockInvalidateCounts = jest.fn();
@@ -147,6 +147,7 @@ function build(
       isSaved: false,
       hasArticle: false,
       moderatesCommunity: false,
+      publisherLanes: { lanes: [], isLoading: false },
       onSave: jest.fn(async () => undefined),
       onOpenArticle: jest.fn(),
       onInsights: jest.fn(),

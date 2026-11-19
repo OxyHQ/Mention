@@ -21,7 +21,8 @@ import { useOperatesAccount } from '@/components/Profile/hooks/useOperatesAccoun
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import { useRouter } from '@/lib/navigation/router';
-import { buildPostMenuActions, type PostMenuEntry } from './postMenuActions';
+import { usePublisherLanes } from '@/hooks/usePublisherLanes';
+import { buildPostMenuActions, canMoveToLane, type PostMenuEntry } from './postMenuActions';
 import { currentPost, usePostInteractions } from './postInteractions';
 
 interface PostMenuContentProps {
@@ -74,6 +75,9 @@ export function PostMenuContent({
     accountKind: community?.kind,
   });
 
+  // The lanes are read only where "Move to lane" is offered.
+  const publisherLanes = usePublisherLanes(undefined, canMoveToLane(post, isOwner));
+
   const actions = buildPostMenuActions(
     {
       viewPost: post,
@@ -84,6 +88,7 @@ export function PostMenuContent({
       isSaved: viewerState?.isSaved ?? false,
       hasArticle: Boolean(post.attachments?.article),
       moderatesCommunity,
+      publisherLanes,
       onSave: () => interactions.toggleSave(post, source),
       onOpenArticle,
       onInsights,
