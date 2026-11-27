@@ -1,5 +1,6 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { benchMark } from '@/lib/bench';
 import {
   View,
   Pressable,
@@ -587,6 +588,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
           cachePolicy="memory-disk"
           transition={imageFade}
           pointerEvents="none"
+          onLoad={() => benchMark('feed-image')}
           onError={handlePosterError}
         />
       )}

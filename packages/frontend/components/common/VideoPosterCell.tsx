@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
+import { benchMark } from '@/lib/bench';
 import { Text, View, type TextStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
@@ -162,6 +163,7 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
             contentFit="cover"
             transition={imageFade}
             cachePolicy="memory-disk"
+            onLoad={() => benchMark('feed-image')}
             onError={handlePosterError}
           />
         )}

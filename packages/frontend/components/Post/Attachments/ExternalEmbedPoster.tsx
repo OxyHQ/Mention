@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { benchMark } from '@/lib/bench';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SpinnerIcon } from '@oxy.so/bloom/loading';
 import { Image } from 'expo-image';
@@ -62,6 +63,7 @@ export function ExternalEmbedPoster({
           source={thumbSources}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
+          onLoad={() => benchMark('feed-image')}
           onError={() => setThumbErrored(true)}
         />
       ) : null}

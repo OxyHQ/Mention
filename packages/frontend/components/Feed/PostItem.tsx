@@ -1,7 +1,8 @@
 import { MAX_POST_DOCUMENTS } from '@mention/shared-types/post';
 import { extractUrls } from '@/utils/extractUrls';
 import { ownProfileLinkHandle } from '@/utils/ownProfileLinks';
-import React, { useCallback, useMemo, useState, lazy, Suspense, Fragment } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, lazy, Suspense, Fragment } from 'react';
+import { benchMark } from '@/lib/bench';
 import { StyleSheet, View, Pressable, Text, type GestureResponderEvent } from 'react-native';
 import { Link, useRouter, type Href } from '@/lib/navigation/router';
 import type {
@@ -189,6 +190,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   onOpen,
   openPostEngagement = null,
 }) => {
+  useEffect(() => benchMark('feed-row'), []);
   const { t } = useTranslation();
   const router = useRouter();
   // The context rows' leading glyphs are drawn in the muted text colour.
