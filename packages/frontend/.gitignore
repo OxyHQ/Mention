@@ -48,6 +48,7 @@ app-example
 
 # Bloom's own language: `bloom-lang-dts` writes `X.d.bloom.ts` beside each `X.bloom` (the
 # declarations `tsc` reads; `bun run typecheck` regenerates them), and the `bloom` command
-# keeps its build, cache and module interfaces in `.bloom/`.
+# keeps its build (`bloom build`, generated, never committed), cache and module interfaces in
+# `.bloom/`.
 *.d.bloom.ts
 .bloom/
