@@ -191,3 +191,12 @@ describe('VideoPosterCell poster fallback', () => {
     unmount(renderer);
   });
 });
+
+describe('VideoPosterCell poster', () => {
+  it('fills a landscape cell, so a vertical video leaves no bars', async () => {
+    const renderer = await render({ ...BASE, size: 320, height: 180 });
+
+    expect(renderer.root.findByType(Image).props.contentFit).toBe('cover');
+    unmount(renderer);
+  });
+});

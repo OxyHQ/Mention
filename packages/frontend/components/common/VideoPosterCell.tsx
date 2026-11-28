@@ -15,7 +15,6 @@ interface VideoPosterCellProps {
   posterUri?: string;
   size: number;
   height?: number;
-  contentFit?: 'cover' | 'contain';
   placeholderColor: string;
   /**
    * Play count for the post this cell's media belongs to.
@@ -83,20 +82,14 @@ const META_TEXT_SHADOW: Pick<
  * two grids cannot drift apart pixel-wise, and so its z-order against the media
  * grid's carousel chip is defined in one place.
  *
+ * The poster FILLS the cell whatever the video's shape: a vertical video in a
+ * landscape cell is cropped, never framed by bars at its sides.
+ *
  * The poster (especially the federated `/media/poster` frame) can 404 / fail to
  * load → falls back to the video-icon placeholder, never a broken image.
  */
 const VideoPosterCell = React.memo<VideoPosterCellProps>(
-  ({
-    posterUri,
-    size,
-    height = size,
-    contentFit = 'cover',
-    placeholderColor,
-    views,
-    durationSec,
-    scrim,
-  }) => {
+  ({ posterUri, size, height = size, placeholderColor, views, durationSec, scrim }) => {
     const imageFade = useImageTransition(150);
     const containerStyle = useMemo(
       () => ({ width: size, height, overflow: 'hidden' as const }),
@@ -131,7 +124,7 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
           <Image
             source={{ uri: posterUri }}
             style={{ width: '100%', height: '100%' }}
-            contentFit={contentFit}
+            contentFit="cover"
             transition={imageFade}
             cachePolicy="memory-disk"
             onError={handlePosterError}
