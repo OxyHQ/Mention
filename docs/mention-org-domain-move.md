@@ -548,6 +548,34 @@ already has federated history.
    `@mention.earth` again. Send `Update(Person)` once more so renamed remote accounts are renamed
    back. No ID ever changed, so nothing else needs repair.
 
+### Sandbox dry run, 2026-11-28 (GoToSocial only)
+
+Setup: GoToSocial v0.22.3 and cloudflared 2026.11.2, both checksum-verified, run from the scratchpad
+behind a Cloudflare quick tunnel. A sandbox account `fedqa` and a new Oxy QA identity were used, and
+all of it was deleted afterwards. A quick-tunnel host dies with its process, so the procedure is
+scripted and rerun just before the QA switch rather than kept running.
+
+Findings. None of them come from the domain move except the first:
+
+1. **WebFinger `acct:u@mention.org` answered 404** after the canonical flip. The alias list was built
+   from the web alias origins only (now mention.earth), so mention.org dropped out. Fixed in #2129,
+   which builds it from every web host. Phase 3 needs this.
+2. **No GoToSocial server can deliver anything to Mention** (OxyHQ/oxy#2366). The federation engine
+   derives the actor from a keyId by stripping `#…`. GoToSocial's keyId is a path (`/users/x/main-key`)
+   whose document lacks `inbox`, so Follow, Like, Announce, replies and Accept all answer 401. This
+   blocks testing the follower direction on GoToSocial; **Mastodon is required** for the
+   existing-followers part of the Phase 3 test.
+3. **A follow from Mention to the sandbox was reported successful but never delivered** (no POST
+   within 10 minutes, no error logged). Mention's `following` collection stayed 0. This is still open;
+   it is to be re-measured against Mastodon, where finding 2 does not apply.
+4. **Post pages do not content-negotiate.** `/p/<id>` answers HTML to an ActivityPub `Accept` on both
+   hosts, so pasting a Mention post link into another server finds nothing. The object id
+   (`/ap/users/<u>/posts/<id>`) resolves fine. This predates the move.
+
+Baseline (before the switch): GoToSocial resolves `@qa@mention.earth` to one account (`url`
+mention.earth, 1 status). `@qa@mention.org` resolves to nothing (finding 1). Pulling the post by its
+object id works.
+
 ### AT Protocol / Bluesky (proposal only, nothing changed)
 
 - Mention reads AT Protocol and does not host identities: no PDS, no `did:web`, no `*.mention.earth`
