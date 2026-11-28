@@ -47,9 +47,12 @@ const MARKER = 'data-bloom-theme-bootstrap';
  * Bloom's prepaint modules are platform-neutral except for one `Platform.OS`
  * read; under Node `react-native` itself cannot load (Flow syntax). Resolve it
  * to a web stub, and resolve Bloom's extensionless relative imports.
+ * `processColor` is linked but never reached: only a `BloomColorScope` override
+ * calls it, and the prepaint passes none. The stub throws, so a Bloom release
+ * that starts calling it here fails the build instead of painting unchecked.
  */
 const LOADER = `
-const RN = 'data:text/javascript,' + encodeURIComponent('export const Platform={OS:"web",select:(o)=>("web" in o?o.web:o.default)};export default {Platform};');
+const RN = 'data:text/javascript,' + encodeURIComponent('export const Platform={OS:"web",select:(o)=>("web" in o?o.web:o.default)};export function processColor(){throw new Error("theme prepaint: processColor has no web stub")};export default {Platform,processColor};');
 export async function resolve(specifier, context, next) {
   if (specifier === 'react-native') return { url: RN, shortCircuit: true };
   try { return await next(specifier, context); } catch (error) {
