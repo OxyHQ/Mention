@@ -80,6 +80,16 @@ export const POST_PAGE_PURGE_GAVE_UP_LOG = '[EdgePurge] post page purge gave up'
 /** The longest a caller waits for its purge to be queued. */
 export const POST_PAGE_PURGE_QUEUE_DEADLINE_MS = 2_000;
 
+/**
+ * The same bound for a batch swept on an author's behalf. A sweep runs inside
+ * its BullMQ job, not inside a person's action, and one batch is up to 500
+ * posts and their boosts: cache evictions, a dependents read and ~20 enqueues.
+ * At the action's 2 s it reported "queue deadline passed" for batches that were
+ * still being queued, and fired the alarm for purges that were not lost. The
+ * bound still exists, because an unreachable queue Redis never rejects.
+ */
+export const POST_PAGE_PURGE_SWEEP_DEADLINE_MS = 60_000;
+
 /** Each post is one prefix (its page, with or without the slash, any query), so one call carries 30 posts. */
 const POSTS_PER_CALL = CLOUDFLARE_PURGE_MAX_URLS;
 
@@ -181,13 +191,17 @@ export function recordPostPagePurgeFailure(
  * Wait for `work`, but never past the deadline. `work` must not reject; past
  * the deadline it keeps running and `onDeadline` reports it.
  */
-async function withinQueueDeadline(work: Promise<void>, onDeadline: () => void): Promise<void> {
+async function withinQueueDeadline(
+  work: Promise<void>,
+  onDeadline: () => void,
+  deadlineMs: number = POST_PAGE_PURGE_QUEUE_DEADLINE_MS,
+): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>((resolve) => {
     timer = setTimeout(() => {
       onDeadline();
       resolve();
-    }, POST_PAGE_PURGE_QUEUE_DEADLINE_MS);
+    }, deadlineMs);
   });
   try {
     await Promise.race([work, deadline]);
@@ -215,13 +229,16 @@ export async function purgePostPages(
   if (!isPostPageEdgePurgeEnabled()) return;
   const ids = uniqueIds(postIds);
   if (ids.length === 0) return;
-  const priority =
-    options.priority === 'sweep'
-      ? POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP
-      : POST_PAGE_EDGE_PURGE_PRIORITY_ACTION;
+  const sweep = options.priority === 'sweep';
+  const priority = sweep
+    ? POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP
+    : POST_PAGE_EDGE_PURGE_PRIORITY_ACTION;
 
-  await withinQueueDeadline(queueWithDependents(ids, reason, priority), () =>
-    recordPostPagePurgeFailure(reason, 'enqueue', ids.length, new Error('queue deadline passed')),
+  await withinQueueDeadline(
+    queueWithDependents(ids, reason, priority),
+    () =>
+      recordPostPagePurgeFailure(reason, 'enqueue', ids.length, new Error('queue deadline passed')),
+    sweep ? POST_PAGE_PURGE_SWEEP_DEADLINE_MS : POST_PAGE_PURGE_QUEUE_DEADLINE_MS,
   );
 }
 
