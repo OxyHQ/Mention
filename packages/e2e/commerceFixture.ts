@@ -13,8 +13,8 @@ export async function installCommerceProfile(context: BrowserContext) {
   await context.route(`https://api.oxy.so/profiles/username/${PROFILE_HANDLE}**`, (route) =>
     route.fulfill({ json: profile }),
   );
-  await context.route('https://api.oxy.so/profiles/resolve?**', (route) =>
-    route.fulfill({ json: { success: true, data: profile } }),
+  await context.route('**/profile/by-handle?**', (route) =>
+    route.fulfill({ json: { profile: profile } }),
   );
   await context.route('**/feed/mtn?**', (route) =>
     route.fulfill({ json: { items: [], hasMore: false } }),

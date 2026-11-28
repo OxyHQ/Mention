@@ -27,9 +27,19 @@ jest.mock('@/hooks/useSupervisionState', () => ({ useSupervisionState: () => moc
 const mockViewer: { current: User | null } = { current: null };
 const mockFetchProfile = jest.fn<Promise<User | null>, [string | null]>();
 const mockLoadAppearance = jest.fn();
+/** Mention's backend (`GET /profile/by-handle`), the one way to a federated profile. */
 const mockResolveProfile = jest.fn();
+/**
+ * A TRIPWIRE: Oxy's browser-side handle resolution (`GET api.oxy.so/profiles/resolve`).
+ * The app must never call it; every test below asserts it stayed untouched.
+ */
+const mockOxyResolveHandle = jest.fn();
 const mockPeople = jest.fn();
 const mockDocumentProfile = jest.fn<User | null, [string]>(() => null);
+
+jest.mock('@/services/profileByHandleService', () => ({
+  fetchProfileByHandle: (handle: string) => mockResolveProfile(handle),
+}));
 
 jest.mock('@/lib/documentBootstrap', () => ({
   bootstrapProfileFor: (handle: string) => mockDocumentProfile(handle),
@@ -50,7 +60,7 @@ jest.mock('@oxy.so/services/ui/client', () => {
     useAuth: () => ({
       user: mockViewer.current,
       oxyServices: {
-        users: { resolveHandle: mockResolveProfile },
+        users: { resolveHandle: mockOxyResolveHandle },
         safety: { people: mockPeople },
         assets: { renderUrl: (ref: string) => `https://cloud.oxy.so/${ref}` },
       },
@@ -566,4 +576,90 @@ describe('supervised minimal profile identity', () => {
     expect(mockLoadAppearance).not.toHaveBeenCalled();
     act(() => renderer.unmount());
   });
+});
+
+/**
+ * A federated handle is resolved by Mention's backend, and only there: the
+ * browser never asks Oxy (`api.oxy.so/profiles/resolve`), which would start
+ * WebFinger / ActivityPub discovery from the client.
+ */
+describe('useProfileData — a federated handle is resolved by Mention, never by Oxy from the browser', () => {
+  interface Outcome {
+    loading: boolean;
+    error: boolean;
+    notFound: boolean;
+    displayName: string | null;
+  }
+
+  function FederatedProbe({ handle, sink }: { handle: string; sink: Outcome[] }) {
+    const { data, loading, error, notFound } = useProfileData(handle);
+    sink.push({ loading, error, notFound, displayName: data?.design.displayName ?? null });
+    return null;
+  }
+
+  async function outcomeFor(handle: string): Promise<Outcome> {
+    const sink: Outcome[] = [];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    act(() => {
+      renderer = TestRenderer.create(
+        <QueryClientProvider client={client}>
+          <FederatedProbe handle={handle} sink={sink} />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    act(() => renderer?.unmount());
+    return sink[sink.length - 1];
+  }
+
+  beforeEach(() => {
+    mockViewer.current = null;
+    mockResolveProfile.mockReset();
+    mockLoadAppearance.mockReset();
+    mockLoadAppearance.mockResolvedValue(null);
+    mockDocumentProfile.mockReset();
+    mockDocumentProfile.mockReturnValue(null);
+  });
+
+  it('asks Mention in the account’s one spelling and renders the answer', async () => {
+    mockResolveProfile.mockResolvedValue(
+      user('fed-atrupar', 'atrupar.com@bsky.social', 'Aaron Rupar'),
+    );
+
+    expect(await outcomeFor('Atrupar.com@Bsky.Social')).toEqual({
+      loading: false,
+      error: false,
+      notFound: false,
+      displayName: 'Aaron Rupar',
+    });
+    expect(mockResolveProfile).toHaveBeenCalledWith('atrupar.com@bsky.social');
+  });
+
+  it('shows "not found" for a handle Mention has no profile for, as before', async () => {
+    mockResolveProfile.mockResolvedValue(null);
+
+    expect(await outcomeFor('nobody@mastodon.social')).toEqual({
+      loading: false,
+      error: true,
+      notFound: true,
+      displayName: null,
+    });
+  });
+
+  it('reports an outage as a retryable error, not as "not found"', async () => {
+    mockResolveProfile.mockRejectedValue(
+      Object.assign(new Error('Profile lookup unavailable'), { status: 503 }),
+    );
+
+    expect(await outcomeFor('alice@mastodon.example')).toMatchObject({
+      error: true,
+      notFound: false,
+    });
+  });
+});
+
+afterAll(() => {
+  // Across every test in this file, local and federated alike.
+  expect(mockOxyResolveHandle).not.toHaveBeenCalled();
 });

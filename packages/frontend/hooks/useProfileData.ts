@@ -19,22 +19,12 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { profileAccountFacts } from '@/utils/profileAccountFacts';
 import { isNotFoundError } from '@/utils/apiError';
 import { bootstrapProfileFor } from '@/lib/documentBootstrap';
+import { fetchProfileByHandle } from '@/services/profileByHandleService';
 import { useSupervisionState } from './useSupervisionState';
 
 const PROFILE_STALE_TIME = 5 * 60 * 1000; // 5 minutes
 const PROFILE_GC_TIME = 30 * 60 * 1000; // 30 minutes
 
-/**
- * React Query key for a federated profile resolved via WebFinger. Mention-owned
- * — the SDK has no by-handle federated-resolve hook, so there is no
- * `queryKeys.users.*` helper for it — but it is rooted at the SDK's
- * `queryKeys.users.details()` so it lives in the users-cache namespace and is
- * cleared alongside the SDK user keys. Viewer-scoped for the same reason as
- * `useUserByUsername`: an authenticated resolve embeds the viewer-relative
- * `relationship` (`followsYou`), so anon vs authed must be distinct entries and
- * a landing session must force a refetch. Defined once here so this Mention-only
- * key has a single source of truth and can never drift from its reader.
- */
 export interface ProfileDesign {
   displayName: string;
   bannerUrl?: string;
@@ -169,11 +159,12 @@ function computeDesign(
  * - The SESSION, when the handle asked for is the viewer's own: an account the
  *   app is already holding is never worth a skeleton (see `sessionProfile`).
  * - Appearance/customization settings (HTTP-backed appearance store, works web + native).
- * - Federation data (federated handles resolved server-side via WebFinger).
+ * - Federation data (federated handles resolved by Mention's backend).
  *
  * Local handles (`username`) resolve via the SDK's `useUserByUsername`.
- * Federated handles (`user@domain`) resolve via `oxyServices.users.resolveHandle`,
- * which performs WebFinger discovery and returns `User | null` (never throws).
+ * Federated handles (`user@domain`) resolve via Mention's own
+ * `GET /profile/by-handle` (`fetchProfileByHandle`), which does the discovery
+ * server-to-server. The browser never asks Oxy to resolve a federated handle.
  */
 export function useProfileData(username?: string): {
   data: ProfileData | null;
@@ -182,7 +173,7 @@ export function useProfileData(username?: string): {
   error: boolean;
   /**
    * The lookup answered definitively that there is no such profile (a 404, or a
-   * federated handle WebFinger could not resolve). `error` without `notFound`
+   * federated handle Mention's backend could not resolve). `error` without `notFound`
    * is a failure worth retrying, not a missing account.
    */
   notFound: boolean;
@@ -266,7 +257,9 @@ export function useProfileData(username?: string): {
     retry: false,
   });
 
-  // Federated profiles — server-side WebFinger resolution.
+  // Federated profiles — resolved by Mention's backend, never by the browser
+  // asking Oxy (`fetchProfileByHandle`). The query key is Mention-owned
+  // (`viewerQueryKeys.federatedProfile`).
   //
   // `viewerId` is part of the key for the same reason as the local
   // `useUserByUsername` hook: an authenticated profile fetch embeds the
@@ -283,7 +276,7 @@ export function useProfileData(username?: string): {
   const federatedHandle = normalizeFederatedAcct(handle) ?? handle;
   const federatedQuery = useQuery<User | null>({
     queryKey: viewerQueryKeys.federatedProfile(viewerId, federatedHandle),
-    queryFn: () => oxyServices.users.resolveHandle(federatedHandle),
+    queryFn: ({ signal }) => fetchProfileByHandle(federatedHandle, signal),
     enabled: readUnrated && isFederated && handle.length > 0,
     staleTime: (query) => (query.state.data ? PROFILE_STALE_TIME : 0),
     gcTime: PROFILE_GC_TIME,
