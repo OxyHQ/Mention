@@ -566,8 +566,8 @@ Findings. None of them come from the domain move except the first:
    blocks testing the follower direction on GoToSocial; **Mastodon is required** for the
    existing-followers part of the Phase 3 test.
 3. **A follow from Mention to the sandbox was reported successful but never delivered** (no POST
-   within 10 minutes, no error logged). Mention's `following` collection stayed 0. This is still open;
-   it is to be re-measured against Mastodon, where finding 2 does not apply.
+   within 10 minutes, no error logged). The same follow to Mastodon was delivered within seconds, so
+   this is most likely finding 2 again (Oxy could not verify the GoToSocial actor).
 4. **Post pages do not content-negotiate.** `/p/<id>` answers HTML to an ActivityPub `Accept` on both
    hosts, so pasting a Mention post link into another server finds nothing. The object id
    (`/ap/users/<u>/posts/<id>`) resolves fine. This predates the move.
@@ -575,6 +575,25 @@ Findings. None of them come from the domain move except the first:
 Baseline (before the switch): GoToSocial resolves `@qa@mention.earth` to one account (`url`
 mention.earth, 1 status). `@qa@mention.org` resolves to nothing (finding 1). Pulling the post by its
 object id works.
+
+### Mastodon sandbox, 2026-11-28 (before the switch)
+
+Setup: Mastodon v4.7.6 (official images) in a dedicated Incus VM on Seldon, `hangar-mastodon-qa`
+(created 22:24 UTC). It uses the `hangar` profile, so it sits on `cibr0` behind the `ci-egress` ACL:
+internet only, no LAN or host access. It runs with 2 vCPU, 4 GiB and 30 GiB of disk, and is exposed
+only through a quick tunnel inside the VM. A sandbox account `mastoqa` and the Oxy QA identity were
+used. The VM is kept until the QA switch after 03:00 UTC, then deleted.
+
+Measured (all directions work, unlike GoToSocial):
+- Mastodon follows `@qa@mention.earth`: accepted within 5 s, and Mention's followers count is 1.
+- Mention's QA account follows `@mastoqa`: delivered within seconds.
+- A Mention post reaches the Mastodon home timeline within 15 s. Mastodon's like and boost reach
+  Mention (likes 1, boosts 1).
+- After #2129, `@qa@mention.org` resolves to the **same** account on Mastodon and on GoToSocial
+  (`acct` still `@mention.earth`). No duplicate.
+
+Baselines: Mastodon sees `acct oxyqa…@mention.earth`, followers 1, following 1, statuses 2, with the
+relationship mutual.
 
 ### AT Protocol / Bluesky (proposal only, nothing changed)
 
