@@ -67,8 +67,7 @@ import {
   profileFrameCss,
   renderPrerenderProfile,
 } from '../services/webshell/prerenderProfile';
-import { loadUserSettings } from '../db/userProfile/userSettingsRepository';
-import { extractPublicProfileData } from '../utils/userSettings';
+import { loadProfileFrameBanner } from '../services/webshell/profileFrameDesign';
 import {
   FRAME_GATE_SOURCES,
   deprioritizeAppBoot,
@@ -230,15 +229,14 @@ async function profileFrame(
   try {
     if (!profile.id || profile.isFederated || profile.type === 'federated') return null;
     if (profile.username?.includes('@')) return null;
-    const [settings, palettes] = await Promise.all([
-      loadUserSettings(profile.id),
+    const [banner, palettes] = await Promise.all([
+      loadProfileFrameBanner(profile.id),
       getProfilePalettes(),
     ]);
-    const design = extractPublicProfileData(settings, profile.id);
     const page = prerenderProfile(
       profile as ProfileFrameSource,
       {
-        banner: design.profileHeaderImage,
+        banner,
         posts: facts.postsCount,
         reposts: facts.repostsCount,
         replies: facts.repliesCount,
