@@ -74,7 +74,6 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
             posterUri={video.posterUri}
             size={width}
             height={thumbnailHeight(width)}
-            contentFit={video.landscape ? 'cover' : 'contain'}
             placeholderColor={theme.colors.textSecondary}
             durationSec={video.durationSec}
           />
