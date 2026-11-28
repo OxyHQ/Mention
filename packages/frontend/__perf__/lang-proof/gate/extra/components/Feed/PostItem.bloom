@@ -1608,7 +1608,7 @@ private struct PostRowView: View {
         .justify(.between)
         .padding(.horizontal, .md)
       let inset = {
-        child: View in
+        child: View? in
         VStack(child).padding(.leading, contentInset).padding(.trailing, .md)
       }
       let blocks = hasBelowHeaderBlocks && !isContentGated ? VStack(

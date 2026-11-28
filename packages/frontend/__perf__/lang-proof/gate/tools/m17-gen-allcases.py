@@ -163,6 +163,11 @@ def props_of(src, fn):
 
 os.makedirs(f'{OUT}/ts', exist_ok=True)
 cases, skipped = [], {}
+# Hand fixtures: props a case needs to draw anything (the TS form drew nothing with the generated ones).
+FIXTURES = {
+    'components/PresenceIndicator.tsx': {'userId': "'x'", 'showOffline': 'true'},
+}
+
 for f in files:
     src = head(f)
     exp, fn = export_of(src)
@@ -170,6 +175,8 @@ for f in files:
         skipped[f] = 'no view export'
         continue
     props, missing = props_of(src, fn)
+    if f in FIXTURES:
+        props = {**(props or {}), **FIXTURES[f]}
     if props is None:
         skipped[f] = 'needs fixture: ' + ', '.join(missing)
         continue
@@ -191,6 +198,10 @@ import { I18nextProvider } from 'react-i18next';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { toElement } from '@oxy.so/bloom-language';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+/** The app's root gives a safe area (sheets and settings pages read its insets). */
+const SAFE_AREA = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 
 import { toBloomCatalog } from '@/lib/bloomCatalog';
 import { preferBloomLocale, registerBloomCatalog } from '@/lib/bloomLocalization.bloom';
@@ -279,8 +290,11 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   __esModule: true,
   default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined },
 }));
+// The web view's native module is not in Jest: a host of its name (embeds draw it, no page loads).
+jest.mock('react-native-webview', () => ({ __esModule: true, WebView: 'WebView', default: 'WebView' }));
 jest.mock('@/services/socketService', () => ({
-  socketService: new Proxy({}, { get: () => () => undefined }),
+  // A request (`getPresence`) answers "no"; the rest (`on`, `emit`) do nothing and give an unsubscribe.
+  socketService: new Proxy({}, { get: (_, name) => (String(name).startsWith('get') ? () => Promise.resolve(false) : () => () => undefined) }),
 }));
 
 type Json = TestRenderer.ReactTestRendererJSON;
@@ -331,6 +345,7 @@ async function draw(element: () => ReactElement): Promise<string[]> {
   await act(async () => {
     renderer = TestRenderer.create(
       <GestureHandlerRootView>
+        <SafeAreaProvider initialMetrics={SAFE_AREA}>
         <BloomProvider fonts={false} haptics={false} defaultMode="light">
           <QueryClientProvider client={queryClient}>
             <I18nextProvider i18n={appI18n}>
@@ -338,6 +353,7 @@ async function draw(element: () => ReactElement): Promise<string[]> {
             </I18nextProvider>
           </QueryClientProvider>
         </BloomProvider>
+        </SafeAreaProvider>
       </GestureHandlerRootView>,
     );
   });
@@ -360,11 +376,18 @@ interface Case {
   props: Record<string, unknown>;
 }
 /** The TS form is a component; the `.bloom` form is a view (a node) or a route's component. */
+/** Whether a TS export is a language view (`view(function X …)`): it returns a node when called. */
+function isViewFactory(exported: unknown): boolean {
+  if (typeof exported !== 'function') return false;
+  const text = Function.prototype.toString.call(exported);
+  return text.includes('new Node(') || text.includes("Node('view'") || text.includes('new _node.Node(');
+}
 function element(form: 'ts' | 'bloom', c: Case): ReactElement {
   const mod = form === 'ts' ? c.ts() : c.bloom();
   const exported = (form === 'ts' ? mod[c.name] : (mod[c.bloomName] ?? mod.default)) as unknown;
   if (exported === undefined) throw new Error(`${c.file}: no ${form === 'ts' ? c.name : c.bloomName} in the ${form} form`);
-  if (form === 'ts') return createElement(exported as never, c.props);
+  // A TS form written in the embedded language (`export const X = view(…)`) is a node factory too.
+  if (form === 'ts' && !(exported as { $$bloomView?: true }).$$bloomView && !isViewFactory(exported)) return createElement(exported as never, c.props);
   if (typeof exported === 'function') {
     try {
       const node = (exported as (p: unknown) => unknown)(c.props);
