@@ -11,7 +11,7 @@ import { useAppearanceStore } from '@/stores/appearanceStore';
 import { usePostTextExpansion } from '@/hooks/useExpandableText';
 import { type PostLinkCard, withoutCardLinks } from '@/utils/postLinkCards';
 import { useTranslation } from 'react-i18next';
-import { Text } from 'react-native';
+import { Text } from '@oxy.so/bloom/typography';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
 interface Props {
@@ -89,10 +89,9 @@ const PostContentText: React.FC<Props> = ({
     ) : null;
 
   // The body's text: the markdown's runs (links and mentions among them) as
-  // spans of one React Native text, in the larger reading size on a detail
-  // page. React Native's Text over one token style rather than a language
-  // text: the feed's hottest leaf, it reads the theme once and adds no
-  // component to the row.
+  // spans of one text, in the larger reading size on a detail page. Bloom's
+  // Text, in Bloom's sans as every post's text is (the owner's call; React
+  // Native's own Text drew the system face), over one token style for the size.
   return (
     <Text style={detail ? bodyStyles.detail : bodyStyles.body}>
       <InlineMarkdown
