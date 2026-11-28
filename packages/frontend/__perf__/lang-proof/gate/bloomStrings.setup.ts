@@ -22,10 +22,14 @@ preferBloomLocale('en-US');
 beforeAll(() => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const mocked = require('react-i18next') as Record<string, unknown>;
-  if (mocked === jest.requireActual('react-i18next') || typeof mocked.useTranslation !== 'function') return;
+  if (mocked === jest.requireActual('react-i18next') || typeof mocked.useTranslation !== 'function')
+    return;
   const t = (key: string, options?: object): unknown => {
     try {
-      return (mocked.useTranslation as () => { t: (k: string, o?: object) => unknown })().t(key, options);
+      return (mocked.useTranslation as () => { t: (k: string, o?: object) => unknown })().t(
+        key,
+        options,
+      );
     } catch {
       return undefined;
     }
@@ -43,7 +47,10 @@ beforeAll(() => {
     return;
   }
   // `{{name}}` of the mock's own text is Bloom's `{name}`, filled from the call's arguments.
-  const placeholders = new Proxy({}, { get: (_, name) => (typeof name === 'string' ? `{${name}}` : undefined), has: () => true });
+  const placeholders = new Proxy(
+    {},
+    { get: (_, name) => (typeof name === 'string' ? `{${name}}` : undefined), has: () => true },
+  );
   const translate = (key: string): string | undefined => {
     const text = t(key, placeholders);
     return typeof text === 'string' ? text.replace(/\{\{\s*(\w+)\s*\}\}/g, '{$1}') : undefined;
