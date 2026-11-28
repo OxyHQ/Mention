@@ -4,12 +4,12 @@
 // the text (media, quote, actions) at 64, PostItem's `AVATAR_OFFSET` gutter.
 
 /// The gutter the blocks under the text start at (`AVATAR_OFFSET`: 12 + 40 + 12).
-let GUTTER = 64.0
+public let GUTTER = 64.0
 /// The repost line's height, and how far its glyph hangs into the avatar's column.
-let CONTEXT_LINE = 18.0
-let CONTEXT_HANG = -16.0
+public let CONTEXT_LINE = 18.0
+public let CONTEXT_HANG = -16.0
 /// How far the avatar moves down for each context line (its height and the 4 under it).
-let CONTEXT_DROP = 22.0
+public let CONTEXT_DROP = 22.0
 /// PostItem's media box: at most 420 tall, at least 100 wide; a strip's cells 200 tall.
 let MEDIA_MAX = 420.0
 let MEDIA_MIN = 100.0
@@ -28,6 +28,17 @@ let TAB_MIN = 76.0
 let ICON_BUTTON = 24.0
 /// The compose prompt's least height.
 let COMPOSER_HEIGHT = 56.0
+/// A row's room above and below (PostItem's `VPAD`), and above a post whose parent is drawn
+/// above it (`xs`).
+public let ROW_PAD = 12.0
+public let THREAD_PAD = 4.0
+/// The avatar's column: the 36 avatar, 12 in. A thread's line is 2 wide down its middle, and
+/// starts 4 under the avatar.
+public let AVATAR = 36.0
+public let THREAD_LINE = 2.0
+public let THREAD_GAP = 4.0
+/// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `GUTTER`).
+let BLOCK_INSET = 16.0
 
 /// "1.5K": Mention's `formatCompactNumber`, cut to a tenth and never rounded up.
 public func compactCount(_ n: Int) -> String {
@@ -47,7 +58,7 @@ func tenths(_ n: Int, _ unit: Int, _ suffix: String) -> String {
 /// The name line (PostItem's): the name and its badge, the handle and its account mark, the
 /// time, and the edited and repost marks. The handle gives way first, then the name; the time
 /// and the marks never do.
-struct NameLine: View, Equatable {
+public struct NameLine: View, Equatable {
   let author: FeedAuthor
   let time: String
   var edited: Bool = false
@@ -77,7 +88,7 @@ struct NameLine: View, Equatable {
 }
 
 /// The body, as runs: links, mentions and tags in the primary ink, each opening its own place.
-struct Body: View, Equatable {
+public struct Body: View, Equatable {
   let runs: [FeedRun]
   let onLink: (FeedRun) -> Void
 
@@ -101,7 +112,7 @@ struct Body: View, Equatable {
 
 /// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title, the
 /// description and the byline.
-struct LinkCard: View, Equatable {
+public struct LinkCard: View, Equatable {
   let link: FeedLink
   /// In the carousel beside media: the cover fills what the text leaves of the cell
   /// (`LinkPreviewCard`'s `coverFill`).
@@ -136,7 +147,7 @@ struct LinkCard: View, Equatable {
 }
 
 /// PostItem's pair for a repost: the author in front, the reposter behind, 36 across.
-struct AvatarPair: View, Equatable {
+public struct AvatarPair: View, Equatable {
   let author: String
   let booster: String
 
@@ -152,7 +163,7 @@ struct AvatarPair: View, Equatable {
 /// A picture, or a video, at the column's width (PostItem's single media box). A video plays
 /// muted and looping while it is on screen, its poster until the first frame (Bloom.Video: the
 /// runtime lends one decoder, so the feed plays one video at a time).
-struct MediaBox: View, Equatable {
+public struct MediaBox: View, Equatable {
   let media: FeedMedia
 
   var body: some View {
@@ -178,7 +189,7 @@ struct MediaBox: View, Equatable {
 
 /// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), each picture 200 tall at its
 /// own aspect, and a link beside them a 280 card of the same height.
-struct MediaStrip: View, Equatable {
+public struct MediaStrip: View, Equatable {
   let media: [FeedMedia]
   var link: FeedLink? = none
   let onTap: (Int) -> Void
@@ -208,7 +219,7 @@ struct MediaStrip: View, Equatable {
 }
 
 /// The post a post quotes, as a card (PostItem `isNested`).
-struct QuoteCard: View, Equatable {
+public struct QuoteCard: View, Equatable {
   let quote: FeedQuote
   let onOpen: () -> Void
 
@@ -233,9 +244,81 @@ struct QuoteCard: View, Equatable {
   }
 }
 
-/// One row: what PostItem draws for a post, a repost or a quote.
+/// The avatar's column (PostItem's): room for the context lines above it, then the avatar; in a
+/// thread, the line in from the post above (to the avatar's top) and the line on under it (from
+/// 4 under the avatar to the row's bottom: the column stretches to the row's height).
+public struct AvatarRail: View, Equatable {
+  /// The room above the avatar: the row's own and its context lines'.
+  let top: Double
+  var fromAbove: Bool = false
+  var below: Bool = false
+  let avatar: String
+  var name: String = ""
+  var booster: String? = none
+  let onPress: () -> Void
+
+  public var body: some View {
+    VStack(spacing: .none) {
+      if fromAbove {
+        VStack(spacing: .none) {}.frame(width: THREAD_LINE, height: top).background(.border).corner(.full)
+      } else {
+        VStack(spacing: .none) {}.frame(height: top)
+      }
+      if let pair = booster {
+        AvatarPair(author: avatar, booster: pair).onPress { onPress() }
+      } else {
+        Avatar(avatar, { name: name }).size(.lg).onPress { onPress() }
+      }
+      if below {
+        VStack(spacing: .none) {}.frame(height: THREAD_GAP)
+        VStack(spacing: .none) {}.frame(width: THREAD_LINE).grow().background(.border).corner(.full)
+      }
+    }
+    .frame(width: AVATAR)
+    .padding(.leading, .md)
+    .alignSelf(.stretch)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.top == b.top && a.fromAbove == b.fromAbove && a.below == b.below && a.avatar == b.avatar
+      && a.name == b.name && a.booster == b.booster
+  }
+}
+
+/// A context line above the name (PostItem's), its glyph hung in the avatar's column.
+public struct ContextLine: View, Equatable {
+  /// "Replying to" (its glyph the corner arrow), else "Reposted by" (the repost glyph).
+  let reply: Bool
+  let text: String
+  var onPress: () -> Void = {}
+
+  public var body: some View {
+    HStack(spacing: "3") {
+      if reply {
+        Icon(.cornerDownRight).size("13").foregroundStyle(.muted)
+      } else {
+        Icon(.repeat2).size("13").foregroundStyle(.muted)
+      }
+      Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
+    }
+    .frame(height: CONTEXT_LINE)
+    .offset(x: CONTEXT_HANG)
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.reply == b.reply && a.text == b.text }
+}
+
+/// How many context lines a post's row draws above its name.
+public func contextLines(_ post: FeedPost) -> Int {
+  (post.repostedBy == none ? 0 : 1) + (post.replyingTo == none ? 0 : 1)
+}
+
+/// One row: what PostItem draws for a post, a repost, a quote or a reply, in its place in a
+/// thread (`thread`).
 public struct FeedRow: View, Equatable {
   let post: FeedPost
+  var thread: RowThread = RowThread()
   let onIntent: (FeedIntent) -> Void
 
   func send(_ kind: String) {
@@ -243,82 +326,106 @@ public struct FeedRow: View, Equatable {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .top, spacing: .none) {
-        VStack(spacing: .none) {
-          if let booster = post.boosterAvatar {
-            AvatarPair(author: post.author.avatar ?? "", booster: booster).onPress { send("profile") }
-          } else {
-            Avatar(post.author.avatar ?? "", { name: post.author.name }).size(.lg).onPress { send("profile") }
-          }
-        }
-        .padding(.top, post.repostedBy == none ? 0.0 : CONTEXT_DROP)
-        VStack(alignment: .leading, spacing: .xs) {
-          if let by = post.repostedBy {
-            HStack(spacing: "3") {
-              Icon(.repeat2).size("13").foregroundStyle(.muted)
-              Text("Reposted by \(by)").font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
+    let top = thread.fromAbove ? THREAD_PAD : ROW_PAD
+    HStack(alignment: .top, spacing: .none) {
+      AvatarRail(
+        top: top + CONTEXT_DROP * Double(contextLines(post)),
+        fromAbove: thread.fromAbove,
+        below: thread.below,
+        avatar: post.author.avatar ?? "",
+        name: post.author.name,
+        booster: post.boosterAvatar,
+        onPress: { send("profile") },
+      )
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .none) {
+          VStack(alignment: .leading, spacing: .xs) {
+            if let by = post.repostedBy {
+              ContextLine(reply: false, text: "Reposted by \(by)", onPress: { send("reposter") })
             }
-            .frame(height: CONTEXT_LINE)
-            .offset(x: CONTEXT_HANG)
-            .onPress { send("reposter") }
+            if let to = post.replyingTo {
+              ContextLine(reply: true, text: "Replying to \(to)", onPress: { send("parent") })
+            }
+            NameLine(author: post.author, time: post.time, edited: post.isEdited, boost: post.isBoost)
+            if !post.runs.isEmpty {
+              Body(runs: post.runs, onLink: { r in
+                onIntent(FeedIntent(kind: r.kind == "more" ? "open" : "link", postId: post.id, href: r.href))
+              })
+            } else if !post.text.isEmpty {
+              Text(post.text).font(.md)
+            }
           }
-          NameLine(author: post.author, time: post.time, edited: post.isEdited, boost: post.isBoost)
-          if !post.runs.isEmpty {
-            Body(runs: post.runs, onLink: { r in
-              onIntent(FeedIntent(kind: r.kind == "more" ? "open" : "link", postId: post.id, href: r.href))
-            })
-          } else if !post.text.isEmpty {
-            Text(post.text).font(.md)
+          .padding(.leading, .md)
+          .shrink(.normal)
+          .grow()
+          // Level with the name, under the context lines (PostItem's `menuColumn`).
+          Icon(.moreFill).size("18").foregroundStyle(.muted).padding(.horizontal, .sm)
+            .padding(.top, CONTEXT_DROP * Double(contextLines(post)))
+            .onPress { send("menu") }
+        }
+        .padding(.trailing, .md)
+        .onPress { send("open") }
+        VStack(alignment: .leading, spacing: .md) {
+          if post.media.count == 1 && post.link == none {
+            MediaBox(media: post.media[0]).onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
+          } else if post.media.count > 0 {
+            // Beside media a link is one more cell of the carousel, not a card under it.
+            MediaStrip(
+              media: post.media,
+              link: post.link,
+              onTap: { i in onIntent(FeedIntent(kind: "media", postId: post.id, index: i)) },
+              onLink: { onIntent(FeedIntent(kind: "link", postId: post.id, href: post.link?.url ?? "")) },
+            )
+          } else if let link = post.link {
+            LinkCard(link: link).onPress { onIntent(FeedIntent(kind: "link", postId: post.id, href: link.url)) }
           }
+          if let quote = post.quote {
+            // The quoted post opens itself (React Native's nested row).
+            QuoteCard(quote: quote, onOpen: { onIntent(FeedIntent(kind: "quote", postId: quote.id)) })
+          }
+          PostActions(post: post, onIntent: onIntent)
         }
-        .padding(.leading, .md)
-        .shrink(.normal)
-        .grow()
-        Icon(.moreFill).size("18").foregroundStyle(.muted).padding(.horizontal, .sm).onPress { send("menu") }
+        .padding(.leading, BLOCK_INSET)
+        .padding(.trailing, .md)
+        .padding(.top, post.text.isEmpty ? 4.0 : 12.0)
       }
-      .padding(.horizontal, .md)
-      .onPress { send("open") }
-      VStack(alignment: .leading, spacing: .md) {
-        if post.media.count == 1 && post.link == none {
-          MediaBox(media: post.media[0]).onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
-        } else if post.media.count > 0 {
-          // Beside media a link is one more cell of the carousel, not a card under it.
-          MediaStrip(
-            media: post.media,
-            link: post.link,
-            onTap: { i in onIntent(FeedIntent(kind: "media", postId: post.id, index: i)) },
-            onLink: { onIntent(FeedIntent(kind: "link", postId: post.id, href: post.link?.url ?? "")) },
-          )
-        } else if let link = post.link {
-          LinkCard(link: link).onPress { onIntent(FeedIntent(kind: "link", postId: post.id, href: link.url)) }
-        }
-        if let quote = post.quote {
-          QuoteCard(quote: quote, onOpen: { send("quote") })
-        }
-        ActionBar {
-          Action(.like, "Like").count(post.likes).active(post.isLiked).tint(.error).onPress { send("like") }
-          // Shown with its count when replies are closed too, as PostItem does; it opens the post.
-          Action(.reply, "Reply").count(post.replies).onPress { send(post.canReply ? "reply" : "open") }
-          Action(.repost, "Repost").count(post.reposts).active(post.isReposted).tint(.success).onPress { send("repost") }
-          Action(.sendPlane, "Send in Allo").onPress { send("send") }
-          Action(.share, "Share").onPress { send("share") }
-        }
-        .trailing {
-          Action(.bookmark, "Save").count(post.saves).active(post.isSaved).onPress { send("save") }
-        }
-        .countFormat(compactCount)
-      }
-      .padding(.leading, GUTTER)
-      .padding(.trailing, .md)
-      .padding(.top, post.text.isEmpty ? 4.0 : 12.0)
+      .padding(.top, top)
+      .padding(.bottom, thread.closed ? 0.0 : ROW_PAD)
+      .grow()
     }
-    .padding(.vertical, .md)
-    .border(.border, .hairline, .bottom)
+    .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
     .onChange(of: post.isLiked) { _, now in
       // Bench: a like drawn (the composition that draws it).
       print("BLOOM_BENCH like-drawn \(post.id) \(now)")
     }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.post == b.post && a.thread == b.thread }
+}
+
+/// Bloom's engagement bar for a post, as PostItem's `PostActions`: like, reply, repost, send and
+/// share, and save at the end.
+public struct PostActions: View, Equatable {
+  let post: FeedPost
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String) {
+    onIntent(FeedIntent(kind: kind, postId: post.id))
+  }
+
+  public var body: some View {
+    ActionBar {
+      Action(.like, "Like").count(post.likes).active(post.isLiked).tint(.error).onPress { send("like") }
+      // Shown with its count when replies are closed too, as PostItem does; it opens the post.
+      Action(.reply, "Reply").count(post.replies).onPress { send(post.canReply ? "reply" : "open") }
+      Action(.repost, "Repost").count(post.reposts).active(post.isReposted).tint(.success).onPress { send("repost") }
+      Action(.sendPlane, "Send in Allo").onPress { send("send") }
+      Action(.share, "Share").onPress { send("share") }
+    }
+    .trailing {
+      Action(.bookmark, "Save").count(post.saves).active(post.isSaved).onPress { send("save") }
+    }
+    .countFormat(compactCount)
   }
 
   static func == (a: Self, b: Self) -> Bool { a.post == b.post }

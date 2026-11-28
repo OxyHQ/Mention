@@ -1,0 +1,177 @@
+/**
+ * Post detail's thread drawn by the `PostDetailIsland` Compose island (Bloom ADR 0003), in place
+ * of the FlashList, when the bundle is built with `EXPO_PUBLIC_BLOOM_ISLAND_FEED=1`. React Native
+ * keeps the screen: its chrome, its data (the post, the thread above it, the replies feed) and the
+ * reply prompt floating over the list. This hands the island the focused post, the ancestors and
+ * the replies as JSON, and carries out its intents as the rows' own interactions and routes do.
+ *
+ * The island is keyed by the post (`post:<id>`). A feed's tap hands the key its focused post
+ * before it navigates (`sendPostDetailFocal`), so the screen's first frame draws the post at once;
+ * this host then sends the thread and the replies as they load.
+ */
+import { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
+import type { HydratedPost } from '@mention/shared-types';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+import { benchMark } from '@/lib/bench';
+import { usePostInteractions } from '@/components/Feed/postInteractions';
+import type { FeedRow } from '@/components/Feed/feedRows';
+import {
+  BloomIsland,
+  carryOutPostIntent,
+  type IslandAnchor,
+  IslandPostMenu,
+  islands,
+  openIslandLink,
+  useIslandIntents,
+  useIslandTheme,
+} from '@/components/Feed/island/islandHost';
+import {
+  islandAncestors,
+  islandFocalPost,
+  islandReplies,
+  postDetailPostById,
+  type PostDetailIslandProps,
+} from './postDetailIslandData';
+
+/** The island of the post `id`. */
+export function postDetailIslandKey(id: string): string {
+  return `post:${id}`;
+}
+
+/**
+ * The room Post detail's chrome took over its list the last time it drew (its header and the
+ * reply prompt): a feed's tap hands the next post's island the same, so its first frame lies
+ * where the screen's will.
+ */
+const lastInsets = { top: 0, bottom: 0 };
+
+/**
+ * A feed's tap on `post`: its island draws the focused post the moment Post detail mounts its
+ * host, before the screen renders (`setProps` reaches the island's composition directly). The
+ * thread above it and the replies follow from the screen.
+ */
+export function sendPostDetailFocal(post: HydratedPost, t: TFunction): void {
+  if (!islands) return;
+  const props: PostDetailIslandProps = {
+    // A reply's thread above it is not known yet: no line into its avatar until it is.
+    focal: islandFocalPost(post, t, false),
+    ancestors: [],
+    replies: [],
+    topInset: lastInsets.top,
+    bottomInset: lastInsets.bottom,
+  };
+  benchMark('detail-tap-props');
+  islands.setProps(postDetailIslandKey(post.id), JSON.stringify(props));
+}
+
+export interface PostDetailIslandListProps {
+  post: HydratedPost;
+  ancestors: readonly HydratedPost[];
+  /** The replies feed's rows (`buildFeedRows`). */
+  rows: readonly FeedRow[];
+  router: unknown;
+  feedDescriptor?: string;
+  onLoadMore: () => void;
+  topInset: number;
+  bottomInset: number;
+}
+
+export function PostDetailIslandList({
+  post,
+  ancestors,
+  rows,
+  router,
+  feedDescriptor,
+  onLoadMore,
+  topInset,
+  bottomInset,
+}: PostDetailIslandListProps) {
+  const interactions = usePostInteractions();
+  const { t } = useTranslation();
+  const [menu, setMenu] = useState<{ post: HydratedPost; anchor: IslandAnchor } | null>(null);
+  const hostRef = useRef<ViewInstance>(null);
+  const key = postDetailIslandKey(post.id);
+  const { colorPreset, scheme, colors } = useIslandTheme(key);
+  lastInsets.top = topInset;
+  lastInsets.bottom = bottomInset;
+
+  const focal = useMemo(
+    () => islandFocalPost(post, t, ancestors.length > 0),
+    [post, t, ancestors.length],
+  );
+  const above = useMemo(() => islandAncestors(ancestors), [ancestors]);
+  const replies = useMemo(() => islandReplies(rows, t), [rows, t]);
+  // The island's props go to it from this render, not the commit after it.
+  const json = useMemo(() => {
+    const props: PostDetailIslandProps = {
+      focal,
+      ancestors: above,
+      replies,
+      topInset,
+      bottomInset,
+    };
+    const text = JSON.stringify(props);
+    benchMark('detail-props');
+    islands?.setProps(key, text);
+    return text;
+  }, [key, focal, above, replies, topInset, bottomInset]);
+
+  useIslandIntents(key, (intent, anchor) => {
+    if (intent.kind === 'more') {
+      onLoadMore();
+      return;
+    }
+    if (intent.kind === 'link') {
+      openIslandLink(router, intent.href);
+      return;
+    }
+    const target = postDetailPostById(post, ancestors, rows, intent.postId);
+    if (!target) return;
+    if (intent.kind === 'menu') {
+      if (anchor) setMenu({ post: target, anchor });
+      return;
+    }
+    // The focused post opens nothing: it is the page it would open.
+    if ((intent.kind === 'open' || intent.kind === 'media') && target.id === post.id) return;
+    carryOutPostIntent(intent, target, {
+      interactions,
+      router,
+      feedDescriptor,
+      sheetLabel: (type) =>
+        type === 'likes'
+          ? t('post.likesTitle', { defaultValue: 'Likes' })
+          : t('post.boostsTitle', { defaultValue: 'Reposts' }),
+    });
+  });
+
+  return (
+    <View ref={hostRef} style={styles.island} collapsable={false}>
+      <BloomIsland
+        island="PostDetailIsland"
+        islandKey={key}
+        props={islands ? undefined : json}
+        themePreset={colorPreset}
+        themeScheme={scheme}
+        themeColors={colors}
+        style={styles.island}
+      />
+      {menu ? (
+        <IslandPostMenu
+          host={hostRef}
+          post={menu.post}
+          anchor={menu.anchor}
+          source={feedDescriptor}
+          isPostDetail={menu.post.id === post.id}
+          label={t('postActions.title', { defaultValue: 'Post options' })}
+          onClosed={() => setMenu(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  island: { flex: 1 },
+});

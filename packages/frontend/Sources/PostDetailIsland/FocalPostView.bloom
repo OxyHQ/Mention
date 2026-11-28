@@ -1,0 +1,182 @@
+// The focused post, as PostItem draws it on Post detail (`isPostDetail`): the avatar and the
+// name over the handle (no time), the whole body at the reading size across the row, the media
+// across the row, the action bar, and PostDetailStats under it (the absolute time, then the
+// counts), each of those two rows under its own full-width hairline.
+
+import FeedIsland
+
+/// The body as runs, at the detail page's reading size (`PostContentText`'s `detail`: 17/22).
+struct DetailBody: View, Equatable {
+  let runs: [FeedRun]
+  let onLink: (FeedRun) -> Void
+
+  var body: some View {
+    Text(..runs.map { r in
+      r.underline
+        ? Text(r.text).foregroundStyle(.primary).underline().onPress { onLink(r) }
+        : r.kind != ""
+          ? Text(r.text).foregroundStyle(.primary).onPress { onLink(r) }
+          : r.style == "bold"
+          ? Text(r.text).weight(.semibold)
+          : r.style == "italic"
+            ? Text(r.text).italic()
+            : r.style == "strike" ? Text(r.text).strikethrough() : Text(r.text)
+    })
+      .font(.lg)
+      .leading("22px")
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs }
+}
+
+/// PostDetailStats' two rows: the time (with the globe and the author's restrictions), then the
+/// counts, each 12 in with its own hairline across the row above it.
+struct DetailStats: View, Equatable {
+  let focal: FocalPost
+  let onIntent: (FeedIntent) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(spacing: "6") {
+        Text(focal.timestamp).font("14").foregroundStyle(.muted)
+        Icon(.global).size("14").foregroundStyle(.muted)
+        for restriction in focal.restrictions {
+          HStack(spacing: .xs) {
+            Text("·").font("14").foregroundStyle(.muted)
+            Icon(.lock).size("13").foregroundStyle(.muted)
+            Text(restriction).font("14").foregroundStyle(.muted)
+          }
+        }
+      }
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
+      .padding(.bottom, .md)
+      .frame(width: .full)
+      .border(.border, .hairline, .top)
+      if focal.stats.count > 0 {
+        HStack(spacing: .lg) {
+          for stat in focal.stats {
+            HStack(spacing: .xs) {
+              Text(compactCount(stat.count)).font("14").weight(.bold)
+              Text(stat.label).font("14").foregroundStyle(.muted)
+            }
+            .onPress { onIntent(FeedIntent(kind: "stat", postId: focal.post.id, href: stat.key)) }
+          }
+        }
+        .padding(.horizontal, .md)
+        .padding(.top, .md)
+        .frame(width: .full)
+        .border(.border, .hairline, .top)
+      }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.focal == b.focal }
+}
+
+/// The focused post. `fromAbove`: the thread above it ends at its avatar.
+public struct FocalPostView: View, Equatable {
+  let focal: FocalPost
+  var fromAbove: Bool = false
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String) { onIntent(FeedIntent(kind: kind, postId: focal.post.id)) }
+
+  public var body: some View {
+    let post = focal.post
+    let top = fromAbove ? THREAD_PAD : ROW_PAD
+    VStack(alignment: .leading, spacing: post.text.isEmpty ? .xs : .md) {
+      HStack(alignment: .top, spacing: .none) {
+        AvatarRail(
+          top: top + CONTEXT_DROP * Double(contextLines(post)),
+          fromAbove: fromAbove,
+          avatar: post.author.avatar ?? "",
+          name: post.author.name,
+          booster: post.boosterAvatar,
+          onPress: { send("profile") },
+        )
+        VStack(alignment: .leading, spacing: .xs) {
+          if let by = post.repostedBy {
+            ContextLine(reply: false, text: "Reposted by \(by)", onPress: { send("reposter") })
+          }
+          if let to = post.replyingTo {
+            ContextLine(reply: true, text: "Replying to \(to)", onPress: { send("parent") })
+          }
+          // The name over the handle, and the edited mark beside them; no time (it is below).
+          HStack(alignment: .bottom, spacing: .sm) {
+            VStack(alignment: .leading, spacing: .none) {
+              HStack(spacing: .none) {
+                Text(post.author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+                if post.author.isVerified {
+                  Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
+                }
+                if post.author.isFederated {
+                  Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+                } else if post.author.isChannel {
+                  Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+                }
+              }
+              Text("@\(post.author.handle)").font(.md).foregroundStyle(.muted).lineLimit(1)
+            }
+            .shrink(.normal)
+            if post.isEdited { Icon(.pencil).size("14").foregroundStyle(.muted) }
+            if post.isBoost { Icon(.repeat2).size("14").foregroundStyle(.muted) }
+          }
+        }
+        .padding(.leading, .md)
+        .padding(.top, top)
+        .shrink(.normal)
+        .grow()
+        Icon(.moreFill)
+        .size("18")
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .sm)
+        .padding(.top, top + CONTEXT_DROP * Double(contextLines(post)))
+        .onPress { send("menu") }
+      }
+      .padding(.trailing, .md)
+      if !post.runs.isEmpty {
+        DetailBody(
+          runs: post.runs,
+          onLink: { r in onIntent(FeedIntent(kind: "link", postId: post.id, href: r.href)) },
+        )
+        .padding(.horizontal, .md)
+      } else if !post.text.isEmpty {
+        Text(post.text).font(.lg).leading("22px").padding(.horizontal, .md)
+      }
+      VStack(alignment: .leading, spacing: .md) {
+        VStack(alignment: .leading, spacing: .md) {
+          if post.media.count == 1 && post.link == none {
+            MediaBox(media: post.media[0])
+            .onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
+          } else if post.media.count > 0 {
+            MediaStrip(
+              media: post.media,
+              link: post.link,
+              onTap: { i in onIntent(FeedIntent(kind: "media", postId: post.id, index: i)) },
+              onLink: {
+                onIntent(FeedIntent(kind: "link", postId: post.id, href: post.link?.url ?? ""))
+              },
+            )
+          } else if let link = post.link {
+            LinkCard(link: link)
+            .onPress { onIntent(FeedIntent(kind: "link", postId: post.id, href: link.url)) }
+          }
+          if let quote = post.quote {
+            QuoteCard(
+              quote: quote,
+              onOpen: { onIntent(FeedIntent(kind: "quote", postId: quote.id)) },
+            )
+          }
+          PostActions(post: post, onIntent: onIntent)
+        }
+        .padding(.horizontal, .md)
+        DetailStats(focal: focal, onIntent: onIntent)
+      }
+    }
+    .padding(.bottom, ROW_PAD)
+    .border(.border, .hairline, .bottom)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.focal == b.focal && a.fromAbove == b.fromAbove }
+}

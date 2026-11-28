@@ -100,6 +100,8 @@ export interface FeedIslandPost {
   isReposted: boolean;
   isSaved: boolean;
   canReply: boolean;
+  /** "Replying to @…": the parent's author, when the parent is not drawn above the row. */
+  replyingTo?: string;
 }
 
 /** What the island sends back (`FeedIntent`). */
@@ -190,9 +192,11 @@ function linkified(text: string, style: FeedIslandRun['style'], out: FeedIslandR
  * strikethrough, `[label](url)` links underlined), each plain run linkified, cut where the feed
  * cuts it (280 characters), and "Read more" after a cut body.
  */
-function runs(source: string): FeedIslandRun[] {
+function runs(source: string, whole = false): FeedIslandRun[] {
   const parsed = parsePostInlineMarkdown(source);
-  const preview = truncateInlineMarkdown(parsed.nodes, BODY_LIMIT);
+  const preview = whole
+    ? { nodes: parsed.nodes, isTruncated: false }
+    : truncateInlineMarkdown(parsed.nodes, BODY_LIMIT);
   const out: FeedIslandRun[] = [];
   const walk = (nodes: readonly MarkdownInline[], style: FeedIslandRun['style']) => {
     for (const node of nodes) {
@@ -273,13 +277,83 @@ function body(post: HydratedPostSummary): string {
 }
 
 /** The body without the links its card shows, cut as `PostContentText` cuts it, as runs. */
-function bodyRuns(post: HydratedPostSummary, cards: boolean): FeedIslandRun[] {
+function bodyRuns(post: HydratedPostSummary, cards: boolean, whole = false): FeedIslandRun[] {
   const text = post.content?.text ?? '';
   return runs(
     cards
       ? withoutCardLinks(text, postLinkCards(text, (post as { documents?: never }).documents))
       : text,
+    whole,
   );
+}
+
+/**
+ * "Replying to @…" as PostItem's reply context row (`resolveReplyContextRow`): the parent's
+ * author, unless the parent is drawn right above (`parentShownAbove`).
+ */
+function replyingTo(post: HydratedPostSummary, parentShownAbove: boolean): string | undefined {
+  if (parentShownAbove) return undefined;
+  const context = (post as { replyContext?: { parentAuthor?: PostUser } }).replyContext;
+  if (!context) return undefined;
+  const parent = context.parentAuthor;
+  const handle = parent ? getNormalizedUserHandle(parent) : undefined;
+  const label = handle || (parent ? displayName(parent) : '');
+  return label ? `@${label}` : undefined;
+}
+
+/** How a post is drawn in an island: its reposter, its pair, and whether its body is whole. */
+export interface IslandPostOptions {
+  /** The reposter's name for "Reposted by". */
+  reposter?: PostUser;
+  /** The reposter drawn behind the author (PostItem's cluster). */
+  pair?: PostUser;
+  isBoost?: boolean;
+  /** The parent is drawn right above: no "Replying to". */
+  parentShownAbove?: boolean;
+  /** The whole body, uncut (the focused post of Post detail). */
+  whole?: boolean;
+}
+
+/** One post as an island row draws it (`FeedPost`). */
+export function islandPost(shown: HydratedPost, options: IslandPostOptions = {}): FeedIslandPost {
+  const { reposter, pair, isBoost = false, parentShownAbove = false, whole = false } = options;
+  // PostAttachmentsRow's order: the media, then the link's card, one more cell of the carousel.
+  const link = !shown.quotedPost ? linkCard(shown) : undefined;
+  const quoted = shown.quotedPost;
+  const engagement = shown.engagement;
+  const viewer = shown.viewerState;
+  const text = shown.content?.text ?? '';
+  return {
+    id: shown.id,
+    author: author(shown.user),
+    text: whole ? text : body(shown),
+    runs: bodyRuns(shown, link !== undefined, whole),
+    link,
+    isEdited: Boolean((shown.metadata as { isEdited?: boolean } | undefined)?.isEdited),
+    isBoost,
+    boosterAvatar: pair ? (avatarUrl(pair.avatar) ?? '') : undefined,
+    time: time(shown),
+    media: media(shown),
+    quote: quoted
+      ? {
+          id: quoted.id,
+          author: author(quoted.user),
+          text: body(quoted),
+          time: time(quoted),
+          media: media(quoted),
+        }
+      : undefined,
+    repostedBy: reposter ? displayName(reposter) : undefined,
+    replies: engagement?.replies ?? 0,
+    reposts: engagement?.boosts ?? 0,
+    likes: engagement?.likes ?? 0,
+    saves: engagement?.saves ?? 0,
+    isLiked: Boolean(viewer?.isLiked),
+    isReposted: Boolean(viewer?.isBoosted),
+    isSaved: Boolean(viewer?.isSaved),
+    canReply: shown.permissions?.canReply !== false,
+    replyingTo: replyingTo(shown, parentShownAbove),
+  };
 }
 
 function time(post: HydratedPostSummary): string {
@@ -303,42 +377,14 @@ export function feedIslandPosts(rows: readonly FeedRow[]): FeedIslandPost[] {
     // (not the thread head's reposter, nor a self-boost).
     const booster = !row.headReposter && boost?.originalPost ? boost.actor : undefined;
     const pair = booster && booster.id !== shown.user?.id ? booster : undefined;
-    const shownMedia = media(shown);
-    // PostAttachmentsRow's order: the media, then the link's card, one more cell of the carousel.
-    const link = !shown.quotedPost ? linkCard(shown) : undefined;
-    const quoted = shown.quotedPost;
-    const engagement = shown.engagement;
-    const viewer = shown.viewerState;
-    posts.push({
-      id: shown.id,
-      author: author(shown.user),
-      text: body(shown),
-      runs: bodyRuns(shown, link !== undefined),
-      link,
-      isEdited: Boolean((shown.metadata as { isEdited?: boolean } | undefined)?.isEdited),
-      isBoost: Boolean(boost?.originalPost),
-      boosterAvatar: pair ? (avatarUrl(pair.avatar) ?? '') : undefined,
-      time: time(shown),
-      media: shownMedia,
-      quote: quoted
-        ? {
-            id: quoted.id,
-            author: author(quoted.user),
-            text: body(quoted),
-            time: time(quoted),
-            media: media(quoted),
-          }
-        : undefined,
-      repostedBy: reposter ? displayName(reposter) : undefined,
-      replies: engagement?.replies ?? 0,
-      reposts: engagement?.boosts ?? 0,
-      likes: engagement?.likes ?? 0,
-      saves: engagement?.saves ?? 0,
-      isLiked: Boolean(viewer?.isLiked),
-      isReposted: Boolean(viewer?.isBoosted),
-      isSaved: Boolean(viewer?.isSaved),
-      canReply: shown.permissions?.canReply !== false,
-    });
+    posts.push(
+      islandPost(shown, {
+        reposter,
+        pair,
+        isBoost: Boolean(boost?.originalPost),
+        parentShownAbove: row.isThreadChild,
+      }),
+    );
   }
   return CAROUSEL_FIXTURE ? withCarouselFixture(posts) : posts;
 }

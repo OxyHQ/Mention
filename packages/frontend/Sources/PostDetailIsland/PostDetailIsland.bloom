@@ -1,0 +1,109 @@
+// Mention's Post detail as a Compose island (Bloom ADR 0003): React Native's screen hands it the
+// focused post, the thread above it and the replies under it as JSON, and carries out what the
+// reader does (`onIntent`, the feed's intents). The list's header slot holds the thread above
+// and the focused post; the replies are its rows. React Native keeps the screen's chrome, its
+// data and the reply prompt that floats over the list.
+
+import FeedIsland
+
+/// Post detail, drawn natively.
+public struct PostDetailIsland: View {
+  var focal: FocalPost? = none
+  var ancestors: [ThreadRow] = []
+  let replies: [ThreadRow]
+  /// The room the screen's chrome takes over the list: its header and the reply prompt.
+  var topInset: Double = 0.0
+  var bottomInset: Double = 0.0
+  let onIntent: (FeedIntent) -> Void
+
+  /// The reader's likes the props have not caught up with, by post.
+  @State private var liked: [String: Bool] = [:]
+
+  func shown(_ post: FeedPost) -> FeedPost {
+    guard let on = liked[post.id] else { return post }
+    if on == post.isLiked { return post }
+    var p = post
+    p.isLiked = on
+    p.likes = post.likes + (on ? 1 : -1)
+    return p
+  }
+
+  func shownRow(_ row: ThreadRow) -> ThreadRow {
+    if liked[row.post.id] == none { return row }
+    var r = row
+    r.post = shown(row.post)
+    return r
+  }
+
+  func shownFocal(_ f: FocalPost) -> FocalPost {
+    if liked[f.post.id] == none { return f }
+    var g = f
+    g.post = shown(f.post)
+    return g
+  }
+
+  /// The post an intent names, wherever it is drawn.
+  func find(_ id: String) -> FeedPost? {
+    if let f = focal { if f.post.id == id { return f.post } }
+    if let a = ancestors.first(where: { $0.post.id == id }) { return a.post }
+    return replies.first(where: { $0.post.id == id })?.post
+  }
+
+  func handle(_ intent: FeedIntent) {
+    if intent.kind == "like" {
+      if let post = find(intent.postId) {
+        let now = !(liked[post.id] ?? post.isLiked)
+        liked = liked.setting(post.id, now)
+      }
+    }
+    onIntent(intent)
+  }
+
+  var body: some View {
+    VirtualList(
+      replies,
+      { row in ThreadRowView(row: shownRow(row.item), onIntent: { intent in handle(intent) }) },
+    )
+    .headerContent(
+      DetailHeader(
+        focal: focal.map { f in shownFocal(f) },
+        ancestors: ancestors.map { a in shownRow(a) },
+        topInset: topInset,
+        onIntent: { intent in handle(intent) },
+      ),
+    )
+    .footerContent(VStack(spacing: .none) {}.frame(height: bottomInset))
+    .onEndReached({ onIntent(FeedIntent(kind: "more", postId: "")) }, 2)
+    .onChange(of: replies) { _, _ in
+      // The props carry the reader's likes once React Native has them.
+      liked = [:]
+    }
+  }
+}
+
+/// The list's header slot: the chrome's room, the thread above the focused post (one connected
+/// line, root first) and the focused post.
+struct DetailHeader: View, Equatable {
+  var focal: FocalPost? = none
+  var ancestors: [ThreadRow] = []
+  let topInset: Double
+  let onIntent: (FeedIntent) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(spacing: .none) {}.frame(height: topInset)
+      for row in ancestors { ThreadRowView(row: row, onIntent: onIntent) }
+      if let f = focal {
+        FocalPostView(focal: f, fromAbove: ancestors.count > 0, onIntent: onIntent)
+      }
+    }
+    .onAppear {
+      // Bench: the focused post's first composition.
+      if let f = focal { print("BLOOM_BENCH detail-focal \(f.post.id)") }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.focal == b.focal && a.ancestors == b.ancestors && a.topInset == b.topInset
+  }
+}

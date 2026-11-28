@@ -89,6 +89,22 @@ public struct FeedPost: Codable, Identifiable, Equatable {
   public var isReposted: Bool = false
   public var isSaved: Bool = false
   public var canReply: Bool = true
+  /// "Replying to @…": the parent's author, when the row's parent is not drawn above it.
+  public var replyingTo: String? = none
+}
+
+/// A row's place in a thread (PostItem's thread props): a line in from the post above to the
+/// avatar, a line on from under the avatar to the next post, and how the row closes onto the
+/// next (no room under it, no separator).
+public struct RowThread: Codable, Equatable {
+  /// `isThreadChild`: the post above is this one's parent, its line drawn down to this avatar.
+  public var fromAbove: Bool = false
+  /// `isThreadParent`: the line goes on under the avatar to the row's bottom.
+  public var below: Bool = false
+  /// The row closes onto the next: no room under it.
+  public var closed: Bool = false
+  /// The hairline under the row.
+  public var separator: Bool = true
 }
 
 /// One of the screen's feed tabs (Home's): its key and its label.
