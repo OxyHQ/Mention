@@ -78,7 +78,7 @@ import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuth
 import { webShellRateLimiter } from '../middleware/security';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
-import { actorUrl } from '../connectors/activitypub/constants';
+import { createUrlBuilders } from '@oxy.so/federation';
 import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
 import {
@@ -897,6 +897,12 @@ async function postPageVisibility(
   return { visible: true, indexable: author.indexable && originalPolicy.indexable };
 }
 
+/**
+ * The same builders the ActivityPub connector mints every Note id with
+ * (`connectors/activitypub/constants.ts`), built from the same configuration.
+ */
+const federationUrls = createUrlBuilders(config.federation.domain, config.federation.actorDomain);
+
 /** The author's current handle: the user-summary cache, else Oxy. Null when unknown. */
 async function authorHandle(oxyUserId: string): Promise<string | null> {
   const cached = (await mgetUserSummaries([oxyUserId])).get(oxyUserId)?.user?.username;
@@ -940,7 +946,7 @@ async function postActivityPubObject(id: string): Promise<string | null> {
   if (!object.oxyUserId) return null;
   const handle = await authorHandle(String(object.oxyUserId));
   if (!handle) return null;
-  return `${actorUrl(handle)}/posts/${encodeURIComponent(String(object.id))}`;
+  return `${federationUrls.actor(handle)}/posts/${encodeURIComponent(String(object.id))}`;
 }
 
 // Post: `/p/<id>` (optional trailing slash).
