@@ -12,6 +12,7 @@ import {
 import { Image, type ImageLoadEventData } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import { useTranslation } from 'react-i18next';
+import { appI18n } from '@/lib/i18n';
 import { isPreloadedLcpImage } from '@/lib/lcpImage';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
@@ -379,7 +380,6 @@ const PostAttachmentImage: React.FC<{
   overlay,
 }) => {
   const theme = useTheme();
-  const { t } = useTranslation();
   const wrapperRef = useRef<ViewInstance | null>(null);
   // The ratio is DERIVED while it is knowable synchronously — from the record,
   // else from the shared cache — and only a ratio that has to be measured goes
@@ -479,7 +479,11 @@ const PostAttachmentImage: React.FC<{
         transition={120}
         // The author's own description, else a plain label: an image with no
         // alt at all is read out as its URL.
-        accessibilityLabel={hasAlt ? alt : t('post.imageWithoutAlt', { defaultValue: 'Image' })}
+        // Read without a hook: every image row mounts this, and the feed's
+        // structural budget (`__perf__/rowCost.perf.tsx`) counts hooks per row.
+        accessibilityLabel={
+          hasAlt ? alt : appI18n.t('post.imageWithoutAlt', { defaultValue: 'Image' })
+        }
         accessibilityRole="image"
         loading={lcp ? 'eager' : undefined}
         priority={lcp ? 'high' : undefined}
