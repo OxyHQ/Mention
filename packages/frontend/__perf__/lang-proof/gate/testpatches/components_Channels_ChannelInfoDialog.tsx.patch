@@ -1,0 +1,17 @@
+diff --git a/packages/frontend/components/__tests__/AccountBadge.test.tsx b/packages/frontend/components/__tests__/AccountBadge.test.tsx
+index f239948da..345792994 100644
+--- a/packages/frontend/components/__tests__/AccountBadge.test.tsx
++++ b/packages/frontend/components/__tests__/AccountBadge.test.tsx
+@@ -485,8 +485,8 @@ describe('surfaces — only a channel’s own page arms the CHANNEL marker', ()
+       .filter(({ text }) => text.includes('showChannelInfo'))
+       .map(({ rel }) => rel);
+-    expect(callers.sort()).toEqual([
+-      'components/Channels/ChannelInfoDialog.tsx',
+-      'components/Profile/ChannelHeader.tsx',
+-    ]);
++    // By module: a migrated caller is read from its `.bloom` file (`stem` drops the extension).
++    expect(callers.sort()).toEqual(
++      ['components/Channels/ChannelInfoDialog.tsx', 'components/Profile/ChannelHeader.tsx'].map(stem),
++    );
+   });
+ });
