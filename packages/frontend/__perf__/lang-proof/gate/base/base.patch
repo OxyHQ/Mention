@@ -1,0 +1,3263 @@
+diff --git a/bun.lock b/bun.lock
+index 6834c2a83..a172dd1f5 100644
+--- a/bun.lock
++++ b/bun.lock
+@@ -109,8 +109,8 @@
+         "@oxy.so/bloom": "catalog:",
+         "@oxy.so/bloom-avatar-native": "0.1.2",
+         "@oxy.so/bloom-data": "0.1.2",
+-        "@oxy.so/bloom-language": "1.7.0",
+-        "@oxy.so/bloom-language-compiler": "1.6.0",
++        "@oxy.so/bloom-language": "file:/home/nate/.local/share/bloom-lang/packs-mention13/runtime-157d5639.tgz",
++        "@oxy.so/bloom-language-compiler": "file:/home/nate/.local/share/bloom-lang/packs-mention13/compiler-50932fa5.tgz",
+         "@oxy.so/bloom-lens": "1.2.0",
+         "@oxy.so/contracts": "catalog:",
+         "@oxy.so/core": "catalog:",
+@@ -346,7 +346,7 @@
+   },
+   "catalog": {
+     "@gemies/sdk": "10.0.1",
+-    "@oxy.so/bloom": "23.9.1",
++    "@oxy.so/bloom": "23.10.0",
+     "@oxy.so/contracts": "7.5.0",
+     "@oxy.so/core": "7.55.0",
+     "@oxy.so/mcp": "1.4.3",
+@@ -580,13 +580,13 @@
+ 
+     "@biomejs/cli-darwin-x64": ["@biomejs/cli-darwin-x64@2.6.4", "", { "os": "darwin", "cpu": "x64" }, "sha512-fxmvkF81srlS3DiMyfm+aG3J0eG+6/BjaxRyjy57KbLSafnq0PO+hHfVWmtH2ty0S7nm6yDXBRwySfFeaRJKRQ=="],
+ 
+-    "@biomejs/cli-linux-arm64": ["@biomejs/cli-linux-arm64@2.6.4", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-6+bK1Y/evmIUiJr7auertuMbiaYVicJhqA1bZyL47lCMWugv8l0gFQCqvR/gN1vZMHYm+HwoTKgeMxdNFCoQTg=="],
++    "@biomejs/cli-linux-arm64": ["@biomejs/cli-linux-arm64@2.6.4", "", { "os": "linux", "cpu": "arm64" }, "sha512-6+bK1Y/evmIUiJr7auertuMbiaYVicJhqA1bZyL47lCMWugv8l0gFQCqvR/gN1vZMHYm+HwoTKgeMxdNFCoQTg=="],
+ 
+-    "@biomejs/cli-linux-arm64-musl": ["@biomejs/cli-linux-arm64-musl@2.6.4", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-31ZaH/MHqPX+O+evRwRrCHQ8W5/9adY+/eMytGGWZnRx1T41QsWIF09+/WujynLBhWZUxNGS5CtsWLwgOFTAyg=="],
++    "@biomejs/cli-linux-arm64-musl": ["@biomejs/cli-linux-arm64-musl@2.6.4", "", { "os": "linux", "cpu": "arm64" }, "sha512-31ZaH/MHqPX+O+evRwRrCHQ8W5/9adY+/eMytGGWZnRx1T41QsWIF09+/WujynLBhWZUxNGS5CtsWLwgOFTAyg=="],
+ 
+-    "@biomejs/cli-linux-x64": ["@biomejs/cli-linux-x64@2.6.4", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-tbFZMdL6dP/ws4edXxYG9WhvaVa1ZDzL4G5DzahnWW7Psib9H+VTdyU4XXVxpJk5j/nYZroSbvSNyYlpW3yCIw=="],
++    "@biomejs/cli-linux-x64": ["@biomejs/cli-linux-x64@2.6.4", "", { "os": "linux", "cpu": "x64" }, "sha512-tbFZMdL6dP/ws4edXxYG9WhvaVa1ZDzL4G5DzahnWW7Psib9H+VTdyU4XXVxpJk5j/nYZroSbvSNyYlpW3yCIw=="],
+ 
+-    "@biomejs/cli-linux-x64-musl": ["@biomejs/cli-linux-x64-musl@2.6.4", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-bomSa2XdQAGGj6Cwdm4M13qE+lN9+AOlW8KtI4hdyVyRRF/Z71qPAi95T4wtdZK0QpBbkTW8hgbZZCwPi4xzIw=="],
++    "@biomejs/cli-linux-x64-musl": ["@biomejs/cli-linux-x64-musl@2.6.4", "", { "os": "linux", "cpu": "x64" }, "sha512-bomSa2XdQAGGj6Cwdm4M13qE+lN9+AOlW8KtI4hdyVyRRF/Z71qPAi95T4wtdZK0QpBbkTW8hgbZZCwPi4xzIw=="],
+ 
+     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.4", "", { "os": "win32", "cpu": "arm64" }, "sha512-eCsqt8Ma3eVap+oyJCDnJZH60SIU464B66n3y38EUTJdM1T/HfZol1FJC9vb+sHToX0ix8XzqPcwJnOzyAJz0g=="],
+ 
+@@ -616,11 +616,11 @@
+ 
+     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
+ 
+-    "@emnapi/core": ["@emnapi/core@2.0.0-beta.3", "", { "dependencies": { "@emnapi/wasi-threads": "2.2.0", "tslib": "^2.4.0" } }, "sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg=="],
++    "@emnapi/core": ["@emnapi/core@1.10.0", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.1", "tslib": "^2.4.0" } }, "sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw=="],
+ 
+-    "@emnapi/runtime": ["@emnapi/runtime@2.0.0-beta.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ayb/PyyLzpwRyFVxeC0uoEHu59QlB1iWGcGsOpXQcaB/Dc+uGfBmNmpCHp3HmTT0t8lSsMmg3j7+tdJW/TlHjQ=="],
++    "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
+ 
+-    "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
++    "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.1", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w=="],
+ 
+     "@esbuild-kit/core-utils": ["@esbuild-kit/core-utils@3.3.2", "", { "dependencies": { "esbuild": "~0.18.20", "source-map-support": "^0.5.21" } }, "sha512-sPRAnw9CdSsRmEtnsl2WXWdyquogVpB3yZ3dgwJfe8zrOzTsV7cJvmwrKVa+0ma5BoiGJ+BoqkMvawbayKUsqQ=="],
+ 
+@@ -738,9 +738,9 @@
+ 
+     "@expo/metro-runtime": ["@expo/metro-runtime@58.0.17", "", { "dependencies": { "@expo/log-box": "^58.0.15", "anser": "^1.4.9", "pretty-format": "^29.7.0", "stacktrace-parser": "^0.1.10", "whatwg-fetch": "^3.0.0" }, "peerDependencies": { "expo": "*", "react": "*", "react-dom": "*", "react-native": "*" }, "optionalPeers": ["react-dom"] }, "sha512-onJvBi90uwLj69F1EaVPmPeds/ndxc2/vNc0Z5n8rqcMKToMyLxGaL3Be6yf7OVjPhGvoDj+LWQ/IcbpN1hnoA=="],
+ 
+-    "@expo/modules-macros-linux-arm64": ["@expo/modules-macros-linux-arm64@0.29.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-wWT0DO/S7UluMJDPi+sPSKX516N//waiKg+qh2To1MYpDEAC6bm7tU6nzWskcXOAe8XYC5Dm/crVY5i8/2k/5A=="],
++    "@expo/modules-macros-linux-arm64": ["@expo/modules-macros-linux-arm64@0.29.0", "", { "os": "linux", "cpu": "arm64" }, "sha512-wWT0DO/S7UluMJDPi+sPSKX516N//waiKg+qh2To1MYpDEAC6bm7tU6nzWskcXOAe8XYC5Dm/crVY5i8/2k/5A=="],
+ 
+-    "@expo/modules-macros-linux-x64": ["@expo/modules-macros-linux-x64@0.29.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-ESYAz3/NZVdEiNyt1pRQ63Px05bZcgn5xHinX90kYTbuRXFxBXYIrjLH27wl8DfasYHP7hnbwUMLo3YLBe/2ag=="],
++    "@expo/modules-macros-linux-x64": ["@expo/modules-macros-linux-x64@0.29.0", "", { "os": "linux", "cpu": "x64" }, "sha512-ESYAz3/NZVdEiNyt1pRQ63Px05bZcgn5xHinX90kYTbuRXFxBXYIrjLH27wl8DfasYHP7hnbwUMLo3YLBe/2ag=="],
+ 
+     "@expo/modules-macros-win32-arm64": ["@expo/modules-macros-win32-arm64@0.29.0", "", { "os": "win32", "cpu": "arm64" }, "sha512-IUZ8s2xg0iz7feY3apUyh6oX8CyPzCuZT3vvGXRfhziTyTDuwoWZx6G2bf9etbJkTQm/rUvX4h9rgtfk+TDptQ=="],
+ 
+@@ -1028,7 +1028,7 @@
+ 
+     "@msgpackr-extract/msgpackr-extract-win32-x64": ["@msgpackr-extract/msgpackr-extract-win32-x64@3.0.4", "", { "os": "win32", "cpu": "x64" }, "sha512-CmCXPQrkbwExx3j946/PtHWHbYJiCRBRDl4BlkRQcJB/YOwQxJRTpoo7aTsortjgoJ1x7opzTSxn7C+ASSLVjQ=="],
+ 
+-    "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.7", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3" } }, "sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ=="],
++    "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.1.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1", "@emnapi/runtime": "^1.7.1" } }, "sha512-ZLv/JdUfkvOy9eCnnBaGfiO+XimbjebAeO+MRQqD/B+FR1tnRN0tpKSJHRbE8sFfS6aqsXZ67TQjfwfsxULVbg=="],
+ 
+     "@noble/ciphers": ["@noble/ciphers@2.4.0", "", {}, "sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw=="],
+ 
+@@ -1064,27 +1064,15 @@
+ 
+     "@oxy.so/app-preset": ["@oxy.so/app-preset@6.9.1", "", { "dependencies": { "parse5": "8.1.0" }, "peerDependencies": { "@expo/router-server": "<59.0.0", "@oxy.so/bloom": "^2.0.0 || ^3.0.0 || ^4.2.0 || ^5.1.0 || >=6.0.0", "@oxy.so/services": ">=13.4.0", "babel-preset-expo": "*", "eslint": ">=9.0.0", "eslint-config-expo": "*", "expo": ">=56.0.0", "expo-build-properties": "*", "expo-font": "<59.0.0", "expo-router": "<59.0.0", "expo-server": "<59.0.0", "nativewind": ">=5.0.0-preview.0", "react": ">=19.0.0 <20.0.0", "react-dom": ">=19.0.0 <20.0.0", "react-native-webgpu": ">=0.5.18 <1.0.0", "react-native-worklets": "*", "sharp": ">=0.33.0", "tailwindcss": ">=4.0.0" }, "optionalPeers": ["@expo/router-server", "@oxy.so/bloom", "babel-preset-expo", "eslint", "eslint-config-expo", "expo-build-properties", "expo-font", "expo-router", "expo-server", "nativewind", "react", "react-dom", "react-native-webgpu", "react-native-worklets", "sharp", "tailwindcss"], "bin": { "oxy-web-pwa": "bin/oxy-web-pwa.js", "oxy-check-keychain-entitlements": "bin/oxy-check-keychain-entitlements.js" } }, "sha512-InuLSUuY4I1OoOu/PaUY1xdwOMau6QavZkvvJWUn7H3tiuocxRffiyrN0f98cOUyALRmwXKxZzLevlv+Z5BBPQ=="],
+ 
+-    "@oxy.so/bloom": ["@oxy.so/bloom@23.9.1", "", { "dependencies": { "@tanstack/react-virtual": "^3.14.23", "react-remove-scroll-bar": "^2.3.8" }, "peerDependencies": { "@lottiefiles/dotlottie-react": ">=0.13.0", "@oxy.so/bloom-lens": ">=1.0.0", "@react-native-community/netinfo": ">=11.1.0", "@shopify/flash-list": ">=2.0.0", "expo": "*", "expo-blur": "*", "expo-clipboard": "*", "expo-font": "*", "expo-haptics": "*", "expo-image": "*", "expo-router": ">=3.0.0", "expo-sharing": "*", "expo-video": "*", "expo-web-browser": "*", "lottie-react-native": ">=7.0.0", "react": ">=19.0.0", "react-dom": ">=19.0.0", "react-native": ">=0.73.0", "react-native-gesture-handler": ">=3.3.0", "react-native-keyboard-controller": ">=1.11.4", "react-native-pager-view": ">=6.0.0", "react-native-reanimated": ">=4.6.0", "react-native-safe-area-context": ">=5.0.0", "react-native-screens": ">=3.16.0", "react-native-svg": ">=13.0.0" }, "optionalPeers": ["@lottiefiles/dotlottie-react", "@oxy.so/bloom-lens", "@react-native-community/netinfo", "@shopify/flash-list", "expo", "expo-clipboard", "expo-font", "expo-haptics", "expo-router", "expo-sharing", "expo-video", "expo-web-browser", "lottie-react-native", "react-dom", "react-native-keyboard-controller", "react-native-pager-view"] }, "sha512-aX025x9CAHb+4vFnDiPpicvFQYJGu71NW7sAvWrkOssWRlF8SgoqMe6wyE0kla1f2kJMKrjCi6l611/EW/URjg=="],
++    "@oxy.so/bloom": ["@oxy.so/bloom@23.10.0", "", { "dependencies": { "@tanstack/react-virtual": "^3.14.23", "react-remove-scroll-bar": "^2.3.8" }, "peerDependencies": { "@lottiefiles/dotlottie-react": ">=0.13.0", "@oxy.so/bloom-lens": ">=1.0.0", "@react-native-community/netinfo": ">=11.1.0", "@shopify/flash-list": ">=2.0.0", "expo": "*", "expo-blur": "*", "expo-clipboard": "*", "expo-font": "*", "expo-haptics": "*", "expo-image": "*", "expo-router": ">=3.0.0", "expo-sharing": "*", "expo-video": "*", "expo-web-browser": "*", "lottie-react-native": ">=7.0.0", "react": ">=19.0.0", "react-dom": ">=19.0.0", "react-native": ">=0.73.0", "react-native-gesture-handler": ">=3.3.0", "react-native-keyboard-controller": ">=1.11.4", "react-native-pager-view": ">=6.0.0", "react-native-reanimated": ">=4.6.0", "react-native-safe-area-context": ">=5.0.0", "react-native-screens": ">=3.16.0", "react-native-svg": ">=13.0.0" }, "optionalPeers": ["@lottiefiles/dotlottie-react", "@oxy.so/bloom-lens", "@react-native-community/netinfo", "@shopify/flash-list", "expo", "expo-clipboard", "expo-font", "expo-haptics", "expo-router", "expo-sharing", "expo-video", "expo-web-browser", "lottie-react-native", "react-dom", "react-native-keyboard-controller", "react-native-pager-view"] }, "sha512-Y6g/EedsY9bQP97FNHdOuIGWUOqfJ+VMZW0n1sxgX5bpcpuh0vWWpwHRdtAPyiXh5D5dLprBKB/pYRQptt7cjQ=="],
+ 
+     "@oxy.so/bloom-avatar-native": ["@oxy.so/bloom-avatar-native@0.1.2", "", { "peerDependencies": { "expo": ">=58 <59", "expo-gl": "58.0.3", "expo-modules-core": ">=58 <59", "react": ">=19", "react-native": ">=0.88" } }, "sha512-xzzTYSjwYxT4ljAbk37pKHt6X71gsPQJ5HiAT+l5fTsOX7b/r1salSCgKr8THbzyhd+BxmNRcQBnVGWBpb+xOQ=="],
+ 
+     "@oxy.so/bloom-data": ["@oxy.so/bloom-data@0.1.2", "", { "peerDependencies": { "react": ">=19.0.0" } }, "sha512-9Ja6weKfKEULgZCOgHSPIDnjcwdDj49OxiG9nPx3XM2A97752mYhvttHdR+qtWpk3HIRkQ57YEfEijeiEOq8WA=="],
+ 
+-    "@oxy.so/bloom-language": ["@oxy.so/bloom-language@1.7.0", "", { "peerDependencies": { "@expo/ui": ">=58.0.0", "@oxy.so/bloom": ">=23.9.1", "expo": "*", "expo-blur": "*", "expo-glass-effect": ">=58.0.0", "expo-router": ">=58.0.0", "react": ">=19.0.0", "react-native": ">=0.81.0", "react-native-reanimated": ">=4.6.0", "react-native-safe-area-context": ">=5.0.0" }, "optionalPeers": ["@expo/ui", "expo", "expo-blur", "expo-glass-effect", "expo-router"] }, "sha512-L88VptsGenGyBGNr37BSxaj3Dpx2Ea3CBmgd4RQiNVVb51hxQ4UncyD8fpL5ypMAKOlNfp72BoLmU4cCgHMF3g=="],
++    "@oxy.so/bloom-language": ["@oxy.so/bloom-language@/home/nate/.local/share/bloom-lang/packs-mention13/runtime-157d5639.tgz", { "peerDependencies": { "@expo/ui": ">=58.0.0", "@oxy.so/bloom": ">=23.9.1", "expo": "*", "expo-blur": "*", "expo-glass-effect": ">=58.0.0", "expo-router": ">=58.0.0", "react": ">=19.0.0", "react-native": ">=0.81.0", "react-native-reanimated": ">=4.6.0", "react-native-safe-area-context": ">=5.0.0" }, "optionalPeers": ["@expo/ui", "expo", "expo-blur", "expo-glass-effect", "expo-router"] }, "sha512-5/gCZnQVA6UBkHtHvaf/i8V9zb3xdwKfDESu2d7FU3hXPufzfGl3stJtges01l89204x5dLIDTp4DrVNzv0t4Q=="],
+ 
+-    "@oxy.so/bloom-language-compiler": ["@oxy.so/bloom-language-compiler@1.6.0", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.31" }, "optionalDependencies": { "@oxy.so/bloom-language-compiler-darwin-arm64": "1.6.0", "@oxy.so/bloom-language-compiler-darwin-x64": "1.6.0", "@oxy.so/bloom-language-compiler-linux-arm64-gnu": "1.6.0", "@oxy.so/bloom-language-compiler-linux-x64-gnu": "1.6.0", "@oxy.so/bloom-language-compiler-wasm32-wasi": "1.6.0", "@oxy.so/bloom-language-compiler-win32-x64-msvc": "1.6.0" }, "peerDependencies": { "metro-source-map": ">=0.83.0" }, "bin": { "bloom-lang-dts": "js/dts.js" } }, "sha512-Sk85vnRwGAoClUcB7USmqIcXA5UoMVqelMz5KrQY88wc2hLIAsCQ/jQh8nT5m7BodeROCo0LA4qcug2fkSvepQ=="],
+-
+-    "@oxy.so/bloom-language-compiler-darwin-arm64": ["@oxy.so/bloom-language-compiler-darwin-arm64@1.6.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-gsAO3oIAP1NVMC7g8WwB9fzAtSDwOKCeJL7v8La6Blu0NG4GsPUNgmYizFLq0ji156C10TYMNw7lno2/YFt22A=="],
+-
+-    "@oxy.so/bloom-language-compiler-darwin-x64": ["@oxy.so/bloom-language-compiler-darwin-x64@1.6.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-IH4OjceIDq3FbldltTqoZukSN8r1ti/58+blkS/MZd9Fhf1e1vKerTsGxCBVOujtqh+h9iKtDqT7QivgCgEKBw=="],
+-
+-    "@oxy.so/bloom-language-compiler-linux-arm64-gnu": ["@oxy.so/bloom-language-compiler-linux-arm64-gnu@1.6.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-JRRiLPWj/DMV98X9spIJ3dLuoKYOT48J6C9k+g+oZIjiDuWdywk+WyZ9CWkUWBuTOIIR3OfzWXjEWYCOX1nxTw=="],
+-
+-    "@oxy.so/bloom-language-compiler-linux-x64-gnu": ["@oxy.so/bloom-language-compiler-linux-x64-gnu@1.6.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-++vp4u55ZBrYFu+P1ru/M08inQAzDe8qDoMBO+0QNhbs2Q3yLC/LtZlsyyp6ZTsPDcGNbseJsq+xNvOFHu1QAQ=="],
+-
+-    "@oxy.so/bloom-language-compiler-wasm32-wasi": ["@oxy.so/bloom-language-compiler-wasm32-wasi@1.6.0", "", { "dependencies": { "@emnapi/core": "2.0.0-beta.3", "@emnapi/runtime": "2.0.0-beta.3", "@napi-rs/wasm-runtime": "~1.2.7" }, "cpu": "none" }, "sha512-+Gnwe+/SIvFf1puel8HGR05EvN2YzXd+vWxCaEKkknWMhxCklKm4DHO0jfsYCqSpRqbhlFfRdY2Jt0obBdTSQw=="],
+-
+-    "@oxy.so/bloom-language-compiler-win32-x64-msvc": ["@oxy.so/bloom-language-compiler-win32-x64-msvc@1.6.0", "", { "os": "win32", "cpu": "x64" }, "sha512-6slgBSpx2ozDB1CrUjU/QBlvlcc9rBwxXXHEOYHG8K0oKXeAAWEVjpUt6ZzuXiYemty92yYeDUmhzkefH74cbw=="],
++    "@oxy.so/bloom-language-compiler": ["@oxy.so/bloom-language-compiler@/home/nate/.local/share/bloom-lang/packs-mention13/compiler-50932fa5.tgz", { "dependencies": { "@jridgewell/trace-mapping": "0.3.31" }, "peerDependencies": { "metro-source-map": ">=0.83.0" }, "bin": { "bloomc": "./js/bloomc.js", "bloom-lang-check": "./js/check.js", "bloom-lang-dts": "./js/dts.js" } }, "sha512-wCUKvIaAsXrbYBd2u8fjzukX5qF3VMxSYqvwUxzHZ5kOIOwkcT82xGDGCKs5QAVngTkruX8qrKoThR5d/FxPXA=="],
+ 
+     "@oxy.so/bloom-lens": ["@oxy.so/bloom-lens@1.2.0", "", { "peerDependencies": { "expo": "*", "react": "*", "react-native": "*" } }, "sha512-37nnn2FcUamjahsf9ljUX1Bcznl+fJqCrQRBKaOe65z1p91MO0ZclbJ41VuXHS7hcorKVW6i8zAJ1uuD1EhfDw=="],
+ 
+@@ -1270,17 +1258,17 @@
+ 
+     "@rolldown/binding-linux-arm-gnueabihf": ["@rolldown/binding-linux-arm-gnueabihf@1.2.16", "", { "os": "linux", "cpu": "arm" }, "sha512-tHdKWbFkFBI687iim3LIyIvyL7j66VvQYkDPss5Stn/qyE2tWkR1YD0dXmXPFKKqT/o5ZEJVsaRsWS2meQwGOA=="],
+ 
+-    "@rolldown/binding-linux-arm64-gnu": ["@rolldown/binding-linux-arm64-gnu@1.2.16", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-FJiLGAblPBMlBEdbOqw6kW6QcXDWAf/oJu7gYs9ZJZwmg+K+/zjFLxPTIY9izJUzxzc24FHvmseyA0IvJSl17w=="],
++    "@rolldown/binding-linux-arm64-gnu": ["@rolldown/binding-linux-arm64-gnu@1.2.16", "", { "os": "linux", "cpu": "arm64" }, "sha512-FJiLGAblPBMlBEdbOqw6kW6QcXDWAf/oJu7gYs9ZJZwmg+K+/zjFLxPTIY9izJUzxzc24FHvmseyA0IvJSl17w=="],
+ 
+-    "@rolldown/binding-linux-arm64-musl": ["@rolldown/binding-linux-arm64-musl@1.2.16", "", { "os": "linux", "cpu": "arm64", "libc": "musl" }, "sha512-hrJpblMsrQ58U9veWpbXzkhV5zStunds6HWLprqq1qauvgBr1E6P+24kLj6lSLI9vjRn/RYpjprhkHQPKGWpNg=="],
++    "@rolldown/binding-linux-arm64-musl": ["@rolldown/binding-linux-arm64-musl@1.2.16", "", { "os": "linux", "cpu": "arm64" }, "sha512-hrJpblMsrQ58U9veWpbXzkhV5zStunds6HWLprqq1qauvgBr1E6P+24kLj6lSLI9vjRn/RYpjprhkHQPKGWpNg=="],
+ 
+-    "@rolldown/binding-linux-ppc64-gnu": ["@rolldown/binding-linux-ppc64-gnu@1.2.16", "", { "os": "linux", "cpu": "ppc64", "libc": "glibc" }, "sha512-qJd/dC6j6CwLG9/s/RP2nb1RZ0GIgj7Ioj7x/SYa3RzjVrlzrmH0fhIOpfvqQDeIsdP0loi+kHaMhJzY1PBIaA=="],
++    "@rolldown/binding-linux-ppc64-gnu": ["@rolldown/binding-linux-ppc64-gnu@1.2.16", "", { "os": "linux", "cpu": "ppc64" }, "sha512-qJd/dC6j6CwLG9/s/RP2nb1RZ0GIgj7Ioj7x/SYa3RzjVrlzrmH0fhIOpfvqQDeIsdP0loi+kHaMhJzY1PBIaA=="],
+ 
+-    "@rolldown/binding-linux-s390x-gnu": ["@rolldown/binding-linux-s390x-gnu@1.2.16", "", { "os": "linux", "cpu": "s390x", "libc": "glibc" }, "sha512-Vx7Xg5uUJuNcujJjI70OICaH0EYj80BtOLZTSN7uOYg8QOLlyKnaG0IW7Fn/J0IpJsaKzmDKMhOQv1JBM9m9vg=="],
++    "@rolldown/binding-linux-s390x-gnu": ["@rolldown/binding-linux-s390x-gnu@1.2.16", "", { "os": "linux", "cpu": "s390x" }, "sha512-Vx7Xg5uUJuNcujJjI70OICaH0EYj80BtOLZTSN7uOYg8QOLlyKnaG0IW7Fn/J0IpJsaKzmDKMhOQv1JBM9m9vg=="],
+ 
+-    "@rolldown/binding-linux-x64-gnu": ["@rolldown/binding-linux-x64-gnu@1.2.16", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-TNKhgE3uJTsTzatUSSYt0Kgo+Oa2uSlSjz4r1aEIea7HX6ULBym4fAlYUhG1i6pjNf2njfCUAfKwr6C3E9Xg1w=="],
++    "@rolldown/binding-linux-x64-gnu": ["@rolldown/binding-linux-x64-gnu@1.2.16", "", { "os": "linux", "cpu": "x64" }, "sha512-TNKhgE3uJTsTzatUSSYt0Kgo+Oa2uSlSjz4r1aEIea7HX6ULBym4fAlYUhG1i6pjNf2njfCUAfKwr6C3E9Xg1w=="],
+ 
+-    "@rolldown/binding-linux-x64-musl": ["@rolldown/binding-linux-x64-musl@1.2.16", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-7chXdpjXZ8qG0+mIxECN3cT9kvhZ3/oZhMX6Pp876P7CDrIy8nJswva6Mq357JR7eYXfuskwZxMeV1SzoZdHrA=="],
++    "@rolldown/binding-linux-x64-musl": ["@rolldown/binding-linux-x64-musl@1.2.16", "", { "os": "linux", "cpu": "x64" }, "sha512-7chXdpjXZ8qG0+mIxECN3cT9kvhZ3/oZhMX6Pp876P7CDrIy8nJswva6Mq357JR7eYXfuskwZxMeV1SzoZdHrA=="],
+ 
+     "@rolldown/binding-openharmony-arm64": ["@rolldown/binding-openharmony-arm64@1.2.16", "", { "os": "none", "cpu": "arm64" }, "sha512-Kwjt+7uNTJK5/MDkGWGVO2KQPnj8yAV75dMpfwyHZrJSXWHrniOB0aUEWlVYf3H1hOqFLIStLdM5QXq6bnKmOQ=="],
+ 
+@@ -1484,7 +1472,7 @@
+ 
+     "@unrs/resolver-binding-linux-s390x-gnu": ["@unrs/resolver-binding-linux-s390x-gnu@1.12.2", "", { "os": "linux", "cpu": "s390x" }, "sha512-HYJtLfXq94q8iZNFT1lknx258wlkkWhZeUXJRqzKBBUJ00CvZ+N33zgbCqimLjsyw5Va6uUxhVa12mI+kaveEw=="],
+ 
+-    "@unrs/resolver-binding-linux-x64-gnu": ["@unrs/resolver-binding-linux-x64-gnu@1.13.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-iwjLeVdZo/8v5OKAeRIC+4VQV045t1EPZr5B/AVLgUQ04IdtNthWzg6not2cNjZgH2gHpSf4fOXMmN83aLO1FA=="],
++    "@unrs/resolver-binding-linux-x64-gnu": ["@unrs/resolver-binding-linux-x64-gnu@1.13.0", "", { "os": "linux", "cpu": "x64" }, "sha512-iwjLeVdZo/8v5OKAeRIC+4VQV045t1EPZr5B/AVLgUQ04IdtNthWzg6not2cNjZgH2gHpSf4fOXMmN83aLO1FA=="],
+ 
+     "@unrs/resolver-binding-linux-x64-musl": ["@unrs/resolver-binding-linux-x64-musl@1.12.2", "", { "os": "linux", "cpu": "x64" }, "sha512-azrt6+5ydLd8Vt210AAFis/lZevSfPw93EJRIJG+xPu4WCJ8K0kppCTpMyLPcKT7H15M4Jnt2tMp5bOvCkRC6A=="],
+ 
+@@ -2510,9 +2498,9 @@
+ 
+     "lightningcss-linux-arm64-musl": ["lightningcss-linux-arm64-musl@1.30.1", "", { "os": "linux", "cpu": "arm64" }, "sha512-jmUQVx4331m6LIX+0wUhBbmMX7TCfjF5FoOH6SD1CttzuYlGNVpA7QnrmLxrsub43ClTINfGSYyHe2HWeLl5CQ=="],
+ 
+-    "lightningcss-linux-x64-gnu": ["lightningcss-linux-x64-gnu@1.30.1", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-piWx3z4wN8J8z3+O5kO74+yr6ze/dKmPnI7vLqfSqI8bccaTGY5xiSGVIJBDd5K5BHlvVLpUB3S2YCfelyJ1bw=="],
++    "lightningcss-linux-x64-gnu": ["lightningcss-linux-x64-gnu@1.30.1", "", { "os": "linux", "cpu": "x64" }, "sha512-piWx3z4wN8J8z3+O5kO74+yr6ze/dKmPnI7vLqfSqI8bccaTGY5xiSGVIJBDd5K5BHlvVLpUB3S2YCfelyJ1bw=="],
+ 
+-    "lightningcss-linux-x64-musl": ["lightningcss-linux-x64-musl@1.30.1", "", { "os": "linux", "cpu": "x64", "libc": "musl" }, "sha512-rRomAK7eIkL+tHY0YPxbc5Dra2gXlI63HL+v1Pdi1a3sC+tJTcFrHX+E86sulgAXeI7rSzDYhPSeHHjqFhqfeQ=="],
++    "lightningcss-linux-x64-musl": ["lightningcss-linux-x64-musl@1.30.1", "", { "os": "linux", "cpu": "x64" }, "sha512-rRomAK7eIkL+tHY0YPxbc5Dra2gXlI63HL+v1Pdi1a3sC+tJTcFrHX+E86sulgAXeI7rSzDYhPSeHHjqFhqfeQ=="],
+ 
+     "lightningcss-win32-arm64-msvc": ["lightningcss-win32-arm64-msvc@1.30.1", "", { "os": "win32", "cpu": "arm64" }, "sha512-mSL4rqPi4iXq5YVqzSsJgMVFENoa4nGTT/GjO2c0Yl9OuQfPsIfncvLrEW6RbbB24WtZ3xP/2CCmI3tNkNV4oA=="],
+ 
+@@ -3468,8 +3456,6 @@
+ 
+     "@google-cloud/storage/mime": ["mime@3.0.0", "", { "bin": { "mime": "cli.js" } }, "sha512-jSCU7/VB1loIWBZe14aEYHU/+1UMEHoaO7qxCOVJOw9GgH72VAWppxNcjU+x9a2k3GSIBXNKxXQFqRvvZ7vr3A=="],
+ 
+-    "@img/sharp-wasm32/@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
+-
+     "@isaacs/cliui/string-width": ["string-width@5.1.2", "", { "dependencies": { "eastasianwidth": "^0.2.0", "emoji-regex": "^9.2.2", "strip-ansi": "^7.0.1" } }, "sha512-HnLOCR3vjcY8beoNLtcjZ5/nxn2afmME6lhrDrebokqMap+XbeW8n9TXpPDOqdGK5qcI3oT0GKTW6wC7EMiVqA=="],
+ 
+     "@isaacs/cliui/wrap-ansi": ["wrap-ansi@8.1.0", "", { "dependencies": { "ansi-styles": "^6.1.0", "string-width": "^5.0.1", "strip-ansi": "^7.0.1" } }, "sha512-si7QWI6zUMq56bESFvagtmzMdGOtoxfR+Sez11Mobfc7tm+VkUckk9bW2UeffTGVUbOksxmSw0AA2gs8g71NCQ=="],
+@@ -3564,12 +3550,8 @@
+ 
+     "@typescript-eslint/utils/@typescript-eslint/typescript-estree": ["@typescript-eslint/typescript-estree@8.62.1", "", { "dependencies": { "@typescript-eslint/project-service": "8.62.1", "@typescript-eslint/tsconfig-utils": "8.62.1", "@typescript-eslint/types": "8.62.1", "@typescript-eslint/visitor-keys": "8.62.1", "debug": "^4.4.3", "minimatch": "^10.2.2", "semver": "^7.7.3", "tinyglobby": "^0.2.15", "ts-api-utils": "^2.5.0" }, "peerDependencies": { "typescript": ">=4.8.4 <6.1.0" } }, "sha512-xMcW9oP9u7fAMXYs9A65CVmtLQe2r//oXINHfi8HV+oiqhih17sbLdhXr4540YWlgpDKQdY854OL5ZrdCiQsAA=="],
+ 
+-    "@unrs/resolver-binding-wasm32-wasi/@emnapi/core": ["@emnapi/core@1.10.0", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.1", "tslib": "^2.4.0" } }, "sha512-yq6OkJ4p82CAfPl0u9mQebQHKPJkY7WrIuk205cTYnYe+k2Z8YBh11FrbRG/H6ihirqcacOgl2BIO8oyMQLeXw=="],
+-
+     "@unrs/resolver-binding-wasm32-wasi/@emnapi/runtime": ["@emnapi/runtime@1.10.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ewvYlk86xUoGI0zQRNq/mC+16R1QeDlKQy21Ki3oSYXNgLb45GV1P6A0M+/s6nyCuNDqe5VpaY84BzXGwVbwFA=="],
+ 
+-    "@unrs/resolver-binding-wasm32-wasi/@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.1.6", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1", "@emnapi/runtime": "^1.7.1" } }, "sha512-ZLv/JdUfkvOy9eCnnBaGfiO+XimbjebAeO+MRQqD/B+FR1tnRN0tpKSJHRbE8sFfS6aqsXZ67TQjfwfsxULVbg=="],
+-
+     "accepts/negotiator": ["negotiator@1.0.0", "", {}, "sha512-8Ofs/AUQh8MaEcrlq5xOX0CQ9ypTF5dl78mjlMNfOK08fzpgTHQRQPBxcPlEtIw0yRpws+Zo/3r+5WRby7u3Gg=="],
+ 
+     "agent-base/debug": ["debug@4.4.3", "", { "dependencies": { "ms": "^2.1.3" }, "peerDependencies": { "supports-color": "*" }, "optionalPeers": ["supports-color"] }, "sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA=="],
+@@ -4058,8 +4040,6 @@
+ 
+     "@typescript-eslint/utils/@typescript-eslint/typescript-estree/minimatch": ["minimatch@10.2.5", "", { "dependencies": { "brace-expansion": "^5.0.5" } }, "sha512-MULkVLfKGYDFYejP07QOurDLLQpcjk7Fw+7jXS2R2czRQzR56yHRveU5NDJEOviH+hETZKSkIk5c+T23GjFUMg=="],
+ 
+-    "@unrs/resolver-binding-wasm32-wasi/@emnapi/core/@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.1", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w=="],
+-
+     "ajv-formats/ajv/json-schema-traverse": ["json-schema-traverse@1.0.0", "", {}, "sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug=="],
+ 
+     "babel-plugin-syntax-hermes-parser/hermes-parser/hermes-estree": ["hermes-estree@0.36.0", "", {}, "sha512-A1+8zn5oss2CFP7pKsOaxorQG6FNIz1WU1VDqruLPPZl3LVgeE2C5xfFg8Ow6/Ow4mSslLLtYP1J3n38eKyW9w=="],
+diff --git a/package.json b/package.json
+index 9417c7dc2..a1242b9f9 100644
+--- a/package.json
++++ b/package.json
+@@ -10,7 +10,7 @@
+       "packages/*"
+     ],
+     "catalog": {
+-      "@oxy.so/bloom": "23.9.1",
++      "@oxy.so/bloom": "23.10.0",
+       "@oxy.so/contracts": "7.5.0",
+       "@oxy.so/core": "7.55.0",
+       "@oxy.so/mcp": "1.4.3",
+diff --git a/packages/frontend/__perf__/lang-proof/variants/cleaned.tsx b/packages/frontend/__perf__/lang-proof/variants/cleaned.tsx
+index 08dfd69b7..08eeb5203 100644
+--- a/packages/frontend/__perf__/lang-proof/variants/cleaned.tsx
++++ b/packages/frontend/__perf__/lang-proof/variants/cleaned.tsx
+@@ -10,19 +10,10 @@ import { logger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import {
+-  Button,
+-  Embed,
+-  GroupedSection,
+-  GroupedSectionItem,
+-  Loading,
+-  SettingsSection,
+-  Text,
+-  Toggle,
+-  VStack,
+-  toast,
+-  view,
+-} from '@oxy.so/bloom-language';
++import { Button, Embed, Loading, Text, VStack, toast, view } from '@oxy.so/bloom-language';
++import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ interface NotificationPreferences {
+   pushEnabled: boolean;
+diff --git a/packages/frontend/__perf__/lang-proof/variants/original.tsx b/packages/frontend/__perf__/lang-proof/variants/original.tsx
+index c0c80b63f..f43a6ff74 100644
+--- a/packages/frontend/__perf__/lang-proof/variants/original.tsx
++++ b/packages/frontend/__perf__/lang-proof/variants/original.tsx
+@@ -12,15 +12,17 @@ import { useTranslation } from 'react-i18next';
+ import {
+   Button as LButton,
+   Embed,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   Loading as LLoading,
+-  SettingsSection as LSettingsSection,
+   Text,
+-  Toggle,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ interface NotificationPreferences {
+   pushEnabled: boolean;
+diff --git a/packages/frontend/app/(app)/(tabs)/(home)/index.tsx b/packages/frontend/app/(app)/(tabs)/(home)/index.tsx
+index a89588f0a..9ccf6828e 100644
+--- a/packages/frontend/app/(app)/(tabs)/(home)/index.tsx
++++ b/packages/frontend/app/(app)/(tabs)/(home)/index.tsx
+@@ -11,7 +11,8 @@ import { SEO } from '@/components/SEO';
+ import { siteStructuredData } from '@mention/shared-types/seo';
+ import { INSTANCE_LOGO_URL, INSTANCE_NAME, WEB_BASE_URL } from '@/config';
+ import { useAuth } from '@oxy.so/services/ui/client';
+-import { Embed, Group, TabItem, Tabs as LTabs, toElement } from '@oxy.so/bloom-language';
++import { Embed, Group, toElement } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /**
+diff --git a/packages/frontend/app/(app)/(tabs)/notifications/index.tsx b/packages/frontend/app/(app)/(tabs)/notifications/index.tsx
+index 95bef7d6b..5147612bc 100644
+--- a/packages/frontend/app/(app)/(tabs)/notifications/index.tsx
++++ b/packages/frontend/app/(app)/(tabs)/notifications/index.tsx
+@@ -15,9 +15,8 @@ import {
+   defineTokens,
+   toElement,
+   toElement as LtoElement,
+-  TabItem,
+-  Tabs as LTabs,
+ } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
+ import { RiHand } from '@oxy.so/bloom/icons/RiHand';
+diff --git a/packages/frontend/app/(app)/(tabs)/videos.tsx b/packages/frontend/app/(app)/(tabs)/videos.tsx
+index ec0066944..9ae71afe5 100644
+--- a/packages/frontend/app/(app)/(tabs)/videos.tsx
++++ b/packages/frontend/app/(app)/(tabs)/videos.tsx
+@@ -89,7 +89,6 @@ import {
+   HStack,
+   Icon,
+   RawText,
+-  SpinnerIcon,
+   VStack,
+   defineTokens,
+   toElement,
+@@ -98,6 +97,7 @@ import {
+   toElement as LtoElement,
+   Header,
+ } from '@oxy.so/bloom-language';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ 
+ // ── Tuning constants ─────────────────────────────────────────────
+ const FEED_PAGE_LIMIT = 20;
+diff --git a/packages/frontend/app/(app)/communities/[id]/bans.tsx b/packages/frontend/app/(app)/communities/[id]/bans.tsx
+index 8f0a1b074..958b91b70 100644
+--- a/packages/frontend/app/(app)/communities/[id]/bans.tsx
++++ b/packages/frontend/app/(app)/communities/[id]/bans.tsx
+@@ -21,12 +21,12 @@ import {
+   Embed,
+   Header,
+   RawText,
+-  Row,
+   ScrollView,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /**
+diff --git a/packages/frontend/app/(app)/explore/_layout.tsx b/packages/frontend/app/(app)/explore/_layout.tsx
+index cc8b0b381..61e3d00b9 100644
+--- a/packages/frontend/app/(app)/explore/_layout.tsx
++++ b/packages/frontend/app/(app)/explore/_layout.tsx
+@@ -2,16 +2,8 @@ import { useTranslation } from 'react-i18next';
+ import { useRouter, Slot, usePathname, type Href } from '@/lib/navigation/router';
+ import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
+ import { SEO } from '@/components/SEO';
+-import {
+-  Button,
+-  Embed,
+-  Group,
+-  Header,
+-  Icon,
+-  TabItem,
+-  Tabs as LTabs,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Button, Embed, Group, Header, Icon, toElement } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /**
+diff --git a/packages/frontend/app/(app)/explore/trending.tsx b/packages/frontend/app/(app)/explore/trending.tsx
+index 19266bc2b..06b3b17f0 100644
+--- a/packages/frontend/app/(app)/explore/trending.tsx
++++ b/packages/frontend/app/(app)/explore/trending.tsx
+@@ -24,10 +24,9 @@ import {
+   RawText,
+   ScrollView,
+   VStack,
+-  VirtualList,
+-  type VirtualListRow,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { VirtualList, type VirtualListRow } from '@oxy.so/bloom-language/list';
+ 
+ /**
+  * Explore › Trending (route `/explore/trending`).
+diff --git a/packages/frontend/app/(app)/feeds.tsx b/packages/frontend/app/(app)/feeds.tsx
+index 6b57b36f6..5882ad6ef 100644
+--- a/packages/frontend/app/(app)/feeds.tsx
++++ b/packages/frontend/app/(app)/feeds.tsx
+@@ -40,7 +40,6 @@ import {
+   Header,
+   Icon,
+   RawText,
+-  Search as LSearch,
+   VStack,
+   defineTokens,
+   toElement,
+@@ -51,6 +50,7 @@ import {
+   FAB,
+   identity,
+ } from '@oxy.so/bloom-language';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ const appColors = defineTokens({ color: { hexfff: '#fff' } });
+diff --git a/packages/frontend/app/(app)/feeds/[id].tsx b/packages/frontend/app/(app)/feeds/[id].tsx
+index 0caee94ab..2868714bf 100644
+--- a/packages/frontend/app/(app)/feeds/[id].tsx
++++ b/packages/frontend/app/(app)/feeds/[id].tsx
+@@ -30,13 +30,11 @@ import { useTranslation } from 'react-i18next';
+ import {
+   Avatar as LAvatar,
+   Button as LButton,
+-  Dialog,
+   Divider as LDivider,
+   Embed,
+   HStack,
+   Icon,
+   RawText,
+-  TextEditor,
+   VStack,
+   defineTokens,
+   toElement,
+@@ -44,14 +42,15 @@ import {
+   Embed as LEmbed,
+   Header,
+   Icon as LIcon,
+-  TabItem,
+-  Tabs as LTabs,
+   VStack as LVStack,
+   toElement as LtoElement,
+   Header as LHeader,
+   Group,
+   ScrollView,
+ } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
++import { TextEditor } from '@oxy.so/bloom-language/inputs';
++import { Dialog } from '@oxy.so/bloom-language/overlays';
+ import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
+ import { getNormalizedUserHandle } from '@oxy.so/core';
+ import { ProfileHoverCard } from '@/components/ProfileHoverCard';
+diff --git a/packages/frontend/app/(app)/feeds/marketplace.tsx b/packages/frontend/app/(app)/feeds/marketplace.tsx
+index a0bb3ec8e..3f1e6adb3 100644
+--- a/packages/frontend/app/(app)/feeds/marketplace.tsx
++++ b/packages/frontend/app/(app)/feeds/marketplace.tsx
+@@ -33,13 +33,13 @@ import {
+   Icon,
+   RawText,
+   ScrollView as LScrollView,
+-  Search as LSearch,
+   VStack,
+-  VirtualList,
+   toElement,
+   Embed as LEmbed,
+   defineTokens,
+ } from '@oxy.so/bloom-language';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { VirtualList } from '@oxy.so/bloom-language/list';
+ 
+ import { screen as Lscreen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/jobs/[id].tsx b/packages/frontend/app/(app)/jobs/[id].tsx
+index 98f720752..591422475 100644
+--- a/packages/frontend/app/(app)/jobs/[id].tsx
++++ b/packages/frontend/app/(app)/jobs/[id].tsx
+@@ -21,7 +21,6 @@ import {
+   Avatar as LAvatar,
+   Badge as LBadge,
+   Button as LButton,
+-  Chip as LChip,
+   Embed,
+   HStack,
+   Header,
+@@ -32,6 +31,7 @@ import {
+   defineTokens,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Chip as LChip } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** The employer's avatar beside its name, 28pt, off the avatar scale. */
+diff --git a/packages/frontend/app/(app)/jobs/[id]/applications.tsx b/packages/frontend/app/(app)/jobs/[id]/applications.tsx
+index 581d4c730..64ee2e1a2 100644
+--- a/packages/frontend/app/(app)/jobs/[id]/applications.tsx
++++ b/packages/frontend/app/(app)/jobs/[id]/applications.tsx
+@@ -16,17 +16,16 @@ import { EmptyState } from '@/components/common/EmptyState';
+ 
+ import {
+   Badge as LBadge,
+-  Card as LCard,
+-  Chip as LChip,
+   Embed,
+   HStack,
+   Header,
+   RawText,
+   Text as LText,
+   VStack,
+-  VirtualList,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard, Chip as LChip } from '@oxy.so/bloom-language/containers';
++import { VirtualList } from '@oxy.so/bloom-language/list';
+ import { screen as Lscreen } from '@oxy.so/bloom-language/router';
+ 
+ const STATUS_TONE: Record<
+diff --git a/packages/frontend/app/(app)/jobs/[id]/apply.tsx b/packages/frontend/app/(app)/jobs/[id]/apply.tsx
+index 4c74648da..cf3421770 100644
+--- a/packages/frontend/app/(app)/jobs/[id]/apply.tsx
++++ b/packages/frontend/app/(app)/jobs/[id]/apply.tsx
+@@ -14,24 +14,24 @@ import { jobsService, recordJobMetric } from '@/services/jobsService';
+ import { jobApplicationsService, getJobErrorMessage } from '@/services/jobApplicationsService';
+ import {
+   Button as LButton,
+-  Chip as LChip,
+   Embed,
+-  Field as LField,
+   HStack,
+   Header,
+-  InputGroup,
+-  InputGroupAddon,
+   RawText,
+   ScrollView,
+   Text as LText,
+-  TextEditor,
+-  TextField as LTextField,
+   VStack,
+   toElement,
+-  Card as LCard,
+   Embed as LEmbed,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Chip as LChip, Card as LCard } from '@oxy.so/bloom-language/containers';
++import { InputGroup, InputGroupAddon } from '@oxy.so/bloom-language/input-group';
++import {
++  Field as LField,
++  TextEditor,
++  TextField as LTextField,
++} from '@oxy.so/bloom-language/inputs';
+ 
+ import { screen as Lscreen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/jobs/create.tsx b/packages/frontend/app/(app)/jobs/create.tsx
+index 37c28d7f6..e469dcd9c 100644
+--- a/packages/frontend/app/(app)/jobs/create.tsx
++++ b/packages/frontend/app/(app)/jobs/create.tsx
+@@ -21,18 +21,17 @@ import { LazyJobFormFields } from '@/components/sharedRouteScreens';
+ import {
+   Avatar as LAvatar,
+   Button as LButton,
+-  Card as LCard,
+-  Dialog as LDialog,
+   Embed,
+-  Field as LField,
+   HStack,
+   Header,
+   RawText,
+-  Row,
+   ScrollView,
+   Text as LText,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard, Row } from '@oxy.so/bloom-language/containers';
++import { Field as LField } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ const ELIGIBLE_KINDS: readonly string[] = MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS;
+diff --git a/packages/frontend/app/(app)/jobs/index.tsx b/packages/frontend/app/(app)/jobs/index.tsx
+index 73e92a785..6196c2651 100644
+--- a/packages/frontend/app/(app)/jobs/index.tsx
++++ b/packages/frontend/app/(app)/jobs/index.tsx
+@@ -23,22 +23,24 @@ import JobDiscoveryResultCard, {
+ import { EmptyState } from '@/components/common/EmptyState';
+ import {
+   Button as LButton,
+-  Chip as LChip,
+   Embed,
+-  Field as LField,
+   HStack,
+   Header,
+-  Option,
+-  Search as LSearch,
+-  Segmented,
+   Text,
+-  TextField as LTextField,
+   VStack,
+-  VirtualList as LVirtualList,
+   toElement,
+   Embed as LEmbed,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Chip as LChip } from '@oxy.so/bloom-language/containers';
++import {
++  Field as LField,
++  Option,
++  Search as LSearch,
++  Segmented,
++  TextField as LTextField,
++} from '@oxy.so/bloom-language/inputs';
++import { VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
+ 
+ import { screen as Lscreen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/jobs/mine.tsx b/packages/frontend/app/(app)/jobs/mine.tsx
+index f199402d0..308700185 100644
+--- a/packages/frontend/app/(app)/jobs/mine.tsx
++++ b/packages/frontend/app/(app)/jobs/mine.tsx
+@@ -20,17 +20,16 @@ import { EmptyState } from '@/components/common/EmptyState';
+ import {
+   Badge as LBadge,
+   Button as LButton,
+-  Card as LCard,
+   Embed,
+   HStack,
+   Header,
+   RawText,
+-  Row,
+   ScrollView,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard, Row } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ type JobAction = 'publish' | 'pause' | 'close' | 'duplicate';
+diff --git a/packages/frontend/app/(app)/lanes.tsx b/packages/frontend/app/(app)/lanes.tsx
+index 50539f264..00090b59d 100644
+--- a/packages/frontend/app/(app)/lanes.tsx
++++ b/packages/frontend/app/(app)/lanes.tsx
+@@ -34,8 +34,6 @@ import { SEO } from '@/components/SEO';
+ 
+ import {
+   Embed,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   HStack,
+   Header,
+   Icon,
+@@ -50,6 +48,10 @@ import {
+   Group,
+   defineTokens,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/lists/[id].tsx b/packages/frontend/app/(app)/lists/[id].tsx
+index 82294d233..77babe4fe 100644
+--- a/packages/frontend/app/(app)/lists/[id].tsx
++++ b/packages/frontend/app/(app)/lists/[id].tsx
+@@ -40,8 +40,6 @@ import {
+   Icon,
+   RawText,
+   ScrollView,
+-  TabItem,
+-  Tabs as LTabs,
+   VStack,
+   defineTokens,
+   toElement,
+@@ -51,6 +49,7 @@ import {
+   Group,
+   ScrollView as LScrollView,
+ } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ const appColors = defineTokens({ color: { hexfff: '#fff' } });
+ 
+diff --git a/packages/frontend/app/(app)/lists/[id]/edit.tsx b/packages/frontend/app/(app)/lists/[id]/edit.tsx
+index 97fad303b..6ecf04ea9 100644
+--- a/packages/frontend/app/(app)/lists/[id]/edit.tsx
++++ b/packages/frontend/app/(app)/lists/[id]/edit.tsx
+@@ -18,22 +18,21 @@ import type { User } from '@oxy.so/core';
+ import { displayNameOrHandle } from '@/utils/displayName';
+ import {
+   Avatar as LAvatar,
+-  Card as LCard,
+   Divider as LDivider,
+   Embed,
+-  Field as LField,
+   Header,
+   HStack,
+   Icon,
+   RawText,
+   ScrollView,
+-  SpinnerIcon,
+   toElement,
+   VStack,
+   Embed as LEmbed,
+-  Search as LSearch,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import { Field as LField, Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/lists/create.tsx b/packages/frontend/app/(app)/lists/create.tsx
+index 48007f3a1..984af75d2 100644
+--- a/packages/frontend/app/(app)/lists/create.tsx
++++ b/packages/frontend/app/(app)/lists/create.tsx
+@@ -9,23 +9,25 @@ import { useTranslation } from 'react-i18next';
+ import { SignInRequired } from '@/components/common/SignInRequired';
+ import type { User } from '@oxy.so/core';
+ import {
+-  Card as LCard,
+   Divider as LDivider,
+   Embed,
+-  Field as LField,
+   Header,
+   HStack,
+   RawText,
+   ScrollView,
+-  TextEditor,
+-  TextField,
+   toElement,
+-  Toggle,
+   VStack,
+   Embed as LEmbed,
+-  Search as LSearch,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import {
++  Field as LField,
++  TextEditor,
++  TextField,
++  Toggle,
++  Search as LSearch,
++} from '@oxy.so/bloom-language/inputs';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/live-rooms/[id].tsx b/packages/frontend/app/(app)/live-rooms/[id].tsx
+index 261f8ac73..9243f1497 100644
+--- a/packages/frontend/app/(app)/live-rooms/[id].tsx
++++ b/packages/frontend/app/(app)/live-rooms/[id].tsx
+@@ -40,7 +40,6 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
+ import {
+   Avatar,
+   Button as LButton,
+-  Card,
+   Divider as LDivider,
+   Embed,
+   HStack,
+@@ -59,6 +58,7 @@ import {
+   PageFooter as LPageFooter,
+   AvatarGroup as LAvatarGroup,
+ } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/memberships/[id].tsx b/packages/frontend/app/(app)/memberships/[id].tsx
+index 4d56d7340..70e22f151 100644
+--- a/packages/frontend/app/(app)/memberships/[id].tsx
++++ b/packages/frontend/app/(app)/memberships/[id].tsx
+@@ -24,18 +24,17 @@ import type { MembershipCommunity, MembershipLandingResponse } from '@mention/sh
+ 
+ import {
+   Button as LButton,
+-  Card as LCard,
+   Embed,
+   HStack,
+   Header,
+   RawText,
+   ScrollView,
+   Text as LText,
+-  TextEditor,
+-  TextField as LTextField,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import { TextEditor, TextField as LTextField } from '@oxy.so/bloom-language/inputs';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ export default screen(function MembershipCommunityScreen() {
+diff --git a/packages/frontend/app/(app)/memberships/create.tsx b/packages/frontend/app/(app)/memberships/create.tsx
+index f7c44957f..0ae011809 100644
+--- a/packages/frontend/app/(app)/memberships/create.tsx
++++ b/packages/frontend/app/(app)/memberships/create.tsx
+@@ -16,10 +16,9 @@ import {
+   RawText,
+   ScrollView,
+   Text as LText,
+-  TextEditor,
+-  TextField as LTextField,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { TextEditor, TextField as LTextField } from '@oxy.so/bloom-language/inputs';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ export default screen(function CreateMembershipScreen() {
+diff --git a/packages/frontend/app/(app)/memberships/index.tsx b/packages/frontend/app/(app)/memberships/index.tsx
+index e7cfd236e..1cc1db150 100644
+--- a/packages/frontend/app/(app)/memberships/index.tsx
++++ b/packages/frontend/app/(app)/memberships/index.tsx
+@@ -10,7 +10,6 @@ import { membershipKeys, membershipQueryPolicy } from '@/components/Memberships/
+ 
+ import {
+   Button as LButton,
+-  Card as LCard,
+   Embed,
+   Header,
+   RawText,
+@@ -19,6 +18,7 @@ import {
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ export default screen(function MembershipsScreen() {
+diff --git a/packages/frontend/app/(app)/moderation/labelers.tsx b/packages/frontend/app/(app)/moderation/labelers.tsx
+index 6f898935c..3d26f6ad8 100644
+--- a/packages/frontend/app/(app)/moderation/labelers.tsx
++++ b/packages/frontend/app/(app)/moderation/labelers.tsx
+@@ -18,7 +18,6 @@ import {
+   Icon,
+   Loading,
+   RawText,
+-  Search as LSearch,
+   VStack,
+   defineTokens,
+   toElement,
+@@ -26,6 +25,7 @@ import {
+   ScrollView,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ import { accountCacheWriter } from '@/lib/queryClient';
+diff --git a/packages/frontend/app/(app)/notifications/private-mentions.tsx b/packages/frontend/app/(app)/notifications/private-mentions.tsx
+index e12d2acde..5fa98414a 100644
+--- a/packages/frontend/app/(app)/notifications/private-mentions.tsx
++++ b/packages/frontend/app/(app)/notifications/private-mentions.tsx
+@@ -6,15 +6,8 @@ import { EmptyState } from '@/components/common/EmptyState';
+ import { SEO } from '@/components/SEO';
+ import { PrivateMentionRow } from '@/components/privateMentions/PrivateMentionRow';
+ import { usePrivateMentionConversations } from '@/hooks/usePrivateMentionConversations';
+-import {
+-  Embed,
+-  Header,
+-  List,
+-  VStack,
+-  toElement,
+-  Group,
+-  VirtualList as LVirtualList,
+-} from '@oxy.so/bloom-language';
++import { Embed, Header, VStack, toElement, Group } from '@oxy.so/bloom-language';
++import { List, VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/plus.tsx b/packages/frontend/app/(app)/plus.tsx
+index cac0f39fc..97e24bd3f 100644
+--- a/packages/frontend/app/(app)/plus.tsx
++++ b/packages/frontend/app/(app)/plus.tsx
+@@ -22,18 +22,19 @@ import {
+   Button as LButton,
+   Embed,
+   Group,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   HStack,
+   Header,
+   Icon,
+-  Option,
+   ScrollView,
+-  Segmented,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { Option, Segmented } from '@oxy.so/bloom-language/inputs';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** Mention Plus is sold individually and is also included with Oxy One. */
+diff --git a/packages/frontend/app/(app)/saved.tsx b/packages/frontend/app/(app)/saved.tsx
+index e7cdffad9..54dddc396 100644
+--- a/packages/frontend/app/(app)/saved.tsx
++++ b/packages/frontend/app/(app)/saved.tsx
+@@ -19,23 +19,20 @@ import SavedPostsList, { type SavedPost } from '@/components/saved/SavedPostsLis
+ import { usePostsStore } from '@/stores/postsStore';
+ import {
+   Button as LButton,
+-  Dialog as LDialog,
+   Embed,
+   HStack,
+   Header,
+-  Search as LSearch,
+   Text,
+-  TextField as LTextField,
+   VStack,
+   toElement,
+-  TabItem,
+-  Tabs as LTabs,
+   toElement as LtoElement,
+   FAB,
+   Icon,
+   identity,
+-  Row,
+ } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs, Row } from '@oxy.so/bloom-language/containers';
++import { Search as LSearch, TextField as LTextField } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ const PAGE_SIZE = 30;
+ const SEARCH_DEBOUNCE_MS = 400;
+diff --git a/packages/frontend/app/(app)/search/index.tsx b/packages/frontend/app/(app)/search/index.tsx
+index 8995270f3..59b2fa158 100644
+--- a/packages/frontend/app/(app)/search/index.tsx
++++ b/packages/frontend/app/(app)/search/index.tsx
+@@ -69,19 +69,10 @@ import { logger } from '@oxy.so/core/logger';
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { useLatchedState } from '@/hooks/useLatchedState';
+ import { useSearchAllSources } from '@/hooks/useSearchAllSources';
+-import {
+-  Embed,
+-  HStack,
+-  Header,
+-  Icon,
+-  RawText,
+-  TabItem,
+-  Tabs as LTabs,
+-  VStack,
+-  VirtualList as LVirtualList,
+-  toElement,
+-  Search as LSearch,
+-} from '@oxy.so/bloom-language';
++import { Embed, HStack, Header, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
+ 
+ type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
+ type SearchTab = 'all' | ResultTab;
+diff --git a/packages/frontend/app/(app)/starter-packs/[id]/edit.tsx b/packages/frontend/app/(app)/starter-packs/[id]/edit.tsx
+index d224f9322..563be4725 100644
+--- a/packages/frontend/app/(app)/starter-packs/[id]/edit.tsx
++++ b/packages/frontend/app/(app)/starter-packs/[id]/edit.tsx
+@@ -21,24 +21,25 @@ import type { User } from '@oxy.so/core';
+ import {
+   Avatar as LAvatar,
+   Button as LButton,
+-  Card as LCard,
+   Divider as LDivider,
+   Embed,
+-  Field as LField,
+   Header,
+   HStack,
+   Icon,
+   RawText,
+-  Row,
+   ScrollView,
+-  SpinnerIcon,
+-  TextEditor,
+-  TextField,
+   Text as LText,
+   toElement,
+   VStack,
+-  Search as LSearch,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard, Row } from '@oxy.so/bloom-language/containers';
++import {
++  Field as LField,
++  TextEditor,
++  TextField,
++  Search as LSearch,
++} from '@oxy.so/bloom-language/inputs';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/starter-packs/create.tsx b/packages/frontend/app/(app)/starter-packs/create.tsx
+index 0108ff8a5..bf791c0f5 100644
+--- a/packages/frontend/app/(app)/starter-packs/create.tsx
++++ b/packages/frontend/app/(app)/starter-packs/create.tsx
+@@ -10,21 +10,23 @@ import type { User } from '@oxy.so/core';
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { SignInRequired } from '@/components/common/SignInRequired';
+ import {
+-  Card as LCard,
+   Divider as LDivider,
+   Embed,
+-  Field as LField,
+   Header,
+   HStack,
+   RawText,
+   ScrollView,
+-  TextEditor,
+-  TextField,
+   toElement,
+   VStack,
+-  Search as LSearch,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import {
++  Field as LField,
++  TextEditor,
++  TextField,
++  Search as LSearch,
++} from '@oxy.so/bloom-language/inputs';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/app/(app)/t/[name].tsx b/packages/frontend/app/(app)/t/[name].tsx
+index fe959fd75..39060327c 100644
+--- a/packages/frontend/app/(app)/t/[name].tsx
++++ b/packages/frontend/app/(app)/t/[name].tsx
+@@ -35,10 +35,9 @@ import {
+   Text as LText,
+   VStack,
+   toElement,
+-  TabItem,
+-  Tabs as LTabs,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** How the topic's posts are ordered. `top` is the default, as on the mock. */
+diff --git a/packages/frontend/components/AccountInfoScreen.tsx b/packages/frontend/components/AccountInfoScreen.tsx
+index 0ff626115..1ee68051e 100644
+--- a/packages/frontend/components/AccountInfoScreen.tsx
++++ b/packages/frontend/components/AccountInfoScreen.tsx
+@@ -38,8 +38,6 @@ import { useTheme } from '@oxy.so/bloom/theme';
+ 
+ import {
+   Embed,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   Header,
+   Icon,
+   ScrollView,
+@@ -49,6 +47,10 @@ import {
+   toElement,
+   defineModifier,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** The title's spacing, as the profile header draws it. */
+diff --git a/packages/frontend/components/AddToStarterPackSheet.tsx b/packages/frontend/components/AddToStarterPackSheet.tsx
+index de0edb6cb..4c7c8a21c 100644
+--- a/packages/frontend/components/AddToStarterPackSheet.tsx
++++ b/packages/frontend/components/AddToStarterPackSheet.tsx
+@@ -14,16 +14,16 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { RiRocket2Line } from '@oxy.so/bloom/icons/RiRocket2Line';
+ 
+ import {
+-  Checkbox as LCheckbox,
+   defineTokens,
+   Embed,
+   HStack,
+   Icon,
+   RawText,
+-  SpinnerIcon,
+   toElement,
+   VStack,
+ } from '@oxy.so/bloom-language';
++import { Checkbox as LCheckbox } from '@oxy.so/bloom-language/inputs';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ import { accountCacheWriter } from '@/lib/queryClient';
+ const appColors = defineTokens({ color: { hexfff: '#fff' } });
+ 
+diff --git a/packages/frontend/components/BoostScreen.tsx b/packages/frontend/components/BoostScreen.tsx
+index 6f5a98936..753dbc5ed 100644
+--- a/packages/frontend/components/BoostScreen.tsx
++++ b/packages/frontend/components/BoostScreen.tsx
+@@ -18,7 +18,6 @@ import { useTheme } from '@oxy.so/bloom/theme';
+ import { useTranslation } from 'react-i18next';
+ import { logger } from '@oxy.so/core/logger';
+ import {
+-  Dialog,
+   Divider as LDivider,
+   Embed,
+   Group,
+@@ -30,6 +29,7 @@ import {
+   defineTokens,
+   defineModifier,
+ } from '@oxy.so/bloom-language';
++import { Dialog } from '@oxy.so/bloom-language/overlays';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** The boosted post's handle, at 13pt. */
+diff --git a/packages/frontend/components/ChannelScreen.tsx b/packages/frontend/components/ChannelScreen.tsx
+index ac3a64544..dca191328 100644
+--- a/packages/frontend/components/ChannelScreen.tsx
++++ b/packages/frontend/components/ChannelScreen.tsx
+@@ -55,11 +55,10 @@ import {
+   HStack,
+   Icon,
+   Item,
+-  TabItem,
+-  Tabs as LTabs,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ 
+ interface ChannelProfileProps {
+   username: string;
+diff --git a/packages/frontend/components/Channels/ChannelInfoDialog.tsx b/packages/frontend/components/Channels/ChannelInfoDialog.tsx
+index 2f1490c49..1f5c6d441 100644
+--- a/packages/frontend/components/Channels/ChannelInfoDialog.tsx
++++ b/packages/frontend/components/Channels/ChannelInfoDialog.tsx
+@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
+ import { RiMegaphoneLine } from '@oxy.so/bloom/icons/RiMegaphoneLine';
+ import {
+   Button as LButton,
+-  Dialog as LDialog,
+   Embed,
+   HStack,
+   Icon,
+@@ -12,6 +11,7 @@ import {
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ type ExplainerStep = 0 | 1 | 2;
+ 
+diff --git a/packages/frontend/components/Commerce/ProfileShop.tsx b/packages/frontend/components/Commerce/ProfileShop.tsx
+index b8f057f70..163966896 100644
+--- a/packages/frontend/components/Commerce/ProfileShop.tsx
++++ b/packages/frontend/components/Commerce/ProfileShop.tsx
+@@ -34,12 +34,11 @@ import {
+   HStack,
+   RawText,
+   Text as LText,
+-  Toggle,
+   VStack,
+   toElement,
+-  Search as LSearch,
+-  VirtualList as LVirtualList,
+ } from '@oxy.so/bloom-language';
++import { Toggle, Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
+ 
+ type ShopRow =
+   | { kind: 'content'; key: string; element: ReactElement }
+diff --git a/packages/frontend/components/Commerce/StorefrontSettings.tsx b/packages/frontend/components/Commerce/StorefrontSettings.tsx
+index 07f370c68..aaac68f7f 100644
+--- a/packages/frontend/components/Commerce/StorefrontSettings.tsx
++++ b/packages/frontend/components/Commerce/StorefrontSettings.tsx
+@@ -10,11 +10,11 @@ import {
+   Button as LButton,
+   Embed,
+   RawText,
+-  Search as LSearch,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ export function StorefrontSettings({ accountId }: { accountId: string }) {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/CommunityNotes/CommunityNotesScreen.tsx b/packages/frontend/components/CommunityNotes/CommunityNotesScreen.tsx
+index ddd4f361e..4d318516a 100644
+--- a/packages/frontend/components/CommunityNotes/CommunityNotesScreen.tsx
++++ b/packages/frontend/components/CommunityNotes/CommunityNotesScreen.tsx
+@@ -13,16 +13,8 @@ import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
+ import { CommunityNoteCard } from './CommunityNoteCard';
+ import { useCommunityNoteSheets, type CommunityNoteWriteHandlers } from './useCommunityNoteSheets';
+ 
+-import {
+-  Embed,
+-  Header,
+-  RawText,
+-  ScrollView,
+-  TabItem,
+-  Tabs as LTabs,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, Header, RawText, ScrollView, VStack, toElement } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** A note together with the post it is about. */
+diff --git a/packages/frontend/components/CommunityNotes/RateNoteSheet.tsx b/packages/frontend/components/CommunityNotes/RateNoteSheet.tsx
+index d0655263e..b4582ea98 100644
+--- a/packages/frontend/components/CommunityNotes/RateNoteSheet.tsx
++++ b/packages/frontend/components/CommunityNotes/RateNoteSheet.tsx
+@@ -9,13 +9,13 @@ import { NoteSheetHeader } from './NoteSheetHeader';
+ 
+ import {
+   Button as LButton,
+-  Checkbox as LCheckbox,
+   Embed,
+   RawText,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Checkbox as LCheckbox } from '@oxy.so/bloom-language/inputs';
+ 
+ interface RateNoteSheetProps {
+   rating: CommunityNoteRating;
+diff --git a/packages/frontend/components/CommunityNotes/WriteNoteSheet.tsx b/packages/frontend/components/CommunityNotes/WriteNoteSheet.tsx
+index 5ce6c721b..6b7eba2eb 100644
+--- a/packages/frontend/components/CommunityNotes/WriteNoteSheet.tsx
++++ b/packages/frontend/components/CommunityNotes/WriteNoteSheet.tsx
+@@ -11,11 +11,10 @@ import {
+   Embed,
+   RawText,
+   Text as LText,
+-  TextEditor,
+-  TextField,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { TextEditor, TextField } from '@oxy.so/bloom-language/inputs';
+ 
+ // The scroll's classes as plain objects (inline, as the classes were).
+ const FILL_STYLE: ViewStyle = { flexGrow: 1, flexShrink: 1, flexBasis: '0%' };
+diff --git a/packages/frontend/components/Compose/AltTextSheet.tsx b/packages/frontend/components/Compose/AltTextSheet.tsx
+index 56be81866..287c541b0 100644
+--- a/packages/frontend/components/Compose/AltTextSheet.tsx
++++ b/packages/frontend/components/Compose/AltTextSheet.tsx
+@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
+ import { describeContentLanguage } from '@/constants/contentLanguages';
+ import {
+   Button as LButton,
+-  Card as LCard,
+   Embed,
+   Group,
+   HStack,
+@@ -15,10 +14,11 @@ import {
+   Image,
+   RawText,
+   Text as LText,
+-  TextEditor,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import { TextEditor } from '@oxy.so/bloom-language/inputs';
+ 
+ /** Matches the backend cap on `content.media[].alt`. */
+ const ALT_MAX_LENGTH = 2000;
+diff --git a/packages/frontend/components/Compose/ArticleEditor.tsx b/packages/frontend/components/Compose/ArticleEditor.tsx
+index 126198b18..b937ca1b7 100644
+--- a/packages/frontend/components/Compose/ArticleEditor.tsx
++++ b/packages/frontend/components/Compose/ArticleEditor.tsx
+@@ -1,14 +1,9 @@
+ import type React from 'react';
+ import { useTranslation } from 'react-i18next';
+ 
+-import {
+-  Dialog as LDialog,
+-  RawText,
+-  TextEditor,
+-  TextField,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { TextEditor, TextField } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ interface ArticleEditorProps {
+   visible: boolean;
+diff --git a/packages/frontend/components/Compose/CommercePickerSheet.tsx b/packages/frontend/components/Compose/CommercePickerSheet.tsx
+index 483f89213..3a9337d7b 100644
+--- a/packages/frontend/components/Compose/CommercePickerSheet.tsx
++++ b/packages/frontend/components/Compose/CommercePickerSheet.tsx
+@@ -15,12 +15,12 @@ import {
+   Embed,
+   HStack,
+   RawText,
+-  Row,
+-  Search as LSearch,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ /** The sheet's list stops growing at 340pt (`max-h-[340px]`): the catalog scroll inside it. */
+ const LIST_STYLE = { maxHeight: 340 } satisfies ViewStyle;
+diff --git a/packages/frontend/components/Compose/CommunityPickerSheet.tsx b/packages/frontend/components/Compose/CommunityPickerSheet.tsx
+index fb42c24be..7eceefa43 100644
+--- a/packages/frontend/components/Compose/CommunityPickerSheet.tsx
++++ b/packages/frontend/components/Compose/CommunityPickerSheet.tsx
+@@ -19,10 +19,10 @@ import {
+   Header,
+   Icon,
+   RawText,
+-  Row,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
+ 
+ interface CommunityPickerSheetProps {
+   /** The community the post is written in, or `null` for none. */
+diff --git a/packages/frontend/components/Compose/ComposeLanguageSheet.tsx b/packages/frontend/components/Compose/ComposeLanguageSheet.tsx
+index 7f11be4bb..40a9f43aa 100644
+--- a/packages/frontend/components/Compose/ComposeLanguageSheet.tsx
++++ b/packages/frontend/components/Compose/ComposeLanguageSheet.tsx
+@@ -7,15 +7,8 @@ import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
+ import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
+ import { describeContentLanguage } from '@/constants/contentLanguages';
+ 
+-import {
+-  Button as LButton,
+-  Embed,
+-  Header,
+-  Icon,
+-  Row,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Button as LButton, Embed, Header, Icon, VStack, toElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
+ 
+ interface ComposeLanguageSheetProps {
+   /** The language the post declares — what the feed and federation read. */
+diff --git a/packages/frontend/components/Compose/ComposeScreen.tsx b/packages/frontend/components/Compose/ComposeScreen.tsx
+index b81947a0d..8e5c0515e 100644
+--- a/packages/frontend/components/Compose/ComposeScreen.tsx
++++ b/packages/frontend/components/Compose/ComposeScreen.tsx
+@@ -229,21 +229,21 @@ import {
+ import {
+   Button as LButton,
+   ButtonGroup,
+-  Dialog as LDialog,
+   Embed,
+   HStack,
+   Header,
+   Icon,
+   RawText,
+   Text as LText,
+-  Toggle,
+   VStack,
+   toElement,
+-  Chip as LChip,
+   Icon as LIcon,
+   Text,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Chip as LChip } from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ /** A commerce attachment's card in the attachment row (`w-[280px]`). */
+ const COMMERCE_CARD_WIDTH = 280;
+diff --git a/packages/frontend/components/Compose/EventEditor.tsx b/packages/frontend/components/Compose/EventEditor.tsx
+index 7af5a328d..033851d43 100644
+--- a/packages/frontend/components/Compose/EventEditor.tsx
++++ b/packages/frontend/components/Compose/EventEditor.tsx
+@@ -3,18 +3,13 @@ import { DatePicker } from '@oxy.so/bloom/date-picker';
+ import { TextFieldHint } from '@oxy.so/bloom/text-field';
+ import { useTranslation } from 'react-i18next';
+ import { formatTimeInput } from '@/utils/dateUtils';
++import { Button as LButton, Embed, HStack, Text, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Button as LButton,
+-  Dialog as LDialog,
+-  Embed,
+-  HStack,
+-  Text,
+   TextEditor,
+   TextField as LTextField,
+-  VStack,
+-  toElement,
+   Field as LField,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ /** Strict 24h `HH:mm` — `99:99`, `25:00` and half-typed values are not times. */
+ const TIME_PATTERN = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+diff --git a/packages/frontend/components/Compose/GifPickerSheet.tsx b/packages/frontend/components/Compose/GifPickerSheet.tsx
+index 3347e0bd6..a8a655ad6 100644
+--- a/packages/frontend/components/Compose/GifPickerSheet.tsx
++++ b/packages/frontend/components/Compose/GifPickerSheet.tsx
+@@ -22,11 +22,11 @@ import {
+   Icon,
+   Loading,
+   RawText,
+-  Search as LSearch,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ const logger = createLogger('GifPickerSheet');
+ 
+diff --git a/packages/frontend/components/Compose/JobPickerSheet.tsx b/packages/frontend/components/Compose/JobPickerSheet.tsx
+index 3aab96513..e68ae3b98 100644
+--- a/packages/frontend/components/Compose/JobPickerSheet.tsx
++++ b/packages/frontend/components/Compose/JobPickerSheet.tsx
+@@ -10,7 +10,8 @@ import { jobsService } from '@/services/jobsService';
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { displayNameOrHandle } from '@/utils/displayName';
+ import type { JobAttachmentData } from '@/hooks/useJobAttachmentManager';
+-import { Badge as LBadge, Embed, RawText, Row, VStack, toElement } from '@oxy.so/bloom-language';
++import { Badge as LBadge, Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
+ 
+ /** The sheet's list stops growing at 340pt (`max-h-[340px]`): the jobs scroll inside it. */
+ const LIST_STYLE = { maxHeight: 340 } satisfies ViewStyle;
+diff --git a/packages/frontend/components/Compose/LanePickerSheet.tsx b/packages/frontend/components/Compose/LanePickerSheet.tsx
+index 652d7a514..1209f28dc 100644
+--- a/packages/frontend/components/Compose/LanePickerSheet.tsx
++++ b/packages/frontend/components/Compose/LanePickerSheet.tsx
+@@ -16,11 +16,11 @@ import {
+   Header,
+   Icon,
+   RawText,
+-  Row,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
+ 
+ interface LanePickerSheetProps {
+   /** The lane currently chosen for this post, or `null` for none. */
+diff --git a/packages/frontend/components/Compose/LanguagePickerSheet.tsx b/packages/frontend/components/Compose/LanguagePickerSheet.tsx
+index 2bf66dbd2..da34de400 100644
+--- a/packages/frontend/components/Compose/LanguagePickerSheet.tsx
++++ b/packages/frontend/components/Compose/LanguagePickerSheet.tsx
+@@ -9,12 +9,12 @@ import {
+   Header,
+   Icon,
+   RawText,
+-  Search as LSearch,
+   Text as LText,
+   VStack,
+   toElement,
+-  Row,
+ } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ interface LanguagePickerSheetProps {
+   /**
+diff --git a/packages/frontend/components/Compose/LocationDisplay.tsx b/packages/frontend/components/Compose/LocationDisplay.tsx
+index fbfb6e74a..015ad920e 100644
+--- a/packages/frontend/components/Compose/LocationDisplay.tsx
++++ b/packages/frontend/components/Compose/LocationDisplay.tsx
+@@ -3,7 +3,6 @@ import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
+ import { RiMapPinLine } from '@oxy.so/bloom/icons/RiMapPinLine';
+ 
+ import {
+-  Card,
+   HStack,
+   Icon,
+   Loading,
+@@ -12,6 +11,7 @@ import {
+   type ViewModifier,
+   view,
+ } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ 
+ interface LocationDisplayProps {
+   location: {
+diff --git a/packages/frontend/components/Compose/PodcastPickerSheet.tsx b/packages/frontend/components/Compose/PodcastPickerSheet.tsx
+index 114898820..703a18f0d 100644
+--- a/packages/frontend/components/Compose/PodcastPickerSheet.tsx
++++ b/packages/frontend/components/Compose/PodcastPickerSheet.tsx
+@@ -9,15 +9,9 @@ import { useTheme } from '@oxy.so/bloom/theme';
+ import { useInfiniteCatalogSearch, ResultsFooter } from '@/hooks/useInfiniteCatalogSearch';
+ import type { PodcastAttachmentData } from '@/hooks/usePodcastManager';
+ 
+-import {
+-  Embed,
+-  Icon,
+-  RawText,
+-  Row,
+-  Search as LSearch,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ /** The sheet's list stops growing at 340pt (`max-h-[340px]`): the results scroll inside it. */
+ const LIST_STYLE = { maxHeight: 340 } satisfies ViewStyle;
+diff --git a/packages/frontend/components/Compose/PollCreator.tsx b/packages/frontend/components/Compose/PollCreator.tsx
+index dd69d8638..0a7b26f56 100644
+--- a/packages/frontend/components/Compose/PollCreator.tsx
++++ b/packages/frontend/components/Compose/PollCreator.tsx
+@@ -6,18 +6,17 @@ import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
+ import { RiBarChartHorizontalLine } from '@oxy.so/bloom/icons/RiBarChartHorizontalLine';
+ import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
+ import {
+-  Card,
+   Embed,
+   HStack,
+   Icon,
+   RawText,
+-  TextEditor,
+-  TextField,
+   VStack,
+   type ViewModifier,
+   toElement,
+   view,
+ } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
++import { TextEditor, TextField } from '@oxy.so/bloom-language/inputs';
+ 
+ interface PollCreatorProps {
+   pollTitle: string;
+diff --git a/packages/frontend/components/Compose/PublishAsDialog.tsx b/packages/frontend/components/Compose/PublishAsDialog.tsx
+index d5ae59be8..fd81a5612 100644
+--- a/packages/frontend/components/Compose/PublishAsDialog.tsx
++++ b/packages/frontend/components/Compose/PublishAsDialog.tsx
+@@ -9,9 +9,12 @@ import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
+ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { displayNameOrHandle } from '@/utils/displayName';
+-import { HStack, RawText, Toggle, VStack, toElement } from '@oxy.so/bloom-language';
++import { HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
+ 
+-import { Dialog as LDialog, Embed, Row, toElement as LtoElement } from '@oxy.so/bloom-language';
++import { Embed, toElement as LtoElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ /** The row the post goes out as says so. */
+ const currentMark = (text: string) =>
+diff --git a/packages/frontend/components/Compose/QuoteCard.tsx b/packages/frontend/components/Compose/QuoteCard.tsx
+index 93311fc97..24a37568b 100644
+--- a/packages/frontend/components/Compose/QuoteCard.tsx
++++ b/packages/frontend/components/Compose/QuoteCard.tsx
+@@ -8,15 +8,8 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
+ 
+ import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
+ 
+-import {
+-  Card as LCard,
+-  Embed,
+-  HStack,
+-  Icon,
+-  RawText,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, HStack, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
+ 
+ interface QuoteCardProps {
+   /** The fetched quoted post; null while loading or if not found. */
+diff --git a/packages/frontend/components/Compose/ScheduleSheet.tsx b/packages/frontend/components/Compose/ScheduleSheet.tsx
+index a6a9ddfd4..480d5c941 100644
+--- a/packages/frontend/components/Compose/ScheduleSheet.tsx
++++ b/packages/frontend/components/Compose/ScheduleSheet.tsx
+@@ -15,10 +15,10 @@ import {
+   VStack,
+   toElement,
+   Text,
+-  Card as LCard,
+-  Field as LField,
+   defineTokens,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import { Field as LField } from '@oxy.so/bloom-language/inputs';
+ 
+ export type ScheduleOption = {
+   key: string;
+diff --git a/packages/frontend/components/Compose/SourcesSheet.tsx b/packages/frontend/components/Compose/SourcesSheet.tsx
+index b546b214b..471fdd076 100644
+--- a/packages/frontend/components/Compose/SourcesSheet.tsx
++++ b/packages/frontend/components/Compose/SourcesSheet.tsx
+@@ -9,18 +9,17 @@ import { EmptyState } from '@/components/common/EmptyState';
+ 
+ import {
+   Button as LButton,
+-  Card,
+   Embed,
+-  Field as LField,
+   HStack,
+   Header,
+   Icon,
+   RawText,
+   Text as LText,
+-  TextField,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
++import { Field as LField, TextField } from '@oxy.so/bloom-language/inputs';
+ 
+ type SourceField = 'title' | 'url';
+ 
+diff --git a/packages/frontend/components/Compose/__tests__/ComposeMenus.test.tsx b/packages/frontend/components/Compose/__tests__/ComposeMenus.test.tsx
+index 254c3b499..305bc6389 100644
+--- a/packages/frontend/components/Compose/__tests__/ComposeMenus.test.tsx
++++ b/packages/frontend/components/Compose/__tests__/ComposeMenus.test.tsx
+@@ -4,7 +4,8 @@ import TestRenderer, { act } from 'react-test-renderer';
+ import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+ import { RiArrowDownSLine } from '@oxy.so/bloom/icons/RiArrowDownSLine';
+ import { RiEarthLine } from '@oxy.so/bloom/icons/RiEarthLine';
+-import { Chip, HStack, Icon, RawText, Text, toElement } from '@oxy.so/bloom-language';
++import { HStack, Icon, RawText, Text, toElement } from '@oxy.so/bloom-language';
++import { Chip } from '@oxy.so/bloom-language/containers';
+ import { AudienceMenu } from '../AudienceMenu';
+ import { ReplySettingsMenu } from '../ReplySettingsMenu';
+ 
+diff --git a/packages/frontend/components/Fediverse/FediverseInfoDialog.tsx b/packages/frontend/components/Fediverse/FediverseInfoDialog.tsx
+index 1d4df097f..f3177bd7c 100644
+--- a/packages/frontend/components/Fediverse/FediverseInfoDialog.tsx
++++ b/packages/frontend/components/Fediverse/FediverseInfoDialog.tsx
+@@ -4,7 +4,6 @@ import { Image, type ImageProps, type ImageStyle } from 'expo-image';
+ import { useDialogFrame } from '@oxy.so/bloom/dialog';
+ import {
+   Button as LButton,
+-  Dialog as LDialog,
+   Embed,
+   HStack,
+   RawText,
+@@ -12,6 +11,7 @@ import {
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ /** The step art's slot: the sheet's width, 168pt tall, the same at every step. */
+ const ART_STYLE: ImageStyle = { width: '100%', height: 168 };
+diff --git a/packages/frontend/components/Jobs/CodePickerDialog.tsx b/packages/frontend/components/Jobs/CodePickerDialog.tsx
+index eb557434c..3f00b1902 100644
+--- a/packages/frontend/components/Jobs/CodePickerDialog.tsx
++++ b/packages/frontend/components/Jobs/CodePickerDialog.tsx
+@@ -1,14 +1,10 @@
+ import { memo, useMemo, useState } from 'react';
+ import { ScrollView } from 'react-native';
+ import { useTranslation } from 'react-i18next';
+-import {
+-  Dialog as LDialog,
+-  Embed,
+-  RawText,
+-  Row,
+-  Search as LSearch,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, RawText, toElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ interface CodePickerOption<Code extends string> {
+   code: Code;
+diff --git a/packages/frontend/components/Jobs/JobApplicationDetailSheet.tsx b/packages/frontend/components/Jobs/JobApplicationDetailSheet.tsx
+index 76ae20137..d746e2339 100644
+--- a/packages/frontend/components/Jobs/JobApplicationDetailSheet.tsx
++++ b/packages/frontend/components/Jobs/JobApplicationDetailSheet.tsx
+@@ -16,7 +16,6 @@ import { jobApplicationsService, getJobErrorMessage } from '@/services/jobApplic
+ import {
+   Badge as LBadge,
+   Button as LButton,
+-  Chip as LChip,
+   Embed,
+   HStack,
+   Loading as LLoading,
+@@ -24,9 +23,10 @@ import {
+   Text as LText,
+   VStack,
+   toElement,
+-  TextField as LTextField,
+   toElement as LtoElement,
+ } from '@oxy.so/bloom-language';
++import { Chip as LChip } from '@oxy.so/bloom-language/containers';
++import { TextField as LTextField } from '@oxy.so/bloom-language/inputs';
+ 
+ /** The sheet's scroll: 16pt sides, 12pt top, at most 90% of the window. */
+ const SHEET_SCROLL_STYLE: ViewStyle = { paddingHorizontal: 16, paddingTop: 12, maxHeight: '90%' };
+diff --git a/packages/frontend/components/Jobs/JobCurrencyField.tsx b/packages/frontend/components/Jobs/JobCurrencyField.tsx
+index 3e4818844..6d0ac1f0a 100644
+--- a/packages/frontend/components/Jobs/JobCurrencyField.tsx
++++ b/packages/frontend/components/Jobs/JobCurrencyField.tsx
+@@ -5,7 +5,8 @@ import { CURRENCY_CODES } from '@mention/shared-types/job';
+ import { useJobVocabulary } from '@/utils/jobVocabulary';
+ import CodePickerDialog from './CodePickerDialog';
+ 
+-import { Embed, Row, VStack, toElement } from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
+ 
+ interface JobCurrencyFieldProps {
+   value: CurrencyCode;
+diff --git a/packages/frontend/components/Jobs/JobDiscoveryResultCard.tsx b/packages/frontend/components/Jobs/JobDiscoveryResultCard.tsx
+index b91b0cce6..538b09ac6 100644
+--- a/packages/frontend/components/Jobs/JobDiscoveryResultCard.tsx
++++ b/packages/frontend/components/Jobs/JobDiscoveryResultCard.tsx
+@@ -26,17 +26,16 @@ import { useJobVocabulary } from '@/utils/jobVocabulary';
+ 
+ import {
+   Badge as LBadge,
+-  Card as LCard,
+   Divider as LDivider,
+   Embed,
+   HStack,
+   Icon,
+   RawText,
+-  Row,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard, Row } from '@oxy.so/bloom-language/containers';
+ 
+ const WORKPLACE_LABELS: Record<JobWorkplaceType, string> = {
+   onsite: 'On-site',
+diff --git a/packages/frontend/components/Jobs/JobFormFields.tsx b/packages/frontend/components/Jobs/JobFormFields.tsx
+index 73218e2e2..ad5bab894 100644
+--- a/packages/frontend/components/Jobs/JobFormFields.tsx
++++ b/packages/frontend/components/Jobs/JobFormFields.tsx
+@@ -17,20 +17,15 @@ import JobLocationField from '@/components/Jobs/JobLocationField';
+ import type { JobForm } from '@/components/Jobs/jobForm';
+ import JobCurrencyField from '@/components/Jobs/JobCurrencyField';
+ 
++import { Embed, HStack, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Chip as LChip } from '@oxy.so/bloom-language/containers';
+ import {
+-  Chip as LChip,
+-  Embed,
+   Field as LField,
+-  HStack,
+   Option,
+-  RawText,
+   Segmented,
+-  Text as LText,
+   TextEditor,
+   TextField as LTextField,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/inputs';
+ 
+ const WORKPLACE_LABELS: Record<MentionJobWorkplaceType, string> = {
+   onsite: 'On-site',
+diff --git a/packages/frontend/components/Jobs/JobLocationField.tsx b/packages/frontend/components/Jobs/JobLocationField.tsx
+index 3404d88f1..bb1a87d4d 100644
+--- a/packages/frontend/components/Jobs/JobLocationField.tsx
++++ b/packages/frontend/components/Jobs/JobLocationField.tsx
+@@ -14,17 +14,10 @@ import { useJobVocabulary } from '@/utils/jobVocabulary';
+ import CodePickerDialog from './CodePickerDialog';
+ import { EMPTY_JOB_LOCATION, type JobLocationDraft } from './jobForm';
+ 
+-import {
+-  Dialog as LDialog,
+-  Embed,
+-  Option,
+-  RawText,
+-  Row,
+-  Search as LSearch,
+-  Segmented,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { Option, Search as LSearch, Segmented } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ const MIN_PLACE_QUERY_LENGTH = 2;
+ const PLACE_SEARCH_DEBOUNCE_MS = 300;
+diff --git a/packages/frontend/components/Jobs/OrganizationJobRow.tsx b/packages/frontend/components/Jobs/OrganizationJobRow.tsx
+index 7bc9464ae..41b26c507 100644
+--- a/packages/frontend/components/Jobs/OrganizationJobRow.tsx
++++ b/packages/frontend/components/Jobs/OrganizationJobRow.tsx
+@@ -6,14 +6,8 @@ import type { MentionJobPosting, MentionJobStatus } from '@mention/shared-types'
+ import { formatTimeAgo } from '@/utils/dateUtils';
+ import { useJobVocabulary } from '@/utils/jobVocabulary';
+ 
+-import {
+-  Badge as LBadge,
+-  Card as LCard,
+-  HStack,
+-  RawText,
+-  Text as LText,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Badge as LBadge, HStack, RawText, Text as LText, toElement } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
+ 
+ const WORKPLACE_LABELS: Record<string, string> = {
+   onsite: 'On-site',
+diff --git a/packages/frontend/components/KeyboardShortcutsModal.tsx b/packages/frontend/components/KeyboardShortcutsModal.tsx
+index f22a2d145..80c9d6eb4 100644
+--- a/packages/frontend/components/KeyboardShortcutsModal.tsx
++++ b/packages/frontend/components/KeyboardShortcutsModal.tsx
+@@ -5,14 +5,8 @@ import { Kbd } from '@oxy.so/bloom/kbd';
+ 
+ import { SHORTCUTS } from '@/hooks/useKeyboardShortcuts';
+ 
+-import {
+-  Dialog as LDialog,
+-  Embed,
+-  HStack,
+-  RawText,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ interface KeyboardShortcutsModalProps {
+   visible: boolean;
+diff --git a/packages/frontend/components/Lists/AddToListSheet.tsx b/packages/frontend/components/Lists/AddToListSheet.tsx
+index 21864961d..c3ef3f073 100644
+--- a/packages/frontend/components/Lists/AddToListSheet.tsx
++++ b/packages/frontend/components/Lists/AddToListSheet.tsx
+@@ -11,16 +11,16 @@ import { listsService } from '@/services/listsService';
+ import { createLogger } from '@oxy.so/core/logger';
+ 
+ import {
+-  Checkbox as LCheckbox,
+   defineTokens,
+   Embed,
+   HStack,
+   Icon,
+   RawText,
+-  SpinnerIcon,
+   toElement,
+   VStack,
+ } from '@oxy.so/bloom-language';
++import { Checkbox as LCheckbox } from '@oxy.so/bloom-language/inputs';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ const appColors = defineTokens({ color: { hexfff: '#fff' } });
+ 
+ const logger = createLogger('AddToListSheet');
+diff --git a/packages/frontend/components/Memberships/MembershipComposer.tsx b/packages/frontend/components/Memberships/MembershipComposer.tsx
+index fc4c5ecb0..2b6b344e5 100644
+--- a/packages/frontend/components/Memberships/MembershipComposer.tsx
++++ b/packages/frontend/components/Memberships/MembershipComposer.tsx
+@@ -8,16 +8,15 @@ import { pickedDocumentFile } from './pickedDocumentFile';
+ 
+ import {
+   Button as LButton,
+-  Card as LCard,
+   Embed,
+   HStack,
+   RawText,
+   Text as LText,
+-  TextEditor,
+-  TextField as LTextField,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import { TextEditor, TextField as LTextField } from '@oxy.so/bloom-language/inputs';
+ 
+ export function MembershipComposer({
+   communityId,
+diff --git a/packages/frontend/components/Memberships/MembershipContentCard.tsx b/packages/frontend/components/Memberships/MembershipContentCard.tsx
+index 8e5dccb03..a2a6a0e3a 100644
+--- a/packages/frontend/components/Memberships/MembershipContentCard.tsx
++++ b/packages/frontend/components/Memberships/MembershipContentCard.tsx
+@@ -8,15 +8,15 @@ import { confirmDestructive } from '@/utils/alerts';
+ 
+ import {
+   Button as LButton,
+-  Card as LCard,
+   Embed,
+   HStack,
+   RawText,
+   Text as LText,
+-  TextEditor,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import { TextEditor } from '@oxy.so/bloom-language/inputs';
+ 
+ export function MembershipContentCard({
+   content,
+diff --git a/packages/frontend/components/Memberships/MembershipTierEditor.tsx b/packages/frontend/components/Memberships/MembershipTierEditor.tsx
+index a9b35ab55..e43b20e9f 100644
+--- a/packages/frontend/components/Memberships/MembershipTierEditor.tsx
++++ b/packages/frontend/components/Memberships/MembershipTierEditor.tsx
+@@ -10,15 +10,14 @@ import { getErrorMessage } from '@/utils/apiError';
+ 
+ import {
+   Button as LButton,
+-  Card as LCard,
+   HStack,
+   RawText,
+   Text as LText,
+-  TextEditor,
+-  TextField as LTextField,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
++import { TextEditor, TextField as LTextField } from '@oxy.so/bloom-language/inputs';
+ 
+ export function MembershipTierEditor({
+   communityId,
+diff --git a/packages/frontend/components/OperatedAccounts/ChannelBylineSettings.tsx b/packages/frontend/components/OperatedAccounts/ChannelBylineSettings.tsx
+index de3207960..f34f223b6 100644
+--- a/packages/frontend/components/OperatedAccounts/ChannelBylineSettings.tsx
++++ b/packages/frontend/components/OperatedAccounts/ChannelBylineSettings.tsx
+@@ -14,13 +14,12 @@ import {
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { getErrorMessage } from '@/utils/apiError';
+ 
++import { Icon, toElement } from '@oxy.so/bloom-language';
+ import {
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  Icon,
+-  Toggle,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
+ 
+ const bylineLogger = createLogger('ChannelBylineSettings');
+ 
+diff --git a/packages/frontend/components/OperatedAccounts/CommunityModerationSettings.tsx b/packages/frontend/components/OperatedAccounts/CommunityModerationSettings.tsx
+index 026d76c8e..fcb0ca232 100644
+--- a/packages/frontend/components/OperatedAccounts/CommunityModerationSettings.tsx
++++ b/packages/frontend/components/OperatedAccounts/CommunityModerationSettings.tsx
+@@ -4,12 +4,11 @@ import { RiForbidLine } from '@oxy.so/bloom/icons/RiForbidLine';
+ import { useTheme } from '@oxy.so/bloom/theme';
+ import { useRouter } from '@/lib/navigation/router';
+ 
++import { Icon, toElement } from '@oxy.so/bloom-language';
+ import {
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  Icon,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
+ 
+ /**
+  * A COMMUNITY's moderation that is Mention's: who is banned from posting in
+diff --git a/packages/frontend/components/OperatedAccounts/OperatedAccountsScreen.tsx b/packages/frontend/components/OperatedAccounts/OperatedAccountsScreen.tsx
+index 0fbf338e3..4ac5a4fc2 100644
+--- a/packages/frontend/components/OperatedAccounts/OperatedAccountsScreen.tsx
++++ b/packages/frontend/components/OperatedAccounts/OperatedAccountsScreen.tsx
+@@ -15,19 +15,10 @@ import { SignInRequired } from '@/components/common/SignInRequired';
+ import { profileBasePath, profileRouteFamily } from '@/components/Profile/profileRoute';
+ import type { OperatedAccountKind } from './OperatedAccountSettingsScreen';
+ 
+-import {
+-  Embed,
+-  Field as LField,
+-  Header,
+-  InputGroup,
+-  InputGroupAddon,
+-  RawText,
+-  Row,
+-  ScrollView,
+-  TextField,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, Header, RawText, ScrollView, VStack, toElement } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { InputGroup, InputGroupAddon } from '@oxy.so/bloom-language/input-group';
++import { Field as LField, TextField } from '@oxy.so/bloom-language/inputs';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /**
+diff --git a/packages/frontend/components/Podcast/PodcastCard.tsx b/packages/frontend/components/Podcast/PodcastCard.tsx
+index 15b99d0bb..92b48452b 100644
+--- a/packages/frontend/components/Podcast/PodcastCard.tsx
++++ b/packages/frontend/components/Podcast/PodcastCard.tsx
+@@ -17,7 +17,6 @@ import { SINGLE_MEDIA_MAX_HEIGHT } from '@/utils/composeUtils';
+ import { useArtworkAccent } from './useArtworkAccent';
+ 
+ import {
+-  Card,
+   Embed,
+   HStack,
+   Icon,
+@@ -26,6 +25,7 @@ import {
+   defineTokens,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ 
+ type PodcastCardVariant = 'full' | 'card' | 'video';
+ 
+diff --git a/packages/frontend/components/Post/Attachments/EmbedConsentDialog.tsx b/packages/frontend/components/Post/Attachments/EmbedConsentDialog.tsx
+index c333e50dd..5df067de6 100644
+--- a/packages/frontend/components/Post/Attachments/EmbedConsentDialog.tsx
++++ b/packages/frontend/components/Post/Attachments/EmbedConsentDialog.tsx
+@@ -10,14 +10,14 @@ import {
+ import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
+ 
+ import {
+-  Admonition as LAdmonition,
+   Button as LButton,
+-  Dialog,
+   RawText,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Admonition as LAdmonition } from '@oxy.so/bloom-language/containers';
++import { Dialog } from '@oxy.so/bloom-language/overlays';
+ 
+ interface EmbedConsentDialogProps {
+   control: DialogControlProps;
+diff --git a/packages/frontend/components/Post/Attachments/ExternalEmbedPoster.tsx b/packages/frontend/components/Post/Attachments/ExternalEmbedPoster.tsx
+index 5a9e4a9cc..60a1bd4be 100644
+--- a/packages/frontend/components/Post/Attachments/ExternalEmbedPoster.tsx
++++ b/packages/frontend/components/Post/Attachments/ExternalEmbedPoster.tsx
+@@ -5,7 +5,8 @@ import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
+ import { proxyExternalUrl } from '@/utils/mediaUrls';
+ import { feedLinkCover } from '@/utils/feedImages';
+ 
+-import { Icon, SpinnerIcon, VStack, defineTokens, toElement, Embed } from '@oxy.so/bloom-language';
++import { Icon, VStack, defineTokens, toElement, Embed } from '@oxy.so/bloom-language';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ const posterTokens = defineTokens({
+   color: { white: 'white', scrim: '#0000004d' },
+   iconSize: { spinner: 36 },
+diff --git a/packages/frontend/components/Post/Attachments/PostAttachmentEvent.tsx b/packages/frontend/components/Post/Attachments/PostAttachmentEvent.tsx
+index edcb2bdc6..98f992d2a 100644
+--- a/packages/frontend/components/Post/Attachments/PostAttachmentEvent.tsx
++++ b/packages/frontend/components/Post/Attachments/PostAttachmentEvent.tsx
+@@ -1,7 +1,6 @@
+ import React from 'react';
+ 
+ import {
+-  Card,
+   Group,
+   RawText,
+   VStack,
+@@ -10,6 +9,7 @@ import {
+   defineTokens,
+   view,
+ } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ 
+ const eventColors = defineTokens({ color: { hexfff: '#fff' } });
+ 
+diff --git a/packages/frontend/components/Post/EngagementList.tsx b/packages/frontend/components/Post/EngagementList.tsx
+index b517f1a36..1798cd1f7 100644
+--- a/packages/frontend/components/Post/EngagementList.tsx
++++ b/packages/frontend/components/Post/EngagementList.tsx
+@@ -12,7 +12,8 @@ import { logger } from '@oxy.so/core/logger';
+ import { profileHrefForUser } from '@/components/Profile/profileRoute';
+ import type { PostUser } from '@mention/shared-types';
+ 
+-import { Button as LButton, Embed, Header, Icon, VirtualList } from '@oxy.so/bloom-language';
++import { Button as LButton, Embed, Header, Icon } from '@oxy.so/bloom-language';
++import { VirtualList } from '@oxy.so/bloom-language/list';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** Placeholder rows painted while the first page of engagers loads. */
+diff --git a/packages/frontend/components/Post/PollCard.tsx b/packages/frontend/components/Post/PollCard.tsx
+index 263001ace..fa141f888 100644
+--- a/packages/frontend/components/Post/PollCard.tsx
++++ b/packages/frontend/components/Post/PollCard.tsx
+@@ -11,15 +11,8 @@ import { createLogger } from '@oxy.so/core/logger';
+ import { pollService, PollContractError, type PollDetailOption } from '@/services/pollService';
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ 
+-import {
+-  Card,
+-  type Child,
+-  Embed,
+-  HStack,
+-  RawText,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { type Child, Embed, HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ import { accountCacheWriter } from '@/lib/queryClient';
+ 
+ const logger = createLogger('PollCard');
+diff --git a/packages/frontend/components/Post/PostArticlePreview.tsx b/packages/frontend/components/Post/PostArticlePreview.tsx
+index 3bc7279bc..06636bb3c 100644
+--- a/packages/frontend/components/Post/PostArticlePreview.tsx
++++ b/packages/frontend/components/Post/PostArticlePreview.tsx
+@@ -1,4 +1,5 @@
+-import { Card, RawText, type ViewModifier, defineModifier, view } from '@oxy.so/bloom-language';
++import { RawText, type ViewModifier, defineModifier, view } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ 
+ /** The card's own frame: 200pt wide, at least 140 tall, padded. */
+ const articleFrame = defineModifier((v) =>
+diff --git a/packages/frontend/components/Post/PostDetailScreen.tsx b/packages/frontend/components/Post/PostDetailScreen.tsx
+index f21631333..92c5f7a54 100644
+--- a/packages/frontend/components/Post/PostDetailScreen.tsx
++++ b/packages/frontend/components/Post/PostDetailScreen.tsx
+@@ -53,7 +53,6 @@ import { getFollowingCachedPost } from '@/modules/mention-widgets';
+ import { useAfterFirstFrame } from '@/hooks/useAfterFirstFrame';
+ 
+ import {
+-  Admonition as LAdmonition,
+   Button as LButton,
+   Embed as LEmbed,
+   Icon as LIcon,
+@@ -62,6 +61,7 @@ import {
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Admonition as LAdmonition } from '@oxy.so/bloom-language/containers';
+ 
+ type PostDetailEntity = HydratedPost | Reply | Boost;
+ 
+diff --git a/packages/frontend/components/Profile/ConnectionsHeader.tsx b/packages/frontend/components/Profile/ConnectionsHeader.tsx
+index ba13d1eb6..7ac1c42ef 100644
+--- a/packages/frontend/components/Profile/ConnectionsHeader.tsx
++++ b/packages/frontend/components/Profile/ConnectionsHeader.tsx
+@@ -4,7 +4,8 @@ import { usePathname, useRouter } from '@/lib/navigation/router';
+ import type { ProfileData } from '@/hooks/useProfileData';
+ import { connectionTabFromPathname } from './profileTabRoute';
+ 
+-import { Header, TabItem, Tabs as LTabs, toElement } from '@oxy.so/bloom-language';
++import { Header, toElement } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ 
+ export function ConnectionsHeader({
+   username,
+diff --git a/packages/frontend/components/Profile/ConnectionsScreen.tsx b/packages/frontend/components/Profile/ConnectionsScreen.tsx
+index 58cdb8ea4..3ea750480 100644
+--- a/packages/frontend/components/Profile/ConnectionsScreen.tsx
++++ b/packages/frontend/components/Profile/ConnectionsScreen.tsx
+@@ -33,16 +33,8 @@ import { shareLink } from '@/utils/shareLink';
+ import { getErrorMessage } from '@/utils/apiError';
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { fetchProfileConnections } from '@/services/profileConnectionsService';
+-import {
+-  Embed,
+-  HStack,
+-  Icon,
+-  Text as LText,
+-  VStack,
+-  VirtualList,
+-  type VirtualListView,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, HStack, Icon, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
++import { VirtualList, type VirtualListView } from '@oxy.so/bloom-language/list';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ type TabType = ConnectionTab;
+diff --git a/packages/frontend/components/Profile/ExperienceEditor.tsx b/packages/frontend/components/Profile/ExperienceEditor.tsx
+index c55971fab..98e10d5bb 100644
+--- a/packages/frontend/components/Profile/ExperienceEditor.tsx
++++ b/packages/frontend/components/Profile/ExperienceEditor.tsx
+@@ -26,16 +26,15 @@ import { confirmDialog } from '@/utils/alerts';
+ 
+ import {
+   Button as LButton,
+-  Dialog as LDialog,
+   Embed,
+   HStack,
+   RawText,
+   Text as LText,
+-  TextField,
+-  Toggle,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { TextField, Toggle } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ export function ExperienceEditor({
+   entry,
+diff --git a/packages/frontend/components/Profile/ExperienceEmployerField.tsx b/packages/frontend/components/Profile/ExperienceEmployerField.tsx
+index 935858c84..5052aa3c1 100644
+--- a/packages/frontend/components/Profile/ExperienceEmployerField.tsx
++++ b/packages/frontend/components/Profile/ExperienceEmployerField.tsx
+@@ -31,13 +31,12 @@ import {
+   Embed,
+   HStack,
+   RawText,
+-  Row,
+   Text as LText,
+-  TextField as LTextField,
+   VStack,
+   toElement,
+-  TextField,
+ } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { TextField as LTextField, TextField } from '@oxy.so/bloom-language/inputs';
+ 
+ /**
+  * A field's error, announced as an alert. 14/20 in the inherited ink: its class named the app's
+diff --git a/packages/frontend/components/Profile/MediaPickerSheet.tsx b/packages/frontend/components/Profile/MediaPickerSheet.tsx
+index 6ab2abf31..f2856b417 100644
+--- a/packages/frontend/components/Profile/MediaPickerSheet.tsx
++++ b/packages/frontend/components/Profile/MediaPickerSheet.tsx
+@@ -26,11 +26,11 @@ import {
+   Icon,
+   type IconComponent,
+   RawText,
+-  Row,
+-  SpinnerIcon,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Row } from '@oxy.so/bloom-language/containers';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ 
+ const logger = createLogger('MediaPickerSheet');
+ 
+diff --git a/packages/frontend/components/Profile/ProfileGridList.tsx b/packages/frontend/components/Profile/ProfileGridList.tsx
+index 1377b2de6..642bd3cdf 100644
+--- a/packages/frontend/components/Profile/ProfileGridList.tsx
++++ b/packages/frontend/components/Profile/ProfileGridList.tsx
+@@ -4,7 +4,8 @@ import { Dimensions, FlatList, View, type ViewStyle } from 'react-native';
+ import { useContainerWidth } from '@oxy.so/bloom/hooks';
+ import type { ProfileGridEntry, ProfileGridListProps } from './ProfileGridList.types';
+ 
+-import { Embed, VirtualList, VStack, toElement } from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { VirtualList } from '@oxy.so/bloom-language/list';
+ 
+ export type {
+   ProfileGridEntry,
+diff --git a/packages/frontend/components/Profile/ProfileGridList.web.tsx b/packages/frontend/components/Profile/ProfileGridList.web.tsx
+index d33c6e9d1..7403a5895 100644
+--- a/packages/frontend/components/Profile/ProfileGridList.web.tsx
++++ b/packages/frontend/components/Profile/ProfileGridList.web.tsx
+@@ -1,4 +1,5 @@
+-import { Embed, Group, VirtualList, toElement } from '@oxy.so/bloom-language';
++import { Embed, Group, toElement } from '@oxy.so/bloom-language';
++import { VirtualList } from '@oxy.so/bloom-language/list';
+ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+ import { Dimensions } from 'react-native';
+ import type { ProfileGridEntry, ProfileGridListProps } from './ProfileGridList.types';
+diff --git a/packages/frontend/components/Profile/ProfileLinkChips.tsx b/packages/frontend/components/Profile/ProfileLinkChips.tsx
+index 4c3271109..053e116bc 100644
+--- a/packages/frontend/components/Profile/ProfileLinkChips.tsx
++++ b/packages/frontend/components/Profile/ProfileLinkChips.tsx
+@@ -13,7 +13,8 @@ import { presentSheet } from '@/utils/sheet';
+ import { openExternalLink } from '@/utils/openExternalLink';
+ import { prettifyUrl } from '@/utils/prettifyUrl';
+ 
+-import { Embed, Icon, Row, VStack, toElement, Chip as LChip, Text } from '@oxy.so/bloom-language';
++import { Embed, Icon, VStack, toElement, Text } from '@oxy.so/bloom-language';
++import { Row, Chip as LChip } from '@oxy.so/bloom-language/containers';
+ 
+ /** A site icon: 16pt, its corners rounded 4pt, as `size-4 rounded` drew it. */
+ const FAVICON_STYLE: ImageStyle = { width: 16, height: 16, borderRadius: 4 };
+diff --git a/packages/frontend/components/Profile/ProfileShell.tsx b/packages/frontend/components/Profile/ProfileShell.tsx
+index 928d7bfd7..d6b6a7a4f 100644
+--- a/packages/frontend/components/Profile/ProfileShell.tsx
++++ b/packages/frontend/components/Profile/ProfileShell.tsx
+@@ -18,7 +18,8 @@ import { ProfileTabs } from './ProfileTabs';
+ import { shouldFeedOwnProfileScroll, shouldGridOwnProfileScroll } from './types';
+ import type { ProfileTabsProps } from './types';
+ import type { ProfileChrome } from './hooks/useProfileChrome';
+-import { Embed, VStack, toElement, VirtualList as LVirtualList } from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
+ 
+ const IS_WEB = Platform.OS === 'web';
+ 
+diff --git a/packages/frontend/components/Profile/SongPreviewButton.tsx b/packages/frontend/components/Profile/SongPreviewButton.tsx
+index 226178f9e..3d349c82e 100644
+--- a/packages/frontend/components/Profile/SongPreviewButton.tsx
++++ b/packages/frontend/components/Profile/SongPreviewButton.tsx
+@@ -1,7 +1,8 @@
+ import { memo } from 'react';
+ import { RiPauseFill } from '@oxy.so/bloom/icons/RiPauseFill';
+ import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
+-import { Icon, SpinnerIcon, VStack, toElement } from '@oxy.so/bloom-language';
++import { Icon, VStack, toElement } from '@oxy.so/bloom-language';
++import { SpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+ 
+ interface SongPreviewButtonProps {
+   isPlaying: boolean;
+diff --git a/packages/frontend/components/ProfileScreen.tsx b/packages/frontend/components/ProfileScreen.tsx
+index 26fa056d0..86f1f58e0 100644
+--- a/packages/frontend/components/ProfileScreen.tsx
++++ b/packages/frontend/components/ProfileScreen.tsx
+@@ -11,7 +11,8 @@ import {
+   type ProfileScreenProps,
+   type ProfileTabDescriptor,
+ } from './Profile';
+-import { Embed, TabItem, Tabs, VStack, toElement } from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { TabItem, Tabs } from '@oxy.so/bloom-language/containers';
+ 
+ /**
+  * ONE PERSON's profile page, at `/@<handle>` — the NATIVE composition.
+diff --git a/packages/frontend/components/ReplyPreferencesSheet.tsx b/packages/frontend/components/ReplyPreferencesSheet.tsx
+index 55d0255c7..8428b9375 100644
+--- a/packages/frontend/components/ReplyPreferencesSheet.tsx
++++ b/packages/frontend/components/ReplyPreferencesSheet.tsx
+@@ -7,12 +7,11 @@ import { RowIcon } from '@/components/settings/RowIcon';
+ 
+ import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup';
+ import { useThreadPreferencesStore } from '@/hooks/useThreadPreferences';
++import { Embed, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
+ 
+ export default function ReplyPreferencesSheet() {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/RoomCard.tsx b/packages/frontend/components/RoomCard.tsx
+index cc4a593bf..48c0b76a2 100644
+--- a/packages/frontend/components/RoomCard.tsx
++++ b/packages/frontend/components/RoomCard.tsx
+@@ -6,7 +6,6 @@ import { useTheme } from '@oxy.so/bloom/theme';
+ import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from '@/styles/colors';
+ 
+ import {
+-  Card,
+   Embed,
+   HStack,
+   Icon,
+@@ -16,6 +15,7 @@ import {
+   defineModifier,
+   view,
+ } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ 
+ /** The card's own padding, by variant. */
+ const roomPadding = {
+diff --git a/packages/frontend/components/SearchBar.tsx b/packages/frontend/components/SearchBar.tsx
+index 2d6836ed4..bd7f735c6 100644
+--- a/packages/frontend/components/SearchBar.tsx
++++ b/packages/frontend/components/SearchBar.tsx
+@@ -1,7 +1,8 @@
+ import { useRouter } from '@/lib/navigation/router';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import { Search as LSearch, toElement, VStack } from '@oxy.so/bloom-language';
++import { toElement, VStack } from '@oxy.so/bloom-language';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+ 
+ /**
+  * Right-rail search box — the same Bloom `Search` field the search screen uses, so
+diff --git a/packages/frontend/components/StarterPackCard.tsx b/packages/frontend/components/StarterPackCard.tsx
+index 139fa8b30..23162ee60 100644
+--- a/packages/frontend/components/StarterPackCard.tsx
++++ b/packages/frontend/components/StarterPackCard.tsx
+@@ -25,8 +25,8 @@ import {
+   Embed as LEmbed,
+   VStack as LVStack,
+   toElement as LtoElement,
+-  Card as LCard,
+ } from '@oxy.so/bloom-language';
++import { Card as LCard } from '@oxy.so/bloom-language/containers';
+ 
+ export interface StarterPackCardData {
+   id: string;
+diff --git a/packages/frontend/components/StarterPacksTab.tsx b/packages/frontend/components/StarterPacksTab.tsx
+index ef05567ae..33bf72e74 100644
+--- a/packages/frontend/components/StarterPacksTab.tsx
++++ b/packages/frontend/components/StarterPacksTab.tsx
+@@ -11,7 +11,8 @@ import { starterPacksService, type StarterPackSummary } from '@/services/starter
+ import { EmptyState } from '@/components/common/EmptyState';
+ import { useTranslation } from 'react-i18next';
+ import { logger } from '@oxy.so/core/logger';
+-import { Embed, RawText, VStack, VirtualList, toElement } from '@oxy.so/bloom-language';
++import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
++import { VirtualList } from '@oxy.so/bloom-language/list';
+ 
+ export function StarterPacksTab() {
+   const router = useRouter();
+diff --git a/packages/frontend/components/WhoToFollowTab.tsx b/packages/frontend/components/WhoToFollowTab.tsx
+index c941c76d6..fd8a8e946 100644
+--- a/packages/frontend/components/WhoToFollowTab.tsx
++++ b/packages/frontend/components/WhoToFollowTab.tsx
+@@ -28,10 +28,10 @@ import {
+   Icon,
+   Text as LText,
+   VStack,
+-  VirtualList,
+   defineTokens,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { VirtualList } from '@oxy.so/bloom-language/list';
+ 
+ const APP_URL = 'https://mention.earth';
+ 
+diff --git a/packages/frontend/components/common/ActionMenu.tsx b/packages/frontend/components/common/ActionMenu.tsx
+index d32cb2c3d..38e4939d5 100644
+--- a/packages/frontend/components/common/ActionMenu.tsx
++++ b/packages/frontend/components/common/ActionMenu.tsx
+@@ -5,13 +5,11 @@ import { buildMenuGroups, type ActionMenuAction } from '@/components/common/acti
+ 
+ import { presentCancelableSheet, presentSheet } from '@/utils/sheet';
+ import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
+ 
+ interface ActionMenuGroupProps {
+   actions: ActionMenuAction[];
+diff --git a/packages/frontend/components/deck/DeckAddPanel.tsx b/packages/frontend/components/deck/DeckAddPanel.tsx
+index f7497d186..c71034151 100644
+--- a/packages/frontend/components/deck/DeckAddPanel.tsx
++++ b/packages/frontend/components/deck/DeckAddPanel.tsx
+@@ -3,15 +3,9 @@ import { useTranslation } from 'react-i18next';
+ import { RiInsertColumnRight } from '@oxy.so/bloom/icons/RiInsertColumnRight';
+ import { DECK_SOURCES, useDeckSettings, type DeckSource } from './deckSettings';
+ 
+-import {
+-  Button as LButton,
+-  Dialog as LDialog,
+-  Icon,
+-  SettingsSelect as LSettingsSelect,
+-  Text,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Button as LButton, Icon, Text, VStack, toElement } from '@oxy.so/bloom-language';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
++import { SettingsSelect as LSettingsSelect } from '@oxy.so/bloom-language/settings';
+ 
+ export function DeckAddPanel() {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/deck/DeckColumn.tsx b/packages/frontend/components/deck/DeckColumn.tsx
+index 4a6caaedb..51972475c 100644
+--- a/packages/frontend/components/deck/DeckColumn.tsx
++++ b/packages/frontend/components/deck/DeckColumn.tsx
+@@ -21,18 +21,20 @@ import {
+ } from './deckSettings';
+ import {
+   Button as LButton,
+-  Dialog as LDialog,
+   Embed,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   HStack,
+   Icon,
+-  SettingsSelect as LSettingsSelect,
+   Text,
+-  Toggle,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
++import { SettingsSelect as LSettingsSelect } from '@oxy.so/bloom-language/settings';
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+ /** Column actions compose into the current screen header through Bloom. */
+diff --git a/packages/frontend/components/feeds/FeedBuilder.tsx b/packages/frontend/components/feeds/FeedBuilder.tsx
+index fbb4588a3..93beff33c 100644
+--- a/packages/frontend/components/feeds/FeedBuilder.tsx
++++ b/packages/frontend/components/feeds/FeedBuilder.tsx
+@@ -46,25 +46,29 @@ import {
+   Button as LButton,
+   Divider as LDivider,
+   Embed,
+-  Field as LField,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   HStack,
+   Header,
+   Icon,
+   RawText,
+   ScrollView,
+-  Search as LSearch,
+-  Slider as LSlider,
+   Text as LText,
+-  Toggle,
+   VStack,
+   toElement,
+-  TextEditor,
+-  TextField,
+   toElement as LtoElement,
+   Embed as LEmbed,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import {
++  Field as LField,
++  Search as LSearch,
++  Toggle,
++  TextEditor,
++  TextField,
++} from '@oxy.so/bloom-language/inputs';
++import { Slider as LSlider } from '@oxy.so/bloom-language/slider';
+ 
+ import { screen } from '@oxy.so/bloom-language/router';
+ 
+diff --git a/packages/frontend/components/insights/InsightsDashboard.tsx b/packages/frontend/components/insights/InsightsDashboard.tsx
+index a68c1380b..c2ce36e86 100644
+--- a/packages/frontend/components/insights/InsightsDashboard.tsx
++++ b/packages/frontend/components/insights/InsightsDashboard.tsx
+@@ -45,12 +45,11 @@ import {
+   Grid,
+   HStack,
+   Icon,
+-  Option,
+-  Segmented,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import { Option, Segmented } from '@oxy.so/bloom-language/inputs';
+ 
+ const PERIOD_OPTIONS = [
+   { labelKey: 'insights.period.7days', value: 7 },
+diff --git a/packages/frontend/components/insights/InsightsView.tsx b/packages/frontend/components/insights/InsightsView.tsx
+index cea509058..81de302e3 100644
+--- a/packages/frontend/components/insights/InsightsView.tsx
++++ b/packages/frontend/components/insights/InsightsView.tsx
+@@ -12,7 +12,8 @@ import { logger } from '@oxy.so/core/logger';
+ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+ import { InsightsDashboard } from './InsightsDashboard';
+ 
+-import { Embed, ScrollView, TabItem, Tabs as LTabs, toElement } from '@oxy.so/bloom-language';
++import { Embed, ScrollView, toElement } from '@oxy.so/bloom-language';
++import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+ 
+ export interface InsightsViewProps {
+   /**
+diff --git a/packages/frontend/components/payments/LocalCheckoutCardEntry.tsx b/packages/frontend/components/payments/LocalCheckoutCardEntry.tsx
+index 25ad0b508..e0f1583b8 100644
+--- a/packages/frontend/components/payments/LocalCheckoutCardEntry.tsx
++++ b/packages/frontend/components/payments/LocalCheckoutCardEntry.tsx
+@@ -13,7 +13,8 @@ import {
+ import type { CheckoutCard } from '@peable.to/sdk/checkout/ui';
+ import { useTranslation } from 'react-i18next';
+ 
+-import { Button as LButton, Checkbox as LCheckbox, Text, toElement } from '@oxy.so/bloom-language';
++import { Button as LButton, Text, toElement } from '@oxy.so/bloom-language';
++import { Checkbox as LCheckbox } from '@oxy.so/bloom-language/inputs';
+ 
+ // Recognise only the two familiar local fixture numbers, not a processor's live BIN table.
+ const LOCAL_CARD_SCHEMES: readonly CardScheme[] = [
+diff --git a/packages/frontend/components/payments/LocalCheckoutPreview.tsx b/packages/frontend/components/payments/LocalCheckoutPreview.tsx
+index de8ef50b8..a06e4c714 100644
+--- a/packages/frontend/components/payments/LocalCheckoutPreview.tsx
++++ b/packages/frontend/components/payments/LocalCheckoutPreview.tsx
+@@ -33,7 +33,8 @@ import type {
+   PreviewOutcome,
+ } from '@/lib/payments/checkoutPreview';
+ import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry';
+-import { Text as LText, VStack, toElement, Dialog as LDialog } from '@oxy.so/bloom-language';
++import { Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ /** Local memory-only adapter. This file deliberately has no payment, storage or entitlement APIs. */
+ export function LocalCheckoutPreview({
+diff --git a/packages/frontend/components/payments/MerchantInstallmentSettings.tsx b/packages/frontend/components/payments/MerchantInstallmentSettings.tsx
+index 5befc2f17..803706d1b 100644
+--- a/packages/frontend/components/payments/MerchantInstallmentSettings.tsx
++++ b/packages/frontend/components/payments/MerchantInstallmentSettings.tsx
+@@ -5,19 +5,13 @@ import {
+   validMerchantInstallmentPreferences,
+   type MerchantInstallmentPreferences,
+ } from '@/lib/payments/merchantInstallmentPreview';
++import { Button as LButton, Embed, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Button as LButton,
+-  Embed,
+-  Field as LField,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  Text as LText,
+-  TextField as LTextField,
+-  Toggle,
+-  VStack,
+-  toElement,
+-  Dialog as LDialog,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Field as LField, TextField as LTextField, Toggle } from '@oxy.so/bloom-language/inputs';
++import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+ 
+ function toggle<T>(values: readonly T[], value: T, enabled: boolean): readonly T[] {
+   return enabled
+diff --git a/packages/frontend/components/report/ReportModal.tsx b/packages/frontend/components/report/ReportModal.tsx
+index 75b0d338c..73bfb96db 100644
+--- a/packages/frontend/components/report/ReportModal.tsx
++++ b/packages/frontend/components/report/ReportModal.tsx
+@@ -5,10 +5,8 @@ import { useTranslation } from 'react-i18next';
+ import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
+ import { REPORT_CATEGORIES } from '@/services/reportService';
+ import {
+-  Checkbox as LCheckbox,
+   Divider as LDivider,
+   Embed,
+-  Field as LField,
+   HStack,
+   Icon,
+   RawText,
+@@ -19,8 +17,8 @@ import {
+   VStack as LVStack,
+   toElement as LtoElement,
+   Embed as LEmbed,
+-  TextEditor,
+ } from '@oxy.so/bloom-language';
++import { Checkbox as LCheckbox, Field as LField, TextEditor } from '@oxy.so/bloom-language/inputs';
+ 
+ const appColors = defineTokens({ color: { hexFFFFFF: '#FFFFFF' } });
+ 
+diff --git a/packages/frontend/components/settings/ThreadSortGroup.tsx b/packages/frontend/components/settings/ThreadSortGroup.tsx
+index efbf0fe2f..0412a74aa 100644
+--- a/packages/frontend/components/settings/ThreadSortGroup.tsx
++++ b/packages/frontend/components/settings/ThreadSortGroup.tsx
+@@ -1,13 +1,12 @@
+ import { SORT_OPTIONS, useThreadPreferencesStore } from '@/hooks/useThreadPreferences';
+ 
+ import { useTranslation } from 'react-i18next';
++import { Embed, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSelect as LSettingsSelect,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { SettingsSelect as LSettingsSelect } from '@oxy.so/bloom-language/settings';
+ 
+ /** One reply-sorting model and Bloom row for both settings and reply preferences. */
+ export function ThreadSortGroup({ title }: { title: string }) {
+diff --git a/packages/frontend/components/settings/pages/about.tsx b/packages/frontend/components/settings/pages/about.tsx
+index 95a8ee1d3..dd90095ed 100644
+--- a/packages/frontend/components/settings/pages/about.tsx
++++ b/packages/frontend/components/settings/pages/about.tsx
+@@ -23,16 +23,20 @@ import { useTranslation } from 'react-i18next';
+ import {
+   Button as LButton,
+   Embed,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   Image,
+   RawText,
+-  SettingsSection as LSettingsSection,
+-  SettingsValue,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import {
++  SettingsSection as LSettingsSection,
++  SettingsValue,
++} from '@oxy.so/bloom-language/settings';
+ 
+ export default function AboutScreen() {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/settings/pages/appearance.tsx b/packages/frontend/components/settings/pages/appearance.tsx
+index aa7318370..d74fae7b3 100644
+--- a/packages/frontend/components/settings/pages/appearance.tsx
++++ b/packages/frontend/components/settings/pages/appearance.tsx
+@@ -10,12 +10,9 @@ import { toast } from '@oxy.so/bloom/toast';
+ import { useCallback, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ 
+-import {
+-  Loading as LLoading,
+-  SettingsSelect as LSettingsSelect,
+-  Toggle,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Loading as LLoading, toElement } from '@oxy.so/bloom-language';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSelect as LSettingsSelect } from '@oxy.so/bloom-language/settings';
+ 
+ type ThemeMode = 'system' | 'light' | 'dark';
+ 
+diff --git a/packages/frontend/components/settings/pages/connected-ai.tsx b/packages/frontend/components/settings/pages/connected-ai.tsx
+index c74513450..b7351958e 100644
+--- a/packages/frontend/components/settings/pages/connected-ai.tsx
++++ b/packages/frontend/components/settings/pages/connected-ai.tsx
+@@ -18,17 +18,19 @@ import { useTranslation } from 'react-i18next';
+ import {
+   Button as LButton,
+   Embed,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   IconCircle as LIconCircle,
+   Loading,
+   RawText,
+-  SettingsSection as LSettingsSection,
+   Text as LText,
+   VStack,
+   defineTokens,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const logger = createLogger('ConnectedAiSettings');
+ 
+diff --git a/packages/frontend/components/settings/pages/deck.tsx b/packages/frontend/components/settings/pages/deck.tsx
+index b8075ddb8..d6ec71cff 100644
+--- a/packages/frontend/components/settings/pages/deck.tsx
++++ b/packages/frontend/components/settings/pages/deck.tsx
+@@ -3,15 +3,13 @@ import { useDeckSettings } from '@/components/deck/deckSettings';
+ import { useAuth } from '@oxy.so/services/ui/client';
+ import { useTranslation } from 'react-i18next';
+ 
++import { Embed, RawText, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  RawText,
+-  SettingsSection as LSettingsSection,
+-  Toggle,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ export default function DeckSettingsPage() {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/settings/pages/edit-profile.tsx b/packages/frontend/components/settings/pages/edit-profile.tsx
+index 02f554031..1292673e5 100644
+--- a/packages/frontend/components/settings/pages/edit-profile.tsx
++++ b/packages/frontend/components/settings/pages/edit-profile.tsx
+@@ -10,14 +10,8 @@ import { COLOR_PRESET_REGISTRY, type AppColorName } from '@oxy.so/bloom/theme';
+ import { OxyAuthPrompt, useAccountColorSave, useAuth } from '@oxy.so/services/ui/client';
+ import { useCallback, useMemo } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import {
+-  Button as LButton,
+-  Embed,
+-  SettingsSelect as LSettingsSelect,
+-  Text,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
++import { SettingsSelect as LSettingsSelect } from '@oxy.so/bloom-language/settings';
+ 
+ /**
+  * Mention's own profile settings. Identity (photo, name, bio, location, links)
+diff --git a/packages/frontend/components/settings/pages/external-media.tsx b/packages/frontend/components/settings/pages/external-media.tsx
+index 2fd845b84..546682d8e 100644
+--- a/packages/frontend/components/settings/pages/external-media.tsx
++++ b/packages/frontend/components/settings/pages/external-media.tsx
+@@ -3,17 +3,14 @@ import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
+ import { EXTERNAL_EMBED_SOURCES, externalEmbedLabels } from '@mention/shared-types/externalEmbeds';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useTranslation } from 'react-i18next';
++import { Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+   Admonition as LAdmonition,
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Text,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ export default function ExternalMediaSettingsScreen() {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/settings/pages/fediverse/index.tsx b/packages/frontend/components/settings/pages/fediverse/index.tsx
+index d81b94801..f3ed1a664 100644
+--- a/packages/frontend/components/settings/pages/fediverse/index.tsx
++++ b/packages/frontend/components/settings/pages/fediverse/index.tsx
+@@ -9,17 +9,13 @@ import { createLogger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useCallback, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
++import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Button as LButton,
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Text,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const logger = createLogger('FediverseSettings');
+ 
+diff --git a/packages/frontend/components/settings/pages/feed.tsx b/packages/frontend/components/settings/pages/feed.tsx
+index 5ad328b6e..6f080af95 100644
+--- a/packages/frontend/components/settings/pages/feed.tsx
++++ b/packages/frontend/components/settings/pages/feed.tsx
+@@ -7,18 +7,22 @@ import { useTranslation } from 'react-i18next';
+ import {
+   Button as LButton,
+   Embed,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   Loading as LLoading,
+   RawText,
+-  SettingsSection as LSettingsSection,
+-  SettingsSelect as LSettingsSelect,
+-  Slider as LSlider,
+   Text as LText,
+-  Toggle,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import {
++  SettingsSection as LSettingsSection,
++  SettingsSelect as LSettingsSelect,
++} from '@oxy.so/bloom-language/settings';
++import { Slider as LSlider } from '@oxy.so/bloom-language/slider';
+ 
+ const PRESETS = {
+   mostRecent: {
+diff --git a/packages/frontend/components/settings/pages/for-you.tsx b/packages/frontend/components/settings/pages/for-you.tsx
+index 515fbd652..336502307 100644
+--- a/packages/frontend/components/settings/pages/for-you.tsx
++++ b/packages/frontend/components/settings/pages/for-you.tsx
+@@ -10,17 +10,14 @@ import { useTranslation } from 'react-i18next';
+ import { useForYouTuning } from '@/hooks/useForYouTuning';
+ import { resolveTuning, updateTuning } from '@/utils/forYouTuning';
+ 
++import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  RawText,
+-  SettingsSection as LSettingsSection,
+-  Slider as LSlider,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
++import { Slider as LSlider } from '@oxy.so/bloom-language/slider';
+ 
+ type TuningCategory = ForYouTuningModuleSpec['category'];
+ 
+diff --git a/packages/frontend/components/settings/pages/interests.tsx b/packages/frontend/components/settings/pages/interests.tsx
+index 6b89b2ad1..8510caa49 100644
+--- a/packages/frontend/components/settings/pages/interests.tsx
++++ b/packages/frontend/components/settings/pages/interests.tsx
+@@ -3,14 +3,10 @@ import { TopicPicker } from '@/components/interests/TopicPicker';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import {
+-  Embed,
+-  GroupedSection as LGroupedSection,
+-  Search as LSearch,
+-  SettingsSection as LSettingsSection,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { GroupedSection as LGroupedSection } from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ /**
+  * Your interests — a searchable grid of topics, where selecting one FOLLOWS it.
+diff --git a/packages/frontend/components/settings/pages/language.tsx b/packages/frontend/components/settings/pages/language.tsx
+index 079081821..37cf53a47 100644
+--- a/packages/frontend/components/settings/pages/language.tsx
++++ b/packages/frontend/components/settings/pages/language.tsx
+@@ -3,16 +3,12 @@ import { getNativeLanguageName } from '@oxy.so/core';
+ import { useAuth, useOxy } from '@oxy.so/services/ui/client';
+ import { useCallback } from 'react';
+ import { useTranslation } from 'react-i18next';
++import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Button as LButton,
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Text,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ /**
+  * The app's UI language is an Oxy-account concern, not a Mention one: Oxy
+diff --git a/packages/frontend/components/settings/pages/live-presence.tsx b/packages/frontend/components/settings/pages/live-presence.tsx
+index 90c60e65a..0cfdb3b91 100644
+--- a/packages/frontend/components/settings/pages/live-presence.tsx
++++ b/packages/frontend/components/settings/pages/live-presence.tsx
+@@ -12,12 +12,8 @@ import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+ import { useTranslation } from 'react-i18next';
+-import {
+-  Embed,
+-  SettingsSelect as LSettingsSelect,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { SettingsSelect as LSettingsSelect } from '@oxy.so/bloom-language/settings';
+ import { accountCacheWriter } from '@/lib/queryClient';
+ 
+ interface PresenceOption {
+diff --git a/packages/frontend/components/settings/pages/notifications/subscriptions.tsx b/packages/frontend/components/settings/pages/notifications/subscriptions.tsx
+index 44886e302..0f6d5cfe9 100644
+--- a/packages/frontend/components/settings/pages/notifications/subscriptions.tsx
++++ b/packages/frontend/components/settings/pages/notifications/subscriptions.tsx
+@@ -36,17 +36,12 @@ import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
+ import { normalizeApiError } from '@/utils/apiError';
+ import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
+ 
++import { Button as LButton, Embed, Icon, Text, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Button as LButton,
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  Icon,
+-  SettingsSection as LSettingsSection,
+-  Text,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ import { accountCacheWriter } from '@/lib/queryClient';
+ 
+ const PAGE_LIMIT = 50;
+diff --git a/packages/frontend/components/settings/pages/privacy.tsx b/packages/frontend/components/settings/pages/privacy.tsx
+index aec790cac..7b53304ea 100644
+--- a/packages/frontend/components/settings/pages/privacy.tsx
++++ b/packages/frontend/components/settings/pages/privacy.tsx
+@@ -19,17 +19,13 @@ import { logger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useEffect, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
++import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Button as LButton,
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Text,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const FILTER_TOGGLES: {
+   icon: BloomIcon;
+diff --git a/packages/frontend/components/settings/pages/privacy/blocked.tsx b/packages/frontend/components/settings/pages/privacy/blocked.tsx
+index ad960b893..999ff2251 100644
+--- a/packages/frontend/components/settings/pages/privacy/blocked.tsx
++++ b/packages/frontend/components/settings/pages/privacy/blocked.tsx
+@@ -20,18 +20,20 @@ import {
+   Button as LButton,
+   Embed,
+   Group,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   HStack,
+   Icon,
+   Loading,
+   RawText,
+-  Search as LSearch,
+-  SettingsSection as LSettingsSection,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const blockedLogger = createLogger('BlockedUsers');
+ 
+diff --git a/packages/frontend/components/settings/pages/privacy/hidden-words.tsx b/packages/frontend/components/settings/pages/privacy/hidden-words.tsx
+index 76c956c23..600fecef3 100644
+--- a/packages/frontend/components/settings/pages/privacy/hidden-words.tsx
++++ b/packages/frontend/components/settings/pages/privacy/hidden-words.tsx
+@@ -20,22 +20,24 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import {
+-  Admonition as LAdmonition,
+   Button as LButton,
+   Embed,
+   Group,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   HStack,
+   Icon,
+   Loading,
+-  SettingsSection as LSettingsSection,
+   Text,
+   VStack,
+   defineTokens,
+   toElement,
+-  TextField,
+ } from '@oxy.so/bloom-language';
++import {
++  Admonition as LAdmonition,
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { TextField } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const hiddenWordsLogger = createLogger('HiddenWords');
+ 
+diff --git a/packages/frontend/components/settings/pages/privacy/hide-counts.tsx b/packages/frontend/components/settings/pages/privacy/hide-counts.tsx
+index c22dac7f2..895537405 100644
+--- a/packages/frontend/components/settings/pages/privacy/hide-counts.tsx
++++ b/packages/frontend/components/settings/pages/privacy/hide-counts.tsx
+@@ -3,15 +3,13 @@ import { useViewerSettingsSection } from '@/hooks/useViewerSettings';
+ import { createLogger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useTranslation } from 'react-i18next';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const hideCountsLogger = createLogger('HideCounts');
+ 
+diff --git a/packages/frontend/components/settings/pages/privacy/muted-lanes.tsx b/packages/frontend/components/settings/pages/privacy/muted-lanes.tsx
+index 58a064bdd..29a411ca9 100644
+--- a/packages/frontend/components/settings/pages/privacy/muted-lanes.tsx
++++ b/packages/frontend/components/settings/pages/privacy/muted-lanes.tsx
+@@ -11,17 +11,13 @@ import { createLogger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+ import { useTranslation } from 'react-i18next';
++import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+   Admonition as LAdmonition,
+-  Button as LButton,
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Text,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const mutedLanesLogger = createLogger('MutedLanes');
+ 
+diff --git a/packages/frontend/components/settings/pages/privacy/online-status.tsx b/packages/frontend/components/settings/pages/privacy/online-status.tsx
+index 4a90162a7..be2bf86be 100644
+--- a/packages/frontend/components/settings/pages/privacy/online-status.tsx
++++ b/packages/frontend/components/settings/pages/privacy/online-status.tsx
+@@ -3,15 +3,13 @@ import { useViewerSettingsSection } from '@/hooks/useViewerSettings';
+ import { logger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useTranslation } from 'react-i18next';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ export default function OnlineStatusScreen() {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/settings/pages/privacy/profile-visibility.tsx b/packages/frontend/components/settings/pages/privacy/profile-visibility.tsx
+index 78b2b6149..b6d9aa64d 100644
+--- a/packages/frontend/components/settings/pages/privacy/profile-visibility.tsx
++++ b/packages/frontend/components/settings/pages/privacy/profile-visibility.tsx
+@@ -12,12 +12,8 @@ import { logger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import {
+-  Embed,
+-  SettingsSelect as LSettingsSelect,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { SettingsSelect as LSettingsSelect } from '@oxy.so/bloom-language/settings';
+ 
+ type VisibilityOption = 'public' | 'private' | 'followers_only';
+ 
+diff --git a/packages/frontend/components/settings/pages/privacy/restricted.tsx b/packages/frontend/components/settings/pages/privacy/restricted.tsx
+index 065fd5087..972de6b81 100644
+--- a/packages/frontend/components/settings/pages/privacy/restricted.tsx
++++ b/packages/frontend/components/settings/pages/privacy/restricted.tsx
+@@ -21,18 +21,20 @@ import {
+   Button as LButton,
+   Embed,
+   Group,
+-  GroupedSection as LGroupedSection,
+-  GroupedSectionItem as LGroupedSectionItem,
+   HStack,
+   Icon,
+   Loading,
+   RawText,
+-  Search as LSearch,
+-  SettingsSection as LSettingsSection,
+   Text as LText,
+   VStack,
+   toElement,
+ } from '@oxy.so/bloom-language';
++import {
++  GroupedSection as LGroupedSection,
++  GroupedSectionItem as LGroupedSectionItem,
++} from '@oxy.so/bloom-language/containers';
++import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const restrictedLogger = createLogger('RestrictedUsers');
+ 
+diff --git a/packages/frontend/components/settings/pages/privacy/tags-mentions.tsx b/packages/frontend/components/settings/pages/privacy/tags-mentions.tsx
+index 7c113062e..01b28ea08 100644
+--- a/packages/frontend/components/settings/pages/privacy/tags-mentions.tsx
++++ b/packages/frontend/components/settings/pages/privacy/tags-mentions.tsx
+@@ -3,15 +3,13 @@ import { useViewerSettingsSection } from '@/hooks/useViewerSettings';
+ import { logger } from '@oxy.so/core/logger';
+ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+ import { useTranslation } from 'react-i18next';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ export default function TagsMentionsScreen() {
+   const { t } = useTranslation();
+diff --git a/packages/frontend/components/settings/pages/thread-preferences.tsx b/packages/frontend/components/settings/pages/thread-preferences.tsx
+index 0895fe460..c5001a6b9 100644
+--- a/packages/frontend/components/settings/pages/thread-preferences.tsx
++++ b/packages/frontend/components/settings/pages/thread-preferences.tsx
+@@ -5,16 +5,13 @@ import { RiArrowUpSLine } from '@oxy.so/bloom/icons/RiArrowUpSLine';
+ import { RiHeartLine } from '@oxy.so/bloom/icons/RiHeartLine';
+ import { RadioIndicator } from '@oxy.so/bloom/radio-indicator';
+ import { useTranslation } from 'react-i18next';
++import { Button as LButton, Embed, VStack, toElement } from '@oxy.so/bloom-language';
+ import {
+-  Button as LButton,
+-  Embed,
+   GroupedSection as LGroupedSection,
+   GroupedSectionItem as LGroupedSectionItem,
+-  SettingsSection as LSettingsSection,
+-  Toggle,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++} from '@oxy.so/bloom-language/containers';
++import { Toggle } from '@oxy.so/bloom-language/inputs';
++import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
+ 
+ const VOTE_STYLE_OPTIONS: {
+   value: VoteStyle;
+diff --git a/packages/frontend/components/settings/useOxyIdentityRows.tsx b/packages/frontend/components/settings/useOxyIdentityRows.tsx
+index ed24eae81..fd009084c 100644
+--- a/packages/frontend/components/settings/useOxyIdentityRows.tsx
++++ b/packages/frontend/components/settings/useOxyIdentityRows.tsx
+@@ -4,7 +4,8 @@ import { AccountAvatar } from '@/components/ui/AccountAvatar';
+ import type { SettingsRowData } from '@oxy.so/bloom/settings-modal';
+ import { useAuth } from '@oxy.so/services/ui/client';
+ import { useTranslation } from 'react-i18next';
+-import { Embed, SettingsValue, VStack, toElement } from '@oxy.so/bloom-language';
++import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
++import { SettingsValue } from '@oxy.so/bloom-language/settings';
+ 
+ type OxyProfileField = 'displayName' | 'username' | 'bio' | 'location' | 'links';
+ 
+diff --git a/packages/frontend/components/widgets/BaseWidget.tsx b/packages/frontend/components/widgets/BaseWidget.tsx
+index 673f47d8b..e6c5ecee3 100644
+--- a/packages/frontend/components/widgets/BaseWidget.tsx
++++ b/packages/frontend/components/widgets/BaseWidget.tsx
+@@ -1,13 +1,6 @@
+ import type { ReactNode } from 'react';
+-import {
+-  Card,
+-  Divider,
+-  Embed,
+-  HStack,
+-  Text as LText,
+-  VStack,
+-  toElement,
+-} from '@oxy.so/bloom-language';
++import { Divider, Embed, HStack, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
++import { Card } from '@oxy.so/bloom-language/containers';
+ 
+ type BaseWidgetProps = {
+   title?: string;
+diff --git a/packages/frontend/package.json b/packages/frontend/package.json
+index 70f615685..79bf672cc 100644
+--- a/packages/frontend/package.json
++++ b/packages/frontend/package.json
+@@ -62,6 +62,9 @@
+     "setupFiles": [
+       "<rootDir>/jest.setup.ts"
+     ],
++    "setupFilesAfterEnv": [
++      "<rootDir>/test-support/bloomStrings.setup.ts"
++    ],
+     "resolver": "react-native-reanimated/jest/resolver",
+     "moduleNameMapper": {
+       "^@/(.*)$": "<rootDir>/$1",
+@@ -148,8 +151,8 @@
+     "@oxy.so/bloom": "catalog:",
+     "@oxy.so/bloom-avatar-native": "0.1.2",
+     "@oxy.so/bloom-data": "0.1.2",
+-    "@oxy.so/bloom-language": "1.7.0",
+-    "@oxy.so/bloom-language-compiler": "1.6.0",
++    "@oxy.so/bloom-language": "file:/home/nate/.local/share/bloom-lang/packs-mention13/runtime-157d5639.tgz",
++    "@oxy.so/bloom-language-compiler": "file:/home/nate/.local/share/bloom-lang/packs-mention13/compiler-50932fa5.tgz",
+     "@oxy.so/bloom-lens": "1.2.0",
+     "@oxy.so/contracts": "catalog:",
+     "@oxy.so/core": "catalog:",

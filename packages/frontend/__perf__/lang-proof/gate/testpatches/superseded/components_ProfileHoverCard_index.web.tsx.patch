@@ -1,0 +1,20 @@
+diff --git a/packages/frontend/components/__tests__/AccountBadge.test.tsx b/packages/frontend/components/__tests__/AccountBadge.test.tsx
+index 1c0728251..f143378c4 100644
+--- a/packages/frontend/components/__tests__/AccountBadge.test.tsx
++++ b/packages/frontend/components/__tests__/AccountBadge.test.tsx
+@@ -397,13 +397,13 @@ describe('surfaces — the scan itself', () => {
+    */
+   it.each([
+     ['components/Post/PostHeader.tsx', 'a post row is already a tap that opens the post'],
+-    ['components/ProfileHoverCard/index.web.tsx', 'a hover card is already a link to the profile'],
++    ['components/ProfileHoverCard/index.web.bloom', 'a hover card is already a link to the profile'],
+     ['components/notifications/NotificationItem.tsx', 'a notification row navigates on tap'],
+   ])('leaves the marker inert in %s (%s)', (rel) => {
+     const source = sources.find((entry) => entry.rel === rel);
+     // Not `?.text` — a renamed file must fail loudly rather than pass by absence.
+     expect(source).toBeDefined();
+-    expect(source?.text).toMatch(/<AccountBadge[\s/>]|AccountBadge\(\{/);
++    expect(source?.text).toMatch(/<AccountBadge[\s/>]|AccountBadge\(\{|AccountBadge\(\s*\w+:/);
+     expect(source?.text).not.toContain('onExplainNetwork');
+     expect(source?.text).not.toContain('onExplainChannel');
+   });

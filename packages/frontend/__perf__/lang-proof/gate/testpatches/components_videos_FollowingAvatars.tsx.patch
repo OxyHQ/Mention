@@ -1,0 +1,51 @@
+diff --git a/packages/frontend/components/videos/__tests__/FollowingAvatars.test.tsx b/packages/frontend/components/videos/__tests__/FollowingAvatars.test.tsx
+index 2fa6ed10b..2006a2db9 100644
+--- a/packages/frontend/components/videos/__tests__/FollowingAvatars.test.tsx
++++ b/packages/frontend/components/videos/__tests__/FollowingAvatars.test.tsx
+@@ -24,8 +24,25 @@ const mockQueries: { queryKey: unknown[]; enabled: boolean; queryFn: () => unkno
+ const mockViewerGraph = jest.fn();
+ const mockGetMany = jest.fn();
+ 
++// The session is React context in the app and a query result is a subscription, so a change
++// reaches the view however its parent draws it: the mocks subscribe to the test's changes too,
++// which the memoized `.bloom` view (it skips a redraw with equal props) reads.
++const mockListeners = new Set<() => void>();
++let mockVersion = 0;
++function mockChanged() {
++  mockVersion += 1;
++  for (const listener of mockListeners) listener();
++}
++const mockSubscribed = () =>
++  jest.requireActual<typeof import('react')>('react').useSyncExternalStore(
++    (listener: () => void) => {
++      mockListeners.add(listener);
++      return () => mockListeners.delete(listener);
++    },
++    () => mockVersion,
++  );
+ jest.mock('@oxy.so/services/ui/client', () => ({
+-  useAuth: () => ({
++  useAuth: () => (mockSubscribed(), {
+     user: mockViewer ? { id: mockViewer } : null,
+     canUsePrivateApi: mockPrivate,
+     oxyServices: { follows: { viewerGraph: mockViewerGraph }, users: { getMany: mockGetMany } },
+@@ -33,6 +50,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
+ }));
+ jest.mock('@tanstack/react-query', () => ({
+   useQuery: (options: (typeof mockQueries)[number]) => {
++    mockSubscribed();
+     mockQueries.push(options);
+     return { data: options.queryKey.includes('profiles') ? mockProfiles : mockGraph };
+   },
+@@ -90,7 +108,10 @@ it('drops the previous viewer facepile while the next viewer graph loads', () =>
+   const firstKey = mockQueries[0].queryKey;
+   mockViewer = 'viewer-b';
+   mockGraph = undefined;
+-  act(() => renderer.update(themed(toElement(FollowingAvatars()))));
++  act(() => {
++    mockChanged();
++    renderer.update(themed(toElement(FollowingAvatars())));
++  });
+   expect(drawn(renderer)).toBeNull();
+   expect(mockQueries[2].queryKey).not.toEqual(firstKey);
+   expect(mockQueries[3].enabled).toBe(false);

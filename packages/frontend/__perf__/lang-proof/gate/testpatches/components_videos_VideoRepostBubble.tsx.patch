@@ -1,0 +1,33 @@
+diff --git a/packages/frontend/components/videos/__tests__/VideoRepostBubble.test.tsx b/packages/frontend/components/videos/__tests__/VideoRepostBubble.test.tsx
+index 95fb7e874..cdc6e102d 100644
+--- a/packages/frontend/components/videos/__tests__/VideoRepostBubble.test.tsx
++++ b/packages/frontend/components/videos/__tests__/VideoRepostBubble.test.tsx
+@@ -5,6 +5,19 @@ import { AccountAvatar } from '@/components/ui/AccountAvatar';
+ import { VideoRepostBubble } from '../VideoRepostBubble.bloom';
+ import { toElement } from '@oxy.so/bloom-language';
+ 
++/**
++ * Whether the view under test draws nothing: no host view inside the provider's root. A `.bloom`
++ * view is a node factory, not an element type, so it is not found by type (`findByType(View)`);
++ * that it renders nothing is that the provider holds nothing.
++ */
++function drawsNothing(tree: { toJSON(): unknown }): boolean {
++  const json = tree.toJSON() as { children?: unknown[] | null } | unknown[] | null;
++  if (json === null) return true;
++  if (Array.isArray(json)) return json.length === 0;
++  return !json.children || json.children.length === 0;
++}
++
++
+ let mockUser: { id: string; avatar: string } | null = { id: 'viewer', avatar: 'actual.jpg' };
+ jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: mockUser }) }));
+ jest.mock('@/components/ui/AccountAvatar', () => ({ AccountAvatar: () => null }));
+@@ -41,7 +54,7 @@ it.each(['inactive', 'anonymous'])('does not render for %s', (state) => {
+   act(() => {
+     renderer = create(toElement(VideoRepostBubble({ visible: state !== 'inactive' })));
+   });
+-  expect(renderer.root.findByType(VideoRepostBubble).children).toHaveLength(0);
++  expect(drawsNothing(renderer)).toBe(true);
+   act(() => renderer.unmount());
+ });
+ 

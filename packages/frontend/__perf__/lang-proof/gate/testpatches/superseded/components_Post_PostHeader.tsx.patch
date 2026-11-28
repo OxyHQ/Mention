@@ -1,0 +1,38 @@
+diff --git a/packages/frontend/components/__tests__/AccountBadge.test.tsx b/packages/frontend/components/__tests__/AccountBadge.test.tsx
+index 1c0728251..7584693a4 100644
+--- a/packages/frontend/components/__tests__/AccountBadge.test.tsx
++++ b/packages/frontend/components/__tests__/AccountBadge.test.tsx
+@@ -361,7 +361,7 @@ function walk(dir: string, out: string[] = []): string[] {
+     if (entry.isDirectory()) {
+       if (entry.name === 'node_modules') continue;
+       walk(full, out);
+-    } else if (/\.tsx?$/.test(entry.name)) {
++    } else if (/\.(tsx?|bloom)$/.test(entry.name)) {
+       out.push(full);
+     }
+   }
+@@ -383,7 +383,7 @@ describe('surfaces — the scan itself', () => {
+     // A broken traversal returns nothing and makes every assertion below pass.
+     expect(sources.length).toBeGreaterThan(300);
+     const rendering = sources.filter(({ text }) =>
+-      /<AccountBadge[\s/>]|AccountBadge\(\{/.test(text),
++      /<AccountBadge[\s/>]|AccountBadge\(\{|AccountBadge\(\s*\w+:/.test(text),
+     );
+     expect(rendering.length).toBeGreaterThanOrEqual(4);
+   });
+@@ -400,10 +400,13 @@ describe('surfaces — the scan itself', () => {
+     ['components/ProfileHoverCard/index.web.tsx', 'a hover card is already a link to the profile'],
+     ['components/notifications/NotificationItem.tsx', 'a notification row navigates on tap'],
+   ])('leaves the marker inert in %s (%s)', (rel) => {
+-    const source = sources.find((entry) => entry.rel === rel);
++    // A migrated surface is its `.bloom` twin (Bloom's call syntax: `AccountBadge(account: …)`).
++    const source =
++      sources.find((entry) => entry.rel === rel) ??
++      sources.find((entry) => entry.rel === rel.replace(/\.tsx$/, '.bloom'));
+     // Not `?.text` — a renamed file must fail loudly rather than pass by absence.
+     expect(source).toBeDefined();
+-    expect(source?.text).toMatch(/<AccountBadge[\s/>]|AccountBadge\(\{/);
++    expect(source?.text).toMatch(/<AccountBadge[\s/>]|AccountBadge\(\{|AccountBadge\(\s*\w+:/);
+     expect(source?.text).not.toContain('onExplainNetwork');
+     expect(source?.text).not.toContain('onExplainChannel');
+   });

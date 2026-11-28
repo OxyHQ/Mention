@@ -1,0 +1,13 @@
+--- a/packages/frontend/components/Feed/__tests__/postMenuActions.test.tsx
++++ b/packages/frontend/components/Feed/__tests__/postMenuActions.test.tsx
+@@ -494,7 +494,9 @@
+     const laneActions = build({
+       viewPost: makePost({ lane: { id: 'l1', name: 'Dev' } as HydratedPost['lane'] }),
+     });
+-    await find(laneActions, 'lanes.postActions.muteLane').onPress();
++    find(laneActions, 'lanes.postActions.muteLane').onPress();
++    // The row's action is `() => void`: it runs as a task, so the test waits for the task to settle.
++    await jest.runAllTimersAsync();
+     expect(mockToast).toHaveBeenCalledWith('lanes.postActions.muteLaneFailed', { type: 'error' });
+   });
+ 

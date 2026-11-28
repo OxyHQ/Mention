@@ -1,0 +1,56 @@
+diff --git a/packages/frontend/components/Feed/__tests__/feedAnonymousPagination.test.tsx b/packages/frontend/components/Feed/__tests__/feedAnonymousPagination.test.tsx
+index 1ad938c60..81c8ad9a2 100644
+--- a/packages/frontend/components/Feed/__tests__/feedAnonymousPagination.test.tsx
++++ b/packages/frontend/components/Feed/__tests__/feedAnonymousPagination.test.tsx
+@@ -40,6 +40,9 @@ jest.mock('react-native-reanimated', () => {
+   const React_ = require('react') as typeof import('react');
+   const { View: RNView } = require('react-native') as typeof import('react-native');
+   return {
++    // Bloom's motion reads Reanimated's Easing as it loads (a migrated view's module imports it).
++    Easing: new Proxy({}, { get: () => (f?: unknown) => (typeof f === 'function' ? f : (t: number) => t) }),
++    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+     __esModule: true,
+     default: {
+       createAnimatedComponent: (component: unknown) => component,
+diff --git a/packages/frontend/components/Feed/__tests__/feedCore.test.tsx b/packages/frontend/components/Feed/__tests__/feedCore.test.tsx
+index 3f1047ac2..88c9284ed 100644
+--- a/packages/frontend/components/Feed/__tests__/feedCore.test.tsx
++++ b/packages/frontend/components/Feed/__tests__/feedCore.test.tsx
+@@ -33,6 +33,9 @@ jest.mock('react-native-reanimated', () => {
+   const React_ = require('react') as typeof import('react');
+   const { View: RNView } = require('react-native') as typeof import('react-native');
+   return {
++    // Bloom's motion reads Reanimated's Easing as it loads (a migrated view's module imports it).
++    Easing: new Proxy({}, { get: () => (f?: unknown) => (typeof f === 'function' ? f : (t: number) => t) }),
++    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+     __esModule: true,
+     default: {
+       createAnimatedComponent: (component: unknown) => component,
+diff --git a/packages/frontend/components/Feed/__tests__/feedPreloadWindow.test.tsx b/packages/frontend/components/Feed/__tests__/feedPreloadWindow.test.tsx
+index dce931d16..080d0985a 100644
+--- a/packages/frontend/components/Feed/__tests__/feedPreloadWindow.test.tsx
++++ b/packages/frontend/components/Feed/__tests__/feedPreloadWindow.test.tsx
+@@ -32,6 +32,9 @@ jest.mock('react-native-reanimated', () => {
+   const React_ = require('react') as typeof import('react');
+   const { View: RNView } = require('react-native') as typeof import('react-native');
+   return {
++    // Bloom's motion reads Reanimated's Easing as it loads (a migrated view's module imports it).
++    Easing: new Proxy({}, { get: () => (f?: unknown) => (typeof f === 'function' ? f : (t: number) => t) }),
++    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+     __esModule: true,
+     default: {
+       createAnimatedComponent: (component: unknown) => component,
+diff --git a/packages/frontend/components/Feed/__tests__/feedScrollReporting.test.tsx b/packages/frontend/components/Feed/__tests__/feedScrollReporting.test.tsx
+index bf55b68c4..b8f114579 100644
+--- a/packages/frontend/components/Feed/__tests__/feedScrollReporting.test.tsx
++++ b/packages/frontend/components/Feed/__tests__/feedScrollReporting.test.tsx
+@@ -38,6 +38,9 @@ jest.mock('react-native-reanimated', () => {
+   const React_ = require('react') as typeof import('react');
+   const { View: RNView } = require('react-native') as typeof import('react-native');
+   return {
++    // Bloom's motion reads Reanimated's Easing as it loads (a migrated view's module imports it).
++    Easing: new Proxy({}, { get: () => (f?: unknown) => (typeof f === 'function' ? f : (t: number) => t) }),
++    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+     __esModule: true,
+     default: {
+       createAnimatedComponent: (component: unknown) => component,

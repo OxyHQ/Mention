@@ -1,0 +1,27 @@
+diff --git a/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts b/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
+index 2769a9f41..dd5565e0f 100644
+--- a/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
++++ b/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
+@@ -1,14 +1,18 @@
+-import { readFileSync } from 'node:fs';
++import { existsSync, readFileSync } from 'node:fs';
+ import { join } from 'node:path';
+ 
+ const FRONTEND = join(__dirname, '..', '..', '..');
+-const read = (relativePath: string) => readFileSync(join(FRONTEND, relativePath), 'utf8');
++// A module migrated to Bloom is read from its `.bloom` file.
++const read = (relativePath: string) => {
++  const file = join(FRONTEND, relativePath);
++  return readFileSync(existsSync(file) ? file : file.replace(/\.tsx?$/, '.bloom'), 'utf8');
++};
+ 
+ describe('Edit Profile presentation', () => {
+   it('opens Edit profile as a Settings page from the profile button and the direct route', () => {
+-    const header = read('components/Profile/ProfileHeader.tsx');
++    const header = read('components/Profile/ProfileHeader.bloom');
+     const route = read('app/(app)/edit-profile.tsx');
+-    expect(header).toMatch(/requestSettings\('\/settings\/edit-profile'\)/);
++    expect(header).toMatch(/requestSettings\(['"]\/settings\/edit-profile['"]\)/);
+     expect(route).toMatch(/createSettingsRoute\('edit-profile'\)/);
+     expect(read('components/settings/settingsRoutes.ts')).toMatch(/'edit-profile'/);
+   });

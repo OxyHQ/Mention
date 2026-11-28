@@ -1,0 +1,63 @@
+diff --git a/packages/frontend/components/Profile/__tests__/channelScreenSeparation.test.ts b/packages/frontend/components/Profile/__tests__/channelScreenSeparation.test.ts
+index bd9645e8f..8b171624d 100644
+--- a/packages/frontend/components/Profile/__tests__/channelScreenSeparation.test.ts
++++ b/packages/frontend/components/Profile/__tests__/channelScreenSeparation.test.ts
+@@ -13,7 +13,7 @@ function walk(dir: string, out: string[] = []): string[] {
+     if (SKIPPED_DIRS.has(entry)) continue;
+     const full = join(dir, entry);
+     if (statSync(full).isDirectory()) walk(full, out);
+-    else if (/\.tsx?$/.test(entry)) out.push(full);
++    else if (/\.(tsx?|bloom)$/.test(entry) && !entry.includes('.d.bloom.')) out.push(full);
+   }
+   return out;
+ }
+@@ -74,17 +74,17 @@ describe('channel and person profiles are separate screens', () => {
+   it('keeps the poke on the person header, so the check above is not vacuous', () => {
+     // Without this, deleting the poke everywhere would satisfy the assertion
+     // above while removing the feature.
+-    expect(read('components', 'Profile', 'ProfileHeader.tsx')).toMatch(/usePoke/);
++    expect(read('components', 'Profile', 'ProfileHeader.bloom')).toMatch(/usePoke/);
+   });
+ 
+   it('imports usePoke from exactly one component', () => {
+     const importers = SOURCE_FILES.filter((file) =>
+-      /from '\.\/hooks\/usePoke'|from '@\/components\/Profile\/hooks\/usePoke'/.test(
++      /from ['"]\.\/hooks\/usePoke['"]|from ['"]@\/components\/Profile\/hooks\/usePoke['"]/.test(
+         readFileSync(file, 'utf8'),
+       ),
+     ).map((f) => f.slice(FRONTEND.length + 1));
+ 
+-    expect(importers).toEqual([join('components', 'Profile', 'ProfileHeader.tsx')]);
++    expect(importers).toEqual([join('components', 'Profile', 'ProfileHeader.bloom')]);
+   });
+ 
+   /**
+diff --git a/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts b/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
+index 2769a9f41..c5bc0caf6 100644
+--- a/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
++++ b/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
+@@ -6,9 +6,9 @@ const read = (relativePath: string) => readFileSync(join(FRONTEND, relativePath)
+ 
+ describe('Edit Profile presentation', () => {
+   it('opens Edit profile as a Settings page from the profile button and the direct route', () => {
+-    const header = read('components/Profile/ProfileHeader.tsx');
++    const header = read('components/Profile/ProfileHeader.bloom');
+     const route = read('app/(app)/edit-profile.tsx');
+-    expect(header).toMatch(/requestSettings\('\/settings\/edit-profile'\)/);
++    expect(header).toMatch(/requestSettings\(['"]\/settings\/edit-profile['"]\)/);
+     expect(route).toMatch(/createSettingsRoute\('edit-profile'\)/);
+     expect(read('components/settings/settingsRoutes.ts')).toMatch(/'edit-profile'/);
+   });
+diff --git a/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx b/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
+index 7e74d6c41..478d56993 100644
+--- a/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
++++ b/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
+@@ -107,7 +107,7 @@ describe('profile avatar ring surface', () => {
+   const { resolve } = jest.requireActual<typeof import('node:path')>('node:path');
+   const read = (file: string) => readFileSync(resolve(__dirname, '..', file), 'utf8');
+ 
+-  it.each(['ProfileHeader.tsx', 'ChannelHeader.tsx', 'ProfileSkeleton.tsx'])(
++  it.each(['ProfileHeader.bloom', 'ChannelHeader.tsx', 'ProfileSkeleton.tsx'])(
+     '%s rings the avatar in the surface fill',
+     (file) => {
+       const source = read(file);

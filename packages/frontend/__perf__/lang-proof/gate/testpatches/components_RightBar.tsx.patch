@@ -1,0 +1,49 @@
+diff --git a/packages/frontend/components/__tests__/RightBarVisibility.test.tsx b/packages/frontend/components/__tests__/RightBarVisibility.test.tsx
+index 2110f42d5..9118e4a76 100644
+--- a/packages/frontend/components/__tests__/RightBarVisibility.test.tsx
++++ b/packages/frontend/components/__tests__/RightBarVisibility.test.tsx
+@@ -12,7 +12,24 @@ let mockPanel = { active: true, visibilityReady: false };
+ const mockStart = jest.fn();
+ const mockStop = jest.fn();
+ 
+-jest.mock('@oxy.so/bloom/app-shell', () => ({ useAppShellPanel: () => mockPanel }));
++// The panel is React context in the app (`useAppShellPanel` reads `AppShellPanelContext`), so a
++// change reaches the view however its parent draws it: here a subscription, so the memoized
++// `.bloom` view (it skips a parent's redraw with equal props) reads each change as it would.
++const mockPanelListeners = new Set<() => void>();
++function setMockPanel(next: typeof mockPanel) {
++  mockPanel = next;
++  for (const listener of mockPanelListeners) listener();
++}
++jest.mock('@oxy.so/bloom/app-shell', () => ({
++  useAppShellPanel: () =>
++    jest.requireActual<typeof import('react')>('react').useSyncExternalStore(
++      (listener: () => void) => {
++        mockPanelListeners.add(listener);
++        return () => mockPanelListeners.delete(listener);
++      },
++      () => mockPanel,
++    ),
++}));
+ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+ jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
+ jest.mock('../videos/LazyVideoReplies', () => ({ LazyVideoReplies: () => null }));
+@@ -76,15 +93,15 @@ it('suspends hidden rail effects and preserves its state when it returns', () =>
+   if (!renderer) throw new Error('Right bar did not render');
+   expect(mockStart).not.toHaveBeenCalled();
+ 
+-  mockPanel = { active: true, visibilityReady: true };
++  act(() => setMockPanel({ active: true, visibilityReady: true }));
+   act(() => renderer.update(themed(toElement(RightBar()))));
+   expect(mockStart).toHaveBeenCalledTimes(1);
+   act(() => renderer.root.findByProps({ testID: 'search' }).props.onChangeText('retained'));
+ 
+-  mockPanel = { active: false, visibilityReady: true };
++  act(() => setMockPanel({ active: false, visibilityReady: true }));
+   act(() => renderer.update(themed(toElement(RightBar()))));
+   expect(mockStop).toHaveBeenCalledTimes(1);
+-  mockPanel = { active: true, visibilityReady: true };
++  act(() => setMockPanel({ active: true, visibilityReady: true }));
+   act(() => renderer.update(themed(toElement(RightBar()))));
+   expect(mockStart).toHaveBeenCalledTimes(2);
+   expect(renderer.root.findByProps({ testID: 'search' }).props.value).toBe('retained');

@@ -1,0 +1,12 @@
+--- a/packages/frontend/components/CommunityNotes/__tests__/communityNoteFlows.test.tsx
++++ b/packages/frontend/components/CommunityNotes/__tests__/communityNoteFlows.test.tsx
+@@ -319,7 +319,8 @@
+     );
+     pressText(tree, 'y'.repeat(300));
+     expect(texts(tree)).not.toContain('Show more');
+-    pressText(tree, 'Sources ({{count}})');
++    // The `.bloom` card's label is the en catalog's, interpolated (i18next's mock left `{{count}}`).
++    pressText(tree, 'Sources (2)');
+     expect(openExternalLink).toHaveBeenCalledWith('https://a.example');
+     pressText(tree, 'About this note');
+     expect(onPressAbout).toHaveBeenCalled();

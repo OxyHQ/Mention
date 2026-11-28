@@ -1,0 +1,45 @@
+--- a/packages/frontend/components/Post/Attachments/__tests__/HomiioCaseCard.test.tsx
++++ b/packages/frontend/components/Post/Attachments/__tests__/HomiioCaseCard.test.tsx
+@@ -15,6 +15,7 @@
+ 
+ const mockLoad = jest.fn();
+ let mockVisible = true;
++const mockVisibility = new Set<() => void>();
+ jest.mock('@/lib/references/homiioCases', () => {
+   const { VisibleReferenceStore } = jest.requireActual('@/lib/references/VisibleReferenceStore');
+   return {
+@@ -24,7 +25,15 @@
+   };
+ });
+ jest.mock('@oxy.so/bloom/video-playback', () => ({
+-  useViewableVisible: () => mockVisible,
++  // A subscription, as the real hook is: a visibility change draws the card again.
++  useViewableVisible: () =>
++    require('react').useSyncExternalStore(
++      (listener: () => void) => {
++        mockVisibility.add(listener);
++        return () => mockVisibility.delete(listener);
++      },
++      () => mockVisible,
++    ),
+ }));
+ jest.mock('react-i18next', () => ({
+   useTranslation: () => ({
+@@ -91,7 +100,8 @@
+   });
+   expect(screen()).toContain('Save this home');
+   expect(screen()).toContain('Central district');
+-  expect(screen()).toContain('upcoming');
++  // The status reads the catalog's text ("Upcoming"); the TS mock's t() echoed the key's tail.
++  expect(screen().toLowerCase()).toContain('upcoming');
+   expect(box()).toEqual({ width: '100%', height: 200 });
+   act(() => {
+     homiioCases.refresh();
+@@ -116,6 +126,7 @@
+   expect(mockLoad).not.toHaveBeenCalled();
+   mockVisible = true;
+   act(() => {
++    for (const listener of mockVisibility) listener();
+     renderer.update(inTheme(toElement(HomiioCaseCard({ caseId: "case-1" }))));
+   });
+   await act(async () => {

@@ -1,0 +1,12 @@
+--- a/packages/frontend/components/__tests__/AccountInfoFederation.test.tsx
++++ b/packages/frontend/components/__tests__/AccountInfoFederation.test.tsx
+@@ -187,7 +187,8 @@
+     [{ username: undefined }, null],
+   ])('passes the resolved profile permalink or disables sharing', (profile, expected) => {
+     const renderer = render(profile);
+-    expect(renderer.root.findByType('ZoomableAvatar' as never).props.shareUrl).toBe(expected);
++    // The `.bloom` screen hands `none` (undefined), which ZoomableAvatar defaults to `null` as the TS did.
++    expect(renderer.root.findByType('ZoomableAvatar' as never).props.shareUrl ?? null).toBe(expected);
+     TestRenderer.act(() => renderer.unmount());
+   });
+ });

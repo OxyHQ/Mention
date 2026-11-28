@@ -1,0 +1,37 @@
+--- a/packages/frontend/components/Post/__tests__/attachmentEmbedPreferences.test.tsx
++++ b/packages/frontend/components/Post/__tests__/attachmentEmbedPreferences.test.tsx
+@@ -21,7 +21,16 @@
+   PostAttachmentMedia: () => null,
+   PostAttachmentArticle: () => null,
+   PostAttachmentLink: () => null,
+-  PostAttachmentExternalEmbed: require('../Attachments/PostAttachmentExternalEmbed.bloom').PostAttachmentExternalEmbed,
++  // The real view, drawn inside a marker component the test counts (a view is not a component).
++  PostAttachmentExternalEmbed: (props: object) => {
++    const { createElement } = jest.requireActual('react');
++    const { Embed, toElement } = jest.requireActual('@oxy.so/bloom-language');
++    const view = require('../Attachments/PostAttachmentExternalEmbed.bloom').PostAttachmentExternalEmbed;
++    function EmbedDrawn(p: object) {
++      return toElement(view(p));
++    }
++    return Embed(createElement(EmbedDrawn, props));
++  },
+   PostAttachmentPoll: () => null,
+   PostAttachmentNested: () => null,
+   PostAttachmentEvent: () => null,
+@@ -67,7 +76,15 @@
+   </BloomThemeProvider>
+ );
+ let renderer: TestRenderer.ReactTestRenderer;
+-const embedCount = () => renderer.root.findAllByType(PostAttachmentExternalEmbed).length;
++// The embeds the row draws: the mock's marker around each.
++const embedCount = () =>
++  renderer.root.findAll((n) => {
++    const type = n.type as { displayName?: string; name?: string } | string;
++    return (
++      typeof type !== 'string' &&
++      (type.displayName ?? type.name) === 'EmbedDrawn'
++    );
++  }).length;
+ 
+ beforeEach(() => {
+   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

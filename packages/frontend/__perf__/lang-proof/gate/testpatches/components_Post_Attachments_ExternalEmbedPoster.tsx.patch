@@ -1,0 +1,17 @@
+diff --git a/packages/frontend/components/Post/Attachments/__tests__/externalEmbedPlayerReferrer.test.tsx b/packages/frontend/components/Post/Attachments/__tests__/externalEmbedPlayerReferrer.test.tsx
+index 676419e68..0e8cd130f 100644
+--- a/packages/frontend/components/Post/Attachments/__tests__/externalEmbedPlayerReferrer.test.tsx
++++ b/packages/frontend/components/Post/Attachments/__tests__/externalEmbedPlayerReferrer.test.tsx
+@@ -26,8 +26,11 @@ jest.mock('react-native-webview', () => ({
+ jest.mock('react-native-reanimated', () => {
+   const { View } = jest.requireActual('react-native');
+   return {
++    // Bloom's motion reads Reanimated's Easing as it loads (a migrated view's module imports it).
++    Easing: new Proxy({}, { get: () => (f?: unknown) => (typeof f === 'function' ? f : (t: number) => t) }),
++    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+     __esModule: true,
+-    default: { View },
++    default: { View, createAnimatedComponent: (component: unknown) => component },
+     measure: () => null,
+     runOnJS: (fn: unknown) => fn,
+     useAnimatedRef: () => ({ current: null }),

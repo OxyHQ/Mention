@@ -1,0 +1,80 @@
+{
+ "GroupedSection": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "GroupedSectionItem": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "Card": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "TextField": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "Search": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "Toggle": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "SettingsSection": [
+  "@oxy.so/bloom-language/settings"
+ ],
+ "Row": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "Dialog": [
+  "@oxy.so/bloom-language/overlays"
+ ],
+ "TextEditor": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "Field": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "VirtualList": [
+  "@oxy.so/bloom-language/list"
+ ],
+ "TabItem": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "Tabs": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "Chip": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "SpinnerIcon": [
+  "@oxy.so/bloom-language/spinner-icon"
+ ],
+ "SettingsSelect": [
+  "@oxy.so/bloom-language/settings"
+ ],
+ "Option": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "Segmented": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "Checkbox": [
+  "@oxy.so/bloom-language/inputs"
+ ],
+ "Admonition": [
+  "@oxy.so/bloom-language/containers"
+ ],
+ "Slider": [
+  "@oxy.so/bloom-language/slider"
+ ],
+ "InputGroup": [
+  "@oxy.so/bloom-language/input-group"
+ ],
+ "InputGroupAddon": [
+  "@oxy.so/bloom-language/input-group"
+ ],
+ "SettingsValue": [
+  "@oxy.so/bloom-language/settings"
+ ],
+ "List": [
+  "@oxy.so/bloom-language/list"
+ ]
+}

@@ -1,0 +1,89 @@
+diff --git a/packages/frontend/components/Post/Attachments/__tests__/CommerceCard.test.tsx b/packages/frontend/components/Post/Attachments/__tests__/CommerceCard.test.tsx
+index 8e75c1ac7..ec550214d 100644
+--- a/packages/frontend/components/Post/Attachments/__tests__/CommerceCard.test.tsx
++++ b/packages/frontend/components/Post/Attachments/__tests__/CommerceCard.test.tsx
+@@ -14,7 +14,24 @@ const inTheme = (element: React.ReactElement) => (
+ const renderInTheme = (element: React.ReactElement) => TestRenderer.create(inTheme(element));
+ 
+ let mockSnapshot: { status: string; value?: unknown } = { status: 'loading' };
+-jest.mock('@/hooks/useVisibleReference', () => ({ useVisibleReference: () => mockSnapshot }));
++// The reference's state is a store subscription in the app (`useVisibleReference` is
++// `useSyncExternalStore`), so a change reaches the card however its parent draws it: a
++// subscription here too, which the memoized `.bloom` card (it skips a redraw with equal props) reads.
++const mockSnapshotListeners = new Set<() => void>();
++function setMockSnapshot(next: typeof mockSnapshot) {
++  mockSnapshot = next;
++  for (const listener of mockSnapshotListeners) listener();
++}
++jest.mock('@/hooks/useVisibleReference', () => ({
++  useVisibleReference: () =>
++    jest.requireActual<typeof import('react')>('react').useSyncExternalStore(
++      (listener: () => void) => {
++        mockSnapshotListeners.add(listener);
++        return () => mockSnapshotListeners.delete(listener);
++      },
++      () => mockSnapshot,
++    ),
++}));
+ jest.mock('@oxy.so/bloom/video-playback', () => ({ useViewableVisible: () => true }));
+ jest.mock('@/lib/references/commerceCards', () => ({
+   commerceCards: {},
+@@ -39,7 +56,7 @@ const links = () =>
+     (node) => node.props.accessibilityRole === 'link' && typeof node.props.onPress === 'function',
+   );
+ beforeEach(() => {
+-  mockSnapshot = { status: 'loading' };
++  setMockSnapshot({ status: 'loading' });
+   jest.clearAllMocks();
+ });
+ afterEach(() => {
+@@ -63,14 +80,14 @@ it('reserves space but offers no outgoing action until current facts are ready',
+ 
+ it('uses the canonical formatter, shows sold state, and removes both price and handoff on expiry', () => {
+   const formatPrice = jest.fn(() => '129,00 €');
+-  mockSnapshot = {
++  setMockSnapshot({
+     status: 'ready',
+     value: {
+       product: { title: 'Current item', availability: 'sold', primaryImage: null },
+       url: 'https://mercaria.co/products/p1',
+       formatPrice,
+     },
+-  };
++  });
+   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+   act(() => {
+     renderer = renderInTheme(toElement(CommerceCard({ referenceId: "mercaria:product:p1", postId: "post-1" })));
+@@ -84,14 +101,14 @@ it('uses the canonical formatter, shows sold state, and removes both price and h
+   expect(stopPropagation).toHaveBeenCalled();
+   expect(open).toHaveBeenCalledWith('https://mercaria.co/products/p1');
+   expect(commerceService.recordMetric).toHaveBeenCalledWith('posts', 'post-1', 'handoff');
+-  mockSnapshot = { status: 'loading' };
++  setMockSnapshot({ status: 'loading' });
+   act(() =>
+     renderer.update(inTheme(toElement(CommerceCard({ referenceId: "mercaria:product:p1", postId: "post-1" })))),
+   );
+   expect(screen()).not.toContain('129,00 €');
+   expect(screen()).not.toContain('Current item');
+   expect(links()).toHaveLength(0);
+-  mockSnapshot = { status: 'unavailable' };
++  setMockSnapshot({ status: 'unavailable' });
+   act(() =>
+     renderer.update(inTheme(toElement(CommerceCard({ referenceId: "mercaria:product:p1", postId: "post-1" })))),
+   );
+@@ -99,13 +116,13 @@ it('uses the canonical formatter, shows sold state, and removes both price and h
+ });
+ 
+ it('renders collection handoff without fabricating product pricing', () => {
+-  mockSnapshot = {
++  setMockSnapshot({
+     status: 'ready',
+     value: {
+       collection: { title: 'A collection', image: null },
+       url: 'https://mercaria.co/collections/c1',
+     },
+-  };
++  });
+   act(() => {
+     renderer = renderInTheme(toElement(CommerceCard({ referenceId: "mercaria:collection:c1" })));
+   });

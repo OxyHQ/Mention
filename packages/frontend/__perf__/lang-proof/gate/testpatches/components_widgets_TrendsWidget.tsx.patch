@@ -1,0 +1,42 @@
+diff --git a/packages/frontend/components/widgets/__tests__/TrendsWidget.test.tsx b/packages/frontend/components/widgets/__tests__/TrendsWidget.test.tsx
+index 827d341ca..85d618026 100644
+--- a/packages/frontend/components/widgets/__tests__/TrendsWidget.test.tsx
++++ b/packages/frontend/components/widgets/__tests__/TrendsWidget.test.tsx
+@@ -6,6 +6,19 @@ import { useTrendsStore } from '@/stores/trendsStore';
+ import { api } from '@/utils/api';
+ import { toElement } from '@oxy.so/bloom-language';
+ 
++/**
++ * Whether the view under test draws nothing: no host view inside the provider's root. A `.bloom`
++ * view is a node factory, not an element type, so it is not found by type (`findByType(View)`);
++ * that it renders nothing is that the provider holds nothing.
++ */
++function drawsNothing(tree: { toJSON(): unknown }): boolean {
++  const json = tree.toJSON() as { children?: unknown[] | null } | unknown[] | null;
++  if (json === null) return true;
++  if (Array.isArray(json)) return json.length === 0;
++  return !json.children || json.children.length === 0;
++}
++
++
+ const mockNavigateToTrend = jest.fn();
+ const mockPush = jest.fn();
+ 
+@@ -191,7 +204,7 @@ it('retains loading, changes and hidden trends while skipping an unchanged refre
+   expect(JSON.stringify(screen().toJSON())).toContain('Updated summary');
+   expect(api.get).toHaveBeenCalledTimes(3);
+   act(() => useTrendsStore.getState().hideTrend('hashtag:fixture'));
+-  expect(screen().root.findByType(TrendsWidget).children).toHaveLength(0);
++  expect(drawsNothing(screen())).toBe(true);
+ });
+ 
+ it('settles an initial error and retains visible trends on a later error', async () => {
+@@ -201,7 +214,7 @@ it('settles an initial error and retains visible trends on a later error', async
+     await Promise.resolve();
+   });
+   expect(useTrendsStore.getState().error).toBe('offline');
+-  expect(screen().root.findByType(TrendsWidget).children).toHaveLength(0);
++  expect(drawsNothing(screen())).toBe(true);
+   jest.mocked(api.get).mockResolvedValueOnce(trendResponse('Recovered'));
+   await act(async () => {
+     await useTrendsStore.getState().fetchTrends();

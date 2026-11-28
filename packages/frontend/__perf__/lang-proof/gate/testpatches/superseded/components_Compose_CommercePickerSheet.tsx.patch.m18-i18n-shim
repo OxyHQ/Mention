@@ -1,0 +1,46 @@
+--- a/packages/frontend/components/Compose/__tests__/commercePickerPaging.test.tsx
++++ b/packages/frontend/components/Compose/__tests__/commercePickerPaging.test.tsx
+@@ -17,6 +17,7 @@
+   useAuth: () => ({ user: { id: mockViewerId } }),
+ }));
+ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
++// The `.bloom` sheet's labels are the en catalog's (`String(localized:)`), not i18next's mocked keys.
+ jest.mock('@oxy.so/bloom/button', () => {
+   const { Pressable, Text } = jest.requireActual('react-native');
+   return {
+@@ -83,7 +84,7 @@
+     });
+     if (mode === 'collections') {
+       act(() =>
+-        renderer.root.findByProps({ testID: 'picker-commerce.collections' }).props.onPress(),
++        renderer.root.findByProps({ testID: 'picker-Collections' }).props.onPress(),
+       );
+     }
+     const request = mode === 'products' ? service.products : service.storeCollections;
+@@ -124,7 +125,7 @@
+     );
+   });
+   if (mode === 'collections')
+-    act(() => renderer.root.findByProps({ testID: 'picker-commerce.collections' }).props.onPress());
++    act(() => renderer.root.findByProps({ testID: 'picker-Collections' }).props.onPress());
+   await waitUntil(
+     () => (renderer.root.findAllByType(FlatList)[0]?.props.data?.length ?? 0) === 1,
+     'empty-cursor page',
+@@ -164,7 +165,7 @@
+     });
+     if (mode === 'collections')
+       act(() =>
+-        renderer.root.findByProps({ testID: 'picker-commerce.collections' }).props.onPress(),
++        renderer.root.findByProps({ testID: 'picker-Collections' }).props.onPress(),
+       );
+     const rows = () => renderer.root.findAllByType(FlatList)[0]?.props.data ?? [];
+     await waitUntil(() => rows().length === 1, 'first opaque-cursor page');
+@@ -280,7 +281,7 @@
+   act(() => {
+     renderer = TestRenderer.create(render('account-a'));
+   });
+-  act(() => renderer.root.findByProps({ testID: 'picker-commerce.collections' }).props.onPress());
++  act(() => renderer.root.findByProps({ testID: 'picker-Collections' }).props.onPress());
+   const rows = () => renderer.root.findAllByType(FlatList)[0]?.props.data ?? [];
+   await waitUntil(
+     () => rows().length === 1 && rows()[0].title === 'account-a',

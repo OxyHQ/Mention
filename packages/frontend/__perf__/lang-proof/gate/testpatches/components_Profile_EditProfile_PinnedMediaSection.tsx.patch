@@ -1,0 +1,16 @@
+diff --git a/packages/frontend/components/Profile/__tests__/profileMediaActions.test.tsx b/packages/frontend/components/Profile/__tests__/profileMediaActions.test.tsx
+index 07cf0717e..d456be6b4 100644
+--- a/packages/frontend/components/Profile/__tests__/profileMediaActions.test.tsx
++++ b/packages/frontend/components/Profile/__tests__/profileMediaActions.test.tsx
+@@ -143,7 +143,10 @@ it('opens an empty picker to add pinned media in profile settings', () => {
+   const renderer = rendered.current;
+   if (!renderer) throw new Error('Pinned media section did not render');
+   act(() => renderer.root.findByProps({ accessibilityLabel: 'profile.media.add' }).props.onPress());
+-  expect(mockOpen).toHaveBeenCalledWith(null);
++  // The picker opens with no current media. The `.bloom` section hands the migrated picker
++  // Bloom's one absent value, `none` (`undefined`), where the TS passed `null`.
++  expect(mockOpen).toHaveBeenCalledTimes(1);
++  expect(mockOpen.mock.calls[0][0] ?? null).toBeNull();
+   act(() => renderer.unmount());
+ });
+ 

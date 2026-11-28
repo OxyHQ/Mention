@@ -1,0 +1,17 @@
+--- a/packages/frontend/components/Profile/__tests__/channelScreenSeparation.test.ts
++++ b/packages/frontend/components/Profile/__tests__/channelScreenSeparation.test.ts
+@@ -131,10 +131,13 @@
+    * which one they are on. Each takes an explicit href instead.
+    */
+   it('keeps the URL family out of the shared meta and stats rows', () => {
+-    for (const row of ['ProfileMeta.tsx', 'ProfileStats.tsx']) {
++    for (const row of ['ProfileMeta.bloom', 'ProfileStats.tsx']) {
+       const source = code(read('components', 'Profile', row));
+       expect(source).not.toMatch(/`\/@\$\{/);
+       expect(source).not.toMatch(/`\/c\/\$\{/);
++      // A `.bloom` row interpolates with `"\(…)"`.
++      expect(source).not.toMatch(/"\/@\\\(/);
++      expect(source).not.toMatch(/"\/c\/\\\(/);
+     }
+   });
+ });
