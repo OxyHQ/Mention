@@ -11,10 +11,15 @@
  * public author's pages for nothing. A trigger that has already been undone by
  * the time the job runs (private, then public again) sweeps nothing either.
  *
- * In keyset batches over the author's public, published posts, each batch with
- * the public boosts of those posts (a boost's page shows the original, so it is
- * hidden with the original's author). Every batch goes to the purge queue at
- * sweep priority, which the rate limiter spreads out.
+ * In keyset batches over the author's public, published posts, then every
+ * public boost of each batch (a boost's page shows the original, so it is hidden
+ * with the original's author). The boosts are paged too, at most
+ * {@link AUTHOR_SWEEP_BATCH} per purge call: read all at once, one batch of a
+ * widely boosted author was a single call of 2,000 to 21,000 pages (production,
+ * 2026-11-28), which no enqueue deadline fits. Paging keeps every boost covered,
+ * where the queue's own dependents read stops at `DEPENDENT_PAGE_LIMIT`. Every
+ * call goes to the purge queue at sweep priority, which the rate limiter spreads
+ * out.
  *
  * ## Only on the CHANGE to hidden
  *
@@ -102,6 +107,36 @@ function publicPages(where: SQL): SQL | undefined {
  * them. Returns how many posts were queued. Throws on a failed read (the job
  * retries); the purges themselves never throw.
  */
+/**
+ * Purge the public boosts of `originalIds` in keyset pages of
+ * {@link AUTHOR_SWEEP_BATCH}, so no purge call carries more than one page.
+ * Returns how many were queued.
+ */
+async function sweepBoostsOf(originalIds: readonly string[]): Promise<number> {
+  const db = getDb();
+  let queued = 0;
+  let after: string | null = null;
+  for (;;) {
+    const of = inArray(posts.repostOf, [...originalIds]);
+    const boosts: Array<{ id: string }> = await db
+      .select({ id: posts.id })
+      .from(posts)
+      .where(publicPages(after === null ? of : (and(of, gt(posts.id, after)) as SQL)))
+      .orderBy(posts.id)
+      .limit(AUTHOR_SWEEP_BATCH);
+    if (boosts.length === 0) break;
+    after = boosts[boosts.length - 1].id;
+    await purgePostPages(
+      boosts.map((row) => row.id),
+      'author_hidden',
+      { priority: 'sweep' },
+    );
+    queued += boosts.length;
+    if (boosts.length < AUTHOR_SWEEP_BATCH) break;
+  }
+  return queued;
+}
+
 export async function runAuthorPostPagePurge(
   oxyUserId: string,
 ): Promise<{ swept: number; unchanged?: true }> {
@@ -146,13 +181,9 @@ export async function runAuthorPostPagePurge(
     after = rows[rows.length - 1].id;
 
     const ids = rows.map((row) => row.id);
-    const boosts = await db
-      .select({ id: posts.id })
-      .from(posts)
-      .where(publicPages(inArray(posts.repostOf, ids) as SQL));
-    const batch = [...ids, ...boosts.map((row) => row.id)];
-    await purgePostPages(batch, 'author_hidden', { priority: 'sweep' });
-    swept += batch.length;
+    await purgePostPages(ids, 'author_hidden', { priority: 'sweep' });
+    swept += ids.length;
+    swept += await sweepBoostsOf(ids);
     if (rows.length < AUTHOR_SWEEP_BATCH) break;
   }
   await rememberHiddenSweep(oxyUserId);
