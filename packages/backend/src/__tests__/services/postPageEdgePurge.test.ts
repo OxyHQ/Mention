@@ -269,6 +269,32 @@ describe('purgePostPages', () => {
     }
   });
 
+  it('lets a sweep batch, which runs in its own job, finish its enqueues without a give-up', async () => {
+    vi.useFakeTimers();
+    try {
+      let release!: () => void;
+      mocks.enqueue.mockReturnValue(
+        new Promise<boolean>((resolve) => {
+          release = () => resolve(true);
+        }),
+      );
+      let resolved = false;
+      const pending = purgePostPages(['a'], 'author_hidden', { priority: 'sweep' }).then(() => {
+        resolved = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(POST_PAGE_PURGE_QUEUE_DEADLINE_MS * 5);
+      expect(resolved).toBe(false);
+      expect(mocks.error).not.toHaveBeenCalled();
+
+      release();
+      await pending;
+      expect(mocks.error).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('without a queue, tries once inline and never rejects, even when Cloudflare fails', async () => {
     mocks.enqueue.mockResolvedValue(false);
     cloudflareAnswers(503, { success: false, errors: [{ code: 10000, message: 'unavailable' }] });

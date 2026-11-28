@@ -28,6 +28,29 @@ vi.mock('../../services/posts/postDetailCache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/posts/postDetailCache')>()),
   invalidate: mocks.invalidatePostDetail,
 }));
+// The sweep's "already swept while hidden" marker lives in Redis, which these
+// suites do not run; every other cache keeps its real (fail-open) behaviour.
+const sweepMarkers = new Map<string, unknown>();
+vi.mock('../../utils/cache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/cache')>();
+  return {
+    ...actual,
+    createCache: (config: Parameters<typeof actual.createCache>[0]) => {
+      const real = actual.createCache(config);
+      if (config.name !== 'AuthorPostPageSweep') return real;
+      return {
+        ...real,
+        has: async (key: string) => sweepMarkers.has(key),
+        set: async (key: string, value: unknown) => {
+          sweepMarkers.set(key, value);
+        },
+        delete: async (keys: string[]) => {
+          for (const key of keys) sweepMarkers.delete(key);
+        },
+      };
+    },
+  };
+});
 vi.mock('../../services/webshell/postPageAuthorPolicy', () => ({
   authorSeoPolicy: mocks.authorSeoPolicy,
 }));
@@ -63,6 +86,7 @@ beforeAll(() => connectPostgres());
 afterAll(() => closePostgres());
 beforeEach(() => {
   vi.clearAllMocks();
+  sweepMarkers.clear();
   mocks.purgePostPages.mockResolvedValue(undefined);
   mocks.invalidatePostDetail.mockResolvedValue(undefined);
   mocks.authorSeoPolicy.mockResolvedValue({ visible: false, indexable: false });
@@ -255,12 +279,14 @@ describe('an erased account', () => {
 });
 
 describe('an author Mention no longer shows', () => {
-  it('sweeps their public posts and the public boosts of them, and nothing else', async () => {
+  it('sweeps their own public posts, and nothing else (the queue adds dependents)', async () => {
     const hidden = scope.user('hidden');
     const shown = await seedPost(scope, { oxyUserId: hidden });
     await seedPost(scope, { oxyUserId: hidden, visibility: PostVisibility.FOLLOWERS_ONLY });
     await seedPost(scope, { oxyUserId: hidden, status: 'draft' });
-    const boost = await seedPost(scope, {
+    // Another account's boost of the shown post: a DEPENDENT page, which the
+    // purge queue finds itself (bounded), so the sweep no longer reads boosts.
+    await seedPost(scope, {
       oxyUserId: scope.user('booster'),
       type: PostType.REPOST,
       boostOf: shown.id,
@@ -270,13 +296,26 @@ describe('an author Mention no longer shows', () => {
     const { swept } = await runAuthorPostPagePurge(hidden);
 
     expect(mocks.authorSeoPolicy).toHaveBeenCalledWith(hidden);
-    expect(swept).toBe(2);
-    expect(mocks.purgePostPages).toHaveBeenCalledWith(
-      expect.arrayContaining([shown.id, boost.id]),
-      'author_hidden',
-      { priority: 'sweep' },
-    );
-    expect(purgedFor('author_hidden')).toHaveLength(2);
+    expect(swept).toBe(1);
+    expect(mocks.purgePostPages).toHaveBeenCalledWith([shown.id], 'author_hidden', {
+      priority: 'sweep',
+    });
+  });
+
+  it('sweeps a still-hidden author once, and again only after they were shown', async () => {
+    const hidden = scope.user('hidden-again');
+    const post = await seedPost(scope, { oxyUserId: hidden });
+
+    expect(await runAuthorPostPagePurge(hidden)).toEqual({ swept: 1 });
+    // Another Oxy event while they are still hidden: nothing new can be cached.
+    expect(await runAuthorPostPagePurge(hidden)).toEqual({ swept: 0 });
+    expect(purgedFor('author_hidden')).toEqual([post.id]);
+
+    // Shown again, then hidden again: that is a new hiding, swept again.
+    mocks.authorSeoPolicy.mockResolvedValueOnce({ visible: true, indexable: true });
+    expect(await runAuthorPostPagePurge(hidden)).toEqual({ swept: 0 });
+    expect(await runAuthorPostPagePurge(hidden)).toEqual({ swept: 1 });
+    expect(purgedFor('author_hidden')).toEqual([post.id, post.id]);
   });
 
   it('sweeps nothing when the page would still show them', async () => {

@@ -220,7 +220,17 @@ export async function purgePostPages(
       ? POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP
       : POST_PAGE_EDGE_PURGE_PRIORITY_ACTION;
 
-  await withinQueueDeadline(queueWithDependents(ids, reason, priority), () =>
+  const work = queueWithDependents(ids, reason, priority);
+  // A sweep runs inside its own background job (`authorPostPagePurge.ts`), not
+  // in a person's request, so it waits for its enqueues instead of racing the
+  // deadline that protects an action. A hidden author's batch is hundreds of
+  // jobs: raced against 2 s it was logged as given up (the alarm fired on every
+  // large sweep, 2026-11-28) while the enqueues carried on behind it.
+  if (options.priority === 'sweep') {
+    await work;
+    return;
+  }
+  await withinQueueDeadline(work, () =>
     recordPostPagePurgeFailure(reason, 'enqueue', ids.length, new Error('queue deadline passed')),
   );
 }
