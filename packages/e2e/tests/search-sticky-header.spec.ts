@@ -155,7 +155,14 @@ test('search header stays painted within the Deck column', async ({ page, candid
   expect(candidate.scriptErrors).toEqual([]);
 });
 
-test('starter pack results keep the same horizontal gutter as their panel', async ({ page }) => {
+test('starter pack results keep the same horizontal gutter as their panel', async ({
+  page,
+  candidate,
+}) => {
+  // Requiring the fixture serves the app from the candidate export. Without it
+  // this test loaded whatever production served: the live bundle, whose API
+  // calls only matched these routes while both named the same API host.
+  expect(candidate.servedPaths).toBeDefined();
   await page.setViewportSize({ width: 390, height: 800 });
   await page.route(`${API_ORIGIN}/starter-packs?**`, (route) =>
     route.fulfill({
