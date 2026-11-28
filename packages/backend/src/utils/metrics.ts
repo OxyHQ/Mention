@@ -164,6 +164,11 @@ const DEFINITIONS = {
     help: 'Posts whose public page Cloudflare confirmed purged from the edge, by reason',
     labelNames: ['reason'],
   },
+  post_page_author_sweep_total: {
+    kind: 'counter',
+    help: 'Hidden-author post page checks, by result (swept, unchanged, visible, no_public_posts)',
+    labelNames: ['result'],
+  },
   post_deletion_side_effect_failed_total: {
     kind: 'counter',
     help: 'Best-effort work after a committed post deletion that did not complete, by step',

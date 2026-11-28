@@ -11,6 +11,7 @@ import {
   renderShellWithOg,
   mapHomepageOg,
   mapProfileOg,
+  lcpPreloadHtml,
   mapPostOg,
   mapReplyComment,
   type OgData,
@@ -414,6 +415,50 @@ describe('mapPostOg for search', () => {
     expect(og.description).toBe('A post by Nate (@nate) on Mention.');
   });
 
+  it("preloads the post's first image at the URL its media card requests", () => {
+    const og = mapPostOg(
+      post({
+        content: {
+          text: 'look',
+          media: [
+            {
+              id: 'm',
+              type: 'image',
+              url: 'https://cdn/p.jpg',
+              thumbUrl: 'https://cdn/p.jpg?variant=w320',
+            },
+          ],
+        },
+      }),
+      'p1',
+      SAFE,
+    );
+    expect(og.lcpImage).toBe('https://cdn/p.jpg?variant=w320');
+    expect(lcpPreloadHtml(og)).toBe(
+      '<link rel="preload" as="image" href="https://cdn/p.jpg?variant=w320" fetchpriority="high" data-mention-lcp>',
+    );
+  });
+
+  it('preloads nothing for a video, a text post or a gated post', () => {
+    const video = mapPostOg(
+      post({
+        content: { text: 'clip', media: [{ id: 'v', type: 'video', url: 'https://cdn/v.mp4' }] },
+      }),
+      'p1',
+      SAFE,
+    );
+    expect(lcpPreloadHtml(video)).toBe('');
+    expect(lcpPreloadHtml(mapPostOg(post({}), 'p1', SAFE))).toBe('');
+    const gated = mapPostOg(
+      post({
+        content: { text: 'x', media: [{ id: 'm', type: 'image', url: 'https://cdn/p.jpg' }] },
+      }),
+      'p1',
+      { requiresWarning: true },
+    );
+    expect(lcpPreloadHtml(gated)).toBe('');
+  });
+
   it('marks up the post the way search engines read a social posting', () => {
     const og = mapPostOg(post({}), 'p1', SAFE);
     expect(og.jsonLd).toEqual({
@@ -421,6 +466,24 @@ describe('mapPostOg for search', () => {
       '@type': 'SocialMediaPosting',
       url: 'https://mention.earth/p/p1',
       identifier: 'p1',
+      // The trail Google shows above the result: the site, the author, the post.
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': 'https://mention.earth/p/p1',
+        breadcrumb: {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Mention', item: 'https://mention.earth/' },
+            { '@type': 'ListItem', position: 2, name: 'Nate', item: 'https://mention.earth/@nate' },
+            {
+              '@type': 'ListItem',
+              position: 3,
+              name: 'hello world',
+              item: 'https://mention.earth/p/p1',
+            },
+          ],
+        },
+      },
       // `text`, not `articleBody`: the property a SocialMediaPosting is read by.
       text: 'hello world',
       datePublished: '2026-10-01T10:00:00.000Z',

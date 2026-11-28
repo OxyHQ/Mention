@@ -49,6 +49,7 @@ import {
   canonicalProfilePath,
   injectHeadHtml,
   isFederatedProfile,
+  lcpPreloadHtml,
   mapHashtagOg,
   mapHomepageOg,
   mapPostOg,
@@ -59,6 +60,26 @@ import {
   type ShellBootstrap,
 } from '../services/webshell/webShellRenderer';
 import { getShellCached, postOgCacheKey } from '../services/webshell/webShellOgCache';
+import {
+  type ProfileFrameSource,
+  type ProfilePalettes,
+  prerenderProfile,
+  profileFrameCss,
+  renderPrerenderProfile,
+} from '../services/webshell/prerenderProfile';
+import { loadProfileFrameBanner } from '../services/webshell/profileFrameDesign';
+import {
+  FRAME_GATE_SOURCES,
+  deprioritizeAppBoot,
+  firstPaintFontUrl,
+  frameGateHtml,
+  injectPrerender,
+  postPath,
+  prerenderPost,
+  prerenderStyle,
+  renderPrerenderPost,
+  shellRemovesFirstFrame,
+} from '../services/webshell/prerender';
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
@@ -66,7 +87,12 @@ import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuth
 import { webShellRateLimiter } from '../middleware/security';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
-import { getShell } from '../services/webshell/webShellDocument';
+import {
+  authorizeInlineScripts,
+  getProfilePalettes,
+  getShell,
+  inlineScriptHashes,
+} from '../services/webshell/webShellDocument';
 import {
   SitemapNotReadyError,
   hashtagHasListablePosts,
@@ -144,11 +170,91 @@ async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
  */
 async function profileSeoFacts(oxyUserId: string | undefined): Promise<ProfileSeoFacts> {
   if (!oxyUserId) return {};
-  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v1:${oxyUserId}`, async () => {
+  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v2:${oxyUserId}`, async () => {
     const { counts, remote } = await loadPublicProfileFacts(oxyUserId);
-    return { postsCount: counts.postsCount, ...(remote ? { remote } : {}) };
+    return {
+      postsCount: counts.postsCount,
+      repostsCount: counts.boostsCount,
+      repliesCount: counts.repliesCount,
+      ...(remote ? { remote } : {}),
+    };
   });
   return facts ?? {};
+}
+
+/**
+ * Where the Oxy CDN sends an image URL: `cloud.oxy.so/<id>?variant=…` answers
+ * a 302 to its content-addressed rendition. The frame's cover is a profile's
+ * LCP, and that hop cost ~0.75 s on Lighthouse's mobile profile (a fresh
+ * connection before the first byte of the image). Asked once and held with the
+ * card cache; anything but a same-host https redirect keeps the URL as given.
+ */
+async function finalImageUrl(url: string): Promise<string> {
+  const resolved = await getShellCached(`image-final:v1:${url}`, async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    try {
+      const response = await fetch(url, {
+        method: 'HEAD',
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+      const location = response.headers?.get?.('location');
+      if (response.status < 300 || response.status >= 400 || !location) return { url };
+      const next = new URL(location, url);
+      return next.protocol === 'https:' && next.host === new URL(url).host
+        ? { url: next.toString() }
+        : { url };
+    } catch {
+      return { url };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+  return resolved?.url ?? url;
+}
+
+/**
+ * A LOCAL public profile's first frame (`prerenderProfile.ts`), in its owner's
+ * colour, with its banner — or nothing when the frame could not match the app
+ * (a free colour seed, palettes unavailable) or the profile is a copy of
+ * another server's. Reached only for a profile the route already decided to
+ * publish (`policy.visible`). FAIL-OPEN to no frame: the frame is a first paint,
+ * never the page.
+ */
+async function profileFrame(
+  profile: OxyProfileData,
+  facts: ProfileSeoFacts,
+): Promise<FirstFrame | null> {
+  try {
+    if (!profile.id || profile.isFederated || profile.type === 'federated') return null;
+    if (profile.username?.includes('@')) return null;
+    const [banner, palettes] = await Promise.all([
+      loadProfileFrameBanner(profile.id),
+      getProfilePalettes(),
+    ]);
+    const page = prerenderProfile(
+      profile as ProfileFrameSource,
+      {
+        banner,
+        posts: facts.postsCount,
+        reposts: facts.repostsCount,
+        replies: facts.repliesCount,
+      },
+      palettes as ProfilePalettes | undefined,
+    );
+    if (!page) return null;
+    if (page.banner) page.banner = await finalImageUrl(page.banner);
+    const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
+    return {
+      html: renderPrerenderProfile(page, canonicalProfilePath(profile)),
+      css: profileFrameCss(palette),
+      imageFirst: Boolean(page.banner),
+    };
+  } catch (error) {
+    logger.warn('[webShell] Profile first frame failed', describeShellFailure(error));
+    return null;
+  }
 }
 
 /** Reads an author's {@link authorSeoPolicy}. */
@@ -245,7 +351,13 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
     // nameless author here is a lookup that failed for this request — not a
     // card to cache for an hour as "Unknown user" with no profile to link.
     if (!getNormalizedUserHandle(hydrated.user)) throw new Error('post author did not resolve');
-    return mapPostOg(hydrated, String(post.id), safety, { isBoost: Boolean(post.boostOf) });
+    const og = mapPostOg(hydrated, String(post.id), safety, { isBoost: Boolean(post.boostOf) });
+    // A first frame only for a post anyone may read as it stands: never behind
+    // a warning, and never a boost (whose page shows someone else's post under
+    // the booster's name, which the frame would misattribute).
+    return safety.requiresWarning || post.boostOf
+      ? og
+      : { ...og, prerender: prerenderPost(hydrated) };
   } catch (error) {
     logger.debug('[webShell] Post OG fetch failed', error);
     throw error;
@@ -364,6 +476,14 @@ const ENTITY_PREVIEW_CACHE = 'public, max-age=60, s-maxage=300, stale-while-reva
  */
 const HOMEPAGE_CACHE = 'no-cache';
 
+/** A first-frame layer (`prerender.ts`) and its own style, beyond the shared one. */
+interface FirstFrame {
+  html: string;
+  css?: string;
+  /** Let the frame's image go before the app's boot downloads (`deprioritizeAppBoot`). */
+  imageFirst?: boolean;
+}
+
 /** Serve the shell with head hints + optional OG injected, overriding the API no-store default. */
 async function serveShell(
   res: Response,
@@ -371,13 +491,27 @@ async function serveShell(
   status = 200,
   bootstrap?: ShellBootstrap,
   cacheControl: string = ENTITY_PREVIEW_CACHE,
+  layer: FirstFrame | null = null,
 ): Promise<void> {
   const shell = (await getShell()) ?? FALLBACK_SHELL;
+  // The first frame goes only on a page served as a success, in a release
+  // that removes it.
+  const frame = status === 200 && shellRemovesFirstFrame(shell) ? layer : null;
   res.status(status);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', status === 200 ? cacheControl : 'no-store');
-  const head = bootstrap ? HEAD_HINTS + buildShellBootstrapHtml(bootstrap) : HEAD_HINTS;
-  res.send(renderShellWithOg(injectHeadHtml(shell, head), og));
+  const head =
+    HEAD_HINTS +
+    lcpPreloadHtml(og) +
+    (frame ? frameGateHtml() + prerenderStyle(firstPaintFontUrl(shell), frame.css) : '') +
+    (bootstrap ? buildShellBootstrapHtml(bootstrap) : '');
+  // The theme prepaint and the frame's gate are inline scripts; authorize exactly their bytes.
+  authorizeInlineScripts(res, [...inlineScriptHashes(shell), ...(frame ? FRAME_GATE_SOURCES : [])]);
+  const html = injectPrerender(
+    renderShellWithOg(injectHeadHtml(shell, head), og),
+    frame?.html ?? '',
+  );
+  res.send(frame?.imageFirst ? deprioritizeAppBoot(html) : html);
 }
 
 function noindexPage(url: string, title: string, description: string): OgData {
@@ -391,6 +525,48 @@ function noindexPage(url: string, title: string, description: string): OgData {
 }
 
 const router = Router();
+
+/**
+ * Click-tracking parameters: they name the link someone followed, never a
+ * different page. Every one of them makes the same page a new URL to a crawler
+ * (99.9% of `/p/*` origin hits were distinct URLs, runbook 74) and a new key to
+ * the edge cache.
+ */
+const TRACKING_PARAM =
+  /^(?:utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|yclid|twclid|ttclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|ref_src|ref_url)$/i;
+
+/**
+ * A page request carrying click-tracking parameters is sent once, permanently,
+ * to the same URL without them (every other parameter kept, in order). Apex
+ * page requests only: ActivityPub and API requests are never redirected.
+ */
+export function withoutTrackingParams(originalUrl: string): string | null {
+  const queryAt = originalUrl.indexOf('?');
+  if (queryAt < 0) return null;
+  const params = new URLSearchParams(originalUrl.slice(queryAt + 1));
+  const kept = [...params].filter(([key]) => !TRACKING_PARAM.test(key));
+  if (kept.length === [...params].length) return null;
+  const path = originalUrl.slice(0, queryAt);
+  return kept.length ? `${path}?${new URLSearchParams(kept).toString()}` : path;
+}
+
+router.use((req, res, next) => {
+  if (
+    (req.method !== 'GET' && req.method !== 'HEAD') ||
+    !isApexHost(req) ||
+    wantsActivityPub(req.headers.accept)
+  ) {
+    next();
+    return;
+  }
+  const clean = withoutTrackingParams(req.originalUrl);
+  if (!clean) {
+    next();
+    return;
+  }
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.redirect(301, clean);
+});
 
 // The single exported shell is also used by /explore and unknown paths. Keep
 // homepage canonical/indexing metadata here, never in that shared fallback.
@@ -409,9 +585,43 @@ router.get('/', async (req, res, next) => {
   await serveShell(res, mapHomepageOg(), 200, undefined, HOMEPAGE_CACHE);
 });
 
+/**
+ * The crawl rules. Every `Disallow` is an UNBOUNDED or signed-in URL space that
+ * holds nothing to index: search results (one URL per query), a post's lists of
+ * reposts, quotes, boosts and corrections, a profile's follower and following
+ * lists (each a crawl into thousands of federated profiles), and the signed-in
+ * tools. Each of these is already `noindex` (`appRoutePolicy`, the profile
+ * route); this stops crawlers spending their budget fetching them.
+ *
+ * Deliberately NOT disallowed: federated profiles (`/@*@*`) and posts. They are
+ * served `noindex` now, and a crawler that may not fetch a page cannot see its
+ * `noindex` and keeps it indexed without content. Block them once Search
+ * Console shows them dropped (docs/seo.md).
+ *
+ * No `Content-Signal` line here: Cloudflare's managed robots.txt (on for
+ * mention.earth and mention.org) prepends the account's own signal
+ * (`search=yes,ai-train=no,use=reference`) with its AI-training block, and a
+ * second copy was a duplicate directive. The AI-training `Disallow`s below stay
+ * as the fallback for a deployment not behind that zone setting.
+ */
 const ROBOTS_TXT = `User-agent: *
-Content-Signal: search=yes,ai-train=no,use=reference
 Allow: /
+Disallow: /search
+Disallow: /p/*/reposts
+Disallow: /p/*/quotes
+Disallow: /p/*/boost
+Disallow: /p/*/corrections
+Disallow: /@*/followers
+Disallow: /@*/following
+Disallow: /@*/in-common
+Disallow: /@*/who-may-know
+Disallow: /@*/connections
+Disallow: /compose
+Disallow: /settings
+Disallow: /notifications
+Disallow: /saved
+Disallow: /deck
+Disallow: /insights
 
 User-agent: Amazonbot
 Disallow: /
@@ -614,7 +824,8 @@ router.get(
       return;
     }
 
-    const mapped = mapProfileOg(profile, await profileSeoFacts(profile.id));
+    const facts = await profileSeoFacts(profile.id);
+    const mapped = mapProfileOg(profile, facts);
     // A sub-tab repeats the profile, so only the root is indexed. A federated
     // profile repeats its origin's page, so it is not indexed either: listing
     // copies of other servers' accounts spent the crawl on them, not on Mention.
@@ -625,7 +836,14 @@ router.get(
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
-    await serveShell(res, og, 200, { profile: { handle, data: profile } });
+    await serveShell(
+      res,
+      og,
+      200,
+      { profile: { handle, data: profile } },
+      ENTITY_PREVIEW_CACHE,
+      isProfileRoot ? await profileFrame(profile, facts) : null,
+    );
   },
 );
 
@@ -853,8 +1071,18 @@ router.get(
       // The same boundary as the sitemaps and nodeinfo: a row is another
       // server's when it carries an activity id or an actor URI (a local
       // post's own content warning also lives on the federation columns).
+      const frame = og.prerender
+        ? { html: renderPrerenderPost(og.prerender, postPath(String(post.id))) }
+        : null;
       if (post.federation?.activityId || post.federation?.actorUri) {
-        await serveShell(res, federatedCopy(og, post.federation.url));
+        await serveShell(
+          res,
+          federatedCopy(og, post.federation.url),
+          200,
+          undefined,
+          ENTITY_PREVIEW_CACHE,
+          frame,
+        );
         return;
       }
       await serveShell(
@@ -862,6 +1090,10 @@ router.get(
         verdict.indexable
           ? await withComments(og, String(post.id), policyFor)
           : withoutIndexing(og),
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+        frame,
       );
     } catch (error) {
       logger.warn('[webShell] Post page resolution failed', {

@@ -106,6 +106,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, userSettings } from '../db/schema';
 import { eq } from 'drizzle-orm';
+import { PostVisibility } from '@mention/shared-types';
 import type { PostRecordInput } from '../db/posts/postRecord';
 import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
@@ -113,7 +114,7 @@ const scope = postScope('web-shell');
 const AUTHOR = scope.user('author');
 
 const SHELL =
-  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Mention</title></head>' +
+  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="mention-first-frame" content="1"><title>Mention</title></head>' +
   '<body><div id="root"></div><script src="/_expo/static/js/web/entry.js" defer></script></body></html>';
 
 /** An id that matches no row — the "missing post" case, and a browser fast-path probe. */
@@ -125,6 +126,14 @@ function profileJsonLd(html: string): Record<string, unknown> {
     /<script data-mention-seo="true" type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
   if (!match) throw new Error('no JSON-LD in the document');
   return JSON.parse(match[1]) as Record<string, unknown>;
+}
+
+/** The document with the server's first-frame layer taken out. */
+function withoutFirstFrame(html: string): string {
+  return html.replace(
+    /<div id="mention-prerender" data-mention-prerender>[\s\S]*?<\/main><\/div>/,
+    '',
+  );
 }
 
 function makeApp() {
@@ -259,9 +268,48 @@ describe('webShell routes (integration)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/plain');
     expect(res.text).toContain('User-agent: *');
-    expect(res.text).toContain('Content-Signal: search=yes,ai-train=no,use=reference');
+    // The account's Content-Signal comes once, from Cloudflare's managed block.
+    expect(res.text).not.toContain('Content-Signal');
+    expect(res.text).toContain('User-agent: GPTBot\nDisallow: /');
     expect(res.text).toContain('Allow: /');
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
+    // Unbounded and signed-in URL spaces are not crawled.
+    expect(res.text).toContain('Disallow: /search\n');
+    expect(res.text).toContain('Disallow: /@*/followers\n');
+    expect(res.text).toContain('Disallow: /p/*/quotes\n');
+    // Federated copies stay crawlable until their `noindex` has been seen.
+    expect(res.text).not.toMatch(/Disallow: \/@\*@/);
+  });
+
+  it('sends a page with click-tracking parameters to the same URL without them', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const res = await request(makeApp())
+      .get('/@nate?utm_source=x&tab=media&fbclid=abc')
+      .set('Host', host);
+
+    expect(res.status).toBe(301);
+    expect(res.headers.location).toBe('/@nate?tab=media');
+
+    const bare = await request(makeApp()).get('/p/1?utm_medium=social').set('Host', host);
+    expect(bare.status).toBe(301);
+    expect(bare.headers.location).toBe('/p/1');
+  });
+
+  it('never redirects an ActivityPub fetch or the API host for tracking parameters', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const ap = await request(makeApp())
+      .get('/@nate?utm_source=x')
+      .set('Host', host)
+      .set('Accept', 'application/activity+json');
+    expect(ap.status).toBe(302);
+    expect(ap.headers.location).toContain('/ap/users/nate');
+
+    const api = await request(makeApp())
+      .get('/@nate?utm_source=x')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+    expect(api.status).toBe(200);
   });
 
   it('retires old numeric sitemap shards without falling through to HTML', async () => {
@@ -448,7 +496,7 @@ describe('webShell routes (integration)', () => {
     expect(cardTags).not.toContain('files.remote.social/avatars');
   });
 
-  it('serves profile metadata without modifying the SPA body to a browser', async () => {
+  it("serves profile metadata, leaving the app's own body unmodified, to a browser", async () => {
     stubFetch({
       ok: true,
       body: { data: { username: 'nate', name: { displayName: 'Nate' }, bio: 'bio' } },
@@ -468,7 +516,8 @@ describe('webShell routes (integration)', () => {
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@nate">',
     );
     expect(res.text).toContain('<div id="root"></div>');
-    expect(res.text.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
+    // The app's own body is untouched; the first frame is a layer ahead of it.
+    expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
       SHELL.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0],
     );
     expect(res.text).toContain('rel="preconnect"');
@@ -566,6 +615,8 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
     );
+    // A copy of another server's account gets no first frame.
+    expect(res.text).not.toContain('mention-prerender');
   });
 
   it('serves a federated profile flagged by Oxy as noindex,follow', async () => {
@@ -583,6 +634,29 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@remote">',
     );
+  });
+
+  it("serves a local profile's first frame, and none for a colour it cannot paint", async () => {
+    stubFetch({
+      ok: true,
+      body: { data: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' }, bio: 'Hola' } },
+    });
+    const plain = await request(makeApp()).get('/@nate');
+    expect(plain.status).toBe(200);
+    expect(plain.text).toContain('<div id="mention-prerender" data-mention-prerender>');
+    expect(plain.text).toContain('<h1 class="mp-pf-name"><a href="/@nate">Nate</a></h1>');
+    expect(plain.text).toContain('Hola</p>');
+
+    // A colour whose palette the release does not serve: no frame at all.
+    stubFetch({
+      ok: true,
+      body: {
+        data: { id: AUTHOR, username: 'nate2', name: { displayName: 'Nate' }, color: '#ff0088' },
+      },
+    });
+    const seeded = await request(makeApp()).get('/@nate2');
+    expect(seeded.status).toBe(200);
+    expect(seeded.text).not.toContain('mention-prerender');
   });
 
   it("tells search engines a local profile's public post count", async () => {
@@ -908,7 +982,7 @@ describe('webShell routes (integration)', () => {
     );
   });
 
-  it('serves post metadata without modifying the SPA body to a browser', async () => {
+  it("serves post metadata, leaving the app's own body unmodified, to a browser", async () => {
     stubPublicAuthor();
     const postId = await seedOgPost();
 
@@ -927,7 +1001,8 @@ describe('webShell routes (integration)', () => {
       '<meta data-mention-seo="true" property="og:title" content="Nate on Mention: &quot;hi there&quot;">',
     );
     expect(res.text).toContain('<div id="root"></div>');
-    expect(res.text.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
+    // The app's own body is untouched; the first frame is a layer ahead of it.
+    expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
       SHELL.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0],
     );
     expect(vi.mocked(postHydrationService.hydratePosts)).toHaveBeenCalled();
@@ -1079,6 +1154,32 @@ describe('webShell post OG sensitivity gate', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="index,follow">',
     );
+  });
+
+  it('serves an ungated public post with its first frame, and a gated one without', async () => {
+    const open = await seedOgPost();
+    mockHydrated(open, { content: { text: 'plain words for everyone' } } as Partial<HydratedPost>);
+    const page = await crawl(open);
+    expect(page.text).toContain('<div id="mention-prerender" data-mention-prerender>');
+    expect(page.text).toContain('plain words for everyone');
+    // Signed-in readers never see it (their view is their own), by a hashed gate.
+    expect(page.text).toContain('<script data-mention-frame-gate>');
+    expect(page.text.indexOf('id="mention-prerender"')).toBeLessThan(
+      page.text.indexOf('id="root"'),
+    );
+
+    const gated = await seedGatedPost({ metadata: { isSensitive: true } });
+    const gatedPage = await crawl(gated);
+    expect(gatedPage.text).not.toContain('mention-prerender');
+    expect(gatedPage.text).not.toContain(SENSITIVE_BODY);
+  });
+
+  it('serves no first frame for a post that is not public', async () => {
+    const postId = await seedOgPost({ visibility: PostVisibility.PRIVATE });
+    mockHydrated(postId);
+    const res = await crawl(postId);
+    expect(res.text).not.toContain('mention-prerender');
+    expect(res.text).not.toContain('hi there');
   });
 
   it('emits NO og:image for a post tagged with an NSFW hashtag', async () => {

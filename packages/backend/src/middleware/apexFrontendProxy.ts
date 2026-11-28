@@ -34,8 +34,11 @@ import { logger } from '../utils/logger';
 import { labelMiddlewareResponse } from './requestObservability';
 import {
   SHELL_ACCESS_HEADER,
+  authorizeInlineScripts,
   invalidateShellDocument,
+  shellInlineScriptHashes,
 } from '../services/webshell/webShellDocument';
+import { appRoutePolicy } from '../services/webshell/appRoutePolicy';
 
 /**
  * The frontend apex hosts: `mention.earth`, derived from the SAME `MENTION_WEB_ORIGIN`
@@ -300,9 +303,23 @@ async function proxyToFrontend(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const status = upstream.statusCode ?? 502;
+  let status = upstream.statusCode ?? 502;
+  // The shell answers every path with `index.html`; say what the path is to a
+  // search engine: a real 404 for a path no route answers, `noindex` for a
+  // signed-in tool (`appRoutePolicy`). The body is the shell either way, so a
+  // person still gets the app.
+  if (status === 200 && isHtmlContentType(contentType)) {
+    const policy = appRoutePolicy(req.path);
+    status = policy.status;
+    if (policy.noindex) res.setHeader('X-Robots-Tag', 'noindex');
+  }
   res.status(status);
   if (contentType) res.setHeader('Content-Type', contentType);
+  // The app's document carries the theme prepaint as an inline script: the
+  // same `index.html` the shell cache holds, so its hash authorizes it.
+  if (isHtmlContentType(contentType)) {
+    authorizeInlineScripts(res, shellInlineScriptHashes());
+  }
 
   // Relay the CDN's Content-Encoding + its matching Content-Length UNCHANGED: the
   // raw (still-compressed) bytes are streamed through as-is, so the browser
