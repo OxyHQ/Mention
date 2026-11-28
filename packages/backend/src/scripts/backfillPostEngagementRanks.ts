@@ -1,5 +1,5 @@
 /**
- * One-shot copy and check of `post_engagement_ranks` (migrations 0141-0142).
+ * One-shot copy and check of `post_engagement_ranks` (migrations 0143-0144).
  *
  * The triggers keep the table current for every write from the moment they
  * exist; what they cannot see is a post nobody writes again. This copies those,

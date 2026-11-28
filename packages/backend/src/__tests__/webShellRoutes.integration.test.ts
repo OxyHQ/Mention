@@ -259,9 +259,48 @@ describe('webShell routes (integration)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/plain');
     expect(res.text).toContain('User-agent: *');
-    expect(res.text).toContain('Content-Signal: search=yes,ai-train=no,use=reference');
+    // The account's Content-Signal comes once, from Cloudflare's managed block.
+    expect(res.text).not.toContain('Content-Signal');
+    expect(res.text).toContain('User-agent: GPTBot\nDisallow: /');
     expect(res.text).toContain('Allow: /');
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
+    // Unbounded and signed-in URL spaces are not crawled.
+    expect(res.text).toContain('Disallow: /search\n');
+    expect(res.text).toContain('Disallow: /@*/followers\n');
+    expect(res.text).toContain('Disallow: /p/*/quotes\n');
+    // Federated copies stay crawlable until their `noindex` has been seen.
+    expect(res.text).not.toMatch(/Disallow: \/@\*@/);
+  });
+
+  it('sends a page with click-tracking parameters to the same URL without them', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const res = await request(makeApp())
+      .get('/@nate?utm_source=x&tab=media&fbclid=abc')
+      .set('Host', host);
+
+    expect(res.status).toBe(301);
+    expect(res.headers.location).toBe('/@nate?tab=media');
+
+    const bare = await request(makeApp()).get('/p/1?utm_medium=social').set('Host', host);
+    expect(bare.status).toBe(301);
+    expect(bare.headers.location).toBe('/p/1');
+  });
+
+  it('never redirects an ActivityPub fetch or the API host for tracking parameters', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const ap = await request(makeApp())
+      .get('/@nate?utm_source=x')
+      .set('Host', host)
+      .set('Accept', 'application/activity+json');
+    expect(ap.status).toBe(302);
+    expect(ap.headers.location).toContain('/ap/users/nate');
+
+    const api = await request(makeApp())
+      .get('/@nate?utm_source=x')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+    expect(api.status).toBe(200);
   });
 
   it('retires old numeric sitemap shards without falling through to HTML', async () => {
@@ -562,6 +601,27 @@ describe('webShell routes (integration)', () => {
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@aida_quilcue@x.com">',
     );
     expect(res.text).toContain('"@type":"ProfilePage"');
+    // A copy of an account on another server: served, never indexed.
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+  });
+
+  it('serves a federated profile flagged by Oxy as noindex,follow', async () => {
+    stubFetch({
+      ok: true,
+      body: { data: { username: 'remote', isFederated: true, type: 'federated' } },
+    });
+
+    const res = await request(makeApp()).get('/@remote');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+    expect(res.text).toContain(
+      '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@remote">',
+    );
   });
 
   it("tells search engines a local profile's public post count", async () => {
@@ -1011,6 +1071,53 @@ describe('webShell post OG sensitivity gate', () => {
     });
 
     expect((await crawl(postId)).text).not.toContain('og:image');
+  });
+
+  it("serves a federated post noindex,follow, canonical on its origin's page", async () => {
+    const origin = 'https://origin.example/@someone/110000000000000001';
+    const postId = await seedOgPost({
+      federation: { activityId: `https://origin.example/activities/${scope.name}-1`, url: origin },
+    });
+    mockHydrated(postId);
+
+    const res = await crawl(postId);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+    expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${origin}">`);
+    // A shared link still opens on Mention.
+    expect(res.text).toContain(
+      `<meta data-mention-seo="true" property="og:url" content="https://mention.earth/p/${postId}">`,
+    );
+  });
+
+  it('keeps a federated post without an origin page canonical on Mention', async () => {
+    const postId = await seedOgPost({
+      federation: { activityId: `https://origin.example/activities/${scope.name}-2` },
+    });
+    mockHydrated(postId);
+
+    const res = await crawl(postId);
+
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+    expect(res.text).toContain(
+      `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/p/${postId}">`,
+    );
+  });
+
+  it("still indexes Mention's own post", async () => {
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+
+    const res = await crawl(postId);
+
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="index,follow">',
+    );
   });
 
   it('emits NO og:image for a post tagged with an NSFW hashtag', async () => {

@@ -59,6 +59,26 @@ const httpOrigin = httpUrl
 
 const optionalHttpOrigin = z.preprocess(emptyAsUndefined, httpOrigin.optional());
 
+/** The value that turns a defaulted origin list off; blank still means "use the default". */
+const NO_ORIGINS = 'none';
+
+/**
+ * A comma-separated list of origins. Absent or blank takes `fallback`, `none`
+ * is the empty list, and every entry must be a bare origin (`httpOrigin`).
+ */
+const commaSeparatedOrigins = (fallback: readonly string[]) =>
+  z.preprocess((value) => {
+    if (value === undefined || value === null) return [...fallback];
+    if (Array.isArray(value)) return value;
+    const text = String(value).trim();
+    if (text.length === 0) return [...fallback];
+    if (text.toLowerCase() === NO_ORIGINS) return [];
+    return text
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  }, z.array(httpOrigin));
+
 const redisUrl = z
   .string()
   .trim()
@@ -85,6 +105,38 @@ const domain = z
   );
 
 const optionalDomain = z.preprocess(emptyAsUndefined, domain.optional());
+
+/** A Cloudflare zone id: 32 lowercase hex characters. An id, not a secret. */
+const cloudflareZoneId = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-f]{32}$/, 'must be a 32-character hex Cloudflare zone id');
+
+/** `host=zoneId` pairs, comma-separated; absent or blank is `undefined` (the default applies). */
+const purgeZones = z.preprocess(
+  (value) => {
+    if (value === undefined || value === null) return undefined;
+    const text = String(value).trim();
+    if (text.length === 0) return undefined;
+    return text
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const separator = entry.indexOf('=');
+        return separator === -1
+          ? { host: entry, zoneId: '' }
+          : { host: entry.slice(0, separator), zoneId: entry.slice(separator + 1) };
+      });
+  },
+  z
+    .array(z.strictObject({ host: domain, zoneId: cloudflareZoneId }))
+    .refine(
+      (zones) => new Set(zones.map((zone) => zone.host)).size === zones.length,
+      'names a host twice',
+    )
+    .optional(),
+);
 
 const host = z
   .string()
@@ -318,10 +370,21 @@ const environmentSchema = z
       httpOrigin.default('https://mention.earth'),
     ),
     MENTION_WEB_ORIGIN: z.preprocess(emptyAsUndefined, httpOrigin.default('https://mention.earth')),
+    // More web origins served by THIS service, answered exactly like
+    // MENTION_WEB_ORIGIN: the same apex web plane, CORS and well-known documents.
+    // They are aliases, never canonical: canonical links, OG URLs, sitemaps and
+    // every ActivityPub id stay on MENTION_WEB_ORIGIN / FEDERATION_DOMAIN. Their
+    // hosts are also accepted as the domain of a WebFinger `acct:`, which resolves
+    // to the same local actor. `none` turns them off; a managed deployment has none
+    // unless it names some (`parseRuntimeEnvironment`). docs/mention-org-domain-move.md
+    MENTION_WEB_ALIAS_ORIGINS: commaSeparatedOrigins(['https://mention.org']),
     MENTION_API_ORIGIN: z.preprocess(
       emptyAsUndefined,
       httpOrigin.default('https://api.mention.earth'),
     ),
+    // The API's alias origins (served by this same service: any host that is not
+    // a web origin is the API). Only the CSP's `connect-src` reads them.
+    MENTION_API_ALIAS_ORIGINS: commaSeparatedOrigins(['https://api.mention.org']),
     // The static Expo export. A Cloudflare Worker on its own hostname, NOT the
     // apex: `mention.earth` is this backend, and asking it for the shell would
     // loop. It was `https://mention-frontend.pages.dev` until the shell moved off
@@ -424,6 +487,35 @@ const environmentSchema = z
             .min(1),
         ),
     ),
+
+    /**
+     * Purge a post's public page (`/p/<id>`) from Cloudflare's edge cache when
+     * it stops being public or changes (`services/webshell/postPageEdgePurge.ts`).
+     * ON by default in production, OFF elsewhere, and INERT without the token:
+     * the edge then keeps a page for the origin's `s-maxage` (5 minutes), the
+     * behaviour before this existed. The token is scoped to Zone > Cache Purge on
+     * mention.earth only (oxy-infra runbook 73).
+     */
+    EDGE_CACHE_PURGE_ENABLED: booleanFromEnv(process.env.NODE_ENV === 'production'),
+    CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
+    /** The mention.earth zone (oxy-infra runbook 72). An id, not a secret. */
+    CLOUDFLARE_ZONE_ID: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[0-9a-f]{32}$/, 'CLOUDFLARE_ZONE_ID must be a 32-character hex zone id')
+        .default('6c2a616f72102ee543329c87fa3b5e08'),
+    ),
+    /**
+     * One Cloudflare zone per web host for the post-page purge, as comma-separated
+     * `host=zoneId` pairs (`mention.earth=<id>,mention.org=<id>`). Every web host
+     * (`MENTION_WEB_ORIGIN` and `MENTION_WEB_ALIAS_ORIGINS`) is purged in its own
+     * zone; a host without one is skipped and logged once. Absent or blank, it is
+     * today's single zone: the canonical web host in `CLOUDFLARE_ZONE_ID`.
+     * docs/mention-org-domain-move.md
+     */
+    CLOUDFLARE_PURGE_ZONES: purgeZones,
 
     /**
      * Instagram posts through Meta's Graph API (Business Discovery). OFF by
@@ -590,8 +682,27 @@ export type RuntimeEnvironment = z.output<typeof environmentSchema>;
 type EnvironmentSource = Readonly<Record<string, string | undefined>>;
 
 /** Parse an explicit source; exported so configuration validation is unit-testable. */
+/** The alias lists whose public-instance defaults a managed deployment never inherits. */
+const ALIAS_ORIGIN_KEYS = ['MENTION_WEB_ALIAS_ORIGINS', 'MENTION_API_ALIAS_ORIGINS'] as const;
+
+/**
+ * A managed deployment answers on its own origin only: the public instance's
+ * `mention.org` aliases are not its hosts, so absent or blank means `none` there.
+ * A value the operator names is still honoured.
+ */
+function withoutPublicAliasDefaults(source: EnvironmentSource): EnvironmentSource {
+  if (!readManagedDeployment(source)) return source;
+  const resolved: Record<string, string | undefined> = { ...source };
+  for (const key of ALIAS_ORIGIN_KEYS) {
+    if (!resolved[key]?.trim()) resolved[key] = NO_ORIGINS;
+  }
+  return resolved;
+}
+
 export function parseRuntimeEnvironment(source: EnvironmentSource): RuntimeEnvironment {
-  const parsed = environmentSchema.safeParse(withManagedDeploymentEnvironment(source));
+  const parsed = environmentSchema.safeParse(
+    withManagedDeploymentEnvironment(withoutPublicAliasDefaults(source)),
+  );
   if (!parsed.success) {
     throw new Error(`Invalid Mention runtime configuration:\n${z.prettifyError(parsed.error)}`);
   }
@@ -612,6 +723,29 @@ export function parseRuntimeEnvironment(source: EnvironmentSource): RuntimeEnvir
 }
 
 const environment = parseRuntimeEnvironment(process.env);
+
+/** Bare lowercase hostname of an origin the schema has already validated. */
+function originHost(origin: string): string {
+  return new URL(origin).hostname.toLowerCase();
+}
+
+/** The alias origins, without the canonical origin itself and without repeats. */
+function aliasOriginsOf(aliases: readonly string[], canonical: string): string[] {
+  return [...new Set(aliases)].filter((origin) => origin !== canonical);
+}
+
+/**
+ * Every host of the web app: the canonical origin's first, then each alias's, as
+ * bare lowercase hostnames, once each. Exported for tests; read `config.web.hosts`.
+ */
+export function webHostsOf(canonical: string, aliases: readonly string[]): string[] {
+  return [...new Set([canonical, ...aliases].map(originHost))];
+}
+
+const webAliasOrigins = aliasOriginsOf(
+  environment.MENTION_WEB_ALIAS_ORIGINS,
+  environment.MENTION_WEB_ORIGIN,
+);
 
 export interface RedisConnectionConfig {
   url?: string;
@@ -765,6 +899,15 @@ export function getMetaGraphAccessToken(): string | undefined {
   return environment.META_GRAPH_ACCESS_TOKEN;
 }
 
+/**
+ * The Cloudflare token that may purge mention.earth's cache and nothing else.
+ * A function, not a `config` field, so the secret is never part of an object
+ * someone might log or serialize.
+ */
+export function getCloudflarePurgeToken(): string | undefined {
+  return environment.CLOUDFLARE_PURGE_TOKEN;
+}
+
 export function getKlipyAppKey(): string {
   return environment.KLIPY_APP_KEY ?? '';
 }
@@ -867,6 +1010,16 @@ export const config = {
   federation: {
     domain: environment.FEDERATION_DOMAIN,
     actorDomain: environment.ACTOR_DOMAIN ?? environment.FEDERATION_DOMAIN,
+    /**
+     * Extra `acct:` domains WebFinger answers for: the web alias hosts. They
+     * resolve to the SAME local actor; the JRD `subject`, the actor id and every
+     * link stay on `domain` (`connectors/activitypub/webfingerAliasDomains.ts`).
+     */
+    webfingerAliasDomains: [
+      ...new Set(
+        webAliasOrigins.map(originHost).filter((host) => host !== environment.FEDERATION_DOMAIN),
+      ),
+    ],
     oxyIdentityApex: environment.OXY_IDENTITY_APEX,
     enabled: environment.FEDERATION_ENABLED,
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
@@ -882,13 +1035,40 @@ export const config = {
   },
   web: {
     origin: environment.MENTION_WEB_ORIGIN,
+    /** More origins of this same web app (`MENTION_WEB_ALIAS_ORIGINS`); never canonical. */
+    aliasOrigins: webAliasOrigins,
+    /**
+     * Every host of this web app, canonical first, then the aliases (bare lowercase
+     * hostnames, once each). A link on any of them is one of OUR pages.
+     */
+    hosts: webHostsOf(environment.MENTION_WEB_ORIGIN, webAliasOrigins),
     shellOrigin: environment.WEB_SHELL_ORIGIN,
     shellAccessKey: environment.MENTION_SHELL_ACCESS_KEY,
     apiOrigin: environment.MENTION_API_ORIGIN,
+    /** More origins of this same API (`MENTION_API_ALIAS_ORIGINS`), for the CSP. */
+    apiAliasOrigins: aliasOriginsOf(
+      environment.MENTION_API_ALIAS_ORIGINS,
+      environment.MENTION_API_ORIGIN,
+    ),
     oxyMediaCdnOrigin: environment.OXY_MEDIA_CDN_ORIGIN,
   },
   federatedMediaDeletion: {
     enabled: environment.FEDERATED_MEDIA_DELETE_ENABLED,
+  },
+  edgePurge: {
+    /**
+     * The EFFECTIVE gate: the flag AND the token. The token itself is read
+     * through {@link getCloudflarePurgeToken}, never placed on this object.
+     */
+    enabled: environment.EDGE_CACHE_PURGE_ENABLED && Boolean(environment.CLOUDFLARE_PURGE_TOKEN),
+    /**
+     * The zone each web host is purged in (`CLOUDFLARE_PURGE_ZONES`). Default:
+     * the canonical web host in `CLOUDFLARE_ZONE_ID`, the single zone purged
+     * before there were alias hosts.
+     */
+    zones: (environment.CLOUDFLARE_PURGE_ZONES ?? [
+      { host: originHost(environment.MENTION_WEB_ORIGIN), zoneId: environment.CLOUDFLARE_ZONE_ID },
+    ]) as ReadonlyArray<{ host: string; zoneId: string }>,
   },
   instagramGraph: {
     /**

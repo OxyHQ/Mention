@@ -1,6 +1,6 @@
 {
-  "id": "216059c0-9d87-40d3-b84e-82b08c9c25ee",
-  "prevId": "8932f960-aabe-4edd-a3eb-0ab657ff3a05",
+  "id": "e2fd70b0-8c2b-44cd-9ca9-810dca3a4f13",
+  "prevId": "75516e94-4e93-41e9-9a2c-c848d6fad7e6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4400,6 +4400,50 @@
           "with": {},
           "method": "btree",
           "where": "\"federated_actors\".\"network_acct\" is not null",
+          "concurrently": false
+        },
+        "federated_actors_known_bluesky_idx": {
+          "name": "federated_actors_known_bluesky_idx",
+          "columns": [
+            {
+              "expression": "uri",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "(\"federated_actors\".\"protocol\" = 'atproto' or \"federated_actors\".\"domain\" = 'bsky.brid.gy') and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false",
+          "concurrently": false
+        },
+        "federated_actors_atproto_cheap_history_idx": {
+          "name": "federated_actors_atproto_cheap_history_idx",
+          "columns": [
+            {
+              "expression": "\"outbox_backfill_last_run_at\" asc nulls first",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"federated_actors\".\"protocol\" = 'atproto' and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false and (\"federated_actors\".\"outbox_backfill_status\" is null or \"federated_actors\".\"outbox_backfill_status\" in ('pending', 'failed')) and \"federated_actors\".\"last_outbox_sync_at\" is not null and \"federated_actors\".\"posts_count\" > 0 and \"federated_actors\".\"posts_count\" <= 200",
           "concurrently": false
         }
       },

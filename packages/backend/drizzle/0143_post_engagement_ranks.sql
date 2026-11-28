@@ -11,8 +11,8 @@
 -- 6.97 GB of WAL (23.8 kB per like).
 --
 -- This file creates nothing on `posts`: a new table, its index, and three
--- functions. The triggers that call them are 0142 (hot-table DDL, alone in its
--- file) and `fillfactor` is 0143. The expression index stays until the readers
+-- functions. The triggers that call them are 0144 (hot-table DDL, alone in its
+-- file) and `fillfactor` is 0145. The expression index stays until the readers
 -- have moved; dropping it is a later `post` migration.
 --
 -- What the table holds: exactly the posts with visibility 'public', status
@@ -38,7 +38,7 @@
 -- FOR KEY SHARE lock on the `posts` row for every row inserted here (a heap
 -- write and a WAL record each, about 4.1M of them during the backfill) and run a
 -- cascade lookup for every deleted post, rank 0 or not. The delete and truncate
--- triggers in 0142 do the same work only where a row exists.
+-- triggers in 0144 do the same work only where a row exists.
 CREATE TABLE "post_engagement_ranks" (
 	"post_id" text PRIMARY KEY NOT NULL,
 	"engagement_rank" double precision NOT NULL,

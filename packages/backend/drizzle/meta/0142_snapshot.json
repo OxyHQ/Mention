@@ -1,6 +1,6 @@
 {
-  "id": "e2fd70b0-8c2b-44cd-9ca9-810dca3a4f13",
-  "prevId": "75516e94-4e93-41e9-9a2c-c848d6fad7e6",
+  "id": "bbf44c33-817b-4d01-ac44-bf02e352d324",
+  "prevId": "a11fd300-ba14-4838-9011-3a45006abe4f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4400,6 +4400,50 @@
           "with": {},
           "method": "btree",
           "where": "\"federated_actors\".\"network_acct\" is not null",
+          "concurrently": false
+        },
+        "federated_actors_known_bluesky_idx": {
+          "name": "federated_actors_known_bluesky_idx",
+          "columns": [
+            {
+              "expression": "uri",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "(\"federated_actors\".\"protocol\" = 'atproto' or \"federated_actors\".\"domain\" = 'bsky.brid.gy') and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false",
+          "concurrently": false
+        },
+        "federated_actors_atproto_cheap_history_idx": {
+          "name": "federated_actors_atproto_cheap_history_idx",
+          "columns": [
+            {
+              "expression": "\"outbox_backfill_last_run_at\" asc nulls first",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"federated_actors\".\"protocol\" = 'atproto' and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false and (\"federated_actors\".\"outbox_backfill_status\" is null or \"federated_actors\".\"outbox_backfill_status\" in ('pending', 'failed')) and \"federated_actors\".\"last_outbox_sync_at\" is not null and \"federated_actors\".\"posts_count\" > 0 and \"federated_actors\".\"posts_count\" <= 200",
           "concurrently": false
         }
       },
@@ -13358,89 +13402,6 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.post_engagement_ranks": {
-      "name": "post_engagement_ranks",
-      "schema": "",
-      "columns": {
-        "post_id": {
-          "name": "post_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "engagement_rank": {
-          "name": "engagement_rank",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_reply": {
-          "name": "is_reply",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "languages": {
-          "name": "languages",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "post_engagement_ranks_rank_idx": {
-          "name": "post_engagement_ranks_rank_idx",
-          "columns": [
-            {
-              "expression": "engagement_rank",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "post_id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "is_reply",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "languages",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

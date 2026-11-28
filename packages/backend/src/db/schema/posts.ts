@@ -191,7 +191,7 @@ export interface EngagementRankColumns {
  * It is spelled a THIRD time, in SQL, and that copy is the one that keeps
  * `post_engagement_ranks` (below) in step: the database function
  * `post_engagement_rank(likes, reposts, federated_reposts, comments)` that the
- * `posts` triggers call (`drizzle/0141_post_engagement_ranks.sql`). A weight
+ * `posts` triggers call (`drizzle/0143_post_engagement_ranks.sql`). A weight
  * retuned here and not there would rank the popular scans by stale weights, so
  * `postEngagementRanks.test.ts` evaluates both over the same counters and fails
  * on the first value they disagree on. Retuning a weight therefore means a
@@ -1194,7 +1194,7 @@ export const posts = pgTable(
  *
  * ## Why it is exact
  *
- * Triggers on `posts` (`drizzle/0142_posts_engagement_rank_triggers.sql`) write
+ * Triggers on `posts` (`drizzle/0144_posts_engagement_rank_triggers.sql`) write
  * it in the writing transaction, from the row the write produced, so every
  * snapshot that sees a `posts` row sees its rank row. Rows with rank 0 (70% of
  * production's public posts, and almost every new one) are NOT stored: the

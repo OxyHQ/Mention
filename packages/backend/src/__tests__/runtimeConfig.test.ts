@@ -48,6 +48,42 @@ describe('runtime configuration', () => {
     expect(() => parseRuntimeEnvironment(source)).toThrow(expectedField);
   });
 
+  it('serves mention.org as an alias of the public web app and API by default', () => {
+    const defaults = parseRuntimeEnvironment({});
+    expect(defaults.MENTION_WEB_ORIGIN).toBe('https://mention.earth');
+    expect(defaults.MENTION_WEB_ALIAS_ORIGINS).toEqual(['https://mention.org']);
+    expect(defaults.MENTION_API_ALIAS_ORIGINS).toEqual(['https://api.mention.org']);
+    // Blank is "unset", exactly like every other origin here.
+    expect(
+      parseRuntimeEnvironment({ MENTION_WEB_ALIAS_ORIGINS: ' ' }).MENTION_WEB_ALIAS_ORIGINS,
+    ).toEqual(['https://mention.org']);
+
+    const listed = parseRuntimeEnvironment({
+      MENTION_WEB_ALIAS_ORIGINS: 'https://mention.org/, https://social.example.test',
+      MENTION_API_ALIAS_ORIGINS: 'NONE',
+    });
+    expect(listed.MENTION_WEB_ALIAS_ORIGINS).toEqual([
+      'https://mention.org',
+      'https://social.example.test',
+    ]);
+    expect(listed.MENTION_API_ALIAS_ORIGINS).toEqual([]);
+    expect(
+      parseRuntimeEnvironment({ MENTION_WEB_ALIAS_ORIGINS: 'none' }).MENTION_WEB_ALIAS_ORIGINS,
+    ).toEqual([]);
+
+    for (const value of [
+      'https://mention.org/app',
+      'wss://mention.org',
+      'https://mention.org,https://user@social.example.test',
+    ]) {
+      expect(() => parseRuntimeEnvironment({ MENTION_WEB_ALIAS_ORIGINS: value })).toThrow(
+        'MENTION_WEB_ALIAS_ORIGINS',
+      );
+    }
+    // Not a URL at all: refused too (by the shared origin schema's URL parse).
+    expect(() => parseRuntimeEnvironment({ MENTION_WEB_ALIAS_ORIGINS: 'mention.org' })).toThrow();
+  });
+
   it('leaves the Mercaria origins to the SDK unless an override is supplied', () => {
     const unset = parseRuntimeEnvironment({ MERCARIA_API_URL: '', MERCARIA_WEB_URL: '  ' });
     expect(unset.MERCARIA_API_URL).toBeUndefined();
@@ -109,5 +145,39 @@ describe('runtime configuration', () => {
       }),
     ).toBe('dedicated-ip-salt');
     expect(getIpHashSalt({ MENTION_MCP_JWT_SECRET: 'm'.repeat(32) })).toBe('m'.repeat(32));
+  });
+});
+
+describe('CLOUDFLARE_PURGE_ZONES', () => {
+  const earth = 'e'.repeat(32);
+  const org = 'f'.repeat(32);
+
+  it('is unset by default, which keeps the single CLOUDFLARE_ZONE_ID zone', () => {
+    expect(parseRuntimeEnvironment({}).CLOUDFLARE_PURGE_ZONES).toBeUndefined();
+    expect(parseRuntimeEnvironment({ CLOUDFLARE_PURGE_ZONES: '  ' }).CLOUDFLARE_PURGE_ZONES).toBe(
+      undefined,
+    );
+  });
+
+  it('reads host=zoneId pairs', () => {
+    expect(
+      parseRuntimeEnvironment({
+        CLOUDFLARE_PURGE_ZONES: ` Mention.Earth=${earth} , mention.org=${org},`,
+      }).CLOUDFLARE_PURGE_ZONES,
+    ).toEqual([
+      { host: 'mention.earth', zoneId: earth },
+      { host: 'mention.org', zoneId: org },
+    ]);
+  });
+
+  it.each([
+    'mention.earth',
+    `mention.earth=${'x'.repeat(32)}`,
+    `https://mention.earth=${earth}`,
+    `mention.earth=${earth},mention.earth=${org}`,
+  ])('rejects %p', (value) => {
+    expect(() => parseRuntimeEnvironment({ CLOUDFLARE_PURGE_ZONES: value })).toThrow(
+      'CLOUDFLARE_PURGE_ZONES',
+    );
   });
 });

@@ -13,6 +13,11 @@ export interface SEOProps {
   description?: string;
   image?: string;
   url?: string;
+  /**
+   * The `rel=canonical` target when it is not {@link url}: the server's choice
+   * for a federated post, its page on the origin server. `og:url` stays `url`.
+   */
+  canonical?: string;
   type?: 'website' | 'article' | 'profile';
   siteName?: string;
   twitterHandle?: string;
@@ -132,6 +137,7 @@ export const SEO: React.FC<SEOProps> = ({
   description,
   image,
   url,
+  canonical,
   type = 'website',
   siteName,
   twitterHandle = defaultSEO.twitterHandle,
@@ -146,12 +152,11 @@ export const SEO: React.FC<SEOProps> = ({
   const pathname = usePathname();
   const { t } = useTranslation();
 
-  // Generate full URL
-  const fullUrl =
-    url ||
-    (Platform.OS === 'web' && typeof window !== 'undefined'
-      ? `${window.location.origin}${pathname}`
-      : `https://mention.earth${pathname}`);
+  // The canonical, og:url and twitter:url are on the configured canonical web
+  // origin, never the page's own: the same app is also served on alias hosts
+  // (mention.org), and a canonical rewritten to the alias after hydration would
+  // move the search index there. The server-rendered canonical agrees.
+  const fullUrl = url || `${WEB_BASE_URL.replace(/\/$/, '')}${pathname}`;
 
   // Use provided siteName or translated default
   const finalSiteName = siteName || t('seo.siteName', { defaultValue: defaultSEO.siteName });
@@ -229,7 +234,7 @@ export const SEO: React.FC<SEOProps> = ({
       )}
 
       {/* Additional meta tags */}
-      <link rel="canonical" href={fullUrl} />
+      <link rel="canonical" href={canonical || fullUrl} />
     </ExpoHead>
   );
 };

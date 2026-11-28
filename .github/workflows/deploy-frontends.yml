@@ -196,7 +196,11 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_ENV: production
-          EXPO_PUBLIC_API_URL: https://api.mention.earth
+          EXPO_PUBLIC_API_URL: https://api.mention.org
+          # mention.org is the canonical web host (docs/mention-org-domain-move.md);
+          # the fediverse identity stays mention.earth for good.
+          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
+          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
           # Mention's PRODUCTION Oxy client id. `packages/frontend/config.ts`
           # falls back to a committed id when this is unset, so a local build
           # runs unconfigured — which is why it must be injected here: without
@@ -285,6 +289,13 @@ jobs:
         if: steps.current_changes.outputs.current == 'true'
         env:
           MENTION_E2E_CANDIDATE_ORIGIN: ${{ steps.preview.outputs.deployment-url }}
+          # The production build calls https://api.mention.org from https://mention.org
+          # (docs/mention-org-domain-move.md): the gate must park the browser and
+          # route the API on the same origins the build was made for. The
+          # canonical ActivityPub actors stay on api.mention.earth.
+          MENTION_E2E_APP_ORIGIN: https://mention.org
+          MENTION_E2E_API_ORIGIN: https://api.mention.org
+          MENTION_E2E_ACTOR_ORIGIN: https://api.mention.earth
         run: bun run --cwd packages/e2e test
 
       - name: Upload the browser gate report
@@ -416,7 +427,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 40); do
-            if WEB_ORIGIN="https://mention.earth" bash .github/scripts/smoke-frontend.sh; then
+            if WEB_ORIGIN="https://mention.org" bash .github/scripts/smoke-frontend.sh; then
               exit 0
             fi
             if [[ "$attempt" -eq 40 ]]; then
