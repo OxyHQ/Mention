@@ -6,8 +6,9 @@
  * the replies as JSON, and carries out its intents as the rows' own interactions and routes do.
  *
  * The island is keyed by the post (`post:<id>`). A feed's tap hands the key its focused post
- * before it navigates (`sendPostDetailFocal`), so the screen's first frame draws the post at once;
- * this host then sends the thread and the replies as they load.
+ * before it navigates and has it composed ahead (`sendPostDetailFocal`: `setProps`, then
+ * `prepare`), so the screen slides in with the post drawn; this host then sends the thread and
+ * the replies as they load.
  */
 import { useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type ViewInstance } from 'react-native';
@@ -63,7 +64,10 @@ export function sendPostDetailFocal(post: HydratedPost, t: TFunction): void {
     bottomInset: lastInsets.bottom,
   };
   benchMark('detail-tap-props');
-  islands.setProps(postDetailIslandKey(post.id), JSON.stringify(props));
+  const key = postDetailIslandKey(post.id);
+  islands.setProps(key, JSON.stringify(props));
+  // Composed now, ahead of the screen's host, so the screen slides in with the post drawn.
+  islands.prepare?.(key, 'PostDetailIsland');
 }
 
 export interface PostDetailIslandListProps {

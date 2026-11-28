@@ -60,6 +60,11 @@ export const BloomIsland = requireNativeComponent<NativeIslandProps>('BloomIslan
 /** `:bloom-islands`' keyed channel: a keyed island's data, set off React's commit. */
 interface BloomIslandsModule extends TurboModule {
   setProps(key: string, json: string): void;
+  /**
+   * Composes the key's island ahead of its host (a screen about to be pushed), so the host draws
+   * it at once (Bloom #1080). Absent from an older native build: call it guarded.
+   */
+  prepare?(key: string, island: string): void;
   setTheme(key: string, preset: string | null, scheme: string | null, colors: string | null): void;
 }
 
