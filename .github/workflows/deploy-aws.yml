@@ -336,9 +336,9 @@ jobs:
           # Until then Oxy refuses the tickets: ticket_catalog_no_longer_current.
           TASK_ENV_OVERRIDES_JSON: >-
             {"WEB_SHELL_ORIGIN":"https://shell.mention.earth",
-             "MENTION_WEB_ORIGIN":"https://mention.org",
+             "MENTION_WEB_ORIGIN":"https://mention.earth",
              "FRONTEND_URL":"https://mention.org",
-             "MENTION_WEB_ALIAS_ORIGINS":"https://mention.earth",
+             "MENTION_WEB_ALIAS_ORIGINS":"https://mention.org",
              "FEDERATION_DOMAIN":"mention.earth",
              "ACTOR_DOMAIN":"mention.earth",
              "CLOUDFLARE_ZONE_ID":"ddc06f6e288850f424a6c06d24fbd605",
