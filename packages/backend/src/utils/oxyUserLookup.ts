@@ -31,6 +31,7 @@ export type OxyUserReadSource =
   | 'notification.read_state'
   | 'poke.users'
   | 'web_shell.profile'
+  | 'web_shell.post_activitypub'
   | 'federation.retention';
 
 export type OxyUserLookup = Awaited<

@@ -1467,3 +1467,107 @@ describe('webShell post OG sensitivity gate', () => {
     );
   });
 });
+
+/**
+ * `/p/<id>` content negotiation. Pasting a Mention post link into another
+ * server's search (Mastodon's `ResolveURLService`) fetches the link with an
+ * ActivityPub `Accept`; it used to get the HTML page and found nothing. It now
+ * gets one 302 to the post's object, whose id stays on mention.earth on both web
+ * hosts, while browsers and crawlers keep the page.
+ */
+describe('webShell post ActivityPub negotiation', () => {
+  /** What Mastodon 4.x sends when it resolves a pasted URL. */
+  const MASTODON_SEARCH = {
+    Accept:
+      'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams", text/html;q=0.1',
+    'User-Agent': 'http.rb/5.2.0 (Mastodon/4.5.0; +https://mastodon.example/)',
+  };
+
+  function fetchAs(postId: string, host: string, headers: Record<string, string>) {
+    return request(makeApp()).get(`/p/${postId}`).set('Host', host).set(headers);
+  }
+
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    stubPublicAuthor();
+  });
+
+  it.each(['mention.org', 'mention.earth'])(
+    'resolves a Mastodon search fetch on %s to the Note id on mention.earth',
+    async (host) => {
+      const postId = await seedOgPost();
+
+      const res = await fetchAs(postId, host, MASTODON_SEARCH);
+
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${postId}`);
+      expect(res.headers.vary).toContain('Accept');
+      // Never stored by an edge or a client cache under the page's URL.
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).not.toContain('<div id="root">');
+      expect(postHydrationService.hydratePosts).not.toHaveBeenCalled();
+    },
+  );
+
+  it('negotiates on a bare profiled ld+json Accept too', async () => {
+    const postId = await seedOgPost();
+    const res = await fetchAs(postId, 'mention.org', {
+      Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${postId}`);
+  });
+
+  it('still serves the page to a browser and a crawler, varying on Accept', async () => {
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    for (const headers of [
+      {
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/125 Safari/537.36',
+      },
+      { 'User-Agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' },
+    ]) {
+      const res = await fetchAs(postId, 'mention.org', headers);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/html');
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers.vary).toContain('Accept');
+    }
+  });
+
+  it('sends a repost to the object it reposts', async () => {
+    const originalId = await seedOgPost();
+    const repostId = await seedOgPost({ type: PostType.REPOST, boostOf: originalId });
+    const res = await fetchAs(repostId, 'mention.org', MASTODON_SEARCH);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${originalId}`);
+  });
+
+  it('sends a copy of a remote post to the remote object, never a Mention id', async () => {
+    const remote = `https://origin.example/users/someone/statuses/${scope.name}-1`;
+    const postId = await seedOgPost({
+      federation: { activityId: remote, url: 'https://origin.example/@someone/1' },
+    });
+    const res = await fetchAs(postId, 'mention.org', MASTODON_SEARCH);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(remote);
+  });
+
+  it('answers 404, naming no author, for a post the page would not show', async () => {
+    const privateId = await seedOgPost({ visibility: PostVisibility.PRIVATE });
+    const draftId = await seedOgPost({ status: 'draft' });
+    const hiddenAuthorId = await seedOgPost({ oxyUserId: scope.user('hidden') });
+    getUsersByIds.mockImplementation(async (ids) =>
+      ids.filter((id) => id !== scope.user('hidden')).map((id) => ({ id, username: 'nate' })),
+    );
+    for (const postId of [privateId, draftId, hiddenAuthorId, ABSENT_POST_ID]) {
+      const res = await fetchAs(postId, 'mention.org', MASTODON_SEARCH);
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).not.toContain('nate');
+    }
+  });
+});

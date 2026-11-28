@@ -78,6 +78,9 @@ import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuth
 import { webShellRateLimiter } from '../middleware/security';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
+import { actorUrl } from '../connectors/activitypub/constants';
+import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
+import { lookupOxyUsers } from '../utils/oxyUserLookup';
 import {
   authorizeInlineScripts,
   getShell,
@@ -894,13 +897,82 @@ async function postPageVisibility(
   return { visible: true, indexable: author.indexable && originalPolicy.indexable };
 }
 
-// Post: `/p/<id>` (optional trailing slash). No AP case.
+/** The author's current handle: the user-summary cache, else Oxy. Null when unknown. */
+async function authorHandle(oxyUserId: string): Promise<string | null> {
+  const cached = (await mgetUserSummaries([oxyUserId])).get(oxyUserId)?.user?.username;
+  if (cached) return cached;
+  const [user] = (await lookupOxyUsers([oxyUserId], 'web_shell.post_activitypub')).found;
+  return user?.username ?? null;
+}
+
+/**
+ * The ActivityPub object a post page stands for, or null when there is none to
+ * give.
+ *
+ * - Mention's own post: its Note id, `https://<actor domain>/ap/users/<u>/posts/<id>`,
+ *   spelled by the same builder, from the same handle, as every Note Mention
+ *   federates (`federateNewPost` passes the owner's username as it is), so the object a
+ *   server fetches after the redirect carries exactly the id it was sent to.
+ *   Federation ids stay on mention.earth whichever web host was asked.
+ * - A copy of a remote post: the remote object it copies (its `id`, never ours).
+ * - A repost: the object it reposts.
+ *
+ * Exactly the posts the HTML page shows: anything the page answers "not found" or
+ * "unavailable" for is null here too, so the redirect discloses no author the page
+ * would not. The object route then applies the federation gates of its own
+ * (fediverse sharing, author eligibility) and answers 404 past them.
+ */
+async function postActivityPubObject(id: string): Promise<string | null> {
+  const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
+  if (post?.visibility !== 'public' || post.status !== 'published') return null;
+  const originalId = post.boostOf ? String(post.boostOf) : undefined;
+  const original = originalId
+    ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
+    : Promise.resolve(null);
+  const verdict = await postPageVisibility(post, original, requestAuthorPolicies());
+  if (!verdict.visible) return null;
+
+  const object = (await original) ?? post;
+  if (object.federation?.activityId || object.federation?.actorUri) {
+    const remote = object.federation.activityId;
+    return remote && /^https:\/\/[^/\s]+\/\S*$/i.test(remote) ? remote : null;
+  }
+  if (!object.oxyUserId) return null;
+  const handle = await authorHandle(String(object.oxyUserId));
+  if (!handle) return null;
+  return `${actorUrl(handle)}/posts/${encodeURIComponent(String(object.id))}`;
+}
+
+// Post: `/p/<id>` (optional trailing slash).
+//
+// An ActivityPub `Accept` (Mastodon's search, any server dereferencing a pasted
+// link) is sent with a 302 to the post's object, the way `/@handle` sends it to
+// the actor; browsers and crawlers get the page. Neither answer may be served to
+// the other from a cache: both carry `Vary: Accept`, the redirect is `no-store`,
+// and the Cloudflare `/p/*` cache rule leaves ActivityPub requests out (runbook 72).
 router.get(
   namedRoutePattern(/^\/p\/([^/]+)\/?$/, '/p/:id'),
   webShellRateLimiter,
   async (req: Request, res: Response) => {
-    warmShell();
     const id = req.params[0];
+    res.setHeader('Vary', 'Accept');
+    if (wantsActivityPub(req.headers.accept)) {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const object = await postActivityPubObject(id);
+        if (object) res.redirect(302, object);
+        else res.status(404).json({ error: 'Not found' });
+      } catch (error) {
+        logger.warn('[webShell] Post ActivityPub resolution failed', {
+          path: req.path,
+          ...describeShellFailure(error),
+        });
+        res.setHeader('Retry-After', '60');
+        res.status(503).json({ error: 'Temporarily unavailable' });
+      }
+      return;
+    }
+    warmShell();
     try {
       // No id-shape guard: `posts.id` is `text`, so an arbitrary path segment
       // matches no row and yields `null`, while an ObjectId test would refuse to
