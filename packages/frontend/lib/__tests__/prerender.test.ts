@@ -76,3 +76,20 @@ test('the frame waits for the images the app shows on screen', () => {
   jest.advanceTimersByTime(200);
   expect(document.getElementById('mention-prerender')?.classList.contains('mp-leaving')).toBe(true);
 });
+
+test('images off screen or not laid out never hold the handover', () => {
+  rootHeading();
+  const make = (rect: Partial<DOMRect>) => {
+    const image = document.createElement('img');
+    Object.defineProperty(image, 'complete', { configurable: true, value: false });
+    image.getBoundingClientRect = () =>
+      ({ top: 0, bottom: 0, width: 0, height: 0, ...rect }) as DOMRect;
+    document.getElementById('root')!.appendChild(image);
+  };
+  make({ top: 5000, bottom: 5200, width: 300 }); // below the fold
+  make({ top: -400, bottom: -10, width: 300 }); // above it
+  make({ top: 10, bottom: 10, width: 0 }); // not laid out
+  releasePrerender();
+  jest.advanceTimersByTime(200);
+  expect(document.getElementById('mention-prerender')?.classList.contains('mp-leaving')).toBe(true);
+});
