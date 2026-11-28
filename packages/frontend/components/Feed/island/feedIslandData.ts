@@ -304,7 +304,8 @@ export function feedIslandPosts(rows: readonly FeedRow[]): FeedIslandPost[] {
     const booster = !row.headReposter && boost?.originalPost ? boost.actor : undefined;
     const pair = booster && booster.id !== shown.user?.id ? booster : undefined;
     const shownMedia = media(shown);
-    const link = shownMedia.length === 0 && !shown.quotedPost ? linkCard(shown) : undefined;
+    // PostAttachmentsRow's order: the media, then the link's card, one more cell of the carousel.
+    const link = !shown.quotedPost ? linkCard(shown) : undefined;
     const quoted = shown.quotedPost;
     const engagement = shown.engagement;
     const viewer = shown.viewerState;
@@ -339,7 +340,36 @@ export function feedIslandPosts(rows: readonly FeedRow[]): FeedIslandPost[] {
       canReply: shown.permissions?.canReply !== false,
     });
   }
-  return posts;
+  return CAROUSEL_FIXTURE ? withCarouselFixture(posts) : posts;
+}
+
+/**
+ * A measurement build's fixture (`EXPO_PUBLIC_BLOOM_FIXTURE_CAROUSEL=1`): a post with media and a
+ * link first, made of the feed's own first post with media and its first link card (or
+ * `FIXTURE_LINK`), so the carousel's link cell is on screen whatever the feed holds. Never in a
+ * release.
+ */
+const CAROUSEL_FIXTURE = process.env.EXPO_PUBLIC_BLOOM_FIXTURE_CAROUSEL === '1';
+
+/** The fixture's link when the feed holds none (a signed-out feed's posts often carry no link). */
+const FIXTURE_LINK: FeedIslandLink = {
+  url: 'https://mention.earth',
+  title: 'Mention: what is happening, from the people it happens to',
+  site: 'MENTION.EARTH',
+};
+
+function withCarouselFixture(posts: FeedIslandPost[]): FeedIslandPost[] {
+  const withMedia = posts.find((p) => p.media.length > 0);
+  if (!withMedia) return posts;
+  const link = posts.find((p) => p.link !== undefined)?.link ?? FIXTURE_LINK;
+  const fixture: FeedIslandPost = {
+    ...withMedia,
+    id: `fixture-carousel-${withMedia.id}`,
+    media: withMedia.media.map((m) => ({ ...m, kind: 'image', video: undefined })),
+    link,
+    runs: [],
+  };
+  return [fixture, ...posts];
 }
 
 /** The post a row drew, by id, for an intent to act on. */
