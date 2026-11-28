@@ -498,6 +498,26 @@ general fix and rejected: the HTML then names only the entry (2.0 MB raw), but
 the home page fetches 245 chunks, 7.43 MB raw / 1,830,031 bytes gzip, against
 8 chunks, 6.12 MB / 1,752,885 bytes with the current strategy.
 
+### Oxy services 15 and Bloom 23 (2026-11-29)
+
+`@oxy.so/services` 15 and `@oxy.so/bloom` 23.10.1 raise two ceilings. Measured
+with `build:analyze` and the unchanged analyzer, main `832595a93` against the
+upgrade before it was merged with newer main (bytes):
+
+| Metric                     | Main      | Upgrade   | Change   | Previous ceiling | New ceiling |
+| -------------------------- | --------- | --------- | -------- | ---------------- | ----------- |
+| initialJavascriptBytes     | 6,337,125 | 6,815,514 | +478,389 | 6,553,600        | 7,025,459   |
+| initialJavascriptGzipBytes | 1,806,474 | 2,014,369 | +207,895 | 1,835,008        | 2,044,723   |
+
+Most of the growth is in Bloom modules that were already in the initial chunks:
+23.10.1 ships React Compiler output in `lib/module` (912 files; 22.1.7 ships
+none), and individual modules roughly double in source size. `@oxy.so/bloom-data`
+and the new data modules of services and `@gemies/sdk` add the rest, partly
+offset by modules that left. The ceilings are regression guards: the 1.6 MiB
+initial gzip target is unchanged and is missed by more than before. Issue #2132
+tracks winning the growth back. The other ceilings and the deferred-source rules
+are unchanged.
+
 ### Reanimated's layout animations and the feed's first request (2026-10-15)
 
 Two root causes, each measured on its own export of the same commit
