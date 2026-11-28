@@ -258,7 +258,8 @@ public struct AvatarRail: View, Equatable {
   let onPress: () -> Void
 
   public var body: some View {
-    VStack(spacing: .none) {
+    // The lines down the avatar's middle.
+    VStack(alignment: .center, spacing: .none) {
       if fromAbove {
         VStack(spacing: .none) {}.frame(width: THREAD_LINE, height: top).background(.border).corner(.full)
       } else {
