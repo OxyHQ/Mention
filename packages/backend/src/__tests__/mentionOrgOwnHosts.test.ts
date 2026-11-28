@@ -27,7 +27,7 @@ vi.mock('../utils/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { config, webHostsOf } from '../config';
+import { config, webfingerAliasDomainsOf, webHostsOf } from '../config';
 import { isOwnActorUri, isOwnDomain, OWN_DOMAINS } from '../connectors/activitypub/ownDomain';
 import { parseLocalFollowRef } from '../connectors/localFollow';
 import { resolveHrefIdentity } from '../services/posts/profileLinkMentions';
@@ -108,5 +108,24 @@ describe('own profile links (link cards)', () => {
     expect(
       previewableUrls('https://mention.org/@alice https://mention.org/p/abc https://a.example'),
     ).toEqual(['https://mention.org/p/abc', 'https://a.example']);
+  });
+});
+
+describe('webfingerAliasDomainsOf', () => {
+  it('keeps mention.org once it is the canonical web host (production since #2116)', () => {
+    expect(
+      webfingerAliasDomainsOf('https://mention.org', ['https://mention.earth'], 'mention.earth'),
+    ).toEqual(['mention.org']);
+  });
+
+  it('keeps mention.org while it is an alias of a mention.earth canonical', () => {
+    expect(
+      webfingerAliasDomainsOf('https://mention.earth', ['https://mention.org'], 'mention.earth'),
+    ).toEqual(['mention.org']);
+  });
+
+  it('is empty when the only web host is the federation domain', () => {
+    expect(webfingerAliasDomainsOf('https://mention.earth', [], 'mention.earth')).toEqual([]);
+    expect(webfingerAliasDomainsOf('https://Mention.Earth', [], 'MENTION.EARTH')).toEqual([]);
   });
 });

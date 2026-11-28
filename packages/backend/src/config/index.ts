@@ -742,6 +742,22 @@ export function webHostsOf(canonical: string, aliases: readonly string[]): strin
   return [...new Set([canonical, ...aliases].map(originHost))];
 }
 
+/**
+ * The `acct:` domains WebFinger answers for besides the federation domain:
+ * EVERY web host, the canonical one included. Built from the alias origins
+ * alone, mention.org dropped out the moment it became canonical (its alias is
+ * mention.earth, which is the federation domain) and `acct:u@mention.org`
+ * started answering 404 (2026-11-28, after #2116).
+ */
+export function webfingerAliasDomainsOf(
+  webOrigin: string,
+  aliasOrigins: readonly string[],
+  federationDomain: string,
+): string[] {
+  const own = federationDomain.trim().toLowerCase();
+  return webHostsOf(webOrigin, aliasOrigins).filter((host) => host !== own);
+}
+
 const webAliasOrigins = aliasOriginsOf(
   environment.MENTION_WEB_ALIAS_ORIGINS,
   environment.MENTION_WEB_ORIGIN,
@@ -997,15 +1013,16 @@ export const config = {
     domain: environment.FEDERATION_DOMAIN,
     actorDomain: environment.ACTOR_DOMAIN ?? environment.FEDERATION_DOMAIN,
     /**
-     * Extra `acct:` domains WebFinger answers for: the web alias hosts. They
+     * Extra `acct:` domains WebFinger answers for: every web host other than the
+     * federation domain ({@link webfingerAliasDomainsOf}). They
      * resolve to the SAME local actor; the JRD `subject`, the actor id and every
      * link stay on `domain` (`connectors/activitypub/webfingerAliasDomains.ts`).
      */
-    webfingerAliasDomains: [
-      ...new Set(
-        webAliasOrigins.map(originHost).filter((host) => host !== environment.FEDERATION_DOMAIN),
-      ),
-    ],
+    webfingerAliasDomains: webfingerAliasDomainsOf(
+      environment.MENTION_WEB_ORIGIN,
+      webAliasOrigins,
+      environment.FEDERATION_DOMAIN,
+    ),
     oxyIdentityApex: environment.OXY_IDENTITY_APEX,
     enabled: environment.FEDERATION_ENABLED,
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
