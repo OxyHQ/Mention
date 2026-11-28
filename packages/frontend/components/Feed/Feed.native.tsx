@@ -701,7 +701,11 @@ const Feed = (props: FeedProps) => {
   const renderedFooterComponent =
     feedRows.length === 0 && hasAuxiliaryRows ? core.emptyState : core.footer;
 
-  if (ISLAND_FEED && scrollEnabled !== false) {
+  // The island draws the feed's rows and its own tabs and composer; a list with React Native
+  // rows above it (Post detail's focal post, Profile's header) stays React Native's until the
+  // island takes a header.
+  const islandDrawsHeader = !hasAuxiliaryRows || islandTabs !== undefined;
+  if (ISLAND_FEED && scrollEnabled !== false && islandDrawsHeader) {
     return (
       <FeedErrorBoundary>
         <View style={[FEED_CONTAINER_BASE_STYLE, FEED_CONTAINER_FILL_STYLE, containerStyle]}>
