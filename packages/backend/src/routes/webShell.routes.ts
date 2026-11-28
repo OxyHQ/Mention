@@ -61,7 +61,9 @@ import {
 } from '../services/webshell/webShellRenderer';
 import { getShellCached, postOgCacheKey } from '../services/webshell/webShellOgCache';
 import {
+  FRAME_GATE_SOURCES,
   firstPaintFontUrl,
+  frameGateHtml,
   injectPrerender,
   postPath,
   prerenderPost,
@@ -403,10 +405,10 @@ async function serveShell(
   const head =
     HEAD_HINTS +
     lcpPreloadHtml(og) +
-    (frame ? prerenderStyle(firstPaintFontUrl(shell)) : '') +
+    (frame ? frameGateHtml() + prerenderStyle(firstPaintFontUrl(shell)) : '') +
     (bootstrap ? buildShellBootstrapHtml(bootstrap) : '');
   // The theme prepaint is an inline script; authorize exactly its bytes.
-  authorizeInlineScripts(res, inlineScriptHashes(shell));
+  authorizeInlineScripts(res, [...inlineScriptHashes(shell), ...(frame ? FRAME_GATE_SOURCES : [])]);
   res.send(injectPrerender(renderShellWithOg(injectHeadHtml(shell, head), og), frame));
 }
 

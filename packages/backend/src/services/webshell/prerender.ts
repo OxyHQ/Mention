@@ -30,6 +30,7 @@
  * request. A gated post, an unavailable or private one, gets no layer at all.
  * Nothing here is viewer-relative: the document is publicly cached.
  */
+import { createHash } from 'node:crypto';
 import type { HydratedPost } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -271,6 +272,31 @@ export function firstPaintFontUrl(shell: string): string | undefined {
  */
 export function shellRemovesFirstFrame(shell: string): boolean {
   return /<meta name="mention-first-frame" content="1"/.test(shell);
+}
+
+/**
+ * The first frame is for signed-out readers (and crawlers) only. A signed-in
+ * reader's view of a post is their own — an author they blocked or muted, a
+ * hidden reply — and the frame cannot know them: it is one public document. So
+ * before the body paints, this marks the document when the browser holds an Oxy
+ * session (`oxy.auth.v1`, `@oxy.so/core`'s durable auth state), and the frame's
+ * style hides it there. A signed-in reader sees exactly what they saw before.
+ * Authorized by its own hash (`FRAME_GATE_SOURCES`), never `'unsafe-inline'`.
+ */
+export const FRAME_GATE_SCRIPT =
+  "(function(){try{var a=JSON.parse(localStorage.getItem('oxy.auth.v1')||'null');if(a&&(a.sessionId||a.userId))document.documentElement.setAttribute('data-mention-signed-in','')}catch(e){}})();";
+
+/** The CSP source for {@link FRAME_GATE_SCRIPT}. */
+export const FRAME_GATE_SOURCES: readonly string[] = [
+  `'sha256-${createHash('sha256').update(FRAME_GATE_SCRIPT, 'utf8').digest('base64')}'`,
+];
+
+/** The gate script and the rule that hides the frame for a signed-in reader. */
+export function frameGateHtml(): string {
+  return (
+    `<script data-mention-frame-gate>${FRAME_GATE_SCRIPT}</script>` +
+    `<style>[data-mention-signed-in] #${PRERENDER_ELEMENT_ID}{display:none!important}</style>`
+  );
 }
 
 /** Insert the layer as the body's first child, ahead of `#root`. */

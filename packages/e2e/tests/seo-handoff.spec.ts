@@ -7,6 +7,7 @@ import {
   type OgData,
 } from '../../backend/src/services/webshell/webShellRenderer';
 import {
+  frameGateHtml,
   injectPrerender,
   postPath,
   prerenderPost,
@@ -99,7 +100,10 @@ async function serveDocument(
           ? injectPrerender(
               renderShellWithOg(
                 layer
-                  ? (await response.text()).replace('</head>', `${prerenderStyle()}</head>`)
+                  ? (await response.text()).replace(
+                      '</head>',
+                      `${frameGateHtml()}${prerenderStyle()}</head>`,
+                    )
                   : await response.text(),
                 og,
               ),
@@ -581,6 +585,22 @@ test('a post page shows its first frame before the app, then hands over to the s
   await expect(frame).toHaveCount(0);
   await expect(page.locator('#mention-prerender-style')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('a signed-in reader never sees the first frame', async ({ context, page }) => {
+  const path = `/p/${seoPost.id}`;
+  const layer = renderPrerenderPost(
+    prerenderPost(seoPost as unknown as Parameters<typeof prerenderPost>[0]),
+    postPath(seoPost.id),
+  );
+  await serveDocument(context, path, null, layer);
+  // A browser holding an Oxy session (`@oxy.so/core`'s durable auth state).
+  await page.addInitScript(() => {
+    localStorage.setItem('oxy.auth.v1', JSON.stringify({ sessionId: 's', userId: 'u' }));
+  });
+  await page.route('**/_expo/static/js/**', (route) => route.abort());
+  await page.goto(`${APP_ORIGIN}${path}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#mention-prerender')).toBeHidden();
 });
 
 test('without JavaScript the first frame is the readable page', async ({ browser }) => {

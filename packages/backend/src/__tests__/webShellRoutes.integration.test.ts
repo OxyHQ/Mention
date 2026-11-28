@@ -1139,6 +1139,8 @@ describe('webShell post OG sensitivity gate', () => {
     const page = await crawl(open);
     expect(page.text).toContain('<div id="mention-prerender" data-mention-prerender>');
     expect(page.text).toContain('plain words for everyone');
+    // Signed-in readers never see it (their view is their own), by a hashed gate.
+    expect(page.text).toContain('<script data-mention-frame-gate>');
     expect(page.text.indexOf('id="mention-prerender"')).toBeLessThan(
       page.text.indexOf('id="root"'),
     );

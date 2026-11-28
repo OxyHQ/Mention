@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 import type { HydratedPost } from '@mention/shared-types';
+import { createHash } from 'node:crypto';
 import {
+  FRAME_GATE_SCRIPT,
+  FRAME_GATE_SOURCES,
   firstPaintFontUrl,
+  frameGateHtml,
   injectPrerender,
   prerenderPost,
   prerenderStyle,
@@ -114,5 +118,40 @@ describe('the rollout', () => {
       shellRemovesFirstFrame('<head><meta name="mention-first-frame" content="1" /></head>'),
     ).toBe(true);
     expect(shellRemovesFirstFrame('<head><meta charset="utf-8"></head>')).toBe(false);
+  });
+});
+
+describe('the frame is for signed-out readers', () => {
+  function runGate(stored: string | null): boolean {
+    const attributes = new Map<string, string>();
+    const context = {
+      localStorage: { getItem: () => stored },
+      document: {
+        documentElement: { setAttribute: (k: string, v: string) => attributes.set(k, v) },
+      },
+    };
+    new Function('localStorage', 'document', FRAME_GATE_SCRIPT)(
+      context.localStorage,
+      context.document,
+    );
+    return attributes.has('data-mention-signed-in');
+  }
+
+  it('marks a document whose browser holds an Oxy session, and hides the frame there', () => {
+    expect(runGate(JSON.stringify({ sessionId: 's', userId: 'u', deviceId: 'd' }))).toBe(true);
+    expect(runGate(JSON.stringify({ deviceId: 'd' }))).toBe(false);
+    expect(runGate(null)).toBe(false);
+    expect(runGate('not json')).toBe(false);
+    expect(frameGateHtml()).toContain(
+      '[data-mention-signed-in] #mention-prerender{display:none!important}',
+    );
+  });
+
+  it('is authorized by its own hash', () => {
+    const hash = createHash('sha256').update(FRAME_GATE_SCRIPT).digest('base64');
+    expect(FRAME_GATE_SOURCES).toEqual([`'sha256-${hash}'`]);
+    expect(frameGateHtml()).toContain(
+      `<script data-mention-frame-gate>${FRAME_GATE_SCRIPT}</script>`,
+    );
   });
 });
