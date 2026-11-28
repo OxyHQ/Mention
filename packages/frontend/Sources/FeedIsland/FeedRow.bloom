@@ -149,14 +149,26 @@ struct AvatarPair: View, Equatable {
   }
 }
 
-/// A picture, or a video's poster, at the column's width (PostItem's single media box).
+/// A picture, or a video, at the column's width (PostItem's single media box). A video plays
+/// muted and looping while it is on screen, its poster until the first frame (Bloom.Video: the
+/// runtime lends one decoder, so the feed plays one video at a time).
 struct MediaBox: View, Equatable {
   let media: FeedMedia
 
   var body: some View {
     let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
+    let stream = media.kind == "video" ? media.video.flatMap { URL.parse($0) } : none
     ZStack {
-      Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
+      if let url = stream {
+        Video(url: url, poster: URL.parse(media.url))
+          .muted()
+          .loops()
+          .autoplay()
+          .frame(width: .full)
+          .aspectRatio(aspect)
+      } else {
+        Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
+      }
     }
     .frame(maxWidth: max(MEDIA_MAX * aspect, MEDIA_MIN))
     .background(.surface)
