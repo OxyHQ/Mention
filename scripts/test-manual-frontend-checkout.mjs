@@ -6,7 +6,8 @@ import { parseDocument } from 'yaml';
 const workflow = parseDocument(
   readFileSync('.github/workflows/deploy-frontends.yml', 'utf8'),
 ).toJS();
-const expectedCheckouts = process.cwd().includes('/Mention/') ? 3 : 5;
+// scope, candidate, preview-gate, deploy-frontend and record-deployment.
+const expectedCheckouts = 5;
 function validate(value) {
   let count = 0;
   for (const job of Object.values(value.jobs)) {

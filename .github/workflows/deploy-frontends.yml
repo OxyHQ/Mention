@@ -114,16 +114,20 @@ jobs:
           else
             bash .github/scripts/release-provenance.sh
           fi
-      # Checked here as well as in the deploy job, and this one is what keeps
-      # the release lane ordered: a run whose SHA main has already left never
-      # reaches the concurrency group, so it cannot displace a newer release
-      # waiting there (GitHub cancels a PENDING run when another queues behind
-      # it). Neutral, not red — the newer head's release carries this commit.
-      - name: Skip a commit main has already moved past
+      # Monotonic releases (2026-11-29). A commit is released while it is ON
+      # main, not only while it is main's head: with merges every 8-10 minutes
+      # and a ~25-minute release, "head only" meant every release went stale
+      # before its promotion and production stopped moving (05:02 to the
+      # evening that day). Every stage before the promotion checks `on-main`;
+      # the promotion, inside the release lane, checks `monotonic` against what
+      # the shell Worker serves, so production only moves forward: an older
+      # release that reaches the lane after a newer one promoted is skipped.
+      # Neutral, not red, either way.
+      - name: Skip a commit that is not on main
         id: current
         if: steps.provenance.outputs.release == 'true'
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
       # The scope diff runs from the `deployed/frontend` marker to the
       # candidate, so it needs the marker tags and the history that connects
@@ -133,38 +137,48 @@ jobs:
       # narrowed scope.
       - name: Fetch the history and markers the scope diff needs
         if: steps.current.outputs.current == 'true'
-        run: git fetch --unshallow --tags --no-recurse-submodules origin
+        # The guard above may have deepened the clone (never completed it, but
+        # a short history can end complete), and --unshallow refuses a
+        # complete repository.
+        run: |
+          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+            git fetch --unshallow --tags --no-recurse-submodules origin
+          else
+            git fetch --tags --no-recurse-submodules origin
+          fi
       - name: Detect frontend deployment scope
         id: filter
         if: steps.current.outputs.current == 'true'
         run: bash .github/scripts/deployment-scope.sh frontend
 
-  deploy-frontend:
+  # The release is three jobs (2026-11-29): `candidate` gets the export and
+  # puts it on an immutable Pages preview; `preview-gate` runs the browser gate
+  # against that preview in three shards; `deploy-frontend` promotes the same
+  # bytes only after every shard passed. The gate used to be one ~9-minute
+  # step inside the promotion job; split, it is ~3.
+  #
+  # `candidate` does not rebuild what the merge queue already tested. A commit
+  # that came through the queue (the push path) has, in its green merge_group
+  # run, the export ci.yml's e2e-build made with this same build environment
+  # (validate-workflows.mjs asserts the two env blocks are identical) and that
+  # every e2e shard tested, named by its tree digest (tree-digest.sh).
+  # gate-candidate.sh finds it, this job downloads it and recomputes the digest,
+  # and a mismatch stops the release. With no such export (the workflow_run and
+  # dispatch paths, an expired artifact, a run from before the gate exported
+  # one) it builds here, exactly as every release did before. ~5.5 minutes.
+  candidate:
     needs: scope
     if: vars.OXY_1519_ROLLOUT_HOLD != 'true' && needs.scope.outputs.deploy == 'true'
-    # On THIS job, not the workflow, since the workflow gained a second trigger.
-    # Every commit now starts two runs of it (push, then CI's workflow_run ~10
-    # minutes later), and one of the two always releases nothing. A
-    # workflow-level group would queue the no-op beside real releases, and
-    # GitHub cancels a pending run when another queues behind it — so a no-op
-    # for an older commit could silently displace a pending release of a newer
-    # one. Here only a run that `scope` has already judged current and owned
-    # ever enters the lane.
-    concurrency:
-      group: deploy-mention-frontend
-      # Serialize production promotions; a cancelled promotion can leave the Worker
-      # between the preview gate and its production smoke.
-      cancel-in-progress: false
     outputs:
-      # 'true' only when the LAST stale-release guard passed, i.e. this job went
-      # on to change production. A job that stopped at a stale guard still
-      # succeeds (neutral), so success alone must not move the marker.
-      released: ${{ steps.current_release.outputs.current }}
+      current: ${{ steps.current_changes.outputs.current }}
+      preview-url: ${{ steps.preview.outputs.deployment-url }}
+      digest: ${{ steps.digest.outputs.digest }}
     runs-on: ubuntu-latest
-    timeout-minutes: 70
-    environment: production
+    timeout-minutes: 40
+    # `actions: read` to find the merge_group run and download its artifact.
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -174,7 +188,7 @@ jobs:
       - name: Verify current main before building
         id: current_build
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -182,16 +196,32 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
+      - name: Find the export the merge queue's browser gate tested
+        id: gate
+        if: steps.current_build.outputs.current == 'true' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/gate-candidate.sh
+
+      - name: Download the export the merge queue's browser gate tested
+        if: steps.current_build.outputs.current == 'true' && steps.gate.outputs.promote == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.gate.outputs.name }}
+          run-id: ${{ steps.gate.outputs.run }}
+          github-token: ${{ github.token }}
+          path: packages/frontend/dist
+
       - name: Install exact dependency graph
-        if: steps.current_build.outputs.current == 'true'
+        if: steps.current_build.outputs.current == 'true' && steps.gate.outputs.promote != 'true'
         run: bun install --frozen-lockfile --ignore-scripts
 
       - name: Build shared runtime package
-        if: steps.current_build.outputs.current == 'true'
+        if: steps.current_build.outputs.current == 'true' && steps.gate.outputs.promote != 'true'
         run: bun run build:shared-types
 
       - name: Build frontend
-        if: steps.current_build.outputs.current == 'true'
+        if: steps.current_build.outputs.current == 'true' && steps.gate.outputs.promote != 'true'
         run: bun run build:frontend
         env:
           NODE_ENV: production
@@ -225,11 +255,45 @@ jobs:
         if: steps.current_build.outputs.current == 'true'
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
 
+      # The digest every later job checks the bytes against. For a promoted
+      # export it must equal the one in the artifact's name, which is the one
+      # every passing e2e shard of the merge group recomputed before it tested.
+      - name: Fingerprint the export
+        id: digest
+        if: steps.current_build.outputs.current == 'true'
+        env:
+          PROMOTED: ${{ steps.gate.outputs.promote }}
+          TESTED_DIGEST: ${{ steps.gate.outputs.digest }}
+        run: |
+          set -euo pipefail
+          digest="$(bash .github/scripts/tree-digest.sh packages/frontend/dist)"
+          if [[ "$PROMOTED" == true ]]; then
+            if [[ "$digest" != "$TESTED_DIGEST" ]]; then
+              echo "::error::The downloaded export's digest $digest is not $TESTED_DIGEST, the one the merge queue's browser gate tested. Refusing to release it."
+              exit 1
+            fi
+            echo "::notice::Releasing the export the merge queue's browser gate tested (tree digest $digest), not a rebuild."
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the export to the promotion
+        if: steps.current_build.outputs.current == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mention-frontend-release-${{ env.DEPLOY_SHA }}-${{ steps.digest.outputs.digest }}
+          path: packages/frontend/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          # A re-run of this job uploads the same export under the same name
+          # (the name is its digest), so the upload must replace, not refuse.
+          overwrite: true
+          retention-days: 3
+
       - name: Verify current main before production changes
         id: current_changes
         if: steps.current_build.outputs.current == 'true'
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
 
       # `bunx wrangler`, NOT `cloudflare/wrangler-action` (forbidden fleet-wide).
@@ -268,28 +332,57 @@ jobs:
           WEB_ORIGIN: ${{ steps.preview.outputs.deployment-url }}
         run: bash .github/scripts/smoke-frontend.sh
 
+  preview-gate:
+    name: Browser gate on the preview (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: candidate
+    if: needs.candidate.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    # Same split as ci.yml's e2e shards: a third of the flows each, with the
+    # suite's own workers, retries and timeouts, on a runner (and an address)
+    # of its own. The promotion needs every shard.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
       # The curl smoke above proves the deployment answers and caches correctly.
       # It cannot prove the app BOOTS: provider-ordering crashes, suspense
       # deadlocks that never commit the root, and stale route chunks all serve a
       # perfectly healthy 200. AGENTS.md says repeatedly that those only show up
       # in a real foregrounded browser and that jest and tsc do not catch them —
       # this is that check, run against the exact preview deployment while it is
-      # still cheap to abandon. A failure here fails the job before the promotion
-      # step below, so production is never touched.
+      # still cheap to abandon. It runs in the preview-gate shards below, and the
+      # promotion job needs every one of them, so a failure never touches
+      # production.
       - name: Set up the pinned Node runtime for the browser gate
-        if: steps.current_changes.outputs.current == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
 
+      - name: Install exact dependency graph
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build shared runtime package
+        run: bun run build:shared-types
+
       - name: Install the Chromium build the browser gate drives
-        if: steps.current_changes.outputs.current == 'true'
         run: bun run --cwd packages/e2e install-browser
 
       - name: Gate the candidate build in a real browser
-        if: steps.current_changes.outputs.current == 'true'
         env:
-          MENTION_E2E_CANDIDATE_ORIGIN: ${{ steps.preview.outputs.deployment-url }}
+          MENTION_E2E_CANDIDATE_ORIGIN: ${{ needs.candidate.outputs.preview-url }}
           # The production build calls https://api.mention.org from https://mention.org
           # (docs/mention-org-domain-move.md): the gate must park the browser and
           # route the API on the same origins the build was made for. The
@@ -297,22 +390,96 @@ jobs:
           MENTION_E2E_APP_ORIGIN: https://mention.org
           MENTION_E2E_API_ORIGIN: https://api.mention.org
           MENTION_E2E_ACTOR_ORIGIN: https://api.mention.earth
-        run: bun run --cwd packages/e2e test
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: bun run --cwd packages/e2e test -- --shard="$SHARD_INDEX/$SHARD_TOTAL"
 
       - name: Upload the browser gate report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mention-e2e-report-${{ env.DEPLOY_SHA }}
+          name: mention-e2e-report-${{ env.DEPLOY_SHA }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: packages/e2e/playwright-report
           if-no-files-found: ignore
           retention-days: 14
 
+  deploy-frontend:
+    needs: [candidate, preview-gate]
+    if: needs.candidate.outputs.current == 'true' && needs.preview-gate.result == 'success'
+    # On THIS job, not the workflow, since the workflow gained a second trigger.
+    # Every commit now starts two runs of it (push, then CI's workflow_run ~10
+    # minutes later), and one of the two always releases nothing. A
+    # workflow-level group would queue the no-op beside real releases, and
+    # GitHub cancels a pending run when another queues behind it — so a no-op
+    # for an older commit could silently displace a pending release of a newer
+    # one. Here only a run that `scope` has already judged current and owned
+    # ever enters the lane.
+    concurrency:
+      group: deploy-mention-frontend
+      # Serialize production promotions; a cancelled promotion can leave the Worker
+      # between its deploy and its production smoke.
+      cancel-in-progress: false
+      # Every promotion waits its turn; none displaces another. With the preview
+      # gates outside this lane, promotions arrive out of commit order, and the
+      # default (one pending job, replaced by the next) would let a late release
+      # of an older commit evict the pending release of a newer one, which the
+      # monotonic guard then could not bring back. Queued, an older one simply
+      # skips when its turn comes (Devin Review on #2156).
+      queue: max
+    outputs:
+      # 'true' only when the LAST stale-release guard passed, i.e. this job went
+      # on to change production. A job that stopped at a stale guard still
+      # succeeds (neutral), so success alone must not move the marker.
+      released: ${{ steps.current_release.outputs.current }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: Download the export the preview gate tested
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mention-frontend-release-${{ env.DEPLOY_SHA }}-${{ needs.candidate.outputs.digest }}
+          path: packages/frontend/dist
+
+      - name: Verify it is byte for byte the export the gates tested
+        env:
+          TESTED_DIGEST: ${{ needs.candidate.outputs.digest }}
+        run: |
+          set -euo pipefail
+          digest="$(bash .github/scripts/tree-digest.sh packages/frontend/dist)"
+          if [[ -z "$TESTED_DIGEST" || "$digest" != "$TESTED_DIGEST" ]]; then
+            echo "::error::The export to promote has digest $digest, not '$TESTED_DIGEST', the one the preview and browser gates tested. Refusing to promote it."
+            exit 1
+          fi
+          echo "Promoting tree digest $digest."
+
+      # Inside the release lane, so no other promotion can change the answer
+      # between this read and the deploy below.
+      - name: Read which commit production serves
+        id: live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: bash .github/scripts/live-frontend-sha.sh
+
+      # Forward only: on main, and strictly newer than what is live.
       - name: Re-verify current main before production promotion
         id: current_release
-        if: steps.current_changes.outputs.current == 'true'
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: monotonic
+          LIVE_SHA: ${{ steps.live.outputs.live }}
         run: bash .github/scripts/require-current-main.sh
 
       # The same export is intentionally tested as a Pages preview first. Its
@@ -392,7 +559,10 @@ jobs:
           secrets_file="$(mktemp)"
           trap 'rm -f "$secrets_file"' EXIT
           jq -n --arg key "$MENTION_SHELL_ACCESS_KEY" '{SHELL_ACCESS_KEY: $key}' >"$secrets_file"
-          bunx "wrangler@$WRANGLER_VERSION" deploy --secrets-file "$secrets_file"
+          # --tag names the commit on the Worker version: live-frontend-sha.sh
+          # reads it back, and a rollback keeps it with the version.
+          bunx "wrangler@$WRANGLER_VERSION" deploy --secrets-file "$secrets_file" \
+            --tag "$DEPLOY_SHA" --message "Mention web $DEPLOY_SHA"
 
       # The Worker has no per-deployment URL to smoke the way a Pages preview
       # does: `wrangler deploy` replaces what `shell.mention.earth` serves, in one
