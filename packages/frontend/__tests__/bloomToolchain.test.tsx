@@ -11,6 +11,14 @@ import { ToolchainProbe } from '@/test-support/bloom/ToolchainProbe.bloom';
  * renders and keeps its state like any other.
  */
 
+// Bloom's theme provider loads its fonts through `useFonts` even with `fonts={false}`. In Jest that
+// load rejects after the test has finished, and an in-band run fails on the late log. The fonts are
+// not what this suite tests: they report loaded.
+jest.mock('expo-font', () => ({
+  ...jest.requireActual('expo-font'),
+  useFonts: () => [true, null],
+}));
+
 function texts(renderer: TestRenderer.ReactTestRenderer): string[] {
   return renderer.root
     .findAll((node) => typeof node.type === 'string' && node.props.children !== undefined)
@@ -37,5 +45,6 @@ describe('a .bloom module in the toolchain', () => {
     );
     act(() => button.props.onPress());
     expect(texts(renderer)).toContain('Tapped 1');
+    act(() => renderer?.unmount());
   });
 });
