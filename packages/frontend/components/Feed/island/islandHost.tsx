@@ -27,7 +27,8 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { presentSheet } from '@/utils/sheet';
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
-import type { FeedIslandIntent } from './feedIslandData';
+import { type FeedIslandIntent, islandAuthor } from './feedIslandData';
+import { rememberPreparedProfile } from '@/components/Profile/island/preparedProfiles';
 
 const EngagementList = lazy(() => import('@/components/Post/EngagementList'));
 
@@ -202,6 +203,37 @@ export function openIslandLink(router: unknown, href: string) {
   else if (href) openExternalLink(href);
 }
 
+/**
+ * A tap on an author: the Profile's island (`profile:<id>`) is handed what the post knows of the
+ * account (its name, handle, avatar and marks) and composed ahead (`prepare`), so the profile's
+ * screen draws it while it loads, before its data (`preparedProfileKey`).
+ */
+export function prepareProfileIsland(user: HydratedPost['user'] | undefined): void {
+  if (!islands || !user?.id || !user.username) return;
+  const key = `profile:${user.id}`;
+  const a = islandAuthor(user);
+  islands.setProps(
+    key,
+    JSON.stringify({
+      summary: {
+        name: a.name,
+        handle: a.handle,
+        verified: a.isVerified,
+        isFederated: a.isFederated,
+        avatar: a.avatar,
+      },
+      tabs: [],
+      active: 'posts',
+      posts: [],
+      topInset: 0,
+      bottomInset: 0,
+      videoMuted: useVideoMuteStore.getState().isMuted,
+    }),
+  );
+  islands.prepare?.(key, 'ProfileIsland');
+  rememberPreparedProfile(user.username, key);
+}
+
 export interface PostIntentContext {
   interactions: ReturnType<typeof usePostInteractions>;
   router: unknown;
@@ -254,6 +286,7 @@ export function carryOutPostIntent(
       break;
     case 'profile':
       interactions.prefetchProfile(post.user?.id);
+      prepareProfileIsland(post.user);
       go(profileHrefForUser(post.user) as string | null);
       break;
     case 'open':

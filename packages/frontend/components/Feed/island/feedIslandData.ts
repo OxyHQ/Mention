@@ -140,7 +140,7 @@ function displayName(user: PostUser | undefined): string {
   return text?.trim() || user?.username || '';
 }
 
-function author(user: PostUser | undefined): FeedIslandAuthor {
+export function islandAuthor(user: PostUser | undefined): FeedIslandAuthor {
   return {
     id: user?.id ?? '',
     name: displayName(user),
@@ -332,7 +332,7 @@ export function islandPost(shown: HydratedPost, options: IslandPostOptions = {})
   const text = shown.content?.text ?? '';
   return {
     id: shown.id,
-    author: author(shown.user),
+    author: islandAuthor(shown.user),
     text: whole ? text : body(shown),
     runs: bodyRuns(shown, link !== undefined, whole),
     link,
@@ -344,7 +344,7 @@ export function islandPost(shown: HydratedPost, options: IslandPostOptions = {})
     quote: quoted
       ? {
           id: quoted.id,
-          author: author(quoted.user),
+          author: islandAuthor(quoted.user),
           text: body(quoted),
           time: time(quoted),
           media: media(quoted),
