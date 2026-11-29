@@ -521,6 +521,16 @@ describe('getSavedPosts', () => {
     expect(await saved({ search: 'gardening' })).toEqual([post.id]);
   });
 
+  it('ignores accents in the body and in the term', async () => {
+    const accented = await seedSaved('una charla con Facu Díaz');
+    const plain = await seedSaved('facu diaz otra vez');
+    await seedSaved('something else entirely');
+
+    for (const search of ['facu diaz', 'Facu Díaz', '𝐅𝐚𝐜𝐮 𝐃𝐢𝐚𝐳']) {
+      expect((await saved({ search })).sort()).toEqual([accented.id, plain.id].sort());
+    }
+  });
+
   it('treats % in a search term as a literal wildcard-free character', async () => {
     // `%` is `ILIKE`'s multi-character wildcard, so an unescaped term spans
     // anything between its two halves.

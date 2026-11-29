@@ -7,6 +7,7 @@ import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Item } from '@oxy.so/bloom/item';
 import { CONTENT_LANGUAGES, type ContentLanguage } from '@/constants/contentLanguages';
+import { foldSearchText } from '@/utils/foldSearchText';
 
 interface LanguagePickerSheetProps {
   /**
@@ -49,13 +50,13 @@ const LanguagePickerSheet = memo(function LanguagePickerSheet({
   const [query, setQuery] = useState('');
 
   const results = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = foldSearchText(query.trim());
     if (needle.length === 0) return CONTENT_LANGUAGES;
     return CONTENT_LANGUAGES.filter(
       (language) =>
-        language.nativeName.toLowerCase().includes(needle) ||
-        language.englishName.toLowerCase().includes(needle) ||
-        language.tag.toLowerCase().includes(needle),
+        foldSearchText(language.nativeName).includes(needle) ||
+        foldSearchText(language.englishName).includes(needle) ||
+        foldSearchText(language.tag).includes(needle),
     );
   }, [query]);
 

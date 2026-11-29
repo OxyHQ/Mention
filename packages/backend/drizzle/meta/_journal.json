@@ -1002,6 +1002,13 @@
       "when": 1795878309840,
       "tag": "0142_federated_actors_autovacuum",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1795918350825,
+      "tag": "0143_accent_insensitive_search",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,10 @@ import {
   accountListMembers,
   accountLists,
 } from '../db/schema/lists';
+import {
+  ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH,
+  ACCOUNT_LIST_MAX_TITLE_LENGTH,
+} from '@mention/shared-types';
 import { accountListSearchPredicate } from '../utils/searchPredicates';
 import { posts } from '../db/schema/posts';
 import { findPostRecords } from '../db/posts/postRepository';
@@ -64,9 +68,9 @@ const MAX_LIST_PAGE_SIZE = 100;
  * four-character string `"null"` over a real title, and `title: ''` wrote an
  * empty one the POST refuses.
  *
- * NO length cap is imposed. The columns are unbounded `text` and always have
- * been; capping them here would refuse rows that already exist, which is a
- * different decision from refusing a value that was never a title.
+ * Both texts are length-capped here: the columns are unbounded `text`, and the
+ * search index folds them on every write. A row stored before the cap keeps its
+ * text until its owner edits that field.
  *
  * `isPublic` is a real `z.boolean()`, not `z.unknown()` plus `!!isPublic` at the
  * write site: truthiness is total over any JSON value, which is exactly the
@@ -80,9 +84,22 @@ const MAX_LIST_PAGE_SIZE = 100;
  * over any JSON value and, unlike a boolean, there is no truthy/falsy value it
  * could silently misread the same way.
  */
+const TITLE_TOO_LONG = `title must be ${ACCOUNT_LIST_MAX_TITLE_LENGTH} characters or less`;
+
+const listDescriptionSchema = z
+  .string('description must be a string')
+  .max(
+    ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH,
+    `description must be ${ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH} characters or less`,
+  )
+  .nullish();
+
 const createListSchema = z.object({
-  title: z.string('Title is required').min(1, 'Title is required'),
-  description: z.string('description must be a string').nullish(),
+  title: z
+    .string('Title is required')
+    .min(1, 'Title is required')
+    .max(ACCOUNT_LIST_MAX_TITLE_LENGTH, TITLE_TOO_LONG),
+  description: listDescriptionSchema,
   isPublic: z.boolean('isPublic must be a boolean').optional(),
   memberOxyUserIds: z.unknown().optional(),
 });
@@ -92,8 +109,9 @@ const updateListSchema = z.object({
   title: z
     .string('title must be a non-empty string')
     .min(1, 'title must be a non-empty string')
+    .max(ACCOUNT_LIST_MAX_TITLE_LENGTH, TITLE_TOO_LONG)
     .optional(),
-  description: z.string('description must be a string').nullish(),
+  description: listDescriptionSchema,
   isPublic: z.boolean('isPublic must be a boolean').optional(),
   memberOxyUserIds: z.unknown().optional(),
 });
@@ -399,11 +417,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     //
     // Dropping it for searches was considered and measured, then rejected. The
     // count used to be expensive for the same reason the page query was: an
-    // `ILIKE '%…%'` with no index that could serve it. But
-    // `account_lists_search_trgm_gin` fixes the CAUSE — measured on 120k rows,
-    // the same count went from 54ms (sequential scan) to 0.21ms for a selective
-    // term — so removing `total` would have been a contract change buying
-    // something the index already bought.
+    // `ILIKE '%…%'` with no index that could serve it. But a trigram index
+    // (`account_lists_search_fold_trgm_gin`) fixes the CAUSE — measured on 120k
+    // rows with its unfolded predecessor, the same count went from 54ms
+    // (sequential scan) to 0.21ms for a selective term — so removing `total`
+    // would have been a contract change buying something the index already
+    // bought.
     //
     // It now shares a round trip with the page, so it adds wall clock only if
     // it is slower than the page query itself. Serially, its cost was added to

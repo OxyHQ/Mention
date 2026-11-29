@@ -15,7 +15,7 @@
  * `null`, which is the wire contract clients rely on.
  */
 
-import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
 import {
   contentLabels,
@@ -26,7 +26,7 @@ import {
 } from '../../db/schema/moderation';
 import { userSettings, userSettingsLabelActions } from '../../db/schema/userProfile';
 import { logger } from '../../utils/logger';
-import { likeContains } from '@oxy.so/utils/sql';
+import { foldedContains } from '../../utils/searchPredicates';
 
 export type LabelSeverity = (typeof LABEL_SEVERITIES)[number];
 export type LabelDefaultAction = (typeof LABEL_ACTIONS)[number];
@@ -209,10 +209,7 @@ export class LabelService {
       .from(labelers)
       .where(
         search
-          ? or(
-              ilike(labelers.name, likeContains(search)),
-              ilike(labelers.description, likeContains(search)),
-            )
+          ? or(foldedContains(labelers.name, search), foldedContains(labelers.description, search))
           : undefined,
       )
       .orderBy(desc(labelers.subscriberCount), desc(labelers.createdAt))

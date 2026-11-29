@@ -19,6 +19,10 @@ import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { Search } from '@oxy.so/bloom/search';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
+import {
+  STARTER_PACK_MAX_DESCRIPTION_LENGTH,
+  STARTER_PACK_MAX_NAME_LENGTH,
+} from '@mention/shared-types/list';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -298,6 +302,7 @@ export default function EditStarterPackScreen() {
               label="Name"
               value={name}
               onChangeText={setName}
+              maxLength={STARTER_PACK_MAX_NAME_LENGTH}
               placeholder="e.g. Tech people to follow"
             />
           </Field>
@@ -306,6 +311,7 @@ export default function EditStarterPackScreen() {
             <Textarea
               value={description}
               onChangeText={setDescription}
+              maxLength={STARTER_PACK_MAX_DESCRIPTION_LENGTH}
               placeholder="What is this starter pack about?"
               rows={3}
             />

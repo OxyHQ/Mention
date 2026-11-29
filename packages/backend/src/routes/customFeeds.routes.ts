@@ -1,20 +1,7 @@
 import { avatarIdentitySummary } from '../utils/avatarIdentitySummary';
 import { Router, type Response } from 'express';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  isNotNull,
-  ne,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { qualified } from '@oxy.so/db';
 import { getDb } from '../db/postgres';
 import {
@@ -50,8 +37,11 @@ import { logger } from '../utils/logger';
 import { respondWithApiError } from '../utils/error';
 import { queryString } from '../utils/queryParams';
 import { resolvePageLimit, resolvePageNumber, resolvePageOffset } from '@oxy.so/utils/paging';
-import { customFeedSearchPredicate } from '../utils/searchPredicates';
-import { likeContains } from '@oxy.so/utils/sql';
+import {
+  anyElementFoldedContains,
+  customFeedSearchPredicate,
+  foldedContains,
+} from '../utils/searchPredicates';
 
 const router = Router();
 
@@ -71,20 +61,6 @@ const DETAIL_MEMBER_PROFILES = 50;
  * {@link PostUser} (Oxy owns identity, same shape as `post.user` / Who-to-follow).
  */
 type UserProfile = PostUser;
-
-/**
- * A case-insensitive substring match against ANY element of a `text[]` column.
- *
- * A feed matches when any element of the array matches, which `ilike` on the
- * column itself cannot express. `unnest(NULL)` yields no rows, so a feed with no
- * keywords simply does not match.
- *
- * Takes an already-{@link qualified} column. See the note on the
- * `excludeSubscribed` predicate below for what that buys and what it does not.
- */
-function arrayElementMatches(column: SQL, pattern: string): SQL {
-  return sql`exists (select 1 from unnest(${column}) as element where element ilike ${pattern})`;
-}
 
 /**
  * Map a resolved {@link CachedUserSummary} to the embedded Oxy {@link PostUser}.
@@ -463,8 +439,8 @@ router.get('/marketplace', async (req: AuthRequest, res: Response) => {
       // in the search work where sharing would have introduced a bug.
       //
       // The marketplace searches `tags` as well as title, description and
-      // keywords. `custom_feeds_search_trgm_gin` is built on
-      // `custom_feeds_search_text(title, description, keywords)` — no `tags` —
+      // keywords. `custom_feeds_search_fold_trgm_gin` is built on
+      // `custom_feeds_search_fold(title, description, keywords)` — no `tags` —
       // so adding that prefilter here would UNDER-admit: a feed matching only
       // on a tag has nothing matching in the indexed expression and would be
       // excluded from a result set it belongs in. A prefilter is only sound
@@ -474,13 +450,13 @@ router.get('/marketplace', async (req: AuthRequest, res: Response) => {
       // expression (a migration, and it widens every other feed search with it)
       // or the marketplace stops searching tags (a product decision). Do not
       // "unify" the two predicates without doing one of those first.
-      const pattern = likeContains(search.trim());
+      const term = search.trim();
       conditions.push(
         or(
-          ilike(customFeeds.title, pattern),
-          ilike(customFeeds.description, pattern),
-          arrayElementMatches(qualified(customFeeds.tags), pattern),
-          arrayElementMatches(qualified(customFeeds.keywords), pattern),
+          foldedContains(customFeeds.title, term),
+          foldedContains(customFeeds.description, term),
+          anyElementFoldedContains(qualified(customFeeds.tags), term),
+          anyElementFoldedContains(qualified(customFeeds.keywords), term),
         ),
       );
     }
