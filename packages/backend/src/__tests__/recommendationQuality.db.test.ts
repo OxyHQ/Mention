@@ -287,6 +287,25 @@ describe('account image history', () => {
     }
   });
 
+  it('rests after a failed read, without stranding the reads already waiting', async () => {
+    const [slow, later] = [author('resting-slow'), author('resting-later')];
+    forgetAuthorImageHistory([slow, later]);
+    history.failing = true;
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+
+    const first = loadAuthorImageHistories([slow]);
+    const joined = loadAuthorImageHistories([slow]);
+    await expect(first).rejects.toThrow('history unavailable');
+    await expect(joined).rejects.toThrow('history unavailable');
+
+    history.failing = false;
+    await expect(loadAuthorImageHistories([later])).rejects.toThrow('resting');
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
   it('looks no further than its sample', async () => {
     const owner = author('prolific-history');
     forgetAuthorImageHistory([owner]);

@@ -171,17 +171,17 @@ async function readMisses(
       if (history) result.set(authorId, history);
     }
   };
-  const waits: Promise<void>[] = [];
-  const unclaimed: string[] = [];
-  for (const authorId of authorIds) {
-    const flight = flights.get(authorId);
-    if (flight) waits.push(flight.then(() => take([authorId])));
-    else unclaimed.push(authorId);
-  }
+  const unclaimed = authorIds.filter((authorId) => !flights.has(authorId));
+  // Refused BEFORE any promise is derived from a flight: one left unawaited by a
+  // throw would be an unhandled rejection when that flight failed.
   if (unclaimed.length > 0 && Date.now() < restUntil) {
     throw new Error('Author image history is resting after a failed read');
   }
 
+  const waits = authorIds.flatMap((authorId) => {
+    const flight = flights.get(authorId);
+    return flight ? [flight.then(() => take([authorId]))] : [];
+  });
   let previous = Promise.resolve();
   for (const batch of chunk(
     unclaimed.slice(0, config.maxAuthorsPerRead),
