@@ -140,6 +140,33 @@ const DEFINITIONS = {
     help: 'Mentions in posts nobody asked for that name no account held here: no account is created (enforce) or would not be (shadow)',
     labelNames: ['mode', 'road', 'reason'],
   },
+  /**
+   * Written only by `connectors/shared/originMedia.ts`: one mode per process, 7
+   * rules, 3 media types, 2 `copied` values, and 17 road/reason pairs (4 roads by
+   * 3 automatic origins and `edit`, plus `none`/`requested`): at most 714 series.
+   */
+  federation_media_hosting_total: {
+    kind: 'counter',
+    help: 'Remote media items offered by an import, by the rule that hosts them or leaves them at the origin, and whether they were copied',
+    labelNames: ['mode', 'rule', 'media_type', 'road', 'reason', 'copied'],
+    maxSeries: 714,
+  },
+  federation_media_hosting_bytes_total: {
+    kind: 'counter',
+    help: 'Bytes copied into Oxy by imports, by rule: under shadow, the unrequested ones are what enforce would not copy',
+    labelNames: ['mode', 'rule', 'media_type', 'road', 'reason'],
+    maxSeries: 357,
+  },
+  media_proxy_origin_only_total: {
+    kind: 'counter',
+    help: 'Proxy requests streamed from the origin without queueing a copy, by whether it was a playlist component',
+    labelNames: ['component'],
+  },
+  media_proxy_blocked_host_total: {
+    kind: 'counter',
+    help: 'Media requests refused because the host is blocked by federation policy',
+    labelNames: ['route'],
+  },
   post_equivalence_decision_total: {
     kind: 'counter',
     help: 'Cross-post equivalence decisions, by outcome and the evidence (or the refusal) behind it',

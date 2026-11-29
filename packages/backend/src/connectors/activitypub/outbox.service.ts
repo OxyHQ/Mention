@@ -54,6 +54,7 @@ import {
   PROBATION_POST_LIMIT,
   type UnrequestedImport,
 } from '../shared/admissionPolicy';
+import { holdsHostedMedia } from '../shared/originMedia';
 import { enrichIngestedPosts } from '../../services/posts/postEnrichment';
 import { applyDetectedPrimaryTag } from '../../services/posts/postVariants';
 import { assertSafePublicUrl } from '@oxy.so/core/server';
@@ -1256,7 +1257,14 @@ export class OutboxSyncService {
     const importedPublishedAt = await this.insertOutboxNotes(built, importReason);
     await this.linkOutboxReplies(built, unrequested);
     const healedMentionCount = await this.healExistingMentions(healCandidates, mentionsByNote);
-    const copies = await this.buildOutboxNotes(copyNotes, build);
+    // A copy never trades a post's hosted files for origin URLs.
+    const copiesHosted = copyNotes.some((c) =>
+      holdsHostedMedia(existing.get(c.activityId)?.content.media),
+    );
+    const copies = await this.buildOutboxNotes(
+      copyNotes,
+      copiesHosted ? { ...build, unrequested: undefined } : build,
+    );
     for (const copy of copies.built) {
       const stored = existing.get(copy.activityId);
       if (stored) await absorbNoteCopy(stored.id, copy.post);
@@ -1455,6 +1463,7 @@ export class OutboxSyncService {
         relayedBy,
         mentions: mentionsByNote.get(note) ?? NO_MENTIONS,
         audienceRefreshes,
+        unrequested,
         importQuoted: (uri) => this.ensureQuotedNote(uri, unrequested),
       });
       if (post.skip) {
