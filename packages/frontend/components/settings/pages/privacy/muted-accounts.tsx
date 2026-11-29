@@ -1,10 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
-import { Admonition } from '@oxy.so/bloom/admonition';
-import { Button } from '@oxy.so/bloom/button';
-import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle, type User } from '@oxy.so/core';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
@@ -12,6 +7,10 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { muteService } from '@/services/muteService';
+
+import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+import { Admonition as LAdmonition, GroupedSection as LGroupedSection, GroupedSectionItem as LGroupedSectionItem } from '@oxy.so/bloom-language/containers';
+import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
 
 interface MutedAccount {
   id: string;
@@ -60,75 +59,38 @@ export default function MutedAccountsScreen() {
   });
 
   if (!isAuthenticated) {
-    return (
-      <View className="gap-4">
-        <OxyAuthPrompt
-          label={t('settings.privacy.mutedAccounts.signInRequired')}
-          description={t('settings.privacy.mutedAccounts.description')}
-        />
-      </View>
-    );
+    return toElement(VStack(Embed(<OxyAuthPrompt
+      label={t('settings.privacy.mutedAccounts.signInRequired')}
+      description={t('settings.privacy.mutedAccounts.description')}
+    />)).spacing('lg'));
   }
 
   const loadFailed = t('settings.privacy.mutedAccounts.loadFailed');
 
-  return (
-    <View className="gap-4">
-      <Admonition type="info">{t('settings.privacy.mutedAccounts.description')}</Admonition>
-
-      <SettingsSection label={t('settings.privacy.mutedAccounts.title')}>
-        <GroupedSection>
-          {isLoading ? (
-            <ListSkeleton />
-          ) : isError ? (
-            <View className="py-4">
-              <EmptyState
-                title={loadFailed}
-                error={{
-                  title: loadFailed,
-                  message: t('common.tryAgain', { defaultValue: 'Try again' }),
-                  onRetry: async () => {
-                    await refetch();
-                  },
-                }}
-              />
-            </View>
-          ) : muted.length === 0 ? (
-            <View className="py-4">
-              <EmptyState
-                title={t('settings.privacy.mutedAccounts.empty')}
-                sticker="blockedAccounts"
-              />
-            </View>
-          ) : (
-            muted.map((entry) => {
-              const handle = entry.user ? getNormalizedUserHandle(entry.user) : undefined;
-              const name =
-                entry.user?.name?.displayName ?? t('settings.privacy.mutedAccounts.unknown');
-              return (
-                <GroupedSectionItem
-                  wrapControl
-                  key={entry.id}
-                  title={name}
-                  description={handle ? `@${handle}` : undefined}
-                  rightElement={
-                    <Button
-                      size="sm"
-                      appearance="subtle"
-                      tone="neutral"
-                      disabled={unmute.isPending}
-                      onPress={() => unmute.mutate(entry.id)}
-                      accessibilityLabel={`${t('settings.privacy.mutedAccounts.unmute')} ${name}`}
-                    >
-                      {t('settings.privacy.mutedAccounts.unmute')}
-                    </Button>
-                  }
-                />
-              );
-            })
-          )}
-        </GroupedSection>
-      </SettingsSection>
-    </View>
-  );
+  return toElement(VStack(LAdmonition(Text(t('settings.privacy.mutedAccounts.description'))).style('info'), LSettingsSection(t('settings.privacy.mutedAccounts.title'), LGroupedSection(Embed(isLoading ? (
+    <ListSkeleton />
+  ) : isError ? (
+    toElement(VStack(Embed(<EmptyState
+      title={loadFailed}
+      error={{
+        title: loadFailed,
+        message: t('common.tryAgain', { defaultValue: 'Try again' }),
+        onRetry: async () => {
+          await refetch();
+        },
+      }}
+    />)).padding('vertical', 'lg'))
+  ) : muted.length === 0 ? (
+    toElement(VStack(Embed(<EmptyState
+      title={t('settings.privacy.mutedAccounts.empty')}
+      sticker="blockedAccounts"
+    />)).padding('vertical', 'lg'))
+  ) : (
+    muted.map((entry) => {
+      const handle = entry.user ? getNormalizedUserHandle(entry.user) : undefined;
+      const name =
+        entry.user?.name?.displayName ?? t('settings.privacy.mutedAccounts.unknown');
+      return toElement(LGroupedSectionItem(name).wrapControl().description(handle ? `@${handle}` : undefined).trailing(LButton(Text(t('settings.privacy.mutedAccounts.unmute'))).size('sm').style('subtle').tint('neutral').disabled(unmute.isPending).onPress(() => unmute.mutate(entry.id)).label(`${t('settings.privacy.mutedAccounts.unmute')} ${name}`)), entry.id);
+    })
+  ))))).spacing('lg'));
 }

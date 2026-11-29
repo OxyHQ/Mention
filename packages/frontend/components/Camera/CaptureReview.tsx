@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { useVideoPlayer } from 'expo-video';
 import { VideoView } from '@oxy.so/bloom/video-view';
 
-import { Button } from '@oxy.so/bloom/button';
-import { Loading } from '@oxy.so/bloom/loading';
 import { Text } from '@oxy.so/bloom/typography';
 import type { LocalCapture } from './useCaptureUpload';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+
+import { Button as LButton, Embed, Loading as LLoading, Text as LText, VStack, defineTokens, toElement } from '@oxy.so/bloom-language';
+const appColors = defineTokens({ color: { hexffffff: '#ffffff' } });
 
 const useTextStyles = createTokenStyles(() => ({
   close: { fontSize: 24, lineHeight: 32, color: '#ffffff' },
@@ -100,7 +101,6 @@ export function CaptureReview({
       ) : (
         <Image source={{ uri: capture.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       )}
-
       <Pressable
         onPress={retake}
         style={styles.retake}
@@ -109,7 +109,6 @@ export function CaptureReview({
       >
         <Text style={textStyles.close}>×</Text>
       </Pressable>
-
       <View style={styles.actions}>
         {/* Two different failures, and the difference matters to what the reader
             does next: one means the file never left the device, the other means
@@ -130,29 +129,22 @@ export function CaptureReview({
           </Text>
         ) : null}
         {busy ? (
-          <View style={styles.busy}>
-            <Loading color="#ffffff" size="sm" />
-            <Text
-              style={textStyles.progress}
-              accessibilityRole="progressbar"
-              accessibilityLabel={progressLabel}
-              accessibilityValue={
-                percentage === null || uploadProgress?.phase === 'verify'
-                  ? { text: progressLabel }
-                  : { min: 0, max: 100, now: percentage }
-              }
-            >
-              {progressLabel}
-              {percentage !== null && uploadProgress?.phase !== 'verify' ? ` ${percentage}%` : ''}
-            </Text>
-          </View>
+          toElement(VStack(LLoading().tint(appColors.color.hexffffff).size('sm'), Embed(<Text
+            style={textStyles.progress}
+            accessibilityRole="progressbar"
+            accessibilityLabel={progressLabel}
+            accessibilityValue={
+              percentage === null || uploadProgress?.phase === 'verify'
+                ? { text: progressLabel }
+                : { min: 0, max: 100, now: percentage }
+            }
+          >
+            {progressLabel}
+            {percentage !== null && uploadProgress?.phase !== 'verify' ? ` ${percentage}%` : ''}
+          </Text>)).padding('bottom', 'xs').align('center'))
         ) : null}
-        <Button onPress={onAddText} disabled={busy} appearance="subtle" tone="neutral" size="lg">
-          {t('camera.addText', { defaultValue: 'Add text' })}
-        </Button>
-        <Button onPress={onPublish} disabled={busy} size="lg">
-          {t('camera.publish', { defaultValue: 'Post' })}
-        </Button>
+        {toElement(LButton(LText(t('camera.addText', { defaultValue: 'Add text' }))).onPress(onAddText).disabled(busy).style('subtle').tint('neutral').size('lg'))}
+        {toElement(LButton(LText(t('camera.publish', { defaultValue: 'Post' }))).onPress(onPublish).disabled(busy).size('lg'))}
       </View>
     </View>
   );
@@ -161,12 +153,12 @@ export function CaptureReview({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
   retake: { position: 'absolute', top: 56, left: 20, padding: 12 },
+
   actions: {
     position: 'absolute',
     left: 20,
     right: 20,
     bottom: 48,
     gap: 12,
-  },
-  busy: { alignItems: 'center', paddingBottom: 4 },
+  }
 });

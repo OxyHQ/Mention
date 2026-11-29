@@ -1,20 +1,20 @@
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Text } from '@oxy.so/bloom/typography';
-
 import { SEO } from '@/components/SEO';
+
 import { trendingService } from '@/services/trendingService';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { buildTrendTree, type TrendTreeNode } from '@/utils/trendGraphTree';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
 import { EmptyState } from '@/components/common/EmptyState';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { Embed, HStack, Header, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   label: { lineHeight: 24, marginRight: 12, flexShrink: 1 },
@@ -91,10 +91,7 @@ export default function TrendGraphScreen() {
       />
       <Screen
         header={
-          <PageHeader
-            title={t('trendGraph.title')}
-            backLabel={t('common.back', { defaultValue: 'Back' })}
-          />
+          toElement(Header(t('trendGraph.title')).backLabel(t('common.back', { defaultValue: 'Back' })).inPage())
         }
       >
         <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 64 }}>
@@ -128,18 +125,7 @@ export default function TrendGraphScreen() {
           {isLoading ? (
             <InsightsSkeleton />
           ) : isError ? (
-            // An unreachable graph must not render as an empty one: "no relations
-            // found" over an outage would say the network has no stories.
-            <View className="items-center gap-3 px-4 py-10">
-              <Text style={textStyles.errorText}>{t('trendGraph.error')}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                onPress={() => void refetch()}
-                className="rounded-full bg-primary px-4 py-2 web:cursor-pointer"
-              >
-                <Text style={textStyles.retry}>{t('trendGraph.retry')}</Text>
-              </TouchableOpacity>
-            </View>
+            toElement(VStack(Embed(<Text style={textStyles.errorText}>{t('trendGraph.error')}</Text>), VStack(Embed(<Text style={textStyles.retry}>{t('trendGraph.retry')}</Text>)).padding('horizontal', 'lg').padding('vertical', 'sm').background('primary').corner('infinite').when('web', (v) => v.cursor('pointer')).role('button').onPress(() => void refetch()).pressFade()).padding('horizontal', 'lg').padding('vertical', '4xl').align('center').spacing('md'))
           ) : isEmpty ? (
             <EmptyState
               title={t('trendGraph.empty')}
@@ -174,14 +160,7 @@ export default function TrendGraphScreen() {
 /** A titled block of rows, matching the section headers used across the app. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const textStyles = useTextStyles();
-  return (
-    <View className="mb-2">
-      <View className="px-4 py-2">
-        <Text style={textStyles.sectionTitle}>{title}</Text>
-      </View>
-      <View className="px-4">{children}</View>
-    </View>
-  );
+  return toElement(VStack(VStack(Embed(<Text style={textStyles.sectionTitle}>{title}</Text>)).padding('horizontal', 'lg').padding('vertical', 'sm'), VStack(Embed(children)).padding('horizontal', 'lg')).margin('bottom', 'sm'));
 }
 
 /**
@@ -202,12 +181,11 @@ function Branch({ entry }: { entry: TrendTreeNode }) {
         authors={entry.node.authorCount}
         emphasis
       />
-
       {entry.children.length > 0 ? (
         // The trunk: one continuous rule down the left of everything merged into
         // the term above. This is what makes the block read as a tree at a
         // glance rather than as an indent.
-        <View className="ml-1 border-border pl-3" style={styles.trunk}>
+        (<View className="ml-1 border-border pl-3" style={styles.trunk}>
           {entry.children.map((child) => (
             <TermRow
               key={child.node.term}
@@ -217,9 +195,8 @@ function Branch({ entry }: { entry: TrendTreeNode }) {
               authors={child.node.authorCount}
             />
           ))}
-        </View>
+        </View>)
       ) : null}
-
       <RelatedLine entry={entry} />
     </View>
   );
@@ -295,26 +272,16 @@ function TermRow({
   const { t } = useTranslation();
   const { navigateToTerm } = useTrendNavigation();
 
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      activeOpacity={0.7}
-      onPress={() => navigateToTerm(term, 'graph')}
-      className="web:cursor-pointer flex-row items-baseline justify-between py-1.5"
-    >
-      <Text
-        style={[textStyles.label, emphasis ? textStyles.labelEmphasis : textStyles.labelPlain]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-      <Text style={textStyles.counts}>
-        {t('trendGraph.node.posts', { count: volume })}
-        {' · '}
-        {t('trendGraph.node.authors', { count: authors })}
-      </Text>
-    </TouchableOpacity>
-  );
+  return toElement(HStack(Embed(<Text
+    style={[textStyles.label, emphasis ? textStyles.labelEmphasis : textStyles.labelPlain]}
+    numberOfLines={1}
+  >
+    {label}
+  </Text>), Embed(<Text style={textStyles.counts}>
+    {t('trendGraph.node.posts', { count: volume })}
+    {' · '}
+    {t('trendGraph.node.authors', { count: authors })}
+  </Text>)).padding('vertical', '6').align('baseline').justify('between').when('web', (v) => v.cursor('pointer')).role('button').onPress(() => navigateToTerm(term, 'graph')).pressFade('70'));
 }
 
 /** One axis of scoping, rendered from the values the data actually holds. */
@@ -340,19 +307,9 @@ function FilterRow({
     >
       {[null, ...values].map((value) => {
         const isActive = value === selected;
-        return (
-          <TouchableOpacity
-            key={value ?? '__all'}
-            accessibilityRole="button"
-            activeOpacity={0.7}
-            onPress={() => onSelect(value)}
-            className={`web:cursor-pointer rounded-full px-3 py-1.5 ${isActive ? 'bg-primary' : 'bg-muted'}`}
-          >
-            <Text style={[textStyles.filter, isActive && textStyles.filterActive]}>
-              {value ?? allLabel}
-            </Text>
-          </TouchableOpacity>
-        );
+        return toElement(VStack(Embed(<Text style={[textStyles.filter, isActive && textStyles.filterActive]}>
+          {value ?? allLabel}
+        </Text>)).padding('horizontal', 'md').padding('vertical', '6').background(isActive ? 'primary' : 'mutedFill').corner('infinite').when('web', (v) => v.cursor('pointer')).role('button').onPress(() => onSelect(value)).pressFade('70'), value ?? '__all');
       })}
     </ScrollView>
   );

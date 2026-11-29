@@ -1,7 +1,7 @@
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import { View } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,8 @@ import { isVideoMediaRef, readMediaDurationSec } from '@/utils/mediaTypes';
 import { useProfileMediaFeed } from './useProfileMediaFeed';
 import { ProfileGridList, type ProfileGridEntry } from './ProfileGridList';
 import { useImageTransition } from '@/hooks/useImageTransition';
+
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface MediaGridProps {
   userId?: string;
@@ -177,42 +179,33 @@ const MediaGrid: React.FC<MediaGridProps> = ({
         }
       };
 
-      return (
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={{ width: itemSize, height: itemSize }}
-          onPress={handlePress}
+      return toElement(VStack(Embed(item.isVideo ? (
+        <LiveVideoPosterCell
+          posterUri={item.uri || undefined}
+          size={itemSize}
+          placeholderColor={theme.colors.textSecondary}
+          viewsPostId={item.viewsPostId}
+          fallbackViews={item.views}
+          durationSec={item.durationSec}
+          scrim
+        />
+      ) : (
+        <Image
+          source={{ uri: item.uri }}
+          className="bg-muted"
+          style={{ width: '100%', height: '100%' }}
+          contentFit="cover"
+          transition={imageFade}
+          cachePolicy="memory-disk"
+        />
+      )), Embed(item.isCarousel && (
+        <View
+          className="absolute top-1 right-1 rounded p-0.5"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
         >
-          {item.isVideo ? (
-            <LiveVideoPosterCell
-              posterUri={item.uri || undefined}
-              size={itemSize}
-              placeholderColor={theme.colors.textSecondary}
-              viewsPostId={item.viewsPostId}
-              fallbackViews={item.views}
-              durationSec={item.durationSec}
-              scrim
-            />
-          ) : (
-            <Image
-              source={{ uri: item.uri }}
-              className="bg-muted"
-              style={{ width: '100%', height: '100%' }}
-              contentFit="cover"
-              transition={imageFade}
-              cachePolicy="memory-disk"
-            />
-          )}
-          {item.isCarousel && (
-            <View
-              className="absolute top-1 right-1 rounded p-0.5"
-              style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-            >
-              <RiStackLine width={CAROUSEL_ICON_SIZE} height={CAROUSEL_ICON_SIZE} fill="white" />
-            </View>
-          )}
-        </TouchableOpacity>
-      );
+          <RiStackLine width={CAROUSEL_ICON_SIZE} height={CAROUSEL_ICON_SIZE} fill="white" />
+        </View>
+      ))).frame({ width: itemSize, height: itemSize }).onPress(handlePress).pressFade('80'));
     },
     [router, theme.colors.textSecondary],
   );

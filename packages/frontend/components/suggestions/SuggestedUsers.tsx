@@ -1,5 +1,4 @@
 import { memo, useState, useMemo, useCallback } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { actorWriter } from '@/lib/actorCache';
@@ -13,6 +12,7 @@ import type { ProfileData } from '@/lib/recommendations';
 import { useRecommendations } from '@/hooks/useRecommendations';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles(() => ({
   heading: { fontSize: 15, fontWeight: '700', paddingHorizontal: 16, marginBottom: 4 },
@@ -111,17 +111,12 @@ export const SuggestedUsers = memo(function SuggestedUsers({
     return null;
   }
 
-  return (
-    <View className="pt-3">
-      <Text style={textStyles.heading}>{title || t('suggestions.title')}</Text>
-      {displayedUsers.map((suggested) => (
-        <SuggestedUserCard
-          key={suggested.id}
-          user={suggested}
-          onDismiss={handleDismiss}
-          hideDismiss={hideDismiss}
-        />
-      ))}
-    </View>
-  );
+  return toElement(VStack(Embed(<Text style={textStyles.heading}>{title || t('suggestions.title')}</Text>), Embed(displayedUsers.map((suggested) => (
+    <SuggestedUserCard
+      key={suggested.id}
+      user={suggested}
+      onDismiss={handleDismiss}
+      hideDismiss={hideDismiss}
+    />
+  )))).padding('top', 'md'));
 });

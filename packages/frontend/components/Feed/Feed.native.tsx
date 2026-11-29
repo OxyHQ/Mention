@@ -41,6 +41,8 @@ import {
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
 import { NewPostsPill } from './NewPostsPill';
 
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+
 // FlashList v2 auto-measures every row, so no estimate is needed. `drawDistance`
 // is the one render-ahead lever that still applies, and it is measured in
 // PIXELS of runway ahead of the viewport.
@@ -679,17 +681,11 @@ const Feed = (props: FeedProps) => {
           />
         </VideoViewabilityProvider>
         {newPosts.count > 0 ? (
-          <View
-            pointerEvents="box-none"
-            className="absolute left-0 right-0"
-            style={{ top: screenScroll.contentInsets.top + NEW_POSTS_PILL_GAP }}
-          >
-            <NewPostsPill
-              count={newPosts.count}
-              overflow={newPosts.overflow}
-              onPress={showNewPosts}
-            />
-          </View>
+          toElement(VStack(Embed(<NewPostsPill
+            count={newPosts.count}
+            overflow={newPosts.overflow}
+            onPress={showNewPosts}
+          />)).position({ left: 'none', right: 'none', top: screenScroll.contentInsets.top + NEW_POSTS_PILL_GAP }).allowsHitTesting('children'))
         ) : null}
       </View>
     </FeedErrorBoundary>

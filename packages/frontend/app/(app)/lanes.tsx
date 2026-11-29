@@ -1,16 +1,14 @@
-import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useState } from 'react';
-import { Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { TextInput } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loading } from '@oxy.so/bloom/loading';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
-
 import { RiAddCircleLine } from '@oxy.so/bloom/icons/RiAddCircleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
+
 import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
 import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
 import { RiGitMergeLine } from '@oxy.so/bloom/icons/RiGitMergeLine';
@@ -35,6 +33,8 @@ import { lanesService } from '@/services/lanesService';
 import { noteLaneListsChanged } from '@/stores/laneInvalidation';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { SEO } from '@/components/SEO';
+import { Embed, HStack, Header, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+import { GroupedSection as LGroupedSection, GroupedSectionItem as LGroupedSectionItem } from '@oxy.so/bloom-language/containers';
 
 const lanesLogger = createLogger('Lanes');
 
@@ -72,10 +72,7 @@ export default function LanesScreen() {
   const [editingName, setEditingName] = useState('');
 
   const header = (
-    <PageHeader
-      title={t('lanes.title', { defaultValue: 'Lanes' })}
-      backLabel={t('common.back', { defaultValue: 'Back' })}
-    />
+    toElement(Header(t('lanes.title', { defaultValue: 'Lanes' })).backLabel(t('common.back', { defaultValue: 'Back' })).inPage())
   );
 
   const lanesQueryKey = viewerQueryKeys.ownedLanes(user?.id);
@@ -240,7 +237,7 @@ export default function LanesScreen() {
         groups: [
           [
             {
-              icon: <RiEditBoxLine width={22} height={22} fill={colors.textSecondary} />,
+              icon: toElement(Icon(RiEditBoxLine).size('22').foreground('muted')),
               label: t('lanes.rename', { defaultValue: 'Rename' }),
               onPress: () => {
                 setEditingLaneId(lane.id);
@@ -251,7 +248,7 @@ export default function LanesScreen() {
           modeActions,
           [
             {
-              icon: <RiDeleteBinLine width={22} height={22} fill={colors.error} />,
+              icon: toElement(Icon(RiDeleteBinLine).size('22').foreground('error')),
               label: t('lanes.delete', { defaultValue: 'Delete lane' }),
               onPress: () => handleDelete(lane),
               color: colors.error,
@@ -294,141 +291,81 @@ export default function LanesScreen() {
           contentContainerStyle={{ paddingVertical: 8 }}
           keyboardShouldPersistTaps="handled"
         >
-          <GroupedSection>
-            <View className="px-4 py-3.5 flex-row items-center gap-3">
-              <RiInformationFill size="md" fill={colors.primary} />
-              <Text className="flex-1 text-[13px] text-foreground">
-                {t('lanes.description', {
-                  defaultValue:
-                    'Keep separate tracks of your posts and decide which ones reach your profile.',
-                })}
-              </Text>
-            </View>
-          </GroupedSection>
+          {toElement(LGroupedSection(HStack(Icon(RiInformationFill).size('md').foreground('primary'), RawText(t('lanes.description', {
+            defaultValue:
+              'Keep separate tracks of your posts and decide which ones reach your profile.',
+          })).flex('1').font('sm').foreground('foreground')).padding('horizontal', 'lg').padding('vertical', '14').align('center').spacing('md')))}
 
-          <GroupedSection title={t('lanes.addLane', { defaultValue: 'New lane' })}>
-            <View className="px-4 py-3 flex-row items-center gap-3">
-              <RiNodeTree width={20} height={20} fill={colors.textSecondary} />
-              <TextInput
-                className="flex-1 text-[15px] text-foreground"
-                placeholder={t('lanes.namePlaceholder', { defaultValue: 'Lane name' })}
-                placeholderTextColor={colors.textSecondary}
-                value={input}
-                onChangeText={setInput}
-                maxLength={MAX_LANE_NAME_LENGTH}
-                autoCorrect={false}
-                returnKeyType="done"
-                onSubmitEditing={handleAdd}
-                editable={!createMutation.isPending && !atCap}
-              />
-              {createMutation.isPending ? (
-                <Loading variant="inline" size="sm" style={{ flex: undefined }} />
+          {toElement(LGroupedSection(HStack(Icon(RiNodeTree).size('md').foreground('muted'), Embed(<TextInput
+            className="flex-1 text-[15px] text-foreground"
+            placeholder={t('lanes.namePlaceholder', { defaultValue: 'Lane name' })}
+            placeholderTextColor={colors.textSecondary}
+            value={input}
+            onChangeText={setInput}
+            maxLength={MAX_LANE_NAME_LENGTH}
+            autoCorrect={false}
+            returnKeyType="done"
+            onSubmitEditing={handleAdd}
+            editable={!createMutation.isPending && !atCap}
+          />), Embed(createMutation.isPending ? (
+            <Loading variant="inline" size="sm" style={{ flex: undefined }} />
+          ) : (
+            toElement(VStack(Embed(<RiAddCircleLine
+              width={26}
+              height={26}
+              fill={
+                input.trim().length === 0 || atCap ? colors.textSecondary : colors.primary
+              }
+            />)).role('button').label(t('lanes.addLane', { defaultValue: 'New lane' })).disabled(input.trim().length === 0 || atCap).onPress(handleAdd).pressFade('70'))
+          ))).padding('horizontal', 'lg').padding('vertical', 'md').align('center').spacing('md'), atCap ? VStack(RawText(t('lanes.atCap', {
+            count: MAX_LANES_PER_OWNER,
+            defaultValue: 'You can have at most {{count}} lanes.',
+          })).font('sm').foreground('muted')).padding('horizontal', 'lg').padding('bottom', 'md') : null).title(t('lanes.addLane', { defaultValue: 'New lane' })))}
+
+          {toElement(LGroupedSection(Embed(isLoading ? (
+            <ListSkeleton />
+          ) : isError ? (
+            toElement(VStack(Embed(<EmptyState
+              title={t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' })}
+              error={{
+                title: t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' }),
+                message: t('common.tryAgain', { defaultValue: 'Try again' }),
+                onRetry: async () => {
+                  await refetch();
+                },
+              }}
+            />)).padding('vertical', 'lg'))
+          ) : lanes.length === 0 ? (
+            toElement(VStack(Embed(<EmptyState
+              title={t('lanes.empty', { defaultValue: 'No lanes yet' })}
+              sticker="lanes"
+            />)).padding('vertical', 'lg'))
+          ) : (
+            lanes.map((lane) =>
+              lane.id === editingLaneId ? (
+                toElement(HStack(Icon(RiEditBoxLine).size('md').foreground('muted'), Embed(<TextInput
+                  className="flex-1 text-[15px] text-foreground"
+                  value={editingName}
+                  onChangeText={setEditingName}
+                  maxLength={MAX_LANE_NAME_LENGTH}
+                  autoCorrect={false}
+                  autoFocus
+                  returnKeyType="done"
+                  onSubmitEditing={() => handleSaveRename(lane)}
+                  editable={!renameMutation.isPending}
+                />), VStack(RawText(t('common.save', { defaultValue: 'Save' })).font('sm').weight('semibold').foreground('primary')).role('button').label(t('common.save', { defaultValue: 'Save' })).onPress(() => handleSaveRename(lane)).pressFade('70')).padding('horizontal', 'lg').padding('vertical', 'md').align('center').spacing('md'), lane.id)
               ) : (
-                <TouchableOpacity
-                  accessibilityRole="button"
-                  accessibilityLabel={t('lanes.addLane', { defaultValue: 'New lane' })}
-                  disabled={input.trim().length === 0 || atCap}
-                  onPress={handleAdd}
-                  activeOpacity={0.7}
-                >
-                  <RiAddCircleLine
-                    width={26}
-                    height={26}
-                    fill={
-                      input.trim().length === 0 || atCap ? colors.textSecondary : colors.primary
-                    }
-                  />
-                </TouchableOpacity>
-              )}
-            </View>
-            {atCap ? (
-              <View className="px-4 pb-3">
-                <Text className="text-[13px] text-muted-foreground">
-                  {t('lanes.atCap', {
-                    count: MAX_LANES_PER_OWNER,
-                    defaultValue: 'You can have at most {{count}} lanes.',
-                  })}
-                </Text>
-              </View>
-            ) : null}
-          </GroupedSection>
+                toElement(LGroupedSectionItem(lane.name).leadingView(Embed(<ModeIcon mode={lane.displayMode} size={20} fill={colors.textSecondary} />)).description(`${t('lanes.postCount', {
+                  count: lane.postCount ?? 0,
+                  defaultValue: '{{count}} posts',
+                })} · ${modeLabel(lane.displayMode)}`).onPress(() => openLaneMenu(lane)), lane.id)
+              ),
+            )
+          ))).title(t('lanes.yourLanes', { defaultValue: 'Your lanes' })))}
 
-          <GroupedSection title={t('lanes.yourLanes', { defaultValue: 'Your lanes' })}>
-            {isLoading ? (
-              <ListSkeleton />
-            ) : isError ? (
-              <View className="py-4">
-                <EmptyState
-                  title={t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' })}
-                  error={{
-                    title: t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' }),
-                    message: t('common.tryAgain', { defaultValue: 'Try again' }),
-                    onRetry: async () => {
-                      await refetch();
-                    },
-                  }}
-                />
-              </View>
-            ) : lanes.length === 0 ? (
-              <View className="py-4">
-                <EmptyState
-                  title={t('lanes.empty', { defaultValue: 'No lanes yet' })}
-                  sticker="lanes"
-                />
-              </View>
-            ) : (
-              lanes.map((lane) =>
-                lane.id === editingLaneId ? (
-                  <View key={lane.id} className="px-4 py-3 flex-row items-center gap-3">
-                    <RiEditBoxLine size="md" fill={colors.textSecondary} />
-                    <TextInput
-                      className="flex-1 text-[15px] text-foreground"
-                      value={editingName}
-                      onChangeText={setEditingName}
-                      maxLength={MAX_LANE_NAME_LENGTH}
-                      autoCorrect={false}
-                      autoFocus
-                      returnKeyType="done"
-                      onSubmitEditing={() => handleSaveRename(lane)}
-                      editable={!renameMutation.isPending}
-                    />
-                    <TouchableOpacity
-                      accessibilityRole="button"
-                      accessibilityLabel={t('common.save', { defaultValue: 'Save' })}
-                      onPress={() => handleSaveRename(lane)}
-                      activeOpacity={0.7}
-                    >
-                      <Text className="text-[13px] font-semibold text-primary">
-                        {t('common.save', { defaultValue: 'Save' })}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <GroupedSectionItem
-                    key={lane.id}
-                    icon={
-                      <ModeIcon mode={lane.displayMode} size={20} fill={colors.textSecondary} />
-                    }
-                    title={lane.name}
-                    description={`${t('lanes.postCount', {
-                      count: lane.postCount ?? 0,
-                      defaultValue: '{{count}} posts',
-                    })} · ${modeLabel(lane.displayMode)}`}
-                    onPress={() => openLaneMenu(lane)}
-                  />
-                ),
-              )
-            )}
-          </GroupedSection>
-
-          <View className="px-4 pt-2 pb-6 gap-1">
-            {LANE_DISPLAY_MODES.map((mode) => (
-              <Text key={mode} className="text-[12px] text-muted-foreground">
-                <Text className="font-semibold">{modeLabel(mode)}</Text>
-                {` — ${modeDescription(mode)}`}
-              </Text>
-            ))}
-          </View>
+          {toElement(VStack(Embed(LANE_DISPLAY_MODES.map((mode) => (
+            toElement(RawText(RawText(modeLabel(mode)).weight('semibold'), ` — ${modeDescription(mode)}`).font('xs').foreground('muted'), mode)
+          )))).padding('horizontal', 'lg').padding('top', 'sm').padding('bottom', '2xl').spacing('xs'))}
         </ScreenScrollView>
       </Screen>
     </>

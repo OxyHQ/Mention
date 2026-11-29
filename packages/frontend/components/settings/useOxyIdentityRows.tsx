@@ -1,10 +1,11 @@
 import { useProfileData } from '@/hooks/useProfileData';
 import { MEDIA_VARIANT_AVATAR_LG } from '@mention/shared-types/post';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import { SettingsValueField, type SettingsRowData } from '@oxy.so/bloom/settings-modal';
+import { type SettingsRowData } from '@oxy.so/bloom/settings-modal';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
-import { Pressable } from 'react-native';
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+import { SettingsValue } from '@oxy.so/bloom-language/settings';
 
 type OxyProfileField = 'displayName' | 'username' | 'bio' | 'location' | 'links';
 
@@ -20,12 +21,7 @@ export function useOxyIdentityRows({ full = false }: { full?: boolean } = {}): S
   const notSet = t('settings.editProfile.notSet', { defaultValue: 'Not set' });
 
   const value = (text: string | undefined, fieldType: OxyProfileField) => (
-    <Pressable
-      onPress={() => showBottomSheet?.({ screen: 'EditProfileField', props: { fieldType } })}
-      accessibilityRole="button"
-    >
-      <SettingsValueField muted={!text}>{text || notSet}</SettingsValueField>
-    </Pressable>
+    toElement(VStack(SettingsValue(text || notSet).muted(!text)).onPress(() => showBottomSheet?.({ screen: 'EditProfileField', props: { fieldType } })).role('button'))
   );
 
   const rows: SettingsRowData[] = [
@@ -33,15 +29,13 @@ export function useOxyIdentityRows({ full = false }: { full?: boolean } = {}): S
       key: 'avatar',
       label: t('settings.profile.photo', { defaultValue: 'Profile photo' }),
       control: (
-        <Pressable onPress={() => void openAvatarPicker()} accessibilityRole="button">
-          <AccountAvatar
-            account={profile ?? undefined}
-            source={profile?.avatar}
-            name={profile?.design.displayName ?? profile?.username}
-            size={40}
-            variant={MEDIA_VARIANT_AVATAR_LG}
-          />
-        </Pressable>
+        toElement(VStack(Embed(<AccountAvatar
+          account={profile ?? undefined}
+          source={profile?.avatar}
+          name={profile?.design.displayName ?? profile?.username}
+          size={40}
+          variant={MEDIA_VARIANT_AVATAR_LG}
+        />)).onPress(() => void openAvatarPicker()).role('button'))
       ),
     },
     {

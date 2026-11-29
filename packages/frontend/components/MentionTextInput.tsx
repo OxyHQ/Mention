@@ -9,7 +9,6 @@ import {
   memo,
 } from 'react';
 import {
-  View,
   TextInput,
   StyleSheet,
   type TextInputProps,
@@ -38,6 +37,8 @@ import { resolveTypedMentions } from '@/utils/mentionSearch';
 import { useMentionSearchCache } from '@/context/MentionSearchContext';
 import { useMentionSearchResults } from '@/hooks/useMentionSearchResults';
 import { logger } from '@oxy.so/core/logger';
+
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 
 export interface MentionTextInputHandle {
   /** Insert text at the current cursor position */
@@ -400,48 +401,34 @@ const MentionTextInput = memo(
         [multiline, contentHeight, style],
       );
 
-      return (
-        <View style={styles.container}>
-          <TextInput
-            ref={textInputRef}
-            value={displayValue}
-            onChangeText={handleTextChange}
-            onSelectionChange={handleSelectionChange}
-            onContentSizeChange={handleContentSizeChange}
-            onKeyPress={handleKeyPress}
-            placeholder={placeholder}
-            placeholderTextColor={theme.colors.textTertiary}
-            maxLength={maxLength}
-            multiline={multiline}
-            className="text-foreground"
-            style={inputStyle}
-            {...textInputProps}
-          />
-
-          {hashtags.length > 0 && (
-            <View style={styles.pickerContainer}>
-              <HashtagPicker
-                hashtags={hashtags}
-                activeIndex={activeHashtagIndex}
-                onActiveIndexChange={setActiveHashtagIndex}
-                onSelect={handleHashtagSelect}
-              />
-            </View>
-          )}
-
-          {showMentionPicker && mentionQuery.length > 0 && (
-            <View style={styles.pickerContainer}>
-              <MentionPicker
-                users={pickerUsers}
-                loading={pickerLoading}
-                activeIndex={activeIndex}
-                onActiveIndexChange={setActiveIndex}
-                onSelect={handleMentionSelect}
-              />
-            </View>
-          )}
-        </View>
-      );
+      return toElement(VStack(Embed(<TextInput
+        ref={textInputRef}
+        value={displayValue}
+        onChangeText={handleTextChange}
+        onSelectionChange={handleSelectionChange}
+        onContentSizeChange={handleContentSizeChange}
+        onKeyPress={handleKeyPress}
+        placeholder={placeholder}
+        placeholderTextColor={theme.colors.textTertiary}
+        maxLength={maxLength}
+        multiline={multiline}
+        className="text-foreground"
+        style={inputStyle}
+        {...textInputProps}
+      />), hashtags.length > 0 ? VStack(Embed(<HashtagPicker
+        hashtags={hashtags}
+        activeIndex={activeHashtagIndex}
+        onActiveIndexChange={setActiveHashtagIndex}
+        onSelect={handleHashtagSelect}
+      />)).margin('bottom', 'sm').zIndex('1000').position({ left: 'none', right: 'none', bottom: '100%' }) : null, Embed(showMentionPicker && mentionQuery.length > 0 && (
+        toElement(VStack(Embed(<MentionPicker
+          users={pickerUsers}
+          loading={pickerLoading}
+          activeIndex={activeIndex}
+          onActiveIndexChange={setActiveIndex}
+          onSelect={handleMentionSelect}
+        />)).margin('bottom', 'sm').zIndex('1000').position({ left: 'none', right: 'none', bottom: '100%' }))
+      ))));
     },
   ),
 );
@@ -449,9 +436,6 @@ const MentionTextInput = memo(
 MentionTextInput.displayName = 'MentionTextInput';
 
 const styles = StyleSheet.create({
-  container: {
-    position: 'relative',
-  },
   textInput: {
     fontSize: 16,
     textAlignVertical: 'top',
@@ -463,15 +447,7 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
       }),
     }),
-  },
-  pickerContainer: {
-    position: 'absolute',
-    bottom: '100%',
-    left: 0,
-    right: 0,
-    marginBottom: 8,
-    zIndex: 1000,
-  },
+  }
 });
 
 export default MentionTextInput;

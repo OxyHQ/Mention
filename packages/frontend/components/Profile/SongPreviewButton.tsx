@@ -1,10 +1,10 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import { memo } from 'react';
-import { Pressable } from 'react-native';
-import { SpinnerIcon } from '@oxy.so/bloom/loading';
 import { RiPauseFill } from '@oxy.so/bloom/icons/RiPauseFill';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
 import { useTheme } from '@oxy.so/bloom/theme';
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+import { SpinnerIcon as LSpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
 
 interface SongPreviewButtonProps {
   isPlaying: boolean;
@@ -31,20 +31,9 @@ export const SongPreviewButton = memo(function SongPreviewButton({
   const dimension = size === 'sm' ? 32 : 36;
   const PlaybackIcon = isPlaying ? RiPauseFill : RiPlayFill;
 
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={tokens.hitSlop.sm}
-      className="rounded-full bg-primary items-center justify-center"
-      style={{ width: dimension, height: dimension }}
-    >
-      {isLoading ? (
-        <SpinnerIcon size={20} color={colors.primaryForeground} />
-      ) : (
-        <PlaybackIcon size="sm" fill={colors.primaryForeground} />
-      )}
-    </Pressable>
-  );
+  return toElement(VStack(Embed(isLoading ? (
+    toElement(LSpinnerIcon().size('md').tint('onPrimary'))
+  ) : (
+    <PlaybackIcon size="sm" fill={colors.primaryForeground} />
+  ))).frame({ width: dimension, height: dimension }).background('primary').corner('infinite').align('center').justify('center').onPress(onPress).role('button').label(accessibilityLabel).hitSlop('sm'));
 });

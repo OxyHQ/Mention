@@ -17,6 +17,8 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { cn } from '@/lib/utils';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
+import { Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   handle: { fontSize: 14, lineHeight: 18, color: t.mutedForeground },
   bio: { fontSize: 14, lineHeight: 20, color: t.mutedForeground },
@@ -196,57 +198,47 @@ export function ProfileCard({
         person={{ name: nameLabel || handle, subtitle: handle || undefined }}
         onPress={press}
         leading={
-          <View pointerEvents="none">
-            <AccountAvatar
-              account={resolved}
-              source={resolved.avatar || undefined}
-              size={size === 'sm' ? 36 : 44}
-              variant={MEDIA_VARIANT_AVATAR}
-              verified={resolved.verified}
-              placeholderColor={getUserPlaceholderColor(resolved)}
-            />
-          </View>
+          toElement(VStack(Embed(<AccountAvatar
+            account={resolved}
+            source={resolved.avatar || undefined}
+            size={size === 'sm' ? 36 : 44}
+            variant={MEDIA_VARIANT_AVATAR}
+            verified={resolved.verified}
+            placeholderColor={getUserPlaceholderColor(resolved)}
+          />)).allowsHitTesting(false))
         }
         content={
-          <View pointerEvents="none" className="flex-1 gap-0.5">
-            {/* Identity line via the shared UserName: the name + verified /
-              federated / agent / automated markers and the muted @handle line,
-              consistent with every other user surface. */}
-            <UserName
-              name={nameLabel}
-              handle={handle || undefined}
-              verified={resolved.verified}
-              isFederated={resolved.isFederated}
-              kind={resolved.kind}
-              isAgent={resolved.isAgent}
-              isAutomated={resolved.isAutomated}
-              style={IDENTITY_STYLE}
-            />
-            {meta ? (
-              <Text style={textStyles.handle} numberOfLines={1}>
-                {meta}
-              </Text>
-            ) : null}
-            {resolved.description ? (
-              <Text style={textStyles.bio} numberOfLines={2}>
-                {resolved.description}
-              </Text>
-            ) : null}
-          </View>
+          toElement(VStack(/* Identity line via the shared UserName: the name + verified /
+                        federated / agent / automated markers and the muted @handle line,
+                        consistent with every other user surface. */ Embed(<UserName
+            name={nameLabel}
+            handle={handle || undefined}
+            verified={resolved.verified}
+            isFederated={resolved.isFederated}
+            kind={resolved.kind}
+            isAgent={resolved.isAgent}
+            isAutomated={resolved.isAutomated}
+            style={IDENTITY_STYLE}
+          />), Embed(meta ? (
+            <Text style={textStyles.handle} numberOfLines={1}>
+              {meta}
+            </Text>
+          ) : null), Embed(resolved.description ? (
+            <Text style={textStyles.bio} numberOfLines={2}>
+              {resolved.description}
+            </Text>
+          ) : null)).flex('1').spacing('2xs').allowsHitTesting(false))
         }
         trailing={
-          <View className="flex-row items-center gap-3">
-            {showFollowButton && (
-              <FollowButton
-                userId={resolved.id}
-                username={handle || undefined}
-                size="sm"
-                initiallyFollowing={initiallyFollowing}
-                onFollowChange={onFollowChange}
-              />
-            )}
-            {accessory}
-          </View>
+          toElement(HStack(Embed(showFollowButton && (
+            <FollowButton
+              userId={resolved.id}
+              username={handle || undefined}
+              size="sm"
+              initiallyFollowing={initiallyFollowing}
+              onFollowChange={onFollowChange}
+            />
+          )), Embed(accessory)).align('center').spacing('md'))
         }
       />
     </View>
@@ -303,17 +295,13 @@ export function ProfileCardSkeletonList({
   showDivider = true,
   size,
 }: ProfileCardSkeletonListProps) {
-  return (
-    <View className="w-full">
-      {Array.from({ length: count }, (_, index) => (
-        <ProfileCardSkeleton
-          key={index}
-          size={size}
-          showFollowButton={showFollowButton}
-          // The last row's hairline would double the container's own border.
-          showDivider={showDivider && index < count - 1}
-        />
-      ))}
-    </View>
-  );
+  return toElement(VStack(Embed(Array.from({ length: count }, (_, index) => (
+    <ProfileCardSkeleton
+      key={index}
+      size={size}
+      showFollowButton={showFollowButton}
+      // The last row's hairline would double the container's own border.
+      showDivider={showDivider && index < count - 1}
+    />
+  )))).frame({ width: 'full' }));
 }

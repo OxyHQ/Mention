@@ -34,6 +34,9 @@ import { videoSourceFor } from '@/utils/videoSource';
 import { findVideoElement } from './videoElementSize';
 import { useImageTransition } from '@/hooks/useImageTransition';
 
+import { Embed, Icon, RawText, VStack, defineTokens, toElement } from '@oxy.so/bloom-language';
+const appColors = defineTokens({ color: { white: 'white' } });
+
 interface VideoPlayerProps {
   src: string;
   controlsLayout?: 'default' | 'watch';
@@ -567,7 +570,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         // through `hlsRef` when the slot mounts it, and a host that built its
         // own would leave that ref unattached — HLS and fullscreen broken on the
         // flight path only.
-        <MediaFlightHost
+        (<MediaFlightHost
           id={flightHostId}
           content={{ kind: 'video', player }}
           style={styles.video}
@@ -576,9 +579,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
           contentFit={contentFit === 'fill' ? 'cover' : contentFit}
           renderVideo={renderFlightVideo}
           pointerEvents="none"
-        />
+        />)
       )}
-
       {poster && !hasRenderedFrame && !posterFailed && (
         <Image
           source={{ uri: poster }}
@@ -590,14 +592,12 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
           onError={handlePosterError}
         />
       )}
-
       {hasError && <VideoUnavailable />}
-
       {!gif &&
         (isPreviewMode ? (
           <>
             {/* Whole-surface tap opens the immersive viewer (Instagram Reels style) */}
-            <Pressable style={styles.tapArea} onPress={onPress} />
+            {toElement(VStack().zIndex('raised').position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).onPress(onPress))}
 
             {/* The browser refused to start this video — Safari does without a
                 tap, always in Low Power Mode — so offer the tap that starts it
@@ -607,15 +607,9 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
             )}
 
             {/* Mute/unmute stays available without leaving the feed; sits above the tap surface */}
-            <Pressable
-              onPress={handlePreviewMuteToggle}
-              hitSlop={tokens.hitSlop.md}
-              style={styles.previewMuteButton}
-            >
-              <View style={styles.previewMuteButtonInner}>
-                <MuteIcon width={18} height={18} fill="white" />
-              </View>
-            </Pressable>
+            {toElement(VStack(Embed(<View style={styles.previewMuteButtonInner}>
+              <MuteIcon width={18} height={18} fill="white" />
+            </View>)).zIndex('2').position({ bottom: '10', right: '10' }).onPress(handlePreviewMuteToggle).hitSlop('md'))}
           </>
         ) : (
           <Pressable
@@ -661,7 +655,7 @@ function VideoUnavailable() {
       pointerEvents="none"
       accessibilityRole="alert"
     >
-      <Text className="text-sm text-white">{t('videos.unavailable')}</Text>
+      {toElement(RawText(t('videos.unavailable')).font('14').leading('20px').foreground('white'))}
     </View>
   );
 }
@@ -776,7 +770,7 @@ function VideoControls({
               onPress={() => onSkip(-10)}
               style={styles.watchSkip}
             >
-              <RiReplay10Line size="lg" fill="white" />
+              {toElement(Icon(RiReplay10Line).size('lg').foreground(appColors.color.white))}
             </Pressable>
             <VideoPlayPauseButton playing={isPlaying} onPress={onPlayPause} />
             <Pressable
@@ -787,7 +781,7 @@ function VideoControls({
               onPress={() => onSkip(10)}
               style={styles.watchSkip}
             >
-              <RiForward10Line size="lg" fill="white" />
+              {toElement(Icon(RiForward10Line).size('lg').foreground(appColors.color.white))}
             </Pressable>
           </View>
         </>
@@ -800,29 +794,11 @@ function VideoControls({
           <Text style={styles.timeText}>{formatDuration(currentTime)}</Text>
           {watch ? <Text style={styles.timeText}>/ {formatDuration(duration)}</Text> : timeline}
           {!watch ? <Text style={styles.timeText}>{formatDuration(duration)}</Text> : null}
-          {watch ? <View style={styles.watchSpacer} /> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              isMuted
-                ? t('videos.unmute', { defaultValue: 'Unmute' })
-                : t('videos.mute', { defaultValue: 'Mute' })
-            }
-            onPress={onMuteToggle}
-            hitSlop={tokens.hitSlop.md}
-            style={styles.controlButton}
-          >
-            <MuteIcon size="md" fill="white" />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('videos.fullscreen', { defaultValue: 'Full screen' })}
-            onPress={onFullscreen}
-            hitSlop={tokens.hitSlop.md}
-            style={styles.controlButton}
-          >
-            <RiExpandDiagonalSLine size="md" fill="white" />
-          </Pressable>
+          {watch ? toElement(VStack().grow()) : null}
+          {toElement(VStack(Embed(<MuteIcon size="md" fill="white" />)).padding('all', 'xs').role('button').label(isMuted
+            ? t('videos.unmute', { defaultValue: 'Unmute' })
+            : t('videos.mute', { defaultValue: 'Mute' })).onPress(onMuteToggle).hitSlop('md'))}
+          {toElement(VStack(Icon(RiExpandDiagonalSLine).size('md').foreground(appColors.color.white)).padding('all', 'xs').role('button').label(t('videos.fullscreen', { defaultValue: 'Full screen' })).onPress(onFullscreen).hitSlop('md'))}
         </View>
       </View>
     </View>
@@ -834,24 +810,22 @@ const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'hidden',
   },
+
   video: {
     width: '100%',
     height: '100%',
   },
+
   posterLayer: {
     ...StyleSheet.absoluteFill,
     zIndex: 1,
   },
+
   tapArea: {
     ...StyleSheet.absoluteFill,
     zIndex: 1,
   },
-  previewMuteButton: {
-    position: 'absolute',
-    bottom: 10,
-    right: 10,
-    zIndex: 2,
-  },
+
   previewMuteButtonInner: {
     width: 32,
     height: 32,
@@ -862,15 +836,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
+
   controlsOverlay: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   playPauseButton: {
     zIndex: 2,
   },
+
   bottomBar: {
     position: 'absolute',
     bottom: 0,
@@ -883,15 +860,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
     gap: 8,
   },
+
   inlineUtilities: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+
   watchOverlay: {
     backgroundColor: 'rgba(0, 0, 0, 0.12)',
   },
+
   watchScrim: {
     position: 'absolute',
     bottom: 0,
@@ -899,16 +879,19 @@ const styles = StyleSheet.create({
     right: 0,
     height: '48%',
   },
+
   watchTransport: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 17,
   },
+
   watchSkip: {
     backgroundColor: 'rgba(15, 18, 24, 0.68)',
     borderRadius: 24,
     padding: 10,
   },
+
   watchSpeed: {
     position: 'absolute',
     top: 12,
@@ -918,25 +901,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 6,
   },
+
   watchBottom: {
     position: 'absolute',
     left: 12,
     right: 12,
     bottom: 8,
   },
+
   watchTimeline: {
     height: 23,
     justifyContent: 'center',
     marginHorizontal: 7,
   },
+
   watchUtilities: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
   },
-  watchSpacer: {
-    flex: 1,
-  },
+
   timeText: {
     color: 'white',
     fontSize: 12,
@@ -945,22 +929,26 @@ const styles = StyleSheet.create({
     minWidth: 36,
     textAlign: 'center',
   },
+
   progressBarContainer: {
     flex: 1,
     height: 24,
     justifyContent: 'center',
   },
+
   progressBarTrack: {
     height: 3,
     backgroundColor: 'rgba(255, 255, 255, 0.3)',
     borderRadius: 1.5,
     position: 'relative',
   },
+
   progressBarFill: {
     height: '100%',
     backgroundColor: 'white',
     borderRadius: 1.5,
   },
+
   progressBarThumb: {
     position: 'absolute',
     top: -5,
@@ -970,10 +958,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'white',
     ...(Platform.OS === 'web' ? { boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.4)' } : { elevation: 2 }),
-  },
-  controlButton: {
-    padding: 4,
-  },
+  }
 });
 
 // Owns an expensive expo-video player instance, mounted per video cell in feeds

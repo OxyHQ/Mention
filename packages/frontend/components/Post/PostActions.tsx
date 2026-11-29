@@ -1,5 +1,4 @@
 import React from 'react';
-import { Button } from '@oxy.so/bloom/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,9 +21,10 @@ import { RepostIcon } from '@oxy.so/bloom/icons/RepostIcon';
 import { RiSendPlaneLine } from '@oxy.so/bloom/icons/RiSendPlaneLine';
 import { RiTranslate2 } from '@oxy.so/bloom/icons/RiTranslate2';
 import { ShareIcon } from '@oxy.so/bloom/icons/ShareIcon';
-
 import { formatCompactNumber } from '@/utils/formatNumber';
+
 import { useVoteStyle } from '@/hooks/useVoteStyle';
+import { Action, Button as LButton, Icon, toElement } from '@oxy.so/bloom-language';
 
 // The two vote arrows are adjacent halves of ONE pill, so neither hit region
 // may grow toward the other or it swallows the other's taps.
@@ -128,32 +128,17 @@ const PostActions: React.FC<Props> = ({
         video ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild label={t('videos.more')}>
-              <Button
-                iconOnly
-                appearance="plain"
-                tone="neutral"
-                size="lg"
-                iconSize={28}
-                leadingIcon={RiMoreFill}
-                accessibilityLabel={t('videos.more')}
-              />
+              {toElement(LButton(Icon(RiMoreFill)).shape('circle').style('plain').tint('neutral').size('lg').iconSize('xl').label(t('videos.more')))}
             </DropdownMenuTrigger>
             <DropdownMenuContent label={t('videos.more')}>
-              <DropdownMenuItem leading={<ShareIcon size="sm" />} onPress={onShare}>
+              <DropdownMenuItem leading={toElement(Icon(ShareIcon).size('sm').foreground('primary'))} onPress={onShare}>
                 {t('videos.share')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
           <>
-            <EngagementAction
-              icon={BookmarkIcon}
-              activeIcon={BookmarkFillIcon}
-              accessibilityLabel={t('postActions.save')}
-              count={engagement?.saves}
-              active={!!isSaved}
-              onPress={onSave}
-            />
+            {toElement(Action(BookmarkIcon, t('postActions.save'), { activeIcon: BookmarkFillIcon }).count(engagement?.saves).active(!!isSaved).onPress(onSave))}
             {onTranslate ? (
               <EngagementAction
                 icon={RiTranslate2}
@@ -180,11 +165,7 @@ const PostActions: React.FC<Props> = ({
               />
             ) : null}
             {onInsightsPress ? (
-              <EngagementAction
-                icon={RiBarChartBoxLine}
-                accessibilityLabel={t('postActions.insights')}
-                onPress={onInsightsPress}
-              />
+              toElement(Action(RiBarChartBoxLine, t('postActions.insights')).onPress(onInsightsPress))
             ) : null}
           </>
         )
@@ -211,56 +192,20 @@ const PostActions: React.FC<Props> = ({
           />
         </EngagementGroup>
       ) : (
-        <EngagementAction
-          icon={LikeIcon}
-          activeIcon={LikeFillIcon}
-          accessibilityLabel={t('videos.like')}
-          count={likes}
-          active={!!isLiked}
-          tone="error"
-          popOnActivate
-          rollCount
-          onPress={onLike}
-        />
+        toElement(Action(LikeIcon, t('videos.like'), { activeIcon: LikeFillIcon, pop: true, rollCount: true }).count(likes).active(!!isLiked).tint('error').onPress(onLike))
       )}
       {onReply ? (
-        <EngagementAction
-          icon={ReplyIcon}
-          accessibilityLabel={t('common.reply')}
-          count={engagement?.replies}
-          onPress={onReply}
-        />
+        toElement(Action(ReplyIcon, t('common.reply')).count(engagement?.replies).onPress(onReply))
       ) : null}
-      <EngagementAction
-        icon={RepostIcon}
-        accessibilityLabel={t('post.repostOptions')}
-        count={engagement?.boosts}
-        active={!!isReposted}
-        tone="success"
-        onPress={onRepost}
-      />
+      {toElement(Action(RepostIcon, t('post.repostOptions')).count(engagement?.boosts).active(!!isReposted).tint('success').onPress(onRepost))}
       {onSendInAllo ? (
-        <EngagementAction
-          icon={RiSendPlaneLine}
-          accessibilityLabel={t('videos.sendInAllo')}
-          onPress={onSendInAllo}
-        />
+        toElement(Action(RiSendPlaneLine, t('videos.sendInAllo')).onPress(onSendInAllo))
       ) : null}
       {video && (
-        <EngagementAction
-          icon={BookmarkIcon}
-          activeIcon={BookmarkFillIcon}
-          accessibilityLabel={t('postActions.save')}
-          active={!!isSaved}
-          onPress={onSave}
-        />
+        toElement(Action(BookmarkIcon, t('postActions.save'), { activeIcon: BookmarkFillIcon }).active(!!isSaved).onPress(onSave))
       )}
       {!video && (
-        <EngagementAction
-          icon={ShareIcon}
-          accessibilityLabel={t('videos.share')}
-          onPress={onShare}
-        />
+        toElement(Action(ShareIcon, t('videos.share')).onPress(onShare))
       )}
     </EngagementBar>
   );

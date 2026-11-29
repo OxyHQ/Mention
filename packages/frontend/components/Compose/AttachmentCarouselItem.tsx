@@ -8,6 +8,8 @@ import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { cn } from '@/lib/utils';
 
+import { Embed, HStack, Icon, VStack, toElement } from '@oxy.so/bloom-language';
+
 interface AttachmentCarouselItemProps {
   attachmentKey: string;
   index: number;
@@ -34,37 +36,25 @@ const AttachmentCarouselItem: React.FC<AttachmentCarouselItemProps> = ({
   return (
     <View style={wrapperStyle}>
       {total > 1 ? (
-        <View
-          className="absolute left-2 right-2 bottom-2 flex-row justify-between items-center z-[2]"
-          style={{ pointerEvents: 'box-none' }}
+        toElement(HStack(Embed(<TouchableOpacity
+          onPress={() => onMove(attachmentKey, 'left')}
+          disabled={!canMoveLeft}
+          className={cn('rounded-full p-1.5 bg-background', !canMoveLeft && 'opacity-40')}
         >
-          <TouchableOpacity
-            onPress={() => onMove(attachmentKey, 'left')}
-            disabled={!canMoveLeft}
-            className={cn('rounded-full p-1.5 bg-background', !canMoveLeft && 'opacity-40')}
-          >
-            <RiArrowLeftLine width={14} height={14} fill={colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => onMove(attachmentKey, 'right')}
-            disabled={!canMoveRight}
-            className={cn('rounded-full p-1.5 bg-background', !canMoveRight && 'opacity-40')}
-          >
-            <RiArrowRightSLine width={14} height={14} fill={colors.textSecondary} />
-          </TouchableOpacity>
-        </View>
+          {toElement(Icon(RiArrowLeftLine).size('14').foreground('muted'))}
+        </TouchableOpacity>), Embed(<TouchableOpacity
+          onPress={() => onMove(attachmentKey, 'right')}
+          disabled={!canMoveRight}
+          className={cn('rounded-full p-1.5 bg-background', !canMoveRight && 'opacity-40')}
+        >
+          {toElement(Icon(RiArrowRightSLine).size('14').foreground('muted'))}
+        </TouchableOpacity>)).justify('between').align('center').zIndex('2').position({ left: 'sm', right: 'sm', bottom: 'sm' }).when('native', (v) => v.allowsHitTesting('children')))
       ) : null}
       {children}
-      <TouchableOpacity
-        onPress={(e) => {
-          e.stopPropagation();
-          onRemove();
-        }}
-        className="absolute top-2 right-2 rounded-full p-1.5 bg-background"
-        hitSlop={tokens.hitSlop.sm}
-      >
-        <RiCloseLine width={16} height={16} fill={colors.text} />
-      </TouchableOpacity>
+      {toElement(VStack(Icon(RiCloseLine).size('sm').foreground('foreground')).padding('all', '6').background('background').corner('infinite').position({ top: 'sm', right: 'sm' }).onPress((e) => {
+        e.stopPropagation();
+        onRemove();
+      }).hitSlop('sm').pressFade())}
     </View>
   );
 };

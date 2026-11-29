@@ -2,7 +2,6 @@ import { useLocalSearchParams } from '@/lib/navigation/router';
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
 import {
-  View,
   Text,
   TextInput,
   TouchableOpacity,
@@ -11,9 +10,8 @@ import {
   type TextInputInstance,
 } from 'react-native';
 import { toast } from '@oxy.so/bloom/toast';
-import { Dialog, useDialogControl } from '@oxy.so/bloom/dialog';
+import { useDialogControl } from '@oxy.so/bloom/dialog';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import { Divider } from '@oxy.so/bloom/divider';
 import { Screen, ScreenScrollView, useScreenBack } from '@oxy.so/bloom/screen';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
@@ -29,6 +27,9 @@ import { usePostsStore } from '../stores/postsStore';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { logger } from '@oxy.so/core/logger';
+
+import { Divider as LDivider, Embed, HStack, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
 
 const MAX_CHARACTERS = 280;
 
@@ -110,13 +111,9 @@ const RepostScreen: React.FC = () => {
   };
 
   if (!originalPost) {
-    return (
-      <View className="flex-1">
-        <Text className="text-lg text-center" style={{ marginTop: 100 }}>
-          Post not found
-        </Text>
-      </View>
-    );
+    return toElement(VStack(Embed(<Text className="text-lg text-center" style={{ marginTop: 100 }}>
+      Post not found
+    </Text>)).flex('1'));
   }
 
   return (
@@ -126,30 +123,16 @@ const RepostScreen: React.FC = () => {
     >
       <Screen
         header={
-          <View className="bg-background">
-            <View
-              className="flex-row justify-between items-center px-4"
-              style={{ paddingBottom: 12, paddingTop: insets.top }}
-            >
-              <TouchableOpacity onPress={handleCancel} className="py-2 px-3">
-                <Text className="text-primary text-base font-semibold">Cancel</Text>
-              </TouchableOpacity>
-
-              <View className="flex-row items-center">
-                <TouchableOpacity
-                  className="rounded-full px-5 py-2"
-                  style={[!canRepost && { opacity: 0.5 }]}
-                  onPress={handleRepost}
-                  disabled={!canRepost}
-                >
-                  <Text className="text-base font-bold" style={[!canRepost && { opacity: 0.7 }]}>
-                    {isSubmitting ? 'Boosting...' : 'Boost'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-            <Divider />
-          </View>
+          toElement(VStack(HStack(VStack(RawText('Cancel').foreground('primary').font('16').leading('normal').weight('semibold')).padding('vertical', 'sm').padding('horizontal', 'md').onPress(handleCancel).pressFade(), HStack(Embed(<TouchableOpacity
+            className="rounded-full px-5 py-2"
+            style={[!canRepost && { opacity: 0.5 }]}
+            onPress={handleRepost}
+            disabled={!canRepost}
+          >
+            <Text className="text-base font-bold" style={[!canRepost && { opacity: 0.7 }]}>
+              {isSubmitting ? 'Boosting...' : 'Boost'}
+            </Text>
+          </TouchableOpacity>)).align('center')).padding('horizontal', 'lg').padding('bottom', 'md').safeAreaPadding('top', 'content').justify('between').align('center'), LDivider()).background('background'))
         }
       >
         <ScreenScrollView
@@ -158,108 +141,73 @@ const RepostScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
         >
           {/* Boost Header */}
-          <View className="flex-row items-center py-3">
-            <RiRepeat2Line width={20} height={20} fill={theme.colors.primary} />
-            <Text className="text-primary text-base font-semibold ml-2">Boost</Text>
-          </View>
-          <Divider />
+          {toElement(HStack(Icon(RiRepeat2Line).size('md').foreground('primary'), RawText('Boost').foreground('primary').font('16').leading('normal').weight('semibold').margin('left', 'sm')).padding('vertical', 'md').align('center'))}
+          {toElement(LDivider())}
 
           {/* Original Post */}
-          <View className="py-4 mt-4">
-            <View className="flex-row items-center mb-2">
-              <AccountAvatar
-                account={originalPost.user}
-                source={originalPost.user.avatar ?? undefined}
-                size={32}
-                variant={MEDIA_VARIANT_AVATAR}
-                style={{ marginRight: 8 }}
-              />
-              <View className="flex-1">
-                <UserName
-                  name={originalPost.user.name?.displayName}
-                  handle={getNormalizedUserHandle(originalPost.user) ?? undefined}
-                  verified={originalPost.user.verified}
-                  variant="small"
-                  style={{ handle: { fontSize: 13 } }}
-                />
-              </View>
-            </View>
-            <PostContentText
-              content={originalPost.content}
-              postId={originalPost.id}
-              previewChars={Infinity}
-            />
-          </View>
-          <Divider />
+          {toElement(VStack(HStack(Embed(<AccountAvatar
+            account={originalPost.user}
+            source={originalPost.user.avatar ?? undefined}
+            size={32}
+            variant={MEDIA_VARIANT_AVATAR}
+            style={{ marginRight: 8 }}
+          />), VStack(Embed(<UserName
+            name={originalPost.user.name?.displayName}
+            handle={getNormalizedUserHandle(originalPost.user) ?? undefined}
+            verified={originalPost.user.verified}
+            variant="small"
+            style={{ handle: { fontSize: 13 } }}
+          />)).flex('1')).align('center').margin('bottom', 'sm'), Embed(<PostContentText
+            content={originalPost.content}
+            postId={originalPost.id}
+            previewChars={Infinity}
+          />)).padding('vertical', 'lg').margin('top', 'lg'))}
+          {toElement(LDivider())}
 
           {/* Boost Input */}
-          <View className="flex-1 mt-4">
-            <View className="flex-row mb-3">
-              <AccountAvatar
-                account={user ?? undefined}
-                source={user?.avatar}
-                size={48}
-                variant={MEDIA_VARIANT_AVATAR}
-                style={{ marginRight: 12 }}
-              />
-              <View className="justify-center">
-                <Text className="text-foreground text-base font-bold mb-0.5">
-                  {user?.name.displayName}
-                </Text>
-                <Text className="text-muted-foreground text-sm">@{user?.username}</Text>
-              </View>
-            </View>
-
-            <TextInput
-              ref={textInputRef}
-              className="text-foreground"
-              style={{
-                fontSize: 20,
-                lineHeight: 28,
-                minHeight: 120,
-                textAlignVertical: 'top',
-                color: theme.colors.text,
-              }}
-              placeholder={t('compose.commentPlaceholder')}
-              placeholderTextColor={theme.colors.textTertiary}
-              value={content}
-              onChangeText={setContent}
-              multiline
-              autoFocus
-              maxLength={MAX_CHARACTERS + 50}
-              textAlignVertical="top"
-            />
-
-            {/* Character Count */}
-            <View className="flex-row justify-end items-center mt-4 mb-5">
-              <Text
-                className="text-muted-foreground text-sm font-medium"
-                style={isOverLimit ? { color: theme.colors.error } : undefined}
-              >
-                {characterCount}
-              </Text>
-              <Text className="text-muted-foreground text-sm ml-0.5">/{MAX_CHARACTERS}</Text>
-            </View>
-          </View>
+          {toElement(VStack(HStack(Embed(<AccountAvatar
+            account={user ?? undefined}
+            source={user?.avatar}
+            size={48}
+            variant={MEDIA_VARIANT_AVATAR}
+            style={{ marginRight: 12 }}
+          />), VStack(RawText(user?.name.displayName).foreground('foreground').font('16').leading('normal').weight('bold').margin('bottom', '2xs'), RawText('@', user?.username).foreground('muted').font('14').leading('20px')).justify('center')).margin('bottom', 'md'), Embed(<TextInput
+            ref={textInputRef}
+            className="text-foreground"
+            style={{
+              fontSize: 20,
+              lineHeight: 28,
+              minHeight: 120,
+              textAlignVertical: 'top',
+              color: theme.colors.text,
+            }}
+            placeholder={t('compose.commentPlaceholder')}
+            placeholderTextColor={theme.colors.textTertiary}
+            value={content}
+            onChangeText={setContent}
+            multiline
+            autoFocus
+            maxLength={MAX_CHARACTERS + 50}
+            textAlignVertical="top"
+          />), /* Character Count */ HStack(Embed(<Text
+            className="text-muted-foreground text-sm font-medium"
+            style={isOverLimit ? { color: theme.colors.error } : undefined}
+          >
+            {characterCount}
+          </Text>), RawText('/', MAX_CHARACTERS).foreground('muted').font('14').leading('20px').margin('left', '2xs')).justify('end').align('center').margin('top', 'lg').margin('bottom', 'xl')).flex('1').margin('top', 'lg'))}
         </ScreenScrollView>
       </Screen>
-
-      <Dialog
-        control={discardControl}
-        title="Discard Boost?"
-        description="Are you sure you want to discard this boost?"
-        actions={[
-          {
-            label: 'Discard',
-            color: 'destructive',
-            onPress: () => back?.(),
-          },
-          {
-            label: 'Keep Editing',
-            color: 'cancel',
-          },
-        ]}
-      />
+      {toElement(LDialog().title('Discard Boost?').message('Are you sure you want to discard this boost?').buttons([
+        {
+          label: 'Discard',
+          color: 'destructive',
+          onPress: () => back?.(),
+        },
+        {
+          label: 'Keep Editing',
+          color: 'cancel',
+        },
+      ]).control(discardControl))}
     </KeyboardAvoidingView>
   );
 };

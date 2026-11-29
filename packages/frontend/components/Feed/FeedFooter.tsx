@@ -1,12 +1,14 @@
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@oxy.so/bloom/button';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useAuth } from '@oxy.so/services/ui/client';
+
+import { Button as LButton, HStack, Icon, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface FeedFooterProps {
   hasMore: boolean;
@@ -52,15 +54,7 @@ export const FeedFooter = memo<FeedFooterProps>(
           className="py-4 px-5 border-border"
           style={styles.signInFooter}
         >
-          <View className="flex-row items-center">
-            <RiLockLine size="md" fill={theme.colors.primary} />
-            <Text
-              className="text-foreground text-[15px] font-medium flex-1"
-              style={{ marginLeft: 10 }}
-            >
-              {t('auth.gate.title')}
-            </Text>
-          </View>
+          {toElement(HStack(Icon(RiLockLine).size('md').foreground('primary'), RawText(t('auth.gate.title')).foreground('foreground').font('md').weight('medium').flex('1').margin('left', '10')).align('center'))}
           <Button
             testID="anonymous-feed-gate-create-account"
             appearance="solid"
@@ -84,33 +78,15 @@ export const FeedFooter = memo<FeedFooterProps>(
     }
 
     if (loadFailed && hasMore && hasItems && onRetryLoadMore) {
-      return (
-        <View className="items-center py-4">
-          <Button appearance="subtle" tone="neutral" onPress={onRetryLoadMore}>
-            {t('common.loadMore')}
-          </Button>
-        </View>
-      );
+      return toElement(VStack(LButton(LText(t('common.loadMore'))).style('subtle').tint('neutral').onPress(onRetryLoadMore)).padding('vertical', 'lg').align('center'));
     }
 
     if (loadOnRequest && hasMore && hasItems && !isLoadingMore && onRetryLoadMore) {
-      return (
-        <View className="items-center py-4">
-          <Button appearance="subtle" tone="neutral" onPress={onRetryLoadMore}>
-            {t('common.loadMore')}
-          </Button>
-        </View>
-      );
+      return toElement(VStack(LButton(LText(t('common.loadMore'))).style('subtle').tint('neutral').onPress(onRetryLoadMore)).padding('vertical', 'lg').align('center'));
     }
 
     if (caughtUp && hasItems && !hasMore) {
-      return (
-        <View className="items-center py-6 px-5">
-          <Text className="text-muted-foreground text-[15px] text-center">
-            {t('feed.caughtUp')}
-          </Text>
-        </View>
-      );
+      return toElement(VStack(RawText(t('feed.caughtUp')).foreground('muted').font('md').textAlign('center')).padding('vertical', '2xl').padding('horizontal', 'xl').align('center'));
     }
 
     if (!hasMore || !isLoadingMore) return null;

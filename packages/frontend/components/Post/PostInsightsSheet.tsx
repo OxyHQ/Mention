@@ -4,10 +4,7 @@ import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { Text } from 'react-native';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Button } from '@oxy.so/bloom/button';
 import {
   BarListCard,
   ChartCardSurface,
@@ -21,6 +18,8 @@ import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/common/EmptyState';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+
+import { Button as LButton, Header, Icon, RawText, toElement } from '@oxy.so/bloom-language';
 
 interface PostInsightsSheetProps {
   postId: string | null;
@@ -54,21 +53,7 @@ const PostInsightsSheet: React.FC<PostInsightsSheetProps> = ({ postId, onClose }
   });
 
   const headerEl = (
-    <PageHeader
-      title={t('insights.post.title')}
-      safeArea={false}
-      onBack={null}
-      actions={
-        <Button
-          appearance="subtle"
-          tone="neutral"
-          iconOnly
-          leadingIcon={RiCloseLine}
-          accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-          onPress={onClose}
-        />
-      }
-    />
+    toElement(Header(t('insights.post.title')).safeArea(false).onBack(null).toolbar(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').label(t('common.close', { defaultValue: 'Close' })).onPress(onClose)).inPage())
   );
 
   return (
@@ -88,23 +73,19 @@ const PostInsightsSheet: React.FC<PostInsightsSheetProps> = ({ postId, onClose }
           <>
             {commerce.data ? (
               <ChartCardSurface height="auto" testID="post-commerce-insights">
-                <Text className="text-foreground font-semibold">
-                  {t('commerce.shop', { defaultValue: 'Shop' })}
-                </Text>
-                <Text className="text-muted-foreground">
-                  {commerce.data.suppressed
-                    ? t('commerce.metricsSuppressed', {
-                        defaultValue:
-                          'Activity totals appear after at least {{count}} opens in the last 30 days.',
-                        count: commerce.data.minimumOpens,
-                      })
-                    : t('commerce.metricsSummary', {
-                        defaultValue:
-                          'Last 30 days: {{opens}} opens · {{handoffs}} visits to Mercaria. Counts are interactions, not unique visitors or sales.',
-                        opens: commerce.data.opens,
-                        handoffs: commerce.data.handoffs,
-                      })}
-                </Text>
+                {toElement(RawText(t('commerce.shop', { defaultValue: 'Shop' })).foreground('foreground').weight('semibold'))}
+                {toElement(RawText(commerce.data.suppressed
+                  ? t('commerce.metricsSuppressed', {
+                      defaultValue:
+                        'Activity totals appear after at least {{count}} opens in the last 30 days.',
+                      count: commerce.data.minimumOpens,
+                    })
+                  : t('commerce.metricsSummary', {
+                      defaultValue:
+                        'Last 30 days: {{opens}} opens · {{handoffs}} visits to Mercaria. Counts are interactions, not unique visitors or sales.',
+                      opens: commerce.data.opens,
+                      handoffs: commerce.data.handoffs,
+                    })).foreground('muted'))}
               </ChartCardSurface>
             ) : null}
             <ChartCardSurface height="auto" testID="post-insights-summary">

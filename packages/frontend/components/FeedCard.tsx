@@ -15,6 +15,8 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 
+import { Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   name: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
   quiet: { fontSize: 14, lineHeight: 18, color: t.mutedForeground },
@@ -147,55 +149,40 @@ export function FeedCard({
       accessibilityLabel={accessibilityLabel}
       testID={`feed-${feed.id}`}
     >
-      <View className="flex-row items-center gap-3">
-        {/* Avatar */}
-        <AccountAvatar
-          account={feed.avatar ? undefined : feed.creator}
-          source={feed.avatar || feed.creator?.avatar}
-          size={36}
-          variant={MEDIA_VARIANT_AVATAR}
-          shape="squircle"
-        />
-
-        {/* Text content */}
-        <View className="flex-1">
-          <Text style={textStyles.name} numberOfLines={1}>
-            {feed.displayName}
+      {toElement(HStack(/* Avatar */ Embed(<AccountAvatar
+        account={feed.avatar ? undefined : feed.creator}
+        source={feed.avatar || feed.creator?.avatar}
+        size={36}
+        variant={MEDIA_VARIANT_AVATAR}
+        shape="squircle"
+      />), /* Text content */ VStack(Embed(<Text style={textStyles.name} numberOfLines={1}>
+        {feed.displayName}
+      </Text>), Embed(feed.creator && (
+        <ProfileHoverCard username={getNormalizedUserHandle(feed.creator) ?? undefined}>
+          <Text style={textStyles.quiet} numberOfLines={1}>
+            Feed by @{feed.creator.username}
           </Text>
-          {feed.creator && (
-            <ProfileHoverCard username={getNormalizedUserHandle(feed.creator) ?? undefined}>
-              <Text style={textStyles.quiet} numberOfLines={1}>
-                Feed by @{feed.creator.username}
-              </Text>
-            </ProfileHoverCard>
-          )}
-        </View>
-
-        {/* Right side: avatar cluster or custom slot */}
-        {avatarItems.length > 0 ? (
-          <AccountAvatarGroup
-            items={avatarItems}
-            size={28}
-            max={3}
-            variant={MEDIA_VARIANT_AVATAR}
-          />
-        ) : headerRight ? (
-          <View>{headerRight}</View>
-        ) : null}
-      </View>
-
+        </ProfileHoverCard>
+      ))).flex('1'), /* Right side: avatar cluster or custom slot */ Embed(avatarItems.length > 0 ? (
+        <AccountAvatarGroup
+          items={avatarItems}
+          size={28}
+          max={3}
+          variant={MEDIA_VARIANT_AVATAR}
+        />
+      ) : headerRight ? (
+        toElement(VStack(Embed(headerRight)))
+      ) : null)).align('center').spacing('md'))}
       {showDescription && feed.description ? (
         <Text style={textStyles.description} numberOfLines={variant === 'row' ? 2 : 3}>
           {feed.description}
         </Text>
       ) : null}
-
       {statsLine ? (
         <Text style={textStyles.quiet} numberOfLines={1}>
           {statsLine}
         </Text>
       ) : null}
-
       {showLikes && feed.likeCount && feed.likeCount > 0 ? (
         <Text style={textStyles.pinned} numberOfLines={1}>
           Pinned by {formatCompactNumber(feed.likeCount)} {feed.likeCount === 1 ? 'user' : 'users'}

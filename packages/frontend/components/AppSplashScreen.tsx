@@ -7,6 +7,8 @@ import { LogoIcon } from '@/assets/logo';
 import { BLOOM_THEME_PERSIST_KEY, BLOOM_THEME_STORAGE } from '@/lib/themePersistence';
 import { createLogger } from '@oxy.so/core/logger';
 
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+
 const logger = createLogger('AppSplashScreen');
 
 const LOGO_SIZE = 100;
@@ -147,41 +149,31 @@ const AppSplashScreen: React.FC = () => {
   if (lightLogo) {
     return (
       <View style={[styles.container, styles.gradient, styles.prepaintBackground]}>
-        <View style={styles.logoContainer}>
-          <LogoIcon size={LOGO_SIZE} color={lightLogo} />
-        </View>
+        {toElement(VStack(Embed(<LogoIcon size={LOGO_SIZE} color={lightLogo} />)).align('center').justify('center'))}
       </View>
     );
   }
 
-  return (
-    <View style={styles.container}>
-      <LinearGradient colors={gradient} style={styles.gradient}>
-        <View style={styles.logoContainer}>
-          <LogoIcon size={LOGO_SIZE} color="white" />
-        </View>
-      </LinearGradient>
-    </View>
-  );
+  return toElement(VStack(Embed(<LinearGradient colors={gradient} style={styles.gradient}>
+    {toElement(VStack(Embed(<LogoIcon size={LOGO_SIZE} color="white" />)).align('center').justify('center'))}
+  </LinearGradient>)).grow());
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+
   gradient: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   // The document's own painted background (react-native-web passes `var()` through).
   prepaintBackground: {
     backgroundColor: 'var(--background)',
-  },
-  logoContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  }
 });
 
 export default React.memo(AppSplashScreen);

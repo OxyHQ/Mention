@@ -1,5 +1,4 @@
 import { useCallback, useMemo } from 'react';
-import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
@@ -16,6 +15,7 @@ import { RiHome5Line } from '@oxy.so/bloom/icons/RiHome5Line';
 import { RiLoginBoxLine } from '@oxy.so/bloom/icons/RiLoginBoxLine';
 import { RiUserAddFill } from '@oxy.so/bloom/icons/RiUserAddFill';
 import { MentionNavigationLogo } from './MentionNavigationLogo';
+import { Button as LButton, Embed, Icon, VStack, toElement } from '@oxy.so/bloom-language';
 
 /**
  * Signed-out account actions. ProfileButton only offers Sign in; Create account
@@ -36,54 +36,26 @@ function SignedOutSidebarAccount({ collapsed }: { collapsed: boolean }) {
   }, [closeDrawer, signInAccount]);
 
   if (collapsed) {
-    return (
-      <View style={{ gap: 8, alignItems: 'center' }}>
-        <Button
-          testID="sidebar-create-account"
-          appearance="solid"
-          tone="accent"
-          iconOnly
-          size="sm"
-          leadingIcon={RiUserAddFill}
-          accessibilityLabel={t('auth.banner.createAccount')}
-          onPress={openSignup}
-        />
-        <Button
-          testID="sidebar-sign-in"
-          appearance="plain"
-          tone="neutral"
-          iconOnly
-          size="sm"
-          leadingIcon={RiLoginBoxLine}
-          accessibilityLabel={t('auth.banner.signIn')}
-          onPress={openSignIn}
-        />
-      </View>
-    );
+    return toElement(VStack(LButton(Icon(RiUserAddFill)).shape('circle').testID('sidebar-create-account').style('solid').tint('accent').size('sm').label(t('auth.banner.createAccount')).onPress(openSignup), LButton(Icon(RiLoginBoxLine)).shape('circle').testID('sidebar-sign-in').style('plain').tint('neutral').size('sm').label(t('auth.banner.signIn')).onPress(openSignIn)).spacing('sm').align('center'));
   }
 
-  return (
-    <View style={{ gap: 8, width: '100%' }}>
-      <Button
-        testID="sidebar-create-account"
-        appearance="solid"
-        tone="accent"
-        fullWidth
-        onPress={openSignup}
-      >
-        {t('auth.banner.createAccount')}
-      </Button>
-      <Button
-        testID="sidebar-sign-in"
-        appearance="plain"
-        tone="neutral"
-        fullWidth
-        onPress={openSignIn}
-      >
-        {t('auth.banner.signIn')}
-      </Button>
-    </View>
-  );
+  return toElement(VStack(Embed(<Button
+    testID="sidebar-create-account"
+    appearance="solid"
+    tone="accent"
+    fullWidth
+    onPress={openSignup}
+  >
+    {t('auth.banner.createAccount')}
+  </Button>), Embed(<Button
+    testID="sidebar-sign-in"
+    appearance="plain"
+    tone="neutral"
+    fullWidth
+    onPress={openSignIn}
+  >
+    {t('auth.banner.signIn')}
+  </Button>)).frame({ width: 'full' }).spacing('sm'));
 }
 
 /**

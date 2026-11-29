@@ -13,8 +13,7 @@ import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiShare2Line } from '@oxy.so/bloom/icons/RiShare2Line';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen, ScreenScrollView, useScreenBack } from '@oxy.so/bloom/screen';
+import { useScreenBack } from '@oxy.so/bloom/screen';
 import { customFeedsService, type CustomFeedDetail } from '@/services/customFeedsService';
 import { useFeedPreferences } from '@/hooks/useFeedPreferences';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -26,11 +25,8 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { shareLink } from '@/utils/shareLink';
 import { Rating, RatingInput } from '@oxy.so/bloom/rating';
-import { Textarea } from '@oxy.so/bloom/textarea';
-import { Divider } from '@oxy.so/bloom/divider';
 import { EmptyState } from '@/components/common/EmptyState';
 import { toast } from '@oxy.so/bloom/toast';
-import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import {
   Dialog,
   useDialogControl,
@@ -46,6 +42,12 @@ import { displayNameOrHandle } from '@/utils/displayName';
 import { WEB_BASE_URL } from '@/config';
 import { logger } from '@oxy.so/core/logger';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
+
+import { Avatar as LAvatar, Button as LButton, Divider as LDivider, Embed, Group, HStack, Header, Icon, RawText, ScrollView, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
+import { TextEditor } from '@oxy.so/bloom-language/inputs';
+import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+import { screen } from '@oxy.so/bloom-language/router';
 
 type FeedTab = 'recent' | 'profiles' | 'topics' | 'reviews';
 
@@ -97,83 +99,51 @@ const FeedHeaderBar = React.memo(function FeedHeaderBar({
   // display form.
   const ownerHandle = getNormalizedUserHandle(feed.owner) ?? undefined;
 
-  return (
-    <PageHeader
-      onBack={back}
-      backLabel={t('common.back', { defaultValue: 'Back' })}
-      title={
-        <Pressable
-          className="flex-1 flex-row items-center gap-2.5 py-1 px-1"
-          onPress={onOpenInfo}
-          accessibilityRole="button"
-          accessibilityLabel="Open feed info"
-        >
-          {({ pressed }) => (
-            <>
-              <View
-                style={[headerStyles.pressHighlight, pressed && { opacity: 1 }]}
-                className="bg-muted"
-              />
-              <Avatar source={feed.coverImage} size={36} variant={MEDIA_VARIANT_AVATAR} />
-              <View className="flex-1">
-                <Text
-                  className="text-[15px] font-bold leading-snug text-foreground"
-                  numberOfLines={2}
-                >
-                  {feed.title}
-                </Text>
-                <View className="flex-row items-center" style={{ gap: 6 }}>
-                  {creatorHandle ? (
-                    <ProfileHoverCard username={ownerHandle}>
-                      <Text
-                        className="text-sm leading-snug text-muted-foreground shrink"
-                        numberOfLines={1}
-                      >
-                        {creatorHandle}
-                      </Text>
-                    </ProfileHoverCard>
-                  ) : null}
-                  <View className="flex-row items-center" style={{ gap: 2 }}>
-                    <RiGroupLine size="xs" fill={theme.colors.textSecondary} />
-                    <Text className="text-sm leading-snug text-muted-foreground" numberOfLines={1}>
-                      {formatCompactNumber(subscriberCount)}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-              <RiMoreFill width={18} height={18} fill={theme.colors.textSecondary} />
-            </>
-          )}
-        </Pressable>
-      }
-      actions={
-        <>
-          {/* Subscribing to a feed IS liking it: one `FeedLike` row, the same
-          subscription the marketplace and the saved-feeds list read. */}
-          <FeedSubscribeButton
-            isSubscribed={isSubscribed}
-            isSubscribing={isSubscribing}
-            onPress={onToggleSubscribe}
-          />
-
-          <Button
-            appearance="subtle"
-            tone="neutral"
-            iconOnly
-            icon={
-              isPinned ? (
-                <RiPushpinFill size="md" fill={theme.colors.primary} />
-              ) : (
-                <RiPushpinLine size="md" fill={theme.colors.text} />
-              )
-            }
-            onPress={onTogglePin}
-            accessibilityLabel={isPinned ? 'Unpin feed' : 'Pin feed'}
-          />
-        </>
-      }
+  return toElement(Header(Embed(<Pressable
+    className="flex-1 flex-row items-center gap-2.5 py-1 px-1"
+    onPress={onOpenInfo}
+    accessibilityRole="button"
+    accessibilityLabel="Open feed info"
+  >
+    {({ pressed }) => (
+      <>
+        <View
+          style={[headerStyles.pressHighlight, pressed && { opacity: 1 }]}
+          className="bg-muted"
+        />
+        {toElement(LAvatar(feed.coverImage, { variant: MEDIA_VARIANT_AVATAR }).size('lg'))}
+        {toElement(VStack(RawText(feed.title).font('md').weight('bold').leading('easy').foreground('foreground').lines(2), HStack(Embed(creatorHandle ? (
+          <ProfileHoverCard username={ownerHandle}>
+            {toElement(RawText(creatorHandle).font('14').leading('easy').foreground('muted').shrink('normal').lines(1))}
+          </ProfileHoverCard>
+        ) : null), HStack(Icon(RiGroupLine).size('xs').foreground('muted'), RawText(formatCompactNumber(subscriberCount)).font('14').leading('easy').foreground('muted').lines(1)).align('center').spacing('2xs')).align('center').spacing('6')).flex('1'))}
+        {toElement(Icon(RiMoreFill).size('18').foreground('muted'))}
+      </>
+    )}
+  </Pressable>)).onBack(back).backLabel(t('common.back', { defaultValue: 'Back' })).toolbar(Embed(<>
+    {/* Subscribing to a feed IS liking it: one `FeedLike` row, the same
+    subscription the marketplace and the saved-feeds list read. */}
+    <FeedSubscribeButton
+      isSubscribed={isSubscribed}
+      isSubscribing={isSubscribing}
+      onPress={onToggleSubscribe}
     />
-  );
+
+    <Button
+      appearance="subtle"
+      tone="neutral"
+      iconOnly
+      icon={
+        isPinned ? (
+          toElement(Icon(RiPushpinFill).size('md').foreground('primary'))
+        ) : (
+          toElement(Icon(RiPushpinLine).size('md').foreground('foreground'))
+        )
+      }
+      onPress={onTogglePin}
+      accessibilityLabel={isPinned ? 'Unpin feed' : 'Pin feed'}
+    />
+  </>)).inPage());
 });
 
 // Feed info dialog content matching Bluesky's DialogInner
@@ -206,104 +176,28 @@ const FeedInfoContent = React.memo(function FeedInfoContent({
   const { t } = useTranslation();
   const creatorHandle = profileHandle(feed.owner);
 
-  return (
-    <View className="gap-4 px-5 pb-8 pt-2">
-      {/* Avatar + title + share */}
-      <View className="flex-row items-center gap-3.5">
-        <Avatar source={feed.coverImage} size={48} variant={MEDIA_VARIANT_AVATAR} />
-        <View className="flex-1 gap-0.5">
-          <Text className="text-2xl font-bold leading-tight text-foreground" numberOfLines={2}>
-            {feed.title}
-          </Text>
-          {creatorHandle ? (
-            <Text className="text-sm leading-relaxed text-muted-foreground">
-              By{' '}
-              <Text
-                className="underline text-muted-foreground"
-                accessibilityRole="link"
-                onPress={() => {
-                  onClose();
-                  router.push(`/${creatorHandle}`);
-                }}
-              >
-                {creatorHandle}
-              </Text>
-            </Text>
-          ) : null}
-        </View>
-        <Button
-          appearance="subtle"
-          tone="neutral"
-          iconOnly
-          leadingIcon={RiShare2Line}
-          onPress={onShare}
-          accessibilityLabel={t('videos.share', { defaultValue: 'Share' })}
-        />
-      </View>
-
-      {/* Description */}
-      {feed.description ? (
-        <Text className="text-base leading-relaxed text-foreground">{feed.description}</Text>
-      ) : null}
-
-      {/* Subscriber tally — the same `FeedLike` records the subscribe pill writes. */}
-      {subscriberCount > 0 ? (
-        <Text className="text-sm text-muted-foreground">
-          {t('feeds.subscriberCount', { count: subscriberCount })}
-        </Text>
-      ) : null}
-
-      {/* Action buttons */}
-      <View className="flex-row gap-2.5 pt-1">
-        <FeedSubscribeButton
-          isSubscribed={isSubscribed}
-          isSubscribing={isSubscribing}
-          onPress={onToggleSubscribe}
-        />
-        <Button
-          style={{ flex: 1 }}
-          appearance={isPinned ? 'solid' : 'subtle'}
-          tone={isPinned ? 'accent' : 'neutral'}
-          leadingIcon={isPinned ? RiPushpinFill : RiPushpinLine}
-          onPress={onTogglePin}
-        >
-          {isPinned ? 'Unpin feed' : 'Pin feed'}
-        </Button>
-      </View>
-
-      {/* Owner-only edit */}
-      {isOwner ? (
-        <Button
-          appearance="subtle"
-          tone="neutral"
-          leadingIcon={RiEditBoxLine}
-          onPress={() => {
-            onClose();
-            onEdit();
-          }}
-        >
-          Edit feed
-        </Button>
-      ) : null}
-
-      {/* Divider + report */}
-      <Divider />
-      <View className="flex-row items-center justify-between">
-        <Text className="text-sm italic text-muted-foreground">Something wrong? Let us know.</Text>
-        <Button
-          appearance="subtle"
-          tone="neutral"
-          size="sm"
-          onPress={() => {
-            toast('Report submitted', { type: 'info' });
-            onClose();
-          }}
-        >
-          Report feed
-        </Button>
-      </View>
-    </View>
-  );
+  return toElement(VStack(/* Avatar + title + share */ HStack(Embed(<Avatar source={feed.coverImage} size={48} variant={MEDIA_VARIANT_AVATAR} />), VStack(RawText(feed.title).font('24').weight('bold').leading('close').foreground('foreground').lines(2), creatorHandle ? RawText('By', ' ', RawText(creatorHandle).underline().foreground('muted').role('link').onPress(() => {
+    onClose();
+    router.push(`/${creatorHandle}`);
+  })).font('14').leading('relaxed').foreground('muted') : null).flex('1').spacing('2xs'), LButton(Icon(RiShare2Line)).shape('circle').style('subtle').tint('neutral').onPress(onShare).label(t('videos.share', { defaultValue: 'Share' }))).align('center').spacing('14'), /* Description */ feed.description ? RawText(feed.description).font('16').leading('relaxed').foreground('foreground') : null, /* Subscriber tally — the same `FeedLike` records the subscribe pill writes. */ subscriberCount > 0 ? RawText(t('feeds.subscriberCount', { count: subscriberCount })).font('14').leading('20px').foreground('muted') : null, /* Action buttons */ HStack(Embed(<FeedSubscribeButton
+    isSubscribed={isSubscribed}
+    isSubscribing={isSubscribing}
+    onPress={onToggleSubscribe}
+  />), Embed(<Button
+    style={{ flex: 1 }}
+    appearance={isPinned ? 'solid' : 'subtle'}
+    tone={isPinned ? 'accent' : 'neutral'}
+    leadingIcon={isPinned ? RiPushpinFill : RiPushpinLine}
+    onPress={onTogglePin}
+  >
+    {isPinned ? 'Unpin feed' : 'Pin feed'}
+  </Button>)).padding('top', 'xs').spacing('10'), /* Owner-only edit */ isOwner ? LButton(Icon(RiEditBoxLine), LText('Edit feed')).style('subtle').tint('neutral').onPress(() => {
+    onClose();
+    onEdit();
+  }) : null, /* Divider + report */ LDivider(), HStack(RawText('Something wrong? Let us know.').font('14').leading('20px').italic().foreground('muted'), LButton(LText('Report feed')).style('subtle').tint('neutral').size('sm').onPress(() => {
+    toast('Report submitted', { type: 'info' });
+    onClose();
+  })).align('center').justify('between')).padding('horizontal', 'xl').padding('bottom', '3xl').padding('top', 'sm').spacing('lg'));
 });
 
 // Profiles tab
@@ -312,13 +206,9 @@ const ProfilesTab = React.memo(function ProfilesTab({ members }: { members: Feed
     return <EmptyState title="No profiles yet" sticker="feedPageEmpty" />;
   }
 
-  return (
-    <View style={styles.profilesList}>
-      {members.map((member) => (
-        <ProfileCard key={member.id} profile={member} showFollowButton />
-      ))}
-    </View>
-  );
+  return toElement(VStack(Embed(members.map((member) => (
+    <ProfileCard key={member.id} profile={member} showFollowButton />
+  )))).padding('all', 'lg').spacing('xs'));
 });
 
 // Topics tab
@@ -329,18 +219,12 @@ const TopicsTab = React.memo(function TopicsTab({ keywords }: { keywords: string
     return <EmptyState title="No topics yet" sticker="feedPageEmpty" />;
   }
 
-  return (
-    <View style={styles.topicsList}>
-      {keywords.map((keyword) => (
-        <View key={keyword} style={[styles.topicRow, { borderBottomColor: theme.colors.border }]}>
-          <View className="w-10 h-10 rounded-full items-center justify-center bg-muted">
-            <RiHashtag width={18} height={18} fill={theme.colors.textSecondary} />
-          </View>
-          <Text className="text-base font-medium text-foreground">{keyword}</Text>
-        </View>
-      ))}
+  return toElement(VStack(Embed(keywords.map((keyword) => (
+    <View key={keyword} style={[styles.topicRow, { borderBottomColor: theme.colors.border }]}>
+      {toElement(VStack(Icon(RiHashtag).size('18').foreground('muted')).frame({ width: '4xl', height: '4xl' }).background('mutedFill').corner('infinite').align('center').justify('center'))}
+      {toElement(RawText(keyword).font('16').leading('normal').weight('medium').foreground('foreground'))}
     </View>
-  );
+  )))).padding('all', 'lg'));
 });
 
 // Write-review dialog. Opened and closed through `control`; the draft resets
@@ -388,18 +272,7 @@ const WriteReviewDialog = React.memo(function WriteReviewDialog({
       placement={{ base: 'bottom', md: 'center' }}
       actions={actions}
     >
-      <View className="gap-4">
-        <View className="items-center py-1">
-          <RatingInput value={rating} onChange={setRating} accessibilityLabel="Rating" />
-        </View>
-        <Textarea
-          value={text}
-          onValueChange={setText}
-          placeholder={t('feeds.detail.reviewPlaceholder')}
-          maxLength={500}
-          rows={4}
-        />
-      </View>
+      {toElement(VStack(VStack(Embed(<RatingInput value={rating} onChange={setRating} accessibilityLabel="Rating" />)).padding('vertical', 'xs').align('center'), TextEditor([text, setText]).placeholder(t('feeds.detail.reviewPlaceholder')).maxLength(500).rows(4)).spacing('lg'))}
     </Dialog>
   );
 });
@@ -462,98 +335,57 @@ const ReviewsTab = React.memo(function ReviewsTab({ feedId }: { feedId: string }
     return <ListSkeleton />;
   }
 
-  return (
-    <View className="p-4 gap-1">
-      <Button
-        style={{ marginBottom: 8 }}
-        appearance="outline"
-        tone="neutral"
-        leadingIcon={RiEditBoxLine}
-        onPress={() => reviewDialog.open()}
-      >
-        Write a Review
-      </Button>
+  return toElement(VStack(LButton(Icon(RiEditBoxLine), LText('Write a Review')).style('outline').tint('neutral').onPress(() => reviewDialog.open()).margin('bottom', 'sm'), Embed(reviews.length === 0 ? (
+    <EmptyState
+      title="No reviews yet"
+      subtitle="Be the first to leave a review"
+      sticker="feedPageEmpty"
+    />
+  ) : (
+    reviews.map((review) => {
+      const reviewId = review.id || String(review._id);
+      // Oxy owns identity: the reviewer's name is `name.displayName`, and an
+      // unresolved reviewer degrades to their handle before "Anonymous".
+      const reviewerHandle = profileHandle(review.reviewer);
+      const reviewerName = displayNameOrHandle(
+        review.reviewer?.name?.displayName,
+        reviewerHandle || 'Anonymous',
+      );
+      const date = review.createdAt
+        ? new Date(review.createdAt).toLocaleDateString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            year: 'numeric',
+          })
+        : '';
 
-      {reviews.length === 0 ? (
-        <EmptyState
-          title="No reviews yet"
-          subtitle="Be the first to leave a review"
-          sticker="feedPageEmpty"
-        />
-      ) : (
-        reviews.map((review) => {
-          const reviewId = review.id || String(review._id);
-          // Oxy owns identity: the reviewer's name is `name.displayName`, and an
-          // unresolved reviewer degrades to their handle before "Anonymous".
-          const reviewerHandle = profileHandle(review.reviewer);
-          const reviewerName = displayNameOrHandle(
-            review.reviewer?.name?.displayName,
-            reviewerHandle || 'Anonymous',
-          );
-          const date = review.createdAt
-            ? new Date(review.createdAt).toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-            : '';
-
-          return (
-            <View
-              key={reviewId}
-              style={[reviewStyles.reviewCard, { borderBottomColor: theme.colors.border }]}
-            >
-              <View className="flex-row items-start gap-2.5">
-                <Avatar
-                  source={review.reviewer?.avatar ?? undefined}
-                  size={36}
-                  variant={MEDIA_VARIANT_AVATAR}
-                />
-                <View className="flex-1 gap-[3px]">
-                  <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
-                    {reviewerName}
-                  </Text>
-                  <View className="flex-row items-center gap-2">
-                    <Rating
-                      variant="stars"
-                      size="sm"
-                      value={review.rating || 0}
-                      starColor={theme.colors.primary}
-                    />
-                    {date ? <Text className="text-xs text-muted-foreground">{date}</Text> : null}
-                  </View>
-                </View>
-              </View>
-              {review.reviewText ? (
-                <Text className="text-sm leading-5 text-foreground">{review.reviewText}</Text>
-              ) : null}
-            </View>
-          );
-        })
-      )}
-
-      {hasNextPage && (
-        <Button
-          style={{ marginVertical: 12 }}
-          appearance="plain"
-          tone="accent"
-          loading={isFetchingNextPage}
-          onPress={handleLoadMore}
+      return (
+        <View
+          key={reviewId}
+          style={[reviewStyles.reviewCard, { borderBottomColor: theme.colors.border }]}
         >
-          Load more reviews
-        </Button>
-      )}
-
-      <WriteReviewDialog
-        control={reviewDialog}
-        onSubmit={handleSubmitReview}
-        submitting={isSubmitting}
-      />
-    </View>
-  );
+          {toElement(HStack(LAvatar(review.reviewer?.avatar ?? undefined, { variant: MEDIA_VARIANT_AVATAR }).size('lg'), VStack(RawText(reviewerName).font('md').weight('semibold').foreground('foreground').lines(1), HStack(Embed(<Rating
+            variant="stars"
+            size="sm"
+            value={review.rating || 0}
+            starColor={theme.colors.primary}
+          />), date ? RawText(date).font('xs').leading('16px').foreground('muted') : null).align('center').spacing('sm')).flex('1').spacing('3')).align('start').spacing('10'))}
+          {review.reviewText ? (
+            toElement(RawText(review.reviewText).font('14').leading('20px').foreground('foreground'))
+          ) : null}
+        </View>
+      );
+    })
+  )), Embed(hasNextPage && (
+    toElement(LButton(LText('Load more reviews')).style('plain').tint('accent').loading(isFetchingNextPage).onPress(handleLoadMore).margin('vertical', 'md'))
+  )), Embed(<WriteReviewDialog
+    control={reviewDialog}
+    onSubmit={handleSubmitReview}
+    submitting={isSubmitting}
+  />)).padding('all', 'lg').spacing('xs'));
 });
 
-function CustomFeedTimelineScreen() {
+const CustomFeedTimelineScreen = screen(function CustomFeedTimelineScreen() {
   const router = useRouter();
   const theme = useTheme();
   const { t } = useTranslation();
@@ -675,18 +507,14 @@ function CustomFeedTimelineScreen() {
 
   const tabBar = useMemo(
     () => (
-      <Tabs value={activeTab} onValueChange={handleTabPress} variant="underline">
-        {TABS.map((tab: { id: string; label: string; count?: number }) => (
-          <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
-        ))}
-      </Tabs>
+      toElement(LTabs([activeTab, handleTabPress], TABS.map((tab: { id: string; label: string; count?: number }) => TabItem(tab.id, tab.label).count(tab.count))).style('underline'))
     ),
     [TABS, activeTab, handleTabPress, feedId],
   );
 
   const listHeader = useMemo(() => {
     if (!feed) return null;
-    return <View>{tabBar}</View>;
+    return toElement(VStack(Embed(tabBar)));
   }, [feed, tabBar]);
 
   // A missing route param can never resolve to a feed — surface it as the same
@@ -694,83 +522,48 @@ function CustomFeedTimelineScreen() {
   const hasError = feedQuery.isError || feedId.length === 0;
   const isLoading = feedQuery.isPending && !hasError;
 
-  return (
-    <Screen
-      scroll="auto"
-      header={
-        // Compact Bluesky-style header
-        feed ? (
-          <FeedHeaderBar
-            feed={feed}
-            subscriberCount={subscriberCount}
-            isSubscribed={isSubscribed}
-            isSubscribing={isSubscribing}
-            onToggleSubscribe={onToggleSubscribe}
-            isPinned={isPinned}
-            onTogglePin={onTogglePin}
-            onOpenInfo={openInfoSheet}
-          />
-        ) : (
-          <PageHeader
-            title="Feed"
-            onBack={back}
-            backLabel={t('common.back', { defaultValue: 'Back' })}
-          />
-        )
-      }
-    >
-      {hasError ? (
-        <View className="flex-1 items-center justify-center">
-          <Text style={{ color: theme.colors.error || theme.colors.textSecondary }}>
-            {t('feeds.loadError')}
-          </Text>
-        </View>
-      ) : isLoading ? (
-        <DetailSkeleton />
-      ) : activeTab === 'recent' ? (
-        // `recent` is the ONLY feed tab and it is the virtualized, scroll-owning
-        // Feed (NOT scrollEnabled={false}) — it owns the document scroll on web
-        // (window virtualizer) with the tab bar passed as its listHeaderComponent.
-        // It renders the stored definition through the engine timeline (the same
-        // `/feeds/:id/timeline` the home custom tabs use), so definition-based
-        // feeds render here too. The other tabs (profiles/topics/reviews) render
-        // NON-feed content in the screen's own scroller.
-        <Feed type="custom" filters={{ customFeedId: feedId }} listHeaderComponent={listHeader} />
-      ) : (
-        <ScreenScrollView stickyHeaderIndices={[0]}>
-          {tabBar}
-          {activeTab === 'profiles' && <ProfilesTab members={members} />}
-          {activeTab === 'topics' && <TopicsTab keywords={keywords} />}
-          {activeTab === 'reviews' && <ReviewsTab feedId={feedId} />}
-        </ScreenScrollView>
-      )}
-
-      {/* Feed info */}
-      {feed && (
-        <Dialog
-          control={infoDialog}
-          label={feed.title}
-          placement={{ base: 'bottom', md: 'center' }}
-          contentPadding={0}
-        >
-          <FeedInfoContent
-            feed={feed}
-            subscriberCount={subscriberCount}
-            isSubscribed={isSubscribed}
-            isSubscribing={isSubscribing}
-            isPinned={isPinned}
-            isOwner={isOwner}
-            onToggleSubscribe={onToggleSubscribe}
-            onTogglePin={onTogglePin}
-            onEdit={onEdit}
-            onShare={onShare}
-            onClose={closeInfoSheet}
-          />
-        </Dialog>
-      )}
-    </Screen>
-  );
-}
+  return Group(Embed(hasError ? (
+    toElement(VStack(Embed(<Text style={{ color: theme.colors.error || theme.colors.textSecondary }}>
+      {t('feeds.loadError')}
+    </Text>)).flex('1').align('center').justify('center'))
+  ) : isLoading ? (
+    <DetailSkeleton />
+  ) : activeTab === 'recent' ? (
+    // `recent` is the ONLY feed tab and it is the virtualized, scroll-owning
+    // Feed (NOT scrollEnabled={false}) — it owns the document scroll on web
+    // (window virtualizer) with the tab bar passed as its listHeaderComponent.
+    // It renders the stored definition through the engine timeline (the same
+    // `/feeds/:id/timeline` the home custom tabs use), so definition-based
+    // feeds render here too. The other tabs (profiles/topics/reviews) render
+    // NON-feed content in the screen's own scroller.
+    (<Feed type="custom" filters={{ customFeedId: feedId }} listHeaderComponent={listHeader} />)
+  ) : (
+    toElement(ScrollView(Embed(tabBar), Embed(activeTab === 'profiles' && <ProfilesTab members={members} />), Embed(activeTab === 'topics' && <TopicsTab keywords={keywords} />), Embed(activeTab === 'reviews' && <ReviewsTab feedId={feedId} />)).stickyIndices([0]))
+  )), /* Feed info */ Embed(feed && (
+    toElement(LDialog(Embed(<FeedInfoContent
+      feed={feed}
+      subscriberCount={subscriberCount}
+      isSubscribed={isSubscribed}
+      isSubscribing={isSubscribing}
+      isPinned={isPinned}
+      isOwner={isOwner}
+      onToggleSubscribe={onToggleSubscribe}
+      onTogglePin={onTogglePin}
+      onEdit={onEdit}
+      onShare={onShare}
+      onClose={closeInfoSheet}
+    />)).label(feed.title).presentAt('bottom', { md: 'center' }).padding('none').control(infoDialog))
+  ))).screenScroll('auto').header(feed ? Embed((<FeedHeaderBar
+    feed={feed}
+    subscriberCount={subscriberCount}
+    isSubscribed={isSubscribed}
+    isSubscribing={isSubscribing}
+    onToggleSubscribe={onToggleSubscribe}
+    isPinned={isPinned}
+    onTogglePin={onTogglePin}
+    onOpenInfo={openInfoSheet}
+  />)) : Header('Feed').onBack(back).backLabel(t('common.back', { defaultValue: 'Back' })).inPage());
+});
 
 const headerStyles = StyleSheet.create({
   pressHighlight: {
@@ -781,20 +574,13 @@ const headerStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  profilesList: {
-    padding: 16,
-    gap: 4,
-  },
-  topicsList: {
-    padding: 16,
-  },
   topicRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     paddingVertical: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-  },
+  }
 });
 
 const reviewStyles = StyleSheet.create({

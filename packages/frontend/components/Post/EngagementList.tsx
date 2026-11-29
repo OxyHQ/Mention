@@ -2,11 +2,8 @@ import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Screen } from '@oxy.so/bloom/screen';
-import { VirtualList } from '@oxy.so/bloom/list';
 import type { Href } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Button } from '@oxy.so/bloom/button';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { feedService } from '@/services/feedService';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
@@ -16,6 +13,9 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { logger } from '@oxy.so/core/logger';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import type { PostUser } from '@mention/shared-types';
+
+import { Button as LButton, Embed, Header, Icon, toElement } from '@oxy.so/bloom-language';
+import { VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
 
 /** Placeholder rows painted while the first page of engagers loads. */
 const SKELETON_ROW_COUNT = 8;
@@ -131,56 +131,25 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
   return (
     <Screen
       header={
-        <PageHeader
-          title={title}
-          onBack={null}
-          safeArea={false}
-          actions={
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiCloseLine}
-              accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-              onPress={onClose}
-            />
-          }
-        />
+        toElement(Header(title).onBack(null).safeArea(false).toolbar(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').label(t('common.close', { defaultValue: 'Close' })).onPress(onClose)).inPage())
       }
     >
-      <VirtualList
-        screen={{}}
-        data={loading || failed ? [] : users}
-        renderItem={renderUser}
-        keyExtractor={(item) => item.id}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.5}
-        ListFooterComponent={loadingMore ? <ListSkeleton count={2} /> : undefined}
-        ListEmptyComponent={
-          loading ? (
-            <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />
-          ) : failed ? (
-            <EmptyState
-              error={{
-                title: t('post.engagement.loadError', { defaultValue: "Couldn't load this list" }),
-                message: t('post.engagement.loadErrorMessage', {
-                  defaultValue: 'Check your connection and try again.',
-                }),
-                onRetry: () => loadUsers(),
-              }}
-            />
-          ) : (
-            <EmptyState
-              title={
-                type === 'likes'
-                  ? t('post.engagement.noLikes', { defaultValue: 'No likes yet' })
-                  : t('post.engagement.noReposts', { defaultValue: 'No reposts yet' })
-              }
-              sticker="postNoEngagement"
-            />
-          )
+      {toElement(LVirtualList(loading || failed ? [] : users, renderUser).screen().itemKey((item) => item.id).onEndReached(handleLoadMore, 0.5).footerContent(loadingMore ? Embed(<ListSkeleton count={2} />) : null).emptyState(loading ? Embed((<ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />)) : failed ? Embed((<EmptyState
+        error={{
+          title: t('post.engagement.loadError', { defaultValue: "Couldn't load this list" }),
+          message: t('post.engagement.loadErrorMessage', {
+            defaultValue: 'Check your connection and try again.',
+          }),
+          onRetry: () => loadUsers(),
+        }}
+      />)) : Embed((<EmptyState
+        title={
+          type === 'likes'
+            ? t('post.engagement.noLikes', { defaultValue: 'No likes yet' })
+            : t('post.engagement.noReposts', { defaultValue: 'No reposts yet' })
         }
-      />
+        sticker="postNoEngagement"
+      />))))}
     </Screen>
   );
 };

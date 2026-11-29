@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Text, View, type DimensionValue, type ViewInstance } from 'react-native';
+import { type DimensionValue, type ViewInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { PostPodcastContent } from '@mention/shared-types/post';
 import { useViewableVisible } from '@oxy.so/bloom/video-playback';
@@ -7,6 +7,8 @@ import { useVisibleReference } from '@/hooks/useVisibleReference';
 import { syraPodcastCards } from '@/lib/references/syraPodcastCards';
 import { PodcastCard } from './PodcastCard';
 import { PodcastSaveButton } from './PodcastSaveButton';
+
+import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 /** Even cached pre-migration feed objects contribute ONLY their ID. */
 export function PostPodcastAttachment({
@@ -29,33 +31,20 @@ export function PostPodcastAttachment({
   const visible = useViewableVisible({ viewabilityKey: postId, target: cardRef });
   const state = useVisibleReference(syraPodcastCards, podcast.syraPodcastId, visible);
   const value = state.status === 'ready' ? state.value : undefined;
-  return (
-    <View
-      ref={cardRef}
-      testID="syra-podcast-card"
-      style={{ width, height }}
-      className="rounded-2xl overflow-hidden"
-    >
-      {value ? (
-        <PodcastCard
-          title={value.title}
-          author={value.author}
-          artworkUrl={value.artworkUrl}
-          showUrl={value.showUrl}
-          width="100%"
-          height={height}
-          onPress={onPress}
-          saveButton={showSaveButton ? <PodcastSaveButton podcastId={value.id} /> : undefined}
-        />
-      ) : (
-        <View className="flex-1 justify-center bg-card p-4">
-          <Text accessibilityLiveRegion="polite" className="text-muted-foreground">
-            {state.status === 'loading'
-              ? t('podcast.loading', { defaultValue: 'Loading Syra podcast…' })
-              : t('podcast.unavailable', { defaultValue: 'This Syra podcast is unavailable' })}
-          </Text>
-        </View>
-      )}
-    </View>
-  );
+  return toElement(VStack(Embed(value ? (
+    <PodcastCard
+      title={value.title}
+      author={value.author}
+      artworkUrl={value.artworkUrl}
+      showUrl={value.showUrl}
+      width="100%"
+      height={height}
+      onPress={onPress}
+      saveButton={showSaveButton ? <PodcastSaveButton podcastId={value.id} /> : undefined}
+    />
+  ) : (
+    toElement(VStack(RawText(state.status === 'loading'
+      ? t('podcast.loading', { defaultValue: 'Loading Syra podcast…' })
+      : t('podcast.unavailable', { defaultValue: 'This Syra podcast is unavailable' })).foreground('muted').liveRegion('polite')).padding('all', 'lg').background('card').flex('1').justify('center'))
+  ))).frame({ width: width, height: height }).corner('lg').clipped().ref(cardRef).testID('syra-podcast-card'));
 }

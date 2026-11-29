@@ -1,11 +1,8 @@
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { View } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { Button } from '@oxy.so/bloom/button';
 import { Text } from '@oxy.so/bloom/typography';
 
 import { LinkifiedText } from '@/components/common/LinkifiedText';
@@ -16,6 +13,8 @@ import { useStorePost } from '@/hooks/useStorePost';
 import { formatFullTimestamp } from '@/utils/dateUtils';
 import { EmptyState } from '@/components/common/EmptyState';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+
+import { Button as LButton, Embed, Header, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   intro: {
@@ -80,7 +79,7 @@ export default function PostCorrectionsScreen() {
         })}
       />
       <Screen
-        header={<PageHeader title={title} backLabel={t('common.back', { defaultValue: 'Back' })} />}
+        header={toElement(Header(title).backLabel(t('common.back', { defaultValue: 'Back' })).inPage())}
       >
         <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 64 }}>
           <Text style={textStyles.intro}>
@@ -93,19 +92,11 @@ export default function PostCorrectionsScreen() {
           {isLoading ? (
             <ListSkeleton />
           ) : isError ? (
-            // An unreachable trail must not render as an empty one: "no
-            // corrections" over an outage would say the post was never
-            // changed, which is the opposite of what the marker promised.
-            <View className="items-center gap-3 px-4 py-10">
-              <Text style={textStyles.errorText}>
-                {t('post.corrections.error', {
-                  defaultValue: "Couldn't load this post's correction history.",
-                })}
-              </Text>
-              <Button onPress={() => void refetch()}>
-                {t('post.corrections.retry', { defaultValue: 'Try again' })}
-              </Button>
-            </View>
+            toElement(VStack(Embed(<Text style={textStyles.errorText}>
+              {t('post.corrections.error', {
+                defaultValue: "Couldn't load this post's correction history.",
+              })}
+            </Text>), LButton(LText(t('post.corrections.retry', { defaultValue: 'Try again' }))).onPress(() => void refetch())).padding('horizontal', 'lg').padding('vertical', '4xl').align('center').spacing('md'))
           ) : corrections.length === 0 ? (
             <EmptyState
               title={t('post.corrections.empty', {
@@ -179,11 +170,5 @@ export default function PostCorrectionsScreen() {
 /** One entry in the trail: what it was called, when, and what it said. */
 function Version({ title, subtitle, text }: { title: string; subtitle: string; text: string }) {
   const textStyles = useTextStyles();
-  return (
-    <View className="border-border border-t px-4 py-4">
-      <Text style={textStyles.versionTitle}>{title}</Text>
-      <Text style={textStyles.versionSubtitle}>{subtitle}</Text>
-      <LinkifiedText text={text} className="text-foreground mt-2 text-[15px]" />
-    </View>
-  );
+  return toElement(VStack(Embed(<Text style={textStyles.versionTitle}>{title}</Text>), Embed(<Text style={textStyles.versionSubtitle}>{subtitle}</Text>), Embed(<LinkifiedText text={text} className="text-foreground mt-2 text-[15px]" />)).padding('horizontal', 'lg').padding('vertical', 'lg').border('border', 'thin', 'top'));
 }

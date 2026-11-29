@@ -26,6 +26,8 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { Link, type Href } from '@/lib/navigation/router';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 
+import { Embed, HStack, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+
 // Inline indicator icons (boost/reply) are subtler than the action-bar glyphs.
 const INDICATOR_ICON_SIZE = 14;
 
@@ -261,12 +263,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
 
   const timeLabel = useTimeAgo(date);
   const timeText = timeLabel ? (
-    <Text
-      className="text-muted-foreground text-[15px] leading-tight web:whitespace-nowrap"
-      style={{ flexShrink: 0 }}
-    >
-      {'\u00B7'} {timeLabel}
-    </Text>
+    toElement(RawText('·', ' ', timeLabel).foreground('muted').font('md').leading('close').shrink('never').when('web', (v) => v.noWrap()))
   ) : null;
   // Collaborative posts (owner + accepted collaborators) render each author's
   // FIRST name as its own tappable link to that author's profile. Reduce the
@@ -391,7 +388,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
     // The cluster is a Bloom `AvatarGroup` and not a `LiveAvatar`, so a
     // reposted row cannot carry the Syra live badge — the badge belongs to
     // one person and this slot no longer represents one.
-    <ProfileHoverCard
+    (<ProfileHoverCard
       username={isCollabByline ? undefined : user.handle}
       disable={disableHoverCard}
     >
@@ -414,7 +411,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
           max={20}
         />
       </TouchableOpacity>
-    </ProfileHoverCard>
+    </ProfileHoverCard>)
   ) : (
     <ProfileHoverCard username={user.handle} disable={disableHoverCard}>
       <LiveAvatar
@@ -438,7 +435,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
           className={compact ? 'ml-auto shrink-0 px-2' : 'px-2'}
           style={{ marginTop: compact ? 0 : headerTopOffset }}
         >
-          <RiMoreFill width={18} height={18} fill={theme.colors.textSecondary} />
+          {toElement(Icon(RiMoreFill).size('18').foreground('muted'))}
         </TouchableOpacity>
       </DropdownMenuTrigger>
       {menuOpen ? menu : null}
@@ -475,185 +472,137 @@ const PostHeader: React.FC<PostHeaderProps> = ({
     />
   );
 
-  return (
-    <View className="flex-row items-start justify-between" style={{ paddingHorizontal }}>
-      {compact ? null : avatar}
-      <View className="flex-1 min-w-0" style={{ gap: HEADER_CONTENT_GAP }}>
-        {contextTop}
-        <View
-          className={compact ? 'flex-row items-center' : 'flex-row items-end'}
-          style={{ gap: ROW_GAP }}
-        >
-          {compact ? avatar : null}
-          {/* Bluesky-style identity line: the display name takes the space it
-              needs (no width cap); the @handle gives way first (shrinks
-              aggressively); the trailing "\u00B7 time" never wraps and stays visible.
-              With NO display name the @handle becomes the bold primary (rendered
-              ONCE here \u2014 the trailing muted handle is suppressed), never blank. */}
-          {isCollabByline ? (
-            <View className="flex-row items-end flex-shrink" style={{ minWidth: 0 }}>
-              <Text
-                className="text-foreground text-[15px] font-semibold leading-tight"
-                style={{ flexShrink: 1, minWidth: 0 }}
-                numberOfLines={2}
-              >
-                {headerAuthors.map((a, i) => {
-                  const isLast = i === headerAuthors.length - 1;
-                  // A channel signing with its writer is not a list of
-                  // co-authors: the channel published it and a person wrote
-                  // it, so the byline reads "Notas de Nate by Nate". `and`
-                  // would claim they authored it jointly.
-                  const separator =
-                    i === 0
-                      ? ''
-                      : isLast
-                        ? bylineNamesWriter
-                          ? t('collab.by', { defaultValue: ' by ' })
-                          : t('collab.and', { defaultValue: ' and ' })
-                        : ', ';
-                  // Each first name links to that author's own profile; falls
-                  // back to plain text when the author has no resolvable handle.
-                  return (
-                    <React.Fragment key={`${a.handle || 'author'}-${i}`}>
-                      {separator}
-                      {linkAuthors && a.href ? (
-                        <Link
-                          href={a.href}
-                          push
-                          onPress={stopAtLink}
-                          accessibilityLabel={a.firstName}
-                        >
-                          {a.firstName}
-                        </Link>
-                      ) : (
-                        <Text>{a.firstName}</Text>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </Text>
-            </View>
-          ) : (
-            // The whole identity line \u2014 name, `@handle` and the federated badge
-            // \u2014 is one hover target, so pointing at ANY part of it previews the
-            // author (the avatar is its own target above).
-            <ProfileHoverCard
-              username={user.handle}
-              disable={disableHoverCard}
-              style={{ minWidth: 0, flexShrink: 1 }}
-            >
-              <View
-                className={detail ? 'items-start' : 'flex-row items-end flex-shrink'}
-                style={{ minWidth: 0 }}
-              >
-                {detail ? (
-                  <>
-                    <View className="flex-row items-center">
-                      {identityName}
-                      {identityBadge}
-                    </View>
-                    {identityHandle}
-                  </>
-                ) : (
-                  <>
-                    {identityName}
-                    {identityHandle}
-                    {identityBadge}
-                  </>
-                )}
-              </View>
-            </ProfileHoverCard>
-          )}
-          {timeSlot ??
-            (!detail &&
-              timeText &&
-              (postHref ? (
+  return toElement(HStack(Embed(compact ? null : avatar), Embed(<View className="flex-1 min-w-0" style={{ gap: HEADER_CONTENT_GAP }}>
+    {contextTop}
+    <View
+      className={compact ? 'flex-row items-center' : 'flex-row items-end'}
+      style={{ gap: ROW_GAP }}
+    >
+      {compact ? avatar : null}
+      {/* Bluesky-style identity line: the display name takes the space it
+          needs (no width cap); the @handle gives way first (shrinks
+          aggressively); the trailing "\u00B7 time" never wraps and stays visible.
+          With NO display name the @handle becomes the bold primary (rendered
+          ONCE here \u2014 the trailing muted handle is suppressed), never blank. */}
+      {isCollabByline ? (
+        toElement(HStack(RawText(headerAuthors.map((a, i) => {
+          const isLast = i === headerAuthors.length - 1;
+          // A channel signing with its writer is not a list of
+          // co-authors: the channel published it and a person wrote
+          // it, so the byline reads "Notas de Nate by Nate". `and`
+          // would claim they authored it jointly.
+          const separator =
+            i === 0
+              ? ''
+              : isLast
+                ? bylineNamesWriter
+                  ? t('collab.by', { defaultValue: ' by ' })
+                  : t('collab.and', { defaultValue: ' and ' })
+                : ', ';
+          // Each first name links to that author's own profile; falls
+          // back to plain text when the author has no resolvable handle.
+          return (
+            <React.Fragment key={`${a.handle || 'author'}-${i}`}>
+              {separator}
+              {linkAuthors && a.href ? (
                 <Link
-                  href={postHref}
+                  href={a.href}
                   push
-                  asChild
-                  onPress={(event) => {
-                    stopAtLink(event);
-                    onPressTime?.();
-                  }}
+                  onPress={stopAtLink}
+                  accessibilityLabel={a.firstName}
                 >
-                  {timeText}
+                  {a.firstName}
                 </Link>
               ) : (
-                timeText
-              )))}
-          {isEdited ? (
-            // `flexShrink: 0` because an indicator glyph has no width to give up
-            // and the identity line's other children are already shrink-ranked
-            // against each other — the `@handle` is what yields.
-            //
-            // `alignSelf: 'center'` for the same reason {@link AccountBadge} above
-            // uses `self-center`: this row is `items-end`, so a child's BOTTOM
-            // edge is the shared line — and a text box's bottom is its descender,
-            // several pixels below the letters. An icon hung from that line reads
-            // as sunk. Centring it against the row puts it on the text's optical
-            // middle, where the badge already sits.
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={t('post.editedIndicator', { defaultValue: 'Edited' })}
-              hitSlop={tokens.hitSlop.md}
-              style={{ flexShrink: 0, alignSelf: 'center' }}
-              onPress={() => toast(t('post.editedToast', { defaultValue: 'This post was edited' }))}
+                <Text>{a.firstName}</Text>
+              )}
+            </React.Fragment>
+          );
+        })).frame({ minWidth: 'none' }).foreground('foreground').font('md').weight('semibold').leading('close').shrink('normal').lines(2)).frame({ minWidth: 'none' }).align('end').shrink('normal'))
+      ) : (
+        // The whole identity line \u2014 name, `@handle` and the federated badge
+        // \u2014 is one hover target, so pointing at ANY part of it previews the
+        // author (the avatar is its own target above).
+        (<ProfileHoverCard
+          username={user.handle}
+          disable={disableHoverCard}
+          style={{ minWidth: 0, flexShrink: 1 }}
+        >
+          <View
+            className={detail ? 'items-start' : 'flex-row items-end flex-shrink'}
+            style={{ minWidth: 0 }}
+          >
+            {detail ? (
+              <>
+                {toElement(HStack(Embed(identityName), Embed(identityBadge)).align('center'))}
+                {identityHandle}
+              </>
+            ) : (
+              <>
+                {identityName}
+                {identityHandle}
+                {identityBadge}
+              </>
+            )}
+          </View>
+        </ProfileHoverCard>)
+      )}
+      {timeSlot ??
+        (!detail &&
+          timeText &&
+          (postHref ? (
+            <Link
+              href={postHref}
+              push
+              asChild
+              onPress={(event) => {
+                stopAtLink(event);
+                onPressTime?.();
+              }}
             >
-              <RiPencilLine
-                width={INDICATOR_ICON_SIZE}
-                height={INDICATOR_ICON_SIZE}
-                fill={theme.colors.textSecondary}
-              />
-            </TouchableOpacity>
-          ) : null}
-          {isPrivateMention ? (
-            // Same placement and alignment as the edited marker above.
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={t('privateMentions.badge', { defaultValue: 'Private mention' })}
-              hitSlop={tokens.hitSlop.md}
-              style={{ flexShrink: 0, alignSelf: 'center' }}
-              onPress={() =>
-                toast(
-                  t('privateMentions.onlyMentioned', {
-                    defaultValue: 'Only visible to the people mentioned',
-                  }),
-                )
-              }
-              testID="post-private-mention-badge"
-            >
-              <RiLockLine
-                width={INDICATOR_ICON_SIZE}
-                height={INDICATOR_ICON_SIZE}
-                fill={theme.colors.textSecondary}
-              />
-            </TouchableOpacity>
-          ) : null}
-          {laneSlot}
-          {showRepost && (
-            <View accessibilityRole="image" accessibilityLabel="Reposted">
-              <RiRepeat2Line
-                width={INDICATOR_ICON_SIZE}
-                height={INDICATOR_ICON_SIZE}
-                fill={theme.colors.textSecondary}
-              />
-            </View>
-          )}
-          {compact ? menuButton : null}
-          {showReply && (
-            <View className="flex-row items-center" style={{ gap: ROW_GAP }}>
-              <RiChat3Fill size="xs" fill={theme.colors.textSecondary} />
-              <Text className="text-muted-foreground text-xs">Replied</Text>
-            </View>
-          )}
+              {timeText}
+            </Link>
+          ) : (
+            timeText
+          )))}
+      {isEdited ? (
+        toElement(VStack(Embed(<RiPencilLine
+          width={INDICATOR_ICON_SIZE}
+          height={INDICATOR_ICON_SIZE}
+          fill={theme.colors.textSecondary}
+        />)).shrink('never').alignSelf('center').role('button').label(t('post.editedIndicator', { defaultValue: 'Edited' })).hitSlop('md').onPress(() => toast(t('post.editedToast', { defaultValue: 'This post was edited' }))).pressFade())
+      ) : null}
+      {isPrivateMention ? (
+        toElement(VStack(Embed(<RiLockLine
+          width={INDICATOR_ICON_SIZE}
+          height={INDICATOR_ICON_SIZE}
+          fill={theme.colors.textSecondary}
+        />)).shrink('never').alignSelf('center').role('button').label(t('privateMentions.badge', { defaultValue: 'Private mention' })).hitSlop('md').onPress(() =>
+          toast(
+            t('privateMentions.onlyMentioned', {
+              defaultValue: 'Only visible to the people mentioned',
+            }),
+          )).testID('post-private-mention-badge').pressFade())
+      ) : null}
+      {laneSlot}
+      {showRepost && (
+        toElement(VStack(Embed(<RiRepeat2Line
+          width={INDICATOR_ICON_SIZE}
+          height={INDICATOR_ICON_SIZE}
+          fill={theme.colors.textSecondary}
+        />)).role('image').label('Reposted'))
+      )}
+      {compact ? menuButton : null}
+      {showReply && (
+        <View className="flex-row items-center" style={{ gap: ROW_GAP }}>
+          {toElement(Icon(RiChat3Fill).size('xs').foreground('muted'))}
+          {toElement(RawText('Replied').foreground('muted').font('xs').leading('16px'))}
         </View>
-        {bylineSlot}
-        {children ? <View>{children}</View> : null}
-      </View>
-      {compact ? null : menuButton}
+      )}
     </View>
-  );
+    {bylineSlot}
+    {children ? toElement(VStack(Embed(children))) : null}
+  </View>), Embed(compact ? null : menuButton)).padding('horizontal', paddingHorizontal).align('start').justify('between'));
 };
 
 export default React.memo(PostHeader);
