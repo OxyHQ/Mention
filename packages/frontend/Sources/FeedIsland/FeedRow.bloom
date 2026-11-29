@@ -66,10 +66,18 @@ public struct NameLine: View, Equatable {
   let time: String
   var edited: Bool = false
   var boost: Bool = false
+  /// The name opens the author's profile, as UserName's link does (not in a quote card, whose
+  /// press opens the quote).
+  var nameOpens: Bool = false
+  var onName: () -> Void = {}
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .none) {
-      Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+      if nameOpens {
+        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal).onPress { onName() }
+      } else {
+        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+      }
       if author.isVerified {
         Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
       }
@@ -391,7 +399,14 @@ public struct FeedRow: View, Equatable {
             if let to = post.replyingTo {
               ContextLine(reply: true, text: "Replying to \(to)", onPress: { send("parent") })
             }
-            NameLine(author: post.author, time: post.time, edited: post.isEdited, boost: post.isBoost)
+            NameLine(
+              author: post.author,
+              time: post.time,
+              edited: post.isEdited,
+              boost: post.isBoost,
+              nameOpens: true,
+              onName: { send("profile") },
+            )
             if !post.runs.isEmpty {
               Body(runs: post.runs, onLink: { r in
                 onIntent(FeedIntent(kind: r.kind == "more" ? "open" : "link", postId: post.id, href: r.href))
