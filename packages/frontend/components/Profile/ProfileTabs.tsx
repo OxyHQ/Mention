@@ -13,7 +13,7 @@ import { Feed } from '@/components/Feed/index';
 // so it is always already loaded. A `lazy()` here saved nothing and painted the
 // tab with no pinned post first, then pushed the whole feed down under it (#1216).
 import PinnedPostItem from '@/components/Feed/PostItem';
-import { ProfileWriters } from './ProfileWriters';
+import { ProfileWriters } from './ProfileWriters.bloom';
 import MediaGrid from './MediaGrid';
 import VideosGrid from './VideosGrid';
 import { FeedCard } from '@/components/FeedCard';
@@ -39,6 +39,7 @@ import { useReselectReloadKey } from '@/hooks/useReselectReloadKey';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import { pinnedPostQueryOptions } from './pinnedPostQuery';
 import { LazyProfileShop } from '@/components/sharedRouteScreens';
+import { toElement } from '@oxy.so/bloom-language';
 
 const ProfileExperience = lazy(() =>
   import('./ProfileExperience').then((module) => ({ default: module.ProfileExperience })),
@@ -196,7 +197,7 @@ export const ProfileTabs = memo(function ProfileTabs({
   if (tab === 'writers') {
     return (
       <SupervisedFeatureGate>
-        <ProfileWriters channelOxyUserId={profileId} />
+        {toElement(ProfileWriters({ channelOxyUserId: profileId }))}
       </SupervisedFeatureGate>
     );
   }

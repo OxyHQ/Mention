@@ -28,7 +28,7 @@ import Page6 from './pages/fediverse/index';
 import TransparencySettingsPage from './pages/fediverse/transparency';
 import Page8 from './pages/feed';
 import Page9 from './pages/for-you';
-import Page10 from './pages/interests';
+import { InterestsSettingsScreen as Page10 } from './pages/interests.bloom';
 import Page11 from './pages/language';
 import Page12 from './pages/live-presence';
 import Page13 from './pages/notifications/subscriptions';
@@ -38,13 +38,14 @@ import Page16 from './pages/privacy/hidden-words';
 import Page17 from './pages/privacy/hide-counts';
 import Page18 from './pages/privacy/muted-lanes';
 import MutedAccountsPage from './pages/privacy/muted-accounts';
-import Page19 from './pages/privacy/online-status';
-import Page20 from './pages/privacy/profile-visibility';
+import { OnlineStatusScreen as Page19 } from './pages/privacy/online-status.bloom';
+import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/profile-visibility.bloom';
 import Page21 from './pages/privacy/restricted';
 import Page22 from './pages/privacy/tags-mentions';
 import Page23 from './pages/privacy';
 import Page24 from './pages/thread-preferences';
 import EditProfilePage from './pages/edit-profile';
+import { toElement } from '@oxy.so/bloom-language';
 
 export interface MentionSettingsPages {
   pages: Record<string, SettingsModalPage>;
@@ -113,7 +114,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     interests: {
       title: t('settings.interests.title', { defaultValue: 'Your interests' }),
-      content: <Page10 />,
+      content: toElement(Page10()),
     },
     language: {
       title: t('settings.language.title'),
@@ -159,11 +160,11 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/online-status': {
       title: t('settings.privacy.onlineStatus.title'),
-      content: <Page19 />,
+      content: toElement(Page19()),
     },
     'privacy/profile-visibility': {
       title: t('settings.privacy.privateProfile'),
-      content: <Page20 />,
+      content: toElement(Page20()),
     },
     'privacy/restricted': {
       title: t('settings.privacy.restrictedProfiles'),

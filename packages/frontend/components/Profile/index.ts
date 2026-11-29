@@ -27,7 +27,7 @@ export { ProfileStats } from './ProfileStats';
 export { ProfileMeta } from './ProfileMeta';
 export { ProfileCommunities } from './ProfileCommunities';
 export { ProfileTabs } from './ProfileTabs';
-export { ProfileWriters } from './ProfileWriters';
+export { ProfileWriters } from './ProfileWriters.bloom';
 export { PrivateBadge } from './PrivateBadge';
 export { AccountCategoryLine } from './AccountCategoryLine';
 export { ProfileContent } from './ProfileContent';

@@ -46,7 +46,7 @@ import UserName from '@/components/UserName';
 import { profileTabsOffset } from '../ProfilePageHeader';
 import { AccountCategoryLine } from '../AccountCategoryLine';
 import { PrivateBadge } from '../PrivateBadge';
-import { ProfileMovedNotice } from '../ProfileMovedNotice';
+import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
 import { ProfileContent } from '../ProfileContent';
 import { ProfileHeader } from '../ProfileHeader';
 import { profileBasePath, profileRouteFamily } from '../profileRoute';
@@ -73,6 +73,7 @@ import { useOperatesAccount } from './useOperatesAccount';
 import { useJustFollowed } from './useJustFollowed';
 import { useSubscription } from './useSubscription';
 import { schemaOrgEntityType } from '@/lib/profileSchemaOrg';
+import { toElement } from '@oxy.so/bloom-language';
 
 /** Feed types cleared from the local store when a profile turns out to be private. */
 const FEED_TYPES: FeedType[] = ['posts', 'replies', 'media', 'likes', 'reposts', 'mentions'];
@@ -553,7 +554,7 @@ export function usePersonProfileView({
               hosted={isMentionCommunity(profileData)}
             />
           )}
-          {profileData.movedTo && <ProfileMovedNotice movedTo={profileData.movedTo} />}
+          {profileData.movedTo && toElement(ProfileMovedNotice({ movedTo: profileData.movedTo }))}
           {/* What a federated account's origin says about it: kept in memory of
               someone who died, or approving each follower. */}
           {(profileData.memorial || profileData.locked) && (

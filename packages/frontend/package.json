@@ -29,7 +29,9 @@
     "web-font-preload:selftest": "node ./scripts/test-web-font-preload.mjs",
     "web-layout-preload:selftest": "node ./scripts/test-web-layout-preload.mjs",
     "web-theme-prepaint:selftest": "node ./scripts/test-web-theme-prepaint.mjs",
-    "typecheck": "bloom-lang-dts --root . app components constants context hooks lib modules services stores styles test-support types utils && tsc --noEmit",
+    "typecheck": "bloom-lang-dts --root . --allow-ts-imports app components constants context hooks lib modules services stores styles test-support types utils && tsc --noEmit",
+    "bloom-catalogs": "bun ./scripts/bloom-catalogs.ts",
+    "bloom-catalogs:check": "bun ./scripts/bloom-catalogs.ts --check",
     "lint": "expo lint .",
     "clean": "rm -rf dist .expo",
     "analyze-bundle": "bun ./scripts/analyze-bundle.js"
@@ -60,6 +62,9 @@
     ],
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/test-support/bloomStrings.setup.ts"
     ],
     "resolver": "react-native-reanimated/jest/resolver",
     "moduleNameMapper": {
