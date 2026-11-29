@@ -346,13 +346,28 @@ export async function assertPostsSafeToDelete(
   // The post graph is checked ALWAYS, and is the one probe no cascade may
   // acknowledge away — only `allowDanglingReplyReferences` narrows it, and only
   // ever to leave `repost_of` covered.
+  //
+  // One probe per reference column, not one `or()` across them: "a post outside
+  // the batch whose repost_of OR quote_of OR parent OR thread is in it" is the
+  // same question as "is there such a post for ANY one column", but only the
+  // per-column form reaches each column's index. Asked as one `or()` under
+  // `limit 1`, the planner walked `posts` in order hoping to stop early, and for
+  // the usual answer — nothing references the batch — read all of it:
+  // ~20 s per 500-post batch of `pruneFederatedRetention` on production
+  // (2026-11-29), against 9 ms per column (production EXPLAIN). It stops at the
+  // first column that finds a reference.
+  const outsideTheBatch = notInArray(posts.id, idStrings);
   const probes: ReferenceProbe[] = [
     {
       name: options.allowDanglingReplyReferences
         ? 'posts.repost_of'
         : 'posts.repost_of/quote_of/parent_post_id/thread_id',
-      hasReference: () =>
-        postExists(and(notInArray(posts.id, idStrings), or(...danglingReferences))),
+      hasReference: async () => {
+        for (const reference of danglingReferences) {
+          if (await postExists(and(outsideTheBatch, reference))) return true;
+        }
+        return false;
+      },
     },
   ];
 
