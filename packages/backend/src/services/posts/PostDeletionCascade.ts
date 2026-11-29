@@ -52,18 +52,19 @@ import { eventAttendance } from '../../db/schema/events';
  * shape this replaces (swallow everything, log the residue) reported a
  * COMPLETED deletion whose leftovers no retry could ever reach.
  *
- * Best-effort work — the replier projection, the surviving-row counters, the
- * federation tombstone — runs OUTSIDE the transaction, still swallowed, but
- * every failure increments {@link POST_DELETION_SIDE_EFFECT_FAILED_METRIC}.
+ * Best-effort work — the replier projection, the federation tombstone — runs
+ * OUTSIDE the transaction, still swallowed, but every failure increments
+ * {@link POST_DELETION_SIDE_EFFECT_FAILED_METRIC}.
  * **Fail-soft is fine, silent is not.**
  */
 
-import { and, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, ne, or, type SQL } from 'drizzle-orm';
 import { enqueueFederatedMediaDeletionsForPosts } from '../../db/federation/mediaDeletionRepository';
 
 import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { deletePostRecord, lockPostContent } from '../../db/posts/postRepository';
+import { deletePostRows } from '../../db/posts/postCounters';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { notifications, notificationsAboutPosts } from '../../db/schema/discovery';
 import { contentLabels } from '../../db/schema/moderation';
@@ -449,8 +450,7 @@ export async function cascadePostReferences(
  * A post deletion that COMMITTED, and everything the best-effort stage needs.
  *
  * `removedIds` is every row this transaction took — the post plus its boost
- * closure plus its replies — so a counter repair can tell "this author lost a
- * reply" from "this author's row is one of the ones that went".
+ * closure plus its replies.
  */
 export interface DeletedPostSubtree {
   post: PostRecord;
@@ -494,9 +494,13 @@ export interface DeletedPostSubtree {
  *
  * Throws {@link PostDeletionTooLargeError} unchanged, so a caller can answer 409.
  *
- * Best-effort work — the replier projection, the surviving-row counters, the
- * federation tombstone — is deliberately NOT here: it runs after the commit, in
- * the caller, so a failure cannot turn a completed deletion into an error.
+ * The counters on surviving rows (a parent's replies, an original's reposts) move
+ * inside this transaction, with the rows that carried them
+ * (`db/posts/postCounters`).
+ *
+ * Best-effort work — the replier projection, the federation tombstone — is
+ * deliberately NOT here: it runs after the commit, in the caller, so a failure
+ * cannot turn a completed deletion into an error.
  *
  * ## The one exception, and why it cannot be the caller's
  *
@@ -575,11 +579,15 @@ export async function deletePostSubtree(
       await cascadePostReferences(all, tx, eventPolicy === 'require-cancellation');
 
       if (collected.replies.length > 0) {
-        await tx.delete(posts).where(
+        // The replies count on the post that goes next, so there is nothing to
+        // move on it. The post's own parent and original are moved by its delete.
+        await deletePostRows(
+          tx,
           inArray(
             posts.id,
             collected.replies.map((reply) => reply.id),
           ),
+          new Set([postId]),
         );
       }
 
@@ -631,37 +639,6 @@ class PostDeletionClaimFailedError extends Error {
 export function recordDeletionSideEffectFailure(step: string, error: unknown): void {
   metrics.incrementCounter(POST_DELETION_SIDE_EFFECT_FAILED_METRIC, 1, { step });
   logger.error('Post deletion side effect failed', { step, error });
-}
-
-/**
- * Restore the counters a deleted post contributed to on a row that SURVIVES it.
- *
- * Best-effort by nature: it runs after the commit, so a failure cannot undo
- * anything, and a counter is repairable by reconciliation where a lost deletion
- * is not.
- *
- * Only ONE counter can need repairing here, and the reason the boost counter
- * does not is structural rather than an omission. Every boost this deletion
- * removes boosted something inside the removed set BY CONSTRUCTION — the
- * closure is seeded from that set and expanded along `repost_of` — so its
- * target's `stats_reposts_count` is a counter on a row that is already gone.
- * What remains is the reply's contribution to its parent's
- * `stats_comments_count`, when that parent is not itself being deleted.
- *
- * Guarded on `> 0`, the same guard the unboost path and the administrative
- * purge use, so a counter already behind can never be driven negative.
- */
-export async function repairSurvivingCounters(
-  targets: PostDeletionTargets,
-  removedIds: ReadonlySet<string>,
-): Promise<void> {
-  const parentPostId = targets.post.parentPostId;
-  if (!parentPostId || removedIds.has(parentPostId)) return;
-
-  await getDb()
-    .update(posts)
-    .set({ statsCommentsCount: sql`${posts.statsCommentsCount} - 1` })
-    .where(and(eq(posts.id, parentPostId), sql`${posts.statsCommentsCount} > 0`));
 }
 
 /**

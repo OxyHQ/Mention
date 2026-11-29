@@ -1,19 +1,18 @@
 /**
- * One-shot reconciliation: recompute federated post engagement counters from the
- * REAL native records that back them.
+ * One-shot reconciliation: recompute the LIKE counter of federated posts from the
+ * real `likes` rows that back it. The reply and repost counters, of every post,
+ * are `repairPostCounters`.
  *
  * Federated/imported posts (those carrying a `federation.activityId`) once seeded
  * their `stats.likesCount/boostsCount/commentsCount` from remote aggregate totals
  * (`note.likes/shares/replies.totalItems`). Those foreign aggregates had no
  * backing listable records here, so the counters could diverge from reality.
  *
- * Engagement is now relational and native:
- *   - a like is a `Like` doc `{ userId, postId, value: 1 }`,
- *   - a boost is a `Post` with `type: 'boost'` and `boostOf == <post _id>`,
- *   - a comment is a reply `Post` with `parentPostId == <post _id>`.
+ * Engagement is now relational and native: a like is a `likes` row
+ * `(user_id, post_id, value = 1)`.
  *
- * This script recomputes each federated post's counters from those records and
- * writes them back. It is idempotent (re-running over already-correct posts is a
+ * This script recomputes each federated post's like counter from those rows and
+ * writes it back. It is idempotent (re-running over already-correct posts is a
  * no-op), batched via a stable `_id` cursor (the filter set never changes because
  * we only mutate `stats.*`), and logs progress plus a final summary of how many
  * posts were corrected and the total absolute drift removed.
@@ -30,73 +29,26 @@ import { posts } from '../db/schema/posts';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
-import { typeIsRepost } from '../utils/repostType';
 
 /** Posts scanned per page (stable `id` cursor pagination). */
 const PAGE_SIZE = 500;
 
-interface RealCounts {
-  likesCount: number;
-  boostsCount: number;
-  commentsCount: number;
-}
-
 /**
- * Count the real records that back each engagement counter, for a WHOLE PAGE.
+ * Count the like rows behind a WHOLE PAGE: one grouped aggregate rather than one
+ * count per post, in a sweep designed to walk the entire federated corpus.
  *
- * Three grouped aggregates rather than three counts per post: `3 × PAGE_SIZE`
- * round trips per page would dominate a sweep designed to walk the entire
- * federated corpus.
+ * `PostEngagementCommandService` writes `likes` to Postgres, and this read must
+ * stay on the store the writer uses: this script does not merely READ, it writes
+ * the counts onto live posts. `value: 1` is the upvote half of the domain the
+ * CHECK constrains; a downvote is a real row and must NOT be counted here.
  */
-async function computeRealCounts(postIds: string[]): Promise<Map<string, RealCounts>> {
-  const db = getDb();
-  const [likeRows, repostRows, commentRows] = await Promise.all([
-    // Likes: native like rows (upvotes) for this post.
-    //
-    // `PostEngagementCommandService` writes `likes` to Postgres, and this read
-    // must stay on the store the writer uses: this script does not merely READ,
-    // it recomputes counters and writes them onto live posts. A stale read would
-    // rewrite every federated post's engagement with no error anywhere.
-    //
-    // `value: 1` is the upvote half of the same `LIKE_VALUES` domain the CHECK
-    // constrains; a downvote is a real row and must NOT be counted here.
-    db
-      .select({ id: likes.postId, count: count() })
-      .from(likes)
-      .where(and(inArray(likes.postId, postIds), eq(likes.value, 1)))
-      .groupBy(likes.postId),
-    // Boosts: native boost posts referencing this post.
-    db
-      .select({ id: posts.repostOf, count: count() })
-      .from(posts)
-      .where(and(inArray(posts.repostOf, postIds), typeIsRepost(posts.type)))
-      .groupBy(posts.repostOf),
-    // Comments: reply posts whose parent is this post.
-    db
-      .select({ id: posts.parentPostId, count: count() })
-      .from(posts)
-      .where(inArray(posts.parentPostId, postIds))
-      .groupBy(posts.parentPostId),
-  ]);
-
-  const counts = new Map<string, RealCounts>();
-  const entry = (id: string): RealCounts => {
-    const existing = counts.get(id);
-    if (existing) return existing;
-    const created = { likesCount: 0, boostsCount: 0, commentsCount: 0 };
-    counts.set(id, created);
-    return created;
-  };
-  for (const row of likeRows) {
-    if (row.id) entry(row.id).likesCount = row.count;
-  }
-  for (const row of repostRows) {
-    if (row.id) entry(row.id).boostsCount = row.count;
-  }
-  for (const row of commentRows) {
-    if (row.id) entry(row.id).commentsCount = row.count;
-  }
-  return counts;
+async function countLikes(postIds: string[]): Promise<Map<string, number>> {
+  const rows = await getDb()
+    .select({ id: likes.postId, count: count() })
+    .from(likes)
+    .where(and(inArray(likes.postId, postIds), eq(likes.value, 1)))
+    .groupBy(likes.postId);
+  return new Map(rows.map((row) => [row.id, row.count]));
 }
 
 async function recomputeFederatedEngagement(): Promise<void> {
@@ -108,8 +60,7 @@ async function recomputeFederatedEngagement(): Promise<void> {
       scriptName: 'recomputeFederatedEngagement',
       dryRun,
     });
-    // ONE store. Every record this reconciles against — posts, boosts, replies
-    // and likes — is Postgres.
+    // ONE store: the posts and the likes are both Postgres.
     await connectPostgres();
     logger.info('[recomputeFederatedEngagement] connected to PostgreSQL', { dryRun });
 
@@ -133,15 +84,10 @@ async function recomputeFederatedEngagement(): Promise<void> {
     const db = getDb();
 
     // Stable cursor: page by ascending id over the federated-post set. The set is
-    // immutable for this run because only the counters are mutated.
+    // immutable for this run because only the counter is mutated.
     for (;;) {
       const page = await db
-        .select({
-          id: posts.id,
-          likesCount: posts.statsLikesCount,
-          boostsCount: posts.statsRepostsCount,
-          commentsCount: posts.statsCommentsCount,
-        })
+        .select({ id: posts.id, likesCount: posts.statsLikesCount })
         .from(posts)
         .where(lastId ? and(federatedFilter, gt(posts.id, lastId)) : federatedFilter)
         .orderBy(asc(posts.id))
@@ -149,36 +95,22 @@ async function recomputeFederatedEngagement(): Promise<void> {
 
       if (page.length === 0) break;
 
-      const realByPost = await computeRealCounts(page.map((row) => row.id));
+      const likesByPost = await countLikes(page.map((row) => row.id));
 
       for (const post of page) {
-        const real = realByPost.get(post.id) ?? { likesCount: 0, boostsCount: 0, commentsCount: 0 };
-        const current = {
-          likesCount: post.likesCount,
-          boostsCount: post.boostsCount,
-          commentsCount: post.commentsCount,
-        };
+        const real = likesByPost.get(post.id) ?? 0;
+        const drift = Math.abs(post.likesCount - real);
+        if (drift === 0) continue;
 
-        const drift =
-          Math.abs(current.likesCount - real.likesCount) +
-          Math.abs(current.boostsCount - real.boostsCount) +
-          Math.abs(current.commentsCount - real.commentsCount);
-
-        if (drift > 0) {
-          changed += 1;
-          totalDriftCorrected += drift;
-          if (!dryRun) {
-            const corrected = await db
-              .update(posts)
-              .set({
-                statsLikesCount: real.likesCount,
-                statsRepostsCount: real.boostsCount,
-                statsCommentsCount: real.commentsCount,
-              })
-              .where(eq(posts.id, post.id))
-              .returning({ id: posts.id });
-            updated += corrected.length;
-          }
+        changed += 1;
+        totalDriftCorrected += drift;
+        if (!dryRun) {
+          const corrected = await db
+            .update(posts)
+            .set({ statsLikesCount: real })
+            .where(eq(posts.id, post.id))
+            .returning({ id: posts.id });
+          updated += corrected.length;
         }
       }
 

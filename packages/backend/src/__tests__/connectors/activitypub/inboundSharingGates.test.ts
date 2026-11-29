@@ -153,7 +153,7 @@ vi.mock('../../../connectors/activitypub/outbox.service', () => ({
   },
 }));
 
-import { bumpPostCounters, loadPostRecord } from '../../../db/posts/postRepository';
+import { loadPostRecord } from '../../../db/posts/postRepository';
 import type { PostRecordInput } from '../../../db/posts/postRecord';
 import { actorService } from '../../../connectors/activitypub/actor.service';
 import { inboxProcessingService } from '../../../connectors/activitypub/inbox.service';
@@ -186,7 +186,7 @@ async function seedTarget(overrides: Partial<PostRecordInput> = {}): Promise<voi
   targetUri = `https://mention.earth/ap/users/alice/posts/${target.id}`;
 }
 
-/** The boost row a subsequent Undo(Announce) has to find and delete. */
+/** The boost row a subsequent Undo(Announce) has to find and delete; it counts on the target. */
 async function seedRepost(announceId: string): Promise<PostRecord> {
   return seedPost(scope, {
     oxyUserId: REPOSTER_OXY_ID,
@@ -461,12 +461,11 @@ describe('handleAnnounce (gated) / handleUndoAnnounce (ungated teardown) — tar
 
   it('handleUndoAnnounce: removes the boost row and decrements BOTH counters when enabled', async () => {
     const repost = await seedRepost(`${ACTOR_URI}/announces/1`);
-    await bumpPostCounters(target.id, { boosts: 1, federatedBoosts: 1 });
 
     await inboxProcessingService.processInboxActivity(undoAnnounceActivity(), ACTOR_URI);
 
     expect(await loadPostRecord(repost.id)).toBeNull();
-    // Both, in lockstep: the import incremented both, and a decrement that moved
+    // Both, in lockstep: the row counted on both, and a decrement that moved
     // only `boosts` would leave `federatedBoosts` permanently overstating how
     // much of the count came from the fediverse.
     expect(await readCounters(target.id)).toEqual({ boosts: 0, federatedBoosts: 0 });
@@ -490,7 +489,6 @@ describe('handleAnnounce (gated) / handleUndoAnnounce (ungated teardown) — tar
         actorUri: `${scope.origin}/users/mallory`,
       },
     });
-    await bumpPostCounters(target.id, { boosts: 2, federatedBoosts: 2 });
 
     await inboxProcessingService.processInboxActivity(
       {
@@ -510,7 +508,6 @@ describe('handleAnnounce (gated) / handleUndoAnnounce (ungated teardown) — tar
 
   it('handleUndoAnnounce: still converges when the owner has sharing disabled — teardown is ungated', async () => {
     const repost = await seedRepost(`${ACTOR_URI}/announces/1`);
-    await bumpPostCounters(target.id, { boosts: 1, federatedBoosts: 1 });
     mocks.isFediverseSharingEnabled.mockResolvedValue(false);
 
     await inboxProcessingService.processInboxActivity(undoAnnounceActivity(), ACTOR_URI);

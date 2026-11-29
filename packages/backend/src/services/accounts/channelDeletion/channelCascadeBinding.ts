@@ -60,8 +60,10 @@ export interface LocalStepBinding {
   readonly where: (targets: DeletionTargets) => SQL | undefined;
   /**
    * The live write. Absent means a plain `DELETE` of the matched rows, which is
-   * every `delete-row` and `delete-entry` step; the array and pointer steps supply
-   * their own `UPDATE` because the column is not interchangeable between them.
+   * every `delete-row` and `delete-entry` step but two; the array and pointer steps
+   * supply their own `UPDATE` because the column is not interchangeable between
+   * them, and likes and bookmarks their own `DELETE`, which also moves the counter
+   * on each surviving post.
    */
   readonly update?: (targets: DeletionTargets, where: SQL) => Promise<number>;
 }

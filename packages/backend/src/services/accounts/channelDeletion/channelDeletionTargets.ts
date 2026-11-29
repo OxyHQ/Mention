@@ -57,7 +57,6 @@ const CHANNEL_ROW_COLUMNS = {
   ...CASCADE_ROW_COLUMNS,
   visibility: posts.visibility,
   status: posts.status,
-  boostOf: posts.repostOf,
   writtenByOxyUserId: posts.writtenByOxyUserId,
 } as const;
 
@@ -99,7 +98,6 @@ export interface PostBatch {
 export interface ChannelPostRow extends CascadedPostRow {
   visibility: string;
   status: string;
-  boostOf: string | null;
   writtenByOxyUserId: string | null;
 }
 

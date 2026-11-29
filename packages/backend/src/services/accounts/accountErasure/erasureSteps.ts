@@ -98,6 +98,10 @@ import {
 import { authorPostCounts, posts } from '../../../db/schema/posts';
 import { userBehaviorAuthors, userBehaviors, userSettings } from '../../../db/schema/userProfile';
 import { recomputeRecentRepliers } from '../../posts/PostRecentReplierService';
+import {
+  removeAccountBookmarks,
+  removeAccountLikes,
+} from '../../engagement/accountRelationshipRemoval';
 import { ERASED_ACCOUNT_SENTINEL, type ErasurePhase } from './erasureMap';
 import { ERASURE_DELETE_BATCH } from './erasureLimits';
 
@@ -220,65 +224,6 @@ function columnKey(table: PgTable, column: PgColumn): string {
     if (candidate === column) return key;
   }
   throw new Error('erasure step: column does not belong to its table');
-}
-
-/**
- * Delete a batch of the account's likes and take them off the counters of the
- * posts they were counted on, in ONE statement. A data-modifying CTE commits the
- * delete and the decrement together, so a crash cannot leave a like deleted and
- * still counted, or a retry decrement twice. `greatest(0, …)` matches the live
- * unlike path, so a counter that already lags cannot go negative.
- */
-async function eraseLikesBatch(oxyUserId: string): Promise<number> {
-  const [row] = await getDb().execute<{ removed: number }>(sql`
-    with gone as (
-      delete from ${likes}
-      where id in (select id from ${likes} where user_id = ${oxyUserId} limit ${ERASURE_DELETE_BATCH})
-      returning post_id, value
-    ), agg as (
-      select post_id,
-             count(*) filter (where value = 1)::int as up,
-             count(*) filter (where value = -1)::int as down
-      from gone group by post_id
-    ), repaired as (
-      update ${posts}
-      set stats_likes_count = greatest(0, ${posts}.stats_likes_count - agg.up),
-          stats_downvotes_count = greatest(0, ${posts}.stats_downvotes_count - agg.down)
-      from agg where ${posts}.id = agg.post_id
-      returning 1
-    )
-    select (select count(*) from gone)::int as removed
-  `);
-  return Number(row?.removed ?? 0);
-}
-
-/** The same shape for saves: `bookmarks` → `posts.stats_saves_count`. */
-async function eraseBookmarksBatch(oxyUserId: string): Promise<number> {
-  const [row] = await getDb().execute<{ removed: number }>(sql`
-    with gone as (
-      delete from ${bookmarks}
-      where id in (select id from ${bookmarks} where user_id = ${oxyUserId} limit ${ERASURE_DELETE_BATCH})
-      returning post_id
-    ), agg as (
-      select post_id, count(*)::int as saves from gone group by post_id
-    ), repaired as (
-      update ${posts}
-      set stats_saves_count = greatest(0, ${posts}.stats_saves_count - agg.saves)
-      from agg where ${posts}.id = agg.post_id
-      returning 1
-    )
-    select (select count(*) from gone)::int as removed
-  `);
-  return Number(row?.removed ?? 0);
-}
-
-async function untilShort(batch: () => Promise<number>): Promise<number> {
-  let total = 0;
-  for (;;) {
-    const removed = await batch();
-    total += removed;
-    if (removed < ERASURE_DELETE_BATCH) return total;
-  }
 }
 
 /**
@@ -492,12 +437,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   'likes.userId': {
     phase: 'engagement',
     count: (ctx) => countRows(likes, eq(likes.userId, ctx.oxyUserId)),
-    apply: (ctx) => untilShort(() => eraseLikesBatch(ctx.oxyUserId)),
+    apply: (ctx) => removeAccountLikes(ctx.oxyUserId, ERASURE_DELETE_BATCH),
   },
   'bookmarks.userId': {
     phase: 'engagement',
     count: (ctx) => countRows(bookmarks, eq(bookmarks.userId, ctx.oxyUserId)),
-    apply: (ctx) => untilShort(() => eraseBookmarksBatch(ctx.oxyUserId)),
+    apply: (ctx) => removeAccountBookmarks(ctx.oxyUserId, ERASURE_DELETE_BATCH),
   },
   'poll_votes.userId': deleteRows(
     'engagement',

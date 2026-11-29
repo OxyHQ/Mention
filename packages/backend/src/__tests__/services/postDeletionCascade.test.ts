@@ -614,9 +614,10 @@ describe('best-effort work after the commit', () => {
     expect(sideEffectFailureSteps(incrementCounter)).toEqual(['recent_replier_projection']);
   });
 
-  it('repairs the surviving parent’s reply counter, guarded so it cannot go negative', async () => {
+  it('takes exactly one off the surviving parent’s reply counter', async () => {
+    // Two replies, so a second decrement for the one deleted would show as 0.
     const parent = await seedPost(scope, { oxyUserId: STRANGER });
-    await db.update(posts).set({ statsCommentsCount: 1 }).where(eq(posts.id, parent.id));
+    await seedPost(scope, { oxyUserId: STRANGER, parentPostId: parent.id });
     const reply = await seedPost(scope, { oxyUserId: AUTHOR, parentPostId: parent.id });
 
     await runDelete(reply.id, AUTHOR);
@@ -625,14 +626,14 @@ describe('best-effort work after the commit', () => {
       .select({ count: posts.statsCommentsCount })
       .from(posts)
       .where(eq(posts.id, parent.id));
-    expect(row.count).toBe(0);
+    expect(row.count).toBe(1);
   });
 
   it('never drives an already-zero counter below zero', async () => {
-    // The guard is `> 0`, the same one the unboost path and the administrative
-    // purge use. A counter already behind is repairable; a negative one renders.
+    // A counter already behind is repairable; a negative one renders.
     const parent = await seedPost(scope, { oxyUserId: STRANGER });
     const reply = await seedPost(scope, { oxyUserId: AUTHOR, parentPostId: parent.id });
+    await db.update(posts).set({ statsCommentsCount: 0 }).where(eq(posts.id, parent.id));
 
     await runDelete(reply.id, AUTHOR);
 

@@ -113,6 +113,8 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { connectPostgres, getDb } from '../db/postgres';
 import { enqueueFederatedMediaDeletionsForPosts } from '../db/federation/mediaDeletionRepository';
+import { deletePostRows } from '../db/posts/postCounters';
+import { posts } from '../db/schema/posts';
 import { expireUnknownRemoteFollowEdges } from '../db/federation/remoteGraphRepository';
 import { unknownEdgeExpiryCutoff } from '../connectors/remoteGraphMirror';
 import { BRIDGY_BSKY_ACTOR_PREFIX } from '../connectors/shared/bridgyActor';
@@ -608,10 +610,12 @@ async function deletePosts(ids: readonly string[], remote: ReadonlySet<string>):
     const doomed = eligible.map((row) => row.id);
     // Before the rows cascade away: afterwards nothing names the re-hosted files.
     await enqueueFederatedMediaDeletionsForPosts(doomed, tx);
-    const rows = await tx.execute<{ id: string }>(sql`
-      delete from posts p where p.id = any(${textArray(doomed)}) and ${mayGo}
-      returning p.id
-    `);
+    // The parent a pruned reply counted on, and the original a pruned repost did,
+    // lose that count in this transaction.
+    const rows = await deletePostRows(
+      tx,
+      sql`${posts.id} in (select p.id from posts p where p.id = any(${textArray(doomed)}) and ${mayGo})`,
+    );
     return rows.map((row) => row.id);
   });
 }

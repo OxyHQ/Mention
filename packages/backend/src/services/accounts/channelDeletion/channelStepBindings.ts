@@ -89,6 +89,13 @@ import {
 } from './channelCascadeBinding';
 import { countOrDelete, countRows, deleteBatchPosts } from './channelCascadeQueries';
 import { postKeysOf } from './channelDeletionTargets';
+import {
+  removeAccountBookmarks,
+  removeAccountLikes,
+} from '../../engagement/accountRelationshipRemoval';
+
+/** Likes or bookmarks removed per statement. */
+const ENGAGEMENT_BATCH_SIZE = 1_000;
 
 /**
  * The ONE place a manifest step's Postgres shape is written down: which table,
@@ -413,15 +420,18 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     table: muteWords,
     where: accountEq(muteWords.userId),
   },
+  // The row and the counter it is counted on, in one statement.
   'likes.userId|channel-account': {
     phase: 'account',
     table: likes,
     where: accountEq(likes.userId),
+    update: (targets) => removeAccountLikes(targets.channelOxyUserId, ENGAGEMENT_BATCH_SIZE),
   },
   'bookmarks.userId|channel-account': {
     phase: 'account',
     table: bookmarks,
     where: accountEq(bookmarks.userId),
+    update: (targets) => removeAccountBookmarks(targets.channelOxyUserId, ENGAGEMENT_BATCH_SIZE),
   },
   'bookmark_folders.userId|channel-account': {
     phase: 'account',

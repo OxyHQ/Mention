@@ -481,6 +481,12 @@ describe('OutboxSyncService — Announce item imports as a boost', () => {
       },
     );
 
+    // The creator is mocked, so it stores the boost row as the real one does: the
+    // counters move with that insert.
+    mocks.postCreatorCreate.mockImplementationOnce((params) =>
+      seedPost(scope, { ...params, type: 'boost', content: {} }),
+    );
+
     const result = await runSync();
 
     expect(result.importedBoostCount).toBe(1);

@@ -38,11 +38,10 @@
  *
  *  - `normalizeFederatedText` is the limit case: its filter is the literal
  *    `const POST_SCAN_FILTER = undefined`, so it scans the entire `posts` table.
- *  - `backfillFederatedRepostCounts` reads like a sibling of the twelve and is
- *    NOT one: its select is
- *    `where(scope ? and(cursor, inArray(posts.id, scope)) : cursor)`, and its
- *    suite always passes `{ postIds: [...] }`. Bounded BY THE CALLER, which is
- *    the whole distinction.
+ *  - `repairPostCounters` reads like a sibling of the twelve and is NOT one:
+ *    its page select is narrowed by `inArray(posts.id, scope)`, and its suite
+ *    always passes `{ postIds: [...] }`. Bounded BY THE CALLER, which is the
+ *    whole distinction.
  *
  * A script that takes a scope but whose test does not pass one is `whole-table`.
  * The classification describes the CALL, not the capability.
@@ -240,11 +239,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'and(..., inArray(posts.id, postIds)) when given, and the suite always passes postIds.',
   },
-  backfillFederatedRepostCounts: {
+  repairPostCounters: {
     scope: 'caller-scoped',
     reason:
-      'where(scope ? and(cursor, inArray(posts.id, scope)) : cursor), and the suite always ' +
-      'passes { postIds: [...] }. The counter-example that shows the class is not "backfills".',
+      'The page select is narrowed by inArray(posts.id, postIds) and every write names ids ' +
+      'from that page; the suite always passes { postIds: [...] }. The counter-example that ' +
+      'shows the class is not "corpus repairs".',
   },
   backfillRepostValues: {
     scope: 'caller-scoped',

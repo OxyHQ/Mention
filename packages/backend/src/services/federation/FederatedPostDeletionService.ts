@@ -7,7 +7,6 @@ import {
   deletePostSubtree,
   PostDeletionTooLargeError,
   recordDeletionSideEffectFailure,
-  repairSurvivingCounters,
   reportResidue,
 } from '../posts/PostDeletionCascade';
 
@@ -47,11 +46,6 @@ export async function deleteFederatedPostSubtree(
     });
   } catch (error) {
     recordDeletionSideEffectFailure('recent_replier_projection', error);
-  }
-  try {
-    await repairSurvivingCounters(deletion.targets, deletion.removedIds);
-  } catch (error) {
-    recordDeletionSideEffectFailure('surviving_counters', error);
   }
   reportResidue(allDeletionTargets(deletion.targets), postId);
   return 'deleted';

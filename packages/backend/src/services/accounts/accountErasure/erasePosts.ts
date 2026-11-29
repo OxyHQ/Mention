@@ -14,10 +14,11 @@
  *     feed filters on `is_reply`). Quotes stay the same way (`quote_of` → NULL).
  *     Boosts of the account's posts go (`repost_of` cascades): a boost is an empty
  *     card that renders only its original.
- *  2. COUNTERS on surviving posts are repaired INSIDE the batch transaction: a
- *     reply the account left takes one off its parent's `stats_comments_count`, a
- *     boost takes one off its original's `stats_reposts_count`. Inside, not after,
- *     so a crash can never apply a decrement twice or lose one.
+ *  2. COUNTERS on surviving posts move with the delete itself
+ *     (`db/posts/postCounters`): a reply the account left comes off its parent, a
+ *     repost off its original, for exactly the rows each statement removed. So a
+ *     crash, or a delete that raced this walk, can never apply a decrement twice
+ *     or lose one.
  *  3. A HUGE boost closure is not refused. A popular post can have more boosts
  *     than one statement should carry; those are deleted deepest-first in bounded
  *     chunks, each in its own transaction, before the batch that owns them.
@@ -27,10 +28,11 @@
  */
 
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import { PostVisibility, isRepostType } from '@mention/shared-types';
+import { PostVisibility } from '@mention/shared-types';
 import { qualified } from '@oxy.so/db';
 import { getDb, type Transaction } from '../../../db/postgres';
 import { posts } from '../../../db/schema/posts';
+import { deletePostRows, repliedPostId } from '../../../db/posts/postCounters';
 import { moderationEnforcements } from '../../../db/schema/moderation';
 import { repairFetchFailures } from '../../../db/schema/adminScripts';
 import { postgates } from '../../../db/schema/gates';
@@ -146,11 +148,7 @@ async function deleteRepostChunk(rows: readonly CascadedPostRow[]): Promise<numb
   await getDb().transaction(async (tx) => {
     await cascadePostReferences(rows, tx);
     await deleteModerationAndRepairRows(tx, ids);
-    const deleted = await tx
-      .delete(posts)
-      .where(inArray(posts.id, ids))
-      .returning({ id: posts.id });
-    removed = deleted.length;
+    removed = (await deletePostRows(tx, inArray(posts.id, ids))).length;
   });
   for (const id of ids) await invalidatePostDetail(id);
   await purgePostPages([...ids, ...dependentPageIds], 'author_erased', { priority: 'sweep' });
@@ -182,34 +180,6 @@ async function pullDetachedQuoteUris(tx: Transaction, keys: readonly string[]): 
       detachedQuoteUris: sql`(select coalesce(array_agg(elem), '{}'::text[]) from unnest(${qualified(postgates.detachedQuoteUris)}) as elem where elem <> all(${sql.param([...keys])}::text[]))`,
     })
     .where(sql`${postgates.detachedQuoteUris} && ${sql.param([...keys])}::text[]`);
-}
-
-/** Take `counts` (post id → n) off one counter column, never below zero. */
-async function decrement(
-  tx: Transaction,
-  column: 'stats_comments_count' | 'stats_reposts_count',
-  counts: ReadonlyMap<string, number>,
-): Promise<void> {
-  if (counts.size === 0) return;
-  const ids = [...counts.keys()];
-  const amounts = ids.map((id) => counts.get(id) ?? 0);
-  await tx.execute(sql`
-    update ${posts} set ${sql.identifier(column)} = greatest(0, ${posts}.${sql.identifier(column)} - d.n)
-    from (select unnest(${sql.param(ids)}::text[]) as id, unnest(${sql.param(amounts)}::int[]) as n) as d
-    where ${posts}.id = d.id
-  `);
-}
-
-function tally(
-  values: readonly (string | null)[],
-  removed: ReadonlySet<string>,
-): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const value of values) {
-    if (value === null || removed.has(value)) continue;
-    counts.set(value, (counts.get(value) ?? 0) + 1);
-  }
-  return counts;
 }
 
 /** Called with each batch's federated posts BEFORE the batch is deleted. */
@@ -251,6 +221,7 @@ export async function eraseAccountPosts(
     after = own[own.length - 1].id;
 
     const ownIds = own.map((row) => row.id);
+    const ownIdSet = new Set(ownIds);
     const levels = await repostLevels(ownIds);
     const repostCount = levels.reduce((sum, level) => sum + level.length, 0);
 
@@ -269,7 +240,6 @@ export async function eraseAccountPosts(
 
     const rows: CascadedPostRow[] = [...own, ...reposts];
     const allIds = rows.map((row) => row.id);
-    const removed = new Set(allIds);
 
     // Prove nothing unacknowledged is stranded, before telling anyone anything.
     await assertPostsSafeToDelete(`accountErasure:${oxyUserId}`, targetsOf(rows), {
@@ -283,18 +253,10 @@ export async function eraseAccountPosts(
       result.deletesSent += await broadcast(federated);
     }
 
-    const survivingParents = tally(
-      own.map((row) => row.parentPostId),
-      removed,
-    );
-    const repostedOriginals = tally(
-      own.filter((row) => isRepostType(row.type)).map((row) => row.boostOf),
-      removed,
-    );
-
     // Surviving quotes and parents repeat these posts; the delete unlinks them.
     const dependentPageIds = await findDependentPostIds(allIds);
     let clusterIds: string[] = [];
+    const survivingParents = new Set<string>();
     await db.transaction(async (tx) => {
       clusterIds = await findClusterIdsForPosts(allIds, tx);
       await cascadePostReferences(rows, tx);
@@ -302,33 +264,23 @@ export async function eraseAccountPosts(
       await pullDetachedQuoteUris(tx, [
         ...new Set(rows.flatMap((row) => [row.id, ...postUris(row)])),
       ]);
-      await decrement(tx, 'stats_comments_count', survivingParents);
-      await decrement(tx, 'stats_reposts_count', repostedOriginals);
-      // Boosts first by id, then the account's posts; `repost_of` would cascade
-      // them anyway, but naming them keeps the count honest.
-      if (reposts.length > 0) {
-        const gone = await tx
-          .delete(posts)
-          .where(
-            inArray(
-              posts.id,
-              reposts.map((row) => row.id),
-            ),
-          )
-          .returning({ id: posts.id });
-        result.boostsByOthers += gone.length;
+      // One statement for the account's posts and the boosts of them;
+      // `repost_of` would cascade the boosts anyway, but naming them keeps the
+      // count honest.
+      const gone = await deletePostRows(tx, inArray(posts.id, allIds));
+      const goneOwn = gone.filter((row) => ownIdSet.has(row.id)).length;
+      result.posts += goneOwn;
+      result.boostsByOthers += gone.length - goneOwn;
+      for (const row of gone) {
+        const parent = repliedPostId(row);
+        if (parent && !ownIdSet.has(parent)) survivingParents.add(parent);
       }
-      const deleted = await tx
-        .delete(posts)
-        .where(inArray(posts.id, ownIds))
-        .returning({ id: posts.id });
-      result.posts += deleted.length;
     });
 
     // Best-effort work after the commit. Each is recomputed from authoritative
     // rows, so a failure here is repaired by the next run or by reconciliation.
     if (clusterIds.length > 0) await reevaluateClusters(clusterIds);
-    for (const parentId of survivingParents.keys()) {
+    for (const parentId of survivingParents) {
       try {
         await db.transaction((tx) => recomputeRecentRepliers(parentId, tx).then(() => undefined));
       } catch (error) {

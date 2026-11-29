@@ -152,6 +152,33 @@ describe('which posts go', () => {
     expect(variants).toEqual([]);
   });
 
+  it('takes a pruned reply and repost off the post that stays', async () => {
+    const kept = await federated('a', { createdAt: RECENT });
+    await federated('b', { parentPostId: kept.id, threadId: kept.id });
+    await federated('c', { parentPostId: kept.id, threadId: kept.id, createdAt: RECENT });
+    await federated('d', { type: PostType.REPOST, boostOf: kept.id, content: { variants: [] } });
+    const counters = async () => {
+      const [row] = await getDb()
+        .select({
+          comments: posts.statsCommentsCount,
+          reposts: posts.statsRepostsCount,
+          federatedReposts: posts.statsFederatedRepostsCount,
+        })
+        .from(posts)
+        .where(eq(posts.id, kept.id));
+      return row;
+    };
+    expect(await counters()).toEqual({ comments: 2, reposts: 1, federatedReposts: 1 });
+
+    await run({ dryRun: true });
+    expect(await counters()).toEqual({ comments: 2, reposts: 1, federatedReposts: 1 });
+
+    const report = await run();
+
+    expect(report.posts?.deleted).toBe(2);
+    expect(await counters()).toEqual({ comments: 1, reposts: 0, federatedReposts: 0 });
+  });
+
   it('queues the re-hosted media of what it deletes, and nothing of what it keeps', async () => {
     const withMedia = (id: string) => ({
       content: {
