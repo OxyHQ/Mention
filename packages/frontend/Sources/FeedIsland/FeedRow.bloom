@@ -213,7 +213,7 @@ public struct MediaBox: View, Equatable {
 }
 
 /// VideoPlayer's preview mute button: a 32 circle of black at 55% (React Native's
-/// `rgba(0, 0, 0, 0.55)`, here 40% over 25%: the opacity scale has no 55) with a 20% white rim,
+/// `rgba(0, 0, 0, 0.55)`, the opacity scale's `55`) with a 20% white rim,
 /// its glyph 18 in white, 10 in from the video's bottom and trailing edges. Its press is its own
 /// (the video's press opens the post).
 struct MuteButton: View, Equatable {
@@ -226,8 +226,7 @@ struct MuteButton: View, Equatable {
       Icon(muted ? .volumeMute : .volumeUp).size("18").foregroundStyle(.white)
     }
     .frame(width: MUTE_SIZE, height: MUTE_SIZE)
-    .background(.black.opacity(0.4))
-    .background(.black.opacity(0.25))
+    .background(.black.opacity(0.55))
     .border(.white.opacity(0.2), .thin)
     .corner(.full)
     .onPress { onPress() }
