@@ -959,7 +959,6 @@ export class FeedEngine {
                 mutualIds: ctx.mutualIds,
                 viewerBaseLanguages: ctx.viewerBaseLanguages,
                 authorSummaries: ctx.authorSummaries,
-                useRemoteFollowerCounts: definition.execution?.recommendation !== undefined,
               });
         state.scannedIds = [
           ...new Set([...state.scannedIds, ...batch.scanned.map((post) => post.id)]),
@@ -1291,7 +1290,6 @@ export class FeedEngine {
             (ref) =>
               ref.enabled && ref.module === 'safety' && ref.params?.allowViewerPreference === true,
           ),
-        useRemoteFollowerCounts: definition.execution?.recommendation !== undefined,
       });
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
