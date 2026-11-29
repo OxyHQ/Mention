@@ -6,7 +6,7 @@
 import { resolvePageLimit, resolvePageNumber } from '@oxy.so/utils/paging';
 import { respondWithApiError } from '../../utils/error';
 import type { Response } from 'express';
-import { and, eq, exists, ilike, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { bookmarks as bookmarksTable } from '../../db/schema/engagement';
 import { posts as postsTable } from '../../db/schema/posts';
@@ -48,7 +48,7 @@ import {
   updateBookmarkFolderForViewer,
 } from '../../services/accounts/BookmarkFolderService';
 import { POST_PAGE_LIMIT } from './postPageBounds';
-import { escapeLikePattern } from '@oxy.so/utils/sql';
+import { foldedContains } from '../../utils/searchPredicates';
 
 /** The save counter a response may carry: `null` when the author hides it. */
 async function visibleSavesCount(post: EngagementPostSnapshot): Promise<number | null> {
@@ -196,11 +196,11 @@ export const getSavedPosts = async (req: AuthRequest, res: Response) => {
       logger.debug('Applying saved-post search filter', {
         queryLength: trimmedQuery.length,
       });
-      // Case-insensitive substring match over the renditions, which is where the
-      // bodies live — so a saved post matches by ANY language the author wrote it
-      // in. `ILIKE` with the term escaped for its own wildcards (`%`, `_`,
-      // backslash): without the escaping a saved search for `100%` would match every saved post.
-      const escaped = escapeLikePattern(trimmedQuery);
+      // Case- and accent-insensitive substring match over the renditions, which
+      // is where the bodies live — so a saved post matches by ANY language the
+      // author wrote it in. The term's own wildcards are literals
+      // (`foldedContains`): unescaped, a saved search for `100%` would match
+      // every saved post.
       conditions.push(
         exists(
           getDb()
@@ -209,7 +209,7 @@ export const getSavedPosts = async (req: AuthRequest, res: Response) => {
             .where(
               and(
                 eq(postContentVariants.postId, postsTable.id),
-                ilike(postContentVariants.body, `%${escaped}%`),
+                foldedContains(postContentVariants.body, trimmedQuery),
               ),
             ),
         ),

@@ -90,8 +90,10 @@ export interface GifImportCandidate {
 // ---------------------------------------------------------------------------
 
 /**
- * Normalize free text into search-term tokens: lowercase, strip diacritics and
+ * Normalize free text into search-term tokens: decompose (so fullwidth and
+ * mathematical letters become plain ones), strip diacritics, lowercase, strip
  * punctuation, split on whitespace, drop stop words / empty / over-long tokens.
+ * Lower-casing comes AFTER decomposing: `𝐃` has no lower case until it is `D`.
  *
  * This is the ONLY place stemming-free token hygiene happens, and BOTH the stored
  * terms and every query go through it, and that is what makes search exact:
@@ -103,9 +105,9 @@ export interface GifImportCandidate {
 export function normalizeToTerms(input: string | undefined | null): string[] {
   if (!input || typeof input !== 'string') return [];
   return input
-    .toLowerCase()
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .map((token) => token.trim())

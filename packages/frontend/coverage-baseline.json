@@ -307,6 +307,7 @@
     "utils/feedTelemetry.ts": {"statements":[184,191],"branches":[118,127],"functions":[30,31],"lines":[155,157]},
     "utils/feedUtils.ts": {"statements":[144,155],"branches":[149,174],"functions":[17,17],"lines":[115,120]},
     "utils/focusAdjacentPost.ts": {"statements":[26,26],"branches":[14,15],"functions":[8,8],"lines":[20,20]},
+    "utils/foldSearchText.ts": {"statements":[2,2],"branches":[0,0],"functions":[1,1],"lines":[2,2]},
     "utils/forYouTuning.ts": {"statements":[19,19],"branches":[28,28],"functions":[2,2],"lines":[19,19]},
     "utils/formatDuration.ts": {"statements":[8,8],"branches":[7,7],"functions":[1,1],"lines":[8,8]},
     "utils/formatNumber.ts": {"statements":[14,14],"branches":[14,14],"functions":[2,2],"lines":[14,14]},

@@ -197,6 +197,14 @@ describe('searchLocal ranking — 5:1 searchTerms:title weighting', () => {
     expect(normalizeToTerms('!!! ???')).toEqual([]);
   });
 
+  it('folds accents and compatibility letters, capitals included, to plain tokens', () => {
+    // `𝐃` has no lower case until it is decomposed into `D`: lower-casing first
+    // left it upper-case, and the token filter then threw it away.
+    expect(normalizeToTerms('Facu Díaz')).toEqual(['facu', 'diaz']);
+    expect(normalizeToTerms('𝐅𝐚𝐜𝐮 𝐃𝐢𝐚𝐳')).toEqual(['facu', 'diaz']);
+    expect(normalizeToTerms('ＦＡＣＵ İstanbul')).toEqual(['facu', 'istanbul']);
+  });
+
   it('matches a query term against a stored term regardless of the query casing', async () => {
     // Both sides go through `normalizeToTerms`, which is what `default_language:
     // 'none'` meant: the stored lexeme is verbatim and the query is cast to

@@ -532,11 +532,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     // Dropping it for searches was considered and measured, then rejected. The
     // `count(*)` used to be expensive for the same reason the page query was —
     // an `ILIKE '%…%'` with no index that could serve it — so the obvious move
-    // was to stop computing it. But `starter_packs_search_trgm_gin` fixes the
-    // CAUSE: on 120k rows the equivalent count went from 54ms (sequential scan)
-    // to 0.21ms for a selective term and 35ms for a pathologically unselective
-    // one, all from the index. Removing `total` would have been a contract
-    // change buying something the index already bought.
+    // was to stop computing it. But a trigram index
+    // (`starter_packs_search_fold_trgm_gin`) fixes the CAUSE: on 120k rows, with
+    // its unfolded predecessor, the equivalent count went from 54ms (sequential
+    // scan) to 0.21ms for a selective term and 35ms for a pathologically
+    // unselective one, all from the index. Removing `total` would have been a
+    // contract change buying something the index already bought.
     //
     // It also runs in the same `Promise.all` as the page, so it costs wall
     // clock only when it is slower than the page query itself.

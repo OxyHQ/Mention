@@ -399,11 +399,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     //
     // Dropping it for searches was considered and measured, then rejected. The
     // count used to be expensive for the same reason the page query was: an
-    // `ILIKE '%…%'` with no index that could serve it. But
-    // `account_lists_search_trgm_gin` fixes the CAUSE — measured on 120k rows,
-    // the same count went from 54ms (sequential scan) to 0.21ms for a selective
-    // term — so removing `total` would have been a contract change buying
-    // something the index already bought.
+    // `ILIKE '%…%'` with no index that could serve it. But a trigram index
+    // (`account_lists_search_fold_trgm_gin`) fixes the CAUSE — measured on 120k
+    // rows with its unfolded predecessor, the same count went from 54ms
+    // (sequential scan) to 0.21ms for a selective term — so removing `total`
+    // would have been a contract change buying something the index already
+    // bought.
     //
     // It now shares a round trip with the page, so it adds wall clock only if
     // it is slower than the page query itself. Serially, its cost was added to
