@@ -11,6 +11,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closePostgres, connectPostgres } from '../../db/postgres';
 import {
+  REMOTE_FOLLOWER_EDGE,
   hasRemoteFollowers,
   pageLocalUsersWithRemoteFollowers,
   remoteFollowerHostCounts,
@@ -102,5 +103,13 @@ describe('local accounts with remote followers', () => {
     for (const name of ['b', 'c', 'd', 'nobody']) {
       expect(await remoteFollowerHostCounts(local(name))).toEqual({});
     }
+  });
+
+  it('an empty status list matches nothing, never every row', async () => {
+    const noStatus = { ...REMOTE_FOLLOWER_EDGE, statuses: [] };
+    // With the filter dropped these would list every followed account and count
+    // every follower of `a`; `followClauses` returns null and both answer empty.
+    expect(await pageLocalUsersWithRemoteFollowers(PREFIX, 500, undefined, noStatus)).toEqual([]);
+    expect(await remoteFollowerHostCounts(local('a'), undefined, noStatus)).toEqual({});
   });
 });
