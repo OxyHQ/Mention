@@ -1,0 +1,18 @@
+diff --git a/packages/frontend/components/Community/__tests__/CommunityPanel.test.tsx b/packages/frontend/components/Community/__tests__/CommunityPanel.test.tsx
+index 1d32ea9be..ae700f631 100644
+--- a/packages/frontend/components/Community/__tests__/CommunityPanel.test.tsx
++++ b/packages/frontend/components/Community/__tests__/CommunityPanel.test.tsx
+@@ -92,7 +92,11 @@ describe('CommunityPanel', () => {
+       );
+     });
+     expect(labels(remote)).toEqual(['Post in this community']);
+-    expect(mockModerators).toHaveBeenCalledWith(null);
+-    expect(mockOperates).toHaveBeenLastCalledWith({ accountId: null, accountKind: 'community' });
++    // No community id: the hook takes `string | null | undefined`, and the `.bloom` panel passes
++    // Bloom's one absent value, `none` (`undefined`), where the TS passed `null`.
++    expect(mockModerators).toHaveBeenCalledTimes(1);
++    expect(mockModerators.mock.calls[0][0] ?? null).toBeNull();
++    const [operated] = mockOperates.mock.calls.at(-1) as [{ accountId?: string | null; accountKind: string }];
++    expect({ ...operated, accountId: operated.accountId ?? null }).toEqual({ accountId: null, accountKind: 'community' });
+   });
+ });

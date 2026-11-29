@@ -1,0 +1,24 @@
+diff --git a/packages/frontend/components/Memberships/__tests__/membershipControls.test.tsx b/packages/frontend/components/Memberships/__tests__/membershipControls.test.tsx
+index 94aa8fa7e..a05fec7f8 100644
+--- a/packages/frontend/components/Memberships/__tests__/membershipControls.test.tsx
++++ b/packages/frontend/components/Memberships/__tests__/membershipControls.test.tsx
+@@ -295,7 +295,9 @@ it('uses private endpoints for voting, downloads and moderation, without retaini
+   });
+   await press('A · 0');
+   expect(mockApi.vote).toHaveBeenCalledWith('content', 'option');
+-  await press('Open attachment {{number}}');
++  // The `.bloom` card's label is its default filled in (`{number}`), where the TS mock's `t`
++  // returned i18next's default unfilled: the same first attachment's button.
++  await press('Open attachment 1');
+   expect(mockOpen).toHaveBeenCalledWith('https://files.test/signed');
+   expect(JSON.stringify(tree?.toJSON())).not.toContain('https://files.test/signed');
+   await press('Discussion');
+@@ -318,7 +320,7 @@ it('disables ungranted poll and download actions and surfaces denial without ope
+     );
+   });
+   expect(button('A · 0').props.disabled).toBe(true);
+-  expect(button('Open attachment {{number}}').props.disabled).toBe(true);
++  expect(button('Open attachment 1').props.disabled).toBe(true);
+   await press('Report');
+   area('Reason for report', 'Reason');
+   mockApi.report.mockRejectedValue(new Error('Access denied'));

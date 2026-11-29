@@ -1,0 +1,32 @@
+diff --git a/packages/frontend/package.json b/packages/frontend/package.json
+index 79bf672cc..2da54aa21 100644
+--- a/packages/frontend/package.json
++++ b/packages/frontend/package.json
+@@ -39,6 +39,7 @@
+     "preset": "jest-expo",
+     "transform": {
+       "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|utils[/\\\\]notifications\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
++      "[/\\\\]components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.bloom$": "<rootDir>/test-support/bloomDynamicImportTransform.js",
+       "\\.bloom$": "<rootDir>/test-support/bloomTransform.js"
+     },
+     "moduleFileExtensions": [
+diff --git a/packages/frontend/test-support/bloomDynamicImportTransform.js b/packages/frontend/test-support/bloomDynamicImportTransform.js
+new file mode 100644
+index 000000000..4f5016dae
+--- /dev/null
++++ b/packages/frontend/test-support/bloomDynamicImportTransform.js
+@@ -0,0 +1,14 @@
++// A `.bloom` module whose TS form was routed through `hlsPlaybackTransform.js` (its `import()`
++// as a require under Jest, `./perfDynamicImport`): the same plugin after the language compiler.
++// jest-expo keeps `import()` on purpose (Metro splits chunks on it); Jest cannot run it.
++const { createTransformer } = require('@oxy.so/bloom-language-compiler/jest');
++
++const [babelJest, options] = require('jest-expo/jest-preset').transform['\\.[jt]sx?$'];
++
++module.exports = createTransformer({
++  upstream: [
++    babelJest,
++    { ...options, plugins: [...(options?.plugins ?? []), require.resolve('./perfDynamicImport')] },
++  ],
++  allowTsImports: true,
++});
