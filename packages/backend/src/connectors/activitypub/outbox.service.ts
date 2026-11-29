@@ -1257,14 +1257,13 @@ export class OutboxSyncService {
     const importedPublishedAt = await this.insertOutboxNotes(built, importReason);
     await this.linkOutboxReplies(built, unrequested);
     const healedMentionCount = await this.healExistingMentions(healCandidates, mentionsByNote);
-    // A copy never trades a post's hosted files for origin URLs.
-    const copiesHosted = copyNotes.some((c) =>
-      holdsHostedMedia(existing.get(c.activityId)?.content.media),
-    );
-    const copies = await this.buildOutboxNotes(
-      copyNotes,
-      copiesHosted ? { ...build, unrequested: undefined } : build,
-    );
+    const copies = await this.buildOutboxNotes(copyNotes, {
+      ...build,
+      // A copy never trades a post's hosted files for origin URLs.
+      hostsMedia: copyNotes.some((c) =>
+        holdsHostedMedia(existing.get(c.activityId)?.content.media),
+      ),
+    });
     for (const copy of copies.built) {
       const stored = existing.get(copy.activityId);
       if (stored) await absorbNoteCopy(stored.id, copy.post);
@@ -1431,11 +1430,14 @@ export class OutboxSyncService {
       mentionsByNote,
       importReason,
       unrequested,
+      hostsMedia,
     }: {
       authors: Map<string, NoteAuthor | 'pending'>;
       mentionsByNote: Map<Record<string, unknown>, ResolvedInboundMentions>;
       importReason: FederationImportReason;
       unrequested?: UnrequestedImport;
+      /** These notes' media is copied even when nobody asked for them. */
+      hostsMedia?: boolean;
     },
   ): Promise<{ built: BuiltOutboxNote[]; pendingAuthorCount: number }> {
     const built: BuiltOutboxNote[] = [];
@@ -1463,7 +1465,8 @@ export class OutboxSyncService {
         relayedBy,
         mentions: mentionsByNote.get(note) ?? NO_MENTIONS,
         audienceRefreshes,
-        unrequested,
+        // Only the media reads it here: the mentions are resolved already.
+        unrequested: hostsMedia ? undefined : unrequested,
         importQuoted: (uri) => this.ensureQuotedNote(uri, unrequested),
       });
       if (post.skip) {
