@@ -1,0 +1,75 @@
+diff --git a/packages/frontend/__tests__/checkoutPlaygroundBoundary.test.tsx b/packages/frontend/__tests__/checkoutPlaygroundBoundary.test.tsx
+index d52b7a29d..11f668ed4 100644
+--- a/packages/frontend/__tests__/checkoutPlaygroundBoundary.test.tsx
++++ b/packages/frontend/__tests__/checkoutPlaygroundBoundary.test.tsx
+@@ -17,31 +17,33 @@ afterEach(() => {
+   Object.defineProperty(globalThis, '__DEV__', { configurable: true, value: initialDevelopment });
+ });
+ 
+-function loadRoute(development: boolean): { view: ReactElement; words: string } {
++function loadRoute(development: boolean): { view: ReactElement; words: string; fixture: boolean } {
+   Object.defineProperty(globalThis, '__DEV__', { configurable: true, value: development });
+-  let result: { view: ReactElement; words: string } | undefined;
++  let result: { view: ReactElement; words: string; fixture: boolean } | undefined;
+   jest.isolateModules(() => {
+     const Route = require('@/app/(app)/checkout-playground.bloom').default;
+-    const view: ReactElement = Route();
++    // The `.bloom` route is a screen component (its hooks run when it is drawn), not a function
++    // returning its element: it is drawn, and the fixture screen is looked for in what it drew.
++    const view: ReactElement = require('react').createElement(Route);
+     // The route's words are a language text: it is drawn, with this module
+     // registry's React, to read them.
+     const TestRenderer = require('react-test-renderer') as typeof TestRendererModule;
+     const { BloomThemeProvider } = require('@oxy.so/bloom/theme');
+     const React = require('react');
+-    let words = '';
+-    if (view.type !== mockFixtureScreen) {
+-      let tree!: TestRendererModule.ReactTestRenderer;
+-      TestRenderer.act(() => {
+-        tree = TestRenderer.create(React.createElement(BloomThemeProvider, { fonts: false }, view));
+-      });
+-      words = tree.root
+-        .findAll((node) => (node.type as unknown) === 'Text')
+-        .flatMap((node) => node.props.children)
+-        .filter((child): child is string => typeof child === 'string')
+-        .join('');
+-      TestRenderer.act(() => tree.unmount());
+-    }
+-    result = { view, words };
++    let tree!: TestRendererModule.ReactTestRenderer;
++    TestRenderer.act(() => {
++      tree = TestRenderer.create(React.createElement(BloomThemeProvider, { fonts: false }, view));
++    });
++    const fixture = tree.root.findAll((node) => (node.type as unknown) === mockFixtureScreen).length > 0;
++    const words = fixture
++      ? ''
++      : tree.root
++          .findAll((node) => (node.type as unknown) === 'Text')
++          .flatMap((node) => node.props.children)
++          .filter((child): child is string => typeof child === 'string')
++          .join('');
++    TestRenderer.act(() => tree.unmount());
++    result = { view, words, fixture };
+   });
+   if (!result) throw new Error('Checkout playground route did not return a view');
+   return result;
+@@ -49,15 +51,15 @@ function loadRoute(development: boolean): { view: ReactElement; words: string }
+ 
+ it('does not load fixture code or assets in a production build', () => {
+   mockLoadFixtures.mockClear();
+-  const { view, words } = loadRoute(false);
++  const { fixture, words } = loadRoute(false);
+   expect(mockLoadFixtures).not.toHaveBeenCalled();
+-  expect(view.type).not.toBe(mockFixtureScreen);
++  expect(fixture).toBe(false);
+   expect(words).toBe('Not available');
+ });
+ 
+ it('loads the development fixture screen behind the build-time gate', () => {
+   mockLoadFixtures.mockClear();
+-  const { view } = loadRoute(true);
++  const { fixture } = loadRoute(true);
+   expect(mockLoadFixtures).toHaveBeenCalledTimes(1);
+-  expect(view.type).toBe(mockFixtureScreen);
++  expect(fixture).toBe(true);
+ });
