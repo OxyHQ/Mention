@@ -21,7 +21,6 @@ import {
   SHARING_CLEANUP_WORKER_CONCURRENCY,
   MEDIA_METADATA_ENRICH_WORKER_CONCURRENCY,
   DELIVERY_BACKOFF_INTERVALS_MS,
-  INBOX_REMOVAL_BACKOFF_INTERVALS_MS,
   DELIVERY_BACKOFF_STRATEGY,
   POST_PAGE_EDGE_PURGE_QUEUE,
   POST_PAGE_EDGE_PURGE_WORKER_CONCURRENCY,
@@ -44,6 +43,7 @@ import { runSubscriberNotificationJob } from '../services/notifications/subscrib
 import { logger } from '../utils/logger';
 import { activityPubConnector } from '../connectors/activitypub/ActivityPubConnector';
 import { recordInboxDelivery } from '../connectors/activitypub/followedPollSchedule';
+import { deferFailedRemoval, isRemovalActivity } from './inboxRemoval';
 import { federationJobScheduler } from '../services/federation/FederationJobScheduler';
 import { runSharingCleanup } from '../connectors/activitypub/sharingCleanup.service';
 import { instagramGraphConnector } from '../connectors/instagram/InstagramGraphConnector';
@@ -101,24 +101,21 @@ function deliveryBackoff(attemptsMade: number): number {
 }
 
 /**
- * The delay before the next attempt of an inbound `Delete`
- * ({@link INBOX_REMOVAL_BACKOFF_INTERVALS_MS}). Clamped like the delivery one.
- */
-export function inboxRemovalBackoff(attemptsMade: number): number {
-  const lastIndex = INBOX_REMOVAL_BACKOFF_INTERVALS_MS.length - 1;
-  return INBOX_REMOVAL_BACKOFF_INTERVALS_MS[Math.min(Math.max(attemptsMade - 1, 0), lastIndex)];
-}
-
-/**
  * Process one inbound activity. Delegates to the existing
  * `activityPubConnector.processInboxActivity`.
  *
  * Exported for unit testing — the BullMQ Worker is constructed with this as its
  * processor, so testing it directly avoids needing a live Redis connection.
  */
-export async function processInboxJob(job: Job<InboxJobData>): Promise<void> {
+export async function processInboxJob(job: Job<InboxJobData>, token?: string): Promise<void> {
   const { activity, verifiedActorUri } = job.data;
-  await activityPubConnector.processInboxActivity(activity, verifiedActorUri);
+  try {
+    await activityPubConnector.processInboxActivity(activity, verifiedActorUri);
+  } catch (error) {
+    // Some failures of a removal are waited out (`queue/inboxRemoval`).
+    if (isRemovalActivity(activity)) return deferFailedRemoval(job, token, error);
+    throw error;
+  }
   // Evidence that push delivers from this account, which the followed outbox
   // sync waits for before reading it less often.
   await recordInboxDelivery(activity.type, verifiedActorUri);
@@ -312,8 +309,6 @@ export function startWorkers(): void {
   inboxWorker = new Worker<InboxJobData>(FEDERATION_INBOX_QUEUE, processInboxJob, {
     connection,
     concurrency: INBOX_WORKER_CONCURRENCY,
-    // Asked only for jobs that name a custom strategy: the removals.
-    settings: { backoffStrategy: inboxRemovalBackoff },
   });
 
   deliveryWorker = new Worker<DeliveryJobData>(FEDERATION_DELIVERY_QUEUE, processDeliveryJob, {

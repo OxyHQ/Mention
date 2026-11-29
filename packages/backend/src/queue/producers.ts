@@ -14,8 +14,6 @@ import {
   DELIVERY_BACKOFF_STRATEGY,
   INBOX_JOB_ATTEMPTS,
   INBOX_BACKOFF_BASE_MS,
-  INBOX_REMOVAL_BACKOFF_STRATEGY,
-  INBOX_REMOVAL_JOB_ATTEMPTS,
   SHARING_CLEANUP_JOB_ATTEMPTS,
   SHARING_CLEANUP_BACKOFF_BASE_MS,
   MEDIA_METADATA_ENRICH_JOB_ATTEMPTS,
@@ -27,6 +25,7 @@ import {
   POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS,
 } from './constants';
+import { compactRemovalJob, isRemovalActivity } from './inboxRemoval';
 import type {
   InboxJobData,
   DeliveryJobData,
@@ -62,15 +61,6 @@ function shortHash(input: string): string {
   return createHash('sha256').update(input).digest('hex').slice(0, JOB_ID_HASH_LENGTH);
 }
 
-/** A `Delete`, delivered directly or relayed by a community (`Announce { Delete }`). */
-export function isRemovalActivity(activity: Record<string, unknown>): boolean {
-  const typeOf = (value: unknown): unknown => (Array.isArray(value) ? value[0] : value);
-  const type = typeOf(activity.type);
-  if (type === 'Delete') return true;
-  const object = activity.object as { type?: unknown } | null | undefined;
-  return type === 'Announce' && typeOf(object?.type) === 'Delete';
-}
-
 /**
  * Enqueue an inbound activity for asynchronous processing. Dedupes on the
  * verified actor URI and activity `id` so redelivery from the same actor is
@@ -92,27 +82,23 @@ export async function enqueueInboxActivity(data: InboxJobData): Promise<boolean>
   // instead of an orphan. A permanently-unresolvable actor (dead remote
   // instance) exhausts the attempts and the activity is dropped — never stored
   // as an orphan. Without these options the inbox job would run only ONCE
-  // (BullMQ's default), so a transient defer would lose the activity. A
-  // `Delete` gets a schedule of days (`INBOX_REMOVAL_BACKOFF_INTERVALS_MS`).
+  // (BullMQ's default), so a transient defer would lose the activity.
   const jobId = `inbox-${shortHash(`${data.verifiedActorUri}|${activityId}`)}`;
+  const removal = isRemovalActivity(data.activity);
+  // A removal is stored reduced to what it needs, and may wait longer than this
+  // budget (`queue/inboxRemoval`). One that names nothing storable is done.
+  const stored = removal ? compactRemovalJob(data) : data;
+  if (!stored) return true;
   // A job that exhausted its attempts is retained under the same id, and BullMQ
   // ignores an add for an id it holds: a redelivery replaces it.
-  if ((await queue.getJobState(jobId)) === 'failed') await queue.remove(jobId);
-  await queue.add(
-    'inbox',
-    data,
-    isRemovalActivity(data.activity)
-      ? {
-          jobId,
-          attempts: INBOX_REMOVAL_JOB_ATTEMPTS,
-          backoff: { type: INBOX_REMOVAL_BACKOFF_STRATEGY },
-        }
-      : {
-          jobId,
-          attempts: INBOX_JOB_ATTEMPTS,
-          backoff: { type: 'exponential', delay: INBOX_BACKOFF_BASE_MS },
-        },
-  );
+  const held = await queue.getJob(jobId);
+  if (held && (await held.isFailed())) await held.remove();
+  await queue.add('inbox', stored, {
+    jobId,
+    attempts: INBOX_JOB_ATTEMPTS,
+    backoff: { type: 'exponential', delay: INBOX_BACKOFF_BASE_MS },
+    ...(removal ? { stackTraceLimit: 1 } : {}),
+  });
   return true;
 }
 

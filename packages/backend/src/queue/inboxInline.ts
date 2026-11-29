@@ -6,8 +6,14 @@
  */
 
 import { logger } from '../utils/logger';
-import { INBOX_REMOVAL_BACKOFF_INTERVALS_MS } from './constants';
-import { enqueueInboxActivity, isRemovalActivity } from './producers';
+import { withRedisDeadline } from '../utils/redisHelpers';
+import {
+  compactRemovalJob,
+  fitsRemovalRetry,
+  isRemovalActivity,
+  removalRetry,
+} from './inboxRemoval';
+import { enqueueInboxActivity } from './producers';
 import type { InboxJobData } from './types';
 
 /** Removals waiting in memory at once; past this a failure is only reported. */
@@ -18,9 +24,10 @@ let pending = 0;
 type ApplyInboxJob = (job: InboxJobData) => Promise<void>;
 
 /**
- * Process `job`. A removal that fails is handed to the queue if that has come
- * back, and otherwise retried in memory on the queued schedule — lost only by a
- * restart. Every other failure is thrown to the caller, as before.
+ * Process `job`. A removal that fails in a way worth waiting out
+ * (`queue/inboxRemoval`) is handed to the queue if that has come back, and
+ * otherwise retried in memory on the same schedule — lost only by a restart.
+ * Every other failure is thrown to the caller, as before.
  */
 export async function processInboxInline(
   job: InboxJobData,
@@ -30,10 +37,12 @@ export async function processInboxInline(
   try {
     await apply(job);
   } catch (error) {
-    const delay = INBOX_REMOVAL_BACKOFF_INTERVALS_MS[attempt];
+    const compact = isRemovalActivity(job.activity) ? compactRemovalJob(job) : null;
+    const retry = compact ? removalRetry(error, attempt) : null;
     if (
-      delay === undefined ||
-      !isRemovalActivity(job.activity) ||
+      !compact ||
+      !retry ||
+      !fitsRemovalRetry(compact) ||
       pending >= MAX_PENDING_INLINE_REMOVALS
     ) {
       throw error;
@@ -42,8 +51,8 @@ export async function processInboxInline(
     pending += 1;
     const timer = setTimeout(() => {
       pending -= 1;
-      void retryInline(job, apply, attempt + 1);
-    }, delay);
+      void retryInline(compact, apply, attempt + 1);
+    }, retry.delayMs);
     timer.unref?.();
   }
 }
@@ -54,7 +63,8 @@ async function retryInline(
   attempt: number,
 ): Promise<void> {
   try {
-    if (await enqueueInboxActivity(job)) return;
+    // A disconnected queue holds a command until it reconnects: not waited for.
+    if (await withRedisDeadline(() => enqueueInboxActivity(job))) return;
   } catch (error) {
     logger.debug('[Queue] inline removal still cannot be queued', { error });
   }

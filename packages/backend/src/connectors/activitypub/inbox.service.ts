@@ -111,6 +111,7 @@ import { communityOfPost } from '../../services/communities/communityPosting';
 import { getNotificationRecipients, normalizeAuthorship } from '../../utils/postAuthorship';
 import { typeIsRepost } from '../../utils/repostType';
 import { purgePostPages } from '../../services/webshell/postPageEdgePurge';
+import { isStorableUri } from '../../utils/federation/storableUri';
 
 /**
  * Whether a Note replies to one of our posts, or mentions or is addressed to one
@@ -784,7 +785,9 @@ export class InboxProcessingService {
   private async handleDelete(activity: Record<string, unknown>, actorUri: string): Promise<void> {
     const objectId =
       typeof activity.object === 'string' ? activity.object : asRecord(activity.object)?.id;
-    if (!objectId || typeof objectId !== 'string') return;
+    // An id that cannot be stored names nothing here, and querying it could only
+    // fail — every time it is retried.
+    if (!isStorableUri(objectId) || !isStorableUri(actorUri)) return;
 
     // An account deleting ITSELF (`Delete { actor: X, object: X }`): tombstoned
     // now, as a 410 on the actor's next fetch would. Only the verified signer

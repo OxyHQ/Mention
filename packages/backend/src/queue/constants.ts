@@ -84,9 +84,9 @@ export const INBOX_JOB_ATTEMPTS = 5;
 export const INBOX_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
 
 /**
- * The delays between attempts of an inbound `Delete`, about three days in all.
- * Its origin was already answered 202 and will not send it again, and it may not
- * be decidable while Oxy is down, so it outlasts a real outage.
+ * The waits between attempts of an inbound removal whose owner Oxy could not be
+ * asked about, about three days in all: its origin will not send it again, and an
+ * outage can outlast the ordinary budget (`queue/inboxRemoval`).
  */
 export const INBOX_REMOVAL_BACKOFF_INTERVALS_MS: readonly number[] = [
   10 * MS_PER_SECOND,
@@ -103,9 +103,22 @@ export const INBOX_REMOVAL_BACKOFF_INTERVALS_MS: readonly number[] = [
   24 * MS_PER_HOUR,
   24 * MS_PER_HOUR,
 ];
-export const INBOX_REMOVAL_JOB_ATTEMPTS = INBOX_REMOVAL_BACKOFF_INTERVALS_MS.length + 1;
-/** Custom backoff strategy key registered on the inbox Worker. */
-export const INBOX_REMOVAL_BACKOFF_STRATEGY = 'federation-inbox-removal';
+
+/** The waits for a removal that failed on a connection or a timeout: under four hours. */
+export const INBOX_REMOVAL_TRANSIENT_INTERVALS_MS: readonly number[] = [
+  30 * MS_PER_SECOND,
+  2 * MS_PER_MINUTE,
+  10 * MS_PER_MINUTE,
+  30 * MS_PER_MINUTE,
+  1 * MS_PER_HOUR,
+  2 * MS_PER_HOUR,
+];
+
+/** Removals that may be waiting on those schedules at once. */
+export const INBOX_REMOVAL_MAX_DELAYED = 2_000;
+
+/** The most data a removal job may carry and still wait on them. */
+export const INBOX_REMOVAL_MAX_DATA_BYTES = 4_096;
 
 /** Concurrency for the inbox worker (per process). */
 export const INBOX_WORKER_CONCURRENCY = 8;

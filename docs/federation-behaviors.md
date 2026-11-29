@@ -176,10 +176,18 @@ Instagram deletion, the federated cleanup scripts) goes through
   here.
 - **When Oxy cannot answer**, the post is removed only if the signer stamped it
   and its account has no signing key and no follow edge here. Anything else is
-  kept and the activity fails, to be retried. A `Delete` job (direct or relayed)
-  retries for about three days (`INBOX_REMOVAL_BACKOFF_INTERVALS_MS`); one that
-  gives up stays `failed`, and a redelivery replaces it. With no queue, the same
-  schedule runs in memory (`queue/inboxInline.ts`) and a restart loses it.
+  kept and the activity fails, to be retried.
+- **A removal job** (a `Delete`, direct or relayed; `queue/inboxRemoval.ts`)
+  stores only the fields it needs, and waits longer than the ordinary five
+  attempts for two failures: an owner Oxy could not name (13 waits over about
+  three days) and a connection or timeout error (6 waits, under four hours).
+  Anything else keeps the ordinary budget. At most `INBOX_REMOVAL_MAX_DELAYED`
+  removals wait at once, each with at most `INBOX_REMOVAL_MAX_DATA_BYTES` of data;
+  `federation_inbound_removal_retry_total` counts the waits and the refusals. A
+  job that gives up stays `failed`, and a redelivery replaces it. With no queue
+  the same schedules run in memory (`queue/inboxInline.ts`) and a restart loses
+  them.
+- A `Delete` naming an id that could never be stored here is ignored.
 - Cached copies of the replies and continuations that stay are dropped.
 
 ## Purging a deleted account's content
