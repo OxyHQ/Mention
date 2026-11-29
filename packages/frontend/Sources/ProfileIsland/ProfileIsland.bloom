@@ -138,6 +138,7 @@ struct ProfileTabStrip: View, Equatable {
         .style(.underline)
         .frame(height: STRIP_TAB)
       }
+      .axis(.horizontal)
     }
     .background(.surface)
     .border(.border, .thin, .bottom)
@@ -206,6 +207,7 @@ struct ProfileSummaryView: View, Equatable {
               .onPress { if stat.pressable { send("stat", stat.key) } }
             }
           }
+          .wrap()
           .padding(.bottom, .md)
         }
         if summary.bio.count > 0 {
@@ -299,7 +301,7 @@ struct ProfileControls: View, Equatable {
           .background(.mutedFill)
           .corner(.full)
           .onPress { send("settings") }
-      } else {
+      } else if summary.canFollow {
         Button(summary.following ? summary.labels.following : summary.labels.follow, { send("follow") })
           .style(summary.following ? .outline : .solid)
       }

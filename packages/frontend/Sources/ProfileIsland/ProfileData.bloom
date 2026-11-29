@@ -40,6 +40,8 @@ public struct ProfileSummary: Codable, Equatable {
   /// The reader's own profile: Edit profile, Analytics and Settings in place of the follow.
   public var own: Bool = false
   public var following: Bool = false
+  /// A signed-in reader on another's profile: the follow is drawn.
+  public var canFollow: Bool = false
   public var followsYou: Bool = false
   public var bio: [FeedRun] = []
   public var stats: [ProfileStat] = []

@@ -471,11 +471,12 @@ export function usePersonProfileView({
       banner: feedIslandAvatar(bannerUri),
       own: isOwnProfile && currentUser?.username === handle,
       following: isFollowingProfileUser,
+      canFollow: Boolean(currentUser) && !isOwnProfile,
       followsYou: !isOwnProfile && Boolean(profileData.followsYou),
       bio: profileIslandBio(
         profileData.bio ?? '',
         islandBioExpanded,
-        t('common.readMore', { defaultValue: 'Read more' }),
+        t('profile.bio.readMore', 'Read more'),
       ),
       stats,
       location: profileData.primaryLocation || undefined,

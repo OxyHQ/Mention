@@ -43,6 +43,8 @@ export interface ProfileIslandSummary {
   banner?: string;
   own: boolean;
   following: boolean;
+  /** A signed-in reader on another's profile: the follow is drawn. */
+  canFollow: boolean;
   followsYou: boolean;
   bio: FeedIslandRun[];
   stats: ProfileIslandStat[];

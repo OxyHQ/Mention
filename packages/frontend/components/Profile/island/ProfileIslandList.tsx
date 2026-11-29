@@ -18,6 +18,7 @@ import {
   carryOutPostIntent,
   type IslandAnchor,
   IslandPostMenu,
+  ISLAND_BENCH,
   islands,
   openIslandLink,
   useIslandIntents,
@@ -107,6 +108,11 @@ export function ProfileIslandList({
     };
     const text = JSON.stringify(props);
     benchMark('profile-props');
+    // Bench: the theme the island is handed (the profile's colour claim).
+    if (ISLAND_BENCH)
+      console.log(
+        `BLOOM_BENCH profile-theme ${colorPreset ?? '-'} ${scheme} ${colors.slice(0, 160)}`,
+      );
     islands?.setProps(key, text);
     return text;
   }, [
@@ -119,6 +125,9 @@ export function ProfileIslandList({
     topInset,
     bottomInset,
     videoMuted,
+    colorPreset,
+    scheme,
+    colors,
   ]);
 
   useIslandIntents(key, (intent, anchor) => {
