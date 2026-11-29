@@ -34,6 +34,11 @@ jest.mock('react-i18next', () => ({
     t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key,
   }),
 }));
+// The menu's actions localize through the app's i18n; here it is the same stub.
+jest.mock('@/lib/i18n', () => ({
+  __esModule: true,
+  default: { t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key },
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
   useTheme: () => ({ colors: { textSecondary: '#888', error: '#f00' } }),
 }));

@@ -90,7 +90,6 @@ export function PostMenuContent({
     },
     {
       theme,
-      t,
       viewerId: user?.id,
       canUsePrivateApi,
       router,
