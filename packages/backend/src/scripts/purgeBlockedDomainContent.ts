@@ -158,7 +158,12 @@ import { connectPostgres, getDb } from '../db/postgres';
 import { bookmarks, entityFollows, likes, postSubscriptions } from '../db/schema/engagement';
 import { notifications, notificationsAboutPosts } from '../db/schema/discovery';
 import { posts } from '../db/schema/posts';
-import { deletePostRows, repliedPostId, repostedPostId } from '../db/posts/postCounters';
+import {
+  deletePostRows,
+  inPostRemovalTransaction,
+  repliedPostId,
+  repostedPostId,
+} from '../db/posts/postCounters';
 import {
   postAuthorships,
   postMedia,
@@ -1128,7 +1133,9 @@ async function purgePostBatch(
   // surviving posts move in the same transaction.
   const gone = options.dryRun
     ? removed
-    : await getDb().transaction((tx) => deletePostRows(tx, inArray(posts.id, removedIdStrings)));
+    : await inPostRemovalTransaction((tx) =>
+        deletePostRows(tx, inArray(posts.id, removedIdStrings)),
+      );
   const seedIds = new Set(seeds.map((post) => post.id));
   const removedSeeds = gone.filter((post) => seedIds.has(post.id)).length;
   const onSurvivor = (target: string | null) => target !== null && !removedIdSet.has(target);

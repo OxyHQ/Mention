@@ -15,15 +15,23 @@ import { randomUUID } from 'node:crypto';
 import { PostType } from '@mention/shared-types';
 import { eq } from 'drizzle-orm';
 
-import { closePostgres, connectPostgres, getDb } from '../db/postgres';
+import { closePostgres, connectPostgres, getDb, type Transaction } from '../db/postgres';
 import { posts } from '../db/schema/posts';
+import { inPostRemovalTransaction } from '../db/posts/postCounters';
 import { deletePostRecord } from '../db/posts/postRepository';
 import { createFederatedRepost } from '../connectors/shared/federatedRepost';
 import { deleteStoredAtprotoRecords } from '../connectors/atproto/jetstream/postHandler';
 import { registerPostCreator } from '../services/serviceRegistry';
 import { deleteAuthoredPost } from '../services/posts/PostDeletionService';
 import { deleteFederatedPostSubtree } from '../services/federation/FederatedPostDeletionService';
-import { clearServiceScope, seedPost, serviceScope, trackPost } from './helpers/serviceFixtures';
+import { deletePostSubtree } from '../services/posts/PostDeletionCascade';
+import {
+  clearServiceScope,
+  seedPost,
+  serviceScope,
+  trackPost,
+  waitUntilBlocked,
+} from './helpers/serviceFixtures';
 
 const scope = serviceScope('post-counter-transitions');
 const REMOTE = 'https://counters.example/users/remote';
@@ -215,5 +223,95 @@ describe('repost counters', () => {
     ).rejects.toThrow('rolled back');
 
     expect(await countersOf(target.id)).toMatchObject({ comments: 1, reposts: 1 });
+  });
+});
+
+/** Lock one post row in `tx`, or fail at once when `noWait` and somebody holds it. */
+async function lockRow(tx: Transaction, postId: string, noWait = false): Promise<void> {
+  await tx
+    .select({ id: posts.id })
+    .from(posts)
+    .where(eq(posts.id, postId))
+    .for('update', noWait ? { noWait: true } : undefined);
+}
+
+describe('concurrent removals', () => {
+  it.each([
+    ['an unrepost', 'repost', (id: string) => deletePostRecord(id, undefined)],
+    ['a repost’s delete route', 'repost', (id: string) => deletePostSubtree(id, undefined)],
+    ['a reply’s delete route', 'reply', (id: string) => deletePostSubtree(id, undefined)],
+  ] as const)('%s locks the post it counts on before its own row', async (_name, kind, remove) => {
+    const target = await original();
+    const row = kind === 'repost' ? await repost(target.id, 'r') : await reply(target.id);
+    let removal: Promise<unknown> | undefined;
+
+    await getDb().transaction(async (tx) => {
+      await lockRow(tx, target.id);
+      removal = remove(row.id);
+      await waitUntilBlocked();
+      // Waiting on the target and holding nothing a delete of it would need.
+      await lockRow(tx, row.id, true);
+    });
+
+    expect(await removal).not.toBeNull();
+    expect(await countersOf(target.id)).toMatchObject({ comments: 0, reposts: 0 });
+  });
+
+  it('an unrepost and a delete of its original both finish', async () => {
+    for (let round = 0; round < 10; round += 1) {
+      const target = await original();
+      const mine = await repost(target.id, `round-${round}`);
+
+      await Promise.all([
+        deletePostRecord(mine.id, undefined),
+        deletePostSubtree(target.id, undefined),
+      ]);
+
+      expect(await countersOf(target.id)).toBeUndefined();
+    }
+  }, 20_000);
+
+  it('deletes of every post of one chain at once all finish', async () => {
+    const chain = [(await original()).id];
+    while (chain.length < 10) chain.push((await reply(chain[chain.length - 1])).id);
+
+    await Promise.all(chain.map((id) => deletePostSubtree(id, undefined)));
+
+    for (const id of chain) expect(await countersOf(id)).toBeUndefined();
+    // Each deadlock Postgres resolves costs its `deadlock_timeout`, a second.
+  }, 30_000);
+
+  it('runs a removal again when it loses a deadlock, and only then', async () => {
+    const [first, second] = [await original(), await original()];
+    let attempts = 0;
+    let held = 0;
+    let release: () => void = () => undefined;
+    const bothHoldOne = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const crossing = (own: string, other: string) =>
+      inPostRemovalTransaction(async (tx) => {
+        attempts += 1;
+        await lockRow(tx, own);
+        held += 1;
+        if (held >= 2) release();
+        await bothHoldOne;
+        await lockRow(tx, other);
+        return own;
+      });
+
+    expect(
+      await Promise.all([crossing(first.id, second.id), crossing(second.id, first.id)]),
+    ).toEqual([first.id, second.id]);
+    expect(attempts).toBe(3);
+
+    let failures = 0;
+    await expect(
+      inPostRemovalTransaction(async () => {
+        failures += 1;
+        throw new Error('not a deadlock');
+      }),
+    ).rejects.toThrow('not a deadlock');
+    expect(failures).toBe(1);
   });
 });

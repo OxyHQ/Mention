@@ -54,7 +54,19 @@ import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vi
  * needs a nullable sort key must say `nulls first` explicitly.
  */
 
-import { and, asc, eq, getTableColumns, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import {
   enqueueFederatedMediaDeletions,
   enqueueFederatedMediaDeletionsForPosts,
@@ -86,7 +98,7 @@ import { ApiError } from '../../utils/error';
 import { postTextHasHttpLink } from '../../utils/postSearchMetadata';
 import { translatedBaseLanguages } from '../../services/posts/postVariants';
 import { getDb, type DatabaseOrTransaction, type Transaction } from '../postgres';
-import { countPostRows, deletePostRows } from './postCounters';
+import { countPostRows, deletePostRows, inPostRemovalTransaction } from './postCounters';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { uuidv7 } from '@oxy.so/db';
 import { posts } from '../schema/posts';
@@ -117,7 +129,10 @@ import {
 // through, not duplicated at every caller that happens to remember it. See
 // `services/posts/postDetailCache.ts`'s own doc comment for what it does and does not
 // invalidate.
-import { invalidate as invalidatePostDetailCache } from '../../services/posts/postDetailCache';
+import {
+  invalidate as invalidatePostDetailCache,
+  invalidateMany as invalidatePostDetails,
+} from '../../services/posts/postDetailCache';
 import { findRetiredGifFileRedirects } from '../oxyFiles/gifCacheRetirementRepository';
 
 type PostRow = typeof posts.$inferSelect;
@@ -2456,25 +2471,59 @@ export async function linkReplyToParent(
 export async function deletePostRecord(
   postId: string,
   where: SQL | undefined,
-  db: DatabaseOrTransaction = getDb(),
+  tx?: Transaction,
 ): Promise<PostRecord | null> {
-  const record = await loadPostRecord(postId, db);
+  const record = await loadPostRecord(postId, tx ?? getDb());
   if (!record) return null;
 
   const claim = and(eq(posts.id, postId), where) ?? eq(posts.id, postId);
-  const remove = async (tx: Transaction): Promise<number> => {
+  const remove = async (transaction: Transaction): Promise<number> => {
     // Queue its re-hosted federated media BEFORE the rows go (the media rows are
     // what says which files they were). Always safe: the drain re-checks every
     // reference under a lock before deleting anything, so a delete that then
     // claims nothing, or a file another post shares, is simply kept.
-    await enqueueFederatedMediaDeletionsForPosts([postId], tx);
-    return (await deletePostRows(tx, claim)).length;
+    await enqueueFederatedMediaDeletionsForPosts([postId], transaction);
+    return (await deletePostRows(transaction, claim)).length;
   };
-  const removed = 'transaction' in db ? await db.transaction(remove) : await remove(db);
+  // A caller's transaction is retried by whoever opened it.
+  const removed = tx ? await remove(tx) : await inPostRemovalTransaction(remove);
 
   if (removed === 0) return null;
   await invalidatePostDetailCache(postId);
   return record;
+}
+
+/**
+ * Cancel part of a scheduled thread: delete the posts among `postIds` that are
+ * still `ownerId`'s and still scheduled, except the direct replies to `rootId`,
+ * which the root's own delete takes (with their references). Returns how many
+ * went.
+ *
+ * ONE transaction and one statement. A thread is a chain, and deleting its posts
+ * one by one in parallel deadlocks neighbours: each delete clears the next post's
+ * parent link and then updates the previous post's counter. It throws, deleting
+ * nothing, when it cannot finish; run it BEFORE the root's delete, so a failure
+ * never leaves a continuation without a parent to publish on its own.
+ */
+export async function deleteScheduledContinuations(
+  rootId: string,
+  postIds: readonly string[],
+  ownerId: string,
+): Promise<number> {
+  if (postIds.length === 0) return 0;
+  const cancelled = and(
+    inArray(posts.id, [...postIds]),
+    eq(posts.oxyUserId, ownerId),
+    eq(posts.status, 'scheduled'),
+    or(isNull(posts.parentPostId), ne(posts.parentPostId, rootId)),
+  ) as SQL;
+  const removed = await inPostRemovalTransaction(async (tx) => {
+    // Before the rows cascade away: afterwards nothing names the re-hosted files.
+    await enqueueFederatedMediaDeletionsForPosts(postIds, tx);
+    return deletePostRows(tx, cancelled);
+  });
+  await invalidatePostDetails(removed.map((row) => row.id));
+  return removed.length;
 }
 
 /**

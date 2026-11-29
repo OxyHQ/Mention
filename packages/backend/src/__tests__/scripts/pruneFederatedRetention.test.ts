@@ -41,6 +41,7 @@ import {
   pruneFederatedRetention,
   type RemoteAccountClassifier,
 } from '../../scripts/pruneFederatedRetention';
+import { waitUntilBlocked } from '../helpers/serviceFixtures';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date();
@@ -177,6 +178,26 @@ describe('which posts go', () => {
 
     expect(report.posts?.deleted).toBe(2);
     expect(await counters()).toEqual({ comments: 1, reposts: 0, federatedReposts: 0 });
+  });
+
+  it('runs a batch again when it loses a deadlock to a live write', async () => {
+    const kept = await federated('a', { createdAt: RECENT });
+    const reply = await federated('b', { parentPostId: kept.id, threadId: kept.id });
+    let pruning: ReturnType<typeof run> | undefined;
+
+    await getDb().transaction(async (tx) => {
+      const lock = (id: string) =>
+        tx.select({ id: posts.id }).from(posts).where(eq(posts.id, id)).for('update');
+      // The child first, against the prune's order: it holds the parent and waits
+      // here, and then this transaction asks for the parent.
+      await lock(reply.id);
+      pruning = run();
+      await waitUntilBlocked();
+      await lock(kept.id);
+    });
+
+    expect((await pruning)?.posts?.deleted).toBe(1);
+    expect(await exists(reply.id)).toBe(false);
   });
 
   it('queues the re-hosted media of what it deletes, and nothing of what it keeps', async () => {

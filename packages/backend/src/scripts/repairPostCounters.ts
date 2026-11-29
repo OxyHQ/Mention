@@ -34,7 +34,7 @@
  *   DRY_RUN                 `false` writes; anything else only reports (default)
  *   REPAIR_LIMIT            posts scanned this run (default: 100000 in a dry run,
  *                           no limit otherwise)
- *   REPAIR_BATCH_SIZE       posts per batch (default 1000)
+ *   REPAIR_BATCH_SIZE       posts per batch (default 200)
  *   REPAIR_START_AFTER_ID   start after this post id instead of the stored cursor
  *   RESET_CURSOR            `true` forgets the stored cursor first
  *   BACKFILL_WINDOW_UTC     the off-peak window and the rest of
@@ -46,9 +46,9 @@
  */
 
 import { REPOST_TYPE_VALUES } from '@mention/shared-types';
-import { DEADLOCK_DETECTED, sqlStateOf } from '@oxy.so/db';
 import { and, asc, gt, inArray, sql, type SQL } from 'drizzle-orm';
 
+import { inPostRemovalTransaction } from '../db/posts/postCounters';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { logger } from '../utils/logger';
@@ -68,9 +68,8 @@ import {
 
 const SCRIPT_NAME = 'repairPostCounters';
 const CURSOR_SCOPE = 'posts';
-const DEFAULT_BATCH_SIZE = 1_000;
+const DEFAULT_BATCH_SIZE = 200;
 const DEFAULT_DRY_RUN_LIMIT = 100_000;
-const MAX_WRITE_ATTEMPTS = 3;
 
 /** Rest between batches of a CLI run, so the request path keeps its I/O. */
 const CLI_PAUSE_MS = 200;
@@ -164,32 +163,26 @@ async function findDrifted(ids: readonly string[]): Promise<DriftedRow[]> {
  * Returns how many rows still disagreed under the lock.
  */
 async function writeCounters(ids: readonly string[]): Promise<number> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await getDb().transaction(async (tx) => {
-        await tx
-          .select({ id: posts.id })
-          .from(posts)
-          .where(inArray(posts.id, [...ids]))
-          .orderBy(asc(posts.id))
-          .for('no key update');
-        // Raw on purpose: drizzle's `update()` would move `updated_at`.
-        const written = await tx.execute(sql`
-          update ${posts} set
-            stats_comments_count = actual.comments,
-            stats_reposts_count = actual.reposts,
-            stats_federated_reposts_count = actual."federatedReposts"
-          from ${actualCounters(ids)}
-          where ${posts.id} = actual.id and ${isDrifted}
-          returning ${posts.id}
-        `);
-        return written.length;
-      });
-    } catch (error) {
-      // A live bulk delete locking the same targets in another order. Retry.
-      if (attempt >= MAX_WRITE_ATTEMPTS || sqlStateOf(error) !== DEADLOCK_DETECTED) throw error;
-    }
-  }
+  // A live bulk delete can lock the same targets in another order: retried.
+  return inPostRemovalTransaction(async (tx) => {
+    await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(inArray(posts.id, [...ids]))
+      .orderBy(asc(posts.id))
+      .for('no key update');
+    // Raw on purpose: drizzle's `update()` would move `updated_at`.
+    const written = await tx.execute(sql`
+      update ${posts} set
+        stats_comments_count = actual.comments,
+        stats_reposts_count = actual.reposts,
+        stats_federated_reposts_count = actual."federatedReposts"
+      from ${actualCounters(ids)}
+      where ${posts.id} = actual.id and ${isDrifted}
+      returning ${posts.id}
+    `);
+    return written.length;
+  });
 }
 
 function tally(drift: Record<Counter, CounterDrift>, row: DriftedRow): void {

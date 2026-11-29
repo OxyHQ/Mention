@@ -113,7 +113,11 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { connectPostgres, getDb } from '../db/postgres';
 import { enqueueFederatedMediaDeletionsForPosts } from '../db/federation/mediaDeletionRepository';
-import { deletePostRows } from '../db/posts/postCounters';
+import {
+  deletePostRows,
+  inPostRemovalTransaction,
+  lockCountedTargets,
+} from '../db/posts/postCounters';
 import { posts } from '../db/schema/posts';
 import { expireUnknownRemoteFollowEdges } from '../db/federation/remoteGraphRepository';
 import { unknownEdgeExpiryCutoff } from '../connectors/remoteGraphMirror';
@@ -574,6 +578,11 @@ function createFollowedAuthorWindow(keep: number) {
  * Delete the batch, re-checking every SQL rule and that no account outside
  * `remote` liked, authored or is mentioned by it, in the statement itself.
  *
+ * It also moves the counters of the posts that stay: one grouped `UPDATE` of the
+ * parents and originals of what it removed, which on `posts` rewrites their index
+ * entries. The walk is oldest first and keeps what is referenced, so every pruned
+ * reply or repost has such a row.
+ *
  * The rows are locked FIRST, in the same transaction. A statement checks its
  * conditions against the snapshot it started with: a bookmark, like or reply
  * committed while a bare DELETE waited on the post row would be invisible to it
@@ -586,8 +595,12 @@ async function deletePosts(ids: readonly string[], remote: ReadonlySet<string>):
   const remoteIds = [...remote];
   const remoteArray = textArray(remoteIds);
   const outside = (column: SQL) => sql`not (${column} = any(${remoteArray}))`;
-  return getDb().transaction(async (tx) => {
-    // Id order, the order `deletePostSubtree` locks in.
+  // A live delete or unrepost can hold a row this batch counts on while waiting
+  // for one it locked, so a deadlock runs the whole batch again.
+  return inPostRemovalTransaction(async (tx) => {
+    // The posts these count on first, as every removal locks them.
+    await lockCountedTargets(tx, sql`${posts.id} = any(${textArray(ids)})`);
+    // Then these in id order, the order `deletePostSubtree` locks a subtree in.
     await tx.execute(sql`
       select id from posts where id = any(${textArray(ids)}) order by id for update
     `);
@@ -615,6 +628,8 @@ async function deletePosts(ids: readonly string[], remote: ReadonlySet<string>):
     const rows = await deletePostRows(
       tx,
       sql`${posts.id} in (select p.id from posts p where p.id = any(${textArray(doomed)}) and ${mayGo})`,
+      // The rules run once, in the DELETE, not again to find what to lock.
+      { among: sql`${posts.id} = any(${textArray(doomed)})` },
     );
     return rows.map((row) => row.id);
   });

@@ -64,7 +64,11 @@ import { enqueueFederatedMediaDeletionsForPosts } from '../../db/federation/medi
 import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { deletePostRecord, lockPostContent } from '../../db/posts/postRepository';
-import { deletePostRows } from '../../db/posts/postCounters';
+import {
+  deletePostRows,
+  inPostRemovalTransaction,
+  lockCountedTargets,
+} from '../../db/posts/postCounters';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { notifications, notificationsAboutPosts } from '../../db/schema/discovery';
 import { contentLabels } from '../../db/schema/moderation';
@@ -534,7 +538,10 @@ export async function deletePostSubtree(
   let equivalenceClusterIds: string[] = [];
   let dependentPageIds: string[] = [];
   try {
-    await getDb().transaction(async (tx) => {
+    // Runs again from the start after a deadlock, so every outer variable is
+    // assigned by the attempt that commits.
+    await inPostRemovalTransaction(async (tx) => {
+      result = null;
       const collected = await collectDeletionTargets(postId, tx);
       if (!collected) return;
 
@@ -543,6 +550,11 @@ export async function deletePostSubtree(
       // Same lock order as event registration/edit. No attendee can register
       // between this check and the DELETE. Bulk/thread closures share the gate.
       for (const id of ids) await lockPostContent(tx, id);
+      // Rows top-down: what the post counts on, then the post, then what goes with
+      // it. An unrepost, or a reply's own delete, takes the same order
+      // (`db/posts/postCounters`).
+      await lockCountedTargets(tx, eq(posts.id, postId));
+      await tx.select({ id: posts.id }).from(posts).where(eq(posts.id, postId)).for('update');
       await tx
         .select({ id: posts.id })
         .from(posts)
@@ -587,7 +599,7 @@ export async function deletePostSubtree(
             posts.id,
             collected.replies.map((reply) => reply.id),
           ),
-          new Set([postId]),
+          { leaving: new Set([postId]) },
         );
       }
 

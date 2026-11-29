@@ -4,14 +4,14 @@
  * The subtree walk, the reference sweep and the counter repair are
  * `PostDeletionCascade`, and the deletion plus everything it owes afterwards is
  * `PostDeletionService.deleteAuthoredPost`; this is the authorisation, the
- * scheduled-continuation cleanup, and the response.
+ * cancellation of a scheduled thread, and the response.
  */
 
 import type { Response } from 'express';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { posts as postsTable } from '../../db/schema/posts';
-import { CHRONO_DESC, deletePostRecord, findPostRecords } from '../../db/posts/postRepository';
+import { deleteScheduledContinuations } from '../../db/posts/postRepository';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { logger } from '../../utils/logger';
 import { callerAccountAccess } from '../../utils/oxyHelpers';
@@ -32,8 +32,10 @@ export const deletePost = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    // Cancelling a SCHEDULED post takes its scheduled continuations with it, and
-    // the ids are collected BEFORE the delete, while the chain is still walkable.
+    // Cancelling a SCHEDULED post takes its scheduled continuations with it. They
+    // go FIRST: a failure answers an error with the post still there to retry, and
+    // a continuation never survives its parent to publish on its own. The ids are
+    // collected while the chain is still walkable.
     // A thread's continuations exist only as replies to their predecessor: once
     // the parent is gone they can never publish (the claim refuses a post whose
     // parent has not published) and nobody can see them either, so leaving them
@@ -115,6 +117,9 @@ export const deletePost = async (req: AuthRequest, res: Response) => {
       // deletion owes afterwards (projections, counters, the MTN tombstone, the
       // federated Delete, the residue check) is best-effort inside
       // `deleteAuthoredPost` and never turns the deletion into a 500.
+      // Owned by `authorId` like the post itself, so a channel's thread goes when
+      // its writer cancels it.
+      await deleteScheduledContinuations(String(req.params.id), cancelledContinuations, authorId);
       deletion = await deleteAuthoredPost(String(req.params.id), authorId);
     } catch (error) {
       if (error instanceof EventCancellationRequiredError)
@@ -135,8 +140,6 @@ export const deletePost = async (req: AuthRequest, res: Response) => {
       // the post exists.
       return res.status(404).json({ message: 'Post not found' });
     }
-
-    await deleteScheduledContinuations(cancelledContinuations, userId);
 
     res.json({ message: 'Post deleted successfully' });
   } catch (error) {
@@ -176,40 +179,4 @@ async function scheduledContinuationIds(postId: string, ownerId: string): Promis
   // depends on it.
   const index = chain.postIds.indexOf(postId);
   return index === -1 ? [] : chain.postIds.slice(index + 1);
-}
-
-/**
- * Delete cancelled continuations and the only two records a never-published post
- * can own: its article and its poll.
- *
- * Everything else `deletePost` cleans up needs a reader — likes, bookmarks,
- * subscriptions, mention notifications — and a scheduled post has none by
- * construction (it never federated, emitted no MTN record, and `createThread`
- * withholds its mention notifications until publish). Best-effort: a
- * cancellation that removed the posts has done the part the author asked for.
- */
-async function deleteScheduledContinuations(postIds: string[], ownerId: string): Promise<void> {
-  if (postIds.length === 0) return;
-  try {
-    const cancelled = await findPostRecords(
-      and(
-        inArray(postsTable.id, postIds),
-        eq(postsTable.oxyUserId, ownerId),
-        eq(postsTable.status, 'scheduled'),
-      ),
-      { orderBy: CHRONO_DESC },
-    );
-    // No `articleIds` or `pollIds` here: both tables cascade from `posts` (see
-    // deletePost). The `Article.deleteMany` that used to follow this loop was
-    // reaching a store the article write path no longer uses.
-
-    // Per-row, because `deletePostRecord` owns the child-table cascade a post's
-    // nine tables need; a bare `DELETE … WHERE id = any(...)` would leave the
-    // repository's own invariants to the database's foreign keys alone.
-    await Promise.allSettled(
-      cancelled.map((p) => deletePostRecord(p.id, eq(postsTable.oxyUserId, ownerId))),
-    );
-  } catch (error) {
-    logger.error('Error cancelling scheduled thread continuations', error);
-  }
 }

@@ -32,7 +32,11 @@ import { PostVisibility } from '@mention/shared-types';
 import { qualified } from '@oxy.so/db';
 import { getDb, type Transaction } from '../../../db/postgres';
 import { posts } from '../../../db/schema/posts';
-import { deletePostRows, repliedPostId } from '../../../db/posts/postCounters';
+import {
+  deletePostRows,
+  inPostRemovalTransaction,
+  repliedPostId,
+} from '../../../db/posts/postCounters';
 import { moderationEnforcements } from '../../../db/schema/moderation';
 import { repairFetchFailures } from '../../../db/schema/adminScripts';
 import { postgates } from '../../../db/schema/gates';
@@ -144,11 +148,10 @@ async function repostLevels(seedIds: readonly string[]): Promise<CascadedPostRow
 async function deleteRepostChunk(rows: readonly CascadedPostRow[]): Promise<number> {
   const ids = rows.map((row) => row.id);
   const dependentPageIds = await findDependentPostIds(ids);
-  let removed = 0;
-  await getDb().transaction(async (tx) => {
+  const removed = await inPostRemovalTransaction(async (tx) => {
     await cascadePostReferences(rows, tx);
     await deleteModerationAndRepairRows(tx, ids);
-    removed = (await deletePostRows(tx, inArray(posts.id, ids))).length;
+    return (await deletePostRows(tx, inArray(posts.id, ids))).length;
   });
   for (const id of ids) await invalidatePostDetail(id);
   await purgePostPages([...ids, ...dependentPageIds], 'author_erased', { priority: 'sweep' });
@@ -256,8 +259,7 @@ export async function eraseAccountPosts(
     // Surviving quotes and parents repeat these posts; the delete unlinks them.
     const dependentPageIds = await findDependentPostIds(allIds);
     let clusterIds: string[] = [];
-    const survivingParents = new Set<string>();
-    await db.transaction(async (tx) => {
+    const gone = await inPostRemovalTransaction(async (tx) => {
       clusterIds = await findClusterIdsForPosts(allIds, tx);
       await cascadePostReferences(rows, tx);
       await deleteModerationAndRepairRows(tx, allIds);
@@ -267,15 +269,17 @@ export async function eraseAccountPosts(
       // One statement for the account's posts and the boosts of them;
       // `repost_of` would cascade the boosts anyway, but naming them keeps the
       // count honest.
-      const gone = await deletePostRows(tx, inArray(posts.id, allIds));
-      const goneOwn = gone.filter((row) => ownIdSet.has(row.id)).length;
-      result.posts += goneOwn;
-      result.boostsByOthers += gone.length - goneOwn;
-      for (const row of gone) {
-        const parent = repliedPostId(row);
-        if (parent && !ownIdSet.has(parent)) survivingParents.add(parent);
-      }
+      return deletePostRows(tx, inArray(posts.id, allIds));
     });
+    const goneOwn = gone.filter((row) => ownIdSet.has(row.id)).length;
+    result.posts += goneOwn;
+    result.boostsByOthers += gone.length - goneOwn;
+    const survivingParents = new Set(
+      gone.flatMap((row) => {
+        const parent = repliedPostId(row);
+        return parent && !ownIdSet.has(parent) ? [parent] : [];
+      }),
+    );
 
     // Best-effort work after the commit. Each is recomputed from authoritative
     // rows, so a failure here is repaired by the next run or by reconciliation.

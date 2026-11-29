@@ -8,7 +8,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { PostType, PostVisibility } from '@mention/shared-types';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
 import { findAdminScriptCursor } from '../../db/adminScripts/adminScriptStateRepository';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
@@ -16,7 +16,13 @@ import { insertPostRecord } from '../../db/posts/postRepository';
 import { posts } from '../../db/schema/posts';
 import { clearAdminScriptCursor } from '../../scripts/lib/adminScriptCursor';
 import { repairPostCounters } from '../../scripts/repairPostCounters';
-import { clearServiceScope, seedPost, serviceScope, trackPost } from '../helpers/serviceFixtures';
+import {
+  clearServiceScope,
+  seedPost,
+  serviceScope,
+  trackPost,
+  waitUntilBlocked,
+} from '../helpers/serviceFixtures';
 
 const SCRIPT = 'repairPostCounters';
 const scope = serviceScope('repair-post-counters');
@@ -182,16 +188,3 @@ describe('repairPostCounters', () => {
     expect((await readRow(target.id)).comments).toBe(2);
   });
 });
-
-/** Until some backend of this database is waiting on a row lock. */
-async function waitUntilBlocked(): Promise<void> {
-  for (let attempt = 0; attempt < 400; attempt += 1) {
-    const [row] = await getDb().execute<{ waiting: number }>(sql`
-      select count(*)::int as waiting from pg_stat_activity
-      where datname = current_database() and wait_event_type = 'Lock'
-    `);
-    if (Number(row?.waiting ?? 0) > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('the repair never waited for the live write');
-}
