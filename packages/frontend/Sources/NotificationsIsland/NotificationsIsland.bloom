@@ -1,0 +1,162 @@
+// Mention's Notifications as a Compose island (Bloom ADR 0003): React Native's screen keeps its
+// header and filter tabs and hands the island the rows as JSON; the island draws them
+// (`NotificationItem`'s anatomy) and sends what the reader does (`onIntent`).
+
+import FeedIsland
+
+/// The row's insets (`POST_ITEM_SPACING`): 12 across and down, the avatar 40 and 12 from the text.
+let N_PAD = 12.0
+let N_AVATAR = 40.0
+/// The action badge on the avatar: 20 across, its glyph 12 in white, a thick ring of the page.
+let N_BADGE = 20.0
+/// How far the badge hangs past the avatar's corner (`-2xs`).
+let N_BADGE_OUT = 2.0
+let N_THUMB = 48.0
+let N_DOT = 8.0
+/// The room under the last row.
+let N_END = 100.0
+
+/// The notifications, drawn natively.
+public struct NotificationsIsland: View {
+  var rows: [NotificationRow] = []
+  var topInset: Double = 0
+  var bottomInset: Double = 0
+  let onIntent: (FeedIntent) -> Void
+
+  public var body: some View {
+    VirtualList(rows, { row in
+      NotificationCell(row: row.item, onIntent: onIntent)
+    })
+    .headerContent(VStack(spacing: .none) {}.frame(height: topInset))
+    .footerContent(VStack(spacing: .none) {}.frame(height: N_END + bottomInset))
+    .onEndReached({ onIntent(FeedIntent(kind: "more", postId: "")) }, 2)
+  }
+}
+
+/// A row: a time bucket's header ("TODAY"), or a notification (`NotificationItem`).
+struct NotificationCell: View, Equatable {
+  let row: NotificationRow
+  let onIntent: (FeedIntent) -> Void
+
+  var body: some View {
+    if let label = row.header {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(label).font(.sm).weight(.semibold).leading("24px").foregroundStyle(.muted)
+      }
+      .frame(width: .full)
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
+      .padding(.bottom, .xs)
+    } else {
+      NotificationItemRow(row: row, onIntent: onIntent)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row }
+}
+
+/// A notification (`NotificationItem`): the avatar with the type's badge, the byline (the name, the
+/// handle, "· time"), the action, the post's preview, its picture, and the unread dot. An unread
+/// row is tinted (primary at 5%); a rule under every row.
+struct NotificationItemRow: View, Equatable {
+  let row: NotificationRow
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String) {
+    onIntent(FeedIntent(kind: kind, postId: row.id))
+  }
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .none) {
+      ZStack {
+        Avatar(row.avatar ?? "", { name: row.name }).frame(width: N_AVATAR, height: N_AVATAR).corner(.full)
+        NotificationBadge(type: row.type).offset(x: N_BADGE_OUT, y: N_BADGE_OUT)
+      }
+      .alignment(.bottomTrailing)
+      .padding(.trailing, .md)
+      .onPress { send("actor") }
+      VStack(alignment: .leading, spacing: .xs) {
+        HStack(alignment: .bottom, spacing: .sm) {
+          HStack(spacing: .none) {
+            Text(row.name).font(.md).leading("20px").weight(.bold).lineLimit(1)
+            if let h = row.handle {
+              Text(" @\(h)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.first)
+            }
+          }
+          .shrink(.normal)
+          Text("· \(row.time)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1)
+        }
+        Text(row.action).font(.md).leading("20px").foregroundStyle(.muted).lineLimit(2)
+        if let p = row.preview {
+          Text(p).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
+        }
+      }
+      .grow()
+      if let t = row.thumbnail {
+        Image(t).contentFit(.cover).frame(width: N_THUMB, height: N_THUMB)
+      }
+      if row.unread {
+        VStack(spacing: .none) {}.frame(width: N_DOT, height: N_DOT).background(.primary).corner(.full)
+          .alignSelf(.center)
+          .padding(.leading, .sm)
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(row.unread ? .primary.opacity(0.05) : .surfaceFill)
+    .border(.border, .thin, .bottom)
+    .onPress { send("open") }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row }
+}
+
+/// The action badge (`notificationDescriptors`): the type's glyph, 12 in white, on its colour role,
+/// 20 across in a thick ring of the page's background.
+struct NotificationBadge: View, Equatable {
+  let type: String
+
+  var body: some View {
+    ZStack {
+      if type == "like" {
+        Icon(.likeFill).size(.xs).foregroundStyle(.white)
+      } else if type == "boost" {
+        Icon(.repeat2).size(.xs).foregroundStyle(.white)
+      } else if type == "reply" {
+        Icon(.chat3).size(.xs).foregroundStyle(.white)
+      } else if type == "mention" {
+        Icon(.at).size(.xs).foregroundStyle(.white)
+      } else if type == "private_mention" {
+        Icon(.lock).size(.xs).foregroundStyle(.white)
+      } else if type == "quote" {
+        Icon(.doubleQuotesL).size(.xs).foregroundStyle(.white)
+      } else if type == "follow" {
+        Icon(.userAddFill).size(.xs).foregroundStyle(.white)
+      } else if type == "post" {
+        Icon(.editBox).size(.xs).foregroundStyle(.white)
+      } else if type == "poke" {
+        Icon(.hand).size(.xs).foregroundStyle(.white)
+      } else if type == "event_updated" || type == "event_cancelled" {
+        Icon(.calendar).size(.xs).foregroundStyle(.white)
+      } else if type == "collab_invite" {
+        Icon(.groupFill).size(.xs).foregroundStyle(.white)
+      } else {
+        Icon(.notification3Fill).size(.xs).foregroundStyle(.white)
+      }
+    }
+    .frame(width: N_BADGE, height: N_BADGE)
+    .background(badgeRole(type) == 1 ? .success : (badgeRole(type) == 2 ? .warning : .primary))
+    .border(.background, .thick)
+    .corner(.full)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.type == b.type }
+}
+
+/// The badge's colour role (`colorToken`): 0 primary, 1 success, 2 warning.
+func badgeRole(_ type: String) -> Int {
+  if type == "like" || type == "boost" { return 1 }
+  if type == "reply" || type == "poke" || type == "event_cancelled" { return 2 }
+  return 0
+}

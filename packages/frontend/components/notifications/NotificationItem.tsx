@@ -96,7 +96,7 @@ const COLLAPSED_STRIP_LIMIT = 3;
  * and a normalized `handle` so the byline can render the name bold and the
  * `@handle` muted, exactly like the feed's `PostHeader`.
  */
-interface ResolvedActor {
+export interface ResolvedActor {
   /** The actor's Oxy account id, ABSENT when the notification carried none. */
   id?: string;
   /**
@@ -214,7 +214,11 @@ function actorLabel(actor: ResolvedActor, someone: string): string {
 }
 
 /** Build the "Alice, Bob and 3 more" actor clause for grouped bylines. */
-function buildActorString(actors: ResolvedActor[], totalActors: number, t: TranslateFn): string {
+export function buildActorString(
+  actors: ResolvedActor[],
+  totalActors: number,
+  t: TranslateFn,
+): string {
   const someone = t('notification.someone', { defaultValue: 'Someone' });
   const names = actors.map((a) => actorLabel(a, someone));
   const first = names[0] ?? someone;
@@ -240,7 +244,7 @@ function buildActorString(actors: ResolvedActor[], totalActors: number, t: Trans
 }
 
 /** Text preview source from an embedded/hydrated post's `content`. */
-function postContentText(content: unknown): string | undefined {
+export function postContentText(content: unknown): string | undefined {
   if (typeof content === 'string') return content;
   if (content && typeof content === 'object') {
     const text = (content as { text?: unknown }).text;
@@ -265,7 +269,7 @@ function mediaField(item: Record<string, unknown>, key: string): string | undefi
  * A video contributes only its still frame: its `url` is the playable stream,
  * never an image. Fails soft (no chip) when nothing resolves.
  */
-function postThumbnailUrl(content: unknown): string | undefined {
+export function postThumbnailUrl(content: unknown): string | undefined {
   if (!content || typeof content !== 'object') return undefined;
   const media = (content as { media?: unknown }).media;
   if (!Array.isArray(media)) return undefined;

@@ -53,6 +53,8 @@ import {
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { getNextNotificationPage } from '@/lib/notificationPagination';
 import { NotificationsList } from '@/components/NotificationsList';
+import { profileHrefForUser } from '@/components/Profile/profileRoute';
+import { notificationSubjectHref } from '@/utils/notificationRoute';
 import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
 import { toast } from '@oxy.so/bloom/toast';
 import { confirmDialog } from '@/utils/alerts';
@@ -614,6 +616,29 @@ const NotificationsScreen = screen(function NotificationsScreen() {
     notificationLogger.error('Error caught by boundary', error, { errorInfo });
   }, []);
 
+  // The island's row press: `NotificationItem`'s (mark read, then the subject), or its avatar's
+  // (the actor's profile).
+  const handleIslandRowIntent = useCallback(
+    (item: Extract<NotificationListItem, { kind: 'row' }>, kind: 'open' | 'actor') => {
+      const intent = captureRowIntent();
+      if (!intent || !isCurrentIntent(intent)) return;
+      const actor = item.actors[0];
+      const target = actor ? { username: actor.username, kind: actor.kind } : null;
+      if (kind === 'actor') {
+        const href = profileHrefForUser(target);
+        if (href) router.push(href);
+        return;
+      }
+      if (item.hasUnread) handleMarkAsRead(item.notificationIds, intent);
+      const { type, entityType, entityId } = item;
+      const href =
+        notificationSubjectHref({ type, entityType, entityId }) ??
+        (entityType === 'profile' ? profileHrefForUser(target) : null);
+      if (href && isCurrentIntent(intent)) router.push(href);
+    },
+    [captureRowIntent, isCurrentIntent, handleMarkAsRead, router],
+  );
+
   const renderNotification = useCallback(
     (item: NotificationListItem) => {
       if (item.kind === 'header') {
@@ -877,6 +902,7 @@ const NotificationsScreen = screen(function NotificationsScreen() {
         onEndReached={handleLoadMore}
         hasMore={!!hasNextPage}
         isFetchingMore={isFetchingNextPage}
+        onRowIntent={handleIslandRowIntent}
       />
     );
   };

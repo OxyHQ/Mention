@@ -22,6 +22,11 @@ export interface NotificationsListProps {
   hasMore?: boolean;
   /** True while the next page is in flight (renders a footer skeleton). */
   isFetchingMore?: boolean;
+  /** The native island's row press (`NotificationsList.native`); the web draws its own rows. */
+  onRowIntent?: (
+    item: Extract<NotificationListItem, { kind: 'row' }>,
+    kind: 'open' | 'actor',
+  ) => void;
 }
 
 // First-paint size guess before a row is measured. Single-actor rows land around

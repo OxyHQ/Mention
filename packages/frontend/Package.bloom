@@ -66,5 +66,7 @@ let package = Package(
     .module("PostDetailIsland", dependencies: ["FeedIsland"], native: .island),
     // `ProfileIsland`: a person's Profile (posts tab), on the feed's rows.
     .module("ProfileIsland", dependencies: ["FeedIsland"], native: .island),
+    // `NotificationsIsland`: the Notifications tab's rows (`NotificationItem`), on the feed's intents.
+    .module("NotificationsIsland", dependencies: ["FeedIsland"], native: .island),
   ]
 )
