@@ -1,4 +1,5 @@
-// Test support for lib/__tests__/bloomStrings.test.tsx: Bloom's side of the strings.
+// Test support for lib/__tests__/bloomStrings.test.tsx: Bloom's side of the strings. It lives
+// outside `__tests__` so its generated `.d.bloom.ts` is never collected as a test file.
 
 /// Bloom's string for `key`, as `String(localized:)` resolves it at run time.
 public func bloomString(_ key: String, _ args: [String: String], _ count: Double?) -> String {

@@ -9,7 +9,7 @@ import { toElement } from '@oxy.so/bloom-language';
 import { bloomCatalogEntry, bloomCatalogView, toBloomCatalog } from '@/lib/bloomCatalog';
 import { preferBloomLocale, registerBloomCatalog } from '@/lib/bloomLocalization.bloom';
 import { appI18n, initializeI18n, setLanguage } from '@/lib/i18n';
-import { bloomString, LoadingLabel } from './bloomStrings.bloom';
+import { bloomString, LoadingLabel } from '@/test-support/bloom/BloomStringsProbe.bloom';
 
 /**
  * Bloom's `String(localized:)` and i18next's `t()` draw the same text from Mention's catalogs
@@ -166,7 +166,7 @@ describe('the app language', () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(
-        <BloomThemeProvider>{toElement(LoadingLabel())}</BloomThemeProvider>,
+        <BloomThemeProvider fonts={false}>{toElement(LoadingLabel())}</BloomThemeProvider>,
       );
     });
     const before = JSON.stringify(renderer.toJSON());
@@ -174,6 +174,8 @@ describe('the app language', () => {
       await setLanguage('es-ES');
     });
     const after = JSON.stringify(renderer.toJSON());
+    // Unmounted before the language goes back, so no re-render outlives the test.
+    act(() => renderer.unmount());
     await setLanguage('en-US');
     expect(after).not.toBe(before);
   });
