@@ -3,6 +3,7 @@ import { View, Pressable, Text, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
+import i18n from '@/lib/i18n';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { Button } from '@oxy.so/bloom/button';
@@ -27,7 +28,7 @@ import { AccountBadge } from '@/components/AccountBadge';
 import CollabAcceptSheet from '@/components/Compose/CollabAcceptSheet';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
-import { getDescriptor, type TranslateFn } from './notificationDescriptors';
+import { getDescriptor } from './notificationDescriptors';
 import { useUserById } from '@/hooks/useCachedUser';
 import { SYSTEM_NOTIFICATION_ACTOR_ID } from '@mention/shared-types/notification';
 import { useKnownIdentitySet, type IdentityUpdate } from '@/stores/identityUpdates';
@@ -215,9 +216,9 @@ function actorLabel(actor: ResolvedActor, someone: string): string {
   return someone;
 }
 
-/** Build the "Alice, Bob and 3 more" actor clause for grouped bylines. */
-function buildActorString(actors: ResolvedActor[], totalActors: number, t: TranslateFn): string {
-  const someone = t('notification.someone', { defaultValue: 'Someone' });
+/** Build the "Alice, Bob and 3 more" actor clause for grouped bylines, in the app's language. */
+function buildActorString(actors: ResolvedActor[], totalActors: number): string {
+  const someone = i18n.t('notification.someone', { defaultValue: 'Someone' });
   const names = actors.map((a) => actorLabel(a, someone));
   const first = names[0] ?? someone;
   const second = names[1] ?? someone;
@@ -225,14 +226,14 @@ function buildActorString(actors: ResolvedActor[], totalActors: number, t: Trans
 
   if (names.length === 1 && remaining === 0) return first;
   if (names.length === 2 && remaining === 0) {
-    return t('notification.group.two_actors', {
+    return i18n.t('notification.group.two_actors', {
       actor1: first,
       actor2: second,
       defaultValue: '{{actor1}} and {{actor2}}',
     });
   }
   if (remaining > 0) {
-    return t('notification.group.many_actors', {
+    return i18n.t('notification.group.many_actors', {
       actors: names.slice(0, 2).join(', '),
       count: remaining,
       defaultValue: '{{actors}} and {{count}} more',
@@ -458,7 +459,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
 
   const badgeColor = theme.colors[descriptor.colorToken];
   const timeLabel = formatRelativeTime(new Date(item.createdAt), locale, { style: 'short' });
-  const actionText = descriptor.actionPhrase(t);
+  const actionText = descriptor.actionPhrase();
 
   // The CHANNEL whose inbox this arrived in, when it is not the viewer's own.
   // A channel has no session, so its operators read it through theirs — and the
@@ -489,7 +490,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   // title; single -> the resolved display name (or @handle floor).
   const bylineName = useMemo(() => {
     if (isWelcome) return t('notification.welcome.title');
-    if (isGroup) return buildActorString(resolvedActors, item.totalActors, t);
+    if (isGroup) return buildActorString(resolvedActors, item.totalActors);
     return actorLabel(resolvedPrimary, someone);
   }, [isWelcome, isGroup, resolvedActors, item.totalActors, resolvedPrimary, someone, t]);
 
