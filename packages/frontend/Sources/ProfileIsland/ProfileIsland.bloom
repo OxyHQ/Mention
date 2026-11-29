@@ -177,7 +177,7 @@ struct ProfileSummaryView: View, Equatable {
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .bottom, spacing: .none) {
           // ProfileHeader's collapse: over the first 120 of scroll, down to 45% and 16 lower.
-          ProfileAvatar(url: summary.avatar)
+          ProfileAvatar(url: summary.avatar, name: summary.name)
             .scrollLinked(over: 0...120, scale: 0.45, y: 16)
           ProfileControls(summary: summary, onIntent: onIntent)
             .padding(.leading, .md)
@@ -270,13 +270,15 @@ struct ProfileSummaryView: View, Equatable {
 /// The avatar: 82 across in a 4 ring of the surface fill, 90 in all.
 struct ProfileAvatar: View, Equatable {
   let url: String?
+  /// With no picture, Bloom's initials disc: the name's initial in its tint (ZoomableAvatar's).
+  var name: String = ""
 
   var body: some View {
     ZStack {
       if let u = url {
         Image(u).contentFit(.cover).frame(width: AVATAR_IMAGE, height: AVATAR_IMAGE).background(.mutedFill).corner(.full)
       } else {
-        VStack(spacing: .none) {}.frame(width: AVATAR_IMAGE, height: AVATAR_IMAGE).background(.mutedFill).corner(.full)
+        Avatar("", { name: name }).frame(width: AVATAR_IMAGE, height: AVATAR_IMAGE).corner(.full)
       }
     }
     .frame(width: AVATAR_BOX, height: AVATAR_BOX)
@@ -314,10 +316,11 @@ struct ProfileControls: View, Equatable {
         if summary.canPoke || summary.canInteract {
           HStack(spacing: .none) {
             if summary.canPoke {
-              // Pressed once poked (Button's `.pressed`): the selected paint, the primary's tint.
+              // Pressed once poked (Button's `.pressed`): the selected paint, the muted fill under the
+              // group's glass (React Native's #ffccbf over the chip's #ffbcab on a peach scope).
               ZStack { Icon(.hand).size(.md) }
                 .frame(width: CIRCLE, height: CIRCLE)
-                .background(summary.poked ? .primary.opacity(0.2) : .transparent)
+                .background(summary.poked ? .mutedFill : .transparent)
                 .corner(.full)
                 .onPress { send("poke") }
               if summary.canInteract {
