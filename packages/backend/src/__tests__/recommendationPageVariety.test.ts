@@ -5,8 +5,6 @@
 import { describe, expect, it } from 'vitest';
 import { MtnConfig } from '@mention/shared-types';
 import { selectVaried, type VarietyUnit } from '../mtn/feed/recommendation/pageVariety';
-import { countWithinAuthorCap } from '../mtn/feed/recommendation/policy';
-import type { CandidatePost } from '../mtn/feed/engine/types';
 
 const { maxPerStory, minPerTopic } = MtnConfig.feed.recommendationQuality.pageVariety;
 const maxPerAuthor = MtnConfig.ranking.diversity.maxPerAuthorPerPage;
@@ -124,14 +122,5 @@ describe('page caps', () => {
       6,
     );
     expect(ids(result.page)).toEqual(['f0', 'f1', 'f2', 'f3', 'f4', 'free']);
-  });
-});
-
-describe('how much of a pool one page can hold', () => {
-  it('counts each author only up to the cap', () => {
-    const posts = Array.from({ length: 10 }, (_, index) => ({
-      oxyUserId: index < 8 ? 'a' : `b${index}`,
-    })) as unknown as CandidatePost[];
-    expect(countWithinAuthorCap(posts)).toBe(maxPerAuthor + 2);
   });
 });

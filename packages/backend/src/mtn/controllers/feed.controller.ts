@@ -1,5 +1,8 @@
 import { EXPLORE_RANKING_VERSION } from '../feed/CursorBuilder';
-import { recommendationCacheNamespace } from '../feed/recommendation/policy';
+import {
+  previousRecommendationCacheNamespace,
+  recommendationCacheNamespace,
+} from '../feed/recommendation/policy';
 import { eligibleActivitySubscriptionAuthors } from '../../services/notifications/activitySubscriptionInterest';
 import { ApiError, respondWithApiError } from '../../utils/error';
 import { canSeeUnratedMaterial } from '../../services/moderation/contentAccessBatcher';
@@ -31,7 +34,11 @@ import { forYouUsesSocialProof } from '../feed/definitions/presets';
 import { feedEngine } from '../feed/engine/FeedEngine';
 import type { FeedEngineContext } from '../feed/engine/types';
 import { loadViewerFeedContext, resolveViewerBaseLanguages } from '../feed/feedContext';
-import { languageLadder, requestLanguageCandidates } from '../../utils/viewerLanguage';
+import {
+  languageLadder,
+  requestLanguageCandidates,
+  type RequestLanguages,
+} from '../../utils/viewerLanguage';
 import { resolveDiscoveryGateBucket } from '../feed/discoveryGateExperiment';
 import { FeedGeneratorFeed } from '../feed/feeds/FeedGeneratorFeed';
 import type { FeedAPI } from '../feed/FeedAPI';
@@ -278,6 +285,20 @@ function resolveLegacyFeed(descriptor: FeedDescriptor): FeedAPI | null {
 const ANON_FEED_CACHE_NAMESPACE = 'mtn:quote-v2';
 
 /**
+ * A first page kept under the previous recommendation rules, without its
+ * continuation: that cursor's session is bound to those rules and would answer
+ * 410. Fail-soft, since a live build is the ordinary answer.
+ */
+async function readPreviousRulesPage(key: string, requestLanguages: RequestLanguages) {
+  try {
+    return await anonFeedCache.readStale(key, requestLanguages, { withoutContinuation: true });
+  } catch (error) {
+    logger.warn('[MtnFeedController] Previous anonymous page unreadable', error);
+    return null;
+  }
+}
+
+/**
  * An author feed served EMPTY on its FIRST page is how a federated profile gets
  * discovered: nobody has imported that actor's posts yet. Hand the author to the
  * federation layer, which syncs their outbox in the background and tells us
@@ -404,24 +425,26 @@ class MtnFeedController {
       // namespaced so it never collides with the legacy controller's
       // differently-shaped cache. Fail-soft: a miss/error falls straight through to
       // a live build. Authenticated feeds are personalized and must never be cached.
+      // The part of the keyspace that predates the recommendation rules' own
+      // suffix: keep cached pages from bypassing the Explore score-version cutover
+      // or Media's new primary-ranked anonymous first page.
+      const anonNamespace =
+        descriptor === 'explore'
+          ? `${ANON_FEED_CACHE_NAMESPACE}:explore-v${EXPLORE_RANKING_VERSION}`
+          : descriptor === 'media'
+            ? `${ANON_FEED_CACHE_NAMESPACE}:media-v2`
+            : ANON_FEED_CACHE_NAMESPACE;
+      const anonKeyIn = (namespace: string): string =>
+        anonFeedCache.buildKey({
+          namespace,
+          type: descriptor,
+          limit,
+          cursor,
+          languages: resolveViewerBaseLanguages([], requestLanguageTags),
+          ...(videoFilters ? { filters: videoFilters as Record<string, unknown> } : {}),
+        });
       const anonCacheKey = !currentUserId
-        ? anonFeedCache.buildKey({
-            // Keep cached pages from bypassing the Explore score-version
-            // cutover or Media's new primary-ranked anonymous first page.
-            namespace: recommendationCacheNamespace(
-              descriptor,
-              descriptor === 'explore'
-                ? `${ANON_FEED_CACHE_NAMESPACE}:explore-v${EXPLORE_RANKING_VERSION}`
-                : descriptor === 'media'
-                  ? `${ANON_FEED_CACHE_NAMESPACE}:media-v2`
-                  : ANON_FEED_CACHE_NAMESPACE,
-            ),
-            type: descriptor,
-            limit,
-            cursor,
-            languages: resolveViewerBaseLanguages([], requestLanguageTags),
-            ...(videoFilters ? { filters: videoFilters as Record<string, unknown> } : {}),
-          })
+        ? anonKeyIn(recommendationCacheNamespace(descriptor, anonNamespace))
         : undefined;
       if (anonCacheKey) {
         const cached = await anonFeedCache.read(
@@ -435,7 +458,15 @@ class MtnFeedController {
         }
         // Past freshness but still kept: answer with it NOW and let one request
         // rebuild it. Nobody waits for a build, and nobody builds a second copy.
-        const stale = await anonFeedCache.readStale(anonCacheKey, requestLanguages);
+        let stale = await anonFeedCache.readStale(anonCacheKey, requestLanguages);
+        // Just after a rule change nothing is kept under the current rules yet:
+        // the previous first page stands in while this request builds one.
+        const previousNamespace = cursor
+          ? undefined
+          : previousRecommendationCacheNamespace(descriptor, anonNamespace);
+        if (!stale && previousNamespace) {
+          stale = await readPreviousRulesPage(anonKeyIn(previousNamespace), requestLanguages);
+        }
         if (stale) {
           res.json({ success: true, data: stale });
           servedStale = true;

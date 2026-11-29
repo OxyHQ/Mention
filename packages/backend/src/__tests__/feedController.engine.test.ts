@@ -1,5 +1,5 @@
 import { adultSafetyFixture } from './helpers/adultSafety';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 
 /**
  * The MTN feed controller resolves a FeedDefinition and runs the FeedEngine for
@@ -609,6 +609,71 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(res.sent).toBe(1);
       expect(res.statusCode).toBe(200);
       expect(anonCache.write).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Explore after a change of recommendation rules', () => {
+    const previous = { slices: [], items: [{ id: 'oldRules' }], hasMore: false, totalCount: 1 };
+    const explore = (cursor?: string) =>
+      ({ query: { descriptor: 'explore', cursor }, user: undefined }) as never;
+
+    /** Only the pre-rules namespace holds a page. */
+    function keepOnlyThePreviousPage(): void {
+      anonCache.buildKey.mockImplementation(
+        ((input: { namespace: string }) => input.namespace) as never,
+      );
+      anonCache.read.mockResolvedValue(null);
+      anonCache.readStale.mockImplementation((async (key: string) =>
+        key === 'mtn:quote-v2:explore-v4' ? previous : null) as never);
+    }
+
+    afterEach(() => {
+      anonCache.buildKey.mockImplementation(() => 'anon-key');
+      anonCache.readStale.mockImplementation(async () => null);
+    });
+
+    it('stands in with the previous first page while a screened one is built', async () => {
+      keepOnlyThePreviousPage();
+      const res = makeRes();
+
+      await mtnFeedController.getFeed(explore(), res as never);
+
+      expect(res.body).toEqual({ success: true, data: previous });
+      expect(res.sent).toBe(1);
+      expect(anonCache.readStale).toHaveBeenLastCalledWith(
+        'mtn:quote-v2:explore-v4',
+        expect.anything(),
+        { withoutContinuation: true },
+      );
+      expect(engineRun).toHaveBeenCalledOnce();
+      expect(anonCache.write).toHaveBeenCalledWith(
+        'mtn:quote-v2:explore-v4:reco-v1',
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it('never stands in for a later page', async () => {
+      keepOnlyThePreviousPage();
+
+      await mtnFeedController.getFeed(explore('fs1:next'), makeRes() as never);
+
+      expect(anonCache.readStale).toHaveBeenCalledOnce();
+    });
+
+    it('builds live when the previous page cannot be re-authorized', async () => {
+      keepOnlyThePreviousPage();
+      anonCache.readStale.mockImplementation((async (key: string) => {
+        if (key === 'mtn:quote-v2:explore-v4') throw new Error('safety unavailable');
+        return null;
+      }) as never);
+      const res = makeRes();
+
+      await mtnFeedController.getFeed(explore(), res as never);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.sent).toBe(1);
+      expect(engineRun).toHaveBeenCalledOnce();
     });
   });
 

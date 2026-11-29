@@ -133,6 +133,19 @@ describe('anonFeedCache.read', () => {
     expect(ANON_CONTINUATION_LIFETIME_MS).toBeLessThan(RANKED_SESSION_TTL_MS);
   });
 
+  it('drops a young page’s continuation when asked to', async () => {
+    const page = { items: [{ id: 'p1' }], hasMore: true, nextCursor: 'fs1:old', totalCount: 1 };
+    mocks.redisGet.mockResolvedValue(
+      JSON.stringify({ cachedAt: Date.now(), entry: { page, revisions: {} } }),
+    );
+
+    expect(await anonFeedCache.readStale('k', undefined, { withoutContinuation: true })).toEqual({
+      items: [{ id: 'p1' }],
+      hasMore: false,
+      totalCount: 1,
+    });
+  });
+
   it('does not serve a page built before the stale mark as fresh, but keeps it as the stale page', async () => {
     const entry = { page: { items: [{ id: 'p1' }], hasMore: false, totalCount: 1 }, revisions: {} };
     const builtAt = Date.now() - 10_000;

@@ -191,7 +191,10 @@ interest, so it is screened (`SourceModule.recommendsUnchosen`).
 The labels are 520 owner judgements of posts and videos (116 bad, 42 follow-only,
 362 good). Together the rules catch 37 of the bad (32%) at 4 of the good (1.1%).
 "Own letters" excludes links, hashtags and mentions, and includes a link post's
-headline. The image shape alone is not a rule: it also catches 4% of the good, so
+headline. Both length rules abstain on text in Han, kana, Hangul, Bopomofo, Thai,
+Lao, Khmer or Myanmar script: their thresholds were never measured there, a whole
+sentence can run well under forty letters, and a Korean word is often two. A
+picture with no such caption, or a body that is only hashtags, is still judged. The image shape alone is not a rule: it also catches 4% of the good, so
 the account's history decides, which is what keeps an artist who also writes.
 Short text posts and short-captioned videos are deliberately not filtered (the
 owner approves most of them), and there are no keyword lists. The hashtag rule has
@@ -209,8 +212,14 @@ evidence not ready within `screenDeadlineMs`, keeps the candidate.
 
 **Backfill and cursors.** Rejection happens before a candidate takes a pool slot
 or a page position. The popular fallback overfetches and reads up to
-`maxScanWindows` windows, and its cursor continues after the last row consumed.
-Ranked sessions may scan that many source windows while the page is short.
+`maxScanWindows` (two) windows, and its cursor continues after the last row
+consumed; ranked sessions keep their two source windows per request. When a
+further window fails and something is already collected, these surfaces serve it
+with a cursor that offers the failed window again.
+
+**An unreadable follow list.** If Oxy cannot answer who a signed-in reader
+follows, the screen and the variety abstain for that request, so followed authors
+are never judged as strangers.
 
 **Page variety** applies to signed-out pages, popular-fallback pages, and every
 page of Explore and Trending
@@ -233,7 +242,9 @@ post can be skipped for that scroll.
 the variety; `pageVariety.enabled: false` removes the variety alone. Both need a
 deploy. Bump `revision` when a rule changes membership: it separates the
 anonymous-cache namespace, and ranked sessions bind to the whole block, so older
-continuations answer the typed 410.
+continuations answer the typed 410. Explore's first page from the previous
+namespace stands in, without its continuation, until one is built under the
+current rules.
 
 **Metrics:** `feed_recommendation_rejected_total{reason,descriptor}`,
 `feed_recommendation_held_total{reason,descriptor}` and

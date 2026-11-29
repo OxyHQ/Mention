@@ -30,11 +30,14 @@ const NOT_OWN_TEXT = {
 const LETTER = /\p{L}/gu;
 /** A run of letters long enough to be a word of prose. */
 const PROSE_WORD = /(?:\p{L}\p{M}*){3,}/gu;
-/** Scripts written without spaces, where a run of letters is not one word. */
-const UNSPACED_LETTER =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/gu;
-/** Roughly how many characters of an unspaced script make one word. */
-const UNSPACED_LETTERS_PER_WORD = 2;
+/**
+ * Scripts the length thresholds do not carry over to, and were never measured on:
+ * a whole Han, kana or Hangul sentence has far fewer than forty letters, a Korean
+ * word is often two, and the unspaced Southeast Asian scripts have no word
+ * boundaries to count. A rule that measures length abstains on them.
+ */
+const UNMEASURED_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 
 /** What the image rule needs to know about a post. */
 export interface PostShape {
@@ -68,19 +71,13 @@ export function countLetters(text: string): number {
   return text.match(LETTER)?.length ?? 0;
 }
 
-function countProseWords(text: string): number {
-  const unspaced = text.match(UNSPACED_LETTER)?.length ?? 0;
-  const spaced = text.replace(UNSPACED_LETTER, ' ').match(PROSE_WORD)?.length ?? 0;
-  return spaced + Math.floor(unspaced / UNSPACED_LETTERS_PER_WORD);
-}
-
 /** An image with next to no words of the author's own. Judged only with history. */
 export function isShortCaptionImage(shape: PostShape): boolean {
   if (!shape.hasImage || shape.hasVideo || shape.structured) return false;
   if (shape.body.length > SHAPE_BODY_LIMIT) return false;
-  const letters =
-    countLetters(ownText(shape.body)) + (shape.title ? countLetters(ownText(shape.title)) : 0);
-  return letters <= MtnConfig.feed.recommendationQuality.imageFarm.maxOwnLetters;
+  const own = `${ownText(shape.body)} ${shape.title ? ownText(shape.title) : ''}`;
+  if (UNMEASURED_SCRIPT.test(own)) return false;
+  return countLetters(own) <= MtnConfig.feed.recommendationQuality.imageFarm.maxOwnLetters;
 }
 
 export function isHashtagStuffed(body: string): boolean {
@@ -88,7 +85,10 @@ export function isHashtagStuffed(body: string): boolean {
   const hashtags = scanTextEntities(body, NOT_OWN_TEXT).filter(
     (entity) => entity.kind === 'hashtag',
   ).length;
-  return hashtags >= minHashtags && hashtags * hashtagWeight >= countProseWords(ownText(body));
+  if (hashtags < minHashtags) return false;
+  const own = ownText(body);
+  if (UNMEASURED_SCRIPT.test(own)) return false;
+  return hashtags * hashtagWeight >= (own.match(PROSE_WORD)?.length ?? 0);
 }
 
 export function hasBrokenBody(body: string): boolean {

@@ -16,6 +16,15 @@ export function isAffinityRelationship(preference: { weight?: number }): boolean
 }
 
 /**
+ * A signed-in reader whose follow list could not be read: their choices are
+ * unknown, and treating the authors they follow as strangers would hide what they
+ * asked for. The rules abstain for that request.
+ */
+export function isViewerChoiceUnknown(ctx: FeedEngineContext): boolean {
+  return Boolean(ctx.currentUserId && ctx.socialGraphUnavailable);
+}
+
+/**
  * Build the predicate once per request: the author sets can run to thousands and
  * it is asked per candidate. Nobody is chosen for an anonymous reader.
  */

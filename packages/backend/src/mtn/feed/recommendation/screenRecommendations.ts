@@ -19,7 +19,7 @@ import {
 } from './authorImageHistory';
 import { loadPostShapes } from './postEvidence';
 import { hasBrokenBody, isHashtagStuffed, isShortCaptionImage, type PostShape } from './postShape';
-import { viewerChoicePredicate } from './viewerChoice';
+import { isViewerChoiceUnknown, viewerChoicePredicate } from './viewerChoice';
 
 export type RecommendationRejection = 'broken_body' | 'hashtag_stuffing' | 'image_farm';
 
@@ -67,6 +67,10 @@ export async function screenRecommendations(
   ctx: FeedEngineContext,
   descriptor: string,
 ): Promise<RecommendationScreen> {
+  if (isViewerChoiceUnknown(ctx)) {
+    recordRecommendationScreenUnavailable('social_graph', descriptor);
+    return EMPTY_SCREEN;
+  }
   const chosen = viewerChoicePredicate(ctx);
   const strangers = [
     ...new Map(

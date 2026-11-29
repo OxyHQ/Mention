@@ -101,13 +101,6 @@ describe('hashtag stuffing', () => {
   it('does not read a link anchor as a hashtag', () => {
     expect(isHashtagStuffed('read #one #two https://example.com/page#section-3')).toBe(false);
   });
-
-  it('counts prose in scripts written without spaces', () => {
-    expect(
-      isHashtagStuffed('今日は朝から近所の公園まで長い散歩をしてきました #散歩 #公園 #朝'),
-    ).toBe(false);
-    expect(isHashtagStuffed('散歩 #散歩 #公園 #朝')).toBe(true);
-  });
 });
 
 describe('a broken scraped body', () => {
@@ -115,6 +108,28 @@ describe('a broken scraped body', () => {
     expect(hasBrokenBody('Read more javascript:void(0) Share')).toBe(true);
     expect(hasBrokenBody('JavaScript:void(0)')).toBe(true);
     expect(hasBrokenBody('I like writing JavaScript')).toBe(false);
+  });
+});
+
+describe('scripts the length thresholds were never measured on', () => {
+  const sentences = [
+    '今日は朝から近所の公園まで散歩をしました',
+    '今天早上我们去附近的公园散步了很久',
+    '오늘 아침 근처 공원 산책 다녀 왔어요',
+    'เช้านี้เราไปเดินเล่นที่สวน',
+  ];
+
+  it.each(sentences)('are never judged short or stuffed: %s', (sentence) => {
+    expect(isShortCaptionImage(image({ body: sentence }))).toBe(false);
+    expect(isShortCaptionImage(image({ title: sentence }))).toBe(false);
+    expect(isHashtagStuffed(`${sentence} #one #two #three`)).toBe(false);
+  });
+
+  it('still judges what carries no such prose: a bare picture, or a wall of tags', () => {
+    expect(isShortCaptionImage(image())).toBe(true);
+    expect(isShortCaptionImage(image({ body: '#散歩 #公園' }))).toBe(true);
+    expect(isHashtagStuffed('#散歩 #公園 #아침')).toBe(true);
+    expect(isHashtagStuffed('look #散歩 #公園 #아침')).toBe(true);
   });
 });
 

@@ -56,12 +56,7 @@ import {
   recordRecommendationHeld,
   recordRecommendationRejected,
 } from '../feedMetrics';
-import {
-  countWithinAuthorCap,
-  isVariedPage,
-  screensRecommendations,
-  varietyUnitOf,
-} from '../recommendation/policy';
+import { isVariedPage, screensRecommendations, varietyUnitOf } from '../recommendation/policy';
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
@@ -899,15 +894,10 @@ export class FeedEngine {
         .sources.filter((ref) => ref.enabled)
         .every((ref, index) => state.exhaustedSources.includes(`${index}:${ref.module}`));
 
-    // At most two new bounded source windows per request — more only on a
-    // recommendation surface whose rules and caps still leave the page short.
-    // Rejected windows keep a continuation, never masquerade as the end of the
-    // source.
-    const maxScans = screensRecommendations(definition)
-      ? Math.max(2, MtnConfig.feed.recommendationQuality.maxScanWindows)
-      : 2;
-    for (let scan = 0; scan < maxScans && candidates.length < limit * 3; scan += 1) {
-      if (scan >= 2 && countWithinAuthorCap(candidates) >= limit) break;
+    // At most two new bounded source windows per request. Rejected windows keep
+    // a continuation, never masquerade as the end of the source.
+    const keepsPartialPage = screensRecommendations(definition);
+    for (let scan = 0; scan < 2 && candidates.length < limit * 3; scan += 1) {
       if (exhausted()) {
         if (
           candidates.length ||
@@ -925,42 +915,68 @@ export class FeedEngine {
       ctx.seenPostIds = [
         ...new Set([...state.initialSeenIds, ...state.scannedIds, ...state.deliveredIds]),
       ];
-      const batch = await this.gatherPool(activeDefinition(), ctx, exec, limit, measureOnly, state);
-      state.scannedIds = [
-        ...new Set([...state.scannedIds, ...batch.scanned.map((post) => post.id)]),
-      ];
-      const ranked =
-        state.phase === 'popular' || exec.preScored
-          ? batch.pool.map((post) => ({
-              ...post,
-              finalScore:
-                state.phase === 'popular' ? (post.engagementScore ?? 0) : (post.finalScore ?? 0),
-            }))
-          : await feedRankingService.rankPosts(batch.pool, ctx.currentUserId, {
-              activitySubscribedAuthorIds: ctx.activitySubscribedAuthorIds,
-              followingIds: ctx.followingIds,
-              socialEngagerIds: eligibleSocialActors(ctx),
-              userBehavior: ctx.userBehavior,
-              feedSettings: ctx.feedSettings,
-              enabledSignals: this.resolveEnabledSignalKeys(definition),
-              authoritativeSignals: true,
-              showSensitiveContent:
-                ctx.showSensitiveContent === true &&
-                definition.filters.some(
-                  (ref) =>
-                    ref.enabled &&
-                    ref.module === 'safety' &&
-                    ref.params?.allowViewerPreference === true,
-                ),
-              preserveCandidates: true,
-              rankingAsOf: state.asOf,
-              seenPostIds: state.initialSeenIds,
-              mutualIds: ctx.mutualIds,
-              viewerBaseLanguages: ctx.viewerBaseLanguages,
-              authorSummaries: ctx.authorSummaries,
-              useRemoteFollowerCounts: definition.execution?.recommendation !== undefined,
-            });
-      candidates.push(...ranked.filter((post) => !delivered.has(post.id)));
+      // `gatherPool` advances the session's source progress as it reads, so a
+      // window lost part-way has to give it back.
+      const progress = {
+        sourceCursors: { ...state.sourceCursors },
+        exhaustedSources: [...state.exhaustedSources],
+      };
+      try {
+        const batch = await this.gatherPool(
+          activeDefinition(),
+          ctx,
+          exec,
+          limit,
+          measureOnly,
+          state,
+        );
+        const ranked =
+          state.phase === 'popular' || exec.preScored
+            ? batch.pool.map((post) => ({
+                ...post,
+                finalScore:
+                  state.phase === 'popular' ? (post.engagementScore ?? 0) : (post.finalScore ?? 0),
+              }))
+            : await feedRankingService.rankPosts(batch.pool, ctx.currentUserId, {
+                activitySubscribedAuthorIds: ctx.activitySubscribedAuthorIds,
+                followingIds: ctx.followingIds,
+                socialEngagerIds: eligibleSocialActors(ctx),
+                userBehavior: ctx.userBehavior,
+                feedSettings: ctx.feedSettings,
+                enabledSignals: this.resolveEnabledSignalKeys(definition),
+                authoritativeSignals: true,
+                showSensitiveContent:
+                  ctx.showSensitiveContent === true &&
+                  definition.filters.some(
+                    (ref) =>
+                      ref.enabled &&
+                      ref.module === 'safety' &&
+                      ref.params?.allowViewerPreference === true,
+                  ),
+                preserveCandidates: true,
+                rankingAsOf: state.asOf,
+                seenPostIds: state.initialSeenIds,
+                mutualIds: ctx.mutualIds,
+                viewerBaseLanguages: ctx.viewerBaseLanguages,
+                authorSummaries: ctx.authorSummaries,
+                useRemoteFollowerCounts: definition.execution?.recommendation !== undefined,
+              });
+        state.scannedIds = [
+          ...new Set([...state.scannedIds, ...batch.scanned.map((post) => post.id)]),
+        ];
+        candidates.push(...ranked.filter((post) => !delivered.has(post.id)));
+      } catch (error) {
+        // A further window only refills: losing it must not lose the page a
+        // recommendation surface already holds. The window is offered again.
+        if (!keepsPartialPage || candidates.length === 0) throw error;
+        state.sourceCursors = progress.sourceCursors;
+        state.exhaustedSources = progress.exhaustedSources;
+        logger.warn('[FeedEngine] Refill window failed; serving the collected page', {
+          definition: definition.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        break;
+      }
     }
     candidates.sort(
       (a, b) => (b.finalScore ?? 0) - (a.finalScore ?? 0) || b.id.localeCompare(a.id),
@@ -1700,12 +1716,9 @@ export class FeedEngine {
     let windowCursor = cursor;
     let hasMore = false;
 
-    for (let window = 0; window < maxWindows; window += 1) {
-      const candidates = await source.gather(
-        { ...ctx, cursor: windowCursor, pageLimit: limit },
-        {},
-        fetch,
-      );
+    /** One source window and everything needed to judge it. */
+    const readWindow = async (from: string | undefined) => {
+      const candidates = await source.gather({ ...ctx, cursor: from, pageLimit: limit }, {}, fetch);
       // The gate's author-aware half needs the authors of the fetched window. One
       // batch, and fail-soft: an empty map leaves every author-aware filter
       // neutral. It, the gate's text/media evidence, the standalone-number probe
@@ -1724,6 +1737,25 @@ export class FeedEngine {
         screens ? screenRecommendations(candidates, ctx, definition.id) : EMPTY_SCREEN,
       ]);
       if (needsAuthors) ctx.authorSummaries = authorSummaries;
+      return { candidates, gateViews, numberIds, screen };
+    };
+
+    for (let window = 0; window < maxWindows; window += 1) {
+      let read: Awaited<ReturnType<typeof readWindow>>;
+      try {
+        read = await readWindow(windowCursor);
+      } catch (error) {
+        // A further window only refills. With something collected, serve it: the
+        // cursor stays after the last row consumed, so the lost window is next.
+        if (window === 0 || page.length + deferred.length === 0) throw error;
+        recordFeedSourceFailed(definition.id, popularSourceId);
+        logger.warn('[FeedEngine] Refill window failed; serving the collected page', {
+          definition: definition.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        break;
+      }
+      const { candidates, gateViews, numberIds, screen } = read;
 
       let scanned = 0;
       for (const post of candidates) {

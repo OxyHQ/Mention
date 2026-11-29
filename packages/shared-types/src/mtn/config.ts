@@ -722,8 +722,11 @@ export const MtnConfig = {
       screenDeadlineMs: 1500,
       /** Popular fallback: rows read per window, as a multiple of the page. */
       overfetchMultiplier: 2,
-      /** Candidate windows one request may read to refill what the rules removed. */
-      maxScanWindows: 3,
+      /**
+       * Candidate windows the popular fallback may read to fill one page. Two:
+       * a further one is another engagement-ordered scan of the shared database.
+       */
+      maxScanWindows: 2,
       /**
        * Variety on pages of strangers: anonymous pages, popular-fallback pages,
        * Explore and Trending. Near-identical text from different authors appears

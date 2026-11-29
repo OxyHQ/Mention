@@ -8,6 +8,7 @@ import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { getStoryIndex, storyOf } from '../../../services/trending/storyIndex';
 import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
 import type { VarietyUnit } from './pageVariety';
+import { isViewerChoiceUnknown } from './viewerChoice';
 
 /** Whether this definition's candidates are screened (see `FeedExecution.recommendation`). */
 export function screensRecommendations(definition: FeedDefinition): boolean {
@@ -29,6 +30,7 @@ export function isVariedPage(
 ): boolean {
   if (!screensRecommendations(definition)) return false;
   if (!MtnConfig.feed.recommendationQuality.pageVariety.enabled) return false;
+  if (isViewerChoiceUnknown(ctx)) return false;
   return (
     popularPage ||
     !ctx.currentUserId ||
@@ -59,24 +61,6 @@ export function varietyUnitOf(
   };
 }
 
-/** How many of these candidates one page could hold under the author cap. */
-export function countWithinAuthorCap(candidates: readonly CandidatePost[]): number {
-  const max = MtnConfig.ranking.diversity.maxPerAuthorPerPage;
-  const counts = new Map<string, number>();
-  let total = 0;
-  for (const post of candidates) {
-    if (!post.oxyUserId) {
-      total += 1;
-      continue;
-    }
-    const held = counts.get(post.oxyUserId) ?? 0;
-    if (held >= max) continue;
-    counts.set(post.oxyUserId, held + 1);
-    total += 1;
-  }
-  return total;
-}
-
 /** Feeds whose anonymous pages the rules shape, so their cache follows the rules. */
 const RECOMMENDATION_FEEDS: ReadonlySet<string> = new Set([
   'for_you',
@@ -95,4 +79,21 @@ export function recommendationCacheNamespace(descriptor: FeedDescriptor, base: s
   if (!RECOMMENDATION_FEEDS.has(parseFeedDescriptor(descriptor).source)) return base;
   const { enabled, revision } = MtnConfig.feed.recommendationQuality;
   return `${base}:reco-${enabled ? `v${revision}` : 'off'}`;
+}
+
+/**
+ * Where the page built under the PREVIOUS rules is kept, for the one feed whose
+ * kept page must outlive a rule change: a cold Explore build can outlast the
+ * app's request timeout on a starved database (`anonKeepSecondsFor`), so its old
+ * first page stands in until a page under the current rules exists. Revision 1
+ * follows the namespace that had no suffix.
+ */
+export function previousRecommendationCacheNamespace(
+  descriptor: FeedDescriptor,
+  base: string,
+): string | undefined {
+  if (parseFeedDescriptor(descriptor).source !== 'explore') return undefined;
+  const { enabled, revision } = MtnConfig.feed.recommendationQuality;
+  const previous = enabled ? revision - 1 : revision;
+  return previous > 0 ? `${base}:reco-v${previous}` : base;
 }

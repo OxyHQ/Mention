@@ -123,6 +123,14 @@ async function artistPosts(): Promise<string[]> {
   ]);
 }
 
+/** Source reads this test has made, and the one (counted from 1) that fails. */
+const reads = { made: 0, failOn: 0 };
+
+function countRead(): void {
+  reads.made += 1;
+  if (reads.made === reads.failOn) throw new Error('statement timeout');
+}
+
 /**
  * The pool in the order given, paged on the popular sources' own axis: a
  * descending score carried by the cursor.
@@ -134,6 +142,7 @@ function popularPool(ids: () => string[]): SourceModule {
     userComposable: false,
     pagination: 'popular',
     gather: async (ctx, _params, cap) => {
+      countRead();
       const order = ids();
       const records = new Map((await loadPostRecords(order)).map((record) => [record.id, record]));
       const cursor = ScoreCursor.parse(ctx.cursor);
@@ -157,6 +166,7 @@ function shellPool(ids: () => string[]): SourceModule {
     userComposable: false,
     pagination: 'score',
     gather: async (ctx, _params, cap) => {
+      countRead();
       const order = ids();
       const rows = await getDb().select().from(posts).where(inArray(posts.id, order));
       const byId = new Map(assembleShellRecords(rows).map((shell) => [shell.id, shell]));
@@ -235,6 +245,8 @@ beforeEach(() => {
   redis.isReady = false;
   redis.entries.clear();
   history.failing = false;
+  reads.made = 0;
+  reads.failOn = 0;
   quality.enabled = true;
   forgetAuthorImageHistory([FARM, ARTIST]);
   metrics.reset();
@@ -370,6 +382,39 @@ describe('the signed-out popular page', () => {
     expect(served).toEqual(good);
   });
 
+  it('reads no more than two windows for one page', async () => {
+    pool = await seed(Array.from({ length: 20 }, () => image('', FARM)));
+
+    const response = await page(popularFeed, anonymous, 2);
+    expect(ids(response)).toEqual([]);
+    expect(response.hasMore).toBe(true);
+    expect(reads.made).toBe(2);
+  });
+
+  it('serves what it holds when the second window fails, and offers that window again', async () => {
+    const junk = await seed(Array.from({ length: 8 }, () => image('', FARM)));
+    const good = await seed(
+      Array.from({ length: 3 }, (_, index) => text(prose(), author(`late-${index}`))),
+    );
+    // A page of four reads nine rows: one good one, then the farm.
+    pool = [good[0], ...junk, good[1], good[2]];
+    reads.failOn = 2;
+
+    const one = await page(popularFeed, anonymous, 4);
+    expect(ids(one)).toEqual([good[0]]);
+    expect(one.hasMore).toBe(true);
+
+    const two = await page(popularFeed, anonymous, 4, one.nextCursor);
+    expect(ids(two)).toEqual([good[1], good[2]]);
+  });
+
+  it('fails the request when a window fails with nothing collected', async () => {
+    pool = await seed(Array.from({ length: 12 }, () => image('', FARM)));
+    reads.failOn = 2;
+
+    await expect(page(popularFeed, anonymous, 4)).rejects.toThrow('statement timeout');
+  });
+
   it('bounds one author and shows one copy of a repeated text', async () => {
     const prolific = await seed(Array.from({ length: 5 }, () => text(prose(), author('prolific'))));
     const copied =
@@ -449,6 +494,19 @@ describe('a signed-in reader', () => {
     expect(ids(await page(popularFeed, context, 5))).toEqual([]);
   });
 
+  it('is not screened while their follow list cannot be read', async () => {
+    pool = [(await farmPosts())[0]];
+
+    const response = await page(popularFeed, reader({ socialGraphUnavailable: true }), 5);
+    expect(ids(response)).toEqual(pool);
+    expect(
+      metrics.getCounter('feed_recommendation_screen_unavailable_total', {
+        reason: 'social_graph',
+        descriptor: 'for_you',
+      }),
+    ).toBeGreaterThan(0);
+  });
+
   it('is untouched on a surface that does not recommend', async () => {
     pool = [(await farmPosts())[0]];
     const chosen: FeedDefinition = {
@@ -484,6 +542,41 @@ describe('a scored discovery page', () => {
   it('screens shells and collapses copies without a session', async () => {
     const { good } = await explorePool();
     expect(servedIds(await page(exploreFeed, anonymous, 10))).toEqual(good);
+  });
+
+  it('keeps a session page when a refill window fails, and reads that window later', async () => {
+    const junk = await seed(Array.from({ length: 6 }, () => image('', FARM)));
+    const good = await seed(
+      Array.from({ length: 8 }, (_, index) => text(prose(), author(`session-${index}`))),
+    );
+    // The first window of ten holds too little to stop at, so a second is read.
+    pool = [...junk, ...good];
+    redis.isReady = true;
+    reads.failOn = 2;
+
+    const one = await page(exploreFeed, anonymous, 2);
+    expect(reads.made).toBe(2);
+    expect(servedIds(one)).toEqual(good.slice(0, 2));
+    expect(one.nextCursor).toMatch(/^fs1:/);
+
+    const served = servedIds(one);
+    let cursor: string | undefined = one.nextCursor;
+    while (cursor) {
+      const response = await page(exploreFeed, anonymous, 2, cursor);
+      served.push(...servedIds(response));
+      cursor = response.hasMore ? response.nextCursor : undefined;
+    }
+    expect(served.sort()).toEqual([...good].sort());
+  });
+
+  it('fails a session page whose first window fails', async () => {
+    await explorePool();
+    redis.isReady = true;
+    reads.failOn = 1;
+
+    await expect(page(exploreFeed, anonymous, 2)).rejects.toMatchObject({
+      code: 'FEED_SOURCE_UNAVAILABLE',
+    });
   });
 
   it('pages a session through the whole pool once, never serving junk', async () => {
