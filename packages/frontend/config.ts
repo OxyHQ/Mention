@@ -101,3 +101,6 @@ export const MENTION_PLUS_UI_PREVIEW =
   typeof __DEV__ !== 'undefined' &&
   __DEV__ &&
   process.env.EXPO_PUBLIC_MENTION_PLUS_UI_PREVIEW === 'true';
+
+/** The notifications bench (`lib/benchFixture`): a seeded list, no sign-in, no network (P4). */
+export const BENCH_FIXTURE = process.env.EXPO_PUBLIC_BLOOM_FIXTURE === '1';

@@ -1,3 +1,5 @@
+// The notifications bench's network block, before any module can read (P4; inlined away elsewhere).
+import { BENCH_FIXTURE } from '@/lib/benchFixture';
 // Import Reanimated early so it initializes before other modules.
 import 'react-native-reanimated';
 import { enableFreeze } from 'react-native-screens';
@@ -50,6 +52,7 @@ import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
 // (a no-op on native).
 import '../global.css';
 import { FeedIslandRoot } from '@/components/Feed/island/FeedIslandList';
+import { NotificationsBench } from '@/components/bench/NotificationsBench';
 
 /** The feed as a Compose island (Bloom ADR 0003, M1): the home feed's island mounts at the root. */
 const ISLAND_FEED = process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';
@@ -61,7 +64,7 @@ configureAppLogging();
 // The home feed's first page leaves now, not once the whole cold boot has
 // rendered down to the feed; the feed takes it only for the viewer it was read
 // as (see the module).
-startHomeFeedBootRead();
+if (!BENCH_FIXTURE) startHomeFeedBootRead();
 
 // Freeze blurred screens so their state and scroll position survive navigation,
 // and register web chunk recovery before the first route can lazy-load.
@@ -191,7 +194,8 @@ export default function RootLayout() {
         <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
           {appIsReady ? (
             <>
-              {Platform.OS !== 'web' && (
+              {/* The bench asks nothing of the device: no permission prompt. */}
+              {Platform.OS !== 'web' && !BENCH_FIXTURE && (
                 <NotificationPermissionGate
                   permission={notificationPermission}
                   storage={AsyncStorage}
@@ -216,7 +220,8 @@ export default function RootLayout() {
                       the outlet below. */}
                 <MentionAskProvider askRef={aliaRef}>
                   <OverlayInertBoundary>
-                    <AuthRouter />
+                    {/* The notifications bench draws its seeded list in place of the app's routes. */}
+                    {BENCH_FIXTURE ? <NotificationsBench /> : <AuthRouter />}
                   </OverlayInertBoundary>
                 </MentionAskProvider>
                 <PortalOutlet />
