@@ -333,3 +333,28 @@ describe('GET /profile/by-handle on an Oxy outage', () => {
     expect(serviceRequest).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('GET /profile/by-handle on an explicit refresh', () => {
+  it('asks Oxy again with fresh=1 and replaces the shared entry; an ordinary read keeps the cache', async () => {
+    serviceRequest.mockResolvedValueOnce(federated);
+    await get('atrupar.com@bsky.social');
+    expect(serviceRequest).toHaveBeenCalledTimes(1);
+
+    // An ordinary read inside the fresh window is the shared entry.
+    await get('atrupar.com@bsky.social');
+    expect(serviceRequest).toHaveBeenCalledTimes(1);
+
+    // The profile changed upstream; the reader pulls to refresh.
+    serviceRequest.mockResolvedValueOnce({ ...federated, bio: 'edited' });
+    const refreshed = await request(app)
+      .get('/profile/by-handle')
+      .query({ handle: 'atrupar.com@bsky.social', fresh: '1' });
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
+    expect(refreshed.body.profile.bio).toBe('edited');
+
+    // The next ordinary read sees the refreshed entry, without asking again.
+    const after = await get('atrupar.com@bsky.social');
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
+    expect(after.body.profile.bio).toBe('edited');
+  });
+});

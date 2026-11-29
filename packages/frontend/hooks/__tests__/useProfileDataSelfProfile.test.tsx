@@ -623,3 +623,51 @@ describe('supervised minimal profile identity', () => {
     act(() => renderer.unmount());
   });
 });
+
+describe('useProfileData — a federated profile on pull-to-refresh', () => {
+  it('asks the backend for a fresh read on refresh only, never on an ordinary open', async () => {
+    mockViewer.current = null;
+    const federated = {
+      ...user('fed-2', 'bob@mastodon.example', 'Bob'),
+      isFederated: true,
+      externalIdentities: [
+        {
+          canonicalAcct: 'bob@mastodon.example',
+          network: 'mastodon.example',
+          protocol: 'activitypub',
+          actorUri: 'https://mastodon.example/users/bob',
+          transportAcct: 'bob@mastodon.example',
+          sourceUserId: 'bob-source',
+        },
+      ],
+    };
+    mockResolveProfile.mockReset().mockResolvedValue(federated);
+    mockBackendGet.mockClear();
+    function FederatedRefreshProbe() {
+      const result = useProfileData('bob@mastodon.example');
+      return <RefreshTrigger onRefresh={result.refresh} />;
+    }
+    const client = new QueryClient();
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    act(() => {
+      renderer = TestRenderer.create(
+        <QueryClientProvider client={client}>
+          <FederatedRefreshProbe />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    expect(mockBackendGet).toHaveBeenCalledWith('/profile/by-handle', {
+      params: { handle: 'bob@mastodon.example' },
+    });
+
+    await act(async () => {
+      await renderer?.root.findByType(RefreshTrigger).props.onRefresh();
+    });
+    await settle();
+    expect(mockBackendGet).toHaveBeenLastCalledWith('/profile/by-handle', {
+      params: { handle: 'bob@mastodon.example', fresh: '1' },
+    });
+    act(() => renderer?.unmount());
+  });
+});

@@ -114,19 +114,35 @@ async function readPublicProfile(handle: string): Promise<OxyUser | null> {
  * {@link getPublicProfileByHandle}, so an erasure or a newly refused instance
  * applies on the next look, not when an entry expires.
  */
-function cachedOxyProfile(handle: string): Promise<OxyUser | null> {
-  return profileByHandleCache.getOrCompute(
-    `${CACHE_PREFIX}${handle}`,
-    async () => {
-      const profile = await readPublicProfile(handle);
-      if (!profile?.id) return null;
-      // Oxy's anonymous answer carries no `relationship`; strip one anyway so a
-      // shared entry can never hand one viewer another's.
-      const { relationship: _relationship, ...shared } = profile;
-      return shared as OxyUser;
-    },
-    { ttlSecondsFor: (profile) => (profile ? PROFILE_TTL_SECONDS : MISS_TTL_SECONDS) },
-  );
+async function readSharedProfile(handle: string): Promise<OxyUser | null> {
+  const profile = await readPublicProfile(handle);
+  if (!profile?.id) return null;
+  // Oxy's anonymous answer carries no `relationship`; strip one anyway so a
+  // shared entry can never hand one viewer another's.
+  const { relationship: _relationship, ...shared } = profile;
+  return shared as OxyUser;
+}
+
+const profileTtlSeconds = (profile: OxyUser | null) =>
+  profile ? PROFILE_TTL_SECONDS : MISS_TTL_SECONDS;
+
+/**
+ * `fresh` is a reader's explicit refresh (pull to refresh): Oxy is asked now
+ * and the shared entry is replaced with its answer, rather than served from
+ * the fresh or stale window (Devin Review on #2167: a refresh within the
+ * window returned the profile as it was before the edit). Ordinary reads keep
+ * the stale-while-revalidate entry.
+ */
+async function cachedOxyProfile(handle: string, fresh: boolean): Promise<OxyUser | null> {
+  const key = `${CACHE_PREFIX}${handle}`;
+  if (fresh) {
+    const profile = await readSharedProfile(handle);
+    await profileByHandleCache.set(key, profile, { ttlSeconds: profileTtlSeconds(profile) });
+    return profile;
+  }
+  return profileByHandleCache.getOrCompute(key, () => readSharedProfile(handle), {
+    ttlSecondsFor: profileTtlSeconds,
+  });
 }
 
 /**
@@ -135,8 +151,11 @@ function cachedOxyProfile(handle: string): Promise<OxyUser | null> {
  * Mention refuses, or Oxy told Mention the account was erased. Rejects when Oxy
  * could not answer, so the caller reports an outage rather than "not found".
  */
-export async function getPublicProfileByHandle(handle: string): Promise<OxyUser | null> {
-  const profile = await cachedOxyProfile(handle);
+export async function getPublicProfileByHandle(
+  handle: string,
+  options: { fresh?: boolean } = {},
+): Promise<OxyUser | null> {
+  const profile = await cachedOxyProfile(handle, options.fresh === true);
   if (!profile?.id || isRefusedFederatedProfile(profile)) return null;
   if (await isAccountErased(profile.id)) return null;
   return profile;

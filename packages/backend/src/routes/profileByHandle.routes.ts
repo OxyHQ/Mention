@@ -41,7 +41,8 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
   let profile: OxyUser | null;
   try {
-    profile = await getPublicProfileByHandle(handle);
+    // `fresh=1`: a reader's explicit refresh asks Oxy now (still behind the limiter).
+    profile = await getPublicProfileByHandle(handle, { fresh: req.query.fresh === '1' });
   } catch (error) {
     logger.warn('[ProfileByHandle] Oxy could not resolve a profile', {
       status: (error as { status?: unknown } | null)?.status,

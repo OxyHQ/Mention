@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useUserByUsername } from '@oxy.so/services/ui/client';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -160,9 +160,11 @@ function computeDesign(
  * discovery (`api.oxy.so/profiles/resolve`) for every profile page. `null` is
  * every way of having nothing to show; an Oxy outage is a thrown 503, retryable.
  */
-async function fetchProfileByHandle(handle: string): Promise<User | null> {
+async function fetchProfileByHandle(handle: string, fresh = false): Promise<User | null> {
+  // `fresh` only on the reader's explicit refresh: the backend then asks Oxy
+  // now instead of answering from its shared cache.
   const response = await authenticatedClient.get<{ profile: User | null }>('/profile/by-handle', {
-    params: { handle },
+    params: fresh ? { handle, fresh: '1' } : { handle },
   });
   return response.data?.profile ?? null;
 }
@@ -284,9 +286,16 @@ export function useProfileData(username?: string): {
   // are one entry. A miss is never fresh: an account discovered a moment later
   // must not stay "not found" here for the stale window.
   const federatedHandle = normalizeFederatedAcct(handle) ?? handle;
+  // Set by `refresh` for the next federated read only, so a pull to refresh
+  // reaches Oxy while ordinary opens keep the backend's shared cache.
+  const freshNextRead = useRef(false);
   const federatedQuery = useQuery<User | null>({
     queryKey: viewerQueryKeys.federatedProfile(viewerId, federatedHandle),
-    queryFn: () => fetchProfileByHandle(federatedHandle),
+    queryFn: () => {
+      const fresh = freshNextRead.current;
+      freshNextRead.current = false;
+      return fetchProfileByHandle(federatedHandle, fresh);
+    },
     enabled: readUnrated && isFederated && handle.length > 0,
     staleTime: (query) => (query.state.data ? PROFILE_STALE_TIME : 0),
     gcTime: PROFILE_GC_TIME,
@@ -361,6 +370,7 @@ export function useProfileData(username?: string): {
       return;
     }
     const localRequest = unmatched ? unmatchedQuery.refetch() : localQuery.refresh();
+    if (isFederated) freshNextRead.current = true;
     const profileRequest = isFederated ? federatedQuery.refetch() : localRequest;
     await Promise.all([profileRequest, ...(userId ? [appearanceQuery.refetch()] : [])]);
   }, [
