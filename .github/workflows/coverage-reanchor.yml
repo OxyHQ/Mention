@@ -184,4 +184,19 @@ jobs:
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
-        run: gh pr merge "$NUMBER" --auto
+          VIA_APP: ${{ steps.app.outputs.token != '' }}
+        run: |
+          # GitHub enqueues as whoever turned auto-merge on. A re-anchor opened
+          # before this repository had the App keeps the Actions bot's request,
+          # which would still enqueue a group that never runs: drop it, so the
+          # App turns it on below.
+          if [ "$VIA_APP" = "true" ]; then
+            enabled_by="$(gh pr view "$NUMBER" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""')"
+            case "$enabled_by" in
+              github-actions*)
+                echo "::notice::#$NUMBER's auto-merge was turned on by $enabled_by; turning it off to turn it on again as the App."
+                gh pr merge "$NUMBER" --disable-auto
+                ;;
+            esac
+          fi
+          gh pr merge "$NUMBER" --auto
