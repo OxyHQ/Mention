@@ -3,9 +3,8 @@
  *
  * Every Oxy call is a real network wait in production (20-70 ms each since
  * oxy-api moved to PlanetScale, 2026-11-29), so a page's latency is set by its
- * SERIAL Oxy stages, not by how many calls it makes. Each double here answers
- * after a fixed delay and records when it ran; the stages are the longest chain
- * of calls that each waited for the one before. Real hydration and real
+ * SERIAL Oxy stages, not by how many calls it makes. The doubles hold every
+ * call until the test releases a stage (`crawlCold`). Real hydration and real
  * Postgres, cold, as a crawler's first visit is.
  *
  * A budget, like `webShellPostPageStatements.integration.test.ts`: a change that
@@ -16,21 +15,18 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { adultSafetyFixture } from './helpers/adultSafety';
 import { lookupManyOf } from './helpers/oxyLookup';
 
-const { calls, clock, delayed } = vi.hoisted(() => {
-  const OXY_DELAY_MS = 40;
-  const recorded: { name: string; start: number; end: number }[] = [];
-  const origin = { at: 0 };
-  /** An Oxy call that answers after OXY_DELAY_MS and records when it ran. */
+const { gate, delayed } = vi.hoisted(() => {
+  /** Calls held at the gate, and every call seen since the last reset. */
+  const state = { held: [] as (() => void)[], seen: [] as string[] };
+  /** An Oxy call that waits at the gate until the test releases its stage. */
   const wrap =
     <A extends unknown[], R>(name: string, fn: (...args: A) => Promise<R> | R) =>
     async (...args: A): Promise<R> => {
-      const start = performance.now() - origin.at;
-      await new Promise((resolve) => setTimeout(resolve, OXY_DELAY_MS));
-      const out = await fn(...args);
-      recorded.push({ name, start, end: performance.now() - origin.at });
-      return out;
+      state.seen.push(name);
+      await new Promise<void>((release) => state.held.push(release));
+      return fn(...args);
     };
-  return { calls: recorded, clock: origin, delayed: wrap };
+  return { gate: state, delayed: wrap };
 });
 
 function delayedSafety() {
@@ -164,34 +160,46 @@ async function seedLone(): Promise<string> {
   return post.id;
 }
 
-/**
- * The longest chain of calls each of which started only after the one before it
- * answered: the Oxy round trips the page waited for one after another.
- */
-function serialStages(recorded: readonly { start: number; end: number }[]): number {
-  const ordered = [...recorded].sort((a, b) => a.start - b.start);
-  const depth: number[] = [];
-  ordered.forEach((call, index) => {
-    let before = 0;
-    for (let prior = 0; prior < index; prior++) {
-      if (ordered[prior].end <= call.start) before = Math.max(before, depth[prior]);
-    }
-    depth.push(before + 1);
-  });
-  return Math.max(0, ...depth);
-}
+/** How long the page must ask nothing new before the held calls are one stage. */
+const QUIET_MS = 250;
 
+/**
+ * Crawl a post page cold and count its SERIAL Oxy stages.
+ *
+ * Every Oxy call waits at a gate. Once the page has asked nothing new for
+ * {@link QUIET_MS} (its database reads and CPU between calls are done), every
+ * call it is waiting on is released together: one stage. Calls the page could
+ * make together are released together; a call that needed an earlier answer
+ * arrives only after it, in a later stage. No wall-clock threshold decides the
+ * count, so a loaded machine slows the test down but does not change it.
+ */
 async function crawlCold(postId: string) {
   const app = express();
   app.use('/', webShellRoutes);
-  calls.length = 0;
-  clock.at = performance.now();
-  return request(app).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+  gate.held.length = 0;
+  gate.seen.length = 0;
+  let done = false;
+  const response = request(app)
+    .get(`/p/${postId}`)
+    .set('User-Agent', 'Googlebot/2.1')
+    .then((res) => {
+      done = true;
+      return res;
+    });
+  let stages = 0;
+  while (!done) {
+    const seenBefore = gate.seen.length;
+    await new Promise((resolve) => setTimeout(resolve, QUIET_MS));
+    if (done || gate.seen.length !== seenBefore || gate.held.length === 0) continue;
+    stages += 1;
+    for (const release of gate.held.splice(0)) release();
+  }
+  return { res: await response, stages, calls: [...gate.seen] };
 }
 
 describe('/p/:id serial Oxy stages, cold', () => {
   it("reads a post's replies beside its card, not after it", async () => {
-    const res = await crawlCold(await seedThread());
+    const { res, stages, calls } = await crawlCold(await seedThread());
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('reply number 2');
@@ -200,19 +208,21 @@ describe('/p/:id serial Oxy stages, cold', () => {
     // decision and authors (2), then the reply authors' handles and profiles
     // (2), then the replies' content decision and authors (2). The reply
     // authors' policies now run beside the author's, and the replies hydrate
-    // beside the card. The calls themselves are the same ten.
-    expect(calls).toHaveLength(10);
-    expect(serialStages(calls)).toBe(4);
+    // beside the card. At most the same ten calls: a handle one lookup put in
+    // the user-summary cache can spare another its own lookup, depending on
+    // which answered first.
+    expect(calls.length).toBeLessThanOrEqual(10);
+    expect(stages).toBeLessThanOrEqual(4);
   });
 
   it('keeps a post without replies at its four stages', async () => {
-    const res = await crawlCold(await seedLone());
+    const { res, stages, calls } = await crawlCold(await seedLone());
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('the post a crawler reads');
     // The page's decisions (handle, profile) and then its card (content
     // decision, authors): the card is never built before the page is allowed.
     expect(calls).toHaveLength(4);
-    expect(serialStages(calls)).toBe(4);
+    expect(stages).toBe(4);
   });
 });
