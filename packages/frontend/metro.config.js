@@ -111,4 +111,9 @@ if (process.env.OXY_LOCAL_CHECKOUT_SOURCES === '1') {
   };
 }
 
-module.exports = config;
+// Bloom's own language (`.bloom`, compiled by `@oxy.so/bloom-language-compiler`): a pre-pass in
+// front of the transform worker above, so the Babel config stays Expo's default and Expo's
+// transformer and the React Compiler still apply to the TypeScript a `.bloom` module compiles
+// to. Metro resolves `.bloom` modules, and a TS or JS module that does not import
+// `@oxy.so/bloom-language` reaches the wrapped worker unchanged.
+module.exports = require('@oxy.so/bloom-language-compiler/metro').withBloomLanguage(config);
