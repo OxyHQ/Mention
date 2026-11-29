@@ -82,13 +82,6 @@ export interface CachedUserSummary {
   user: PostUser;
   followerCount?: number;
   /**
-   * A FEDERATED account's follower count as its origin reports it
-   * (`federated_actors.followers_count`). `followerCount` is Oxy's, which holds
-   * only the follows made through this server. Absent ⇒ unknown, never zero.
-   * Read by feed ranking on recommendation surfaces.
-   */
-  remoteFollowerCount?: number;
-  /**
    * The bounded starter-pack CURATION score for this account — how strongly OTHER
    * people curated them into starter packs that newcomers actually used (see
    * `services/accounts/starterPackCuration.ts`). Computed once per cache-fill (one batched

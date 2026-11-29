@@ -111,7 +111,9 @@ beforeEach(() => {
         .filter((id) => id !== HIDDEN)
         .map((id) => ({
           id,
-          username: id === AUTHOR ? 'sitemapauthor' : `u${id.length}`,
+          // The sitemap is instance-wide: a handle derived from the whole id
+          // cannot collide with another file's author.
+          username: id === AUTHOR ? 'sitemapauthor' : `u-${id}`,
           name: { displayName: 'A' },
         })),
   );
@@ -254,7 +256,7 @@ describe('SEO sitemaps', () => {
       const profileShard = await request(app).get(
         `/sitemaps/profiles-${bucketOf(OPTED_OUT)}-0.xml`,
       );
-      expect(profileShard.text).not.toContain(`/@u${OPTED_OUT.length}<`);
+      expect(profileShard.text).not.toContain(`/@u-${OPTED_OUT}<`);
       // The opted-out author was never even resolved for a profile entry.
       const resolved = serviceRequest.mock.calls.flatMap(
         ([, , body]) => (body as { ids: string[] }).ids,

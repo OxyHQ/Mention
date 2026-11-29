@@ -32,6 +32,7 @@ import {
   findActorByOxyUserId,
   releaseAtprotoGraphSync,
   setActorOxyUserId,
+  stampAtprotoRead,
   stampLastOutboxSyncAt,
 } from '../db/federation/actorRepository';
 import { createCache } from '../utils/cache';
@@ -264,7 +265,7 @@ class FederatedProfileSync {
           // atproto path never touches the ActivityPub outbox code that normally
           // stamps `lastOutboxSyncAt`, so without this an atproto profile with an
           // empty local feed would report `pending:true` on EVERY view forever.
-          await this.stampPostBackfill(cachedActor.id);
+          await this.stampPostBackfill(cachedActor);
           return;
         }
 
@@ -546,9 +547,9 @@ class FederatedProfileSync {
    * how many posts were imported. Fail-soft: a stamp failure only costs one more
    * poll, never the detached task.
    */
-  private async stampPostBackfill(actorId: string): Promise<void> {
+  private async stampPostBackfill(actor: FederatedActorRecord): Promise<void> {
     try {
-      await stampLastOutboxSyncAt(actorId);
+      await stampAtprotoRead(actor.id, actor.lastOutboxSyncAt);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       logger.warn('[FedSync] failed to stamp post backfill', {

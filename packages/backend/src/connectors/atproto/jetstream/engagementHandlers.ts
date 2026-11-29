@@ -17,14 +17,20 @@
  *  - **repost**: a known account's repost of a stored post becomes a boost under
  *    the repost's AT-URI (`importAtprotoRepost`, adopting a `getRepostedBy`
  *    sighting first); its unrepost deletes that boost
- *    (`deleteStoredAtprotoRecords`).
+ *    (`deleteStoredAtprotoRecords`). With the poll backoff enforced, a FOLLOWED
+ *    account's repost of a post not yet stored imports it first, as the periodic
+ *    read would, since that read no longer comes every few minutes.
  *  - **follow**: an edge is added only when its source is an account whose
  *    following the mirror crawls and its target is an account known here, so
  *    the live edges are a subset of what a crawl could store and never expire
  *    unbounded; an unfollow deletes the edge by its record key.
  */
 
-import { findKnownBlueskyAccounts } from '../../../db/federation/actorRepository';
+import { config } from '../../../config';
+import {
+  findKnownBlueskyAccounts,
+  requestAtprotoCatchUp,
+} from '../../../db/federation/actorRepository';
 import {
   deleteRemoteFollowEdgesByRecordKeys,
   findCrawledFollowingSources,
@@ -36,12 +42,15 @@ import {
 } from '../../../services/engagement/PostEngagementCommandService';
 import { bridgyActorUriForDid, didFromBridgyActorUri } from '../../shared/bridgyActor';
 import { findPostsByFederatedObjects } from '../../shared/upstreamPostKey';
+import { logger } from '../../../utils/logger';
 import { isDid } from '../constants';
 import { adoptRepostSighting } from '../engagementImport';
-import { importAtprotoRepost } from '../post.mapper';
+import { importAtprotoRepost, importPostsByUri } from '../post.mapper';
 import type { JetstreamCollectionHandler } from './JetstreamConsumer';
 import { deleteStoredAtprotoRecords } from './postHandler';
 import type { JetstreamCommit } from './protocol';
+import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './followedAccounts';
+import { createRecentDeletions, type RecentDeletions } from './recentDeletions';
 
 export const LIKE_COLLECTION = 'app.bsky.feed.like';
 export const REPOST_COLLECTION = 'app.bsky.feed.repost';
@@ -148,9 +157,51 @@ export function createLikeJetstreamHandler(
   };
 }
 
+export interface RepostHandlerOptions {
+  /** The followed accounts (the follow table by default). */
+  followed?: FollowedBlueskyAccounts;
+  /** The deletes the post handler noted: a deleted original is not read back. */
+  deletions?: RecentDeletions;
+}
+
+/**
+ * Store the originals a followed account reposted that are not held yet. A post
+ * the stream just deleted stays deleted, whatever the AppView still serves.
+ * Never throws for an unreadable post: a repost that stays unresolved puts its
+ * account back in the next periodic read instead of holding the stream.
+ */
+async function importRepostedOriginals(
+  creates: ReadonlyArray<{ commit: JetstreamCommit }>,
+  stored: ReadonlyMap<string, string>,
+  followed: FollowedBlueskyAccounts,
+  deletions: RecentDeletions,
+): Promise<Map<string, string> | undefined> {
+  const tracked = await followed();
+  const wanted = creates.flatMap(({ commit }) => {
+    const uri = subjectUri(commit.record);
+    return uri && !stored.has(uri) && !deletions.has(uri) && tracked.has(commit.did)
+      ? [{ did: commit.did, uri }]
+      : [];
+  });
+  if (wanted.length === 0) return undefined;
+  const uris = [...new Set(wanted.map(({ uri }) => uri))];
+  try {
+    await importPostsByUri(uris, { isDeleted: (uri) => deletions.has(uri) });
+  } catch (error) {
+    logger.warn('[jetstream] could not import reposted posts', { error: String(error) });
+  }
+  const imported = await storedPostIds(uris);
+  const unresolved = wanted.filter(({ uri }) => !imported.has(uri)).map(({ did }) => did);
+  if (unresolved.length > 0) await requestAtprotoCatchUp(unresolved);
+  return imported;
+}
+
 export function createRepostJetstreamHandler(
   known: KnownBlueskyAccounts,
+  options: RepostHandlerOptions = {},
 ): JetstreamCollectionHandler {
+  const followed = options.followed ?? createFollowedBlueskyAccounts();
+  const deletions = options.deletions ?? createRecentDeletions();
   return {
     collection: REPOST_COLLECTION,
     async handle(commits) {
@@ -160,6 +211,10 @@ export function createRepostJetstreamHandler(
       const postIds = await storedPostIds(
         creates.flatMap(({ commit }) => subjectUri(commit.record) ?? []),
       );
+      if (config.federation.followedPollBackoff === 'enforce') {
+        const imported = await importRepostedOriginals(creates, postIds, followed, deletions);
+        for (const [uri, postId] of imported ?? []) postIds.set(uri, postId);
+      }
       for (const { commit, userId } of creates) {
         const postUri = subjectUri(commit.record);
         const originalPostId = postUri ? postIds.get(postUri) : undefined;

@@ -204,6 +204,7 @@ interface OutboxPagingOptions {
   maxPages: number;
   startPageUrl?: string;
   startItemOffset: number;
+  readBackTo?: Date;
 }
 
 /** Where one sync's paging stopped. */
@@ -301,6 +302,11 @@ export interface OutboxSyncResult {
   existingCount?: number;
   importedBoostCount?: number;
   /**
+   * When each note or boost this run stored for the first time was published —
+   * what the followed sync reads to tell whether push had missed it.
+   */
+  importedPublishedAt?: Date[];
+  /**
    * Existing posts whose bare-text @mentions were re-resolved and rewritten from
    * the in-hand outbox notes this run (organic self-heal of pre-mention-fix
    * imports). Zero on every page that carries no such posts.
@@ -329,6 +335,11 @@ export interface OutboxSyncOptions {
   maxPages?: number;
   startPageUrl?: string;
   startItemOffset?: number;
+  /**
+   * Stop paging once the oldest candidate collected was published before this:
+   * a followed read after a wait covers the whole wait, up to `limit`.
+   */
+  readBackTo?: Date;
 }
 
 /** The actor fields an outbox sync reads. */
@@ -573,6 +584,7 @@ export class OutboxSyncService {
             maxPages: Math.max(1, limitOrOptions.maxPages ?? 10),
             startPageUrl: limitOrOptions.startPageUrl,
             startItemOffset: limitOrOptions.startItemOffset ?? 0,
+            readBackTo: limitOrOptions.readBackTo,
           };
     const importReason =
       typeof limitOrOptions === 'number'
@@ -638,6 +650,7 @@ export class OutboxSyncService {
         newPostCount: imported.newPostCount,
         existingCount: imported.existingCount,
         importedBoostCount: imported.importedBoostCount,
+        importedPublishedAt: imported.importedPublishedAt,
         healedMentionCount: imported.healedMentionCount,
         pendingAuthorCount: imported.pendingAuthorCount,
         pagesFetched: paging.pagesFetched,
@@ -850,8 +863,18 @@ export class OutboxSyncService {
       }
     }
 
+    const readFarEnough = (): boolean => {
+      const oldest = candidates.at(-1);
+      if (!options.readBackTo || !oldest) return false;
+      const published = parseApPublished(
+        oldest.kind === 'note' ? oldest.note.published : oldest.activity.published,
+      );
+      return published !== undefined && published < options.readBackTo;
+    };
+
     while (
       paging.nextCursor &&
+      !readFarEnough() &&
       candidates.length < options.limit &&
       !paging.reachedEnd &&
       !paging.paginationFailed &&
@@ -992,7 +1015,11 @@ export class OutboxSyncService {
       }
       // The page reached the handoff: everything older is mastox's or already here.
       if (fromTop && handoff && lastOwnAt && lastOwnAt < handoff) break;
-      if (fromTop && held.size === page.entries.length) break;
+      // A read after a wait goes on past the previous one (`readBackTo`): a post
+      // push missed can sit under a page of newer ones it delivered.
+      const pastBoundary =
+        !options.readBackTo || (ceiling !== undefined && ceiling < options.readBackTo);
+      if (fromTop && held.size === page.entries.length && pastBoundary) break;
       if (!fromTop && candidates.length >= options.limit) break;
       pageUrl = page.next;
     }
@@ -1015,6 +1042,7 @@ export class OutboxSyncService {
     newPostCount: number;
     existingCount: number;
     importedBoostCount: number;
+    importedPublishedAt: Date[];
     healedMentionCount: number;
     pendingAuthorCount: number;
   }> {
@@ -1081,7 +1109,7 @@ export class OutboxSyncService {
       mentionsByNote,
       importReason,
     );
-    await this.insertOutboxNotes(built, importReason);
+    const importedPublishedAt = await this.insertOutboxNotes(built, importReason);
     await this.linkOutboxReplies(built);
     const healedMentionCount = await this.healExistingMentions(healCandidates, mentionsByNote);
     const copies = await this.buildOutboxNotes(copyNotes, authors, mentionsByNote, importReason);
@@ -1110,6 +1138,10 @@ export class OutboxSyncService {
         ),
       );
       importedRepostCount += results.filter(Boolean).length;
+      for (const [index, imported] of results.entries()) {
+        const published = imported ? parseApPublished(batch[index].activity.published) : undefined;
+        if (published) importedPublishedAt.push(published);
+      }
     }
 
     logger.debug('[FedSync] completed outbox sync', {
@@ -1123,6 +1155,7 @@ export class OutboxSyncService {
       newPostCount: built.length,
       existingCount: existing.size,
       importedBoostCount: importedRepostCount,
+      importedPublishedAt,
       healedMentionCount,
       pendingAuthorCount,
     };
@@ -1290,12 +1323,14 @@ export class OutboxSyncService {
    * its own post; a unique violation is the expected outcome of a concurrent
    * import and is counted, not logged as a failure. The batch form rather than
    * `insertPostRecord` per row, which took the whole connection pool (#1158).
+   *
+   * @returns when each inserted note was published.
    */
   private async insertOutboxNotes(
     built: BuiltOutboxNote[],
     importReason: FederationImportReason,
-  ): Promise<void> {
-    if (built.length === 0) return;
+  ): Promise<Date[]> {
+    if (built.length === 0) return [];
     const records = built.map((b) => b.record);
     const results = await insertPostRecords(records);
 
@@ -1346,6 +1381,7 @@ export class OutboxSyncService {
       const note = byId.get(post.id);
       if (note) await storeNoteExtras(post.id, note);
     }
+    return inserted.flatMap((post) => byId.get(post.id)?.params.createdAt ?? []);
   }
 
   /**

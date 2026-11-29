@@ -12,7 +12,17 @@ import {
   updateOutboxBackfill,
   type OutboxBackfillCandidate,
   type OutboxBackfillPatch,
+  type OutboxSyncActorRef,
+  type StaleActorRef,
 } from '../../db/federation/actorRepository';
+import { MtnConfig } from '@mention/shared-types';
+import {
+  missedByPush,
+  planFollowedPolls,
+  recordFollowedPoll,
+  type FollowedPollPlan,
+} from '../../connectors/activitypub/followedPollSchedule';
+import { actorsAwaitingRetry, recordActorRefreshAttempt } from './actorRefreshBackoff';
 import { distinctRemoteActorUris, existsFollow } from '../../db/federation/followRepository';
 import { discoveryAdmission } from '../../connectors/activitypub/importAdmission';
 import { config } from '../../config';
@@ -83,6 +93,9 @@ const DELIVERY_RETRY_INTERVAL_MS = 60 * 1000; // 1 minute
 
 /** Legacy startup delay before the initial outbox sync + recent backfill run. */
 const INITIAL_SYNC_STARTUP_DELAY_MS = 30 * 1000; // 30 seconds
+
+/** Candidates one followed outbox read takes: the newest page. */
+const FOLLOWED_OUTBOX_LIMIT = 20;
 
 /** Max number of stale actors refreshed per scheduled run. */
 const ACTOR_REFRESH_BATCH_SIZE = 50;
@@ -570,11 +583,14 @@ class FederationJobScheduler {
 
   /**
    * Refresh stale (>24h) actor profiles so their avatar/banner/display name stay
-   * current. Covers BOTH followed actors AND any federated actor that has been
-   * resolved/viewed locally (i.e. has an oxyUserId, meaning a Mention user can
-   * land on its profile). The avatar refresh is FORCED so Oxy re-downloads and
-   * replaces the federated avatar, and the banner is re-synced as part of the
-   * full fetch.
+   * current. Serves the actors local users follow first, then remote followers and
+   * any actor that has been resolved/viewed locally (i.e. has an oxyUserId, meaning
+   * a Mention user can land on its profile). An ActivityPub refresh FORCES the
+   * avatar, so Oxy re-downloads and replaces it, and the banner is re-synced as
+   * part of the full fetch; a Bluesky one is its profile read.
+   *
+   * An account whose refresh fails waits, longer each time
+   * (`actorRefreshBackoff.ts`), so the dead ones do not fill every batch.
    *
    * Public so the BullMQ periodic worker can invoke it; also called by the
    * legacy in-process interval path.
@@ -582,16 +598,18 @@ class FederationJobScheduler {
   async refreshStaleActors(): Promise<void> {
     const staleThreshold = new Date(Date.now() - ACTOR_STALE_MS);
 
-    // Actors that have active follows (followed in either direction).
-    const followedUris = await distinctRemoteActorUris({ statuses: ['accepted'] });
+    const [followedUris, followerUris, waitingUris] = await Promise.all([
+      distinctRemoteActorUris({ direction: 'outbound', statuses: ['accepted'] }),
+      distinctRemoteActorUris({ direction: 'inbound', statuses: ['accepted'] }),
+      actorsAwaitingRetry(),
+    ]);
 
-    // Refresh anything that is stale AND either followed or has been resolved
-    // locally (oxyUserId set ⇒ a Mention user can view this profile). This keeps
-    // viewed-but-not-followed profiles fresh too. Batched to avoid fan-out storms.
+    // Batched to avoid fan-out storms.
     const staleActors = await findStaleActorsForRefresh(
       staleThreshold,
       followedUris,
       ACTOR_REFRESH_BATCH_SIZE,
+      { followerUris, excludeUris: waitingUris, skipAtproto: !atprotoConnector.enabled },
     );
 
     if (staleActors.length === 0) return;
@@ -602,19 +620,38 @@ class FederationJobScheduler {
 
     // Bounded concurrency to avoid overwhelming remote servers.
     const CONCURRENCY = 3;
+    let failed = 0;
     for (let i = 0; i < staleActors.length; i += CONCURRENCY) {
       const batch = staleActors.slice(i, i + CONCURRENCY);
-      await Promise.allSettled(
-        batch.map((actor) =>
-          // forceAvatarRefresh=true → Oxy re-downloads/replaces the avatar.
-          activityPubConnector.fetchRemoteActor(actor.uri, true, actor.acct).catch((err) => {
-            const message = err instanceof Error ? err.message : String(err);
-            logger.debug('[FedSync] failed to refresh actor', {
-              error: message,
-            });
-          }),
-        ),
+      await Promise.all(
+        batch.map(async (actor) => {
+          const refreshed = await this.refreshStaleActor(actor);
+          if (!refreshed) failed++;
+          await recordActorRefreshAttempt(actor.uri, refreshed);
+        }),
       );
+    }
+    logger.info('[FedSync] actor refresh completed', {
+      attempted: staleActors.length,
+      failed,
+      waiting: waitingUris.length,
+    });
+  }
+
+  /** Re-read one profile through its own protocol. Whether it was stored. */
+  private async refreshStaleActor(actor: StaleActorRef): Promise<boolean> {
+    try {
+      if (actor.protocol === 'atproto') {
+        return Boolean((await atprotoConnector.fetchProfile(actor.uri))?.oxyUserId);
+      }
+      // forceAvatarRefresh=true → Oxy re-downloads/replaces the avatar.
+      const stored = await activityPubConnector.fetchRemoteActor(actor.uri, true, actor.acct);
+      // A document stored under ANOTHER URI leaves this row as stale as before.
+      return stored?.uri === actor.uri;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.debug('[FedSync] failed to refresh actor', { error: message });
+      return false;
     }
   }
 
@@ -649,6 +686,13 @@ class FederationJobScheduler {
     }
   }
 
+  /**
+   * Read followed actors' outboxes. With the poll backoff enforced, an account
+   * the inbox demonstrably delivers waits longer between reads
+   * (`connectors/activitypub/followedPollSchedule.ts`); in `shadow` everyone is
+   * still read every tick and the log counts the reads that would have waited,
+   * and the posts push missed among them.
+   */
   private async syncFollowedActivityPubOutboxes(): Promise<void> {
     const followedActorUris = await distinctRemoteActorUris({
       direction: 'outbound',
@@ -657,26 +701,92 @@ class FederationJobScheduler {
 
     if (followedActorUris.length === 0) return;
 
+    const mode = config.federation.followedPollBackoff;
+    // The tick's own time: a wait measured from it lands on a later tick.
+    const now = Date.now();
+    const plans =
+      mode === 'off'
+        ? new Map<string, FollowedPollPlan>()
+        : await planFollowedPolls(followedActorUris, now);
+    const waiting = followedActorUris.filter((uri) => plans.get(uri)?.due === false);
+    const skipped = new Set(mode === 'enforce' ? waiting : []);
+
     // `{ outboxUrl: { $ne: null } }` becomes `outbox_url IS NOT NULL` — the
     // total predicate. `<> null` would be NULL for every row and select none.
-    const actors = await findActorsWithOutboxByUris(followedActorUris);
+    const actors = await findActorsWithOutboxByUris(
+      followedActorUris.filter((uri) => !skipped.has(uri)),
+    );
 
-    if (actors.length === 0) return;
-
-    logger.info(`[FedSync] Syncing outbox posts for ${actors.length} followed actors`);
+    let missed = 0;
+    if (actors.length > 0) {
+      logger.info(`[FedSync] Syncing outbox posts for ${actors.length} followed actors`);
+    }
 
     // Bounded concurrency to avoid overwhelming remote servers
     const CONCURRENCY = 3;
     for (let i = 0; i < actors.length; i += CONCURRENCY) {
       const batch = actors.slice(i, i + CONCURRENCY);
       await Promise.allSettled(
-        batch.map((actor) =>
-          activityPubConnector
-            .syncOutboxPosts(actor, 20, 'followed_outbox')
-            .catch((err) => logger.debug('[FedSync] outbox sync failed', err)),
-        ),
+        batch.map(async (actor) => {
+          try {
+            if (await this.readFollowedOutbox(actor, plans.get(actor.uri), now)) missed++;
+          } catch (err) {
+            logger.debug('[FedSync] outbox sync failed', err);
+          }
+        }),
       );
     }
+
+    if (mode !== 'off') {
+      // A log line, not a counter: Mention's Prometheus counters are not scraped.
+      logger.info('[FedSync] followed poll backoff', {
+        mode,
+        followed: followedActorUris.length,
+        read: actors.length,
+        waiting: waiting.length,
+        missed,
+      });
+    }
+  }
+
+  /**
+   * One followed actor's read, and what it means for the next one.
+   *
+   * @returns whether a wait (honoured or only counted) had let a post through
+   *   that push should have delivered.
+   */
+  private async readFollowedOutbox(
+    actor: OutboxSyncActorRef,
+    plan: FollowedPollPlan | undefined,
+    now: number,
+  ): Promise<boolean> {
+    const { catchUpLimit, dueSlackMs, minPollIntervalMs, missGraceMs } =
+      MtnConfig.federation.followedPollBackoff.activityPub;
+    // After a wait, one page may not reach back to the previous read: this one
+    // pages until it does. Decided before reading, since the posts push missed
+    // can sit under newer ones it delivered.
+    const waitedSince =
+      config.federation.followedPollBackoff === 'enforce' &&
+      plan?.state &&
+      now - plan.state.readAt > minPollIntervalMs + dueSlackMs
+        ? plan.state.readAt
+        : undefined;
+    const result = await activityPubConnector.syncOutboxPostsDetailed(actor, {
+      importReason: 'followed_outbox',
+      ...(waitedSince === undefined
+        ? { limit: FOLLOWED_OUTBOX_LIMIT }
+        : { limit: catchUpLimit, readBackTo: new Date(waitedSince - missGraceMs) }),
+    });
+    if (!plan) return false;
+    const poll = {
+      failed: !result.shouldStampCooldown,
+      publishedAt: result.importedPublishedAt ?? [],
+    };
+    const missed = missedByPush(plan, poll, now);
+    // A read `shadow` made during a wait is one `enforce` would not have: it
+    // moves the schedule only when it found something missed.
+    if (plan.due || missed) await recordFollowedPoll(plan, poll, now);
+    return missed && (plan.state?.intervalMs ?? 0) > minPollIntervalMs;
   }
 
   /**

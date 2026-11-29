@@ -1015,13 +1015,13 @@ async function resolvePdsEndpoints(dids: readonly string[]): Promise<Map<string,
   return map;
 }
 
-/** One post view of a batch that mapped to a native post. */
-interface ImportedView {
-  uri: string;
-  post: AtprotoNormalizedPost;
-  /** False when it was already stored (or lost a dedup race, or creation failed). */
-  created: boolean;
-}
+/**
+ * One post view of a batch: stored before this import (nothing was built for
+ * it), or mapped to a native post and offered to the creator.
+ */
+type ImportedView =
+  | { uri: string; created: false; post?: AtprotoNormalizedPost }
+  | { uri: string; created: true; post: AtprotoNormalizedPost };
 
 /**
  * Import a batch of hydrated `PostView`s as native `Post` rows, in input order —
@@ -1041,7 +1041,9 @@ interface ImportedView {
  * is skipped (no orphan), each view is validated against its OWN author's DID,
  * and the AT-URI dedup (its activity id, or the same post stored through
  * Bridgy Fed under its upstream key; both backstopped by unique indexes) makes
- * a re-import a no-op. Best-effort + fail-soft; nothing throws.
+ * a re-import a no-op. The dedup comes first: a post already stored costs no
+ * profile read, no actor write and no mapping, which is what a poll of an
+ * account with nothing new is made of. Best-effort + fail-soft; nothing throws.
  */
 async function importPostViewBatch(
   postViews: ReadonlyArray<AtprotoPostView | undefined>,
@@ -1049,6 +1051,8 @@ async function importPostViewBatch(
     authors?: ReadonlyMap<string, ResolvedAuthor>;
     context?: ReadonlyArray<AtprotoPostView | undefined>;
     withContext?: boolean;
+    /** Posts known to be deleted, which a lagging AppView may still show. */
+    isDeleted?: (uri: string) => boolean;
   } = {},
 ): Promise<ImportedView[]> {
   // Keep only real feed-post views that carry both an AT-URI and an author DID,
@@ -1059,6 +1063,7 @@ async function importPostViewBatch(
     const did = typeof view?.author?.did === 'string' ? view.author.did : '';
     if (!uri || !did || candidates.some((candidate) => candidate.uri === uri)) continue;
     if (parseAtUri(uri)?.collection !== POST_COLLECTION) continue;
+    if (options.isDeleted?.(uri)) continue;
     candidates.push({ uri, did, view: view as AtprotoPostView });
   }
 
@@ -1069,26 +1074,48 @@ async function importPostViewBatch(
       ...candidates.map((candidate) => quotedPostView(candidate.view.embed)),
     ].filter((view) => typeof view?.uri === 'string' && !own.has(view.uri));
     if (context.length > 0) {
-      await importPostViewBatch(context, { authors: options.authors, withContext: false });
+      await importPostViewBatch(context, {
+        authors: options.authors,
+        isDeleted: options.isDeleted,
+        withContext: false,
+      });
     }
   }
   if (candidates.length === 0) return [];
+
+  const seen = await findPostsByFederatedObjects(candidates.map((candidate) => candidate.uri));
+  // Posts Bridgy Fed delivered first (found by key) whose native copy is new.
+  const keyed = new Set(
+    candidates
+      .filter(({ uri }) => {
+        const stored = seen.get(uri);
+        return stored !== undefined && stored.activityId !== uri;
+      })
+      .map(({ uri }) => uri),
+  );
+  const merged = await findRecordedTransportCopies([...keyed]);
+  // The ones with something to write: not stored yet, or a copy not yet merged.
+  const pending = candidates.filter(
+    ({ uri }) => !seen.has(uri) || (keyed.has(uri) && !merged.has(uri)),
+  );
+  const alreadyStored = (uri: string): ImportedView => ({ uri, created: false });
+  if (pending.length === 0) return candidates.map(({ uri }) => alreadyStored(uri));
 
   // Resolve each distinct author to its federated Oxy user (no orphan posts),
   // pre-resolve every mentioned DID across the batch, and find the PDS of each
   // author who posted a video — all bounded + fail-soft.
   const authorMap = new Map(options.authors);
-  const unresolved = [...new Set(candidates.map((c) => c.did))].filter((d) => !authorMap.has(d));
+  const unresolved = [...new Set(pending.map((c) => c.did))].filter((d) => !authorMap.has(d));
   for (const [did, author] of await resolveFeedAuthors(unresolved)) authorMap.set(did, author);
   const mentionDids = new Set<string>();
-  for (const candidate of candidates) {
+  for (const candidate of pending) {
     for (const mentionedDid of extractMentionDids(candidate.view.record))
       mentionDids.add(mentionedDid);
   }
   // One map, two kinds of key that cannot collide: a mentioned DID, and a
   // profile-link URI (`https://…`) that names an account we hold.
   const profileLinks = new Set<string>();
-  for (const candidate of candidates) {
+  for (const candidate of pending) {
     for (const uri of extractProfileLinkUris(candidate.view.record)) profileLinks.add(uri);
   }
   const [mentionMap, profileLinkMap] = await Promise.all([
@@ -1097,12 +1124,11 @@ async function importPostViewBatch(
   ]);
   for (const [uri, oxyUserId] of profileLinkMap) mentionMap.set(uri, oxyUserId);
   const pdsMap = await resolvePdsEndpoints([
-    ...new Set(candidates.filter((c) => embedsVideo(c.view)).map((c) => c.did)),
+    ...new Set(pending.filter((c) => embedsVideo(c.view)).map((c) => c.did)),
   ]);
 
-  const mapped: Array<{ uri: string; post: AtprotoNormalizedPost; did: string } & ResolvedAuthor> =
-    [];
-  for (const candidate of candidates) {
+  const mapped = new Map<string, { post: AtprotoNormalizedPost; did: string } & ResolvedAuthor>();
+  for (const candidate of pending) {
     const author = authorMap.get(candidate.did);
     if (!author) continue; // unresolved author → skip (no orphan)
     const normalized = mapPostViewToNormalizedPost(
@@ -1112,38 +1138,32 @@ async function importPostViewBatch(
       pdsMap.get(candidate.did),
     );
     if (!normalized) continue;
-    mapped.push({
-      uri: candidate.uri,
+    mapped.set(candidate.uri, {
       post: { ...normalized, authorOxyUserId: author.oxyUserId },
       did: candidate.did,
       ...author,
     });
   }
-  if (mapped.length === 0) return [];
-
-  const seen = await findPostsByFederatedObjects(mapped.map((entry) => entry.uri));
-  // Posts Bridgy Fed delivered first (found by key) whose native copy is new.
-  const keyed = mapped.filter((entry) => {
-    const stored = seen.get(entry.uri);
-    return stored !== undefined && stored.activityId !== entry.uri;
-  });
-  const merged = await findRecordedTransportCopies(keyed.map((entry) => entry.uri));
 
   const imported: ImportedView[] = [];
-  for (const entry of mapped) {
-    const stored = seen.get(entry.uri);
-    if (stored && keyed.includes(entry) && !merged.has(entry.uri)) {
-      await absorbNormalizedCopy(stored.id, entry.post, entry.oxyUserId, entry.did);
-    }
-    const created =
-      !stored &&
-      (await createPostFromNormalized(
+  for (const { uri } of candidates) {
+    const stored = seen.get(uri);
+    const entry = mapped.get(uri);
+    if (stored) {
+      if (entry && keyed.has(uri) && !merged.has(uri)) {
+        await absorbNormalizedCopy(stored.id, entry.post, entry.oxyUserId, entry.did);
+      }
+      imported.push(alreadyStored(uri));
+    } else if (entry) {
+      const created = await createPostFromNormalized(
         entry.post,
         entry.oxyUserId,
         entry.did,
         entry.instanceDomain,
-      ));
-    imported.push({ uri: entry.uri, post: entry.post, created });
+      );
+      // A creation that failed (or lost the dedup race) is listed, not created.
+      imported.push({ uri, post: entry.post, created });
+    }
   }
   return imported;
 }
@@ -1429,14 +1449,19 @@ async function storedAuthors(dids: readonly string[]): Promise<Map<string, Resol
  * makes an at-least-once stream cheap to replay. Throws `XrpcError` when the
  * AppView cannot be read, so the caller can retry instead of losing the posts.
  *
- * @returns how many posts were newly created.
+ * @returns how many posts were newly created, and the unstored URIs this call
+ *   did not store (the AppView has not indexed them yet, or the import failed).
  */
-export async function importPostsByUri(uris: readonly string[]): Promise<number> {
-  const missing = await unstoredUris([...new Set(uris)]);
-  if (missing.length === 0) return 0;
+export async function importPostsByUri(
+  uris: readonly string[],
+  options: { isDeleted?: (uri: string) => boolean } = {},
+): Promise<{ created: number; missed: string[] }> {
+  const wanted = [...new Set(uris)].filter((uri) => !options.isDeleted?.(uri));
+  const missing = await unstoredUris(wanted);
+  if (missing.length === 0) return { created: 0, missed: [] };
 
   const views = await getPostViews(missing);
-  if (views.length === 0) return 0;
+  if (views.length === 0) return { created: 0, missed: missing };
 
   const asked = new Set(missing);
   const replyContextUris = new Set<string>();
@@ -1453,6 +1478,10 @@ export async function importPostsByUri(uris: readonly string[]): Promise<number>
   const imported = await importPostViewBatch(views, {
     authors: await storedAuthors([...new Set(authorDids)]),
     context,
+    isDeleted: options.isDeleted,
   });
-  return imported.filter((entry) => entry.created).length;
+  const created = new Set(imported.filter((entry) => entry.created).map((entry) => entry.uri));
+  const failed = missing.filter((uri) => !created.has(uri));
+  // A creation that reports nothing may have lost the race to another trigger.
+  return { created: created.size, missed: await unstoredUris(failed) };
 }

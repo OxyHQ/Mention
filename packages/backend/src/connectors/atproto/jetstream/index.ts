@@ -34,13 +34,13 @@ import {
   createLikeJetstreamHandler,
   createRepostJetstreamHandler,
 } from './engagementHandlers';
+import { createFollowedBlueskyAccounts } from './followedAccounts';
+import { JETSTREAM_STREAM_NAME } from './health';
 import { createPostJetstreamHandler } from './postHandler';
+import { createRecentDeletions } from './recentDeletions';
 
 export type { JetstreamCollectionHandler } from './JetstreamConsumer';
 export type { JetstreamCommit } from './protocol';
-
-/** The `jetstream_cursors` row this consumer resumes from. */
-const STREAM_NAME = 'bluesky';
 
 /**
  * Every collection the consumer reads, one handler each. Posts first, so a
@@ -48,10 +48,12 @@ const STREAM_NAME = 'bluesky';
  */
 export function jetstreamHandlers(): JetstreamCollectionHandler[] {
   const known = createKnownBlueskyAccounts();
+  const followed = createFollowedBlueskyAccounts();
+  const deletions = createRecentDeletions();
   return [
-    createPostJetstreamHandler(),
+    createPostJetstreamHandler({ followed, deletions }),
     createLikeJetstreamHandler(known),
-    createRepostJetstreamHandler(known),
+    createRepostJetstreamHandler(known, { followed, deletions }),
     createFollowJetstreamHandler(known),
   ];
 }
@@ -59,11 +61,11 @@ export function jetstreamHandlers(): JetstreamCollectionHandler[] {
 /** The cursor, stored as text in `jetstream_cursors`. */
 const cursorStore: JetstreamCursorStore = {
   async read() {
-    const saved = await readJetstreamCursor(STREAM_NAME);
+    const saved = await readJetstreamCursor(JETSTREAM_STREAM_NAME);
     const cursor = saved === null ? Number.NaN : Number(saved);
     return Number.isSafeInteger(cursor) && cursor > 0 ? cursor : undefined;
   },
-  write: (cursor) => writeJetstreamCursor(STREAM_NAME, String(cursor)),
+  write: (cursor) => writeJetstreamCursor(JETSTREAM_STREAM_NAME, String(cursor)),
 };
 
 let consumer: JetstreamConsumer | undefined;

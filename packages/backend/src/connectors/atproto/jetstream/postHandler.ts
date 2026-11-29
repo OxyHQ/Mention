@@ -7,6 +7,8 @@
  *    import an author-feed read uses. An account nobody follows is still read
  *    when someone opens it (profile-view sync); a create costs an AppView call
  *    and media mirroring, so it is not spent on every account that ever posted.
+ *    With the poll backoff enforced, a create that could not be stored puts its
+ *    account back in the next periodic read ({@link requestAtprotoCatchUp}).
  *  - **Deletes** apply to every stored post, whoever wrote it: a reply-context
  *    post, a quoted one, a viewed profile's. A delete costs one indexed lookup,
  *    and it is the only way Mention learns that a Bluesky post is gone.
@@ -15,7 +17,8 @@
  */
 
 import { inArray } from 'drizzle-orm';
-import { distinctRemoteActorUris } from '../../../db/federation/followRepository';
+import { config } from '../../../config';
+import { requestAtprotoCatchUp } from '../../../db/federation/actorRepository';
 import { getDb } from '../../../db/postgres';
 import { posts } from '../../../db/schema/posts';
 import {
@@ -28,18 +31,8 @@ import { POST_COLLECTION } from '../constants';
 import { importPostsByUri } from '../post.mapper';
 import type { JetstreamCollectionHandler } from './JetstreamConsumer';
 import type { JetstreamCommit } from './protocol';
-
-/** How long the followed-account set is reused before it is read again. */
-const FOLLOWED_DIDS_TTL_MS = 60_000;
-
-/** The DIDs of every Bluesky account a local account follows. */
-function followedAtprotoDids(): Promise<string[]> {
-  return distinctRemoteActorUris({
-    direction: 'outbound',
-    statuses: ['accepted'],
-    network: 'atproto',
-  });
-}
+import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './followedAccounts';
+import type { RecentDeletions } from './recentDeletions';
 
 /**
  * Delete the stored posts these record deletes name, through the same cascade
@@ -79,38 +72,37 @@ export async function deleteStoredAtprotoRecords(
 }
 
 export interface PostHandlerOptions {
-  /** Where the followed accounts come from (the follow table by default). */
-  followedDids?: () => Promise<readonly string[]>;
+  /** The followed accounts (the follow table by default). */
+  followed?: FollowedBlueskyAccounts;
+  /** Where this handler notes the deletes, for imports other handlers start. */
+  deletions?: RecentDeletions;
 }
 
 /** The `app.bsky.feed.post` handler. */
 export function createPostJetstreamHandler(
   options: PostHandlerOptions = {},
 ): JetstreamCollectionHandler {
-  const loadFollowed = options.followedDids ?? followedAtprotoDids;
-  let followed: ReadonlySet<string> = new Set();
-  let followedAt = 0;
-
-  async function followedSet(): Promise<ReadonlySet<string>> {
-    if (Date.now() - followedAt >= FOLLOWED_DIDS_TTL_MS) {
-      followed = new Set(await loadFollowed());
-      followedAt = Date.now();
-    }
-    return followed;
-  }
+  const followed = options.followed ?? createFollowedBlueskyAccounts();
 
   return {
     collection: POST_COLLECTION,
     async handle(commits) {
       const deletes = commits.filter((commit) => commit.operation === 'delete');
       const creates = commits.filter((commit) => commit.operation === 'create');
+      options.deletions?.note(deletes.map((commit) => commit.uri));
 
       if (creates.length > 0) {
-        const tracked = await followedSet();
+        const tracked = await followed();
         const wanted = creates.filter((commit) => tracked.has(commit.did));
         if (wanted.length > 0) {
-          const created = await importPostsByUri(wanted.map((commit) => commit.uri));
+          const { created, missed } = await importPostsByUri(wanted.map((commit) => commit.uri));
           logger.debug('[jetstream] imported posts', { seen: wanted.length, created });
+          if (missed.length > 0 && config.federation.followedPollBackoff === 'enforce') {
+            const unstored = new Set(missed);
+            await requestAtprotoCatchUp(
+              wanted.filter((commit) => unstored.has(commit.uri)).map((commit) => commit.did),
+            );
+          }
         }
       }
       // After the creates: a post made and deleted inside one batch ends deleted.

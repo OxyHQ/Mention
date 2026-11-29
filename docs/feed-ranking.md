@@ -313,12 +313,10 @@ scores. Pre-scored sources retain their own score order.
   author to affinity (and to the gate's interest bypass) only from
   `minAffinityAuthorWeight`: a view creates no entry, and stored zero-weight
   entries are ignored.
-- Follower counts: on recommendation surfaces a federated author is judged by the
-  count their origin reports (`federated_actors.followers_count`); Oxy's count
-  holds only follows made through this server. Unknown is neutral, and authority
-  stays within `ranking.authority` (0.9 to 1.4), so audience cannot outweigh the
-  rest of the score. Following's relevance sort and custom feeds keep Oxy's
-  figure.
+- Follower counts: one rule for everyone. The author-authority and cold-start
+  signals read Oxy's follower count, for native and federated authors alike. A
+  federated account's origin total (`federated_actors.followers_count`) is shown
+  on its profile and never ranks it.
 - Signals (config in `packages/shared-types/src/mtn/config.ts`): author
   authority (bounded log-scale follower count), AI + deterministic
   quality/spam/toxicity (provenance-gated), engagement weights, diversity

@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PostType } from '@mention/shared-types';
 import { and, eq, inArray } from 'drizzle-orm';
 
@@ -9,18 +9,20 @@ import { and, eq, inArray } from 'drizzle-orm';
  * known one.
  */
 
+const appView = vi.hoisted(() => ({ xrpcGet: vi.fn() }));
+vi.mock('../../../connectors/atproto/xrpcClient', () => ({ xrpcGet: appView.xrpcGet }));
+
 // The post creator is registered at boot; a boost here stores a real row.
 vi.mock('../../../services/serviceRegistry', () => ({
   getPostCreator: () => ({
     create: (params: {
       oxyUserId: string;
-      boostOf: string;
+      boostOf?: string;
       federation: { activityId: string; actorUri: string };
     }) =>
       seedPost(scope, {
         oxyUserId: params.oxyUserId,
-        type: PostType.REPOST,
-        boostOf: params.boostOf,
+        ...(params.boostOf ? { type: PostType.REPOST, boostOf: params.boostOf } : {}),
         federation: params.federation,
       }),
   }),
@@ -36,6 +38,9 @@ import {
   createRepostJetstreamHandler,
 } from '../../../connectors/atproto/jetstream/engagementHandlers';
 import type { JetstreamCommit } from '../../../connectors/atproto/jetstream/protocol';
+import { config } from '../../../config';
+import { createPostJetstreamHandler } from '../../../connectors/atproto/jetstream/postHandler';
+import { createRecentDeletions } from '../../../connectors/atproto/jetstream/recentDeletions';
 import { closePostgres, connectPostgres, getDb } from '../../../db/postgres';
 import { likes } from '../../../db/schema/engagement';
 import {
@@ -47,6 +52,7 @@ import { posts } from '../../../db/schema/posts';
 import {
   clearFederationScope,
   federationScope,
+  readActor,
   seedActor,
   seedPost,
 } from '../../helpers/federationFixtures';
@@ -152,6 +158,103 @@ describe('Jetstream engagement handlers', () => {
 
     await handler.handle([commit(ALICE, 'app.bsky.feed.repost', 'delete', 'r1')]);
     expect(await reposts()).toEqual([]);
+  });
+
+  describe('with the poll backoff enforced', () => {
+    const configured = config.federation.followedPollBackoff;
+    const UNSTORED = `at://${BOB}/app.bsky.feed.post/unstored`;
+    const repost = commit(ALICE, 'app.bsky.feed.repost', 'create', 'r2', {
+      subject: { uri: UNSTORED, cid: 'bafy' },
+    });
+    const handler = (deletions = createRecentDeletions()) =>
+      createRepostJetstreamHandler(createKnownBlueskyAccounts(), {
+        followed: async () => new Set([ALICE]),
+        deletions,
+      });
+
+    beforeEach(() => {
+      config.federation.followedPollBackoff = 'enforce';
+    });
+    afterEach(() => {
+      config.federation.followedPollBackoff = configured;
+      appView.xrpcGet.mockReset();
+    });
+
+    it('imports a followed account’s reposted post and boosts it', async () => {
+      await seedAccounts();
+      appView.xrpcGet.mockResolvedValue({
+        posts: [
+          {
+            uri: UNSTORED,
+            cid: 'bafy',
+            author: { did: BOB, handle: 'bob.bsky.social' },
+            record: {
+              $type: 'app.bsky.feed.post',
+              text: 'worth sharing',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          },
+        ],
+      });
+
+      await handler().handle([repost]);
+
+      const [boost] = await getDb()
+        .select({ original: posts.repostOf })
+        .from(posts)
+        .where(eq(posts.federationActivityId, repost.uri));
+      const [original] = await getDb()
+        .select({ id: posts.id })
+        .from(posts)
+        .where(eq(posts.federationActivityId, UNSTORED));
+      expect(original).toBeDefined();
+      expect(boost?.original).toBe(original?.id);
+      await getDb().delete(posts).where(eq(posts.federationActorUri, ALICE));
+      await getDb().delete(posts).where(eq(posts.federationActivityId, UNSTORED));
+    });
+
+    it('puts the account back in the periodic read when the post cannot be had', async () => {
+      await seedAccounts();
+      appView.xrpcGet.mockRejectedValue(new Error('AppView down'));
+
+      await handler().handle([repost]);
+
+      expect((await readActor(ALICE))?.lastOutboxSyncAt?.getUTCFullYear()).toBeLessThan(2000);
+    });
+
+    it('does not read back a post deleted earlier in the same batch', async () => {
+      await seedAccounts();
+      // The AppView lags the stream and still serves the post.
+      appView.xrpcGet.mockResolvedValue({
+        posts: [
+          {
+            uri: UNSTORED,
+            cid: 'bafy',
+            author: { did: BOB, handle: 'bob.bsky.social' },
+            record: {
+              $type: 'app.bsky.feed.post',
+              text: 'already gone',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          },
+        ],
+      });
+      const deletions = createRecentDeletions();
+      const postHandler = createPostJetstreamHandler({
+        followed: async () => new Set(),
+        deletions,
+      });
+
+      await postHandler.handle([commit(BOB, 'app.bsky.feed.post', 'delete', 'unstored')]);
+      await handler(deletions).handle([repost]);
+
+      expect(appView.xrpcGet).not.toHaveBeenCalled();
+      const stored = await getDb()
+        .select({ id: posts.id })
+        .from(posts)
+        .where(inArray(posts.federationActivityId, [UNSTORED, repost.uri]));
+      expect(stored).toEqual([]);
+    });
   });
 
   it('mirrors a follow from a crawled account to a known one, and unmirrors it', async () => {
