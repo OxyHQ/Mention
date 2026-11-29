@@ -1032,6 +1032,18 @@ for (const workflowName of workflowNames) {
       `deploy-frontends.yml: the promotion must read the live commit (live-frontend-sha.sh), refuse anything not newer with STALE_RELEASE=monotonic before deploying, and deploy with --tag "$DEPLOY_SHA"`,
     );
   }
+  // Promotions reach the lane out of commit order (the preview gates run
+  // outside it), so the lane must queue every one: GitHub's default keeps one
+  // pending job and lets the next replace it, and a late older release would
+  // evict the pending newer one.
+  if (
+    promotion?.[1]?.concurrency?.queue !== 'max' ||
+    promotion?.[1]?.concurrency?.['cancel-in-progress'] !== false
+  ) {
+    failures.push(
+      `deploy-frontends.yml: the release lane must be cancel-in-progress: false with queue: max, or a late stale release evicts the pending current one`,
+    );
+  }
   const previewGate = deploy?.jobs?.['preview-gate'];
   const previewShards = previewGate?.strategy?.matrix?.shard;
   if (

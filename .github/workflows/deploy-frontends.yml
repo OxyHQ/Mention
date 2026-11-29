@@ -283,6 +283,9 @@ jobs:
           path: packages/frontend/dist
           include-hidden-files: true
           if-no-files-found: error
+          # A re-run of this job uploads the same export under the same name
+          # (the name is its digest), so the upload must replace, not refuse.
+          overwrite: true
           retention-days: 3
 
       - name: Verify current main before production changes
@@ -394,7 +397,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mention-e2e-report-${{ env.DEPLOY_SHA }}-${{ matrix.shard }}
+          name: mention-e2e-report-${{ env.DEPLOY_SHA }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: packages/e2e/playwright-report
           if-no-files-found: ignore
           retention-days: 14
@@ -415,6 +418,13 @@ jobs:
       # Serialize production promotions; a cancelled promotion can leave the Worker
       # between its deploy and its production smoke.
       cancel-in-progress: false
+      # Every promotion waits its turn; none displaces another. With the preview
+      # gates outside this lane, promotions arrive out of commit order, and the
+      # default (one pending job, replaced by the next) would let a late release
+      # of an older commit evict the pending release of a newer one, which the
+      # monotonic guard then could not bring back. Queued, an older one simply
+      # skips when its turn comes (Devin Review on #2156).
+      queue: max
     outputs:
       # 'true' only when the LAST stale-release guard passed, i.e. this job went
       # on to change production. A job that stopped at a stale guard still
