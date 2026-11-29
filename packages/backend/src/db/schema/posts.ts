@@ -904,6 +904,14 @@ export const posts = pgTable(
      * decides is "does anything ask for the NULL side", not the NULL fraction.
      */
     index('posts_repost_of_idx').on(t.repostOf, t.createdAt.desc()),
+    // Account erasure re-attributes the posts an account wrote on someone
+    // else's behalf (`erasureSteps` posts.writtenByOxyUserId). Without this the
+    // step was a sequential scan of every post: ~14 s, ~1.1M blocks, and over
+    // the statement timeout often enough that one erasure retried ~60 times an
+    // hour (production, 2026-11-29). Nearly every row is NULL, so partial.
+    index('posts_written_by_oxy_user_id_idx')
+      .on(t.writtenByOxyUserId)
+      .where(sql`${t.writtenByOxyUserId} is not null`),
     /**
      * One NATIVE boost per account per post — the constraint that makes "have
      * you already boosted this?" answerable.
