@@ -331,6 +331,21 @@ The actor advertises its outbox and featured collection. Outbox pages use
 keyset pagination, and followers/following collections expose paginated remote
 actor URIs. The actor's public-key host matches the actor ID host.
 
+Web links content-negotiate, so a Mention link pasted into another server's
+search resolves. On either web host (mention.org, or mention.earth, whose 301
+exempts an ActivityPub `Accept`), a GET whose `Accept` names `activity+json` or
+`ld+json` is answered with one 302 to the object:
+
+- `/@username` (local) → the actor, `https://mention.earth/ap/users/username`;
+- `/p/<id>` → the Note, `https://mention.earth/ap/users/<author>/posts/<id>`; a
+  repost → the post it reposts; a copy of a remote post → the remote object.
+
+Object IDs stay on mention.earth whichever host was asked. A post the HTML page
+would not show (missing, private, unpublished, hidden author) answers 404 and
+names no author. Both answers carry `Vary: Accept`; the redirect is `no-store`,
+and the Cloudflare `/p/*` cache rule leaves ActivityPub requests out
+(oxy-infra runbook 72), so neither is ever served the other's cached response.
+
 ## Remote media
 
 Federated media remains stored as its original remote URL. Browser and native
