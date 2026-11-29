@@ -126,7 +126,7 @@ export const TrendItemRow = memo(function TrendItemRow({
   const isLarge = size === 'large';
   const series = trend.series && trend.series.length >= MIN_POLYLINE_POINTS ? trend.series : null;
   const DirectionIcon = series ? null : DIRECTION_ICON[trend.direction || 'flat'];
-  const badge = getTrendBadge(trend, t);
+  const badge = getTrendBadge(trend);
   // Faces are evidence that real accounts are behind the trend, so they only
   // appear where there is room to read them alongside everything else.
   const faces = useMemo(

@@ -505,7 +505,6 @@ const PostItemContent: React.FC<PostItemProps> = ({
     showRepostMenu({
       isBoosted: isReposted,
       quotesDisabled: Boolean(metadata.quotesDisabled),
-      t,
       onRepost: () => {
         void interactions.toggleRepost(viewPost, feedDescriptor);
       },
@@ -521,7 +520,6 @@ const PostItemContent: React.FC<PostItemProps> = ({
     feedDescriptor,
     isReposted,
     metadata.quotesDisabled,
-    t,
     router,
   ]);
   const handleShare = useCallback(() => {
