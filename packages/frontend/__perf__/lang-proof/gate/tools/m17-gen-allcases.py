@@ -267,7 +267,11 @@ def props_of(src, fn, path=None):
 
 
 os.makedirs(f'{OUT}/ts', exist_ok=True)
-cases, skipped = [], {}
+# A case no longer generated leaves no file behind (lang-mention-render-2).
+for old in os.listdir(OUT):
+    if old.endswith('.test.tsx'):
+        os.remove(f'{OUT}/{old}')
+cases, skipped, own = [], {}, []
 # Hand fixtures: props a case needs to draw anything (the TS form drew nothing with the generated ones).
 FIXTURES = {
     'components/PresenceIndicator.tsx': {'userId': "'x'", 'showOffline': 'true'},
@@ -275,6 +279,8 @@ FIXTURES = {
     'components/Compose/PostPreviewSurface.tsx': {
         'post': "require('@/components/Feed/__perf__/fixtures').makeRow('text', 'case-post')"},
     'components/Jobs/JobCurrencyField.tsx': {'value': "'EUR'"},
+    # Plus's monthly offer, charged in USD (lib/payments/plusCheckout's PlusOffer price).
+    'components/payments/PlusDisplayEstimate.tsx': {'price': "{ currency: 'USD', amountMinorUnits: 800, interval: 'month' }"},
     # A week's account insights (services/insightsService.ts's AccountInsights), fixed dates.
     'components/insights/WeeklyRecapContent.tsx': {'stats': (
         "{ period: { startDate: '2026-11-16T00:00:00.000Z', endDate: '2026-11-22T23:59:59.000Z', days: 7 }, "
@@ -289,7 +295,22 @@ FIXTURES = {
     'components/suggestions/SuggestedUserCard.tsx': {
         'user': "{ id: 'person-1', username: 'ada', name: { displayName: 'Ada' } }"},
     # The follow button the profile screen hands in: drawn the same (nothing) in both forms.
-    'components/Profile/ProfileHeader.tsx': {'FollowButtonComponent': '() => null'},
+    'components/Profile/ProfileHeader.tsx': {'FollowButtonComponent': '() => null', 'username': "'ada'",
+                                             # A served avatar: Jest's asset transform gives the bundled default no URI.
+                                             'avatarUri': "'https://example.com/ada.png'",
+                                             'profileId': "'person-1'", 'isFollowing': 'false'},
+    # lang-mention-render-2: the composing organisation (@oxy.so/core's AccountNode), owned by the viewer.
+    'components/Compose/JobPickerSheet.tsx': {'employer': (
+        "{ accountId: 'org-1', kind: 'organization', parentAccountId: null, relationship: 'owner', "
+        "callerMembership: null, account: { id: 'org-1', username: 'acme', name: { displayName: 'Acme' } } }")},
+    # A person's profile (hooks/useProfileData's ProfileData): a bio past the 200-character
+    # collapse with a link in it, a link, a location and a join date.
+    'components/Profile/ProfileContent.tsx': {'profileData': (
+        "{ id: 'person-1', username: 'ada', kind: 'personal', name: { first: 'Ada', last: 'Lovelace', displayName: 'Ada Lovelace' }, "
+        "bio: 'Writing about the analytical engine, notes on Bernoulli numbers and the poetry of science. ' + "
+        "'Ask me about looms, cards and why a machine might compose music one day. More at https://example.com/ada and in the notes.', "
+        "createdAt: '2024-03-01T00:00:00.000Z', postsCount: 12, boostsCount: 3, repliesCount: 5, "
+        "primaryLocation: 'London', links: ['https://ada.example'], design: { displayName: 'Ada Lovelace' } }")},
     'components/Jobs/JobApplicationDetailSheet.tsx': {
         'application': "{ id: 'application-1', jobId: 'x', applicantOxyUserId: 'person-1', displayName: 'Ada', "
                        "status: 'new', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }"},
@@ -299,22 +320,100 @@ FIXTURES = {
 NEEDS = {
     # DeckColumnHeaderActions reads `usePanelNavigation()`, which only a deck panel's
     # PanelNavigation provides (its context is not exported): the TS form throws too.
-    'components/deck/DeckColumn.tsx': "a deck panel's navigation (usePanelNavigation)",
-    # `useAppShell()` (app-shell/hooks, not the stand-in) throws outside the app's real AppShell.
-    'components/navigation/MentionHomeHeader.tsx': 'the app shell (useAppShell)',
-    # `useAccountColorSave` is real account-colour logic the signed-out services mock does not model.
-    'components/settings/pages/edit-profile.tsx': "useAccountColorSave's signed-out value",
-    # `useFollow` (through useFederatedFollowSync) is real follow-state logic the mock does not model.
-    'components/Profile/ProfileHeader.tsx': "useFollow's signed-out value",
-    # TabView draws expo-router's NativeTabs, which needs the router's own route context (its
-    # Jest render throws "No filename found" in both forms).
-    'app/(app)/(tabs)/_layout.tsx': "expo-router's route context (NativeTabs)",
+}
+
+# Cases drawn in a setting of their own (lang-mention-render-2):
+# - 'parts': the file's views drawn together, each [export, props] (the file's own forms of each);
+# - 'wrap': what the drawn parts sit in, an expression `(el) => element` (both forms alike);
+# - 'mocks' / 'services': module mocks and services-mock entries for this case alone: the case
+#   gets a test file of its own, so no other case meets them.
+SVC = '../../../../../node_modules/@oxy.so/services/lib/commonjs/ui'
+SPECIAL = {
+    # The tabs group's layout as expo-router draws it (lang-mention-render-2): the layout module of
+    # each form as the root `_layout` of an in-memory route tree with one page, in expo-router's
+    # own root (its testing context), so NativeTabs has the route context the stand-in lacked.
+    'app/(app)/(tabs)/_layout.tsx': {
+        'real_expo_router': True,
+        # Its pages, as the app's MentionNavigation gives the pager: two with bar items (one with a
+        # badge) and one hidden; each a route of the tree.
+        'tab_pager': (
+            "jest.mock('@oxy.so/bloom/tab-pager', () => {\n"
+            "  const stub = jest.requireActual('@oxy.so/bloom/tab-pager');\n"
+            "  const pages = [\n"
+            "    { name: '(home)', label: 'Home', bar: true },\n"
+            "    { name: 'videos', label: 'Videos', bar: true, badge: 3 },\n"
+            "    { name: 'settings', label: 'Settings', bar: false },\n"
+            "  ];\n"
+            "  const pager = { ...stub.useTabPager(), pages };\n"
+            "  return { ...stub, useTabPager: () => pager, useTabPagerActions: () => pager };\n"
+            "});"),
+        'route': ("(layout: never) => { process.env.EXPO_ROUTER_IMPORT_MODE = 'sync'; "
+                  "return createElement(require('expo-router/build/ExpoRoot').ExpoRoot, { location: '/', "
+                  "context: require('expo-router/build/testing-library/context-stubs').inMemoryContext({ "
+                  "_layout: layout, '(home)/index': () => createElement(Text, null, 'home'), "
+                  "videos: () => createElement(Text, null, 'videos'), settings: () => createElement(Text, null, 'settings') }) }); }"),
+    },
+    # A viewer who shows prices in euros (lang-mention-render-2): the SDK's real useDisplayPrice
+    # and its formatter (@peable.to/sdk's convertDisplayAmount, core's translator), with the
+    # display currency the viewer chose and FairCoin-indexed rates fresh for the next hour.
+    'components/payments/PlusDisplayEstimate.tsx': {
+        'services': (f"useDisplayPrice: () => jest.requireActual('{SVC}/hooks/useDisplayPrice.js').useDisplayPrice(),\n"),
+        'mocks': (
+            f"jest.mock('{SVC}/hooks/useDisplayCurrency.js', () => ({{\n"
+            "  useDisplayCurrency: () => ({ currency: 'EUR', selectCurrency: () => undefined, isSaving: false, error: null }),\n"
+            "}));\n"
+            f"jest.mock('{SVC}/context/oxyRuntimeContext.js', () => ({{\n"
+            f"  ...jest.requireActual('{SVC}/context/oxyRuntimeContext.js'),\n"
+            "  useOxy: () => ({ oxyServices: {}, isAuthenticated: false, user: null }),\n"
+            "  useOptionalOxy: () => ({ currentLanguage: 'en-US', isAuthenticated: false, user: null }),\n"
+            "}));\n"
+            f"jest.mock('{SVC}/data/displayRates.js', () => {{\n"
+            "  const { entity, source } = jest.requireActual('@oxy.so/bloom-data');\n"
+            "  const now = Date.now();\n"
+            "  const at = (ms: number) => new Date(now + ms).toISOString();\n"
+            "  // Fresh as the SDK checks them (display.js): FairCoin's observed 10 s ago and good for two\n"
+            "  // minutes from then; the ECB reference observed a minute ago and good for its maximum age.\n"
+            "  const ecbMaxAge = 4 * 24 * 60 * 60 * 1000;\n"
+            "  const rates = {\n"
+            "    id: 'faircoin-indexed-price', usdPerFair: '0.25', eurPerFair: '0.23', source: 'faircoin-explorer',\n"
+            "    eurReference: { usdPerEur: '1.0870', source: 'ecb', observedAt: at(-60_000), expiresAt: at(-60_000 + ecbMaxAge) },\n"
+            "    observedAt: at(-10_000), expiresAt: at(110_000),\n"
+            "  };\n"
+            "  const DisplayRatesOf = entity('oxy.display-rates', { id: (r: { id: string }) => r.id });\n"
+            "  return { DisplayRatesOf, displayRates: source(DisplayRatesOf, { stale: 30_000, gcTime: 0, retry: 0,\n"
+            "    key: () => 'faircoin-indexed-price', load: async () => rates }) };\n"
+            "});\n"),
+    },
+    # The home header in Bloom's real AppShell (app-shell/index.ts, not the Jest stand-in the
+    # `@oxy.so/bloom/app-shell` mapping gives), with a sidebar: a phone's width makes it a drawer.
+    'components/navigation/MentionHomeHeader.tsx': {
+        # Alia's sheet provider sits above the shell, as app/_layout.tsx places it.
+        'wrap': ("(drawn: ReactElement) => createElement(require('@/context/MentionAskProvider').MentionAskProvider, null, "
+                 "createElement(require('../../../../../node_modules/@oxy.so/bloom/src/app-shell/index.ts').AppShell, "
+                 "{ drawer: 'reveal', sidebar: { items: [{ key: 'home', label: 'Home', href: '/' }] } }, drawn))"),
+    },
+    # A deck column as the app's layout places it (app/(app)/_layout.tsx): Bloom's own panel
+    # navigation (app-shell/PanelNavigation.tsx), at the panel's source route, around the header
+    # actions and the column. Deck 0's source is `explore`.
+    'components/deck/DeckColumn.tsx': {
+        'parts': [('DeckColumnHeaderActions', "{ panelId: 'deck-0' }"), ('DeckColumn', "{ panelId: 'deck-0' }")],
+        'wrap': ("(drawn: ReactElement) => createElement(require('../../../../../node_modules/@oxy.so/bloom/src/app-shell/PanelNavigation').PanelNavigation, "
+                 "{ id: 'deck-0', active: true, options: { initialEntries: [{ key: 'root', "
+                 "...require('@/components/deck/deckSettings').deckRouteForSource('explore') }], render: () => drawn } })"),
+    },
 }
 
 # Modules with no view (lang-render-1): their exports compared, the same inputs in both forms.
 # 'exports' compares every runtime export: plain values by value, a ViewModifier by the host tree
 # of one view it modifies. A function export is called with the arguments given here; a node it
 # returns is drawn, any other result compared by value; 'hook' calls it inside a component.
+# The post may show its insights, which the menu's first row opens (a prop the row hands in).
+POST_MENU_PROPS = ("{ post: { ...require('@/components/Feed/__perf__/fixtures').makeRow('text', 'case-post'), "
+                   "permissions: { canViewInsights: true } }, isPostDetail: false, "
+                   "onOpenArticle: caseLog('openArticle'), onInsights: caseLog('insights') }")
+POST_MENU_SERVICES = ("{ t: require('@/components/Feed/postMenuServices').menuTranslations(appI18n.t), viewerId: undefined, "
+                      "canUsePrivateApi: false, router: mockRouter, back: undefined, queryClient: new QueryClient(), "
+                      "noteHandlers: {}, toggleSave: async () => undefined, communitiesPreview: false }")
 VALUES = {
     'components/Compose/composeLayout.ts': {
         'cardRemoveControl': ('call', '[() => undefined]'),
@@ -322,6 +421,12 @@ VALUES = {
     'components/Post/postContextRowLayout.ts': {},
     'components/Post/PostLocation.tsx': {
         'postLocation': ('call', "[{ type: 'Point', coordinates: [2.1734, 41.3851] }]")},
+    # A post's ⋯ menu, signed out (lang-mention-render-2): its rows from the services the app
+    # binds (postMenuServices' PostMenuServices: this harness's i18n, router and an empty query
+    # cache), drawn open; its actions() view resolving them, the Insights row chosen.
+    'components/Feed/PostMenu.tsx': {
+        'describePostMenu': ('menu', f'[{POST_MENU_PROPS}, {POST_MENU_SERVICES}]'),
+        'PostMenuActions': ('actions', f'[{POST_MENU_PROPS}]', "{ rows: 'describePostMenu', choose: 'Insights' }")},
     'components/settings/useOxyIdentityRows.tsx': {
         'useOxyIdentityRows': ('hook', '[{ full: true }]')},
 }
@@ -334,7 +439,8 @@ def value_case(f, src):
         f'// DEV ONLY: HEAD\'s {f}, relative imports as @/ paths (value case, lang-render-1).\n'
         + subpath_imports(absolute_imports(src, f)))
     m = re.sub(r'\.(tsx|ts)$', '', f)
-    calls = ', '.join(f'{k}: [{json.dumps(kind)}, () => {args}]' for k, (kind, args) in VALUES[f].items())
+    calls = ', '.join(f'{k}: [{json.dumps(v[0])}, () => {v[1]}' + (f', {v[2]}' if len(v) > 2 else '') + ']'
+                      for k, v in VALUES[f].items())
     return (f"  {{ file: {json.dumps(f)}, ts: () => require('./ts/{name}'), "
             f"bloom: () => require('@/{m}.bloom'), calls: {{ {calls} }} }},")
 
@@ -365,11 +471,23 @@ for f in files:
         + subpath_imports(absolute_imports(src, f)))
     m = re.sub(r'\.(tsx|ts)$', '', f)
     p = '{ ' + ', '.join(f'{k}: {v}' for k, v in props.items()) + ' }'
-    cases.append(f"  {{ file: {json.dumps(f)}, name: {json.dumps(exp)}, bloomName: {json.dumps(fn or exp)}, ts: () => require('./ts/{name}'), "
-                 f"bloom: () => require('@/{m}.bloom'), props: {p} }},")
+    sp = SPECIAL.get(f, {})
+    extra = ''
+    if 'parts' in sp:
+        extra += ', parts: [' + ', '.join(f'[{json.dumps(n)}, {pp}]' for n, pp in sp['parts']) + ']'
+    if 'wrap' in sp:
+        extra += f", wrap: {sp['wrap']}"
+    if 'route' in sp:
+        extra += f", route: {sp['route']}"
+    line = (f"  {{ file: {json.dumps(f)}, name: {json.dumps(exp)}, bloomName: {json.dumps(fn or exp)}, ts: () => require('./ts/{name}'), "
+            f"bloom: () => require('@/{m}.bloom'), props: {p}{extra} }},")
+    if 'mocks' in sp or 'services' in sp or sp.get('real_expo_router'):
+        own.append((f, line, sp))
+    else:
+        cases.append(line)
 
 HARNESS = r'''import type { ReactElement, ReactNode } from 'react';
-import { createElement, isValidElement } from 'react';
+import { createElement, Fragment, isValidElement } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -421,7 +539,7 @@ jest.mock('@/lib/navigation/router', () => ({
   useLocalSearchParams: () => ({}),
   useFocusEffect: () => undefined,
 }));
-jest.mock('expo-router', () => ({
+/*__EXPO_ROUTER__*/jest.mock('expo-router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
   Redirect: () => null,
   Stack: Object.assign(() => null, { Screen: () => null }),
@@ -436,7 +554,7 @@ jest.mock('expo-router', () => ({
   useNavigation: () => ({ addListener: () => () => undefined, setOptions: () => undefined }),
   useFocusEffect: () => undefined,
   useIsFocused: () => true,
-}));
+}));/*__EXPO_ROUTER_END__*/
 // Signed out: every Oxy service call resolves to nothing.
 jest.mock('@oxy.so/services/ui/client', () => {
   // Signed out, as OxyContext gives it: no account languages, the device's locale (the harness's
@@ -445,6 +563,8 @@ jest.mock('@oxy.so/services/ui/client', () => {
     isAuthenticated: false,
     user: null,
     isReady: true,
+    // lang-mention-render-2: the SDK's signed-out value (no session: private calls are off).
+    canUsePrivateApi: false,
     currentLanguage: 'en-US',
     currentLanguages: [] as string[],
     isLanguageReady: true,
@@ -459,6 +579,21 @@ jest.mock('@oxy.so/services/ui/client', () => {
     refresh: () => Promise.resolve(),
   });
   const call: unknown = new Proxy(() => Promise.resolve(undefined), { get: () => call });
+  const signedOutFollow = {
+    isFollowing: false,
+    isLoading: false,
+    error: null,
+    toggleFollow: async () => undefined,
+    setFollowStatus: () => undefined,
+    fetchStatus: async () => undefined,
+    clearError: () => undefined,
+    followerCount: null,
+    followingCount: null,
+    isLoadingCounts: false,
+    fetchUserCounts: async () => undefined,
+    setFollowerCount: () => undefined,
+    setFollowingCount: () => undefined,
+  };
   // Every other export: a hook or function answering nothing (the real module loads Oxy's ESM core).
   const known: Record<string, unknown> = {
     __esModule: true,
@@ -471,9 +606,33 @@ jest.mock('@oxy.so/services/ui/client', () => {
     // The SDK's person entity itself (bloom-data's `entity('user', …)`), which app reads
     // (`useCachedUserSnapshot`) look up in the store: the real definition, not a stand-in.
     User: jest.requireActual('../../../../../node_modules/@oxy.so/services/lib/commonjs/ui/data/user.js').User,
+    // lang-mention-render-2: a follow read signed out (useFollow.types' SingleFollowResult): not
+    // following, no counts loaded, actions that do nothing. `() => undefined` crashed both forms.
+    useFollow: () => signedOutFollow,
+    // The SDK's own colour picker state (ui/hooks/useAccountColor.js), signed out: its useAuth and
+    // profile mutation are the signed-out ones below; the entitlement filter and theme are real.
+    useAccountColorSave: (options: unknown) =>
+      jest.requireActual('../../../../../node_modules/@oxy.so/services/lib/commonjs/ui/hooks/useAccountColor.js').useAccountColorSave(options),
+    // A file's URL (ui/hooks/useFileDownloadUrl.js, the real one): no file, no URL; reads no service signed out.
+    useFileDownloadUrl: (...args: unknown[]) =>
+      jest.requireActual('../../../../../node_modules/@oxy.so/services/lib/commonjs/ui/hooks/useFileDownloadUrl.js').useFileDownloadUrl(...args),
+    // The sign-in prompt a signed-out page draws: a host of its name, so its label and description are compared.
+    OxyAuthPrompt: 'OxyAuthPrompt',
+    /*__SERVICES__*/
   };
   return new Proxy(known, { get: (t, k) => (k in t ? t[k as string] : () => undefined) });
 });
+// The SDK modules its real hooks read (useAccountColorSave above), signed out (lang-mention-render-2).
+jest.mock('../../../../../node_modules/@oxy.so/services/lib/commonjs/ui/hooks/useAuth.js', () => ({
+  useAuth: () => ({ isAuthenticated: false, user: null, isReady: true }),
+}));
+jest.mock('../../../../../node_modules/@oxy.so/services/lib/commonjs/ui/hooks/mutations/useAccountMutations.js', () => ({
+  useUpdateProfile: () => ({ run: async () => undefined, isPending: false }),
+}));
+// The bundled default avatar as React Native gives a required image: its asset ID. Jest's asset
+// transform gives `{ testUri }`, which Bloom's image check refuses (ZoomableAvatar's fallback).
+jest.mock('@/assets/images/default-avatar.jpg', () => 1);
+/*__MOCKS__*/
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: () => undefined }));
 // Gesture Handler's own Jest module (its jestSetup.js): Jest has no native gesture module, and Bloom's
 // pressables configure handlers on it in both forms (ThreadSortGroup, ReplyPreferencesSheet).
@@ -485,12 +644,12 @@ jest.mock('react-native-gesture-handler/lib/module/RNGestureHandlerModule', () =
 );
 // The tab-pager stand-in (test-support/bloomTabPager.js) answers as a pager with no pages; Bloom's
 // newer `useTabPagerActions` (tab-pager/context.ts) is that pager's actions.
-jest.mock('@oxy.so/bloom/tab-pager', () => {
+/*__TAB_PAGER__*/jest.mock('@oxy.so/bloom/tab-pager', () => {
   const stub = jest.requireActual('@oxy.so/bloom/tab-pager');
   const { pages, progress, chromeProgress, selectTab, leaveTab, selectDestination } = stub.useTabPager();
   const actions = { pages, progress, chromeProgress, selectTab, leaveTab, selectDestination };
   return { ...stub, useTabPagerActions: () => actions };
-});
+});/*__TAB_PAGER_END__*/
 // The app-shell stand-in (test-support/bloomAppShell.js) has only AppShell: outside a panel, Bloom's
 // `useAppShellPanel` is its OUTSIDE_PANEL value (app-shell/context.ts).
 jest.mock('@oxy.so/bloom/app-shell', () => ({
@@ -573,7 +732,7 @@ function lines(node: Json | Json[] | string | null, depth = 0, out: string[] = [
   for (const child of children) lines(child, depth + 1, out);
   return out;
 }
-async function draw(element: () => ReactElement): Promise<string[]> {
+async function draw(element: () => ReactElement, interact?: (renderer: TestRenderer.ReactTestRenderer) => void): Promise<string[]> {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
@@ -593,6 +752,13 @@ async function draw(element: () => ReactElement): Promise<string[]> {
   });
   for (let i = 0; i < 3; i++) {
     await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
+  // lang-mention-render-2: what the case does once drawn (a menu row chosen), then it settles again.
+  if (interact) {
+    await act(async () => {
+      interact(renderer);
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   }
@@ -618,6 +784,10 @@ interface Case {
   ts: () => Record<string, unknown>;
   bloom: () => Record<string, unknown>;
   props: Record<string, unknown>;
+  parts?: [string, Record<string, unknown>][];
+  wrap?: (drawn: ReactElement) => ReactElement;
+  /** A route module's export drawn as the route it is (a layout in expo-router's root). */
+  route?: (component: never) => ReactElement;
 }
 /** The TS form is a component; the `.bloom` form is a view (a node) or a route's component. */
 /** Whether a TS export is a language view (`view(function X …)`): it returns a node when called. */
@@ -630,10 +800,18 @@ function DrawnTs({ fn, props }: { fn: (p: unknown) => unknown; props: unknown })
   const out = fn(props);
   return out && typeof out === 'object' && 'kind' in out && 'modifiers' in out ? toElement(out as never) : (out as ReactNode);
 }
+/** A case's drawing: its view, or its parts together (each its form's own export), in its wrap. */
 function element(form: 'ts' | 'bloom', c: Case): ReactElement {
+  const drawn = c.parts
+    ? createElement(Fragment, null, ...c.parts.map(([name, props]) => one(form, { ...c, name, bloomName: name, props })))
+    : one(form, c);
+  return c.wrap ? c.wrap(drawn) : drawn;
+}
+function one(form: 'ts' | 'bloom', c: Case): ReactElement {
   const mod = form === 'ts' ? c.ts() : c.bloom();
   const exported = (form === 'ts' ? mod[c.name] : (mod[c.bloomName] ?? mod.default)) as unknown;
   if (exported === undefined) throw new Error(`${c.file}: no ${form === 'ts' ? c.name : c.bloomName} in the ${form} form`);
+  if (c.route) return c.route(exported as never);
   // A TS form written in the embedded language (`export const X = view(…)`) is a node factory too.
   // A plain TS function is called inside a component's render, as its JSX or node importers use it:
   // a component draws its element, a function returning a node (`PostAttachmentRoom`, called by
@@ -660,6 +838,15 @@ function firstDifference(a: string[], b: string[]): string {
   const show = (xs: string[]) => xs.slice(Math.max(0, i - 3), i + 4).join('\n');
   return `line ${i + 1} (ts ${a.length} lines, bloom ${b.length})\n--- ts\n${show(a)}\n--- bloom\n${show(b)}`;
 }
+/** PROOF_DUMP_DIR: both forms' lines as files (Jest's console drops long output; lang-mention-render-2). */
+function dumpTrees(name: string, ts: string[], bloom: string[]): void {
+  const dir = process.env.PROOF_DUMP_DIR;
+  if (!dir) return;
+  const fs = require('fs') as typeof import('fs');
+  const base = `${dir}/${name.replace(/[^A-Za-z0-9_.-]/g, '_')}`;
+  fs.writeFileSync(`${base}.ts.txt`, ts.join('\n'));
+  fs.writeFileSync(`${base}.bloom.txt`, bloom.join('\n'));
+}
 
 beforeAll(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -678,20 +865,42 @@ describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
     const ts = await draw(() => element('ts', c));
     const bloom = await draw(() => element('bloom', c));
     if (process.env.PROOF_DUMP) console.log(`${c.file}\n${ts.join('\n')}\n=====\n${bloom.join('\n')}`);
+    dumpTrees(c.file, ts, bloom);
     // Vacuity floor: the root, the providers' host view and something the file drew.
     expect(ts.length).toBeGreaterThan(2);
     if (ts.join('\n') !== bloom.join('\n')) throw new Error(firstDifference(ts, bloom));
   });
 });
 '''
-VALUE_HARNESS = HARNESS.split('interface Case {')[0] + r'''import { Text as LText, VStack as LVStack } from '@oxy.so/bloom-language';
+VALUE_HARNESS = HARNESS.split('interface Case {')[0] + r'''import { Menu as LMenu, Text as LText, VStack as LVStack } from '@oxy.so/bloom-language';
 
 /** A module with no view: each runtime export of the TS form against the Bloom form's (lang-render-1). */
 interface ValueCase {
   file: string;
   ts: () => Record<string, unknown>;
   bloom: () => Record<string, unknown>;
-  calls: Record<string, ['call' | 'hook', () => unknown[]]>;
+  calls: Record<string, Call>;
+}
+/**
+ * How an export is called: 'call' and 'hook' as given; 'menu' draws the rows it returns in an
+ * open menu; 'actions' (an `actions()` view) is the menu its form's rows export draws (`rows`,
+ * called as that export's own call), opened, with these actions: its tags, its tree, and what
+ * choosing the row titled `choose` ran (lang-mention-render-2).
+ */
+type Call = ['call' | 'hook' | 'menu', () => unknown[]] | ['actions', () => unknown[], { rows: string; choose: string }];
+/** What a case's callbacks record (`caseLog('…')`), read after a choice. */
+const loggedRuns: string[] = [];
+function caseLog(name: string): () => void {
+  return () => {
+    loggedRuns.push(name);
+  };
+}
+function textOf(node: TestRenderer.ReactTestInstance | string): string {
+  return typeof node === 'string' ? node : node.children.map(textOf).join('');
+}
+function openMenu(rows: unknown[], actions?: unknown): ReactElement {
+  const menu = LMenu(LText('⋯'), ...(rows as never[])).presented([true, () => undefined]);
+  return toElement((actions ? menu.actions(actions as never) : menu) as never) as ReactElement;
 }
 function isModifier(v: unknown): boolean {
   return !!v && typeof v === 'object' && (v as object).constructor?.name === 'ViewModifier';
@@ -708,10 +917,39 @@ async function shown(v: unknown): Promise<string[]> {
   // of the same tokens get different ones, as the drawn trees' generated `-r…` ids are masked.
   return [(plain(v) ?? String(v)).replace(/"key":"@\d+"/g, '"key":"@·"')];
 }
-async function result(mod: Record<string, unknown>, key: string, how: ['call' | 'hook', () => unknown[]]): Promise<string[]> {
+async function result(mod: Record<string, unknown>, key: string, how: Call, calls: Record<string, Call>): Promise<string[]> {
   const fn = mod[key] as (...a: unknown[]) => unknown;
   if (typeof fn !== 'function') throw new Error(`${key} is not a function`);
   if (how[0] === 'call') return shown(fn(...how[1]()));
+  if (how[0] === 'menu') {
+    const rows = fn(...how[1]()) as unknown[];
+    if (!Array.isArray(rows) || rows.length === 0) throw new Error(`${key}: no rows to draw`);
+    return draw(() => openMenu(rows));
+  }
+  if (how[0] === 'actions') {
+    const { rows: rowsKey, choose } = how[2];
+    const rows = (mod[rowsKey] as (...a: unknown[]) => unknown[])(...calls[rowsKey][1]());
+    const view = fn(...how[1]()) as { kind: string; props: { body: (p: unknown) => Record<string, unknown>; props: unknown } };
+    if (view?.kind !== 'menuActions') throw new Error(`${key}: not an actions() view`);
+    let tags: string[] = [];
+    function Tags(): null {
+      tags = Object.keys(view.props.body(view.props.props)).sort();
+      return null;
+    }
+    await draw(() => createElement(Tags));
+    loggedRuns.length = 0;
+    let found = 0;
+    const tree = await draw(
+      () => openMenu(rows, view),
+      (renderer) => {
+        const items = renderer.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityRole === 'menuitem' && typeof n.props.onPress === 'function' && textOf(n) === choose);
+        found = items.length;
+        items[0]?.props.onPress();
+      },
+    );
+    if (found !== 1) throw new Error(`${key}: ${found} rows titled ${choose}`);
+    return [`tags: ${tags.join(', ')}`, ...tree, `chose ${choose}: ran ${loggedRuns.join(', ') || 'nothing'}`];
+  }
   let out: unknown;
   function Probe(): null {
     out = fn(...how[1]());
@@ -743,22 +981,44 @@ describe.each(VALUE_CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => 
       if (!(key in bloom)) throw new Error(`${c.file}: no ${key} in the bloom form`);
       const how = c.calls[key];
       if (!how && typeof ts[key] === 'function') throw new Error(`${c.file}: ${key} is a function with no call given`);
-      const a = how ? await result(ts, key, how) : await shown(ts[key]);
-      const b = how ? await result(bloom, key, how) : await shown(bloom[key]);
+      const a = how ? await result(ts, key, how, c.calls) : await shown(ts[key]);
+      const b = how ? await result(bloom, key, how, c.calls) : await shown(bloom[key]);
       if (process.env.PROOF_DUMP) console.log(`${c.file} ${key}\n${a.join('\n')}\n=====\n${b.join('\n')}`);
+      dumpTrees(`${c.file} ${key}`, a, b);
       if (a.join('\n') !== b.join('\n')) throw new Error(`${key}: ` + firstDifference(a, b));
     }
   });
 });
 '''
+def unmarked(body):
+    return (body.replace('    /*__SERVICES__*/\n', '').replace('/*__MOCKS__*/\n', '')
+            .replace('/*__EXPO_ROUTER__*/', '').replace('/*__EXPO_ROUTER_END__*/', '')
+            .replace('/*__TAB_PAGER__*/', '').replace('/*__TAB_PAGER_END__*/', ''))
+
+
+def without_expo_router_mock(body):
+    """The harness without its expo-router stand-in: a case drawn in expo-router's own root."""
+    i, j = body.index('/*__EXPO_ROUTER__*/'), body.index('/*__EXPO_ROUTER_END__*/')
+    return body[:i] + '// expo-router is the real one here: the case draws in its own root (lang-mention-render-2).' + body[j + len('/*__EXPO_ROUTER_END__*/'):]
+
+
 if value_cases:
     body = VALUE_HARNESS.replace('__CASES__', '\n'.join(value_cases))
     # firstDifference lives after `interface Case` in HARNESS: carried over.
     fd = HARNESS[HARNESS.index('function firstDifference'):HARNESS.index('beforeAll(')]
-    open(f'{OUT}/allvalues.test.tsx', 'w').write(body.replace('beforeAll(async', fd + 'beforeAll(async', 1))
+    open(f'{OUT}/allvalues.test.tsx', 'w').write(unmarked(body.replace('beforeAll(async', fd + 'beforeAll(async', 1)))
+# A case with mocks of its own: a file of its own (lang-mention-render-2).
+for f, line, sp in own:
+    body = HARNESS.replace('__CASES__', line).replace('/*__MOCKS__*/', sp.get('mocks', '')).replace('/*__SERVICES__*/', sp.get('services', ''))
+    if sp.get('real_expo_router'):
+        body = without_expo_router_mock(body)
+    if 'tab_pager' in sp:
+        i, j = body.index('/*__TAB_PAGER__*/'), body.index('/*__TAB_PAGER_END__*/') + len('/*__TAB_PAGER_END__*/')
+        body = body[:i] + sp['tab_pager'] + body[j:]
+    open(f'{OUT}/allown_{flat(f)}.test.tsx', 'w').write(unmarked(body))
 # Eight cases a file: a case that crashes its worker (a stack-deep render) takes only its chunk.
 for i in range(0, len(cases), 8):
-    open(f'{OUT}/all{i // 8:02d}.test.tsx', 'w').write(HARNESS.replace('__CASES__', '\n'.join(cases[i:i + 8])))
+    open(f'{OUT}/all{i // 8:02d}.test.tsx', 'w').write(unmarked(HARNESS.replace('__CASES__', '\n'.join(cases[i:i + 8]))))
 # The render cases' Jest config: the unit config, plus what these files load that no unit suite
 # draws whole (lang-render-1): Gemie's SDK ships TS source (MentionHomeHeader), and `lazy(() =>
 # import(…))` runs in Jest's VM through the dynamic-import transform the unit config gives a few
@@ -773,6 +1033,12 @@ module.exports = {
     ...base.transform,
     '\\.[jt]sx?$': '<rootDir>/test-support/hlsPlaybackTransform.js',
   },
+  // @peable.to/sdk's display entry ships ESM to the react-native condition: its CommonJS build
+  // (the SDK's useDisplayPrice formats with it; lang-mention-render-2).
+  moduleNameMapper: {
+    '^@peable\\.to/sdk/display$': '<rootDir>/../../node_modules/@oxy.so/services/node_modules/@peable.to/sdk/dist/cjs/display.js',
+    ...base.moduleNameMapper,
+  },
   transformIgnorePatterns: [
     base.transformIgnorePatterns[0].replace('(?!(', '(?!(@gemies|'),
     ...base.transformIgnorePatterns.slice(1),
@@ -780,4 +1046,4 @@ module.exports = {
 };
 ''')
 json.dump(skipped, open(f'{L}/allcases-skipped.json', 'w'), indent=1)
-print(f'cases {len(cases)}, skipped {len(skipped)}')
+print(f'cases {len(cases) + len(own)} ({len(own)} in files of their own), values {len(value_cases)}, skipped {len(skipped)}')
