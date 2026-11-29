@@ -1015,7 +1015,11 @@ export class OutboxSyncService {
       }
       // The page reached the handoff: everything older is mastox's or already here.
       if (fromTop && handoff && lastOwnAt && lastOwnAt < handoff) break;
-      if (fromTop && held.size === page.entries.length) break;
+      // A read after a wait goes on past the previous one (`readBackTo`): a post
+      // push missed can sit under a page of newer ones it delivered.
+      const pastBoundary =
+        !options.readBackTo || (ceiling !== undefined && ceiling < options.readBackTo);
+      if (fromTop && held.size === page.entries.length && pastBoundary) break;
       if (!fromTop && candidates.length >= options.limit) break;
       pageUrl = page.next;
     }

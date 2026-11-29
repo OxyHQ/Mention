@@ -127,6 +127,39 @@ describe('X timeline sync', () => {
     });
   });
 
+  it.each([
+    ['stops at the first fully held page', undefined, 1],
+    // Written at 18:53 and 11:26 that day: only the second page passes the boundary.
+    ['reads held pages until it passes the boundary', new Date('2026-11-06T12:00:00Z'), 2],
+  ])('after a wait, %s', async (_label, readBackTo, pages) => {
+    const ids = ['2118778745305653399', '2118666271969448321'];
+    for (const id of ids) {
+      await seedPost(scope, { federation: { activityId: bridgeStatusUri(handle, id) } });
+    }
+    // A page an earlier case queued and did not read must not answer here.
+    vi.mocked(fetchXTimelinePage).mockReset();
+    for (const [index, id] of ids.entries()) {
+      vi.mocked(fetchXTimelinePage).mockResolvedValueOnce({
+        entries: [{ kind: 'post', id, reply: false }],
+        next: `https://api.fxtwitter.com/2/profile/x/statuses?cursor=${index + 2}`,
+      });
+    }
+    const actorUri = bridgeActorUri(handle);
+
+    await outboxSyncService.syncOutboxPostsDetailed(
+      {
+        uri: actorUri,
+        acct: `${handle}@bird.makeup`,
+        outboxUrl: `${actorUri}/outbox`,
+        followersUrl: undefined,
+        lastFetchedAt: undefined,
+      } as Parameters<typeof outboxSyncService.syncOutboxPostsDetailed>[0],
+      { limit: 100, readBackTo },
+    );
+
+    expect(fetchXTimelinePage).toHaveBeenCalledTimes(pages);
+  });
+
   it("does not boost twice when the bridge's Announce meets a retweet already held", async () => {
     const originalId = unique();
     const original = await seedPost(scope, {
