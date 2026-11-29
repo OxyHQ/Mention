@@ -45,3 +45,9 @@ app-example
 # input to prebuild, not its output).
 /android/
 /ios/
+
+# Bloom's own language: `bloom-lang-dts` writes `X.d.bloom.ts` beside each `X.bloom` (the
+# declarations `tsc` reads; `bun run typecheck` regenerates them), and the `bloom` command
+# keeps its build, cache and module interfaces in `.bloom/`.
+*.d.bloom.ts
+.bloom/

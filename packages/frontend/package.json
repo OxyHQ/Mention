@@ -29,7 +29,7 @@
     "web-font-preload:selftest": "node ./scripts/test-web-font-preload.mjs",
     "web-layout-preload:selftest": "node ./scripts/test-web-layout-preload.mjs",
     "web-theme-prepaint:selftest": "node ./scripts/test-web-theme-prepaint.mjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bloom-lang-dts --root . app components constants context hooks lib modules services stores styles test-support types utils && tsc --noEmit",
     "lint": "expo lint .",
     "clean": "rm -rf dist .expo",
     "analyze-bundle": "bun ./scripts/analyze-bundle.js"
@@ -37,8 +37,22 @@
   "jest": {
     "preset": "jest-expo",
     "transform": {
-      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|utils[/\\\\]notifications\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js"
+      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|utils[/\\\\]notifications\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
+      "\\.bloom$": "<rootDir>/test-support/bloomTransform.js"
     },
+    "moduleFileExtensions": [
+      "js",
+      "mjs",
+      "cjs",
+      "jsx",
+      "ts",
+      "mts",
+      "cts",
+      "tsx",
+      "json",
+      "node",
+      "bloom"
+    ],
     "transformIgnorePatterns": [
       "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@oxy\\.so/bloom|@mercaria\\.co/sdk|@noble))",
       "/node_modules/react-native-reanimated/plugin/",
@@ -47,6 +61,7 @@
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
     ],
+    "resolver": "react-native-reanimated/jest/resolver",
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1",
       "^@oxy.so/services/ui/client$": "<rootDir>/../../node_modules/@oxy.so/services/lib/commonjs/ui/client.js",
@@ -67,10 +82,14 @@
       "^@oxy.so/bloom/sticker$": "<rootDir>/test-support/bloomSticker.js",
       "^@oxy.so/core$": "<rootDir>/../../node_modules/@oxy.so/core/dist/cjs/index.js",
       "^@oxy.so/protocol/(.*)$": "<rootDir>/../../node_modules/@oxy.so/protocol/dist/cjs/$1.js",
-      "^@oxy.so/protocol$": "<rootDir>/../../node_modules/@oxy.so/protocol/dist/cjs/index.js"
+      "^@oxy.so/protocol$": "<rootDir>/../../node_modules/@oxy.so/protocol/dist/cjs/index.js",
+      "^\\./installUIRuntimeBindings$": "<rootDir>/../../node_modules/react-native-gesture-handler/src/handlers/gestures/installUIRuntimeBindings.web.ts"
     },
     "collectCoverageFrom": [
       "**/*.{ts,tsx}",
+      "**/*.bloom",
+      "!Package.bloom",
+      "!.bloom/**",
       "!**/__tests__/**",
       "!**/__perf__/**",
       "!test-support/perf*",
@@ -123,6 +142,8 @@
     "@oxy.so/bloom": "catalog:",
     "@oxy.so/bloom-avatar-native": "0.1.2",
     "@oxy.so/bloom-data": "catalog:",
+    "@oxy.so/bloom-language": "2.3.0",
+    "@oxy.so/bloom-language-compiler": "1.10.0",
     "@oxy.so/contracts": "catalog:",
     "@oxy.so/core": "catalog:",
     "@oxy.so/expo-splash": "^1.1.0",
