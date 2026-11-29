@@ -148,7 +148,76 @@ Mastodon announces an account deletion as `Delete { actor: X, object: X }`.
 `handleDelete` (`inbox.service.ts`) tombstones the actor at once through the same
 `tombstoneGoneActor` a `410` on its next fetch would reach: the row is suspended
 and Oxy archives the linked identity. Only the verified signer can name itself, so
-a `Delete` whose object is some other actor matches nothing.
+a `Delete` whose object is some other actor matches nothing. Its stored posts stay
+until the purge below removes them.
+
+## A post deleted at its origin
+
+A removal that comes from a post's own network (an inbound `Delete`, a Bluesky or
+Instagram deletion, the federated cleanup scripts) goes through
+`deleteFederatedPostSubtree`, and takes back only what came from there:
+
+- **Replies people here wrote stay.** A direct reply leaves with the post only
+  when it carries federation provenance and Oxy says its author is federated (or
+  it has no author). Any other one stays as a reply with no parent (`is_reply` keeps it out of the root
+  feeds, as after an account erasure). A reply whose author Oxy does not answer
+  for stays too. Boosts of the post still go with it.
+- **Legacy rows stored with no actor URI** are matched when their activity id is
+  under the signing actor's own path (`actorlessPostOfActorSql`; never for an
+  actor at a host's root). The object id selects the row through its index and the
+  path only filters it. A delivered transport copy does not make such a row the
+  signer's.
+- **A post a person here owns now stays.** A Move or an identity projection
+  re-owns a source's posts; an inbound ActivityPub `Delete` (or an edit that
+  leaves nothing to store) then removes nothing. Oxy is asked first who owns the
+  post (`isAccountHere`, 3 s), because the rows here miss a person with no
+  signing key and no follow edge yet: a listed non-federated account, or an
+  unlisted one with a signing key or follow edges of its own here, is a person
+  here.
+- **When Oxy cannot answer**, the post is removed only if the signer stamped it
+  and its account has no signing key and no follow edge here. Anything else is
+  kept and the activity fails, to be retried.
+- **A removal job** (a `Delete`, direct or relayed; `queue/inboxRemoval.ts`)
+  stores only the fields it needs, and waits longer than the ordinary five
+  attempts for two failures: an owner Oxy could not name (13 waits over about
+  three days) and a connection or timeout error (6 waits, under four hours).
+  Anything else keeps the ordinary budget. At most `INBOX_REMOVAL_MAX_DELAYED`
+  removals wait at once, each with at most `INBOX_REMOVAL_MAX_DATA_BYTES` of data;
+  `federation_inbound_removal_retry_total` counts the waits and the refusals. A
+  job that gives up stays `failed`, and a redelivery replaces it. With no queue
+  the same schedules run in memory (`queue/inboxInline.ts`) and a restart loses
+  them.
+- A `Delete` naming an id that could never be stored here is ignored.
+- Cached copies of the replies and continuations that stay are dropped.
+
+## Purging a deleted account's content
+
+`scripts/purgeGoneActorContent.ts`
+(`connectors/activitypub/goneActorContentPurge.ts`) removes the posts of ActivityPub
+actors that are tombstoned here and gone at their origin. Irreversible, and a dry
+run unless `DRY_RUN=false` with
+`CONFIRM_ADMIN_MUTATION=purgeGoneActorContent`. Nothing schedules it.
+
+An actor is purged only when all of these hold at purge time:
+
+- its row is `suspended`, has no `moved_to`, and has been untouched for
+  `PURGE_MIN_TOMBSTONE_DAYS` (default 7);
+- its origin answers the actor URI with `410 Gone` or a `Tombstone` naming it.
+  `404`, `401`/`403`, `5xx`, a redirect, a timeout or a blocked domain keep
+  everything;
+- its account is federated: Oxy lists it as such, or, for the account Oxy
+  archived (which no read lists), Oxy accepts the actor-gone report again. A dry
+  run cannot ask the second and counts those actors in `actorsAccountPending`.
+
+Of that actor's posts, one stays when anyone not provably federated authors or
+co-authors it, or another transport also delivered it. No reply is swept along:
+other people's replies stay with no parent. Not reached: legacy rows with neither
+an actor URI nor an author. `PURGE_ACTOR_URI` narrows a run to one actor (set but
+empty or not a URL, the run is refused); `PURGE_ACTOR_LIMIT` (100),
+`PURGE_POST_LIMIT` (5000) and `PURGE_BATCH_SIZE` (25) bound it, the backfill
+throttle paces it, and a live run resumes from its cursor. A dry run starts after
+that same cursor and writes nothing; it is not bounded by `PURGE_POST_LIMIT`, so
+its counts may span several live runs.
 
 ## A remote account's pinned post, live
 

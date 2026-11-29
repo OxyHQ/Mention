@@ -241,10 +241,11 @@ class ThreadSlicingService {
   ): Promise<Map<string, RawPost[]>> {
     const result = new Map<string, RawPost[]>();
 
-    // Collect thread roots (posts with threadId, no parentPostId)
+    // Collect thread roots: a threadId, and not written as a reply. A reply whose
+    // parent is gone has no parentPostId and is still not a root.
     const threadRoots = new Map<string, string>(); // threadId → oxyUserId
     for (const post of posts) {
-      if (post.threadId && !post.parentPostId && post.oxyUserId) {
+      if (post.threadId && !post.isReply && post.oxyUserId) {
         threadRoots.set(post.threadId, post.oxyUserId);
       }
     }

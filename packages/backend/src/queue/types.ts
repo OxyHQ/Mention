@@ -12,6 +12,8 @@ export interface InboxJobData {
   activity: Record<string, unknown>;
   /** The actor URI that was cryptographically verified against the signature. */
   verifiedActorUri: string;
+  /** Extra waits a removal has been given (`queue/inboxRemoval`). */
+  removalRetries?: number;
 }
 
 /** Outbound signed delivery to a single remote inbox. */

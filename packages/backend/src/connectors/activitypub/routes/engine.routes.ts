@@ -210,8 +210,15 @@ export const actorRouter = createActorRouter({
       ],
     }),
     enqueueInboxActivity: (job) => enqueueInboxActivity(job),
-    processInboxActivity: (activity, verifiedActorUri) =>
-      inboxProcessingService.processInboxActivity(activity, verifiedActorUri),
+    // The path with no queue: a `Delete` that cannot be applied yet is retried
+    // here instead of being lost (`queue/inboxInline`). Loaded on use, so the
+    // router does not pull the queue and database layers in with it.
+    processInboxActivity: async (activity, verifiedActorUri) => {
+      const { processInboxInline } = await import('../../../queue/inboxInline.js');
+      await processInboxInline({ activity, verifiedActorUri }, (job) =>
+        inboxProcessingService.processInboxActivity(job.activity, job.verifiedActorUri),
+      );
+    },
   },
   fetchFollowPage,
   // A community's moderators — its active members, as Oxy publishes them — for

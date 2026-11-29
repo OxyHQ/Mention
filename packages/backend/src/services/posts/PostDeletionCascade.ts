@@ -58,7 +58,7 @@ import { eventAttendance } from '../../db/schema/events';
  * **Fail-soft is fine, silent is not.**
  */
 
-import { and, eq, inArray, ne, or, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, or, type SQL } from 'drizzle-orm';
 import { enqueueFederatedMediaDeletionsForPosts } from '../../db/federation/mediaDeletionRepository';
 
 import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
@@ -77,6 +77,7 @@ import { feedInteractions } from '../../db/schema/feeds';
 import { deletePendingDeliveriesReferencingObjects } from '../../db/federation/deliveryQueueRepository';
 import { findClusterIdsForPosts } from '../../db/posts/postEquivalenceRepository';
 import { reevaluateClusters } from './PostEquivalenceService';
+import { invalidate as invalidatePostDetailCache } from './postDetailCache';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
 import {
@@ -284,7 +285,7 @@ export class PostDeletionTooLargeError extends Error {
 export interface PostDeletionTargets {
   /** The post itself, as it stands before the delete. */
   post: CascadedPostRow;
-  /** Its direct replies — deleted with it, and NOT by any foreign key. */
+  /** The direct replies deleted with it ({@link ReplyRemoval}), and NOT by any foreign key. */
   replies: CascadedPostRow[];
   /** Every boost of the post or of one of those replies, transitively. */
   boosts: CascadedPostRow[];
@@ -296,15 +297,42 @@ export function allDeletionTargets(targets: PostDeletionTargets): CascadedPostRo
 }
 
 /**
+ * Which direct replies leave with a post.
+ *
+ * - `all`: the post's own author or an operator removes it here. A DRAFT reply
+ *   stays: nobody sees it, and only its author asks for it to be deleted.
+ * - `remoteAuthorIds`: the removal came from the post's own network, which can
+ *   take back what arrived from there and nothing a person here wrote. A reply
+ *   goes only when it carries federation provenance AND its author is one of
+ *   these (or it has no author); every other reply stays, as `is_reply` with no
+ *   parent.
+ * - `none`: every reply stays — a bulk purge that judges each post on its own.
+ */
+export type ReplyRemoval = 'all' | 'none' | { remoteAuthorIds: ReadonlySet<string> };
+
+/** The direct replies of `postId` that `removal` takes. */
+function removedRepliesSql(
+  postId: string,
+  removal: Exclude<ReplyRemoval, 'none'>,
+): SQL | undefined {
+  const direct = eq(posts.parentPostId, postId);
+  if (removal === 'all') return and(direct, ne(posts.status, 'draft'));
+  return and(
+    direct,
+    or(isNotNull(posts.federationActorUri), isNotNull(posts.federationActivityId)),
+    or(isNull(posts.oxyUserId), inArray(posts.oxyUserId, [...removal.remoteAuthorIds])),
+  );
+}
+
+/**
  * Read everything one deletion will remove, WHILE THE LINKS ARE STILL LIVE.
  *
  * This must run before the `DELETE`, inside the same transaction, and both
  * halves of that are load-bearing:
  *
  * - `posts.parent_post_id` is `ON DELETE SET NULL`, so the moment the post is
- *   deleted its replies stop being findable and are silently PROMOTED to root
- *   posts. That is not hypothetical — it is what the live route did before this
- *   function existed.
+ *   deleted the replies that were to go with it stop being findable and stay, with
+ *   no parent. (Before `is_reply` was stored, they also read as root posts.)
  * - `posts.repost_of` is `ON DELETE CASCADE`, so the boosts are deleted with the
  *   post and their polymorphic references become unreachable.
  *
@@ -314,15 +342,19 @@ export function allDeletionTargets(targets: PostDeletionTargets): CascadedPostRo
 export async function collectDeletionTargets(
   postId: string,
   tx: DatabaseOrTransaction,
+  replyRemoval: ReplyRemoval = 'all',
 ): Promise<PostDeletionTargets | null> {
   const [post] = await tx.select(CASCADE_ROW_COLUMNS).from(posts).where(eq(posts.id, postId));
   if (!post) return null;
 
-  const replies = await tx
-    .select(CASCADE_ROW_COLUMNS)
-    .from(posts)
-    .where(eq(posts.parentPostId, postId))
-    .limit(MAX_DELETION_TARGETS + 1);
+  const replies =
+    replyRemoval === 'none'
+      ? []
+      : await tx
+          .select(CASCADE_ROW_COLUMNS)
+          .from(posts)
+          .where(removedRepliesSql(postId, replyRemoval))
+          .limit(MAX_DELETION_TARGETS + 1);
 
   // Transitive, because `repost_of` can name a boost. One level would leave a
   // boost of a boost pointing at a row the FK removed — the same blank card the
@@ -351,6 +383,34 @@ export async function collectDeletionTargets(
 
   if (seen.size > MAX_DELETION_TARGETS) throw new PostDeletionTooLargeError(seen.size);
   return { post, replies, boosts: reposts };
+}
+
+/**
+ * The posts that stay but lose a link to one of `ids`: replies to it, and posts
+ * whose thread it starts. Read before the delete, while the links are live, and
+ * capped like the deletion itself (the rest age out of the cache).
+ */
+async function findDetachedPostIds(
+  ids: readonly string[],
+  tx: DatabaseOrTransaction,
+): Promise<string[]> {
+  const removed = new Set(ids);
+  // Two reads, one per index.
+  const replies = await tx
+    .select({ id: posts.id })
+    .from(posts)
+    .where(inArray(posts.parentPostId, [...ids]))
+    .limit(MAX_DELETION_TARGETS);
+  const continuations = await tx
+    .select({ id: posts.id })
+    .from(posts)
+    .where(inArray(posts.threadId, [...ids]))
+    .limit(MAX_DELETION_TARGETS);
+  return [
+    ...new Set(
+      [...replies, ...continuations].map((row) => row.id).filter((id) => !removed.has(id)),
+    ),
+  ];
 }
 
 /** One reference deletion, named so a failure says which leg failed. */
@@ -474,8 +534,11 @@ export interface DeletedPostSubtree {
  * and therefore kept the defect, on a path the fix did not cover. The failure is
  * specific and silent: `posts.parent_post_id` is `ON DELETE SET NULL`, so
  * deleting the parent row alone leaves every direct reply alive with a null
- * parent and `is_reply: true` — a ROOT POST in every feed, written by somebody
- * who never posted it. Replies must go with their parent.
+ * parent. A person deleting their own post here takes its direct replies with it.
+ *
+ * Which replies go is {@link ReplyRemoval}: a removal that arrives from the
+ * post's own network keeps what people here wrote, and those stay as replies with
+ * no parent (`is_reply` keeps them out of the root feeds).
  *
  * The ORDER inside the transaction is the fix and is not a preference:
  *
@@ -486,8 +549,8 @@ export interface DeletedPostSubtree {
  *   2. The reference legs, which THROW — coherent only because they are in here
  *      with the `DELETE`. A leg that fails rolls the whole thing back, the post
  *      is NOT deleted, and the caller's 500 is honest and retryable.
- *   3. The replies, explicitly. No foreign key removes them, and after the post
- *      row goes there is nothing left to find them by.
+ *   3. The replies {@link ReplyRemoval} takes, explicitly. No foreign key removes
+ *      them, and after the post row goes there is nothing left to find them by.
  *   4. The post itself, claimed by `ownership` in the DELETE's own `WHERE`, so
  *      this is one statement that authorizes and removes rather than a read
  *      followed by a write.
@@ -535,16 +598,18 @@ export async function deletePostSubtree(
   postId: string,
   ownership: SQL | undefined,
   eventPolicy: 'require-cancellation' | 'privileged-removal' = 'require-cancellation',
+  replyRemoval: ReplyRemoval = 'all',
 ): Promise<DeletedPostSubtree | null> {
   let result: DeletedPostSubtree | null = null;
   let equivalenceClusterIds: string[] = [];
   let dependentPageIds: string[] = [];
+  let detachedIds: string[] = [];
   try {
     // Runs again from the start after a deadlock, so every outer variable is
     // assigned by the attempt that commits.
     await inPostRemovalTransaction(async (tx) => {
       result = null;
-      const collected = await collectDeletionTargets(postId, tx);
+      const collected = await collectDeletionTargets(postId, tx, replyRemoval);
       if (!collected) return;
 
       const all = allDeletionTargets(collected);
@@ -585,6 +650,7 @@ export async function deletePostSubtree(
         tx,
       );
       dependentPageIds = await findDependentPostIds(ids, tx);
+      detachedIds = await findDetachedPostIds(ids, tx);
       // The whole subtree's re-hosted federated media, in this transaction.
       await enqueueFederatedMediaDeletionsForPosts(
         all.map((row) => row.id),
@@ -615,6 +681,9 @@ export async function deletePostSubtree(
     throw error;
   }
 
+  // A reply or continuation that stays lost its parent or thread link by the
+  // foreign key: its cached record still names the post that is gone.
+  await Promise.all(detachedIds.map((id) => invalidatePostDetailCache(id)));
   // A cluster that has lost a member may have lost its PREFERRED one, which
   // would leave the survivor collapsed behind a card that no longer exists.
   // Never throws.
@@ -626,7 +695,9 @@ export async function deletePostSubtree(
   // Cloudflare's edge now rather than when `s-maxage` runs out. After the
   // commit, so the origin answers the purged URL with the 404. Never throws.
   const deleted = result as DeletedPostSubtree | null;
-  if (deleted) await purgePostPages([...deleted.removedIds, ...dependentPageIds], 'delete');
+  if (deleted) {
+    await purgePostPages([...deleted.removedIds, ...dependentPageIds, ...detachedIds], 'delete');
+  }
   return result;
 }
 

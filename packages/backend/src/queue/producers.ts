@@ -25,6 +25,7 @@ import {
   POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS,
 } from './constants';
+import { compactRemovalJob, isRemovalActivity } from './inboxRemoval';
 import type {
   InboxJobData,
   DeliveryJobData,
@@ -82,10 +83,21 @@ export async function enqueueInboxActivity(data: InboxJobData): Promise<boolean>
   // instance) exhausts the attempts and the activity is dropped — never stored
   // as an orphan. Without these options the inbox job would run only ONCE
   // (BullMQ's default), so a transient defer would lose the activity.
-  await queue.add('inbox', data, {
-    jobId: `inbox-${shortHash(`${data.verifiedActorUri}|${activityId}`)}`,
+  const jobId = `inbox-${shortHash(`${data.verifiedActorUri}|${activityId}`)}`;
+  const removal = isRemovalActivity(data.activity);
+  // A removal is stored reduced to what it needs, and may wait longer than this
+  // budget (`queue/inboxRemoval`). One that names nothing storable is done.
+  const stored = removal ? compactRemovalJob(data) : data;
+  if (!stored) return true;
+  // A job that exhausted its attempts is retained under the same id, and BullMQ
+  // ignores an add for an id it holds: a redelivery replaces it.
+  const held = await queue.getJob(jobId);
+  if (held && (await held.isFailed())) await held.remove();
+  await queue.add('inbox', stored, {
+    jobId,
     attempts: INBOX_JOB_ATTEMPTS,
     backoff: { type: 'exponential', delay: INBOX_BACKOFF_BASE_MS },
+    ...(removal ? { stackTraceLimit: 1 } : {}),
   });
   return true;
 }

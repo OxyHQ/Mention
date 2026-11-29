@@ -1,4 +1,4 @@
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { postMatchesFederatedObjectSql } from '../shared/upstreamPostKey';
 import { logger } from '../../utils/logger';
 import { getDb } from '../../db/postgres';
@@ -1032,4 +1032,19 @@ export async function resolvePostIdFromNoteUrl(noteUrl: string): Promise<string 
  */
 export function activityIdUnderActor(actorUri: string): SQL {
   return sql`starts_with(${posts.federationActivityId}, ${`${actorUri}/`})`;
+}
+
+/**
+ * "A post of this actor stored with NO actor URI" (a legacy import): its activity
+ * id lives under the actor's own path. Undefined for an actor at a host's root,
+ * whose path would claim every post on that host.
+ *
+ * `starts_with` drives no index on `posts`: use it only to narrow rows another
+ * predicate selects by index (the object id, or the author).
+ */
+export function actorlessPostOfActorSql(actorUri: string): SQL | undefined {
+  if (!URL.canParse(actorUri) || new URL(actorUri).pathname.replace(/\/+$/, '') === '') {
+    return undefined;
+  }
+  return and(isNull(posts.federationActorUri), activityIdUnderActor(actorUri));
 }

@@ -74,6 +74,11 @@ const DEFINITIONS = {
     labelNames: ['mode', 'outcome', 'software', 'sender_host', 'violation'],
     maxSeries: 2_048,
   },
+  federation_inbound_removal_retry_total: {
+    kind: 'counter',
+    help: 'Inbound removals given an extra wait, or refused one because too many already wait',
+    labelNames: ['outcome', 'cause'],
+  },
   federation_import_quality_total: {
     kind: 'counter',
     help: "Probation notes judged for import: the quality judge's reason beside the text screen it replaces",

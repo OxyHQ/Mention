@@ -60,6 +60,7 @@ import {
   eq,
   getTableColumns,
   inArray,
+  isNotNull,
   isNull,
   lt,
   ne,
@@ -1184,6 +1185,12 @@ export async function claimUnpublishedPost(
       and(
         eq(posts.id, postId),
         eq(posts.status, from),
+        // A scheduled reply whose parent is gone never goes out on its own, even
+        // when the parent is deleted between the caller's check and this write
+        // (`services/scheduling/scheduledChain`).
+        ...(from === 'scheduled'
+          ? [or(eq(posts.isReply, false), isNotNull(posts.parentPostId))]
+          : []),
         ...(ownerId ? [eq(posts.oxyUserId, ownerId)] : []),
       ),
     )

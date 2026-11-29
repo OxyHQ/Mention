@@ -838,6 +838,6 @@ function buildContext(post: RawPost) {
 
   return {
     parentThreadId: post.threadId ? String(post.threadId) : undefined,
-    isThreadParent: !post.parentPostId && Boolean(post.threadId),
+    isThreadParent: !post.isReply && !post.parentPostId && Boolean(post.threadId),
   };
 }

@@ -1,6 +1,6 @@
 import { observeFederationImportReason } from '../../db/federation/importProvenanceRepository';
 import type { FederationImportReason } from '../../db/schema/federationImports';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { postMatchesFederatedObjectSql } from '../shared/upstreamPostKey';
 import { recordHandoffOnAccept } from './transportHandoff';
 import {
@@ -52,6 +52,7 @@ import { requireActorOxyUserId } from '../shared/ActorResolutionPendingError';
 import { outboxSyncService } from './outbox.service';
 import { deliveryService } from './delivery.service';
 import {
+  actorlessPostOfActorSql,
   asRecord,
   extractActorUri,
   extractAnnouncedObjectUri,
@@ -95,6 +96,7 @@ import {
   materializeEngagementTombstone,
 } from '../../services/engagement/PostEngagementCommandService';
 import { deleteFederatedPostSubtree } from '../../services/federation/FederatedPostDeletionService';
+import { isAccountHere } from '../../services/federation/remoteAccountClassifier';
 import { applyInboundMove } from './move.service';
 import { bridgeFollowEdge } from './followBridge';
 import { crawlRemoteGraphForInteraction } from '../remoteGraphMirror';
@@ -110,6 +112,7 @@ import { communityOfPost } from '../../services/communities/communityPosting';
 import { getNotificationRecipients, normalizeAuthorship } from '../../utils/postAuthorship';
 import { typeIsRepost } from '../../utils/repostType';
 import { purgePostPages } from '../../services/webshell/postPageEdgePurge';
+import { isStorableUri } from '../../utils/federation/storableUri';
 
 /**
  * Whether a Note replies to one of our posts, or mentions or is addressed to one
@@ -786,7 +789,9 @@ export class InboxProcessingService {
   private async handleDelete(activity: Record<string, unknown>, actorUri: string): Promise<void> {
     const objectId =
       typeof activity.object === 'string' ? activity.object : asRecord(activity.object)?.id;
-    if (!objectId || typeof objectId !== 'string') return;
+    // An id that cannot be stored names nothing here, and querying it could only
+    // fail — every time it is retried.
+    if (!isStorableUri(objectId) || !isStorableUri(actorUri)) return;
 
     // An account deleting ITSELF (`Delete { actor: X, object: X }`): tombstoned
     // now, as a 410 on the actor's next fetch would. Only the verified signer
@@ -803,15 +808,22 @@ export class InboxProcessingService {
     // best-effort actor-cache lookup.
     // `postMatchesFederatedObjectSql`: the object, or the post holding the
     // upstream post it names. The ownership half: only a post the signing actor
-    // delivered matches — stamped with it, or merged from a copy it delivered.
+    // delivered matches — stamped with it, merged from a copy it delivered, or
+    // stored with no actor at all under an object id inside the actor's own path.
+    // The object half picks the row through its index; ownership only filters it.
+    const actorlessUnderActor = actorlessPostOfActorSql(actorUri);
     const ownedByActor = and(
       postMatchesFederatedObjectSql(objectId),
-      deliveredByActorSql(actorUri),
+      or(deliveredByActorSql(actorUri), actorlessUnderActor),
     );
     const [post] = await getDb()
       .select({
         id: posts.id,
         actorUri: posts.federationActorUri,
+        oxyUserId: posts.oxyUserId,
+        // Whether the row itself is the signer's actorless one. A copy the signer
+        // delivered also matches above, and does not make the row theirs.
+        actorlessOwn: sql<boolean>`coalesce(${actorlessUnderActor ?? sql`false`}, false)`,
         communityOxyUserId: posts.communityOxyUserId,
       })
       .from(posts)
@@ -825,7 +837,22 @@ export class InboxProcessingService {
       return;
     }
 
-    const deleted = await deleteFederatedPostSubtree(post.id, post.actorUri ?? actorUri);
+    // A Move or an identity projection re-owns a source's posts to a person here:
+    // their old server can no longer remove them. Where that cannot be settled
+    // (`isAccountHere`), this throws and the activity is retried.
+    if (
+      post.oxyUserId &&
+      (await isAccountHere(post.oxyUserId, { stampedBySigner: post.actorUri === actorUri }))
+    ) {
+      logger.info('[Federation] kept a post a person here owns despite a remote Delete');
+      return;
+    }
+
+    // `null` claims a row stored with no actor, and only the signer's own one.
+    const deleted = await deleteFederatedPostSubtree(
+      post.id,
+      post.actorUri ?? (post.actorlessOwn ? null : actorUri),
+    );
     if (deleted !== 'deleted') return;
     logger.debug('[Federation] deleted federated post');
 
@@ -1142,6 +1169,9 @@ export class InboxProcessingService {
           : PostType.TEXT;
 
       if (built.customEmojiRemoved && !hasStorableContent(built)) {
+        // The same rule as a Delete: not a post a person here owns now.
+        const stampedBySigner = existingPost.federation?.actorUri === actorUri;
+        if (ownerOxyUserId && (await isAccountHere(ownerOxyUserId, { stampedBySigner }))) return;
         const deleted = await deleteFederatedPostSubtree(existingPost.id, actorUri);
         if (deleted === 'deleted')
           logger.debug('[Federation] deleted custom-emoji-only edited post');

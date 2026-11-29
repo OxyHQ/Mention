@@ -124,7 +124,10 @@ import { expireUnknownRemoteFollowEdges } from '../db/federation/remoteGraphRepo
 import { unknownEdgeExpiryCutoff } from '../connectors/remoteGraphMirror';
 import { BRIDGY_BSKY_ACTOR_PREFIX } from '../connectors/shared/bridgyActor';
 import { POST_REFERENCES_REMOVED_BY_DATABASE } from '../services/posts/PostDeletionCascade';
-import { lookupOxyUsers } from '../utils/oxyUserLookup';
+import {
+  createRemoteAccountClassifier,
+  type RemoteAccountClassifier,
+} from '../services/federation/remoteAccountClassifier';
 import { logger } from '../utils/logger';
 import { sleep as realSleep } from '../utils/sleep';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
@@ -139,6 +142,8 @@ import {
   assertPostsSafeToDelete,
   type PostReferenceProbeName,
 } from './lib/adminDeletionPreflight';
+
+export { createRemoteAccountClassifier, type RemoteAccountClassifier };
 
 export const SCRIPT_NAME = 'pruneFederatedRetention';
 
@@ -269,49 +274,6 @@ export function createRetentionGate(opts: RetentionGateOptions): RetentionBatchG
       if (last !== undefined && opts.pauseMs > 0) await sleep(opts.pauseMs);
       last = now();
     },
-  };
-}
-
-// ── Who is local ────────────────────────────────────────────────────────────
-
-/** Returns the ids among `ids` that are PROVABLY remote. Anything else is treated as local. */
-export type RemoteAccountClassifier = (ids: readonly string[]) => Promise<ReadonlySet<string>>;
-
-/**
- * The default classifier: no `federated_actors` row means local; with one, Oxy
- * decides. Memoized for the run. Fails closed: an account Oxy did not answer
- * for is local, which keeps the post.
- */
-export function createRemoteAccountClassifier(
-  lookup: typeof lookupOxyUsers = lookupOxyUsers,
-): RemoteAccountClassifier {
-  const remote = new Map<string, boolean>();
-  return async (ids) => {
-    const unknown = [...new Set(ids)].filter((id) => id && !remote.has(id));
-    if (unknown.length > 0) {
-      const rows = await getDb().execute<{ oxy_user_id: string }>(sql`
-        select distinct oxy_user_id from federated_actors
-        where oxy_user_id = any(${textArray(unknown)})
-      `);
-      const withActorRow = new Set(rows.map((row) => row.oxy_user_id));
-      for (const id of unknown) if (!withActorRow.has(id)) remote.set(id, false);
-      const ask = unknown.filter((id) => withActorRow.has(id));
-      if (ask.length > 0) {
-        const answer = await lookup(ask, 'federation.retention').catch(() => null);
-        const federated = new Set(
-          (answer?.found ?? [])
-            .filter((user) => user.type === 'federated' || user.isFederated === true)
-            .map((user) => String(user.id)),
-        );
-        const failed = new Set((answer?.failed ?? ask).map(String));
-        for (const id of ask) {
-          // A failed answer is not remembered: the next batch asks again.
-          if (failed.has(id) && !federated.has(id)) continue;
-          remote.set(id, federated.has(id));
-        }
-      }
-    }
-    return new Set(ids.filter((id) => remote.get(id) === true));
   };
 }
 

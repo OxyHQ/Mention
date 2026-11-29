@@ -43,6 +43,7 @@ import { runSubscriberNotificationJob } from '../services/notifications/subscrib
 import { logger } from '../utils/logger';
 import { activityPubConnector } from '../connectors/activitypub/ActivityPubConnector';
 import { recordInboxDelivery } from '../connectors/activitypub/followedPollSchedule';
+import { deferFailedRemoval, isRemovalActivity } from './inboxRemoval';
 import { federationJobScheduler } from '../services/federation/FederationJobScheduler';
 import { runSharingCleanup } from '../connectors/activitypub/sharingCleanup.service';
 import { instagramGraphConnector } from '../connectors/instagram/InstagramGraphConnector';
@@ -106,9 +107,15 @@ function deliveryBackoff(attemptsMade: number): number {
  * Exported for unit testing — the BullMQ Worker is constructed with this as its
  * processor, so testing it directly avoids needing a live Redis connection.
  */
-export async function processInboxJob(job: Job<InboxJobData>): Promise<void> {
+export async function processInboxJob(job: Job<InboxJobData>, token?: string): Promise<void> {
   const { activity, verifiedActorUri } = job.data;
-  await activityPubConnector.processInboxActivity(activity, verifiedActorUri);
+  try {
+    await activityPubConnector.processInboxActivity(activity, verifiedActorUri);
+  } catch (error) {
+    // Some failures of a removal are waited out (`queue/inboxRemoval`).
+    if (isRemovalActivity(activity)) return deferFailedRemoval(job, token, error);
+    throw error;
+  }
   // Evidence that push delivers from this account, which the followed outbox
   // sync waits for before reading it less often.
   await recordInboxDelivery(activity.type, verifiedActorUri);
