@@ -6,7 +6,7 @@ import { RiFlowerLine } from '@oxy.so/bloom/icons/RiFlowerLine';
 import { RiMapPinLine } from '@oxy.so/bloom/icons/RiMapPinLine';
 import type { ProfileMetaProps } from './types';
 
-import { HStack, Icon, RawText, toElement } from '@oxy.so/bloom-language';
+import { HStack, Icon, Text, toElement } from '@oxy.so/bloom-language';
 
 /**
  * Profile metadata component
@@ -43,7 +43,7 @@ export const ProfileMeta = memo(function ProfileMeta({
       hasLocation
         ? HStack(
             Icon(RiMapPinLine).size('sm').foreground('muted'),
-            RawText(location).foreground('muted').font('md'),
+            Text(location).foreground('muted').font('md'),
           )
             .align('center')
             .spacing('xs')
@@ -51,7 +51,7 @@ export const ProfileMeta = memo(function ProfileMeta({
       createdAt
         ? HStack(
             Icon(RiFlowerLine).size('sm').foreground('muted'),
-            RawText(t('profile.joined'), ' ', formatJoinDate(createdAt))
+            Text(t('profile.joined'), ' ', formatJoinDate(createdAt))
               .foreground('muted')
               .font('md'),
             aboutHref ? Icon(RiArrowRightSLine).size('sm').foreground('muted') : null,

@@ -13,7 +13,7 @@ import { mergeBioAndProfileLinks } from '@/utils/mergeBioAndProfileLinks';
 import { useAppearanceStore } from '@/stores/appearanceStore';
 import { useExpandableText } from '@/hooks/useExpandableText';
 
-import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
 
 /** Profile bio collapse threshold (chars) — fixed, not user-configurable; only the on/off toggle is (`collapseLongBio`). */
 const BIO_COLLAPSE_CHARS = 200;
@@ -97,7 +97,7 @@ export const ProfileContent = memo(function ProfileContent({
           channel it is also the only place the page says what it publishes. */}
           {profileData.bio
             ? toElement(
-                RawText(
+                Text(
                   Embed(
                     <LinkifiedText
                       inline

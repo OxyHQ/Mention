@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import type { ProfileStatsProps } from './types';
 
-import { Embed, HStack, RawText, toElement } from '@oxy.so/bloom-language';
+import { Embed, HStack, Text, toElement } from '@oxy.so/bloom-language';
 
 import {
   Embed as LEmbed,
@@ -15,8 +15,8 @@ import {
 
 /** A stat's count and its label, at 15pt: the count bold in the foreground, the label muted. */
 const statNumber = (value: string) =>
-  RawText(value).font('md').weight('bold').foreground('foreground');
-const statLabel = (label: string) => RawText(label).font('md').foreground('muted');
+  Text(value).font('md').weight('bold').foreground('foreground');
+const statLabel = (label: string) => Text(label).font('md').foreground('muted');
 
 /**
  * Profile statistics component

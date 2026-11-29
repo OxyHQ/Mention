@@ -6,7 +6,7 @@ import type { AvatarGroupItem } from '@oxy.so/bloom/avatar-group';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { useMutualFollowers } from '@/hooks/useMutualFollowers';
 import { displayNameOrHandle } from '@/utils/displayName';
-import { Embed, HStack, RawText, toElement } from '@oxy.so/bloom-language';
+import { Embed, HStack, Text, toElement } from '@oxy.so/bloom-language';
 
 interface FollowedByRowProps {
   /** Id of the profile being viewed. */
@@ -91,7 +91,7 @@ export const FollowedByRow = memo(function FollowedByRow({
           variant={MEDIA_VARIANT_AVATAR}
         />,
       ),
-      RawText(label).foreground('muted').font('md').shrink('normal').lines(1),
+      Text(label).foreground('muted').font('md').shrink('normal').lines(1),
     )
       .align('center')
       .spacing('sm')
