@@ -76,6 +76,7 @@ import {
   FLUSH_ENDORSEMENT_OUTBOX_INTERVAL_MS,
   FLUSH_AFFINITY_EVENTS_INTERVAL_MS,
   INSTAGRAM_GRAPH_SYNC_INTERVAL_MS,
+  DELIVERY_DRAIN_INTERVAL_MS,
   DELIVERY_DRAIN_PAGE_SIZE,
 } from '../../queue/constants';
 import type { PeriodicTaskName } from '../../queue/types';
@@ -149,6 +150,10 @@ class FederationJobScheduler {
   private isFederatedBannerMirrorsRunning = false;
   private isRemoteGraphMirrorRunning = false;
 
+  /** Queue mode: hands waiting `federation_delivery_queue` rows to the queue. */
+  private deliveryDrainInterval: ReturnType<typeof setInterval> | null = null;
+  private isDrainingTableDeliveries = false;
+
   /** True when this scheduler registered BullMQ repeatable jobs (queue mode). */
   private usingQueue = false;
 
@@ -171,9 +176,13 @@ class FederationJobScheduler {
       void this.registerRepeatableJobs().catch((err) =>
         logger.error('Failed to register federation repeatable jobs:', err),
       );
-      void this.drainPendingTableDeliveries().catch((err) =>
-        logger.error('Failed to drain pending table deliveries into BullMQ:', err),
+      this.drainTableDeliveries();
+      // A full queue turns deliveries away to the table; they return as it empties.
+      this.deliveryDrainInterval = setInterval(
+        () => this.drainTableDeliveries(),
+        DELIVERY_DRAIN_INTERVAL_MS,
       );
+      this.deliveryDrainInterval.unref?.();
       logger.info('Federation job scheduler started (BullMQ queue mode)');
       return;
     }
@@ -418,9 +427,20 @@ class FederationJobScheduler {
     logger.info('Federation repeatable jobs registered');
   }
 
+  /** One drain at a time; a failure is reported and the next tick tries again. */
+  private drainTableDeliveries(): void {
+    if (this.isDrainingTableDeliveries) return;
+    this.isDrainingTableDeliveries = true;
+    void this.drainPendingTableDeliveries()
+      .catch((err) => logger.error('Failed to drain pending table deliveries into BullMQ:', err))
+      .finally(() => {
+        this.isDrainingTableDeliveries = false;
+      });
+  }
+
   /**
    * Drain any `federation_delivery_queue` rows left in `pending` (written by an
-   * older build or while the queue was unavailable) into the BullMQ delivery
+   * older build, or while the queue was unavailable or full) into the BullMQ delivery
    * queue, then mark them migrated so a re-run never re-enqueues the same row.
    *
    * Idempotency: each row is enqueued with a STABLE jobId derived from its
@@ -484,6 +504,10 @@ class FederationJobScheduler {
     // by BullMQ and finish on whichever worker holds them.
     if (this.usingQueue) {
       this.usingQueue = false;
+      if (this.deliveryDrainInterval) {
+        clearInterval(this.deliveryDrainInterval);
+        this.deliveryDrainInterval = null;
+      }
       void this.removeRepeatableJobs().catch((err) =>
         logger.error('Failed to remove federation repeatable jobs:', err),
       );

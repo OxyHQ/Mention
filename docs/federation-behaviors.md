@@ -796,6 +796,30 @@ waits that would have delayed a post.
   failure's reason, and the `!isMediaCacheEnabled()` branch says so
   explicitly, since it is the one cause an operator can actually change.
 
+## What the queues hold
+
+The queues live in Redis memory, so each is bounded (`queue/capacity.ts`; the
+numbers are in `queue/constants.ts`):
+
+- **Waiting work** has a ceiling per queue, and inbox and delivery data larger
+  than the ordinary size also share a byte budget. A removal keeps room of its
+  own in the inbox. The periodic queue needs none: a schedule holds one job.
+- **A full inbox queue** answers the origin `503` with `Retry-After`, so the
+  activity is delivered again later; nothing is processed outside the queue in
+  its place (`queue/inboxBackpressure.ts`). A redelivery of a job already held is
+  accepted. Data larger than any job may carry is answered `413`.
+- **A full delivery queue** sends deliveries to `federation_delivery_queue`,
+  which the scheduler leader drains back as room appears.
+- **Other full queues**: subscriber notifications and sharing cleanup run in the
+  calling process; an account erasure waits on its ledger for the sweep; an
+  Instagram sync waits for its next trigger; a page purge is reported as failed;
+  a media metadata retry is not made.
+- **Finished jobs** are kept up to a count and an age, with one short stack trace
+  and message. A finished inbox or delivery job with large data keeps only what
+  identifies it, so it cannot be re-run by hand.
+- **Metrics**: `queue_pending_jobs`, `queue_failed_jobs`, `queue_payload_bytes`,
+  `queue_fill_percent_max` and `queue_admission_refused_total`.
+
 ## An erased account still has Deletes to deliver
 
 When Oxy reports an account deleted, the erasure (`docs/account-erasure.md`)

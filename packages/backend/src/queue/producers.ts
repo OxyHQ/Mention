@@ -9,6 +9,7 @@ import {
   getSubscriberNotificationQueue,
   getPostPageEdgePurgeQueue,
 } from './queues';
+import { addWithinCapacity, QueueFullError } from './capacity';
 import {
   DELIVERY_JOB_ATTEMPTS,
   DELIVERY_BACKOFF_STRATEGY,
@@ -24,6 +25,12 @@ import {
   ACCOUNT_ERASURE_BACKOFF_BASE_MS,
   POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS,
+  POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
+  INBOX_REMOVAL_MAX_DELAYED,
+  FEDERATION_DELIVERY_QUEUE,
+  FEDERATION_INBOX_QUEUE,
+  POST_PAGE_EDGE_PURGE_QUEUE,
+  QUEUE_CAPACITY,
 } from './constants';
 import { compactRemovalJob, isRemovalActivity } from './inboxRemoval';
 import type {
@@ -42,7 +49,16 @@ import type {
  * correct dedupe `jobId`s. Callers must already hold a usable queue (these
  * return a boolean indicating whether the job was enqueued; `false` means the
  * queue is unavailable and the caller should use its inline/table-backed fallback).
+ *
+ * Every add is held to the queue's capacity (`queue/capacity`). What a full queue
+ * means is each producer's to say: `false` where the caller's fallback keeps the
+ * work, a `QueueFullError` where that fallback would be wrong.
  */
+
+/** Draining table rows stops short of the ceiling, leaving room for new deliveries. */
+const DELIVERY_DRAIN_MAX_PENDING = QUEUE_CAPACITY[FEDERATION_DELIVERY_QUEUE].maxPending * 0.9;
+/** Room left to a person's own action while sweeps queue page purges. */
+const EDGE_PURGE_SWEEP_MAX_PENDING = QUEUE_CAPACITY[POST_PAGE_EDGE_PURGE_QUEUE].maxPending / 2;
 
 /**
  * Hex characters of the SHA-256 digest kept for a jobId. 40 hex chars = 160
@@ -66,7 +82,9 @@ function shortHash(input: string): string {
  * verified actor URI and activity `id` so redelivery from the same actor is
  * idempotent without letting another actor suppress a reused activity id. Returns
  * false when no queue is available (caller should process inline) — that
- * includes the case where the activity has no stable `id` to dedupe on.
+ * includes the case where the activity has no stable `id` to dedupe on. Throws
+ * `QueueFullError` when the queue has no room: processing inline would only move
+ * the load, so the origin is asked to deliver again (`queue/inboxBackpressure`).
  */
 export async function enqueueInboxActivity(data: InboxJobData): Promise<boolean> {
   const queue = getInboxQueue();
@@ -92,20 +110,40 @@ export async function enqueueInboxActivity(data: InboxJobData): Promise<boolean>
   // A job that exhausted its attempts is retained under the same id, and BullMQ
   // ignores an add for an id it holds: a redelivery replaces it.
   const held = await queue.getJob(jobId);
-  if (held && (await held.isFailed())) await held.remove();
-  await queue.add('inbox', stored, {
-    jobId,
-    attempts: INBOX_JOB_ATTEMPTS,
-    backoff: { type: 'exponential', delay: INBOX_BACKOFF_BASE_MS },
-    ...(removal ? { stackTraceLimit: 1 } : {}),
-  });
+  if (held) {
+    if (!(await held.isFailed())) return true;
+    await held.remove();
+  }
+  const refused = await addWithinCapacity(
+    queue,
+    {
+      jobId,
+      data: stored,
+      // A removal keeps room of its own, as much as may be waiting at once.
+      ...(removal
+        ? {
+            maxPending:
+              QUEUE_CAPACITY[FEDERATION_INBOX_QUEUE].maxPending + INBOX_REMOVAL_MAX_DELAYED,
+          }
+        : {}),
+    },
+    () =>
+      queue.add('inbox', stored, {
+        jobId,
+        attempts: INBOX_JOB_ATTEMPTS,
+        backoff: { type: 'exponential', delay: INBOX_BACKOFF_BASE_MS },
+        ...(removal ? { stackTraceLimit: 1 } : {}),
+      }),
+  );
+  if (refused) throw new QueueFullError(queue.name, refused);
   return true;
 }
 
 /**
  * Enqueue a single outbound delivery. Dedupes on (targetInbox + activity id) so
  * the same activity to the same inbox is not double-queued. Returns false when
- * no queue is available (caller should fall back to `federation_delivery_queue`).
+ * no queue is available or it is full (caller should fall back to
+ * `federation_delivery_queue`, which is drained as room appears).
  */
 export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
   const queue = getDeliveryQueue();
@@ -118,12 +156,14 @@ export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
     ? `delivery-${shortHash(`${data.targetInbox}|${activityId}`)}`
     : undefined;
 
-  await queue.add('delivery', data, {
-    ...(jobId ? { jobId } : {}),
-    attempts: DELIVERY_JOB_ATTEMPTS,
-    backoff: { type: DELIVERY_BACKOFF_STRATEGY },
-  });
-  return true;
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('delivery', data, {
+      ...(jobId ? { jobId } : {}),
+      attempts: DELIVERY_JOB_ATTEMPTS,
+      backoff: { type: DELIVERY_BACKOFF_STRATEGY },
+    }),
+  );
+  return !refused;
 }
 
 /**
@@ -138,12 +178,17 @@ export async function enqueueDeliveryWithJobId(
   const queue = getDeliveryQueue();
   if (!queue) return false;
 
-  await queue.add('delivery', data, {
-    jobId,
-    attempts: DELIVERY_JOB_ATTEMPTS,
-    backoff: { type: DELIVERY_BACKOFF_STRATEGY },
-  });
-  return true;
+  const refused = await addWithinCapacity(
+    queue,
+    { jobId, data, maxPending: DELIVERY_DRAIN_MAX_PENDING },
+    () =>
+      queue.add('delivery', data, {
+        jobId,
+        attempts: DELIVERY_JOB_ATTEMPTS,
+        backoff: { type: DELIVERY_BACKOFF_STRATEGY },
+      }),
+  );
+  return !refused;
 }
 
 /**
@@ -151,33 +196,42 @@ export async function enqueueDeliveryWithJobId(
  * toggle-off event is never double-queued; a distinct nonce per toggle (the
  * route mints `String(Date.now())`) lets a user who flips sharing off, on,
  * then off again enqueue a fresh cleanup each time. Returns false when no
- * queue is available (caller should run `runSharingCleanup` inline).
+ * queue is available or it is full (caller should run `runSharingCleanup` inline).
  */
 export async function enqueueSharingCleanup(data: SharingCleanupJobData): Promise<boolean> {
   const queue = getSharingCleanupQueue();
   if (!queue) return false;
 
-  await queue.add('sharing-cleanup', data, {
-    jobId: `sharingcleanup-${shortHash(`${data.oxyUserId}|${data.nonce}`)}`,
-    attempts: SHARING_CLEANUP_JOB_ATTEMPTS,
-    backoff: { type: 'exponential', delay: SHARING_CLEANUP_BACKOFF_BASE_MS },
-  });
-  return true;
+  const jobId = `sharingcleanup-${shortHash(`${data.oxyUserId}|${data.nonce}`)}`;
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('sharing-cleanup', data, {
+      jobId,
+      attempts: SHARING_CLEANUP_JOB_ATTEMPTS,
+      backoff: { type: 'exponential', delay: SHARING_CLEANUP_BACKOFF_BASE_MS },
+    }),
+  );
+  return !refused;
 }
 
-/** Enqueue a post media-metadata enrich retry. Dedupes on postId. */
+/**
+ * Enqueue a post media-metadata enrich retry. Dedupes on postId. A full queue
+ * returns false and the retry is not made.
+ */
 export async function enqueueMediaMetadataEnrich(
   data: MediaMetadataEnrichJobData,
 ): Promise<boolean> {
   const queue = getMediaMetadataEnrichQueue();
   if (!queue) return false;
 
-  await queue.add('media-metadata-enrich', data, {
-    jobId: `mediameta-${shortHash(data.postId)}`,
-    attempts: MEDIA_METADATA_ENRICH_JOB_ATTEMPTS,
-    backoff: { type: 'exponential', delay: MEDIA_METADATA_ENRICH_BACKOFF_BASE_MS },
-  });
-  return true;
+  const jobId = `mediameta-${shortHash(data.postId)}`;
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('media-metadata-enrich', data, {
+      jobId,
+      attempts: MEDIA_METADATA_ENRICH_JOB_ATTEMPTS,
+      backoff: { type: 'exponential', delay: MEDIA_METADATA_ENRICH_BACKOFF_BASE_MS },
+    }),
+  );
+  return !refused;
 }
 
 /**
@@ -185,7 +239,8 @@ export async function enqueueMediaMetadataEnrich(
  * enqueue time: a redelivered webhook for a pending event maps to the SAME job id
  * (deduped), while the sweep re-enqueueing a failed row gets a new one, because
  * BullMQ keeps a failed job's id and would otherwise refuse the re-add.
- * Returns false when no queue is available.
+ * Returns false when no queue is available. Throws `QueueFullError` when it is
+ * full: the ledger row stays pending for the reconciliation sweep.
  */
 export async function enqueueAccountErasure(
   data: AccountErasureJobData,
@@ -194,11 +249,15 @@ export async function enqueueAccountErasure(
   const queue = getAccountErasureQueue();
   if (!queue) return false;
 
-  await queue.add('account-erasure', data, {
-    jobId: `accounterasure-${shortHash(`${data.eventId}|${generation}`)}`,
-    attempts: ACCOUNT_ERASURE_JOB_ATTEMPTS,
-    backoff: { type: 'exponential', delay: ACCOUNT_ERASURE_BACKOFF_BASE_MS },
-  });
+  const jobId = `accounterasure-${shortHash(`${data.eventId}|${generation}`)}`;
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('account-erasure', data, {
+      jobId,
+      attempts: ACCOUNT_ERASURE_JOB_ATTEMPTS,
+      backoff: { type: 'exponential', delay: ACCOUNT_ERASURE_BACKOFF_BASE_MS },
+    }),
+  );
+  if (refused) throw new QueueFullError(queue.name, refused);
   return true;
 }
 
@@ -207,41 +266,52 @@ export async function enqueueAccountErasure(
  * follows of one actor into ONE queued run; the job is removed as soon as it
  * settles, so the id stops deduping once the run is over and the per-actor
  * lease and cooldown decide the next one. No retries: a withheld or failed run
- * is picked up by the next trigger or the periodic job.
+ * is picked up by the next trigger or the periodic job. So is one a full queue
+ * refuses, which still returns true: running it here would not bound anything.
  */
 export async function enqueueInstagramGraphSync(data: InstagramGraphSyncJobData): Promise<boolean> {
   const queue = getInstagramGraphSyncQueue();
   if (!queue) return false;
 
-  await queue.add('instagram-graph-sync', data, {
-    jobId: `igsync-${shortHash(`${data.actorId}|${data.trigger}`)}`,
-    attempts: 1,
-    removeOnComplete: true,
-    removeOnFail: true,
-  });
+  const jobId = `igsync-${shortHash(`${data.actorId}|${data.trigger}`)}`;
+  await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('instagram-graph-sync', data, {
+      jobId,
+      attempts: 1,
+      removeOnComplete: true,
+      removeOnFail: true,
+    }),
+  );
   return true;
 }
 
-/** Enqueue a post's subscriber notifications. Dedupes on postId. */
+/**
+ * Enqueue a post's subscriber notifications. Dedupes on postId. Returns false
+ * when no queue is available or it is full (caller notifies here).
+ */
 export async function enqueueSubscriberNotifications(
   data: SubscriberNotificationJobData,
 ): Promise<boolean> {
   const queue = getSubscriberNotificationQueue();
   if (!queue) return false;
 
-  await queue.add('subscriber-notifications', data, {
-    jobId: `subnotify-${shortHash(data.postId)}`,
-    attempts: SUBSCRIBER_NOTIFICATION_JOB_ATTEMPTS,
-    backoff: { type: 'exponential', delay: SUBSCRIBER_NOTIFICATION_BACKOFF_BASE_MS },
-  });
-  return true;
+  const jobId = `subnotify-${shortHash(data.postId)}`;
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('subscriber-notifications', data, {
+      jobId,
+      attempts: SUBSCRIBER_NOTIFICATION_JOB_ATTEMPTS,
+      backoff: { type: 'exponential', delay: SUBSCRIBER_NOTIFICATION_BACKOFF_BASE_MS },
+    }),
+  );
+  return !refused;
 }
 
 /**
  * Enqueue one edge-purge job. `dedupeKey` collapses copies of one trigger into
  * one job: an Oxy account change reaches EVERY task, and each would otherwise
  * enqueue its own sweep of the same author. Returns false when no queue is
- * available.
+ * available. Throws `QueueFullError` when it is full, so the caller records the
+ * purge as failed instead of making it outside the queue's rate limit.
  */
 export async function enqueuePostPageEdgePurge(
   data: PostPageEdgePurgeJobData,
@@ -250,12 +320,25 @@ export async function enqueuePostPageEdgePurge(
   const queue = getPostPageEdgePurgeQueue();
   if (!queue) return false;
 
-  await queue.add(data.kind === 'posts' ? 'post-pages' : 'author-pages', data, {
-    ...(options.dedupeKey ? { jobId: `edgepurge-${shortHash(options.dedupeKey)}` } : {}),
-    priority: options.priority,
-    delay: options.delayMs,
-    attempts: POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
-    backoff: { type: 'exponential', delay: POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS },
-  });
+  const jobId = options.dedupeKey ? `edgepurge-${shortHash(options.dedupeKey)}` : undefined;
+  const refused = await addWithinCapacity(
+    queue,
+    {
+      jobId,
+      data,
+      ...(options.priority === POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP
+        ? { maxPending: EDGE_PURGE_SWEEP_MAX_PENDING }
+        : {}),
+    },
+    () =>
+      queue.add(data.kind === 'posts' ? 'post-pages' : 'author-pages', data, {
+        ...(jobId ? { jobId } : {}),
+        priority: options.priority,
+        delay: options.delayMs,
+        attempts: POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
+        backoff: { type: 'exponential', delay: POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS },
+      }),
+  );
+  if (refused) throw new QueueFullError(queue.name, refused);
   return true;
 }

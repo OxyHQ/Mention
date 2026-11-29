@@ -29,13 +29,11 @@ import {
   INBOX_REMOVAL_MAX_DELAYED,
   INBOX_REMOVAL_TRANSIENT_INTERVALS_MS,
 } from './constants';
+import { shortenJobError } from './jobError';
 import type { InboxJobData } from './types';
 
 /** The sorted set of waiting removals, scored by when each is due. */
 export const INBOX_REMOVAL_WAITING_KEY = 'federation:inbox:removals-waiting';
-/** The longest error text and stack a removal job keeps. */
-const MAX_ERROR_MESSAGE_CHARS = 300;
-const MAX_ERROR_STACK_CHARS = 1_000;
 
 type Activity = Record<string, unknown>;
 
@@ -188,13 +186,6 @@ async function reserveWaitingPlace(jobId: string, dueAt: number): Promise<boolea
   return true;
 }
 
-/** Keep what the job stores of a failure short. */
-function shortenError(error: unknown): void {
-  if (!(error instanceof Error)) return;
-  error.message = error.message.slice(0, MAX_ERROR_MESSAGE_CHARS);
-  error.stack = error.stack?.slice(0, MAX_ERROR_STACK_CHARS);
-}
-
 /**
  * Handle a removal job's failure: put it back to wait when its schedule and the
  * bounds allow (throwing BullMQ's `DelayedError`), otherwise rethrow so the
@@ -205,7 +196,7 @@ export async function deferFailedRemoval(
   token: string | undefined,
   error: unknown,
 ): Promise<never> {
-  shortenError(error);
+  shortenJobError(error);
   const retried = job.data.removalRetries ?? 0;
   const retry = removalRetry(error, retried);
   if (!retry || !token || !job.id || !fitsRemovalRetry(job.data)) throw error;

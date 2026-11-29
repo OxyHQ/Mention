@@ -383,7 +383,7 @@ const environmentSchema = z
      * Where BullMQ keeps its jobs, when that is not the cache. The cache Redis
      * evicts keys carrying a TTL under memory pressure (`volatile-lru`), and
      * BullMQ's job locks carry one: an evicted lock reads as a stalled job,
-     * which runs twice. In production this names a `noeviction` instance.
+     * which runs twice. It is meant to name a `noeviction` instance.
      * Unset, the queues use the cache connection above (local development).
      */
     QUEUE_REDIS_URL: optionalRedisUrl,

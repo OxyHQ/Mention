@@ -13,8 +13,9 @@ import { logger } from '../utils/logger';
  *
  * It may also point at a different SERVER: `QUEUE_REDIS_URL` when set, and the
  * cache's settings (REDIS_URL/REDIS_URI, then host/port/password/db) otherwise.
- * In production it names a `noeviction` server: the cache Redis evicts keys
- * carrying a TTL under memory pressure, BullMQ's job locks among them.
+ * A `noeviction` server of its own is what BullMQ wants: a cache evicts keys
+ * carrying a TTL under memory pressure, BullMQ's job locks among them. Wherever
+ * it points, `queue/capacity` bounds what the queues hold.
  *
  * The connection is created lazily on first access so that merely importing the
  * queue module is side-effect free (important for unit tests that run without a

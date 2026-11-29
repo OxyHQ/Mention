@@ -79,6 +79,31 @@ const DEFINITIONS = {
     help: 'Inbound removals given an extra wait, or refused one because too many already wait',
     labelNames: ['outcome', 'cause'],
   },
+  queue_admission_refused_total: {
+    kind: 'counter',
+    help: 'Jobs a full queue refused, by queue and the bound it reached',
+    labelNames: ['queue', 'reason'],
+  },
+  queue_pending_jobs: {
+    kind: 'gauge',
+    help: 'Unfinished jobs of a queue',
+    labelNames: ['queue'],
+  },
+  queue_failed_jobs: {
+    kind: 'gauge',
+    help: 'Failed jobs a queue holds',
+    labelNames: ['queue'],
+  },
+  queue_payload_bytes: {
+    kind: 'gauge',
+    help: 'Bytes counted against the payload budget of a queue',
+    labelNames: ['queue'],
+  },
+  queue_fill_percent_max: {
+    kind: 'gauge',
+    help: 'How full the fullest queue bound is, in percent',
+    labelNames: [],
+  },
   federation_import_quality_total: {
     kind: 'counter',
     help: "Probation notes judged for import: the quality judge's reason beside the text screen it replaces",
