@@ -520,7 +520,7 @@ already has federated history.
 
 | Server | New lookups (`@u@mention.org`) | Existing followers |
 | --- | --- | --- |
-| Mastodon | WebFinger on mention.org, then the actor, then `acct:u@mention.earth` on the actor's host. Its subject points back to `u@mention.org`, whose self link matches the actor, so it is verified (`ResolveAccountService`). With FEP-2c59 (≥ 4.6) the actor's `webfinger` property short-cuts this | on `Update(Person)` or the periodic refresh (about a day), `ProcessAccountService` re-verifies the handle and renames the same account row in place (`rename_account!`): follows, posts and notes stay |
+| Mastodon | WebFinger on mention.org, then the actor, then `acct:u@mention.earth` on the actor's host. Its subject points back to `u@mention.org`, whose self link matches the actor, so it is verified. Measured on 4.7.6: a lookup of `@u@mention.org` renamed the existing row in place | **4.7+**: `Update(Person)` → `ProcessAccountService` reads `webfinger` → renamed in place. **4.6**: reads `webfinger` only when it refetches the actor; the Update keeps the old handle until then. **4.5 and older**: don't read it; on the next full refresh they create a row for the new handle and `AccountMergingWorker` merges the old one into it. Follows and posts are kept in every case |
 | GoToSocial | WebFinger, then the actor. It supports split domains (`account-domain`/`host`) | refreshes the actor on `Update`; the handle-change behaviour is to be measured |
 | Misskey family | WebFinger, then the actor | may keep showing `@u@mention.earth`: it derives the host from the actor's URL in places. Cosmetic; federation is unaffected |
 | Lemmy, PeerTube, Pixelfed | resolve by actor URL; the handle is display only | unchanged |
