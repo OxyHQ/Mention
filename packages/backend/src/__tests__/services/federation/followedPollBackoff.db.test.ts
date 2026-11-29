@@ -25,7 +25,7 @@ vi.mock('../../../connectors/activitypub/ActivityPubConnector', () => ({
 }));
 
 vi.mock('../../../connectors/atproto/AtprotoConnector', () => ({
-  atprotoConnector: { syncFollowedAccounts: vi.fn(async () => 0) },
+  atprotoConnector: { enabled: true, syncFollowedAccounts: vi.fn(async () => 0) },
 }));
 
 vi.mock('../../../db/federation/followRepository', async (importOriginal) => {
@@ -150,7 +150,27 @@ describe('followed outbox poll backoff', () => {
     expect(await tick()).toBe(true);
   });
 
-  it('goes back to every tick, and reads further, after a post push missed', async () => {
+  it('reads one page on the short cadence, and pages back over the whole wait after one', async () => {
+    const reads: Array<{ at: number; options: Record<string, unknown> }> = [];
+    mocks.syncOutboxPostsDetailed.mockImplementation(async (_actor, options) => {
+      reads.push({ at: Date.now(), options });
+      return quietRead;
+    });
+
+    expect(await pushedTicks(8)).toEqual([0, 1, 3, 7]);
+
+    const short = { limit: 20, importReason: 'followed_outbox' };
+    expect(reads.slice(0, 2).map((read) => read.options)).toEqual([short, short]);
+    for (const index of [2, 3]) {
+      expect(reads[index].options).toEqual({
+        limit: settings.catchUpLimit,
+        importReason: 'followed_outbox',
+        readBackTo: new Date(reads[index - 1].at - settings.missGraceMs),
+      });
+    }
+  });
+
+  it('goes back to every tick after a post push missed', async () => {
     await pushedTicks(40);
     let missedAt: number | undefined;
     mocks.syncOutboxPostsDetailed.mockImplementation(async () => {
@@ -160,12 +180,9 @@ describe('followed outbox poll backoff', () => {
     });
     while (missedAt === undefined) await pushedTicks(1);
 
-    expect(mocks.syncOutboxPostsDetailed.mock.calls.map(([, options]) => options.limit)).toEqual([
-      20,
-      settings.catchUpLimit,
-    ]);
     // No wait is left, and the account's own evidence is gone.
     for (let i = 0; i < 4; i++) expect(await tick()).toBe(true);
+    expect(mocks.syncOutboxPostsDetailed.mock.calls[0][1]).toMatchObject({ limit: 20 });
   });
 
   it('does not count a post still on its way', async () => {

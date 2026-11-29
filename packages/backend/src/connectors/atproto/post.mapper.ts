@@ -1051,6 +1051,8 @@ async function importPostViewBatch(
     authors?: ReadonlyMap<string, ResolvedAuthor>;
     context?: ReadonlyArray<AtprotoPostView | undefined>;
     withContext?: boolean;
+    /** Posts known to be deleted, which a lagging AppView may still show. */
+    isDeleted?: (uri: string) => boolean;
   } = {},
 ): Promise<ImportedView[]> {
   // Keep only real feed-post views that carry both an AT-URI and an author DID,
@@ -1061,6 +1063,7 @@ async function importPostViewBatch(
     const did = typeof view?.author?.did === 'string' ? view.author.did : '';
     if (!uri || !did || candidates.some((candidate) => candidate.uri === uri)) continue;
     if (parseAtUri(uri)?.collection !== POST_COLLECTION) continue;
+    if (options.isDeleted?.(uri)) continue;
     candidates.push({ uri, did, view: view as AtprotoPostView });
   }
 
@@ -1071,7 +1074,11 @@ async function importPostViewBatch(
       ...candidates.map((candidate) => quotedPostView(candidate.view.embed)),
     ].filter((view) => typeof view?.uri === 'string' && !own.has(view.uri));
     if (context.length > 0) {
-      await importPostViewBatch(context, { authors: options.authors, withContext: false });
+      await importPostViewBatch(context, {
+        authors: options.authors,
+        isDeleted: options.isDeleted,
+        withContext: false,
+      });
     }
   }
   if (candidates.length === 0) return [];
@@ -1447,8 +1454,10 @@ async function storedAuthors(dids: readonly string[]): Promise<Map<string, Resol
  */
 export async function importPostsByUri(
   uris: readonly string[],
+  options: { isDeleted?: (uri: string) => boolean } = {},
 ): Promise<{ created: number; missed: string[] }> {
-  const missing = await unstoredUris([...new Set(uris)]);
+  const wanted = [...new Set(uris)].filter((uri) => !options.isDeleted?.(uri));
+  const missing = await unstoredUris(wanted);
   if (missing.length === 0) return { created: 0, missed: [] };
 
   const views = await getPostViews(missing);
@@ -1469,6 +1478,7 @@ export async function importPostsByUri(
   const imported = await importPostViewBatch(views, {
     authors: await storedAuthors([...new Set(authorDids)]),
     context,
+    isDeleted: options.isDeleted,
   });
   const created = new Set(imported.filter((entry) => entry.created).map((entry) => entry.uri));
   const failed = missing.filter((uri) => !created.has(uri));

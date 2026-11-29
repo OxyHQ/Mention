@@ -39,6 +39,8 @@ import {
 } from '../../../connectors/atproto/jetstream/engagementHandlers';
 import type { JetstreamCommit } from '../../../connectors/atproto/jetstream/protocol';
 import { config } from '../../../config';
+import { createPostJetstreamHandler } from '../../../connectors/atproto/jetstream/postHandler';
+import { createRecentDeletions } from '../../../connectors/atproto/jetstream/recentDeletions';
 import { closePostgres, connectPostgres, getDb } from '../../../db/postgres';
 import { likes } from '../../../db/schema/engagement';
 import {
@@ -164,8 +166,11 @@ describe('Jetstream engagement handlers', () => {
     const repost = commit(ALICE, 'app.bsky.feed.repost', 'create', 'r2', {
       subject: { uri: UNSTORED, cid: 'bafy' },
     });
-    const handler = () =>
-      createRepostJetstreamHandler(createKnownBlueskyAccounts(), async () => new Set([ALICE]));
+    const handler = (deletions = createRecentDeletions()) =>
+      createRepostJetstreamHandler(createKnownBlueskyAccounts(), {
+        followed: async () => new Set([ALICE]),
+        deletions,
+      });
 
     beforeEach(() => {
       config.federation.followedPollBackoff = 'enforce';
@@ -214,7 +219,41 @@ describe('Jetstream engagement handlers', () => {
 
       await handler().handle([repost]);
 
-      expect((await readActor(ALICE))?.lastOutboxSyncAt).toEqual(new Date(0));
+      expect((await readActor(ALICE))?.lastOutboxSyncAt?.getUTCFullYear()).toBeLessThan(2000);
+    });
+
+    it('does not read back a post deleted earlier in the same batch', async () => {
+      await seedAccounts();
+      // The AppView lags the stream and still serves the post.
+      appView.xrpcGet.mockResolvedValue({
+        posts: [
+          {
+            uri: UNSTORED,
+            cid: 'bafy',
+            author: { did: BOB, handle: 'bob.bsky.social' },
+            record: {
+              $type: 'app.bsky.feed.post',
+              text: 'already gone',
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          },
+        ],
+      });
+      const deletions = createRecentDeletions();
+      const postHandler = createPostJetstreamHandler({
+        followed: async () => new Set(),
+        deletions,
+      });
+
+      await postHandler.handle([commit(BOB, 'app.bsky.feed.post', 'delete', 'unstored')]);
+      await handler(deletions).handle([repost]);
+
+      expect(appView.xrpcGet).not.toHaveBeenCalled();
+      const stored = await getDb()
+        .select({ id: posts.id })
+        .from(posts)
+        .where(inArray(posts.federationActivityId, [UNSTORED, repost.uri]));
+      expect(stored).toEqual([]);
     });
   });
 

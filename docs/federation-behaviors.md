@@ -495,11 +495,12 @@ these hold:
 - one from the account itself in the last 7 days;
 - its last completed read found nothing push had missed.
 
-Each such read doubles the wait, up to 24 hours. A read that stores a post
-published since the previous one and more than 10 minutes ago counts it as
-missed: the account's wait and evidence are forgotten, and after a long wait up to
-100 posts are read at once. A failed read, a missing Redis or any missing
-evidence means every tick.
+Each such read doubles the wait, up to 24 hours. A read that comes after a wait
+pages back to the previous read, up to 100 posts, so a missed post under newer
+delivered ones is found. A read that stores a post published since the previous
+one and more than 10 minutes ago counts it as missed: the account's wait and
+evidence are forgotten. A failed read, a missing Redis or any missing evidence
+means every tick.
 
 The remaining exposure: when push stops for ONE account while its server keeps
 delivering others (a follow dropped on their side), its next posts can wait out

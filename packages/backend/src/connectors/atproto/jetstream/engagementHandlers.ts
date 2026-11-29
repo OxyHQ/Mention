@@ -50,6 +50,7 @@ import type { JetstreamCollectionHandler } from './JetstreamConsumer';
 import { deleteStoredAtprotoRecords } from './postHandler';
 import type { JetstreamCommit } from './protocol';
 import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './followedAccounts';
+import { createRecentDeletions, type RecentDeletions } from './recentDeletions';
 
 export const LIKE_COLLECTION = 'app.bsky.feed.like';
 export const REPOST_COLLECTION = 'app.bsky.feed.repost';
@@ -156,25 +157,36 @@ export function createLikeJetstreamHandler(
   };
 }
 
+export interface RepostHandlerOptions {
+  /** The followed accounts (the follow table by default). */
+  followed?: FollowedBlueskyAccounts;
+  /** The deletes the post handler noted: a deleted original is not read back. */
+  deletions?: RecentDeletions;
+}
+
 /**
- * Store the originals a followed account reposted that are not held yet. Never
- * throws: a repost that stays unresolved puts its account back in the next
- * periodic read instead of holding the stream.
+ * Store the originals a followed account reposted that are not held yet. A post
+ * the stream just deleted stays deleted, whatever the AppView still serves.
+ * Never throws for an unreadable post: a repost that stays unresolved puts its
+ * account back in the next periodic read instead of holding the stream.
  */
 async function importRepostedOriginals(
   creates: ReadonlyArray<{ commit: JetstreamCommit }>,
   stored: ReadonlyMap<string, string>,
   followed: FollowedBlueskyAccounts,
+  deletions: RecentDeletions,
 ): Promise<Map<string, string> | undefined> {
   const tracked = await followed();
   const wanted = creates.flatMap(({ commit }) => {
     const uri = subjectUri(commit.record);
-    return uri && !stored.has(uri) && tracked.has(commit.did) ? [{ did: commit.did, uri }] : [];
+    return uri && !stored.has(uri) && !deletions.has(uri) && tracked.has(commit.did)
+      ? [{ did: commit.did, uri }]
+      : [];
   });
   if (wanted.length === 0) return undefined;
   const uris = [...new Set(wanted.map(({ uri }) => uri))];
   try {
-    await importPostsByUri(uris);
+    await importPostsByUri(uris, { isDeleted: (uri) => deletions.has(uri) });
   } catch (error) {
     logger.warn('[jetstream] could not import reposted posts', { error: String(error) });
   }
@@ -186,8 +198,10 @@ async function importRepostedOriginals(
 
 export function createRepostJetstreamHandler(
   known: KnownBlueskyAccounts,
-  followed: FollowedBlueskyAccounts = createFollowedBlueskyAccounts(),
+  options: RepostHandlerOptions = {},
 ): JetstreamCollectionHandler {
+  const followed = options.followed ?? createFollowedBlueskyAccounts();
+  const deletions = options.deletions ?? createRecentDeletions();
   return {
     collection: REPOST_COLLECTION,
     async handle(commits) {
@@ -198,7 +212,7 @@ export function createRepostJetstreamHandler(
         creates.flatMap(({ commit }) => subjectUri(commit.record) ?? []),
       );
       if (config.federation.followedPollBackoff === 'enforce') {
-        const imported = await importRepostedOriginals(creates, postIds, followed);
+        const imported = await importRepostedOriginals(creates, postIds, followed, deletions);
         for (const [uri, postId] of imported ?? []) postIds.set(uri, postId);
       }
       for (const { commit, userId } of creates) {

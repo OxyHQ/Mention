@@ -40,6 +40,7 @@ import {
   desc,
   eq,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -999,6 +1000,33 @@ export async function stampLastOutboxSyncAt(
 }
 
 /**
+ * Stamp a finished read of a Bluesky account that started when its stamp was
+ * `startedFrom`. A catch-up requested while it ran stays: the page it read may
+ * not have held that post.
+ */
+export async function stampAtprotoRead(
+  actorId: string,
+  startedFrom: Date | null | undefined,
+  at: Date = new Date(),
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  await db
+    .update(federatedActors)
+    .set({ lastOutboxSyncAt: at, updatedAt: new Date() })
+    .where(
+      and(
+        eq(federatedActors.id, actorId),
+        or(
+          isNull(federatedActors.lastOutboxSyncAt),
+          gte(federatedActors.lastOutboxSyncAt, CATCH_UP_CEILING),
+          // The request this read was made for is answered by it.
+          startedFrom ? eq(federatedActors.lastOutboxSyncAt, startedFrom) : undefined,
+        ),
+      ),
+    );
+}
+
+/**
  * Claim the atproto profile-graph sync for one actor, at most once per cooldown
  * window across every task.
  *
@@ -1360,6 +1388,8 @@ export interface StaleActorRefreshOptions {
   followerUris?: readonly string[];
   /** Accounts to leave out: their last refresh failed and their wait runs. */
   excludeUris?: readonly string[];
+  /** Leave Bluesky accounts out: their connector is switched off. */
+  skipAtproto?: boolean;
 }
 
 /**
@@ -1413,6 +1443,7 @@ export async function findStaleActorsForRefresh(
           // An `instagram-graph` actor has no ActivityPub document to refresh;
           // its profile is Oxy's and its posts come from the Instagram connector.
           ne(federatedActors.protocol, 'instagram-graph'),
+          options.skipAtproto ? ne(federatedActors.protocol, 'atproto') : undefined,
           taken.length > 0 ? notInArray(federatedActors.uri, taken) : undefined,
         ),
       )
@@ -1650,18 +1681,27 @@ export async function findAtprotoFollowedSyncCandidates(
 }
 
 /**
+ * A catch-up request is written into `last_outbox_sync_at` as the moment it was
+ * made, this far in the past: due at once, unlike any other request, and told
+ * apart from a read by falling before {@link CATCH_UP_CEILING}.
+ */
+const CATCH_UP_SHIFT_MS = 50 * 365 * 24 * 60 * 60 * 1000;
+const CATCH_UP_CEILING = new Date('2000-01-01T00:00:00.000Z');
+
+/**
  * Put these Bluesky accounts back in the next periodic read: the live stream
  * named a post of theirs that could not be stored. The stamp becomes "long ago",
  * not "never", which a profile view reads as a first import still pending.
  */
 export async function requestAtprotoCatchUp(
   uris: readonly string[],
+  now: number = Date.now(),
   db: DatabaseOrTransaction = getDb(),
 ): Promise<void> {
   if (uris.length === 0) return;
   await db
     .update(federatedActors)
-    .set({ lastOutboxSyncAt: new Date(0), updatedAt: new Date() })
+    .set({ lastOutboxSyncAt: new Date(now - CATCH_UP_SHIFT_MS), updatedAt: new Date() })
     .where(
       and(
         inArray(federatedActors.uri, [...new Set(uris)]),

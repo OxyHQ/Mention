@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   fetchRemoteActor: vi.fn(),
   fetchProfile: vi.fn(),
   redis: { current: undefined as unknown },
+  atproto: { enabled: true },
 }));
 
 vi.mock('../../../utils/redis', () => ({
@@ -28,7 +29,12 @@ vi.mock('../../../connectors/activitypub/ActivityPubConnector', () => ({
 }));
 
 vi.mock('../../../connectors/atproto/AtprotoConnector', () => ({
-  atprotoConnector: { fetchProfile: mocks.fetchProfile },
+  atprotoConnector: {
+    get enabled() {
+      return mocks.atproto.enabled;
+    },
+    fetchProfile: mocks.fetchProfile,
+  },
 }));
 
 vi.mock('../../../db/federation/followRepository', async (importOriginal) => {
@@ -89,6 +95,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   redis.clear();
   mocks.redis.current = redis;
+  mocks.atproto.enabled = true;
   await clearFederationScope(scope, [BLUESKY]);
   mocks.fetchRemoteActor.mockImplementation(async (uri: string) =>
     uri.includes('/users/alive') ? { uri } : null,
@@ -129,6 +136,23 @@ describe('refreshStaleActors', () => {
 
     expect(mocks.fetchProfile).toHaveBeenCalledWith(BLUESKY);
     expect(mocks.fetchRemoteActor.mock.calls.map(([uri]) => uri)).not.toContain(BLUESKY);
+  });
+
+  it('neither reads nor gives a place to Bluesky accounts while the connector is off', async () => {
+    mocks.atproto.enabled = false;
+    await followedActor('bluesky', '1990-01-01T00:00:00Z', {
+      protocol: 'atproto',
+      uri: BLUESKY,
+      acct: 'actorrefresh.bsky.social',
+      inboxUrl: null,
+      outboxUrl: null,
+    });
+
+    await federationJobScheduler.refreshStaleActors();
+
+    expect(mocks.fetchProfile).not.toHaveBeenCalled();
+    expect(mocks.fetchRemoteActor.mock.calls.map(([uri]) => uri)).not.toContain(BLUESKY);
+    expect(await actorsAwaitingRetry()).not.toContain(BLUESKY);
   });
 
   it('counts a document stored under another URI as a failed attempt', async () => {

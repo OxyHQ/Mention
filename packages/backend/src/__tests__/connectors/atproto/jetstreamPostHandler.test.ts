@@ -102,6 +102,6 @@ describe('Jetstream post handler', () => {
       created,
     ]);
 
-    expect((await readActor(FOLLOWED))?.lastOutboxSyncAt).toEqual(new Date(0));
+    expect((await readActor(FOLLOWED))?.lastOutboxSyncAt?.getUTCFullYear()).toBeLessThan(2000);
   });
 });

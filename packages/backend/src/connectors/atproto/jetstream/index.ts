@@ -37,6 +37,7 @@ import {
 import { createFollowedBlueskyAccounts } from './followedAccounts';
 import { JETSTREAM_STREAM_NAME } from './health';
 import { createPostJetstreamHandler } from './postHandler';
+import { createRecentDeletions } from './recentDeletions';
 
 export type { JetstreamCollectionHandler } from './JetstreamConsumer';
 export type { JetstreamCommit } from './protocol';
@@ -48,10 +49,11 @@ export type { JetstreamCommit } from './protocol';
 export function jetstreamHandlers(): JetstreamCollectionHandler[] {
   const known = createKnownBlueskyAccounts();
   const followed = createFollowedBlueskyAccounts();
+  const deletions = createRecentDeletions();
   return [
-    createPostJetstreamHandler({ followed }),
+    createPostJetstreamHandler({ followed, deletions }),
     createLikeJetstreamHandler(known),
-    createRepostJetstreamHandler(known, followed),
+    createRepostJetstreamHandler(known, { followed, deletions }),
     createFollowJetstreamHandler(known),
   ];
 }

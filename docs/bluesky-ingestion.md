@@ -70,7 +70,7 @@ longest-waiting first, `FOLLOWED_SYNC_CONCURRENCY` at a time.
 
 With `FEDERATION_FOLLOWED_POLL_BACKOFF=enforce`
 ([federation-behaviors](./federation-behaviors.md)), an account is read every 6
-hours, 50 items at a time, while both hold:
+hours while both hold (a read after a wait asks for 100 items, one request):
 
 - **The stream is healthy**: the saved cursor is at most 5 minutes behind
   (`connectors/atproto/jetstream/health.ts`). The cursor only moves past batches every handler
@@ -82,10 +82,12 @@ hours, 50 items at a time, while both hold:
 The stream does not cover two things the read did, so under `enforce`:
 
 - a followed account's **repost of a post not yet stored** imports the original in
-  the repost handler;
+  the repost handler, unless the stream deleted that post in the last half hour
+  (the AppView can still serve it: `connectors/atproto/jetstream/recentDeletions.ts`);
 - a followed account's post or reposted original that **could not be stored** (the
   AppView had not indexed it, or the import failed) moves its
-  `last_outbox_sync_at` to the epoch, so the next tick reads the account.
+  `last_outbox_sync_at` far into the past, so the next tick reads the account. A
+  read already running does not overwrite that request.
 
 A profile edit or a changed pin of a followed account reaches Mention at the next
 read, up to 6 hours later.

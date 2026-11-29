@@ -32,6 +32,7 @@ import { importPostsByUri } from '../post.mapper';
 import type { JetstreamCollectionHandler } from './JetstreamConsumer';
 import type { JetstreamCommit } from './protocol';
 import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './followedAccounts';
+import type { RecentDeletions } from './recentDeletions';
 
 /**
  * Delete the stored posts these record deletes name, through the same cascade
@@ -73,6 +74,8 @@ export async function deleteStoredAtprotoRecords(
 export interface PostHandlerOptions {
   /** The followed accounts (the follow table by default). */
   followed?: FollowedBlueskyAccounts;
+  /** Where this handler notes the deletes, for imports other handlers start. */
+  deletions?: RecentDeletions;
 }
 
 /** The `app.bsky.feed.post` handler. */
@@ -86,6 +89,7 @@ export function createPostJetstreamHandler(
     async handle(commits) {
       const deletes = commits.filter((commit) => commit.operation === 'delete');
       const creates = commits.filter((commit) => commit.operation === 'create');
+      options.deletions?.note(deletes.map((commit) => commit.uri));
 
       if (creates.length > 0) {
         const tracked = await followed();

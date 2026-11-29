@@ -204,6 +204,7 @@ interface OutboxPagingOptions {
   maxPages: number;
   startPageUrl?: string;
   startItemOffset: number;
+  readBackTo?: Date;
 }
 
 /** Where one sync's paging stopped. */
@@ -334,6 +335,11 @@ export interface OutboxSyncOptions {
   maxPages?: number;
   startPageUrl?: string;
   startItemOffset?: number;
+  /**
+   * Stop paging once the oldest candidate collected was published before this:
+   * a followed read after a wait covers the whole wait, up to `limit`.
+   */
+  readBackTo?: Date;
 }
 
 /** The actor fields an outbox sync reads. */
@@ -578,6 +584,7 @@ export class OutboxSyncService {
             maxPages: Math.max(1, limitOrOptions.maxPages ?? 10),
             startPageUrl: limitOrOptions.startPageUrl,
             startItemOffset: limitOrOptions.startItemOffset ?? 0,
+            readBackTo: limitOrOptions.readBackTo,
           };
     const importReason =
       typeof limitOrOptions === 'number'
@@ -856,8 +863,18 @@ export class OutboxSyncService {
       }
     }
 
+    const readFarEnough = (): boolean => {
+      const oldest = candidates.at(-1);
+      if (!options.readBackTo || !oldest) return false;
+      const published = parseApPublished(
+        oldest.kind === 'note' ? oldest.note.published : oldest.activity.published,
+      );
+      return published !== undefined && published < options.readBackTo;
+    };
+
     while (
       paging.nextCursor &&
+      !readFarEnough() &&
       candidates.length < options.limit &&
       !paging.reachedEnd &&
       !paging.paginationFailed &&

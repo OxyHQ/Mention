@@ -1575,8 +1575,8 @@ export const MtnConfig = {
         healthyPollIntervalMs: 6 * 60 * 60 * 1000,
         /** Jetstream is healthy while its saved cursor is at most this far behind. */
         maxStreamLagMs: 5 * 60 * 1000,
-        /** The wider page a read after a long wait asks for (one request). */
-        pageSize: 50,
+        /** The page a read after a long wait asks for: the most one request gives. */
+        pageSize: 100,
         /** A post younger than this may still be on its way by the stream. */
         missGraceMs: 10 * 60 * 1000,
       },
@@ -1596,7 +1596,10 @@ export const MtnConfig = {
         actorWindowMs: 7 * 24 * 60 * 60 * 1000,
         /** A post younger than this may still be on its way by inbox. */
         missGraceMs: 10 * 60 * 1000,
-        /** Posts read at once from an account found to have missed one. */
+        /**
+         * The most posts a read after a wait takes, paging back to the previous
+         * read.
+         */
         catchUpLimit: 100,
       },
     },

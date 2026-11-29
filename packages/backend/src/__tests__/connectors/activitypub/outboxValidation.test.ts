@@ -266,6 +266,51 @@ describe('OutboxSyncService — collection-level zod validation', () => {
   });
 });
 
+describe('OutboxSyncService — reading back to a boundary', () => {
+  const pageUrl = (n: number) => `${OUTBOX_URL}?page=${n}`;
+
+  /** Three newest-first pages of one note each: April 3rd, 2nd and 1st. */
+  function stubPages(): ReturnType<typeof vi.fn> {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === OUTBOX_URL) {
+        return jsonResponse({ type: 'OrderedCollection', totalItems: 3, first: pageUrl(1) });
+      }
+      for (const n of [1, 2, 3]) {
+        if (url !== pageUrl(n)) continue;
+        return jsonResponse({
+          type: 'OrderedCollectionPage',
+          id: pageUrl(n),
+          ...(n < 3 ? { next: pageUrl(n + 1) } : {}),
+          orderedItems: [createNoteActivity(`back${4 - n}`, `2023-04-0${4 - n}T12:00:00Z`)],
+        });
+      }
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it.each([
+    ['stops at the first page older than it', new Date('2023-04-02T18:00:00Z'), 2],
+    ['reads on without one', undefined, 3],
+  ])('%s', async (_label, readBackTo, pages) => {
+    stubPages();
+
+    const result = await outboxSyncService.syncOutboxPostsDetailed(
+      {
+        uri: ACTOR_URI,
+        acct: 'alice@mastodon.social',
+        outboxUrl: OUTBOX_URL,
+        oxyUserId: 'oxy_alice',
+      },
+      { limit: 100, readBackTo },
+    );
+
+    expect(result.pagesFetched).toBe(pages);
+    expect(result.importedPublishedAt).toHaveLength(pages);
+  });
+});
+
 describe('OutboxSyncService — per-item zod validation', () => {
   it('records discovery origin and later requested-profile necessity without changing origin', async () => {
     stubOutbox(

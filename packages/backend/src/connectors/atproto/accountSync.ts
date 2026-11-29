@@ -29,7 +29,7 @@ import {
   claimOutboxBackfill,
   findAtprotoFollowedSyncCandidates,
   findAtprotoHistoryBackfillCandidates,
-  stampLastOutboxSyncAt,
+  stampAtprotoRead,
   updateOutboxBackfill,
   type AtprotoHistoryCandidate,
 } from '../../db/federation/actorRepository';
@@ -108,8 +108,9 @@ export async function importAccountPosts(
  * Read the newest page of each followed Bluesky account that is due.
  *
  * While Jetstream is healthy it already delivers their posts, so with the backoff
- * enforced an account is read every `healthyPollIntervalMs` instead, with a wider
- * page. Any doubt about the stream keeps the 15-minute cadence. In `shadow` the
+ * enforced an account is read every `healthyPollIntervalMs` instead. Any doubt
+ * about the stream keeps the 15-minute cadence. A read that comes after a longer
+ * wait asks for a wider page, whatever the stream's health by then. In `shadow` the
  * cadence is unchanged and the log says how many reads would have been skipped,
  * and how many reads found a post the stream should have delivered.
  */
@@ -132,12 +133,17 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
   let wouldWait = 0;
   let missed = 0;
   await mapWithConcurrency(candidates, FOLLOWED_SYNC_CONCURRENCY, async (candidate) => {
+    const lastRead = candidate.lastOutboxSyncAt;
+    const waited =
+      mode === 'enforce' &&
+      lastRead !== null &&
+      now.getTime() - lastRead.getTime() > 2 * FOLLOWED_SYNC_DUE_MS;
     // The last read of an account the stream has been delivering since before it.
     const coveredSince = healthy && candidate.pushCovered ? candidate.lastOutboxSyncAt : null;
     if (coveredSince && coveredSince >= pushCoveredDue) wouldWait++;
     try {
       const { posts } = await importAccountPosts(candidate.uri, {
-        limit: backingOff ? pageSize : FOLLOWED_SYNC_PAGE_SIZE,
+        limit: waited ? pageSize : FOLLOWED_SYNC_PAGE_SIZE,
       });
       // A post created since that read, old enough that the stream should have
       // stored it, and new to this one: push did not deliver it.
@@ -152,7 +158,7 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
     }
     // A failed read is still a finished attempt (the profile-view rule): the
     // account goes to the back of the queue instead of being retried every tick.
-    await stampLastOutboxSyncAt(candidate.id);
+    await stampAtprotoRead(candidate.id, lastRead);
   });
   // A log line, not a counter: Mention's Prometheus counters are not scraped.
   logger.info('[atproto] synced followed accounts', {

@@ -609,7 +609,7 @@ class FederationJobScheduler {
       staleThreshold,
       followedUris,
       ACTOR_REFRESH_BATCH_SIZE,
-      { followerUris, excludeUris: waitingUris },
+      { followerUris, excludeUris: waitingUris, skipAtproto: !atprotoConnector.enabled },
     );
 
     if (staleActors.length === 0) return;
@@ -760,9 +760,22 @@ class FederationJobScheduler {
     plan: FollowedPollPlan | undefined,
     now: number,
   ): Promise<boolean> {
+    const { catchUpLimit, dueSlackMs, minPollIntervalMs, missGraceMs } =
+      MtnConfig.federation.followedPollBackoff.activityPub;
+    // After a wait, one page may not reach back to the previous read: this one
+    // pages until it does. Decided before reading, since the posts push missed
+    // can sit under newer ones it delivered.
+    const waitedSince =
+      config.federation.followedPollBackoff === 'enforce' &&
+      plan?.state &&
+      now - plan.state.readAt > minPollIntervalMs + dueSlackMs
+        ? plan.state.readAt
+        : undefined;
     const result = await activityPubConnector.syncOutboxPostsDetailed(actor, {
-      limit: FOLLOWED_OUTBOX_LIMIT,
       importReason: 'followed_outbox',
+      ...(waitedSince === undefined
+        ? { limit: FOLLOWED_OUTBOX_LIMIT }
+        : { limit: catchUpLimit, readBackTo: new Date(waitedSince - missGraceMs) }),
     });
     if (!plan) return false;
     const poll = {
@@ -773,20 +786,6 @@ class FederationJobScheduler {
     // A read `shadow` made during a wait is one `enforce` would not have: it
     // moves the schedule only when it found something missed.
     if (plan.due || missed) await recordFollowedPoll(plan, poll, now);
-
-    const { catchUpLimit, minPollIntervalMs } =
-      MtnConfig.federation.followedPollBackoff.activityPub;
-    // After a long wait one page may not reach back to what was already stored.
-    if (
-      missed &&
-      config.federation.followedPollBackoff === 'enforce' &&
-      (plan.state?.intervalMs ?? 0) > minPollIntervalMs
-    ) {
-      await activityPubConnector.syncOutboxPostsDetailed(actor, {
-        limit: catchUpLimit,
-        importReason: 'followed_outbox',
-      });
-    }
     return missed && (plan.state?.intervalMs ?? 0) > minPollIntervalMs;
   }
 

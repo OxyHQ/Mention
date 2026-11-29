@@ -196,9 +196,13 @@ describe('followed sync while Jetstream is healthy', () => {
     await syncFollowedAtprotoAccounts(now);
 
     expect(reads()).toEqual(
-      [accounts.overdue, accounts.justFollowed, accounts.untracked]
-        .map((uri) => [uri, pageSize] as const)
-        .sort(),
+      (
+        [
+          [accounts.overdue, pageSize],
+          [accounts.justFollowed, FOLLOWED_SYNC_PAGE_SIZE],
+          [accounts.untracked, pageSize],
+        ] as const
+      ).toSorted(),
     );
   });
 
@@ -211,10 +215,16 @@ describe('followed sync while Jetstream is healthy', () => {
 
     await syncFollowedAtprotoAccounts(now);
 
+    // Everyone is read; a read after a wait still asks for the wider page.
     expect(reads()).toEqual(
-      Object.values(accounts)
-        .map((uri) => [uri, FOLLOWED_SYNC_PAGE_SIZE] as const)
-        .sort(),
+      (
+        [
+          [accounts.delivered, pageSize],
+          [accounts.overdue, pageSize],
+          [accounts.justFollowed, FOLLOWED_SYNC_PAGE_SIZE],
+          [accounts.untracked, pageSize],
+        ] as const
+      ).toSorted(),
     );
   });
 
@@ -237,6 +247,35 @@ describe('followed sync while Jetstream is healthy', () => {
     await syncFollowedAtprotoAccounts(now);
 
     expect(reads().map(([uri]) => uri)).toContain(accounts.delivered);
+    // Answered: stamped like any read.
+    expect((await readActor(accounts.delivered))?.lastOutboxSyncAt?.getTime()).toBeGreaterThan(
+      now.getTime() - MINUTE,
+    );
+  });
+
+  it.each([
+    ['none pending when it started', false],
+    ['one already pending when it started', true],
+  ])('keeps a catch-up requested during a read, with %s', async (_label, pending) => {
+    const accounts = await seedAccounts();
+    await streamBehind(MINUTE);
+    if (pending) await requestAtprotoCatchUp([accounts.overdue], now.getTime() - MINUTE);
+    mocks.importAuthorFeed.mockImplementation(async (actor: { externalId: string }) => {
+      // The page is already fetched; the stream now misses a newer post.
+      if (actor.externalId === accounts.overdue) {
+        await requestAtprotoCatchUp([accounts.overdue], now.getTime());
+      }
+      return { posts: [] };
+    });
+
+    await syncFollowedAtprotoAccounts(now);
+    expect((await readActor(accounts.overdue))?.lastOutboxSyncAt?.getUTCFullYear()).toBeLessThan(
+      2000,
+    );
+
+    mocks.importAuthorFeed.mockClear();
+    await syncFollowedAtprotoAccounts(new Date(now.getTime() + MINUTE));
+    expect(reads().map(([uri]) => uri)).toContain(accounts.overdue);
   });
 });
 
