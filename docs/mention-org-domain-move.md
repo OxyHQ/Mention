@@ -595,6 +595,27 @@ Measured (all directions work, unlike GoToSocial):
 Baselines: Mastodon sees `acct oxyqa…@mention.earth`, followers 1, following 1, statuses 2, with the
 relationship mutual.
 
+### QA switch, 2026-11-29 (one account)
+
+- **Live 03:35 UTC:** #2123 plus #2137 (`FEDERATION_HANDLE_DOMAIN=mention.org`, rollout list = the QA
+  identity), task definition `oxy-mention:1030`.
+- **WebFinger:** for the QA account, both hosts and all three resource forms (`acct:@org`,
+  `acct:@earth`, the actor URL) answer `subject acct:qa@mention.org` with `self` on
+  `mention.earth/ap/users/qa`. The control account (`nate`) is unchanged.
+- **Actor:** `webfinger: "qa@mention.org"`. `id`, `inbox` and `url` are unchanged.
+- **Mastodon 4.7.6, renamed in place:** looking up `@qa@mention.org` renamed the existing row
+  (`117697303684172337`) to `qa@mention.org`. `@qa@mention.earth` resolves to the same row, so there is
+  no duplicate.
+  - Followers, statuses and the mutual follow are unchanged.
+  - The old post is still liked and boosted on both sides (Mention: likes 1, boosts 1).
+  - A post after the switch was delivered, and its like came back.
+  - Mentions addressed to `@qa@mention.org` **and** to the old `@qa@mention.earth` both reached Mention.
+- **Not yet tested: `Update(Person)` to followers.** `announceFederationHandles` found 0 candidates
+  (`unresolvable: 1`). It selects accounts through `actor_key_pairs`, which Mention no longer writes
+  since signing keys moved to Oxy, so every newer account, the QA one included, is invisible to it.
+  The fix (select accounts that have remote followers) is with #2123's author. Until then, a
+  follower's server renames the account only on a new lookup or its periodic refresh.
+
 ### AT Protocol / Bluesky (proposal only, nothing changed)
 
 - Mention reads AT Protocol and does not host identities: no PDS, no `did:web`, no `*.mention.earth`
