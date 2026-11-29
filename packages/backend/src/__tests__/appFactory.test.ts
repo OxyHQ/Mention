@@ -601,6 +601,17 @@ describe('createApp', () => {
     expect(response.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
   });
 
+  it('keeps window.opener for its own popups so the Oxy bridge can answer (oxy#2368)', async () => {
+    // `same-origin` (helmet's default) severed the bridge popup's opener, so
+    // sign-in never reached the browser's shared Oxy device.
+    const { createApp } = await import('../app');
+    const response = await request(createApp(createDependencies()))
+      .get('/plus')
+      .set('Host', 'mention.earth')
+      .expect(200);
+    expect(response.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+  });
+
   it('allows Peable checkout and hosted card fields on the actual apex document', async () => {
     const { createApp } = await import('../app');
     const response = await request(createApp(createDependencies()))
