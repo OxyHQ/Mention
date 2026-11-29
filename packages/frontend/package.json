@@ -64,7 +64,8 @@
       "<rootDir>/jest.setup.ts"
     ],
     "setupFilesAfterEnv": [
-      "<rootDir>/test-support/bloomStrings.setup.ts"
+      "<rootDir>/test-support/bloomStrings.setup.ts",
+      "<rootDir>/test-support/bloomFonts.setup.ts"
     ],
     "resolver": "react-native-reanimated/jest/resolver",
     "moduleNameMapper": {
