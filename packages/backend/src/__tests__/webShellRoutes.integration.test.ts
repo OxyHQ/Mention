@@ -106,6 +106,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, userSettings } from '../db/schema';
 import { eq } from 'drizzle-orm';
+import { PostVisibility } from '@mention/shared-types';
 import type { PostRecordInput } from '../db/posts/postRecord';
 import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
@@ -113,7 +114,7 @@ const scope = postScope('web-shell');
 const AUTHOR = scope.user('author');
 
 const SHELL =
-  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Mention</title></head>' +
+  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="mention-first-frame" content="1"><title>Mention</title></head>' +
   '<body><div id="root"></div><script src="/_expo/static/js/web/entry.js" defer></script></body></html>';
 
 /** An id that matches no row — the "missing post" case, and a browser fast-path probe. */
@@ -125,6 +126,14 @@ function profileJsonLd(html: string): Record<string, unknown> {
     /<script data-mention-seo="true" type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
   if (!match) throw new Error('no JSON-LD in the document');
   return JSON.parse(match[1]) as Record<string, unknown>;
+}
+
+/** The document with the server's first-frame layer taken out. */
+function withoutFirstFrame(html: string): string {
+  return html.replace(
+    /<div id="mention-prerender" data-mention-prerender>[\s\S]*?<\/main><\/div>/,
+    '',
+  );
 }
 
 function makeApp() {
@@ -487,7 +496,7 @@ describe('webShell routes (integration)', () => {
     expect(cardTags).not.toContain('files.remote.social/avatars');
   });
 
-  it('serves profile metadata without modifying the SPA body to a browser', async () => {
+  it("serves profile metadata, leaving the app's own body unmodified, to a browser", async () => {
     stubFetch({
       ok: true,
       body: { data: { username: 'nate', name: { displayName: 'Nate' }, bio: 'bio' } },
@@ -507,7 +516,8 @@ describe('webShell routes (integration)', () => {
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@nate">',
     );
     expect(res.text).toContain('<div id="root"></div>');
-    expect(res.text.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
+    // The app's own body is untouched; the first frame is a layer ahead of it.
+    expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
       SHELL.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0],
     );
     expect(res.text).toContain('rel="preconnect"');
@@ -605,6 +615,8 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
     );
+    // A copy of another server's account gets no first frame.
+    expect(res.text).not.toContain('mention-prerender');
   });
 
   it('serves a federated profile flagged by Oxy as noindex,follow', async () => {
@@ -622,6 +634,29 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@remote">',
     );
+  });
+
+  it("serves a local profile's first frame, and none for a colour it cannot paint", async () => {
+    stubFetch({
+      ok: true,
+      body: { data: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' }, bio: 'Hola' } },
+    });
+    const plain = await request(makeApp()).get('/@nate');
+    expect(plain.status).toBe(200);
+    expect(plain.text).toContain('<div id="mention-prerender" data-mention-prerender>');
+    expect(plain.text).toContain('<h1 class="mp-pf-name"><a href="/@nate">Nate</a></h1>');
+    expect(plain.text).toContain('Hola</p>');
+
+    // A colour whose palette the release does not serve: no frame at all.
+    stubFetch({
+      ok: true,
+      body: {
+        data: { id: AUTHOR, username: 'nate2', name: { displayName: 'Nate' }, color: '#ff0088' },
+      },
+    });
+    const seeded = await request(makeApp()).get('/@nate2');
+    expect(seeded.status).toBe(200);
+    expect(seeded.text).not.toContain('mention-prerender');
   });
 
   it("tells search engines a local profile's public post count", async () => {
@@ -947,7 +982,7 @@ describe('webShell routes (integration)', () => {
     );
   });
 
-  it('serves post metadata without modifying the SPA body to a browser', async () => {
+  it("serves post metadata, leaving the app's own body unmodified, to a browser", async () => {
     stubPublicAuthor();
     const postId = await seedOgPost();
 
@@ -966,7 +1001,8 @@ describe('webShell routes (integration)', () => {
       '<meta data-mention-seo="true" property="og:title" content="Nate on Mention: &quot;hi there&quot;">',
     );
     expect(res.text).toContain('<div id="root"></div>');
-    expect(res.text.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
+    // The app's own body is untouched; the first frame is a layer ahead of it.
+    expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
       SHELL.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0],
     );
     expect(vi.mocked(postHydrationService.hydratePosts)).toHaveBeenCalled();
@@ -1118,6 +1154,32 @@ describe('webShell post OG sensitivity gate', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="index,follow">',
     );
+  });
+
+  it('serves an ungated public post with its first frame, and a gated one without', async () => {
+    const open = await seedOgPost();
+    mockHydrated(open, { content: { text: 'plain words for everyone' } } as Partial<HydratedPost>);
+    const page = await crawl(open);
+    expect(page.text).toContain('<div id="mention-prerender" data-mention-prerender>');
+    expect(page.text).toContain('plain words for everyone');
+    // Signed-in readers never see it (their view is their own), by a hashed gate.
+    expect(page.text).toContain('<script data-mention-frame-gate>');
+    expect(page.text.indexOf('id="mention-prerender"')).toBeLessThan(
+      page.text.indexOf('id="root"'),
+    );
+
+    const gated = await seedGatedPost({ metadata: { isSensitive: true } });
+    const gatedPage = await crawl(gated);
+    expect(gatedPage.text).not.toContain('mention-prerender');
+    expect(gatedPage.text).not.toContain(SENSITIVE_BODY);
+  });
+
+  it('serves no first frame for a post that is not public', async () => {
+    const postId = await seedOgPost({ visibility: PostVisibility.PRIVATE });
+    mockHydrated(postId);
+    const res = await crawl(postId);
+    expect(res.text).not.toContain('mention-prerender');
+    expect(res.text).not.toContain('hi there');
   });
 
   it('emits NO og:image for a post tagged with an NSFW hashtag', async () => {
@@ -1426,5 +1488,109 @@ describe('webShell post OG sensitivity gate', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="twitter:card" content="summary_large_image">',
     );
+  });
+});
+
+/**
+ * `/p/<id>` content negotiation. Pasting a Mention post link into another
+ * server's search (Mastodon's `ResolveURLService`) fetches the link with an
+ * ActivityPub `Accept`; it used to get the HTML page and found nothing. It now
+ * gets one 302 to the post's object, whose id stays on mention.earth on both web
+ * hosts, while browsers and crawlers keep the page.
+ */
+describe('webShell post ActivityPub negotiation', () => {
+  /** What Mastodon 4.x sends when it resolves a pasted URL. */
+  const MASTODON_SEARCH = {
+    Accept:
+      'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams", text/html;q=0.1',
+    'User-Agent': 'http.rb/5.2.0 (Mastodon/4.5.0; +https://mastodon.example/)',
+  };
+
+  function fetchAs(postId: string, host: string, headers: Record<string, string>) {
+    return request(makeApp()).get(`/p/${postId}`).set('Host', host).set(headers);
+  }
+
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    stubPublicAuthor();
+  });
+
+  it.each(['mention.org', 'mention.earth'])(
+    'resolves a Mastodon search fetch on %s to the Note id on mention.earth',
+    async (host) => {
+      const postId = await seedOgPost();
+
+      const res = await fetchAs(postId, host, MASTODON_SEARCH);
+
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${postId}`);
+      expect(res.headers.vary).toContain('Accept');
+      // Never stored by an edge or a client cache under the page's URL.
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).not.toContain('<div id="root">');
+      expect(postHydrationService.hydratePosts).not.toHaveBeenCalled();
+    },
+  );
+
+  it('negotiates on a bare profiled ld+json Accept too', async () => {
+    const postId = await seedOgPost();
+    const res = await fetchAs(postId, 'mention.org', {
+      Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${postId}`);
+  });
+
+  it('still serves the page to a browser and a crawler, varying on Accept', async () => {
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    for (const headers of [
+      {
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/125 Safari/537.36',
+      },
+      { 'User-Agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' },
+    ]) {
+      const res = await fetchAs(postId, 'mention.org', headers);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/html');
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers.vary).toContain('Accept');
+    }
+  });
+
+  it('sends a repost to the object it reposts', async () => {
+    const originalId = await seedOgPost();
+    const repostId = await seedOgPost({ type: PostType.REPOST, boostOf: originalId });
+    const res = await fetchAs(repostId, 'mention.org', MASTODON_SEARCH);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${originalId}`);
+  });
+
+  it('sends a copy of a remote post to the remote object, never a Mention id', async () => {
+    const remote = `https://origin.example/users/someone/statuses/${scope.name}-1`;
+    const postId = await seedOgPost({
+      federation: { activityId: remote, url: 'https://origin.example/@someone/1' },
+    });
+    const res = await fetchAs(postId, 'mention.org', MASTODON_SEARCH);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(remote);
+  });
+
+  it('answers 404, naming no author, for a post the page would not show', async () => {
+    const privateId = await seedOgPost({ visibility: PostVisibility.PRIVATE });
+    const draftId = await seedOgPost({ status: 'draft' });
+    const hiddenAuthorId = await seedOgPost({ oxyUserId: scope.user('hidden') });
+    getUsersByIds.mockImplementation(async (ids) =>
+      ids.filter((id) => id !== scope.user('hidden')).map((id) => ({ id, username: 'nate' })),
+    );
+    for (const postId of [privateId, draftId, hiddenAuthorId, ABSENT_POST_ID]) {
+      const res = await fetchAs(postId, 'mention.org', MASTODON_SEARCH);
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).not.toContain('nate');
+    }
   });
 });

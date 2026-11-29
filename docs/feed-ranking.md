@@ -156,6 +156,100 @@ media/poll. It does not impose a language-biased minimum prose length: brief
 text such as “Sí” or “猫” survives and the spam, trusted-quality, engagement,
 freshness and personalization branches make the remaining decision.
 
+**Do not move the rollout to `enforce` as it stands.** The Stage-A baseline
+scores a post with no caption at quality 0 (base, minus the tiny-text, no-letter
+and no-real-text penalties), and `lowEffortGate` rejects a trusted quality at or
+below 0.2 even when the post carries media. Enforcing it would remove captionless
+drawings, comics and photos from discovery. The rules below do not read that
+score.
+
+## Recommendation quality
+
+Rules for what Mention puts in front of a reader who did not choose it
+(`mtn/feed/recommendation/`, thresholds in `MtnConfig.feed.recommendationQuality`).
+They are always on, independent of `DISCOVERY_GATE_ROLLOUT`, and read only the
+shape of a post or of an account's recent posts: never its subject or viewpoint.
+
+**Where.** Definitions with `execution.recommendation`: For You (its discovery
+lanes, the signed-out page and the never-blank fallback), Explore, Videos, Media,
+Trending and Popular with Friends. Following, profiles, lists, saved, hashtag,
+topic, trend and custom feeds, search and import are untouched.
+
+**Who is exempt.** For a signed-in reader: their own posts, followed authors and
+communities, subscribed-list members, bell subscriptions, accepted co-authors
+among those, authors with a real learned relationship
+(`candidateSources.minAffinityAuthorWeight`), and anything a following, list or
+bell lane offered. The affinity lane also admits authors by topic and hashtag
+interest, so it is screened (`SourceModule.recommendsUnchosen`).
+
+| Rule (`reason`)    | Rejects                                                                                                                                                                                                                                                             | Measured on owner labels                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `image_farm`       | An image (no video or GIF; no poll, article, event, room or podcast) with at most 40 letters of its own, from an account where at least 60% of its last 30 original posts (read among its last 60 public posts) have that shape, and at least 6 originals are known | 36 bad, 1 follow-only, 4 good                |
+| `hashtag_stuffing` | At least 3 hashtags and `hashtags x 3 >=` words of prose                                                                                                                                                                                                            | 1 bad, 0 good                                |
+| `broken_body`      | A body holding `javascript:void(0)`                                                                                                                                                                                                                                 | Seen in production, none in the labelled set |
+
+The labels are 520 owner judgements of posts and videos (116 bad, 42 follow-only,
+362 good). Together the rules catch 37 of the bad (32%) at 4 of the good (1.1%).
+"Own letters" excludes links, hashtags and mentions, and includes a link post's
+headline. Both length rules abstain on text in Han, kana, Hangul, Bopomofo, Thai,
+Lao, Khmer or Myanmar script: their thresholds were never measured there, a whole
+sentence can run well under forty letters, and a Korean word is often two. A
+picture with no such caption, or a body that is only hashtags, is still judged. The image shape alone is not a rule: it also catches 4% of the good, so
+the account's history decides, which is what keeps an artist who also writes.
+Short text posts and short-captioned videos are deliberately not filtered (the
+owner approves most of them), and there are no keyword lists. The hashtag rule has
+little evidence behind it, and an art post captioned mostly with tags meets it.
+
+**Cost and failure.** A screen is two primary-key reads over the candidates that
+arrive as shells (assembled candidates need none), plus, for authors of
+short-captioned images only, history statements of 25 authors (at most 100 a
+request), each author bounded by `posts_owner_chrono_idx` and each statement by a
+2 s timeout. Histories are cached for an hour (ten minutes below the minimum
+sample) in Redis with a one-minute
+in-process copy; concurrent pages share a read, and a task whose read failed
+leaves the database alone for 30 s. It fails open: unreadable evidence, or
+evidence not ready within `screenDeadlineMs`, keeps the candidate.
+
+**Backfill and cursors.** Rejection happens before a candidate takes a pool slot
+or a page position. The popular fallback overfetches and reads up to
+`maxScanWindows` (two) windows, and its cursor continues after the last row
+consumed; ranked sessions keep their two source windows per request. When a
+further window fails and something is already collected, these surfaces serve it
+with a cursor that offers the failed window again.
+
+**An unreadable follow list.** If Oxy cannot answer who a signed-in reader
+follows, the screen and the variety abstain for that request, so followed authors
+are never judged as strangers.
+
+**Page variety** applies to signed-out pages, popular-fallback pages, and every
+page of Explore and Trending
+(`packages/backend/src/mtn/feed/recommendation/pageVariety.ts`):
+
+- near-identical text from different authors appears once per page (identical
+  text of 25 letters or more, or 60% shared five-word shingles);
+- one author holds at most `ranking.diversity.maxPerAuthorPerPage` **posts**, so
+  a three-post thread counts three (the ranked session's cap counts thread slices,
+  which admits nine posts of one account, and the popular fallback had no cap);
+- one trending story (`storyIndex` over `trendTerms`) holds at most 3, and one
+  primary topic at most a quarter of the page.
+
+A post over a cap is deferred and fills the page only if it would otherwise be
+short. A ranked session keeps it pending and drops a collapsed copy; the popular
+fallback and the stateless ranked page have nowhere to defer to, so a deferred
+post can be skipped for that scroll.
+
+**Switching off.** `recommendationQuality.enabled: false` removes the screen and
+the variety; `pageVariety.enabled: false` removes the variety alone. Both need a
+deploy. Bump `revision` when a rule changes membership: it separates the
+anonymous-cache namespace, and ranked sessions bind to the whole block, so older
+continuations answer the typed 410. Explore's first page from the previous
+namespace stands in, without its continuation, until one is built under the
+current rules.
+
+**Metrics:** `feed_recommendation_rejected_total{reason,descriptor}`,
+`feed_recommendation_held_total{reason,descriptor}` and
+`feed_recommendation_screen_unavailable_total{reason,descriptor}`.
+
 **Search is Postgres full-text.**
 `postContentVariants.searchVector` is a generated `tsvector` column,
 `to_tsvector('english', coalesce(body, ''))`, queried with
@@ -215,7 +309,16 @@ scores. Pre-scored sources retain their own score order.
 
 - Candidates (`mtn/feed/feeds/forYouCandidateSources.ts`): multi-source,
   bounded, parallel — following, affinity, topic/language/region match,
-  trending, global discovery (always SFW).
+  trending, global discovery (always SFW). A `preferredAuthors` entry admits its
+  author to affinity (and to the gate's interest bypass) only from
+  `minAffinityAuthorWeight`: a view creates no entry, and stored zero-weight
+  entries are ignored.
+- Follower counts: on recommendation surfaces a federated author is judged by the
+  count their origin reports (`federated_actors.followers_count`); Oxy's count
+  holds only follows made through this server. Unknown is neutral, and authority
+  stays within `ranking.authority` (0.9 to 1.4), so audience cannot outweigh the
+  rest of the score. Following's relevance sort and custom feeds keep Oxy's
+  figure.
 - Signals (config in `packages/shared-types/src/mtn/config.ts`): author
   authority (bounded log-scale follower count), AI + deterministic
   quality/spam/toxicity (provenance-gated), engagement weights, diversity
@@ -278,6 +381,30 @@ translates on its own, and an edit drops them.
 The language filter describes the post text, not speech or text embedded inside
 video frames. Mention does not transcribe audio or OCR video as part of feed
 selection.
+
+### The Videos lanes with a reader language
+
+The language predicate is two array overlaps with their own GIN indexes, and
+Postgres may drive a video lane from them: every post in the reader's languages
+is read before the page, so the cost grows with the language, not the page. On
+2026-11-29 the anonymous Videos feed (`popularVideos`) answered `en` in 1.8 s,
+`de` in 11.6 s and `es` with `503 FEED_SOURCE_UNAVAILABLE` at the 15 s statement
+timeout. `engine/sources/videoLanguageWindow.ts` bounds both lanes:
+
+- The bounded form takes the newest 5,000 qualifying videos from
+  `post_media_video_chrono_idx` (after the seen set), probes those posts by id
+  and applies the language there. Its cost does not depend on the language.
+- `videos` (chronological) runs the bounded form first: a full page from it is
+  the page the unbounded statement returns. An underfilled window (a rarely
+  posted language) runs the unbounded statement under a 4 s budget and keeps the
+  short page if that runs out.
+- `popularVideos` (engagement order) runs the unbounded statement first under the
+  same budget, so a language that finishes keeps the all-time order. One that
+  does not is ranked **within the window**, and that process goes straight to the
+  window for those languages and media filters for 10 minutes. Its pagination
+  ends with the window.
+
+A reader with no language predicate takes neither path.
 
 MCP feed tools accept an optional explicit `lang` tag. Their delegated Oxy client
 does not expose the owner-profile language read: without a warm viewer-language

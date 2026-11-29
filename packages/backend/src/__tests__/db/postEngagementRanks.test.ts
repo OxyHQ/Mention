@@ -5,12 +5,12 @@
  * (`db/posts/engagementRankScan.ts`) depends on and none of which a feed test
  * would notice going false until a ranking drifted:
  *
- *  1. `post_engagement_rank()` (SQL, migration 0143) computes EXACTLY
+ *  1. `post_engagement_rank()` (SQL, migration 0146) computes EXACTLY
  *     `engagementRankSql` (TypeScript, the weights in `MtnConfig`): the same
  *     float8 for every counter combination, so a retuned weight that is not
  *     carried into a migration fails here instead of silently reordering the
  *     popular feeds by stale weights.
- *  2. The triggers (0144) keep the table equal to its definition through every
+ *  2. The triggers (0147) keep the table equal to its definition through every
  *     write that changes membership or a stored column: insert, counter bumps,
  *     the rank returning to 0, visibility and status, `created_at`, `is_reply`,
  *     languages, id, delete.

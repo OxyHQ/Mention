@@ -175,15 +175,20 @@ class AnonFeedCache {
    * or is about to, and the next page would answer 410 (the app reloads page
    * one once per cursor, gets the same stale page and cursor, and stops). The
    * reader gets the posts, and the rebuilt page brings a live cursor.
+   * `withoutContinuation` drops it whatever the age, for a page whose session the
+   * current rules refuse.
    */
   async readStale(
     key: string,
     requestLanguages?: RequestLanguages,
+    options: { withoutContinuation?: boolean } = {},
   ): Promise<CacheableFeedResponse | null> {
     const stored = await cache.get<StoredAnonFeed>(key);
     if (!stored?.entry?.page) return null;
     const page = await revalidateAnonymousFeed(stored.entry, requestLanguages);
-    if (Date.now() - stored.cachedAt < ANON_CONTINUATION_LIFETIME_MS) return page;
+    const continues =
+      !options.withoutContinuation && Date.now() - stored.cachedAt < ANON_CONTINUATION_LIFETIME_MS;
+    if (continues) return page;
     const { nextCursor: _expired, ...rest } = page;
     return { ...rest, hasMore: false };
   }

@@ -251,6 +251,19 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
       'CREATE INDEX posts_repost_of_idx ON public.posts USING btree (repost_of, created_at DESC NULLS LAST)',
   },
   {
+    name: 'posts_written_by_oxy_user_id_idx',
+    table: 'posts',
+    serves:
+      "account erasure re-attributing the posts an account wrote on someone else's behalf " +
+      '(`erasureSteps` posts.writtenByOxyUserId, `eq(posts.writtenByOxyUserId, id)`). Without it the ' +
+      'step was a sequential scan of every post, ~14 s, past the statement timeout, so one erasure ' +
+      'retried ~60 times an hour (production, 2026-11-29). PARTIAL: nearly every row is NULL and ' +
+      'nothing asks for the NULL side',
+    definition:
+      'CREATE INDEX posts_written_by_oxy_user_id_idx ON public.posts USING btree (written_by_oxy_user_id) ' +
+      'WHERE (written_by_oxy_user_id IS NOT NULL)',
+  },
+  {
     name: 'posts_one_repost_per_account_key',
     table: 'posts',
     serves:
@@ -461,6 +474,18 @@ const OTHER_TABLE_INDEXES: readonly ClassifiedIndex[] = [
     definition:
       'CREATE INDEX post_authorships_author_chrono_idx ON public.post_authorships ' +
       'USING btree (oxy_user_id, status, post_created_at DESC NULLS LAST, post_id DESC NULLS LAST)',
+  },
+  {
+    name: 'post_media_video_media_id_idx',
+    table: 'post_media',
+    serves:
+      'the hourly video metadata repair paging video files in media_id order ' +
+      '(`scripts/lib/reconcileVideoMetadata.ts` nextFiles). Through post_media_media_id_idx each ' +
+      '100-video page also walked every image row: 1,339 blocks, 54 ms (production, 2026-11-29); ' +
+      'here an index-only scan, 88 blocks, 0.84 ms. PARTIAL: only video rows',
+    definition:
+      'CREATE INDEX post_media_video_media_id_idx ON public.post_media USING btree (media_id) ' +
+      "WHERE (type = 'video'::text)",
   },
   {
     name: 'post_media_video_chrono_idx',

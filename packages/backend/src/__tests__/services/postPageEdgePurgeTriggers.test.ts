@@ -45,7 +45,12 @@ import { applyDecisionEnforcement } from '../../services/moderation/ModerationEn
 import { eraseAccountPosts } from '../../services/accounts/accountErasure/erasePosts';
 import { deleteBatchPosts } from '../../services/accounts/channelDeletion/channelCascadeQueries';
 import { absorbTransportCopy } from '../../connectors/shared/transportCopies';
-import { runAuthorPostPagePurge } from '../../services/webshell/authorPostPagePurge';
+import {
+  AUTHOR_SWEEP_BATCH,
+  runAuthorPostPagePurge,
+} from '../../services/webshell/authorPostPagePurge';
+import { posts } from '../../db/schema/posts';
+import { uuidv7 } from '@oxy.so/db';
 import { findDependentPostIds } from '../../services/webshell/postPageDependents';
 import { clearServiceScope, readPost, seedPost, serviceScope } from '../helpers/serviceFixtures';
 
@@ -271,12 +276,34 @@ describe('an author Mention no longer shows', () => {
 
     expect(mocks.authorSeoPolicy).toHaveBeenCalledWith(hidden);
     expect(swept).toBe(2);
-    expect(mocks.purgePostPages).toHaveBeenCalledWith(
-      expect.arrayContaining([shown.id, boost.id]),
-      'author_hidden',
-      { priority: 'sweep' },
+    expect(purgedFor('author_hidden').sort()).toEqual([shown.id, boost.id].sort());
+    for (const [, , options] of mocks.purgePostPages.mock.calls) {
+      expect(options).toEqual({ priority: 'sweep' });
+    }
+  });
+
+  it('pages a widely boosted batch, so every boost is covered and no call exceeds a page', async () => {
+    const hidden = scope.user('boosted');
+    const original = await seedPost(scope, { oxyUserId: hidden });
+    // One boost per account (`posts_one_repost_per_account_v2_key`).
+    const boostRows = Array.from({ length: AUTHOR_SWEEP_BATCH + 1 }, (_, i) => ({
+      id: uuidv7(),
+      oxyUserId: scope.user(`booster-${i}`),
+      type: PostType.REPOST,
+      repostOf: original.id,
+      visibility: PostVisibility.PUBLIC,
+      status: 'published' as const,
+    }));
+    await getDb().insert(posts).values(boostRows);
+
+    const { swept } = await runAuthorPostPagePurge(hidden);
+
+    expect(swept).toBe(AUTHOR_SWEEP_BATCH + 2);
+    const sizes = mocks.purgePostPages.mock.calls.map(([ids]) => (ids as string[]).length);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(AUTHOR_SWEEP_BATCH);
+    expect(new Set(purgedFor('author_hidden'))).toEqual(
+      new Set([original.id, ...boostRows.map((row) => row.id)]),
     );
-    expect(purgedFor('author_hidden')).toHaveLength(2);
   });
 
   it('sweeps nothing when the page would still show them', async () => {

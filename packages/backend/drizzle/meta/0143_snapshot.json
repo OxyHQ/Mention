@@ -1,5 +1,5 @@
 {
-  "id": "75516e94-4e93-41e9-9a2c-c848d6fad7e6",
+  "id": "5a3d5a69-b869-40d5-9922-0fe1813c9a5d",
   "prevId": "bbf44c33-817b-4d01-ac44-bf02e352d324",
   "version": "7",
   "dialect": "postgresql",
@@ -4419,18 +4419,18 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "(\"federated_actors\".\"protocol\" = 'atproto' or \"federated_actors\".\"domain\" = 'bsky.brid.gy') and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "federated_actors_atproto_cheap_history_idx": {
           "name": "federated_actors_atproto_cheap_history_idx",
           "columns": [
             {
               "expression": "\"outbox_backfill_last_run_at\" asc nulls first",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             },
             {
@@ -4441,10 +4441,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"federated_actors\".\"protocol\" = 'atproto' and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false and (\"federated_actors\".\"outbox_backfill_status\" is null or \"federated_actors\".\"outbox_backfill_status\" in ('pending', 'failed')) and \"federated_actors\".\"last_outbox_sync_at\" is not null and \"federated_actors\".\"posts_count\" > 0 and \"federated_actors\".\"posts_count\" <= 200",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -6092,6 +6092,21 @@
           "where": "\"custom_feeds\".\"is_public\"",
           "concurrently": false,
           "method": "btree",
+          "with": {}
+        },
+        "custom_feeds_search_fold_trgm_gin": {
+          "name": "custom_feeds_search_fold_trgm_gin",
+          "columns": [
+            {
+              "expression": "custom_feeds_search_fold(\"title\", \"description\", \"keywords\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
           "with": {}
         },
         "custom_feeds_search_trgm_gin": {
@@ -8095,6 +8110,21 @@
           "method": "btree",
           "with": {}
         },
+        "account_lists_search_fold_trgm_gin": {
+          "name": "account_lists_search_fold_trgm_gin",
+          "columns": [
+            {
+              "expression": "mention_search_fold(coalesce(title, '') || ' ' || coalesce(description, '')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
         "account_lists_search_trgm_gin": {
           "name": "account_lists_search_trgm_gin",
           "columns": [
@@ -8414,6 +8444,21 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
+          "with": {}
+        },
+        "starter_packs_search_fold_trgm_gin": {
+          "name": "starter_packs_search_fold_trgm_gin",
+          "columns": [
+            {
+              "expression": "mention_search_fold(coalesce(name, '') || ' ' || coalesce(description, '')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
           "with": {}
         },
         "starter_packs_search_trgm_gin": {
@@ -13402,89 +13447,6 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.post_engagement_ranks": {
-      "name": "post_engagement_ranks",
-      "schema": "",
-      "columns": {
-        "post_id": {
-          "name": "post_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "engagement_rank": {
-          "name": "engagement_rank",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_reply": {
-          "name": "is_reply",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "languages": {
-          "name": "languages",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "post_engagement_ranks_rank_idx": {
-          "name": "post_engagement_ranks_rank_idx",
-          "columns": [
-            {
-              "expression": "engagement_rank",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "post_id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "is_reply",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "languages",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

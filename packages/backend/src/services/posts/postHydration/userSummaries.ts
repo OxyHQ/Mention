@@ -2,7 +2,8 @@
 import type { PostUser } from '@mention/shared-types';
 import type { PostRecordFederation } from '../../../db/posts/postRecord';
 import type { FederatedActorRecord } from '../../../db/federation/actorRecord';
-import { findActorsByUris } from '../../../db/federation/actorRepository';
+import { findActorsByOxyUserIds, findActorsByUris } from '../../../db/federation/actorRepository';
+import { remoteProfileStats } from '../../federation/remoteProfileStats';
 import { deriveBridgyActorUri } from '../../../connectors/activitypub/bridgy';
 import { getRuntimeOxyClient } from '../../../runtime/oxyClient';
 import { lookupOxyUsers } from '../../../utils/oxyUserLookup';
@@ -127,6 +128,36 @@ async function applyStarterPackScores(
     if (summary) {
       summary.starterPackScore = score;
     }
+  }
+}
+
+/**
+ * Stamp each freshly resolved FEDERATED account with its origin's follower count,
+ * in one indexed read for the batch and only when the batch holds one. What the
+ * actor row cannot vouch for (never fetched, hidden collection, no actor) is
+ * left absent, which ranking reads as unknown. Fail-soft for the same reason.
+ */
+async function applyRemoteFollowerCounts(
+  freshlyResolved: Map<string, CachedUserSummary>,
+): Promise<void> {
+  const federatedIds = [...freshlyResolved]
+    .filter(([, summary]) => summary.user.isFederated)
+    .map(([userId]) => userId);
+  if (federatedIds.length === 0) return;
+
+  try {
+    for (const actor of await findActorsByOxyUserIds(federatedIds)) {
+      const summary = actor.oxyUserId ? freshlyResolved.get(actor.oxyUserId) : undefined;
+      const count = remoteProfileStats(actor).followersCount;
+      if (!summary || typeof count !== 'number' || count < 0) continue;
+      // One account can hold actors on two protocols; the larger audience is it.
+      summary.remoteFollowerCount = Math.max(count, summary.remoteFollowerCount ?? 0);
+    }
+  } catch (error) {
+    logger.warn('[PostHydration] Remote follower counts unavailable', {
+      count: federatedIds.length,
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
   }
 }
 
@@ -455,7 +486,10 @@ async function resolveOxyUserSummaryMisses(
     });
   }
 
-  await applyStarterPackScores(freshlyResolved);
+  await Promise.all([
+    applyStarterPackScores(freshlyResolved),
+    applyRemoteFollowerCounts(freshlyResolved),
+  ]);
   if (freshlyResolved.size > 0) {
     await msetUserSummaries(freshlyResolved);
   }

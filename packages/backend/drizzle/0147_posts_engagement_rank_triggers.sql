@@ -1,6 +1,6 @@
 -- oxy:deploy-phase=pre
 -- `posts` is hot, so these are alone in their file. They keep
--- `post_engagement_ranks` (0143) in step with `posts` inside the writing
+-- `post_engagement_ranks` (0146) in step with `posts` inside the writing
 -- transaction; nothing here copies existing rows.
 --
 -- CREATE TRIGGER takes SHARE ROW EXCLUSIVE on `posts` until commit: it waits

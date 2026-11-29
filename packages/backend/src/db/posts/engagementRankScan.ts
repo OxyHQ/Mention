@@ -79,7 +79,7 @@ import {
 } from 'drizzle-orm';
 import { type AnyPgColumn, unionAll } from 'drizzle-orm/pg-core';
 import { isEngagementRankTableReadEnabled } from '../../config';
-import { getDb } from '../postgres';
+import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../schema/posts';
 import { readableInLanguagesSql } from '../../mtn/feed/feedLanguage';
 
@@ -121,6 +121,12 @@ export interface EngagementRankScan {
   /** Continue strictly after this key. Only with the `'createdAt'` tiebreak. */
   after?: EngagementRankKeyset;
   limit: number;
+  /**
+   * The handle every statement of the scan runs on. Defaults to the pool; a
+   * caller passes a transaction to run the scan under a statement budget
+   * (`withStatementTimeout`, `videoLanguageWindow.ts`).
+   */
+  db?: DatabaseOrTransaction;
 }
 
 /** A `posts` row plus the composite it was ordered by. */
@@ -245,7 +251,7 @@ function selectSingleQuery(
     scan.tiebreak === 'createdAt'
       ? [sql`${engagementScore} desc`, sql`${posts.createdAt} desc`, sql`${posts.id} desc`]
       : [sql`${engagementScore} desc`, sql`${posts.id} desc`];
-  return getDb()
+  return (scan.db ?? getDb())
     .select(selectionFields(selection))
     .from(posts)
     .where(and(...conditions))
@@ -316,7 +322,7 @@ function selectRunsTogether(
   selection: Selection,
   included: RunName[],
 ): Promise<Record<string, unknown>[]> {
-  const db = getDb();
+  const db = scan.db ?? getDb();
   const ctes = included.map((run, index) => {
     const earlier = included.slice(0, index);
     const limit =
@@ -404,7 +410,7 @@ function sideRunQuery(
           sql`${ranks.postId} desc nulls last`,
         ]
       : [sql`${ranks.engagementRank} desc nulls last`, sql`${ranks.postId} desc nulls last`];
-  return getDb()
+  return (scan.db ?? getDb())
     .select(fields)
     .from(ranks)
     .innerJoin(posts, eq(posts.id, ranks.postId))
@@ -440,7 +446,7 @@ function zeroRunQuery(scan: EngagementRankScan, limit: SQL) {
     scan.tiebreak === 'createdAt'
       ? [sql`${posts.createdAt} desc nulls last`, sql`${posts.id} desc nulls last`]
       : [sql`${posts.id} desc nulls last`];
-  return getDb()
+  return (scan.db ?? getDb())
     .select({
       id: sql<string>`${posts.id}`.as('page_post_id'),
       run: sql<number>`2::int`.as('page_run'),

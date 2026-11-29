@@ -315,6 +315,9 @@ export const affinitySource: SourceModule = {
   // viewer follows, so it is people they never chose, and `gatherAffinityLane`
   // filters it. See `feedLanguage.ts`.
   trusted: true,
+  // Its authors come from learned interest as well as from relationships, so the
+  // recommendation screen judges those the viewer never chose.
+  recommendsUnchosen: true,
   gather: async (ctx, _params, cap) => runForYouLane(ctx, gatherAffinityLane, cap),
 };
 

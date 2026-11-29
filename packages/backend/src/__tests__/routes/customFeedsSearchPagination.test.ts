@@ -412,6 +412,25 @@ describe('GET /feeds — offset pagination', () => {
 });
 
 describe('GET /feeds/marketplace', () => {
+  it('searches title, description, tags and keywords ignoring accents', async () => {
+    const marker = uniqueId('acento');
+    const owner = uniqueId('owner');
+    const matches = [
+      await seedFeed({ ownerOxyUserId: owner, title: `Música ${marker}` }),
+      await seedFeed({ ownerOxyUserId: owner, title: 'A', description: `musica ${marker}` }),
+      await seedFeed({ ownerOxyUserId: owner, title: 'B', tags: [`MÚSICA ${marker}`] }),
+      await seedFeed({ ownerOxyUserId: owner, title: 'C', keywords: [`música ${marker}`] }),
+    ];
+    await seedFeed({ ownerOxyUserId: owner, title: `Cine ${marker}` });
+
+    for (const search of [`musica ${marker}`, `Música ${marker}`]) {
+      const res = await request(app).get('/feeds/marketplace').query({ search }).expect(200);
+      expect((res.body.items as Array<{ id: string }>).map((f) => f.id).sort()).toEqual(
+        [...matches].sort(),
+      );
+    }
+  });
+
   it.each([
     ['trending (default)', undefined, ['high', 'mid', 'low']],
     ['newest', 'newest', ['low', 'mid', 'high']],

@@ -1,6 +1,6 @@
 {
-  "id": "713fa1f1-f997-4f3c-8679-b2b2e33e257f",
-  "prevId": "8932f960-aabe-4edd-a3eb-0ab657ff3a05",
+  "id": "75516e94-4e93-41e9-9a2c-c848d6fad7e6",
+  "prevId": "76822490-a29f-4e77-a785-6cbcc005e94e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4419,18 +4419,18 @@
             }
           ],
           "isUnique": false,
-          "where": "(\"federated_actors\".\"protocol\" = 'atproto' or \"federated_actors\".\"domain\" = 'bsky.brid.gy') and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "(\"federated_actors\".\"protocol\" = 'atproto' or \"federated_actors\".\"domain\" = 'bsky.brid.gy') and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false",
+          "concurrently": false
         },
         "federated_actors_atproto_cheap_history_idx": {
           "name": "federated_actors_atproto_cheap_history_idx",
           "columns": [
             {
               "expression": "\"outbox_backfill_last_run_at\" asc nulls first",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             },
             {
@@ -4441,10 +4441,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"federated_actors\".\"protocol\" = 'atproto' and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false and (\"federated_actors\".\"outbox_backfill_status\" is null or \"federated_actors\".\"outbox_backfill_status\" in ('pending', 'failed')) and \"federated_actors\".\"last_outbox_sync_at\" is not null and \"federated_actors\".\"posts_count\" > 0 and \"federated_actors\".\"posts_count\" <= 200",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"federated_actors\".\"protocol\" = 'atproto' and \"federated_actors\".\"oxy_user_id\" is not null and \"federated_actors\".\"suspended\" = false and (\"federated_actors\".\"outbox_backfill_status\" is null or \"federated_actors\".\"outbox_backfill_status\" in ('pending', 'failed')) and \"federated_actors\".\"last_outbox_sync_at\" is not null and \"federated_actors\".\"posts_count\" > 0 and \"federated_actors\".\"posts_count\" <= 200",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -6099,6 +6099,21 @@
           "columns": [
             {
               "expression": "custom_feeds_search_text(\"title\", \"description\", \"keywords\") gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "custom_feeds_search_fold_trgm_gin": {
+          "name": "custom_feeds_search_fold_trgm_gin",
+          "columns": [
+            {
+              "expression": "custom_feeds_search_fold(\"title\", \"description\", \"keywords\") gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -8109,6 +8124,21 @@
           "concurrently": false,
           "method": "gin",
           "with": {}
+        },
+        "account_lists_search_fold_trgm_gin": {
+          "name": "account_lists_search_fold_trgm_gin",
+          "columns": [
+            {
+              "expression": "mention_search_fold(coalesce(title, '') || ' ' || coalesce(description, '')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -8421,6 +8451,21 @@
           "columns": [
             {
               "expression": "lower(coalesce(name, '') || ' ' || coalesce(description, '')) gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "starter_packs_search_fold_trgm_gin": {
+          "name": "starter_packs_search_fold_trgm_gin",
+          "columns": [
+            {
+              "expression": "mention_search_fold(coalesce(name, '') || ' ' || coalesce(description, '')) gin_trgm_ops",
               "asc": true,
               "isExpression": true,
               "nulls": "last"
@@ -12259,6 +12304,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "post_media_video_media_id_idx": {
+          "name": "post_media_video_media_id_idx",
+          "columns": [
+            {
+              "expression": "media_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"post_media\".\"type\" = 'video'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -15085,6 +15146,22 @@
           "where": "\"posts\".\"content_geo\" is not null",
           "concurrently": false,
           "method": "gist",
+          "with": {}
+        },
+        "posts_written_by_oxy_user_id_idx": {
+          "name": "posts_written_by_oxy_user_id_idx",
+          "columns": [
+            {
+              "expression": "written_by_oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"posts\".\"written_by_oxy_user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
           "with": {}
         }
       },

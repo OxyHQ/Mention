@@ -31,7 +31,9 @@ export type OxyUserReadSource =
   | 'notification.read_state'
   | 'poke.users'
   | 'web_shell.profile'
-  | 'federation.retention';
+  | 'web_shell.post_activitypub'
+  | 'federation.retention'
+  | 'federation.handle_announcement';
 
 export type OxyUserLookup = Awaited<
   ReturnType<ReturnType<typeof getServiceOxyClient>['users']['lookupMany']>

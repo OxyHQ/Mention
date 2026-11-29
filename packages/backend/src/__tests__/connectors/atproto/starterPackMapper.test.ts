@@ -1,3 +1,4 @@
+import { STARTER_PACK_MAX_NAME_LENGTH } from '@mention/shared-types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { asc, eq } from 'drizzle-orm';
 
@@ -185,6 +186,26 @@ describe('syncActorStarterPacks', () => {
     // Membership IN UPSTREAM ORDER: `position` is what preserves it, and a set
     // comparison would pass against a mirror that scrambled the pack.
     expect((await membersOf(pack.id)).map((m) => m.oxyUserId)).toEqual(['oxy-m1', 'oxy-m2']);
+  });
+
+  it('truncates an over-long remote name to the owner-facing limit, on insert and re-sync', async () => {
+    // The emoji straddles the limit: half of its surrogate pair must not be kept.
+    const kept = 'n'.repeat(STARTER_PACK_MAX_NAME_LENGTH - 1);
+    routeXrpc({
+      starterPacks: {
+        starterPacks: [
+          {
+            uri: packUri('long'),
+            record: { name: `${kept}\u{1F600}${'x'.repeat(5_000)}`, list: listUri('long') },
+          },
+        ],
+      },
+    });
+
+    await syncActorStarterPacks(DID, OWNER);
+    expect((await packsOf()).map((pack) => pack.name)).toEqual([kept]);
+    await syncActorStarterPacks(DID, OWNER);
+    expect((await packsOf()).map((pack) => pack.name)).toEqual([kept]);
   });
 
   it('drops members that do not resolve to an Oxy user (no orphan members)', async () => {

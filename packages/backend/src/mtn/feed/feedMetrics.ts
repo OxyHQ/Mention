@@ -10,6 +10,9 @@
  *   - `feed_discovery_gated_total{reason,source,shadow}` — a discovery candidate
  *     the gate rejected, labelled by the filter that rejected it, the source lane
  *     it came from, and whether the rejection was measure-only (`shadow`).
+ *   - `feed_recommendation_rejected_total{reason,descriptor}` — a recommendation
+ *     candidate a quality rule removed. `…_held_total` counts what page variety
+ *     held back, and `…_screen_unavailable_total` the screens that failed open.
  *   - `feed_federated_share{descriptor}` — the federated share (0..1) of a feed's
  *     merged candidate pool.
  *   - `feed_impression_total{origin,descriptor}` — a genuine feed impression,
@@ -31,6 +34,9 @@ import { metrics } from '../../utils/metrics';
 export const FEED_METRICS = {
   discoveryGated: 'feed_discovery_gated_total',
   authorGateNeutral: 'feed_author_gate_neutral_total',
+  recommendationRejected: 'feed_recommendation_rejected_total',
+  recommendationHeld: 'feed_recommendation_held_total',
+  recommendationScreenUnavailable: 'feed_recommendation_screen_unavailable_total',
   requestFailure: 'feed_request_failure_total',
   sourceFailed: 'feed_source_failed_total',
   federatedShare: 'feed_federated_share',
@@ -90,6 +96,30 @@ export function recordAuthorGateNeutral(reason: AuthorGateNeutralReason, source:
  * member nothing emits is a metric that reads as permanently zero.
  */
 export type AuthorGateNeutralReason = 'no_map';
+
+/** Count a recommendation candidate a quality rule removed. */
+export function recordRecommendationRejected(reason: string, descriptor: string): void {
+  metrics.incrementCounter(FEED_METRICS.recommendationRejected, 1, {
+    reason,
+    descriptor: baseDescriptor(descriptor),
+  });
+}
+
+/** Count a candidate page variety held back: a copy, or over a cap. */
+export function recordRecommendationHeld(reason: string, descriptor: string): void {
+  metrics.incrementCounter(FEED_METRICS.recommendationHeld, 1, {
+    reason,
+    descriptor: baseDescriptor(descriptor),
+  });
+}
+
+/** Count a screen that kept every candidate because its evidence was unreadable. */
+export function recordRecommendationScreenUnavailable(reason: string, descriptor: string): void {
+  metrics.incrementCounter(FEED_METRICS.recommendationScreenUnavailable, 1, {
+    reason,
+    descriptor: baseDescriptor(descriptor),
+  });
+}
 
 /** Record the federated share (0..1) of a feed's merged candidate pool. */
 export function recordFederatedShare(descriptor: string, share: number): void {

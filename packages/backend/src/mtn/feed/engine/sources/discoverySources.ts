@@ -20,7 +20,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { getDb } from '../../../../db/postgres';
+import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
 import { withStatementTimeout } from '../../../../utils/withStatementTimeout';
 import { postClassificationTopicRefs, postMedia, posts } from '../../../../db/schema';
 import { assemblePostRecords, assembleShellRecords } from '../../../../db/posts/postRepository';
@@ -34,6 +34,7 @@ import {
 import { engagementRankSql } from '../../../../db/schema/posts';
 import {
   type EngagementRankKeyset,
+  type EngagementRankedPost,
   selectPostsByEngagementRank,
 } from '../../../../db/posts/engagementRankScan';
 import { rankingWeight } from '../../../../utils/rankingWeight';
@@ -41,6 +42,12 @@ import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
+import {
+  newestVideoWindowSql,
+  popularVideoScanKey,
+  scanChronologicalVideos,
+  scanPopularVideos,
+} from './videoLanguageWindow';
 import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
 
 /**
@@ -172,12 +179,12 @@ function discoveryGuardsSql(ctx: FeedEngineContext): SQL {
  * `post_id`; this column is only ORDERED on, and `desc nulls last` puts such a row
  * at the bottom of the lane rather than out of it.
  */
-async function selectVideoCandidatesByMediaChrono(
+async function selectVideoRowsByMediaChrono(
+  db: DatabaseOrTransaction,
   ctx: FeedEngineContext,
   cap: number,
-): Promise<CandidatePost[]> {
-  const db = getDb();
-  const rows = await db
+) {
+  return db
     .selectDistinctOn([postMedia.postCreatedAt, postMedia.postId], getTableColumns(posts))
     .from(postMedia)
     .innerJoin(posts, eq(posts.id, postMedia.postId))
@@ -201,6 +208,40 @@ async function selectVideoCandidatesByMediaChrono(
       sql`${postMedia.postId} desc nulls last`,
     )
     .limit(cap);
+}
+
+/**
+ * The Videos lane's candidates. A reader with no language predicate walks the
+ * media index alone; one with a predicate goes through the bounded window of
+ * `videoLanguageWindow.ts`.
+ */
+async function selectVideoCandidatesByMediaChrono(
+  ctx: FeedEngineContext,
+  cap: number,
+): Promise<CandidatePost[]> {
+  const db = getDb();
+  const exact = (handle: DatabaseOrTransaction) => selectVideoRowsByMediaChrono(handle, ctx, cap);
+  const rows = viewerLanguageSql(ctx.viewerBaseLanguages)
+    ? await scanChronologicalVideos(
+        {
+          window: () =>
+            db
+              .select()
+              .from(posts)
+              .where(
+                and(
+                  newestVideoWindowSql(ctx),
+                  FeedQueryBuilder.videoPostConditions(),
+                  discoveryGuardsSql(ctx),
+                ),
+              )
+              .orderBy(...chronoOrderBy())
+              .limit(cap),
+          exact,
+        },
+        cap,
+      )
+    : await exact(db);
 
   return assemblePostRecords(rows, db);
 }
@@ -562,7 +603,7 @@ interface PopularScope {
 }
 
 /**
- * Run one popular scan, stamping the engagement score each candidate sorted on.
+ * One popular scan's rows, in order, each with the engagement score it sorted on.
  *
  * The sort every popular source orders by, and therefore the keyset it pages
  * on, is `(engagementScore desc, created_at desc, id desc)`: THREE keys, where
@@ -571,16 +612,19 @@ interface PopularScope {
  * rather than breaking rare ties. Ordering that bulk by id instead would be
  * meaningless — see {@link chronoOrderBy} on why `posts.id` is not a time order
  * in this schema. How the rows are read is `selectPostsByEngagementRank`'s
- * business (`db/posts/engagementRankScan.ts`).
+ * business (`db/posts/engagementRankScan.ts`); `db` lets a caller run it under a
+ * statement budget (`videoLanguageWindow.ts`).
  */
-async function runPopular(
+function selectPopularRows(
+  db: DatabaseOrTransaction,
   where: SQL,
   scope: PopularScope,
   since: Date | undefined,
   after: EngagementRankKeyset | undefined,
   cap: number,
-): Promise<CandidatePost[]> {
-  const rows = await selectPostsByEngagementRank({
+): Promise<EngagementRankedPost[]> {
+  return selectPostsByEngagementRank({
+    db,
     where,
     window: { since, until: scope.until },
     isReply: scope.isReply,
@@ -589,7 +633,20 @@ async function runPopular(
     tiebreak: 'createdAt',
     limit: cap,
   });
+}
 
+/** Run one popular scan, stamping the engagement score each candidate sorted on. */
+async function runPopular(
+  where: SQL,
+  scope: PopularScope,
+  since: Date | undefined,
+  after: EngagementRankKeyset | undefined,
+  cap: number,
+): Promise<CandidatePost[]> {
+  return assemblePopular(await selectPopularRows(getDb(), where, scope, since, after, cap));
+}
+
+async function assemblePopular(rows: EngagementRankedPost[]): Promise<CandidatePost[]> {
   const candidates: CandidatePost[] = await assemblePostRecords(rows, getDb());
   return candidates.map((candidate, index) => {
     candidate.engagementScore = rows[index].engagementScore;
@@ -627,50 +684,85 @@ function popularKeyset(parsed?: ScoreCursorData): EngagementRankKeyset | undefin
   return { score: parsed.score, createdAt: new Date(parsed.tiebreakAt), id: parsed.id };
 }
 
+/**
+ * A media/video fallback's content predicate, narrowed to what its cursor has
+ * not served, with the conditions the scan takes as options.
+ *
+ * `discoveryGuardsSql` split in two: the sensitive filter stays a predicate,
+ * the language list and the session ceiling go to the scan as options.
+ */
+function popularContinuation(
+  contentPredicate: SQL,
+  ctx: FeedEngineContext,
+): { where: SQL; scope: PopularScope; after: EngagementRankKeyset | undefined } {
+  const parsed = ScoreCursor.parse(ctx.cursor);
+  const conditions: SQL[] = [contentPredicate, discoverySafeSql()];
+  const cursorExcluded = excludeSeenSql(parsed?.excludeIds ?? []);
+  if (cursorExcluded) conditions.push(cursorExcluded);
+  return {
+    where: and(...conditions) as SQL,
+    scope: {
+      languages: viewerLanguageFilter(ctx.viewerBaseLanguages),
+      until: ctx.paginationSession && ctx.rankingAsOf ? new Date(ctx.rankingAsOf) : undefined,
+    },
+    after: popularKeyset(parsed),
+  };
+}
+
 /** Shared engagement-sorted popular scan for the media/video fallbacks. */
 async function gatherPopularByQuery(
   contentPredicate: SQL,
   ctx: FeedEngineContext,
   cap: number,
 ): Promise<CandidatePost[]> {
-  const parsed = ScoreCursor.parse(ctx.cursor);
-
-  // `discoveryGuardsSql` split in two: the sensitive filter stays a predicate,
-  // the language list and the session ceiling go to the scan as options.
-  const conditions: SQL[] = [contentPredicate, discoverySafeSql()];
-  const cursorExcluded = excludeSeenSql(parsed?.excludeIds ?? []);
-  if (cursorExcluded) conditions.push(cursorExcluded);
-
-  const scope: PopularScope = {
-    languages: viewerLanguageFilter(ctx.viewerBaseLanguages),
-    until: ctx.paginationSession && ctx.rankingAsOf ? new Date(ctx.rankingAsOf) : undefined,
-  };
-  return runPopular(and(...conditions) as SQL, scope, undefined, popularKeyset(parsed), cap);
+  const { where, scope, after } = popularContinuation(contentPredicate, ctx);
+  return runPopular(where, scope, undefined, after, cap);
 }
 
 /**
  * `popularVideos`: the Videos fallback.
  *
- * The cursor goes to {@link gatherPopularByQuery}, which keysets on the
+ * The cursor goes to {@link popularContinuation}, which keysets on the
  * `{engagementScore, createdAt, id}` axis this source actually sorts by. The
  * builder only supplies the CONTENT predicate plus the seen set, so a fallback
  * page cannot re-serve what the ranked pages already showed — the reason this
  * path could repeat forever.
+ *
+ * A reader with a language predicate goes through the bounded window of
+ * `videoLanguageWindow.ts` (#2141): the exact scan under a statement budget,
+ * the newest-videos window when it runs out.
  */
 export const popularVideosSource: SourceModule = {
   pagination: 'popular',
   id: 'popularVideos',
   kind: 'source',
   userComposable: false,
-  gather: async (ctx, _params, cap) =>
-    gatherPopularByQuery(
-      FeedQueryBuilder.buildVideosQuery(ctx.seenPostIds ?? [], {
-        orientation: ctx.videoFilters?.orientation,
-        minDurationSec: ctx.videoFilters?.minDurationSec,
-      }),
-      ctx,
-      cap,
-    ),
+  gather: async (ctx, _params, cap) => {
+    const content = FeedQueryBuilder.buildVideosQuery(ctx.seenPostIds ?? [], {
+      orientation: ctx.videoFilters?.orientation,
+      minDurationSec: ctx.videoFilters?.minDurationSec,
+    });
+    if (!viewerLanguageSql(ctx.viewerBaseLanguages)) {
+      return gatherPopularByQuery(content, ctx, cap);
+    }
+
+    const scan = (db: DatabaseOrTransaction, predicate: SQL) => {
+      const { where, scope, after } = popularContinuation(predicate, ctx);
+      return selectPopularRows(db, where, scope, undefined, after, cap);
+    };
+    const rows = await scanPopularVideos(
+      {
+        window: () =>
+          scan(
+            getDb(),
+            and(newestVideoWindowSql(ctx), FeedQueryBuilder.videoPostConditions()) as SQL,
+          ),
+        exact: (db) => scan(db, content),
+      },
+      { key: popularVideoScanKey(ctx), continuation: Boolean(ctx.cursor) },
+    );
+    return assemblePopular(rows);
+  },
 };
 
 /** `popularMedia`: the Media fallback. Same shape as above. */

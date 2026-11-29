@@ -1,11 +1,18 @@
 /**
- * The text-match predicate for each searchable non-post table, in ONE place.
+ * Mention's text-match predicates: how a term matches a column, and what
+ * matches on each searchable non-post table, in ONE place.
+ *
+ * ## Matching
+ *
+ * Every match here ignores case, accents and compatibility forms: both the
+ * column and the term go through the same SQL folding (`db/schema/searchFold.ts`)
+ * before a substring `LIKE`.
  *
  * ## Why the predicate is the thing that gets shared, and not the query
  *
- * Each of these is a coarse, index-servable prefilter AND the exact per-column
- * `ILIKE`s as a recheck. Both halves are load-bearing and each has a failure
- * mode the other cannot catch:
+ * Each per-table predicate is a coarse, index-servable prefilter AND the exact
+ * per-column matches as a recheck. Both halves are load-bearing and each has a
+ * failure mode the other cannot catch:
  *
  * - Drop the prefilter and the answers stay CORRECT while the query silently
  *   goes back to a sequential scan. Nothing fails; only latency changes, which
@@ -35,64 +42,89 @@
  * file living under `db/search/`.
  */
 
-import { and, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { qualified } from '@oxy.so/db';
 
 import {
-  ACCOUNT_LISTS_SEARCH_TEXT,
+  ACCOUNT_LISTS_SEARCH_FOLD,
   accountLists,
   starterPacks,
-  STARTER_PACKS_SEARCH_TEXT,
+  STARTER_PACKS_SEARCH_FOLD,
 } from '../db/schema/lists';
-import { customFeeds } from '../db/schema/feeds';
-import { likeContains } from '@oxy.so/utils/sql';
+import { customFeeds, customFeedsSearchFoldSql } from '../db/schema/feeds';
+import { searchFoldSql } from '../db/schema/searchFold';
+import { truncateText } from './truncateText';
+
+/** The longest term matched; a longer one matches on its beginning. */
+export const SEARCH_TERM_MAX_LENGTH = 200;
 
 /**
- * `keywords` is `text[]`, so "any element matches" is an EXISTS over `unnest`.
+ * The `LIKE` pattern matching `term` anywhere inside an already-folded text.
  *
- * Kept here beside the predicate that uses it rather than imported from the
- * route: it is part of what "a feed matches this term" means.
+ * The term is escaped AFTER folding, in SQL: folding turns the fullwidth `％`,
+ * `＿` and `＼` into the three characters `LIKE` treats as special, so a term
+ * escaped beforehand would widen into a wildcard.
+ *
+ * A term that folds to nothing but spaces (a lone combining mark, a spacing
+ * accent such as `´`) yields NULL, which matches no row — `%%` would match all
+ * of them.
+ *
+ * The term is cut to {@link SEARCH_TERM_MAX_LENGTH} first: no route bounds it,
+ * and the database may fold it once per row.
  */
-function keywordMatches(pattern: string): SQL {
+function foldedContainsPattern(term: string): SQL {
+  const folded = searchFoldSql(truncateText(term, SEARCH_TERM_MAX_LENGTH));
+  return sql`(case when btrim(${folded}) <> '' then '%' || replace(replace(replace(${folded}, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%' end)`;
+}
+
+/** `value` contains `term`, ignoring case, accents and compatibility forms. */
+export function foldedContains(value: SQLWrapper, term: string): SQL {
+  return sql`${searchFoldSql(value)} like ${foldedContainsPattern(term)}`;
+}
+
+/**
+ * Any element of a `text[]` column contains `term`, which no operator on the
+ * column itself can express. `unnest(NULL)` yields no rows, so a row with no
+ * array simply does not match.
+ *
+ * Takes an already-{@link qualified} column: the reference is correlated.
+ */
+export function anyElementFoldedContains(column: SQL, term: string): SQL {
   return sql`exists (
-    select 1 from unnest(${qualified(customFeeds.keywords)}) as element
-    where element ilike ${pattern}
+    select 1 from unnest(${column}) as element
+    where ${foldedContains(sql`element`, term)}
   )`;
 }
 
 /** `GET /lists?search=` — title and description, substring. */
 export function accountListSearchPredicate(term: string): SQL {
-  const pattern = likeContains(term);
   return and(
-    // Written against the very expression `account_lists_search_trgm_gin` is
-    // built on, so Postgres answers it from the index instead of scanning.
-    // Lower-cased pattern because the indexed expression is `lower(...)`.
-    sql`${ACCOUNT_LISTS_SEARCH_TEXT} like ${pattern.toLowerCase()}`,
-    or(ilike(accountLists.title, pattern), ilike(accountLists.description, pattern)),
+    // Written against the very expression `account_lists_search_fold_trgm_gin`
+    // is built on, so Postgres answers it from the index instead of scanning.
+    sql`${ACCOUNT_LISTS_SEARCH_FOLD} like ${foldedContainsPattern(term)}`,
+    or(foldedContains(accountLists.title, term), foldedContains(accountLists.description, term)),
   ) as SQL;
 }
 
 /** `GET /starter-packs?search=` — name and description, substring. */
 export function starterPackSearchPredicate(term: string): SQL {
-  const pattern = likeContains(term);
   return and(
-    sql`${STARTER_PACKS_SEARCH_TEXT} like ${pattern.toLowerCase()}`,
-    or(ilike(starterPacks.name, pattern), ilike(starterPacks.description, pattern)),
+    sql`${STARTER_PACKS_SEARCH_FOLD} like ${foldedContainsPattern(term)}`,
+    or(foldedContains(starterPacks.name, term), foldedContains(starterPacks.description, term)),
   ) as SQL;
 }
 
 /** `GET /feeds?search=` — title, description and any keyword, substring. */
 export function customFeedSearchPredicate(term: string): SQL {
-  const pattern = likeContains(term);
   return and(
     // Through the IMMUTABLE wrapper the index is built on. The wrapper exists
     // because `array_to_string` is only STABLE and cannot appear in an index
-    // expression — see `drizzle/0040`.
-    sql`custom_feeds_search_text(${customFeeds.title}, ${customFeeds.description}, ${customFeeds.keywords}) like ${pattern.toLowerCase()}`,
+    // expression — see `drizzle/0143`.
+    sql`${customFeedsSearchFoldSql(customFeeds.title, customFeeds.description, customFeeds.keywords)} like ${foldedContainsPattern(term)}`,
     or(
-      ilike(customFeeds.title, pattern),
-      ilike(customFeeds.description, pattern),
-      keywordMatches(pattern),
+      foldedContains(customFeeds.title, term),
+      foldedContains(customFeeds.description, term),
+      anyElementFoldedContains(qualified(customFeeds.keywords), term),
     ),
   ) as SQL;
 }

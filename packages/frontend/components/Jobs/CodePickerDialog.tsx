@@ -4,16 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { Dialog } from '@oxy.so/bloom/dialog';
 import { Item } from '@oxy.so/bloom/item';
 import { Search } from '@oxy.so/bloom/search';
+import { foldSearchText } from '@/utils/foldSearchText';
 
 export interface CodePickerOption<Code extends string> {
   code: Code;
   /** The localized name, when the platform has one (see `utils/jobVocabulary.ts`). */
   name?: string;
-}
-
-/** Case- and accent-insensitive, so `espana` finds `España`. */
-function fold(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 interface CodePickerDialogProps<Code extends string> {
@@ -44,12 +40,12 @@ function CodePickerDialogInner<Code extends string>({
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
-    const needle = fold(query.trim());
+    const needle = foldSearchText(query.trim());
     if (!needle) return options;
     return options.filter(
       (option) =>
-        fold(option.code).startsWith(needle) ||
-        (option.name ? fold(option.name).includes(needle) : false),
+        foldSearchText(option.code).startsWith(needle) ||
+        (option.name ? foldSearchText(option.name).includes(needle) : false),
     );
   }, [options, query]);
 

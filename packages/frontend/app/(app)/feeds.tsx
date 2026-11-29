@@ -38,6 +38,7 @@ import { useFeedPreferences } from '@/hooks/useFeedPreferences';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Search } from '@oxy.so/bloom/search';
 import { formatCompactNumber } from '@/utils/formatNumber';
+import { foldSearchText } from '@/utils/foldSearchText';
 import { logger } from '@oxy.so/core/logger';
 import { useAuth } from '@oxy.so/services/ui/client';
 
@@ -417,12 +418,11 @@ const FeedsScreen: React.FC = () => {
 
   const filteredPublic = useMemo(() => {
     if (!searchQuery.trim()) return publicFeeds;
-    const q = searchQuery.toLowerCase();
+    const q = foldSearchText(searchQuery);
+    const matches = (text: string | undefined) =>
+      text !== undefined && foldSearchText(text).includes(q);
     return publicFeeds.filter(
-      (f) =>
-        f.title?.toLowerCase().includes(q) ||
-        f.description?.toLowerCase().includes(q) ||
-        f.owner?.username?.toLowerCase().includes(q),
+      (f) => matches(f.title) || matches(f.description) || matches(f.owner?.username),
     );
   }, [publicFeeds, searchQuery]);
 

@@ -10,8 +10,9 @@
  *
  * ## The assertion `hotPathIndexes` has no analogue for: function volatility
  *
- * `custom_feeds_search_text` and `posts_hashtags_search_text` are created
- * `CREATE OR REPLACE ... IMMUTABLE`, and an index is built on each. Postgres
+ * `mention_search_fold`, `custom_feeds_search_fold` and
+ * `posts_hashtags_search_text` are created `CREATE OR REPLACE ... IMMUTABLE`,
+ * and indexes are built on them. Postgres
  * takes IMMUTABLE as a PROMISE and does not re-verify it: a later migration
  * that replaces one of those functions with a STABLE or VOLATILE body — or one
  * that returns a different string for the same input — leaves every index built
@@ -22,7 +23,7 @@
  * ## Why the coarse-filter idiom needs testing at all
  *
  * Each lane's query is `<indexed concatenation> LIKE '%term%' AND <the exact
- * per-column ILIKEs>`. The first half is the only part an index can serve; the
+ * per-column matches>`. The first half is the only part an index can serve; the
  * second is what the answer depends on. Both halves have a failure mode a
  * functional test misses:
  *
@@ -39,7 +40,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { sql } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
+import { customFeeds } from '../../db/schema/feeds';
+import { accountLists, starterPacks } from '../../db/schema/lists';
 import { hashtagSearchQuery } from '../../services/search/hashtagSearch';
+import {
+  accountListSearchPredicate,
+  customFeedSearchPredicate,
+  starterPackSearchPredicate,
+} from '../../utils/searchPredicates';
 
 let db: Database;
 
@@ -57,25 +65,31 @@ const SEARCH_INDEXES: ReadonlyArray<{
   definitionContains: readonly string[];
 }> = [
   {
-    name: 'account_lists_search_trgm_gin',
+    name: 'account_lists_search_fold_trgm_gin',
     table: 'account_lists',
     serves:
       'GET /lists?search= — title/description substring match; without it, a sequential scan of account_lists, twice (the page and its count)',
-    definitionContains: ['USING gin', 'gin_trgm_ops', 'lower(', 'title', 'description'],
+    definitionContains: [
+      'USING gin',
+      'gin_trgm_ops',
+      'mention_search_fold',
+      'title',
+      'description',
+    ],
   },
   {
-    name: 'starter_packs_search_trgm_gin',
+    name: 'starter_packs_search_fold_trgm_gin',
     table: 'starter_packs',
     serves:
       'GET /starter-packs?search= — name/description substring match; without it, a sequential scan of starter_packs',
-    definitionContains: ['USING gin', 'gin_trgm_ops', 'lower(', 'name', 'description'],
+    definitionContains: ['USING gin', 'gin_trgm_ops', 'mention_search_fold', 'name', 'description'],
   },
   {
-    name: 'custom_feeds_search_trgm_gin',
+    name: 'custom_feeds_search_fold_trgm_gin',
     table: 'custom_feeds',
     serves:
       'GET /feeds?search= — title/description/keywords substring match; without it, a sequential scan of custom_feeds, which the HOME TAB also reads on mount',
-    definitionContains: ['USING gin', 'gin_trgm_ops', 'custom_feeds_search_text'],
+    definitionContains: ['USING gin', 'gin_trgm_ops', 'custom_feeds_search_fold'],
   },
   {
     name: 'posts_hashtags_trgm_gin',
@@ -89,14 +103,19 @@ const SEARCH_INDEXES: ReadonlyArray<{
 /**
  * Every IMMUTABLE wrapper an index expression depends on.
  *
- * These exist because `array_to_string` is only STABLE and cannot appear in an
- * index expression — a measured constraint, recorded in
- * `drizzle/0038_cold_songbird.sql`. The wrapper is what lets this schema make
+ * The array wrappers exist because `array_to_string` is only STABLE and cannot
+ * appear in an index expression — a measured constraint, recorded in
+ * `drizzle/0038_cold_songbird.sql`. A wrapper is what lets this schema make
  * the IMMUTABLE promise itself, which is exactly why the promise is checked.
+ * `mention_search_fold` (`drizzle/0143`) is the folding every search index is
+ * built through. `custom_feeds_search_text` still has the `0040` index on it.
  */
 const INDEX_EXPRESSION_FUNCTIONS: readonly string[] = [
   'posts_hashtags_search_text',
   'custom_feeds_search_text',
+  'custom_feeds_search_fold',
+  'mention_search_fold',
+  'mention_search_fold_piece',
 ];
 
 beforeAll(async () => {
@@ -161,23 +180,6 @@ describe('the IMMUTABLE promise an index expression rests on', () => {
 
 describe('the coarse trigram filter is actually reachable', () => {
   /**
-   * `enable_seqscan = off` rather than a seeded corpus.
-   *
-   * The invariant is "a plan using this index EXISTS", which is size
-   * independent. On a near-empty test database the planner would correctly
-   * prefer a sequential scan, and seeding enough rows to change its mind would
-   * be slow and still only probabilistically right. `set local` scopes the
-   * setting to the transaction, so it cannot leak into another test's plans.
-   */
-  async function planFor(query: ReturnType<typeof sql>): Promise<string> {
-    const rows = await db.transaction(async (tx) => {
-      await tx.execute(sql`set local enable_seqscan = off`);
-      return tx.execute<{ 'QUERY PLAN': string }>(sql`explain (costs off) ${query}`);
-    });
-    return rows.map((row) => row['QUERY PLAN']).join('\n');
-  }
-
-  /**
    * EXPLAIN the statement `prepare` returns, on the transaction it prepared,
    * then roll the whole transaction back.
    *
@@ -213,23 +215,49 @@ describe('the coarse trigram filter is actually reachable', () => {
     return plan;
   }
 
-  it('reaches account_lists_search_trgm_gin for a list search', async () => {
-    const plan = await planFor(sql`
-      select id from account_lists
-      where lower(coalesce(title, '') || ' ' || coalesce(description, '')) like '%needle%'
-    `);
-    expect(plan).toContain('account_lists_search_trgm_gin');
-    expect(plan).not.toContain('Seq Scan on account_lists');
-  });
+  // The predicates the routes and the overview ACTUALLY issue, never a
+  // hand-written copy: a copy keeps passing after the query drifts off the index.
+  //
+  // `enable_seqscan = off` rather than a seeded corpus: the invariant is "a plan
+  // using this index EXISTS", which is size independent. On a near-empty test
+  // database the planner would correctly prefer a sequential scan, and seeding
+  // enough rows to change its mind would be slow and still only probabilistically
+  // right. `set local` scopes the setting to the rolled-back transaction.
+  const predicateLanes = [
+    {
+      table: accountLists,
+      name: 'account_lists',
+      index: 'account_lists_search_fold_trgm_gin',
+      predicate: accountListSearchPredicate,
+    },
+    {
+      table: starterPacks,
+      name: 'starter_packs',
+      index: 'starter_packs_search_fold_trgm_gin',
+      predicate: starterPackSearchPredicate,
+    },
+    {
+      table: customFeeds,
+      name: 'custom_feeds',
+      index: 'custom_feeds_search_fold_trgm_gin',
+      predicate: customFeedSearchPredicate,
+    },
+  ] as const;
 
-  it('reaches starter_packs_search_trgm_gin for a pack search', async () => {
-    const plan = await planFor(sql`
-      select id from starter_packs
-      where lower(coalesce(name, '') || ' ' || coalesce(description, '')) like '%needle%'
-    `);
-    expect(plan).toContain('starter_packs_search_trgm_gin');
-    expect(plan).not.toContain('Seq Scan on starter_packs');
-  });
+  for (const lane of predicateLanes) {
+    it(`reaches ${lane.index} for the search the routes issue`, async () => {
+      const plan = await explainAndRollBack(async (tx) => {
+        await tx.execute(sql`set local enable_seqscan = off`);
+        return tx
+          .select({ id: lane.table.id })
+          .from(lane.table)
+          .where(lane.predicate('Needlé'))
+          .toSQL();
+      });
+      expect(plan).toContain(lane.index);
+      expect(plan).not.toContain(`Seq Scan on ${lane.name}`);
+    });
+  }
 
   it('reaches posts_hashtags_trgm_gin for the hashtag search the service ACTUALLY issues', async () => {
     // The statement comes from the service's own builder, not a hand-written
@@ -258,14 +286,5 @@ describe('the coarse trigram filter is actually reachable', () => {
 
     expect(plan).toContain('posts_hashtags_trgm_gin');
     expect(plan).not.toContain('Seq Scan on posts');
-  });
-
-  it('reaches custom_feeds_search_trgm_gin for a feed search', async () => {
-    const plan = await planFor(sql`
-      select id from custom_feeds
-      where custom_feeds_search_text(title, description, keywords) like '%needle%'
-    `);
-    expect(plan).toContain('custom_feeds_search_trgm_gin');
-    expect(plan).not.toContain('Seq Scan on custom_feeds');
   });
 });

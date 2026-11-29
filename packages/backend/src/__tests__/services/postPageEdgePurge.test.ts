@@ -64,6 +64,7 @@ import {
   POST_PAGE_PURGE_FAILED_METRIC,
   POST_PAGE_PURGE_GAVE_UP_LOG,
   POST_PAGE_PURGE_QUEUE_DEADLINE_MS,
+  POST_PAGE_PURGE_SWEEP_DEADLINE_MS,
   postPagePrefix,
   postPageUrls,
   purgePostPages,
@@ -263,6 +264,53 @@ describe('purgePostPages', () => {
       expect(mocks.error).toHaveBeenCalledWith(
         POST_PAGE_PURGE_GAVE_UP_LOG,
         expect.objectContaining({ reason, stage: 'enqueue' }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('gives a swept batch the sweep deadline, not the action one', async () => {
+    vi.useFakeTimers();
+    try {
+      // A batch that takes 10 s to queue: past the action deadline, well inside
+      // the sweep's. It must not be reported as a lost purge.
+      mocks.enqueue.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve(true), 10_000)),
+      );
+      mocks.dependents.mockResolvedValue([]);
+      const pending = purgePostPages(['a'], 'author_hidden', { priority: 'sweep' });
+
+      await vi.advanceTimersByTimeAsync(10_000);
+      await pending;
+
+      expect(mocks.error).not.toHaveBeenCalledWith(POST_PAGE_PURGE_GAVE_UP_LOG, expect.anything());
+      expect(mocks.enqueue).toHaveBeenCalledWith(
+        expect.objectContaining({ postIds: ['a'], reason: 'author_hidden' }),
+        expect.objectContaining({ priority: POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('still bounds a swept batch whose enqueue never settles', async () => {
+    vi.useFakeTimers();
+    try {
+      mocks.enqueue.mockReturnValue(new Promise(() => {}));
+      let resolved = false;
+      const pending = purgePostPages(['a'], 'author_hidden', { priority: 'sweep' }).then(() => {
+        resolved = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(POST_PAGE_PURGE_SWEEP_DEADLINE_MS - 1);
+      expect(resolved).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+
+      expect(mocks.error).toHaveBeenCalledWith(
+        POST_PAGE_PURGE_GAVE_UP_LOG,
+        expect.objectContaining({ reason: 'author_hidden', stage: 'enqueue' }),
       );
     } finally {
       vi.useRealTimers();

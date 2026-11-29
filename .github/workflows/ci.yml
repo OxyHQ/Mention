@@ -270,6 +270,7 @@ jobs:
           bun run --cwd packages/frontend coverage:policy-selftest
           bun run --cwd packages/frontend web-font-preload:selftest
           bun run --cwd packages/frontend web-layout-preload:selftest
+          bun run --cwd packages/frontend web-theme-prepaint:selftest
 
       # The production images' build inputs (each Dockerfile, its context,
       # target and both .dockerignore files) must match the one reviewed pin in
@@ -980,8 +981,8 @@ jobs:
   # The deploy KEEPS its own run. This one proves the change; that one proves
   # the uploaded artefact, on the host that is about to be promoted.
   #
-  # Its own job, in parallel with everything else: measured ~6m cold against
-  # the ~5m bundle budget, so it sits beside the critical path, not on it.
+  # Its own jobs, in parallel with everything else. Measured ~6m cold when it
+  # was added; ~16m by 2026-11-28, which is why it is now sharded (below).
   #
   # On the merge queue and on push, not on pull_request: 2026-10-15..17 it was
   # 103 pull-request runs, 527 runner minutes of this org's 20 shared Actions
@@ -992,13 +993,29 @@ jobs:
   # Scoped to the frontend leg — the suite gates the web build, and its backend
   # is production's, which a pull request's backend change cannot reach.
   # `packages/e2e/*` itself falls through ci-scope.sh's catch-all to every leg.
-  e2e:
-    name: Browser gate (e2e)
+  # Sharded (2026-11-29). By 2026-11-28 the suite was 220 flows and ~9.5
+  # minutes of Playwright on two workers behind a ~5.5-minute export: one ~16
+  # minute job, the merge queue's critical path, while every other job of a
+  # merge group finished within ~9 (measured over the merge groups of
+  # 2026-11-28/29). Now `e2e-build` exports the candidate ONCE and every shard
+  # downloads that same artefact, so all three test one build, and each shard
+  # runs a third of the flows (`--shard`) with the same two workers, retries
+  # and timeouts. Together they run exactly the tests the one job ran, and
+  # `CI complete` needs both jobs: a failed build skips the shards, and a
+  # skipped or failed shard fails it. Each shard is its own hosted runner with
+  # its own address, so each spends a third of what the one job spent of the
+  # API's per-address 600-requests-per-900-seconds budget. Building once
+  # rather than per shard keeps the added runner time to ~4 minutes a merge
+  # group on hosted capacity the whole org shares.
+  e2e-build:
+    name: Browser gate (e2e build)
     needs: provenance
     if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' && github.event_name != 'pull_request' }}
     # Hosted: it never runs on pull_request, the only event routed to Seldon.
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -1047,13 +1064,57 @@ jobs:
       - name: Validate static hosting contract
         if: steps.scope.outputs.run == 'true'
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
-      - name: Install the Chromium build the browser gate drives
+      # Dotfiles included: the export is uploaded whole, as the shards serve it.
+      - name: Hand the candidate to the shards
         if: steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mention-e2e-candidate-${{ github.sha }}-${{ github.run_attempt }}
+          path: packages/frontend/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  e2e:
+    name: Browser gate (e2e ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [provenance, e2e-build]
+    # `needs.e2e-build.result == 'success'` because `!cancelled()` would
+    # otherwise run the shards after a failed build. Skipped, not run empty,
+    # when e2e-build's scope found no web change, so a backend-only merge group
+    # does not wait for three runners to do nothing; `CI complete` accepts
+    # that skip only when e2e-build succeeded and answered exactly 'false'.
+    if: ${{ !cancelled() && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.run == 'true' && needs.provenance.outputs.verified != 'true' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Set up the pinned Node runtime for the browser gate
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install exact dependency graph
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build shared runtime package
+        run: bun run build:shared-types
+      - name: Download the candidate e2e-build exported
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mention-e2e-candidate-${{ github.sha }}-${{ github.run_attempt }}
+          path: packages/frontend/dist
+      - name: Validate static hosting contract
+        run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
+      - name: Install the Chromium build the browser gate drives
         run: bun run --cwd packages/e2e install-browser
       # Readiness is polled on a real request, bounded, and a server that never
       # answers fails this step by name rather than every flow downstream.
       - name: Serve the candidate on the Pages runtime
-        if: steps.scope.outputs.run == 'true'
         env:
           WRANGLER_VERSION: '4.130.0'
           WRANGLER_SEND_METRICS: 'false'
@@ -1072,19 +1133,20 @@ jobs:
           echo "::error::wrangler pages dev did not serve the candidate within 90 seconds."
           exit 1
       - name: Gate the candidate build in a real browser
-        if: steps.scope.outputs.run == 'true'
         env:
           MENTION_E2E_CANDIDATE_ORIGIN: http://127.0.0.1:4110
           # The origins the build above was made for; the gate must route and
           # assert on the same ones (packages/e2e/environment.ts).
           MENTION_E2E_APP_ORIGIN: https://mention.org
           MENTION_E2E_API_ORIGIN: https://api.mention.org
-        run: bun run --cwd packages/e2e test
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_TOTAL: ${{ strategy.job-total }}
+        run: bun run --cwd packages/e2e test -- --shard="$SHARD_INDEX/$SHARD_TOTAL"
       - name: Upload the browser gate report
-        if: always() && steps.scope.outputs.run == 'true'
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mention-e2e-report-${{ github.sha }}-${{ github.run_attempt }}
+          name: mention-e2e-report-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.shard }}
           path: packages/e2e/playwright-report
           if-no-files-found: ignore
           retention-days: 14
@@ -1121,6 +1183,7 @@ jobs:
         tests-rescue,
         backend-test,
         backend-test-rescue,
+        e2e-build,
         e2e,
         frontend-bundle-baseline,
         frontend-bundle,
@@ -1328,9 +1391,9 @@ jobs:
           [ "$OUTCOME" = success ] || failures+=("the Seldon route verdict is not success: ${OUTCOME:-missing} (${FAMILIES:-no families})")
           families="${FAMILIES:-}"
           [ -n "$families" ] || families='{}'
-          for job in quality tests backend-test e2e; do
+          for job in quality tests backend-test e2e-build e2e; do
             result="$(jq -r --arg job "$job" '.[$job].result' <<<"$RESULTS")"
-            if [ "$job" != e2e ]; then
+            if [ "$job" != e2e ] && [ "$job" != e2e-build ]; then
               family="$(jq -r --arg job "$job" '.[$job] // "missing"' <<<"$families")"
               case "$family" in
                 passed | rescued) result=success ;;
@@ -1341,8 +1404,15 @@ jobs:
                   ;;
               esac
             fi
-            if [ "$job" = e2e ] && [ "$EVENT_NAME" = pull_request ]; then
-              [ "$result" = skipped ] || failures+=("e2e ran on pull_request, where it is left to the merge queue: $result")
+            # The shards are skipped when e2e-build's scope found no web change:
+            # that, and only that, stands for them having passed.
+            if [ "$job" = e2e ] && [ "$result" = skipped ] && [ "$EVENT_NAME" != pull_request ] && [ "$verified" != true ] &&
+              [ "$(jq -r '."e2e-build".result' <<<"$RESULTS")" = success ] &&
+              [ "$(jq -r '."e2e-build".outputs.run // ""' <<<"$RESULTS")" = false ]; then
+              result=success
+            fi
+            if { [ "$job" = e2e ] || [ "$job" = e2e-build ]; } && [ "$EVENT_NAME" = pull_request ]; then
+              [ "$result" = skipped ] || failures+=("$job ran on pull_request, where it is left to the merge queue: $result")
             elif [ "$verified" = true ]; then
               [ "$result" = skipped ] || failures+=("$job ran on a queue-verified push: $result")
             elif [ "$result" != success ]; then

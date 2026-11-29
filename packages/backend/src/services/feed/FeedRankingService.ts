@@ -83,6 +83,7 @@ export class FeedRankingService {
   private async resolveAuthorSummaries(
     posts: RankablePost[],
     prefetched?: ReadonlyMap<string, CachedUserSummary>,
+    useRemoteFollowerCounts = false,
   ): Promise<{
     followerCounts: Map<string, number>;
     verified: Map<string, boolean>;
@@ -122,8 +123,15 @@ export class FeedRankingService {
         }
       }
       for (const [authorId, value] of resolved) {
-        if (typeof value.followerCount === 'number') {
-          followerCounts.set(authorId, value.followerCount);
+        // A federated account's Oxy count is local follows only, so a large
+        // remote account reads as brand new. Its origin's count replaces it, and
+        // an unknown one is left out: neutral, rather than zero.
+        const followerCount =
+          useRemoteFollowerCounts && value.user?.isFederated
+            ? value.remoteFollowerCount
+            : value.followerCount;
+        if (typeof followerCount === 'number') {
+          followerCounts.set(authorId, followerCount);
         }
         if (typeof value.user?.verified === 'boolean') {
           verified.set(authorId, value.user.verified);
@@ -558,6 +566,11 @@ export class FeedRankingService {
        * safe to pass.
        */
       authorSummaries?: ReadonlyMap<string, CachedUserSummary>;
+      /**
+       * Judge federated authors by their origin's follower count. Set for
+       * recommendation surfaces; a feed of chosen content keeps Oxy's figure.
+       */
+      useRemoteFollowerCounts?: boolean;
     } = {},
   ): Promise<T[]> {
     const rankingStartTime = Date.now();
@@ -614,7 +627,11 @@ export class FeedRankingService {
           starterPackScores: new Map<string, number>(),
           trustTiers: new Map<string, string>(),
         }
-      : await this.resolveAuthorSummaries(posts, context.authorSummaries);
+      : await this.resolveAuthorSummaries(
+          posts,
+          context.authorSummaries,
+          context.useRemoteFollowerCounts,
+        );
     const authorFollowerCounts = resolvedFollowerCounts;
 
     // Resolve the OPT-IN (Phase 2b) signal context ONCE for this request. Every

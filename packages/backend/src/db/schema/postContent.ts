@@ -467,6 +467,13 @@ export const postMedia = pgTable(
     // "Which posts use this file": the federated-media deletion check and the
     // file-event webhook's withholding rewrite (`services/media/oxyFiles/`).
     index('post_media_media_id_idx').on(t.mediaId),
+    // The hourly video metadata repair (`scripts/lib/reconcileVideoMetadata.ts`)
+    // pages video files in media_id order. Through `post_media_media_id_idx` each
+    // 100-video page also walked every image row in between: 1,339 blocks and
+    // 54 ms on production (2026-11-29), about 2.5M block reads an hour. Through
+    // this one it is an index-only scan: 88 blocks, 0.84 ms. Partial: about 12%
+    // of the rows are video.
+    index('post_media_video_media_id_idx').on(t.mediaId).where(sql`${t.type} = 'video'`),
   ],
 );
 

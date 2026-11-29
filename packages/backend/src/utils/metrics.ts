@@ -64,6 +64,21 @@ const DEFINITIONS = {
     help: 'Feed discovery candidates rejected by the discovery gate',
     labelNames: ['reason', 'source', 'shadow'],
   },
+  feed_recommendation_rejected_total: {
+    kind: 'counter',
+    help: 'Recommendation candidates removed by a quality rule, by rule and feed type',
+    labelNames: ['reason', 'descriptor'],
+  },
+  feed_recommendation_held_total: {
+    kind: 'counter',
+    help: 'Recommendation candidates page variety held back, as copies or over a cap',
+    labelNames: ['reason', 'descriptor'],
+  },
+  feed_recommendation_screen_unavailable_total: {
+    kind: 'counter',
+    help: 'Recommendation screens that could not read their evidence and kept every candidate',
+    labelNames: ['reason', 'descriptor'],
+  },
   feed_author_gate_neutral_total: {
     kind: 'counter',
     help: 'Feed candidates an author-aware gate filter could not judge, and therefore kept',
@@ -163,6 +178,11 @@ const DEFINITIONS = {
     kind: 'counter',
     help: 'Posts whose public page Cloudflare confirmed purged from the edge, by reason',
     labelNames: ['reason'],
+  },
+  post_page_author_sweep_total: {
+    kind: 'counter',
+    help: 'Hidden-author post page checks, by result (swept, unchanged, visible, no_public_posts)',
+    labelNames: ['result'],
   },
   post_deletion_side_effect_failed_total: {
     kind: 'counter',

@@ -1,3 +1,4 @@
+import { MtnConfig } from '@mention/shared-types';
 import { EXPLORE_RANKING_VERSION } from './CursorBuilder';
 import { createHash, randomUUID } from 'node:crypto';
 import { getRedisClient } from '../../utils/redis';
@@ -68,6 +69,10 @@ export function rankedSessionBinding(
       JSON.stringify({
         definition,
         ...(definition.id === 'explore' ? { scoreRevision: EXPLORE_RANKING_VERSION } : {}),
+        // A changed (or switched-off) quality rule changes what a session may hold.
+        ...(definition.execution?.recommendation
+          ? { recommendationPolicy: MtnConfig.feed.recommendationQuality }
+          : {}),
         ...(definition.id === 'for_you' || definition.id === 'friends_popular'
           ? { socialEvidenceRevision: 1 }
           : {}),

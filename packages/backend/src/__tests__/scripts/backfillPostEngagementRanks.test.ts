@@ -104,7 +104,7 @@ describe('backfillPostEngagementRanks', () => {
     const leftTheSet = await seedListed(5);
     const wrongRank = await seedListed(6);
 
-    // As if `predates` existed before migration 0144: no row. A row the trigger
+    // As if `predates` existed before migration 0147: no row. A row the trigger
     // wrote is not overwritten by the copy, even when it disagrees (the trigger
     // is the newer write), which `kept` stands for.
     await getDb().delete(postEngagementRanks).where(eq(postEngagementRanks.postId, predates));
