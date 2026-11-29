@@ -437,6 +437,8 @@ jobs:
             OXY_INFERENCE_ROUTING_PROFILE_ID
             OXY_FILE_REFERENCES_ENABLED
             OXY_FILE_REFERENCE_RECONCILE_MODE
+            FEDERATION_HANDLE_DOMAIN
+            FEDERATION_HANDLE_DOMAIN_ACCOUNTS
           # DELIBERATELY UNSET, and it must stay that way — this is the variable
           # that used to run `reconcile-engagement-projections.js` after every
           # rollout. `deploy-ecs-image.sh` still supports it; nothing here needs
