@@ -476,6 +476,18 @@ const OTHER_TABLE_INDEXES: readonly ClassifiedIndex[] = [
       'USING btree (oxy_user_id, status, post_created_at DESC NULLS LAST, post_id DESC NULLS LAST)',
   },
   {
+    name: 'post_media_video_media_id_idx',
+    table: 'post_media',
+    serves:
+      'the hourly video metadata repair paging video files in media_id order ' +
+      '(`scripts/lib/reconcileVideoMetadata.ts` nextFiles). Through post_media_media_id_idx each ' +
+      '100-video page also walked every image row: 1,339 blocks, 54 ms (production, 2026-11-29); ' +
+      'here an index-only scan, 88 blocks, 0.84 ms. PARTIAL: only video rows',
+    definition:
+      'CREATE INDEX post_media_video_media_id_idx ON public.post_media USING btree (media_id) ' +
+      "WHERE (type = 'video'::text)",
+  },
+  {
     name: 'post_media_video_chrono_idx',
     table: 'post_media',
     serves:
