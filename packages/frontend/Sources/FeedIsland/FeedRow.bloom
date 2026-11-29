@@ -73,13 +73,15 @@ public struct NameLine: View, Equatable {
       if author.isVerified {
         Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
       }
-      Text(" @\(author.handle)").font(.md).foregroundStyle(.muted).lineLimit(1).shrink(.first)
+      // The handle and the time at PostItem's `row.leading.tight` (1.25); the name is UserName's,
+      // with no line height of its own.
+      Text(" @\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.first)
       if author.isFederated {
         Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
       } else if author.isChannel {
         Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
       }
-      Text("· \(time)").font(.md).foregroundStyle(.muted).lineLimit(1).padding(.leading, .sm)
+      Text("· \(time)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).padding(.leading, .sm)
       if edited {
         Icon(.pencil).size("14").foregroundStyle(.muted).padding(.leading, .sm)
       }
@@ -107,7 +109,9 @@ public struct Body: View, Equatable {
             ? Text(r.text).italic()
             : r.style == "strike" ? Text(r.text).strikethrough() : Text(r.text)
     })
+      // PostContentText's 15/20.
       .font(.md)
+      .leading("20px")
   }
 
   static func == (a: Self, b: Self) -> Bool { a.runs == b.runs }
@@ -209,7 +213,8 @@ struct MuteButton: View, Equatable {
   let onPress: () -> Void
 
   var body: some View {
-    VStack(spacing: .none) {
+    // Its glyph at the circle's centre.
+    ZStack {
       Icon(muted ? .volumeMute : .volumeUp).size("18").foregroundStyle(.white)
     }
     .frame(width: MUTE_SIZE, height: MUTE_SIZE)

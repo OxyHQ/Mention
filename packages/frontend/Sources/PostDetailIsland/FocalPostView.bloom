@@ -118,7 +118,8 @@ public struct FocalPostView: View, Equatable {
                   Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
                 }
               }
-              Text("@\(post.author.handle)").font(.md).foregroundStyle(.muted).lineLimit(1)
+              // PostItem's handle, at `row.leading.tight` (1.25); the name above is UserName's.
+              Text("@\(post.author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
             }
             .shrink(.normal)
             if post.isEdited { Icon(.pencil).size("14").foregroundStyle(.muted) }
