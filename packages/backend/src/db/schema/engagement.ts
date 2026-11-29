@@ -1,7 +1,8 @@
 /**
  * The engagement relationships: `likes`, `bookmarks` (and the viewer's
  * `bookmark_folders`), `post_subscriptions`, `pokes`, `mutes`, `mute_words`,
- * `entity_follows`.
+ * `entity_follows`; and `post_origin_engagement`, the totals an imported post's
+ * own network reports.
  *
  * Every one of these is a (user, thing) edge with a compound unique key. The
  * interesting parts are
@@ -11,12 +12,32 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, integer, pgTable, text, unique } from 'drizzle-orm/pg-core';
-import { createdAt, generatedId, inList, numericInList, updatedAt } from '@oxy.so/db';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  smallint,
+  text,
+  unique,
+} from 'drizzle-orm/pg-core';
+import { createdAt, generatedId, inList, numericInList, timestamptz, updatedAt } from '@oxy.so/db';
 import { posts } from './posts';
 
 /** `Like.value` — an up-vote or a down-vote. */
 export const LIKE_VALUES = [1, -1] as const;
+
+/** `post_origin_engagement.source`: the network an imported post's totals are read from. */
+export const POST_ORIGIN_SOURCES = ['atproto', 'activitypub', 'x'] as const;
+
+export type PostOriginSource = (typeof POST_ORIGIN_SOURCES)[number];
+
+/**
+ * `likes.provenance`: where a vote was made. NULL is the other value, "made on
+ * Mention"; see the column.
+ */
+export const LIKE_PROVENANCES = ['origin'] as const;
 
 /** The entity kinds a follow row may name. This declaration is the authority. */
 export const ENTITY_FOLLOW_TYPES = ['hashtag', 'list'] as const;
@@ -63,6 +84,18 @@ export const likes = pgTable(
      * rows and on likes with no surface context.
      */
     source: text(),
+    /**
+     * Where the vote was made: NULL on Mention, `'origin'` when it mirrors one
+     * made on another network (an inbound ActivityPub `Like`, a Bluesky like
+     * read or streamed). `PostEngagementCommandService` is the one writer, and a
+     * vote changed on Mention becomes NULL.
+     *
+     * Rows written before migration 0151 are NULL whatever made them, mirrored
+     * ones included: nothing backfills them in the migration, so whoever counts
+     * a post's NULL rows as made on Mention marks its mirrored ones first
+     * (`db/posts/originEngagementRepository.ts`).
+     */
+    provenance: text({ enum: LIKE_PROVENANCES }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -75,12 +108,82 @@ export const likes = pgTable(
     // to the applied DDL, so this is not a migration.
     check('likes_value_check', sql`${t.value} in (${sql.raw(numericInList(LIKE_VALUES))})`),
     check('likes_revision_check', sql`${t.revision} >= 0`),
+    // NULL passes. Added NOT VALID by 0151 and validated by 0152.
+    check('likes_provenance_check', sql`${t.provenance} in (${sql.raw(inList(LIKE_PROVENANCES))})`),
     unique('likes_user_id_post_id_key').on(t.userId, t.postId),
     // Counting/listing likes BY POST — the likes-list endpoint and engagement
     // reconciliation. The compound above cannot serve it (wrong leading field).
     index('likes_post_id_idx').on(t.postId),
     // `friendsEngaged` scans "likes by these users in this window".
     index('likes_user_id_created_at_idx').on(t.userId, t.createdAt.desc()),
+  ],
+);
+
+/**
+ * `post_origin_engagement`: what an imported post's own network says its
+ * engagement is, kept apart from `posts.stats_*` (which count only what Mention
+ * holds) and combined with it at read time, in ONE place:
+ * `services/engagement/displayedEngagement.ts`.
+ *
+ * At most one row per post, created by whoever reads the origin. A post with no
+ * row shows its stored counters.
+ *
+ * ## Columns
+ *
+ *  - `likes` / `reposts` / `replies` / `quotes`: the origin's totals. NULL is
+ *    "unknown" (the network does not publish it, or no read has returned it),
+ *    which is not zero.
+ *  - `included_likes` / `included_reposts`: how many of the likes and reposts
+ *    MADE ON MENTION the totals above already count, as of `observed_at`. Only a
+ *    network Mention sends them to can include any (ActivityPub); for Bluesky and
+ *    X it stays 0. A like mirrored FROM the origin is never counted here: it is
+ *    part of the origin's total, which is why it must not be subtracted. Written
+ *    only together with the totals it describes.
+ *  - `local_likes`: how many of the post's `likes` rows are upvotes made on
+ *    Mention (`provenance` NULL) NOW. Whoever creates the row counts them;
+ *    afterwards `PostEngagementCommandService` and
+ *    `accountRelationshipRemoval` move it in the transaction that moves the row
+ *    (`db/posts/originEngagementRepository.ts` states the locking). Reposts need
+ *    no such column: `stats_reposts_count - stats_federated_reposts_count`.
+ *  - `observed_at`: when the origin was last read.
+ *  - `miss_count`: consecutive reads that did not find the post there.
+ *
+ * ## Why it is a table of its own, with no secondary index
+ *
+ * Refreshes and local likes update these rows often. With the primary key as the
+ * only index every update of the other columns can be HOT (one heap tuple, no
+ * index entry), and `fillfactor = 80` (set in the migration, which drizzle cannot
+ * declare) keeps room on the page for the next version. A secondary index on a
+ * column that moves, `observed_at` included, would end that. Nothing here is
+ * copied to `posts`, which gets no index or trigger for it.
+ */
+export const postOriginEngagement = pgTable(
+  'post_origin_engagement',
+  {
+    postId: text()
+      .primaryKey()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    source: text({ enum: POST_ORIGIN_SOURCES }).notNull(),
+    likes: integer(),
+    reposts: integer(),
+    replies: integer(),
+    quotes: integer(),
+    includedLikes: integer().notNull().default(0),
+    includedReposts: integer().notNull().default(0),
+    localLikes: integer().notNull().default(0),
+    observedAt: timestamptz().notNull(),
+    missCount: smallint().notNull().default(0),
+  },
+  (t) => [
+    check(
+      'post_origin_engagement_source_check',
+      sql`${t.source} in (${sql.raw(inList(POST_ORIGIN_SOURCES))})`,
+    ),
+    // A NULL (unknown) total passes; a negative number anywhere does not.
+    check(
+      'post_origin_engagement_counts_check',
+      sql`${t.likes} >= 0 and ${t.reposts} >= 0 and ${t.replies} >= 0 and ${t.quotes} >= 0 and ${t.includedLikes} >= 0 and ${t.includedReposts} >= 0 and ${t.localLikes} >= 0 and ${t.missCount} >= 0`,
+    ),
   ],
 );
 

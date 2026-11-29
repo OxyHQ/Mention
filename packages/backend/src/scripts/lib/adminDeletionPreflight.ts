@@ -26,6 +26,7 @@ import {
   muteWords,
   mutes,
   pokes,
+  postOriginEngagement,
   postSubscriptions,
 } from '../../db/schema/engagement';
 import {
@@ -188,6 +189,7 @@ export const POST_REFERENCE_PROBE_NAMES = [
   'likes.post_id',
   'bookmarks.post_id',
   'post_corrections.post_id',
+  'post_origin_engagement.post_id',
 ] as const;
 
 export type PostReferenceProbeName = (typeof POST_REFERENCE_PROBE_NAMES)[number];
@@ -312,6 +314,12 @@ function buildPostReferenceProbes(
       anyRow(bookmarks, bookmarks.id, inArray(bookmarks.postId, idStrings)),
     'post_corrections.post_id': () =>
       anyRow(postCorrections, postCorrections.id, inArray(postCorrections.postId, idStrings)),
+    'post_origin_engagement.post_id': () =>
+      anyRow(
+        postOriginEngagement,
+        postOriginEngagement.postId,
+        inArray(postOriginEngagement.postId, idStrings),
+      ),
   };
 }
 

@@ -10,6 +10,15 @@
  * a relationship that was rolled back. `enqueueEngagementOutboxEvent` takes a
  * `Transaction`, so "enqueue outside the transaction" does not typecheck.
  *
+ * ## Where a vote was made
+ *
+ * A vote cast here is stored with `provenance` NULL; one projected from another
+ * network ({@link materializeEngagementRelationship}) with `'origin'`. When the
+ * post has a `post_origin_engagement` row, its `local_likes` (the upvotes made
+ * here) moves in the same transaction, after the post's counter
+ * (`db/posts/originEngagementRepository.ts` says why that order). The origin's own
+ * totals in that row are never written here.
+ *
  * ## Isolation: READ COMMITTED, deliberately
  *
  * Not REPEATABLE READ, because it would be strictly worse here: two viewers
@@ -37,6 +46,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Transaction } from '../../db/postgres';
 import type { SelectedRow } from '@oxy.so/db';
+import { isLocalLike, moveOriginLocalLikes } from '../../db/posts/originEngagementRepository';
 import { bookmarks, likes } from '../../db/schema/engagement';
 import { posts } from '../../db/schema/posts';
 import {
@@ -280,11 +290,19 @@ export async function votePostCommand(input: {
 }): Promise<VoteCommandResult> {
   return inIdempotentTransaction(async (tx) => {
     const currentPost = await loadPost(input.postId, tx);
+    // Locked, so a concurrent change of the same vote waits and reads this one's
+    // result: two switches reading the same old value would count twice.
     const [existing] = await tx
-      .select({ id: likes.id, value: likes.value, revision: likes.revision })
+      .select({
+        id: likes.id,
+        value: likes.value,
+        revision: likes.revision,
+        provenance: likes.provenance,
+      })
       .from(likes)
       .where(and(eq(likes.userId, input.userId), eq(likes.postId, input.postId)))
-      .limit(1);
+      .limit(1)
+      .for('no key update');
 
     if (existing && asVoteValue(existing.value) === input.value) {
       return {
@@ -306,6 +324,8 @@ export async function votePostCommand(input: {
         .set({
           value: input.value,
           revision,
+          // Changed here, so it is Mention's vote now.
+          provenance: null,
           ...(input.source ? { source: input.source } : {}),
         })
         .where(eq(likes.id, existing.id));
@@ -313,6 +333,12 @@ export async function votePostCommand(input: {
         likes: input.value === 1 ? 1 : -1,
         downvotes: input.value === -1 ? 1 : -1,
       });
+      const wasLocal = isLocalLike(existing);
+      const isLocal = isLocalLike({ value: input.value, provenance: null });
+      await moveOriginLocalLikes(
+        [{ postId: input.postId, delta: Number(isLocal) - Number(wasLocal) }],
+        tx,
+      );
       const outboxEventId = await enqueuePostEngagementEvent(
         {
           kind: input.value === 1 ? 'post.like' : 'post.downvote',
@@ -357,6 +383,7 @@ export async function votePostCommand(input: {
       likes: input.value === 1 ? 1 : undefined,
       downvotes: input.value === -1 ? 1 : undefined,
     });
+    if (input.value === 1) await moveOriginLocalLikes([{ postId: input.postId, delta: 1 }], tx);
     const outboxEventId = await enqueuePostEngagementEvent(
       {
         kind: input.value === 1 ? 'post.like' : 'post.downvote',
@@ -390,7 +417,12 @@ export async function removeVoteCommand(input: {
     const [existing] = await tx
       .delete(likes)
       .where(and(eq(likes.userId, input.userId), eq(likes.postId, input.postId)))
-      .returning({ id: likes.id, value: likes.value, revision: likes.revision });
+      .returning({
+        id: likes.id,
+        value: likes.value,
+        revision: likes.revision,
+        provenance: likes.provenance,
+      });
     if (!existing) {
       return {
         changed: false,
@@ -405,6 +437,9 @@ export async function removeVoteCommand(input: {
       likes: previousValue === 1 ? -1 : undefined,
       downvotes: previousValue === -1 ? -1 : undefined,
     });
+    if (isLocalLike(existing)) {
+      await moveOriginLocalLikes([{ postId: input.postId, delta: -1 }], tx);
+    }
     const revision = Math.max(0, existing.revision) + 1;
     const outboxEventId = await enqueuePostEngagementEvent(
       {
@@ -432,7 +467,8 @@ export async function removeVoteCommand(input: {
 
 /**
  * Project one relationship that already happened elsewhere (a federated Like)
- * without re-emitting it to the engagement outbox. The relationship and its
+ * without re-emitting it to the engagement outbox. A like is stored with
+ * `provenance: 'origin'`, so `local_likes` does not move. The relationship and its
  * denormalized counter still share the same transaction as native HTTP writes,
  * so reconciliation cannot race it.
  *
@@ -473,6 +509,7 @@ export async function materializeEngagementRelationship(input: {
               postId: input.postId,
               value: 1,
               revision: 1,
+              provenance: 'origin',
             })
             .onConflictDoNothing()
             .returning({ id: likes.id });
@@ -534,9 +571,11 @@ export async function materializeEngagementTombstone(input: {
           eq(likes.value, 1),
         ),
       )
-      .returning({ postId: likes.postId });
+      .returning({ postId: likes.postId, value: likes.value, provenance: likes.provenance });
     if (!like) return { changed: false };
     await updateCounters(like.postId, tx, { likes: -1 });
+    // A retraction can match a vote made here (the same account on both sides).
+    if (isLocalLike(like)) await moveOriginLocalLikes([{ postId: like.postId, delta: -1 }], tx);
     return { changed: true };
   });
 }

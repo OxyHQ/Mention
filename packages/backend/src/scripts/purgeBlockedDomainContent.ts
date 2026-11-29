@@ -264,6 +264,8 @@ export const CASCADED_POST_REFERENCES: readonly PostReferenceProbeName[] = [
   // counter anywhere but on the post that is being destroyed. The residue check
   // re-runs the probe afterwards, so the claim is verified rather than asserted.
   'post_corrections.post_id',
+  // Cascades with the post: a copy of the blocked origin's own totals.
+  'post_origin_engagement.post_id',
 ];
 
 /** Cursor scope names — one resumable territory per phase. */
