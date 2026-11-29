@@ -143,6 +143,7 @@
     "lib/accountScope.ts": {"statements":[24,24],"branches":[6,6],"functions":[6,6],"lines":[20,20]},
     "lib/actorCache.ts": {"statements":[14,14],"branches":[8,8],"functions":[4,4],"lines":[11,11]},
     "lib/appInitializer.ts": {"statements":[25,30],"branches":[4,6],"functions":[10,10],"lines":[23,28]},
+    "lib/bloomCatalog.ts": {"statements":[47,52],"branches":[32,41],"functions":[7,7],"lines":[41,44]},
     "lib/bootFeedRead.ts": {"statements":[0,0],"branches":[0,0],"functions":[0,1],"lines":[0,0]},
     "lib/bootFeedRead.web.ts": {"statements":[29,33],"branches":[17,18],"functions":[7,9],"lines":[25,27]},
     "lib/chunkReload.native.ts": {"statements":[0,0],"branches":[0,0],"functions":[0,2],"lines":[0,0]},
