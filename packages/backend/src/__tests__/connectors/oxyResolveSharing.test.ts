@@ -16,6 +16,7 @@ vi.mock('../../utils/oxyHelpers', () => ({
 }));
 
 import {
+  forgetOxyResolvesFor,
   observeOxySource,
   resolveOxyIdentity,
   setOxyResolveShareMsForTests,
@@ -101,5 +102,42 @@ describe('Oxy resolve sharing', () => {
     first.user.username = 'changed';
     const second = await resolveOxyIdentity({ actorUri: ACTOR, protocol: 'activitypub' });
     expect(second.user.username).toBe('ana@remote.example');
+  });
+
+  it('forgets every shared answer about an actor once it is tombstoned, handle keys included', async () => {
+    serviceRequest.mockResolvedValue(answer());
+    await resolveOxyIdentity({ actorUri: ACTOR, protocol: 'activitypub' });
+    await resolveOxyIdentity({ handle: 'ana@remote.example' });
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
+
+    forgetOxyResolvesFor(ACTOR);
+    await resolveOxyIdentity({ actorUri: ACTOR, protocol: 'activitypub' });
+    await resolveOxyIdentity({ handle: 'ana@remote.example' });
+    expect(serviceRequest).toHaveBeenCalledTimes(4);
+  });
+
+  it('never keeps an answer whose ask began before a forget (a pre-Delete read)', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    serviceRequest.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    const before = resolveOxyIdentity({ actorUri: ACTOR, protocol: 'activitypub' });
+    forgetOxyResolvesFor(ACTOR);
+    release(answer());
+    await before;
+
+    serviceRequest.mockResolvedValue(answer());
+    await resolveOxyIdentity({ actorUri: ACTOR, protocol: 'activitypub' });
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not let a new caller join a read about a forgotten actor that is still in flight', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    serviceRequest.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+    const before = resolveOxyIdentity({ actorUri: ACTOR, protocol: 'activitypub' });
+    forgetOxyResolvesFor(ACTOR);
+    serviceRequest.mockResolvedValueOnce(answer());
+    const after = resolveOxyIdentity({ actorUri: ACTOR, protocol: 'activitypub' });
+    release(answer());
+    await Promise.all([before, after]);
+    expect(serviceRequest).toHaveBeenCalledTimes(2);
   });
 });

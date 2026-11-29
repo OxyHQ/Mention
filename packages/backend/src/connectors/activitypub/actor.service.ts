@@ -31,6 +31,7 @@ import { htmlToPlainText } from '../../utils/federation/htmlToPlainText';
 import { signedFetch, normalizeFederatedAcct, domainFromAcct } from './helpers';
 import { reportFederatedActorGone } from '../identity';
 import { observeOxySource, type ObservedOxySource } from '../oxyIdentity';
+import { forgetOxyResolvesFor } from '../oxyResolveShare';
 import { reconcileActorIdentityProjection } from '../../services/accounts/ActorIdentityProjectionService';
 import { syncFederatedBannerInBackground } from '../../db/federation/bannerMirrorRepository';
 import { trustedRemoteCreatedAt } from '../../services/federation/remoteProfileStats';
@@ -84,6 +85,9 @@ async function freeStaleHandle(
   if (!holder || handlesBeingFreed.has(holder.uri)) return false;
   handlesBeingFreed.add(holder.uri);
   try {
+    // Oxy's CURRENT answer about the holder decides the handle, never one
+    // shared from before (a pre-Delete answer would reactivate it).
+    forgetOxyResolvesFor(holder.uri);
     await actorService.fetchRemoteActor(holder.uri);
   } finally {
     handlesBeingFreed.delete(holder.uri);
@@ -185,7 +189,16 @@ const store: FederatedActorStore<EngineFederatedActorRecord, ObservedOxySource> 
     // The source-aware upsert has already resolved and reconciled identity.
     throw new Error('Identity must be assigned through source projection');
   },
-  tombstoneActor: (uri) => tombstoneActor(uri),
+  tombstoneActor: async (uri) => {
+    // Before and after the write: no answer shared from before the Delete may
+    // be replayed over the tombstone (see `forgetOxyResolvesFor`).
+    forgetOxyResolvesFor(uri);
+    try {
+      return await tombstoneActor(uri);
+    } finally {
+      forgetOxyResolvesFor(uri);
+    }
+  },
 };
 
 /**
