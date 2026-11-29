@@ -20,6 +20,16 @@ import { sleep } from '../../utils/sleep';
 
 const FILE_BATCH_SIZE = 100;
 const WRITE_BATCH_SIZE = 500;
+/**
+ * Pause between two batches of a pass. The hourly run (`--limit-files 100000`,
+ * ~960 batches) used to send its batches back to back: 961 batches of 100
+ * Oxy asset lookups in 67 s (2026-11-29 16:25:54-16:27:01), a burst that drove
+ * the shared PlanetScale primary to its hourly peak through oxy-api's
+ * file_variants, files and file_references reads, and ended in 334 failed
+ * lookups. At 500 ms the same work spreads over ~9 minutes, well inside the
+ * run's 2,670 s budget. The work and its results are unchanged.
+ */
+const BATCH_PAUSE_MS = 500;
 
 export interface VideoReconciliationOptions {
   dryRun?: boolean;
@@ -27,6 +37,8 @@ export interface VideoReconciliationOptions {
   afterFileId?: string;
   passes?: number;
   passDelaySeconds?: number;
+  /** Milliseconds between two batches of a pass ({@link BATCH_PAUSE_MS}). */
+  batchPauseMs?: number;
 }
 
 export interface VideoReconciliationPass {
@@ -228,6 +240,12 @@ async function runVideoMetadataReconciliation(
     0,
     600,
   );
+  const batchPauseMs = boundedInteger(
+    'batchPauseMs',
+    options.batchPauseMs ?? BATCH_PAUSE_MS,
+    0,
+    10_000,
+  );
   if (
     options.afterFileId !== undefined &&
     (!isOxyFileId(options.afterFileId) || options.afterFileId !== options.afterFileId.trim())
@@ -293,6 +311,7 @@ async function runVideoMetadataReconciliation(
         ...report,
       });
       if (report.reachedEnd) break;
+      if (batchPauseMs > 0 && report.scanned < limitFiles) await sleep(batchPauseMs);
     }
     reports.push(report);
     logger.info('[reconcileVideoMetadata] pass finished', {
