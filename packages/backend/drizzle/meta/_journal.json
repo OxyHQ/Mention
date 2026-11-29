@@ -1009,6 +1009,13 @@
       "when": 1795918350825,
       "tag": "0143_accent_insensitive_search",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1795960993826,
+      "tag": "0144_posts_written_by_index",
+      "breakpoints": true
     }
   ]
 }

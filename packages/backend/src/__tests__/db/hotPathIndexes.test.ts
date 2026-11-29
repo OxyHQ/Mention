@@ -251,6 +251,19 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
       'CREATE INDEX posts_repost_of_idx ON public.posts USING btree (repost_of, created_at DESC NULLS LAST)',
   },
   {
+    name: 'posts_written_by_oxy_user_id_idx',
+    table: 'posts',
+    serves:
+      "account erasure re-attributing the posts an account wrote on someone else's behalf " +
+      '(`erasureSteps` posts.writtenByOxyUserId, `eq(posts.writtenByOxyUserId, id)`). Without it the ' +
+      'step was a sequential scan of every post, ~14 s, past the statement timeout, so one erasure ' +
+      'retried ~60 times an hour (production, 2026-11-29). PARTIAL: nearly every row is NULL and ' +
+      'nothing asks for the NULL side',
+    definition:
+      'CREATE INDEX posts_written_by_oxy_user_id_idx ON public.posts USING btree (written_by_oxy_user_id) ' +
+      'WHERE (written_by_oxy_user_id IS NOT NULL)',
+  },
+  {
     name: 'posts_one_repost_per_account_key',
     table: 'posts',
     serves:
