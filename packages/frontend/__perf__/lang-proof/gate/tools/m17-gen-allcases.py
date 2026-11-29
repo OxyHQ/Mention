@@ -59,7 +59,9 @@ def export_of(src):
         (r'export default (?:view|screen|layout|memo)\(\s*function\s+(\w+)', 'default'),
         (r'export default function\s+([A-Z]\w*)', 'default'),
         (r'export const ([A-Z]\w*)\s*=\s*(?:view|screen|layout|memo)\(', None),
-        (r'export function ([A-Z]\w*)\s*\(', None),
+        (r'export function ([A-Z]\w*)\s*(?:<[^>]*>)?\s*\(', None),
+        # lang-render-1: `export const X: React.FC = () =>` (BannerSection, RoomsListSkeleton).
+        (r'export const ([A-Z]\w*)\s*:\s*(?:React\.)?(?:FC|FunctionComponent)\b', None),
     ]
     for pat, kind in pats:
         m = re.search(pat, src)
@@ -78,7 +80,7 @@ def export_of(src):
 
 
 def members(src, ty):
-    m = re.search(r'(?:interface\s+%s\s*(?:extends[^{]*)?\{|type\s+%s\s*=\s*\{)' % (ty, ty), src)
+    m = re.search(r'(?:interface\s+%s\s*(?:<[^{]*?>)?\s*(?:extends[^{]*)?\{|type\s+%s\s*(?:<[^=]*?>)?\s*=\s*\{)' % (ty, ty), src)
     if not m:
         return None
     i, depth, j = m.end(), 1, m.end()
@@ -106,6 +108,11 @@ def members(src, ty):
         mm = re.match(r'(?:readonly\s+)?([A-Za-z_]\w*)(\??)\s*:\s*(.+)$', line, re.S)
         if mm:
             fields.append((mm.group(1), mm.group(2) == '?', mm.group(3).strip()))
+            continue
+        # A method signature (`onPick(value: T): void`) is a function member (lang-render-1: it was dropped).
+        mm = re.match(r'([A-Za-z_]\w*)(\??)\s*\((.*)\)\s*:\s*(.+)$', line, re.S)
+        if mm:
+            fields.append((mm.group(1), mm.group(2) == '?', f'({mm.group(3)}) => {mm.group(4).strip()}'))
     return fields
 
 
@@ -140,10 +147,77 @@ def value(ty):
     return None
 
 
-def props_of(src, fn):
+class _Sig:
+    def __init__(self, text):
+        self.text = text
+
+    def group(self, _):
+        return self.text
+
+
+def balanced_params(src, fn):
+    """The parameter list of `function fn(…)`, parentheses balanced (lang-render-1: the old
+    `[^)]*` stopped at a callback member's `)`, ExperienceEmployerField, CheckoutPreviewControls)."""
+    m = re.search(r'function\s+%s\s*(?:<[^>]*>)?\s*\(' % fn, src)
+    if not m:
+        return None
+    i, depth = m.end(), 1
+    j = i
+    while j < len(src) and depth:
+        depth += {'(': 1, ')': -1}.get(src[j], 0)
+        j += 1
+    return _Sig(src[i:j - 1].strip())
+
+
+def imported_members(src, ty, path):
+    """The members of a props type the file imports (`import type { P } from './types'`)."""
+    if path is None:
+        return None
+    m = re.search(r'import\s+(?:type\s+)?\{[^}]*\b%s\b[^}]*\}\s*from\s*[\'"]([^\'"]+)[\'"]' % ty, src)
+    if not m:
+        return None
+    spec = m.group(1)
+    if spec.startswith('@/'):
+        base = spec[2:]
+    elif spec.startswith('.'):
+        base = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
+    else:
+        return None
+    for cand in (base + '.ts', base + '.tsx', base + '/index.ts', base + '/index.tsx', base):
+        other = head(cand)
+        if other:
+            return members(other, ty)
+    return None
+
+
+def alias_of(src, name, path, depth=0):
+    """`type Name = …` in the file or the module it imports Name from (lang-render-1)."""
+    m = re.search(r'(?:^|\n)\s*(?:export\s+)?type\s+%s\s*=\s*([^;]+);' % name, src)
+    if m:
+        return m.group(1).strip()
+    if depth > 1 or path is None:
+        return None
+    im = re.search(r'import\s+(?:type\s+)?\{[^}]*\b%s\b[^}]*\}\s*from\s*[\'"]([^\'"]+)[\'"]' % name, src)
+    if not im:
+        return None
+    spec = im.group(1)
+    if spec.startswith('@/'):
+        base = spec[2:]
+    elif spec.startswith('.'):
+        base = posixpath.normpath(posixpath.join(posixpath.dirname(path), spec))
+    else:
+        return None
+    for cand in (base + '.ts', base + '.tsx', base + '/index.ts', base + '/index.tsx'):
+        other = head(cand)
+        if other:
+            return alias_of(other, name, cand, depth + 1)
+    return None
+
+
+def props_of(src, fn, path=None):
     if fn is None:
         return {}, []
-    m = re.search(r'function\s+%s\s*\(\s*([^)]*?)\)' % fn, src, re.S)
+    m = balanced_params(src, fn)
     fc = None
     if not m:
         # lang-render-1: `const X: React.FC<P> = ({ … }) =>` and `const X = ({ … }: P) =>`. The
@@ -151,6 +225,9 @@ def props_of(src, fn):
         # SourcesSheet, JobApplicationDetailSheet, PostPreviewSurface).
         fc = re.search(r'const\s+%s\s*:\s*(?:React\.)?(?:FC|FunctionComponent)<\s*([A-Z]\w*)\s*>\s*=\s*\(' % fn, src)
         m = fc or re.search(r'const\s+%s\s*=\s*(?:memo\(|React\.memo\()?\s*\(\s*(\{.*?\}\s*:\s*[A-Z]\w*)\s*\)\s*(?::[^=]*)?=>' % fn, src, re.S)
+        # `const X: React.FC = () =>`: no props.
+        if not m and re.search(r'const\s+%s\s*:\s*(?:React\.)?(?:FC|FunctionComponent)\s*=\s*\(\s*\)' % fn, src):
+            return {}, []
         if not m:
             if re.search(r'const\s+%s\s*[:=]' % fn, src):
                 return None, ['props signature not found']
@@ -161,7 +238,7 @@ def props_of(src, fn):
         return {}, []
     else:
         sig = m.group(1)
-    tm = re.search(r':\s*([A-Z]\w*)\s*$', sig.strip())
+    tm = re.search(r':\s*([A-Z]\w*)(?:<[^<>]*>)?\s*$', sig.strip())
     if not tm:
         lit = re.search(r':\s*\{(.*)\}\s*$', sig, re.S)
         if not lit:
@@ -170,12 +247,18 @@ def props_of(src, fn):
     else:
         fields = members(src, tm.group(1))
         if fields is None:
+            fields = imported_members(src, tm.group(1), path)
+        if fields is None:
             return None, [f'props type {tm.group(1)} (imported)']
     props, missing = {}, []
     for name, optional, ty in fields:
         if optional:
             continue
         v = value(ty)
+        if v is None and re.fullmatch(r'[A-Z]\w*', ty.strip()):
+            # A named alias of a value type (`CurrencyCode`, `CheckoutScenario`): its first value.
+            target = alias_of(src, ty.strip(), path)
+            v = value(target) if target else None
         if v is None:
             missing.append(f'{name}: {ty[:40]}')
         else:
@@ -191,6 +274,15 @@ FIXTURES = {
     # lang-render-1: a post of the feed row-cost fixtures (the PostItem proof's), and an application.
     'components/Compose/PostPreviewSurface.tsx': {
         'post': "require('@/components/Feed/__perf__/fixtures').makeRow('text', 'case-post')"},
+    'components/Jobs/JobCurrencyField.tsx': {'value': "'EUR'"},
+    'components/Feed/interstitials/InterstitialShell.tsx': {'seeMoreHref': "'/explore'", 'report': '() => undefined'},
+    # A cell's look, as the attachments row passes one (a frame, PostAttachmentEvent's shape).
+    'components/Post/Attachments/PostAttachmentPoll.tsx': {
+        'look': "require('@oxy.so/bloom-language').defineModifier((v) => v.frame({ width: '200' }))"},
+    'components/suggestions/SuggestedUserCard.tsx': {
+        'user': "{ id: 'person-1', username: 'ada', name: { displayName: 'Ada' } }"},
+    # The follow button the profile screen hands in: drawn the same (nothing) in both forms.
+    'components/Profile/ProfileHeader.tsx': {'FollowButtonComponent': '() => null'},
     'components/Jobs/JobApplicationDetailSheet.tsx': {
         'application': "{ id: 'application-1', jobId: 'x', applicantOxyUserId: 'person-1', displayName: 'Ada', "
                        "status: 'new', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }"},
@@ -205,10 +297,40 @@ NEEDS = {
     'components/navigation/MentionHomeHeader.tsx': 'the app shell (useAppShell)',
     # `useAccountColorSave` is real account-colour logic the signed-out services mock does not model.
     'components/settings/pages/edit-profile.tsx': "useAccountColorSave's signed-out value",
+    # `useFollow` (through useFederatedFollowSync) is real follow-state logic the mock does not model.
+    'components/Profile/ProfileHeader.tsx': "useFollow's signed-out value",
     # TabView draws expo-router's NativeTabs, which needs the router's own route context (its
     # Jest render throws "No filename found" in both forms).
     'app/(app)/(tabs)/_layout.tsx': "expo-router's route context (NativeTabs)",
 }
+
+# Modules with no view (lang-render-1): their exports compared, the same inputs in both forms.
+# 'exports' compares every runtime export: plain values by value, a ViewModifier by the host tree
+# of one view it modifies. A function export is called with the arguments given here; a node it
+# returns is drawn, any other result compared by value; 'hook' calls it inside a component.
+VALUES = {
+    'components/Compose/composeLayout.ts': {
+        'cardRemoveControl': ('call', '[() => undefined]'),
+        'timelineLineAbove': ('call', '[]'), 'timelineLineBelow': ('call', '[]')},
+    'components/Post/postContextRowLayout.ts': {},
+    'components/Post/PostLocation.tsx': {
+        'postLocation': ('call', "[{ type: 'Point', coordinates: [2.1734, 41.3851] }]")},
+    'components/settings/useOxyIdentityRows.tsx': {
+        'useOxyIdentityRows': ('hook', '[{ full: true }]')},
+}
+value_cases = []
+
+
+def value_case(f, src):
+    name = flat(f)
+    open(f'{OUT}/ts/{name}.tsx', 'w').write(
+        f'// DEV ONLY: HEAD\'s {f}, relative imports as @/ paths (value case, lang-render-1).\n'
+        + subpath_imports(absolute_imports(src, f)))
+    m = re.sub(r'\.(tsx|ts)$', '', f)
+    calls = ', '.join(f'{k}: [{json.dumps(kind)}, () => {args}]' for k, (kind, args) in VALUES[f].items())
+    return (f"  {{ file: {json.dumps(f)}, ts: () => require('./ts/{name}'), "
+            f"bloom: () => require('@/{m}.bloom'), calls: {{ {calls} }} }},")
+
 
 for f in files:
     if f in NEEDS:
@@ -217,9 +339,12 @@ for f in files:
     src = head(f)
     exp, fn = export_of(src)
     if not exp:
+        if f in VALUES:
+            value_cases.append(value_case(f, src))
+            continue
         skipped[f] = 'no view export'
         continue
-    props, missing = props_of(src, fn)
+    props, missing = props_of(src, fn, f)
     fixture = FIXTURES.get(f, {})
     # A fixture fills the props the generator could not (lang-render-1: the generated ones stay).
     missing = [m for m in missing if m.split(':')[0] not in fixture]
@@ -336,6 +461,9 @@ jest.mock('@oxy.so/services/ui/client', () => {
     // out, no service call answers). The real hook's shape; `() => undefined` crashed both forms.
     useUserByUsername: (name: unknown) => record(name),
     useUserById: (id: unknown) => record(id),
+    // The SDK's person entity itself (bloom-data's `entity('user', …)`), which app reads
+    // (`useCachedUserSnapshot`) look up in the store: the real definition, not a stand-in.
+    User: jest.requireActual('../../../../../node_modules/@oxy.so/services/lib/commonjs/ui/data/user.js').User,
   };
   return new Proxy(known, { get: (t, k) => (k in t ? t[k as string] : () => undefined) });
 });
@@ -539,6 +667,78 @@ describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
   });
 });
 '''
+VALUE_HARNESS = HARNESS.split('interface Case {')[0] + r'''import { Text as LText, VStack as LVStack } from '@oxy.so/bloom-language';
+
+/** A module with no view: each runtime export of the TS form against the Bloom form's (lang-render-1). */
+interface ValueCase {
+  file: string;
+  ts: () => Record<string, unknown>;
+  bloom: () => Record<string, unknown>;
+  calls: Record<string, ['call' | 'hook', () => unknown[]]>;
+}
+function isModifier(v: unknown): boolean {
+  return !!v && typeof v === 'object' && (v as object).constructor?.name === 'ViewModifier';
+}
+function isNode(v: unknown): boolean {
+  return !!v && typeof v === 'object' && 'kind' in (v as object) && 'modifiers' in (v as object);
+}
+/** What an export is, as lines: a value by value, a modifier or a node by what it draws. */
+async function shown(v: unknown): Promise<string[]> {
+  if (isModifier(v)) return draw(() => toElement(LVStack(LText('x')).modifier(v as never)) as ReactElement);
+  if (isNode(v)) return draw(() => toElement(v as never) as ReactElement);
+  if (isValidElement(v)) return draw(() => v as ReactElement);
+  // A token's `key` is its registration's sequence number in this process (`@7`): two definitions
+  // of the same tokens get different ones, as the drawn trees' generated `-r…` ids are masked.
+  return [(plain(v) ?? String(v)).replace(/"key":"@\d+"/g, '"key":"@·"')];
+}
+async function result(mod: Record<string, unknown>, key: string, how: ['call' | 'hook', () => unknown[]]): Promise<string[]> {
+  const fn = mod[key] as (...a: unknown[]) => unknown;
+  if (typeof fn !== 'function') throw new Error(`${key} is not a function`);
+  if (how[0] === 'call') return shown(fn(...how[1]()));
+  let out: unknown;
+  function Probe(): null {
+    out = fn(...how[1]());
+    return null;
+  }
+  await draw(() => createElement(Probe));
+  return shown(out);
+}
+beforeAll(async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  await initializeI18n();
+  registerBloomCatalog('en', toBloomCatalog(en));
+  preferBloomLocale('en-US');
+});
+jest.setTimeout(60_000);
+
+const VALUE_CASES: ValueCase[] = [
+__CASES__
+];
+
+describe.each(VALUE_CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
+  it('gives the same values as the TypeScript', async () => {
+    const ts = c.ts();
+    const bloom = c.bloom();
+    const keys = Object.keys(ts).filter((k) => k !== '__esModule' && k !== 'default');
+    // Vacuity floor: the module exports something to compare.
+    expect(keys.length).toBeGreaterThan(0);
+    for (const key of keys) {
+      if (!(key in bloom)) throw new Error(`${c.file}: no ${key} in the bloom form`);
+      const how = c.calls[key];
+      if (!how && typeof ts[key] === 'function') throw new Error(`${c.file}: ${key} is a function with no call given`);
+      const a = how ? await result(ts, key, how) : await shown(ts[key]);
+      const b = how ? await result(bloom, key, how) : await shown(bloom[key]);
+      if (process.env.PROOF_DUMP) console.log(`${c.file} ${key}\n${a.join('\n')}\n=====\n${b.join('\n')}`);
+      if (a.join('\n') !== b.join('\n')) throw new Error(`${key}: ` + firstDifference(a, b));
+    }
+  });
+});
+'''
+if value_cases:
+    body = VALUE_HARNESS.replace('__CASES__', '\n'.join(value_cases))
+    # firstDifference lives after `interface Case` in HARNESS: carried over.
+    fd = HARNESS[HARNESS.index('function firstDifference'):HARNESS.index('beforeAll(')]
+    open(f'{OUT}/allvalues.test.tsx', 'w').write(body.replace('beforeAll(async', fd + 'beforeAll(async', 1))
 # Eight cases a file: a case that crashes its worker (a stack-deep render) takes only its chunk.
 for i in range(0, len(cases), 8):
     open(f'{OUT}/all{i // 8:02d}.test.tsx', 'w').write(HARNESS.replace('__CASES__', '\n'.join(cases[i:i + 8])))
