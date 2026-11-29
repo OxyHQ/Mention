@@ -88,6 +88,8 @@
     "collectCoverageFrom": [
       "**/*.{ts,tsx}",
       "**/*.bloom",
+      "!Package.bloom",
+      "!.bloom/**",
       "!**/__tests__/**",
       "!**/__perf__/**",
       "!test-support/perf*",
