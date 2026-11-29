@@ -224,9 +224,9 @@ describe('MtnFeedController.getFeed → engine', () => {
   });
 
   it.each([
-    ['explore', 'mtn:quote-v2:explore-v4'],
-    ['media', 'mtn:quote-v2:media-v2'],
-    ['for_you', 'mtn:quote-v2'],
+    ['explore', 'mtn:quote-v2:explore-v4:reco-v1'],
+    ['media', 'mtn:quote-v2:media-v2:reco-v1'],
+    ['for_you', 'mtn:quote-v2:reco-v1'],
     ['following', 'mtn:quote-v2'],
   ])(
     'versions anonymous %s quote hydration while preserving ranking cutovers',
@@ -437,7 +437,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     await mtnFeedController.getFeed(req, res as never);
 
     expect(anonCache.buildKey).toHaveBeenCalledWith(
-      expect.objectContaining({ namespace: 'mtn:quote-v2', type: 'for_you' }),
+      expect.objectContaining({ namespace: 'mtn:quote-v2:reco-v1', type: 'for_you' }),
     );
     expect(anonCache.read).toHaveBeenCalledWith(
       'anon-key',

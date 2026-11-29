@@ -53,7 +53,18 @@ import {
   recordFederatedShare,
   recordFeedSourceFailed,
   originForFederation,
+  recordRecommendationHeld,
+  recordRecommendationRejected,
 } from '../feedMetrics';
+import {
+  countWithinAuthorCap,
+  isVariedPage,
+  screensRecommendations,
+  varietyUnitOf,
+} from '../recommendation/policy';
+import { PageVariety, selectVaried } from '../recommendation/pageVariety';
+import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
+import { viewerChoicePredicate } from '../recommendation/viewerChoice';
 import { resolveAuthorQuality } from '../authorQuality';
 import { feedModuleRegistry, type FeedModuleRegistry } from './FeedModuleRegistry';
 import type {
@@ -598,8 +609,8 @@ export class FeedEngine {
     const raw = Array.from(new Map(sourceResults.flat().map((post) => [post.id, post])).values());
     const poolNeedsTextMedia = this.needsTextMedia(definition.filters, ctx);
     const gateNeedsTextMedia = this.needsTextMedia(definition.discoveryFilters ?? [], ctx);
-    // Three independent reads over the same raw window: one round trip, not three.
-    const [bellMatches, gateViews, numberIds] = await Promise.all([
+    // Independent reads over the same raw window: one wave of round trips.
+    const [bellMatches, gateViews, numberIds, screen] = await Promise.all([
       definition.id === 'for_you'
         ? activitySubscriptionMatches(raw, ctx)
         : new Map<string, string[]>(),
@@ -623,6 +634,13 @@ export class FeedEngine {
       definition.id === 'for_you' || definition.id === 'explore'
         ? standaloneNumberIds(raw)
         : new Set<string>(),
+      screensRecommendations(definition)
+        ? screenRecommendations(
+            this.screenableCandidates(enabledSources, sourceResults, session),
+            ctx,
+            definition.id,
+          )
+        : EMPTY_SCREEN,
     ]);
     const chronological = definition.mode === 'chronological' && !exec.ordered;
     const scanned = chronological ? raw.sort(compareChronological).slice(0, cap - 1) : raw;
@@ -652,6 +670,7 @@ export class FeedEngine {
     const needsAuthorPass = gateKeeps.authorAware.length > 0;
     const gated: Array<{ post: CandidatePost; source: string }> = [];
     let gatedCount = 0;
+    const screenedOut = new Set<string>();
     for (let i = 0; i < sourceResults.length; i += 1) {
       const sourceModule = enabledSources[i].module;
       const trustedSource = this.registry.getSource(sourceModule)?.trusted === true;
@@ -670,6 +689,15 @@ export class FeedEngine {
         if (definition.mode === 'ranked' && cursorExcluded.has(id)) continue;
         const gateView = gateViews.get(id) ?? post;
         if (poolKeeps.some((keep) => !keep(gateView))) continue;
+        // Before the candidate takes a pool slot, so a rejection backfills.
+        const rejection = screen.rejected.get(id);
+        if (rejection) {
+          if (!screenedOut.has(id)) recordRecommendationRejected(rejection, definition.id);
+          screenedOut.add(id);
+          continue;
+        }
+        const body = screen.bodies.get(id);
+        if (body !== undefined) post._recommendationText = body;
 
         if (!isTrusted) post._discovery = true;
         if (applyGate) {
@@ -754,6 +782,29 @@ export class FeedEngine {
       scanned,
       hasMore: chronological && raw.length >= cap,
     };
+  }
+
+  /**
+   * The candidates the recommendation screen judges: everything offered by a lane
+   * that recommends strangers, minus what a lane the viewer chose also offered
+   * (the merge keeps that copy) and what this session has already scanned.
+   */
+  private screenableCandidates(
+    sources: ModuleRef[],
+    results: CandidatePost[][],
+    session: RankedFeedSession | undefined,
+  ): CandidatePost[] {
+    const chosenLane = sources.map((ref) => {
+      const source = this.registry.getSource(ref.module);
+      return source?.trusted === true && source.recommendsUnchosen !== true;
+    });
+    const skip = new Set(session?.scannedIds ?? []);
+    results.forEach((rows, index) => {
+      if (chosenLane[index]) for (const post of rows) skip.add(post.id);
+    });
+    return results.flatMap((rows, index) =>
+      chosenLane[index] ? [] : rows.filter((post) => !skip.has(post.id)),
+    );
   }
 
   /**
@@ -848,9 +899,15 @@ export class FeedEngine {
         .sources.filter((ref) => ref.enabled)
         .every((ref, index) => state.exhaustedSources.includes(`${index}:${ref.module}`));
 
-    // At most two new bounded source windows per request. Rejected windows keep
-    // a continuation, never masquerade as the end of the source.
-    for (let scan = 0; scan < 2 && candidates.length < limit * 3; scan += 1) {
+    // At most two new bounded source windows per request — more only on a
+    // recommendation surface whose rules and caps still leave the page short.
+    // Rejected windows keep a continuation, never masquerade as the end of the
+    // source.
+    const maxScans = screensRecommendations(definition)
+      ? Math.max(2, MtnConfig.feed.recommendationQuality.maxScanWindows)
+      : 2;
+    for (let scan = 0; scan < maxScans && candidates.length < limit * 3; scan += 1) {
+      if (scan >= 2 && countWithinAuthorCap(candidates) >= limit) break;
       if (exhausted()) {
         if (
           candidates.length ||
@@ -901,6 +958,7 @@ export class FeedEngine {
               mutualIds: ctx.mutualIds,
               viewerBaseLanguages: ctx.viewerBaseLanguages,
               authorSummaries: ctx.authorSummaries,
+              useRemoteFollowerCounts: definition.execution?.recommendation !== undefined,
             });
       candidates.push(...ranked.filter((post) => !delivered.has(post.id)));
     }
@@ -917,20 +975,42 @@ export class FeedEngine {
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
     });
-    const selected = selectRankedPage(
-      slices,
-      sliceAuthorKey,
-      sliceIsDiscovery,
-      limit,
-      exec.maxDiscoveryShare,
-      ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1,
-    );
+    const maxConsecutive = ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1;
+    let selected: FeedPostSlice[];
+    let collapsed: FeedPostSlice[] = [];
+    if (isVariedPage(definition, ctx, state.phase === 'popular')) {
+      const chosen = viewerChoicePredicate(ctx);
+      const byId = new Map(candidates.map((post) => [post.id, post]));
+      const varied = selectVaried(
+        slices,
+        (slice) => this.sliceVarietyUnit(slice, byId, chosen),
+        limit,
+      );
+      for (const reason of varied.held) recordRecommendationHeld(reason, definition.id);
+      selected = diversifyByAuthor(varied.page, sliceAuthorKey, { maxConsecutive });
+      collapsed = varied.duplicates;
+    } else {
+      selected = selectRankedPage(
+        slices,
+        sliceAuthorKey,
+        sliceIsDiscovery,
+        limit,
+        exec.maxDiscoveryShare,
+        maxConsecutive,
+      );
+    }
     const selectedIds = new Set(
       selected.flatMap((slice) => slice.items.map((item) => item.post.id)),
     );
-    state.deliveredIds = [...new Set([...state.deliveredIds, ...selectedIds])];
+    // A collapsed copy is spent, like a delivered post: the next page must not
+    // serve the text this one already showed under another author.
+    const spentIds = new Set([
+      ...selectedIds,
+      ...collapsed.flatMap((slice) => slice.items.map((item) => item.post.id)),
+    ]);
+    state.deliveredIds = [...new Set([...state.deliveredIds, ...spentIds])];
     state.pending = candidates
-      .filter((post) => !selectedIds.has(post.id))
+      .filter((post) => !spentIds.has(post.id))
       .map((post) => ({
         id: post.id,
         score: post.finalScore ?? 0,
@@ -966,6 +1046,59 @@ export class FeedEngine {
       hasMore,
       nextCursor,
     };
+  }
+
+  /**
+   * A thread slice as page variety sees it: every post counts against its author,
+   * and the ranked post describes the text, story and topic. Slicing fetches
+   * thread neighbours itself, so those are read off the slice rather than the pool.
+   */
+  private sliceVarietyUnit(
+    slice: FeedPostSlice,
+    candidates: ReadonlyMap<string, CandidatePost>,
+    chosen: (post: CandidatePost) => boolean,
+  ) {
+    // A raw slice's items are the candidate records themselves (see `buildSlice`).
+    const items = slice.items.map((item) => item.post as unknown as CandidatePost);
+    const anchorId = sliceCursorAnchor(slice)?.id;
+    const anchor = (anchorId ? candidates.get(anchorId) : undefined) ?? items[0];
+    return varietyUnitOf(items, anchor, chosen);
+  }
+
+  /**
+   * The stateless ranked page's variety: the same pool, reordered so the page is
+   * taken from what fits, with deferred posts behind everything else (they fill a
+   * page that would be short) and copies removed. Its cursor is a score boundary,
+   * so there is nowhere to defer to: a held post that scores above that boundary
+   * is not offered again in this scroll.
+   */
+  private varyRankedCandidates(
+    definition: FeedDefinition,
+    ctx: FeedEngineContext,
+    candidates: RankedCandidate[],
+    limit: number,
+  ): RankedCandidate[] {
+    const chosen = viewerChoicePredicate(ctx);
+    const variety = new PageVariety(limit);
+    const accepted: RankedCandidate[] = [];
+    const deferred: RankedCandidate[] = [];
+    let judged = 0;
+    // The caps are the PAGE's: once it is full, and one beyond it is known,
+    // nothing more is judged.
+    for (; judged < candidates.length && accepted.length <= limit; judged += 1) {
+      const candidate = candidates[judged];
+      const post = candidate as unknown as CandidatePost;
+      const unit = varietyUnitOf([post], post, chosen);
+      const verdict = variety.judge(unit);
+      if (verdict === 'accept') {
+        variety.add(unit);
+        accepted.push(candidate);
+        continue;
+      }
+      recordRecommendationHeld(verdict, definition.id);
+      if (verdict !== 'duplicate') deferred.push(candidate);
+    }
+    return [...accepted, ...candidates.slice(judged), ...deferred];
   }
 
   /**
@@ -1142,6 +1275,7 @@ export class FeedEngine {
             (ref) =>
               ref.enabled && ref.module === 'safety' && ref.params?.allowViewerPreference === true,
           ),
+        useRemoteFollowerCounts: definition.execution?.recommendation !== undefined,
       });
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
@@ -1208,6 +1342,10 @@ export class FeedEngine {
         limit,
         measureOnly,
       );
+    }
+
+    if (isVariedPage(definition, ctx, false)) {
+      deduped = this.varyRankedCandidates(definition, ctx, deduped, limit);
     }
 
     const rawSlices = await sliceTopWindow(deduped, limit, {
@@ -1536,45 +1674,106 @@ export class FeedEngine {
     // starts serving short pages that look like the end of the feed. Overfetch,
     // then walk in SOURCE ORDER until `limit` survive, and report how far the walk
     // got — which is what `hasMore` and the cursor have always described here.
-    const fetch = gateActive
-      ? Math.ceil(limit * MtnConfig.feed.sliceOverfetchMultiplier) + 1
-      : limit + 1;
-    const candidates = await source.gather({ ...ctx, cursor, pageLimit: limit }, {}, fetch);
-    // The gate's author-aware half needs the authors of the fetched window. One
-    // batch, and fail-soft: an empty map leaves every author-aware filter neutral.
-    // It, the gate's text/media evidence and the standalone-number probe are
-    // independent reads of the same window, so they share one round trip.
-    const needsAuthors = gateKeeps.authorAware.length > 0 && candidates.length > 0;
-    const [gateViews, authorSummaries, numberIds] = await Promise.all([
-      this.prepareTextMediaViews(
-        this.needsTextMedia(definition.discoveryFilters ?? [], ctx) ? candidates : [],
-        definition.discoveryFilters ?? [],
-      ),
-      needsAuthors ? resolveAuthorQuality(candidates, (post) => post.oxyUserId) : undefined,
-      definition.id === 'for_you' || definition.id === 'explore'
-        ? standaloneNumberIds(candidates)
-        : new Set<string>(),
-    ]);
-    if (needsAuthors) ctx.authorSummaries = authorSummaries;
+    //
+    // A recommendation surface reads further windows while its rules and variety
+    // still leave the page short, each continuing where the walk stopped.
+    const screens = screensRecommendations(definition);
+    const quality = MtnConfig.feed.recommendationQuality;
+    const multiplier = Math.max(
+      gateActive ? MtnConfig.feed.sliceOverfetchMultiplier : 1,
+      screens ? quality.overfetchMultiplier : 1,
+    );
+    const fetch = Math.ceil(limit * multiplier) + 1;
+    const maxWindows = screens ? quality.maxScanWindows : 1;
+    const variety = isVariedPage(definition, ctx, true) ? new PageVariety(limit) : undefined;
+    const chosen = viewerChoicePredicate(ctx);
 
     // The ONE path that never passes through `gatherPool`, so the reader's muted
     // lanes have to be applied here too — `neverBlank` reaches it from an
     // authenticated ranked feed, which is exactly the reader who has mutes.
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
     const page: CandidatePost[] = [];
-    let scanned = 0;
-    for (const post of candidates) {
-      if (page.length >= limit) break;
-      scanned += 1;
-      if (numberIds.has(post.id)) continue;
-      if (mutedLaneKeep && !mutedLaneKeep(post)) continue;
-      const rejectedBy = firstRejection(gateAll, gateViews.get(post.id) ?? post);
-      if (rejectedBy) {
-        recordDiscoveryGated(rejectedBy, popularSourceId, measureOnly);
-        if (!measureOnly) continue;
+    /** Over a variety cap: they fill the page only if nothing else can. */
+    const deferred: CandidatePost[] = [];
+    /** The last row the walk consumed, which the cursor continues after. */
+    let anchor: CandidatePost | undefined;
+    let windowCursor = cursor;
+    let hasMore = false;
+
+    for (let window = 0; window < maxWindows; window += 1) {
+      const candidates = await source.gather(
+        { ...ctx, cursor: windowCursor, pageLimit: limit },
+        {},
+        fetch,
+      );
+      // The gate's author-aware half needs the authors of the fetched window. One
+      // batch, and fail-soft: an empty map leaves every author-aware filter
+      // neutral. It, the gate's text/media evidence, the standalone-number probe
+      // and the recommendation screen are independent reads of the same window,
+      // so they share one wave of round trips.
+      const needsAuthors = gateKeeps.authorAware.length > 0 && candidates.length > 0;
+      const [gateViews, authorSummaries, numberIds, screen] = await Promise.all([
+        this.prepareTextMediaViews(
+          this.needsTextMedia(definition.discoveryFilters ?? [], ctx) ? candidates : [],
+          definition.discoveryFilters ?? [],
+        ),
+        needsAuthors ? resolveAuthorQuality(candidates, (post) => post.oxyUserId) : undefined,
+        definition.id === 'for_you' || definition.id === 'explore'
+          ? standaloneNumberIds(candidates)
+          : new Set<string>(),
+        screens ? screenRecommendations(candidates, ctx, definition.id) : EMPTY_SCREEN,
+      ]);
+      if (needsAuthors) ctx.authorSummaries = authorSummaries;
+
+      let scanned = 0;
+      for (const post of candidates) {
+        if (page.length >= limit) break;
+        scanned += 1;
+        if (numberIds.has(post.id)) continue;
+        if (mutedLaneKeep && !mutedLaneKeep(post)) continue;
+        const rejection = screen.rejected.get(post.id);
+        if (rejection) {
+          recordRecommendationRejected(rejection, definition.id);
+          continue;
+        }
+        const rejectedBy = firstRejection(gateAll, gateViews.get(post.id) ?? post);
+        if (rejectedBy) {
+          recordDiscoveryGated(rejectedBy, popularSourceId, measureOnly);
+          if (!measureOnly) continue;
+        }
+        if (variety) {
+          const unit = varietyUnitOf([post], post, chosen);
+          const verdict = variety.judge(unit);
+          if (verdict !== 'accept') {
+            recordRecommendationHeld(verdict, definition.id);
+            if (verdict !== 'duplicate') deferred.push(post);
+            continue;
+          }
+          variety.add(unit);
+        }
+        page.push(post);
       }
-      page.push(post);
+
+      // `gather` never returns more than `fetch`, so a short window means the
+      // source ran out. Anything else means there is more to come — either the
+      // scan stopped early because the page filled, or it consumed a full window.
+      // Without the second case a gate that rejects heavily would fill a short
+      // page, reach the end of the fetched window, and report the end of the FEED,
+      // which no cursor could then get past.
+      hasMore = candidates.length >= fetch || scanned < candidates.length;
+      const consumed = candidates[scanned - 1];
+      if (consumed) anchor = consumed;
+      if (page.length >= limit || !hasMore || !consumed) break;
+      const next = buildPopularCursor(
+        consumed,
+        windowCursor,
+        page.map((post) => post.id),
+      );
+      if (!next || !didCursorAdvance(next, windowCursor)) break;
+      windowCursor = next;
     }
+
+    page.push(...deferred.slice(0, limit - page.length));
 
     // Continue on the axis the source SORTED on. This used to emit a bare
     // ObjectId, which the popular sources then either ignored outright (so every
@@ -1587,24 +1786,17 @@ export class FeedEngine {
     // `hasMore` and the cursor are BOTH taken from how far the SCAN got, not from
     // what survived it — they describe how far this request consumed the SOURCE,
     // and a dropped post must not be mistaken for reaching the end of it.
-    //
-    // `gather` never returns more than `fetch`, so a short window means the source
-    // ran out. Anything else means there is more to come — either the scan stopped
-    // early because the page filled, or it consumed a full window. Without the
-    // second case a gate that rejects heavily would fill a short page, reach the
-    // end of the fetched window, and report the end of the FEED, which no cursor
-    // could then get past.
-    const sourceExhausted = candidates.length < fetch;
-    const hasMore = !sourceExhausted || scanned < candidates.length;
     const nextCursor = hasMore
       ? buildPopularCursor(
-          candidates[scanned - 1],
+          anchor,
           cursor,
           page.map((post) => post.id),
         )
       : undefined;
+    // Spacing only: the page is the same set, with an author's posts apart.
+    const ordered = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
 
-    const hydrated = await postHydrationService.hydratePosts(page, {
+    const hydrated = await postHydrationService.hydratePosts(ordered, {
       // The authenticated never-blank path reaches here too, and hydrating it as
       // anonymous stripped the viewer's own like/save/boost state off every post
       // in the fallback page.

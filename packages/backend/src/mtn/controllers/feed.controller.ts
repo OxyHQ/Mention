@@ -1,4 +1,5 @@
 import { EXPLORE_RANKING_VERSION } from '../feed/CursorBuilder';
+import { recommendationCacheNamespace } from '../feed/recommendation/policy';
 import { eligibleActivitySubscriptionAuthors } from '../../services/notifications/activitySubscriptionInterest';
 import { ApiError, respondWithApiError } from '../../utils/error';
 import { canSeeUnratedMaterial } from '../../services/moderation/contentAccessBatcher';
@@ -407,12 +408,14 @@ class MtnFeedController {
         ? anonFeedCache.buildKey({
             // Keep cached pages from bypassing the Explore score-version
             // cutover or Media's new primary-ranked anonymous first page.
-            namespace:
+            namespace: recommendationCacheNamespace(
+              descriptor,
               descriptor === 'explore'
                 ? `${ANON_FEED_CACHE_NAMESPACE}:explore-v${EXPLORE_RANKING_VERSION}`
                 : descriptor === 'media'
                   ? `${ANON_FEED_CACHE_NAMESPACE}:media-v2`
                   : ANON_FEED_CACHE_NAMESPACE,
+            ),
             type: descriptor,
             limit,
             cursor,

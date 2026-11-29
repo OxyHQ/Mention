@@ -646,6 +646,108 @@ export const MtnConfig = {
       maxPreferredTopics: 20,
       /** Per-source query time budget (ms). */
       maxTimeMS: 4000,
+      /**
+       * The least learned author weight (0..1) that makes a `preferredAuthors`
+       * entry a RELATIONSHIP: it admits the author to the trusted affinity lane
+       * and exempts them from discovery-quality rules. Without a floor, an author
+       * the viewer had merely rested on (a view stores weight 0) became trusted.
+       * 0.005 is half of one like (weight 0.01): any like, boost, comment, save
+       * or share clears it, and a single video-surface like (0.0025) does not.
+       */
+      minAffinityAuthorWeight: 0.005,
+    },
+
+    /**
+     * RECOMMENDATION QUALITY: what Mention will not put in front of a reader who
+     * did not choose it, and how varied a page of strangers is.
+     *
+     * Applies to definitions marked `execution.recommendation` (For You discovery
+     * lanes and its popular fallback, Explore, Videos, Media, Trending, Popular
+     * with Friends). It never touches Following, profiles, lists, saved posts,
+     * hashtag/topic/trend destinations, search or import, and a signed-in reader's
+     * chosen authors are exempt. Independent of `discoveryGate` and its rollout:
+     * these rules are on whenever `enabled` is.
+     *
+     * Every rule reads the SHAPE of a post or of an account's recent posts, never
+     * its subject or viewpoint. Thresholds come from owner labels; see
+     * `docs/feed-ranking.md`.
+     */
+    recommendationQuality: {
+      /** Kill switch: `false` removes every rule below, and the page variety. */
+      enabled: true,
+      /**
+       * Bump when a rule changes which posts a page can hold: it separates the
+       * anonymous cache namespace so pages built under the old rules are not
+       * served under the new ones. (Ranked sessions bind to this whole block.)
+       */
+      revision: 1,
+      /** A body holding one of these is a scrape that failed, not a post. */
+      brokenBodyMarkers: ['javascript:void(0)'],
+      /**
+       * A post is hashtag-stuffed with at least `minHashtags` tags and
+       * `tags * hashtagWeight >= words of prose`.
+       */
+      hashtagStuffing: { minHashtags: 3, hashtagWeight: 3 },
+      /**
+       * Recycled text-card / meme farm images. A post is rejected only when BOTH
+       * hold: it is an image (no video or GIF) with at most `maxOwnLetters`
+       * letters of its own, AND at least `minShare` of its author's recent
+       * original posts have that same shape. The post's shape alone also catches
+       * good work, so it never rejects by itself; an author with fewer than
+       * `minSample` recent originals, or whose history cannot be read, passes.
+       */
+      imageFarm: {
+        maxOwnLetters: 40,
+        minShare: 0.6,
+        minSample: 6,
+        /** Recent original (not reply, not repost) posts judged per author. */
+        sampleSize: 30,
+        /** Recent public posts read per author to find those originals. */
+        historyScanLimit: 60,
+        /** Uncached authors one request may read history for; the rest pass. */
+        maxAuthorsPerRead: 100,
+        /**
+         * Authors per statement. Each batch is cached as it finishes, so a slow
+         * database still makes progress instead of repeating one oversized read.
+         */
+        authorsPerStatement: 25,
+        cacheTtlSeconds: 60 * 60,
+        /** A shorter life for an account still below `minSample`. */
+        shortSampleCacheTtlSeconds: 10 * 60,
+        queryTimeoutMs: 2000,
+        /** After a failed read a task leaves the database alone this long. */
+        restAfterFailureMs: 30 * 1000,
+      },
+      /** How long a page waits for the evidence before being served unscreened. */
+      screenDeadlineMs: 1500,
+      /** Popular fallback: rows read per window, as a multiple of the page. */
+      overfetchMultiplier: 2,
+      /** Candidate windows one request may read to refill what the rules removed. */
+      maxScanWindows: 3,
+      /**
+       * Variety on pages of strangers: anonymous pages, popular-fallback pages,
+       * Explore and Trending. Near-identical text from different authors appears
+       * once per page. The author (`ranking.diversity.maxPerAuthorPerPage`
+       * posts), story and topic caps defer a post and give way only when the page
+       * would otherwise be short.
+       */
+      pageVariety: {
+        enabled: true,
+        /** Posts of one trending story per page. */
+        maxPerStory: 3,
+        /** Share of a page one primary topic may take, never below `minPerTopic`. */
+        maxTopicShare: 0.25,
+        minPerTopic: 3,
+        nearDuplicate: {
+          /** Letters two identical short texts need before they count as copies. */
+          minExactLetters: 25,
+          shingleWords: 5,
+          /** Texts with fewer shingles are compared exactly. */
+          minShingles: 4,
+          /** Share of the shorter text's shingles found in the other. */
+          minOverlap: 0.6,
+        },
+      },
     },
 
     /**
