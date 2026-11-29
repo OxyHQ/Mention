@@ -43,13 +43,12 @@ for (const scenario of [
     candidate,
   }) => {
     let resolved = false;
-    await page.route('https://api.oxy.so/profiles/resolve?**', async (route) => {
+    await page.route('**/profile/by-handle?**', async (route) => {
       expect(new URL(route.request().url()).searchParams.get('handle')).toBe(scenario.handle);
       resolved = true;
       await route.fulfill({
         json: {
-          success: true,
-          data: {
+          profile: {
             id: 'fresh-person-990',
             username,
             type: 'federated',

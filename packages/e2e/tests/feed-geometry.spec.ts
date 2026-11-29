@@ -58,9 +58,9 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://api.oxy.so/profiles/username/geometry-fixture', (route) =>
     route.fulfill({ json: { ...posts[0].user, bio: 'Feed geometry fixture' } }),
   );
-  await page.route('https://api.oxy.so/profiles/resolve?**', (route) =>
+  await page.route('**/profile/by-handle?**', (route) =>
     route.fulfill({
-      json: { success: true, data: { ...posts[0].user, bio: 'Feed geometry fixture' } },
+      json: { profile: { ...posts[0].user, bio: 'Feed geometry fixture' } },
     }),
   );
   await page.route('**/feed/mtn?**', (route) =>
