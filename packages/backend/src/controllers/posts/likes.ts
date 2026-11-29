@@ -24,10 +24,10 @@ import {
 import type { EngagementPostSnapshot } from '../../services/engagement/PostEngagementCommandService';
 import { canRequestReadPost } from '../../services/posts/access/postReadAccess';
 import {
-  originReceivesMentionEngagement,
-  readOriginSnapshot,
-  shownCount,
-} from '../../connectors/originEngagement/store';
+  loadShownOriginSnapshot,
+  recordMentionEngagement,
+} from '../../connectors/originEngagement';
+import { shownOriginCount } from '../../connectors/originEngagement/store';
 import {
   loadEngagementCountPrivacy,
   visibleEngagementCounts,
@@ -36,25 +36,16 @@ import {
 /**
  * The vote counters a response may carry: `null` for counters the author hides,
  * the same answer the post DTO and the realtime broadcast give. An imported
- * post answers with its origin's like total, plus the caller's own like while
- * that total cannot contain it, so the number the client just moved stays moved.
+ * post answers with the number a reload would show this caller.
  */
-async function visibleVoteCounts(
-  postId: string,
-  post: EngagementPostSnapshot,
-  vote: { liked: boolean; changed: boolean },
-) {
+async function visibleVoteCounts(postId: string, post: EngagementPostSnapshot, liked: boolean) {
   const [privacy, origin] = await Promise.all([
     loadEngagementCountPrivacy(post.oxyUserId),
-    post.federationActivityId ? readOriginSnapshot(postId) : undefined,
+    post.federationActivityId ? loadShownOriginSnapshot(postId) : undefined,
   ]);
-  const own =
-    vote.liked &&
-    origin !== undefined &&
-    (vote.changed || !originReceivesMentionEngagement(origin.network));
   const counts = visibleEngagementCounts(
     {
-      likes: shownCount(post.statsLikesCount, origin?.likes, own),
+      likes: shownOriginCount(post.statsLikesCount, origin, 'likes', liked),
       downvotes: post.statsDownvotesCount,
     },
     privacy,
@@ -108,6 +99,13 @@ export const likePost = async (req: AuthRequest, res: Response) => {
         .catch((error) => logger.warn('Failed to record interaction for preferences', error));
     }
 
+    // An origin that receives likes holds this one now: move the total held for
+    // it before the broadcast and the response read it.
+    const likeDelta = value === 1 ? 1 : result.previousValue === 1 ? -1 : 0;
+    if (result.changed && likeDelta !== 0 && result.post.federationActivityId) {
+      await recordMentionEngagement(postId, 'likes', likeDelta);
+    }
+
     // Everyone watching this post gets the counters the transaction just wrote.
     // The two event names cover the whole vote axis: casting an upvote RAISES the
     // like count (from nothing, or by switching off a downvote), while a downvote
@@ -135,10 +133,7 @@ export const likePost = async (req: AuthRequest, res: Response) => {
             : 'Post downvoted successfully'
           : 'Vote switched successfully'
         : 'Vote unchanged',
-      ...(await visibleVoteCounts(postId, result.post, {
-        liked: value === 1,
-        changed: result.changed,
-      })),
+      ...(await visibleVoteCounts(postId, result.post, value === 1)),
       liked: value === 1,
       downvoted: value === -1,
     });
@@ -163,6 +158,10 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
     if (!(await canRequestReadPost(req, postId))) throw new EngagementPostNotFoundError(postId);
     const result = await removeVoteCommand({ userId, postId });
 
+    if (result.changed && result.previousValue === 1 && result.post.federationActivityId) {
+      await recordMentionEngagement(postId, 'likes', -1);
+    }
+
     if (result.changed) {
       emitPostEngagement({
         event: POST_ENGAGEMENT_EVENTS.UNLIKED,
@@ -178,7 +177,7 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
 
     res.json({
       message: result.changed ? 'Vote removed successfully' : 'No vote to remove',
-      ...(await visibleVoteCounts(postId, result.post, { liked: false, changed: result.changed })),
+      ...(await visibleVoteCounts(postId, result.post, false)),
       liked: false,
       downvoted: false,
     });

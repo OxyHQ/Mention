@@ -36,7 +36,14 @@ function blueskyTarget(uri: string): OriginTarget | undefined {
 }
 
 export function originTarget(post: OriginPost): OriginTarget | undefined {
-  const activityId = post.federation?.activityId;
+  return originTargetFor(post, post.federation?.activityId);
+}
+
+/** {@link originTarget} for a caller holding the post's columns, not its record. */
+export function originTargetFor(
+  post: Omit<OriginPost, 'federation'>,
+  activityId: string | null | undefined,
+): OriginTarget | undefined {
   if (!activityId || post.boostOf) return undefined;
   if (post.visibility !== 'public' || (post.status ?? 'published') !== 'published')
     return undefined;

@@ -33,6 +33,7 @@ import {
   emitPostEngagement,
   POST_ENGAGEMENT_EVENTS,
 } from '../services/engagement/postEngagementBroadcast';
+import { recordMentionEngagement } from '../connectors/originEngagement';
 import {
   userPreferenceService,
   readInteractionSurface,
@@ -171,7 +172,7 @@ class FeedController {
     options: {
       safetyRequester?: SafetyRequester;
       includeQuoteCounts?: boolean;
-      originEngagementLive?: boolean;
+      originEngagementPriority?: boolean;
       operatedAccountReader?: OperatedAccountReader;
       // Threaded by a caller that already resolved these (e.g. `getFeedItemById`
       // via `resolveViewerPrivacyAndGraph`) so hydration skips its own unthreaded
@@ -202,7 +203,7 @@ class FeedController {
         includeFullArticleBody: false, // Don't include article bodies in feed
         includeFullMetadata: false, // Skip some metadata fields for performance
         includeQuoteCounts: options.includeQuoteCounts === true,
-        originEngagementLive: options.originEngagementLive === true,
+        originEngagementPriority: options.originEngagementPriority === true,
         operatedAccountReader: options.operatedAccountReader,
         viewerPrivacy: options.viewerPrivacy,
         viewerGraph: options.viewerGraph,
@@ -806,6 +807,7 @@ class FeedController {
 
       // Update original post boost count and get the updated count
       const updatedStats = await bumpPostCounters(originalPostId, { boosts: 1 });
+      await recordMentionEngagement(originalPostId, 'reposts', 1);
 
       // Record interaction for user preference learning
       try {
@@ -906,6 +908,7 @@ class FeedController {
         : null;
 
       const repostOriginalId = repost.boostOf ?? '';
+      if (repostOriginalId) await recordMentionEngagement(repostOriginalId, 'reposts', -1);
       emitPostEngagement({
         event: POST_ENGAGEMENT_EVENTS.UNREPOSTED,
         postId: repostOriginalId,
@@ -1286,7 +1289,7 @@ class FeedController {
         {
           safetyRequester: safetyRequesterFor(req),
           includeQuoteCounts: true,
-          originEngagementLive: true,
+          originEngagementPriority: true,
           operatedAccountReader: callerOxyUser(req),
           viewerPrivacy: viewerContext?.viewerPrivacy,
           viewerGraph: viewerContext?.viewerGraph,

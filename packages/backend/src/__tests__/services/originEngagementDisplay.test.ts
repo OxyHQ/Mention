@@ -16,19 +16,34 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { eq } from 'drizzle-orm';
 import { PostVisibility, type PostEngagementCountsPayload } from '@mention/shared-types';
 
-const { snapshots, emissions, requested } = vi.hoisted(() => ({
-  snapshots: new Map<string, unknown>(),
-  emissions: [] as PostEngagementCountsPayload[],
-  requested: vi.fn(),
-}));
+const { snapshots, emissions, requested, reads } = vi.hoisted(() => {
+  // The operator's switch, on: `config` reads the environment once at import.
+  vi.stubEnv('ORIGIN_ENGAGEMENT_ENABLED', 'true');
+  return {
+    snapshots: new Map<string, Record<string, unknown>>(),
+    emissions: [] as PostEngagementCountsPayload[],
+    requested: vi.fn(),
+    reads: vi.fn(),
+  };
+});
 
+// The Redis half, in memory; its scripts have their own suite.
 vi.mock('../../connectors/originEngagement/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../connectors/originEngagement/store')>()),
-  readOriginSnapshots: vi.fn(
-    async (ids: string[]) =>
-      new Map(ids.flatMap((id) => (snapshots.has(id) ? [[id, snapshots.get(id)]] : []))),
-  ),
-  readOriginSnapshot: vi.fn(async (id: string) => snapshots.get(id)),
+  readOriginRecords: vi.fn(async (ids: string[]) => {
+    reads(ids);
+    return new Map(
+      ids.flatMap((id) => {
+        const snapshot = snapshots.get(id);
+        return snapshot ? [[id, { attemptedAt: snapshot.fetchedAt, snapshot }]] : [];
+      }),
+    );
+  }),
+  adjustOriginCount: vi.fn(async (id: string, field: string, delta: number) => {
+    const snapshot = snapshots.get(id);
+    if (snapshot?.network !== 'activitypub') return;
+    snapshot[field] = Math.max(0, (snapshot[field] as number) + delta);
+  }),
 }));
 vi.mock('../../connectors/originEngagement/refresh', () => ({
   requestOriginRefresh: requested,
@@ -69,6 +84,7 @@ vi.mock('../../services/accounts/userSummaryCache', () => ({
   mset: vi.fn(async () => undefined),
 }));
 
+import { config } from '../../config';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { userSettings } from '../../db/schema/userProfile';
 import { posts } from '../../db/schema/posts';
@@ -127,9 +143,11 @@ beforeAll(async () => {
   await connectPostgres();
 });
 beforeEach(() => {
+  config.originEngagement.enabled = true;
   snapshots.clear();
   emissions.length = 0;
   requested.mockClear();
+  reads.mockClear();
 });
 afterEach(async () => {
   await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, AUTHOR));
@@ -161,13 +179,13 @@ describe('origin engagement totals', () => {
 
     const [dto] = await service.hydratePosts([post], {
       maxDepth: 0,
-      originEngagementLive: true,
+      originEngagementPriority: true,
     });
 
     expect(dto.engagement).toMatchObject({ likes: 3, reposts: 18, replies: 1 });
     await vi.waitFor(() => expect(requested).toHaveBeenCalledTimes(1));
     expect(requested.mock.calls[0][0]).toMatchObject([
-      { postId: post.id, live: true, target: { network: 'bluesky' } },
+      { postId: post.id, priority: true, target: { network: 'bluesky' } },
     ]);
   });
 
@@ -209,37 +227,47 @@ describe('origin engagement totals', () => {
     expect(dto.engagement.reposts).toBe(5465);
   });
 
+  const reload = async (post: object, viewerId?: string) => {
+    const [dto] = await service.hydratePosts([post], {
+      maxDepth: 0,
+      ...(viewerId ? { viewerId, safetyRequester: { accessToken: 'viewer-session' } } : {}),
+    });
+    return dto.engagement.likes;
+  };
+
   it("moves the number for the reader's own like on a network that never hears of it", async () => {
     const post = await imported();
     origin(post.id);
     const viewer = scope.user('liker');
 
     await expect(vote(likePost, post.id, viewer)).resolves.toMatchObject({ likesCount: 36562 });
-    const [dto] = await service.hydratePosts([post], {
-      maxDepth: 0,
-      viewerId: viewer,
-      safetyRequester: { accessToken: 'viewer-session' },
-    });
-    expect(dto.engagement.likes).toBe(36562);
+    expect(await reload(post, viewer)).toBe(36562);
+    expect(await reload(post)).toBe(36561);
     await expect(vote(unlikePost, post.id, viewer)).resolves.toMatchObject({ likesCount: 36561 });
+    expect(await reload(post, viewer)).toBe(36561);
     expect(await storedLikes(post.id)).toBe(3);
-    // The room is everybody: nobody's own like is added to what it is sent.
-    await vi.waitFor(() => expect(emissions.length).toBeGreaterThanOrEqual(2));
-    expect(emissions.every((payload) => payload.likesCount === 36561)).toBe(true);
+    // The room is not sent a number that would take a liker's own off the screen.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(emissions.every((payload) => payload.likesCount === undefined)).toBe(true);
   });
 
-  it('counts a like once on an origin that receives it', async () => {
+  it('answers a vote and a reload with one number on an origin that receives it', async () => {
     const post = await imported('https://remote.example/users/a/statuses/origin-display-ap');
     origin(post.id, 'activitypub');
     const viewer = scope.user('ap-liker');
 
-    // The total read before the like cannot hold it.
     await expect(vote(likePost, post.id, viewer)).resolves.toMatchObject({ likesCount: 36562 });
-    // An unchanged vote adds nothing: a later total already holds the like.
-    await expect(vote(likePost, post.id, viewer)).resolves.toMatchObject({ likesCount: 36561 });
+    expect(await reload(post, viewer)).toBe(36562);
+    expect(await reload(post)).toBe(36562);
+    // A repeated like moves nothing.
+    await expect(vote(likePost, post.id, viewer)).resolves.toMatchObject({ likesCount: 36562 });
+    await expect(vote(unlikePost, post.id, viewer)).resolves.toMatchObject({ likesCount: 36561 });
+    expect(await reload(post, viewer)).toBe(36561);
+    await vi.waitFor(() => expect(emissions.length).toBeGreaterThanOrEqual(2));
+    expect(emissions.map((payload) => payload.likesCount)).toEqual([36562, 36561]);
   });
 
-  it('sends the room the origin totals where they are larger', async () => {
+  it('sends a room only what is the same for everybody in it', async () => {
     const post = await imported();
     origin(post.id);
 
@@ -249,11 +277,47 @@ describe('origin engagement totals', () => {
       counts: { likes: 4, boosts: 19, replies: 2, saves: 7 },
     });
 
-    expect(emissions[0]).toMatchObject({
-      likesCount: 36561,
-      repostsCount: 5465,
-      repliesCount: 474,
-      savesCount: 7,
+    expect(emissions[0]).toMatchObject({ repliesCount: 474, savesCount: 7 });
+    expect(emissions[0].likesCount).toBeUndefined();
+    expect(emissions[0].repostsCount).toBeUndefined();
+
+    // A stored counter above the origin's total is the same number for all.
+    await broadcastPostEngagement({
+      event: 'post:liked',
+      postId: post.id,
+      counts: { likes: 40000 },
     });
+    expect(emissions[1].likesCount).toBe(40000);
+  });
+
+  it('applies no held total to a post that stopped being public', async () => {
+    const post = await imported();
+    origin(post.id);
+    await getDb()
+      .update(posts)
+      .set({ visibility: PostVisibility.FOLLOWERS_ONLY })
+      .where(eq(posts.id, post.id));
+
+    await expect(vote(likePost, post.id, scope.user('late'))).resolves.toMatchObject({
+      likesCount: 4,
+    });
+    await vi.waitFor(() => expect(emissions.length).toBe(1));
+    expect(emissions[0].likesCount).toBe(4);
+  });
+
+  it('touches neither Redis nor a remote while the switch is off', async () => {
+    const post = await imported();
+    origin(post.id);
+    config.originEngagement.enabled = false;
+
+    expect(await reload(post)).toBe(3);
+    await expect(vote(likePost, post.id, scope.user('off'))).resolves.toMatchObject({
+      likesCount: 4,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(reads).not.toHaveBeenCalled();
+    expect(requested).not.toHaveBeenCalled();
+    expect(snapshots.get(post.id)?.likes).toBe(36561);
   });
 });

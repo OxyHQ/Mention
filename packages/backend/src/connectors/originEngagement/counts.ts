@@ -30,12 +30,18 @@ const FXTWITTER_STATUS_API = 'https://api.fxtwitter.com/i/status';
 const MAX_COUNT = 2_147_483_647;
 
 /**
- * What one request answered. `failed.status` and `retryAfter` are what the
- * caller needs to leave a host alone.
+ * Why a request gave no counts, in the terms `refresh.ts` decides by:
+ *  - `unreachable`: no usable answer came back (signing, DNS, network, a body
+ *    that never ended). It says nothing about the post.
+ *  - `status`: the server answered with this status.
+ *  - `unusable`: it answered 2xx with something that is not this post.
  */
-export type CountsAnswer =
-  | { kind: 'ok'; counts: OriginCounts }
-  | { kind: 'failed'; status?: number; retryAfter?: string };
+export type FetchFailure =
+  | { kind: 'unreachable' }
+  | { kind: 'status'; status: number; retryAfter?: string }
+  | { kind: 'unusable' };
+
+export type CountsAnswer = { kind: 'ok'; counts: OriginCounts } | FetchFailure;
 
 function count(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_COUNT
@@ -59,9 +65,7 @@ function counts(values: Record<keyof OriginCounts, unknown>): OriginCounts {
  */
 export async function fetchBlueskyCounts(
   uris: readonly string[],
-): Promise<
-  { kind: 'ok'; counts: Map<string, OriginCounts> } | { kind: 'failed'; status?: number }
-> {
+): Promise<{ kind: 'ok'; counts: Map<string, OriginCounts> } | FetchFailure> {
   try {
     const response = await xrpcGet<{ posts?: unknown }>(PUBLIC_APPVIEW, 'app.bsky.feed.getPosts', {
       uris: uris.slice(0, BLUESKY_BATCH),
@@ -82,11 +86,14 @@ export async function fetchBlueskyCounts(
     }
     return { kind: 'ok', counts: found };
   } catch (err) {
-    return { kind: 'failed', status: err instanceof XrpcError ? err.status : undefined };
+    return err instanceof XrpcError && err.status !== undefined
+      ? { kind: 'status', status: err.status }
+      : { kind: 'unreachable' };
   }
 }
 
 export async function fetchXCounts(tweetId: string): Promise<CountsAnswer> {
+  let raw: string;
   try {
     const { response, status, headers } = await safeFetch(`${FXTWITTER_STATUS_API}/${tweetId}`, {
       redirect: 'manual',
@@ -98,7 +105,7 @@ export async function fetchXCounts(tweetId: string): Promise<CountsAnswer> {
       response.destroy();
       const retryAfter = headers['retry-after'];
       return {
-        kind: 'failed',
+        kind: 'status',
         status,
         retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined,
       };
@@ -107,20 +114,29 @@ export async function fetchXCounts(tweetId: string): Promise<CountsAnswer> {
       maxBytes: MAX_JSON_BYTES,
       timeoutMs: REQUEST_TIMEOUT_MS,
     });
-    if (body.kind !== 'ok') return { kind: 'failed' };
-    const tweet = asRecord(asRecord(JSON.parse(body.body.toString('utf8')))?.tweet);
-    if (tweet?.id !== tweetId) return { kind: 'failed', status };
-    return {
-      kind: 'ok',
-      counts: counts({
-        likes: tweet.likes,
-        reposts: tweet.retweets,
-        replies: tweet.replies,
-        quotes: tweet.quotes,
-      }),
-    };
+    if (body.kind !== 'ok') return { kind: body.kind === 'too_large' ? 'unusable' : 'unreachable' };
+    raw = body.body.toString('utf8');
   } catch {
-    return { kind: 'failed' };
+    return { kind: 'unreachable' };
+  }
+  const tweet = asRecord(asRecord(parseJson(raw))?.tweet);
+  if (tweet?.id !== tweetId) return { kind: 'unusable' };
+  return {
+    kind: 'ok',
+    counts: counts({
+      likes: tweet.likes,
+      reposts: tweet.retweets,
+      replies: tweet.replies,
+      quotes: tweet.quotes,
+    }),
+  };
+}
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
   }
 }
 
@@ -136,26 +152,26 @@ export function activityPubCounts(object: Record<string, unknown>): OriginCounts
 }
 
 export async function fetchActivityPubCounts(uri: string): Promise<CountsAnswer> {
+  let response: Response;
   try {
     // Redirects are not followed: a stored object id is the object's address.
-    const response = await signedFetch(uri, AP_CONTENT_TYPE, {
+    response = await signedFetch(uri, AP_CONTENT_TYPE, {
       redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-    if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
-      return {
-        kind: 'failed',
-        status: response.status,
-        retryAfter: response.headers.get('retry-after') ?? undefined,
-      };
-    }
-    const object = asRecord(await response.json());
-    // Only the object asked for may speak for it. The server answered, so the
-    // status travels: one odd object is no reason to leave the whole host alone.
-    if (object?.id !== uri) return { kind: 'failed', status: response.status };
-    return { kind: 'ok', counts: activityPubCounts(object) };
   } catch {
-    return { kind: 'failed' };
+    return { kind: 'unreachable' };
   }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    return {
+      kind: 'status',
+      status: response.status,
+      retryAfter: response.headers.get('retry-after') ?? undefined,
+    };
+  }
+  const object = asRecord(await response.json().catch(() => undefined));
+  // Only the object asked for may speak for it.
+  if (object?.id !== uri) return { kind: 'unusable' };
+  return { kind: 'ok', counts: activityPubCounts(object) };
 }

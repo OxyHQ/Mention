@@ -23,11 +23,7 @@ import { disclosesWriters } from '../../accounts/channelWriterDisclosure';
 import { resolveMediaItems } from '../../../utils/mediaResolver';
 import { readPersistedMediaFields } from '../../media/MediaMetadataService';
 import { DEFAULT_PRIVACY } from '../../engagement/engagementCountPrivacy';
-import {
-  originReceivesMentionEngagement,
-  shownCount,
-  type OriginSnapshot,
-} from '../../../connectors/originEngagement/store';
+import { shownOriginCount, type OriginSnapshot } from '../../../connectors/originEngagement/store';
 import {
   getHeaderAuthorshipEntries,
   getViewerEntry,
@@ -766,20 +762,13 @@ function buildEngagement(
   const storedReplies = typeof stats.commentsCount === 'number' ? stats.commentsCount : 0;
   // An imported post shows its own network's totals where they are larger than
   // what Mention holds. Display only: `stats` is never written from them.
-  const ownIsMissing = origin ? !originReceivesMentionEngagement(origin.network) : false;
-  const likesCount = shownCount(
-    storedLikes,
-    origin?.likes,
-    ownIsMissing && viewerState?.isLiked === true,
-  );
-  const repostsCount = shownCount(
-    storedReposts,
-    origin?.reposts,
-    ownIsMissing && viewerState?.isReposted === true,
-  );
-  const repliesCount = shownCount(storedReplies, origin?.replies);
+  const likesCount = shownOriginCount(storedLikes, origin, 'likes', viewerState?.isLiked);
+  const repostsCount = shownOriginCount(storedReposts, origin, 'reposts', viewerState?.isReposted);
+  const repliesCount = shownOriginCount(storedReplies, origin, 'replies');
   const quotesCount =
-    storedQuotesCount === undefined ? undefined : shownCount(storedQuotesCount, origin?.quotes);
+    storedQuotesCount === undefined
+      ? undefined
+      : shownOriginCount(storedQuotesCount, origin, 'quotes');
   const savesCount = typeof stats.savesCount === 'number' ? stats.savesCount : 0;
 
   const viewsCount = typeof stats.viewsCount === 'number' ? stats.viewsCount : 0;

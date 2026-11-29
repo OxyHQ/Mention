@@ -163,11 +163,11 @@ export interface HydrationOptions {
    */
   includeQuoteCounts?: boolean;
   /**
-   * Somebody opened this post: its origin's totals are read ahead of the feed's,
-   * and the post's room hears what was read (`connectors/originEngagement`).
-   * Every hydration applies the totals already held, with or without this.
+   * Somebody opened this post: its origin's totals are read ahead of the feed's
+   * (`connectors/originEngagement`). Every hydration applies the totals already
+   * held, with or without this.
    */
-  originEngagementLive?: boolean;
+  originEngagementPriority?: boolean;
   /**
    * Attach the community note CrowdSource shows under each post, when there is
    * one.

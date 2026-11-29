@@ -1,42 +1,27 @@
 /**
- * The background reads of origin totals: how often, how many, and what makes a
- * server be left alone. Redis (the claim and the caches) is in memory here and
- * the providers are mocked; the queue is the real one.
+ * What the queue does with what Redis and a server answer. The limits themselves
+ * are Redis scripts (`originEngagementStore.redis.test.ts`); here the store and
+ * the providers are mocked and the queue is the real one.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  redis: true,
-  claims: new Map<string, number>(),
-  values: new Map<string, unknown>(),
-  ttls: new Map<string, number>(),
+  claim: vi.fn(),
+  release: vi.fn(),
+  write: vi.fn(),
+  backOff: vi.fn(),
   bluesky: vi.fn(),
   x: vi.fn(),
   activitypub: vi.fn(),
-  emit: vi.fn(),
-  counters: vi.fn(),
 }));
 
-vi.mock('../../../utils/redisLock', () => ({
-  createRedisLock: () => ({
-    tryAcquire: async (key: string, ttlMs: number) => {
-      if (!state.redis) return { status: 'unavailable' };
-      if (state.claims.has(key)) return { status: 'held' };
-      state.claims.set(key, ttlMs);
-      return { status: 'acquired', release: async () => undefined };
-    },
-  }),
-}));
-vi.mock('../../../utils/cache', () => ({
-  createCache: () => ({
-    has: async (key: string) => state.values.has(key),
-    getMany: async (keys: string[]) => keys.map((key) => state.values.get(key)),
-    set: async (key: string, value: unknown, options?: { ttlSeconds?: number }) => {
-      state.values.set(key, value);
-      if (options?.ttlSeconds) state.ttls.set(key, options.ttlSeconds);
-    },
-  }),
+vi.mock('../../../connectors/originEngagement/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../connectors/originEngagement/store')>()),
+  claimOriginReads: state.claim,
+  releaseOriginClaims: state.release,
+  writeOriginSnapshot: state.write,
+  backOffOriginHost: state.backOff,
 }));
 vi.mock('../../../connectors/originEngagement/counts', () => ({
   BLUESKY_BATCH: 25,
@@ -44,17 +29,11 @@ vi.mock('../../../connectors/originEngagement/counts', () => ({
   fetchXCounts: state.x,
   fetchActivityPubCounts: state.activitypub,
 }));
-vi.mock('../../../db/posts/postRepository', () => ({ readPostCounters: state.counters }));
-vi.mock('../../../services/engagement/postEngagementBroadcast', () => ({
-  emitPostEngagement: state.emit,
-  POST_ENGAGEMENT_EVENTS: { LIKED: 'post:liked' },
-}));
 vi.mock('../../../connectors/activitypub/mastodonPublicStatuses', () => ({
   retryAfterSeconds: (value: string | undefined) => Number(value ?? 900),
 }));
 
 import {
-  HOST_BUDGET_PER_MINUTE,
   originRefreshIdle,
   requestOriginRefresh,
   resetOriginRefresh,
@@ -63,19 +42,19 @@ import {
 import { refreshIntervalMs } from '../../../connectors/originEngagement/store';
 
 const NOW = Date.now();
-const bluesky = (postId: string, live = false): OriginRefreshJob => ({
+const CLAIMED_AT = 1_000;
+const bluesky = (postId: string): OriginRefreshJob => ({
   postId,
   createdAt: NOW,
-  live,
+  priority: false,
   target: { network: 'bluesky', uri: `at://${postId}`, host: 'bluesky' },
 });
 const remote = (postId: string, host = 'a.example'): OriginRefreshJob => ({
   postId,
   createdAt: NOW,
-  live: false,
+  priority: false,
   target: { network: 'activitypub', uri: `https://${host}/${postId}`, host },
 });
-const snapshot = (postId: string) => state.values.get(`engagement:origin:v1:${postId}`);
 
 async function drain(jobs: OriginRefreshJob[]): Promise<void> {
   requestOriginRefresh(jobs);
@@ -87,86 +66,106 @@ async function drain(jobs: OriginRefreshJob[]): Promise<void> {
 beforeEach(async () => {
   await originRefreshIdle();
   resetOriginRefresh();
-  state.redis = true;
-  state.claims.clear();
-  state.values.clear();
-  state.ttls.clear();
-  vi.clearAllMocks();
+  vi.resetAllMocks();
+  state.claim.mockImplementation(async ({ posts }: { posts: unknown[] }) => ({
+    status: 'ok',
+    claimed: posts.map((_, index) => index),
+    claimedAt: CLAIMED_AT,
+  }));
   state.bluesky.mockImplementation(async (uris: string[]) => ({
     kind: 'ok',
     counts: new Map(uris.map((uri) => [uri, { likes: 10 }])),
   }));
   state.activitypub.mockResolvedValue({ kind: 'ok', counts: { likes: 2 } });
-  state.counters.mockResolvedValue({
-    oxyUserId: 'author',
-    likesCount: 1,
-    boostsCount: 0,
-    commentsCount: 0,
-  });
 });
 
 describe('origin totals refresh', () => {
   it('reads Bluesky posts 25 to a request and stores what each has', async () => {
     await drain(Array.from({ length: 30 }, (_, index) => bluesky(`b${index}`)));
     expect(state.bluesky.mock.calls.map(([uris]) => uris.length)).toEqual([25, 5]);
-    expect(snapshot('b29')).toMatchObject({ network: 'bluesky', likes: 10 });
+    expect(state.write).toHaveBeenCalledTimes(30);
+    expect(state.write).toHaveBeenCalledWith(
+      'b29',
+      expect.objectContaining({ network: 'bluesky', likes: 10 }),
+    );
   });
 
-  it('reads a post once per interval, however many ask', async () => {
-    await drain([bluesky('one')]);
-    // Another process, or this one after it forgot the attempt.
-    resetOriginRefresh();
-    await drain([bluesky('one')]);
-    expect(state.bluesky).toHaveBeenCalledTimes(1);
-    expect(state.claims.get('engagement:origin:claim:v1:one')).toBe(refreshIntervalMs(NOW));
-  });
-
-  it('reads nothing without Redis', async () => {
-    state.redis = false;
-    await drain([bluesky('one'), remote('two')]);
-    expect(state.bluesky).not.toHaveBeenCalled();
-    expect(state.activitypub).not.toHaveBeenCalled();
-  });
-
-  it('keeps one server within its budget, and claims nothing it did not read', async () => {
-    const budget = HOST_BUDGET_PER_MINUTE.activitypub;
-    await drain(Array.from({ length: budget + 5 }, (_, index) => remote(`r${index}`)));
-    expect(state.activitypub).toHaveBeenCalledTimes(budget);
-    expect(state.claims.size).toBe(budget);
-  });
-
-  it('leaves a server that asked to be left alone, for as long as it asked', async () => {
-    state.activitypub.mockResolvedValue({ kind: 'failed', status: 429, retryAfter: '300' });
+  it('asks for the claim with each post own interval', async () => {
     await drain([remote('one')]);
-    await drain([remote('two')]);
-    expect(state.activitypub).toHaveBeenCalledTimes(1);
-    expect(state.ttls.get('engagement:origin:backoff:v1:a.example')).toBe(300);
-    expect(state.claims.has('engagement:origin:claim:v1:two')).toBe(false);
-  });
-
-  it('does not blame the server for one missing post', async () => {
-    state.activitypub.mockResolvedValueOnce({ kind: 'failed', status: 404 });
-    await drain([remote('gone')]);
-    await drain([remote('here')]);
-    expect(snapshot('gone')).toBeUndefined();
-    expect(snapshot('here')).toMatchObject({ likes: 2 });
-  });
-
-  it("tells an opened post's room, with the stored counters", async () => {
-    await drain([bluesky('opened', true), bluesky('scrolled')]);
-    expect(state.emit).toHaveBeenCalledTimes(1);
-    expect(state.emit).toHaveBeenCalledWith({
-      event: 'post:liked',
-      postId: 'opened',
-      authorOxyUserId: 'author',
-      counts: { likes: 1, boosts: 0, replies: 0 },
+    expect(state.claim).toHaveBeenCalledWith({
+      network: 'activitypub',
+      host: 'a.example',
+      posts: [{ postId: 'one', intervalMs: refreshIntervalMs(NOW) }],
     });
   });
 
-  it('survives a provider that throws', async () => {
+  it('reads only what it was given', async () => {
+    state.claim.mockResolvedValue({ status: 'ok', claimed: [1], claimedAt: CLAIMED_AT });
+    await drain([bluesky('held-elsewhere'), bluesky('mine')]);
+    expect(state.bluesky).toHaveBeenCalledWith(['at://mine']);
+  });
+
+  it.each(['backoff', 'host-rate', 'network-rate', 'allowance', 'unavailable'] as const)(
+    'reads nothing on "%s", and stops asking for a while',
+    async (status) => {
+      state.claim.mockResolvedValue({ status });
+      await drain([remote('one')]);
+      await drain([remote('two')]);
+      expect(state.claim).toHaveBeenCalledTimes(1);
+      expect(state.activitypub).not.toHaveBeenCalled();
+    },
+  );
+
+  it('still asks about another server while one is paused', async () => {
+    state.claim.mockResolvedValueOnce({ status: 'host-rate' });
+    await drain([remote('one')]);
+    await drain([remote('two', 'b.example')]);
+    expect(state.activitypub).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [{ kind: 'status', status: 429, retryAfter: '300' }, 300],
+    [{ kind: 'status', status: 503 }, 900],
+    [{ kind: 'status', status: 500 }, 300],
+  ])('rests the host and gives the claim back on %o', async (failure, seconds) => {
+    state.activitypub.mockResolvedValue(failure);
+    await drain([remote('one')]);
+    expect(state.backOff).toHaveBeenCalledWith('a.example', seconds);
+    expect(state.release).toHaveBeenCalledWith(['one'], CLAIMED_AT);
+  });
+
+  it('gives the claim back, and blames nobody, when there is no answer', async () => {
+    state.activitypub.mockResolvedValue({ kind: 'unreachable' });
+    await drain([remote('one')]);
+    expect(state.backOff).not.toHaveBeenCalled();
+    expect(state.release).toHaveBeenCalledWith(['one'], CLAIMED_AT);
+  });
+
+  it.each([
+    { kind: 'status', status: 401 },
+    { kind: 'status', status: 403 },
+    { kind: 'status', status: 404 },
+    { kind: 'status', status: 302 },
+    { kind: 'unusable' },
+  ])('keeps the claim and rests nothing on %o: it is about one post', async (failure) => {
+    state.activitypub.mockResolvedValue(failure);
+    await drain([remote('one')]);
+    expect(state.backOff).not.toHaveBeenCalled();
+    expect(state.release).not.toHaveBeenCalled();
+    expect(state.write).not.toHaveBeenCalled();
+  });
+
+  it('gives a whole failed batch back', async () => {
+    state.bluesky.mockResolvedValue({ kind: 'unreachable' });
+    await drain([bluesky('one'), bluesky('two')]);
+    expect(state.release).toHaveBeenCalledWith(['one', 'two'], CLAIMED_AT);
+  });
+
+  it('gives the claim back when a read throws, and carries on', async () => {
     state.activitypub.mockRejectedValueOnce(new Error('boom'));
     await drain([remote('bad', 'bad.example'), remote('good')]);
-    expect(snapshot('good')).toMatchObject({ likes: 2 });
+    expect(state.release).toHaveBeenCalledWith(['bad'], CLAIMED_AT);
+    expect(state.write).toHaveBeenCalledWith('good', expect.objectContaining({ likes: 2 }));
   });
 
   it('refreshes a young post sooner than an old one', () => {

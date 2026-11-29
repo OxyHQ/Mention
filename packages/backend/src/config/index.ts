@@ -454,6 +454,12 @@ const environmentSchema = z
      * a default no deployment used and one more line in every task definition.
      */
     ATPROTO_ENABLED: booleanFromEnv(true),
+    /**
+     * Origin engagement totals for imported posts
+     * (`connectors/originEngagement/`): remote reads and keys in the shared cache
+     * Redis. OFF unless an operator turns it on; `false` touches neither.
+     */
+    ORIGIN_ENGAGEMENT_ENABLED: booleanFromEnv(false),
     ATPROTO_APPVIEW: z.preprocess(emptyAsUndefined, host.default('public.api.bsky.app')),
     ATPROTO_PLC_DIRECTORY: z.preprocess(emptyAsUndefined, host.default('plc.directory')),
     /**
@@ -1085,6 +1091,9 @@ export const config = {
     businessAccountId: environment.META_IG_BUSINESS_ACCOUNT_ID,
     apiVersion: environment.META_GRAPH_API_VERSION,
     followBackfillLimit: environment.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT,
+  },
+  originEngagement: {
+    enabled: environment.ORIGIN_ENGAGEMENT_ENABLED,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,

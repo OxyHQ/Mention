@@ -538,6 +538,10 @@ at `LOG_LEVEL=info` — service-token failures log at `error`/`warn` only.
 
 ## Origin engagement totals
 
+**Off by default.** Nothing below happens until an operator sets
+`ORIGIN_ENGAGEMENT_ENABLED=true`: no Redis command, no remote request, no change
+to any count.
+
 `posts.stats_*` count records Mention holds: a `likes` row, a repost post, a
 reply post. For an imported post those exist only for accounts known here
 (inbound activities, the Bluesky firehose and the likers import), so the counters
@@ -545,13 +549,11 @@ are a small fraction of the post's own network's numbers. Nothing seeds them fro
 remote totals, and nothing may: ranking, the engagement rank index, search
 floors, insights and the counter reconciliation read them.
 
-`connectors/originEngagement` reads the origin's totals and keeps them in Redis
-(`engagement:origin:v1:<postId>`, 7 days). They are applied only where a count is
-shown (post DTOs, the vote response, the live post room) as
-`max(stored, origin)`, never a sum. A reader's own like or repost adds one on a
-network Mention sends nothing to (Bluesky, X); an ActivityPub origin receives it.
-**Ordering is unaffected**: popular feeds, ranking and search still read only the
-stored counters.
+`connectors/originEngagement` reads the origin's totals and keeps them in Redis.
+They are applied only where a count is shown (post DTOs, the vote response, the
+live post room) as `max(stored, origin)`, never a sum. **Ordering is
+unaffected**: popular feeds, ranking and search still read only the stored
+counters.
 
 | Post                                                  | Read from                               | Totals                                                                                   |
 | ----------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------- |
@@ -560,11 +562,39 @@ stored counters.
 | ActivityPub                                           | the object, signed, from its own server | what it publishes: Mastodon `likes` and `shares` (no replies); Pleroma and Akkoma counts |
 | Other mirrors (mastox.eu, kilogram.makeup), Instagram | not read                                | none                                                                                     |
 
-Bounds (`connectors/originEngagement/refresh.ts`): only public, published originals that are being hydrated;
-no sweep or backfill; one read per post per interval across the fleet (15 min
-under a day old, 3 h under a week, else a day); 500 queued and 2 workers per
-process; per process and minute, 60 Bluesky requests, 30 to FxTwitter, 15 per
-ActivityPub server and 120 across them; 429 and 503 honour `Retry-After`, a
-refusal rests the server an hour. Without Redis nothing is read and the stored
-counters show. A post shows its stored counters until the first read lands; an
-opened post's room is sent the totals as soon as it does.
+### A reader's own like and repost
+
+- **Bluesky and X** are sent nothing, so the reader's own like or repost adds one
+  to the origin's total, in the post DTO and in the vote response alike.
+- **ActivityPub** receives them, so the held total is moved by one when Mention
+  sends the action or its undo; the next read replaces it with the origin's. A
+  read that lands before the delivery does shows one less until the read after.
+- **The live room** is sent only what is the same for every reader. A Bluesky or
+  X like or repost count at or below the origin's total is left out, so nobody's
+  own is taken off their screen. Totals read in the background are not pushed;
+  the next load shows them.
+
+### Bounds, all fleet-wide
+
+The cache Redis is shared with other applications, so the limits are decided in
+Redis (`connectors/originEngagement/store.ts`), however many tasks run:
+
+| Bound                        | Value                                                            |
+| ---------------------------- | ---------------------------------------------------------------- |
+| Reads started                | 1,000 an hour (a post counts once per read)                      |
+| Requests a minute            | Bluesky 6, FxTwitter 5, one ActivityPub server 4, all of them 20 |
+| A post is read again         | after 1 h under a day old, 6 h under a week, else a day          |
+| Life of a post's key         | 24 h from its last read                                          |
+| Live post keys, at most      | 25,000                                                           |
+| **Redis memory, worst case** | **12 MB** (25,000 post keys × 384 B = 9.6 MB, backoffs 1.8 MB)   |
+
+25,000 largest records measured 8.1 MB on Redis 7.4 (libc allocator). The bound
+assumes the allowance key is not evicted early; it is read and written by every
+claim, so `volatile-lru` reaches it last.
+
+Only public, published originals that are being hydrated are read; there is no
+sweep or backfill. Each process queues at most 200 posts for 2 workers and stops
+asking for a while after a refusal. A 429 or 5xx rests that host for everyone
+(`Retry-After` honoured, 6 h at most) and gives the claim back, as does a request
+that got no answer; a 403, a 404 or a document that is not the post concerns that
+post alone. Without Redis nothing is read and the stored counters show.

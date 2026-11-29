@@ -12,7 +12,8 @@ import {
   type EngagementCounts,
 } from './engagementCountPrivacy';
 import { logger } from '../../utils/logger';
-import { readOriginSnapshot, shownCount } from '../../connectors/originEngagement/store';
+import { loadShownOriginSnapshot } from '../../connectors/originEngagement';
+import { roomOriginCount } from '../../connectors/originEngagement/store';
 
 /**
  * The counters a single engagement write moved. Only the ones that actually
@@ -71,10 +72,9 @@ function buildPayload(
 }
 
 /**
- * The counts as every reader is shown them: an imported post's origin totals
- * where they are larger than the stored counters. Without this a like on such a
- * post would push its small stored number over the total on every open screen.
- * Nobody's own engagement is added: the room is everybody.
+ * The counts a post's whole room can be sent. An imported post with origin
+ * totals sends what every reader would see, and leaves out a like or repost
+ * count that differs per reader (`roomOriginCount`), so each keeps their own.
  */
 async function withOriginTotals(
   postId: string,
@@ -82,13 +82,13 @@ async function withOriginTotals(
 ): Promise<PostEngagementCounts> {
   const { likes, boosts, replies } = counts;
   if (likes === undefined && boosts === undefined && replies === undefined) return counts;
-  const origin = await readOriginSnapshot(postId);
+  const origin = await loadShownOriginSnapshot(postId);
   if (!origin) return counts;
   return {
     ...counts,
-    ...(likes === undefined ? {} : { likes: shownCount(likes, origin.likes) }),
-    ...(boosts === undefined ? {} : { boosts: shownCount(boosts, origin.reposts) }),
-    ...(replies === undefined ? {} : { replies: shownCount(replies, origin.replies) }),
+    likes: likes === undefined ? undefined : roomOriginCount(likes, origin, 'likes'),
+    boosts: boosts === undefined ? undefined : roomOriginCount(boosts, origin, 'reposts'),
+    replies: replies === undefined ? undefined : roomOriginCount(replies, origin, 'replies'),
   };
 }
 

@@ -296,7 +296,7 @@ export class PostHydrationService {
       // Redis read and none for a native page; stale ones are re-read behind.
       loadOriginEngagement(
         postsForHydration.map(({ post }) => ({ ...post, id: resolveId(post) })),
-        { live: options.originEngagementLive === true },
+        { priority: options.originEngagementPriority === true },
       ),
     ]);
     const mentionCache: Map<string, PostUser> = new Map(userMap);
