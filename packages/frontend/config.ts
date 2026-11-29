@@ -104,3 +104,6 @@ export const MENTION_PLUS_UI_PREVIEW =
 
 /** The notifications bench (`lib/benchFixture`): a seeded list, no sign-in, no network (P4). */
 export const BENCH_FIXTURE = process.env.EXPO_PUBLIC_BLOOM_FIXTURE === '1';
+
+/** The Compose islands (Bloom ADR 0003): the screens drawn natively on Android, in this build. */
+export const BLOOM_ISLAND_FEED = process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';

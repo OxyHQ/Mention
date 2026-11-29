@@ -68,5 +68,7 @@ let package = Package(
     .module("ProfileIsland", dependencies: ["FeedIsland"], native: .island),
     // `NotificationsIsland`: the Notifications tab's rows (`NotificationItem`), on the feed's intents.
     .module("NotificationsIsland", dependencies: ["FeedIsland"], native: .island),
+    // `VideosIsland`: the Videos tab's reels as full-screen pages (`VideoItem`), on the feed's intents.
+    .module("VideosIsland", dependencies: ["FeedIsland"], native: .island),
   ]
 )

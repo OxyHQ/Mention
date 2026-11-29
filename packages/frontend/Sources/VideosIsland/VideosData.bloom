@@ -1,0 +1,48 @@
+// What crosses from React Native's Videos tab into the island, as JSON (`Codable`): the reels as
+// the tab lists them (`VideoPost`: one video of a post, its author and engagement) and the strings
+// it draws, already in the reader's language. `components/videos/island/videosIslandData.ts`
+// writes the same shapes.
+//
+// The intents are the feed's (`FeedIntent`), each by the reel's post id: `page` (the reel now in
+// front), `like`, `reply`, `repost`, `save`, `send`, `share`, `profile` (its author), `mute` (the
+// video pressed: sound on or off, React Native's `useVideoMuteStore`), `more` (the list's end).
+
+import FeedIsland
+
+/// One reel: a post's video, its author, caption and engagement.
+public struct VideoReel: Codable, Identifiable, Equatable {
+  /// The post's id (a post shows one reel).
+  public let id: String
+  /// What plays: the adaptive stream when there is one, else the original file.
+  public let url: String
+  /// The original file, played once if `url` fails (HLS not transcoded yet).
+  public var fallbackUrl: String? = none
+  public var poster: String? = none
+  public let author: FeedAuthor
+  /// The post's text, shown on one line until "more".
+  public var caption: String = ""
+  /// The caption is long enough for "more"/"less" (`CAPTION_EXPAND_MIN_CHARS`).
+  public var expandable: Bool = false
+  public var likes: Int = 0
+  public var replies: Int = 0
+  public var reposts: Int = 0
+  public var isLiked: Bool = false
+  public var isReposted: Bool = false
+  public var isSaved: Bool = false
+  /// Replies are open: the reply action shows.
+  public var canReply: Bool = true
+}
+
+/// The strings the reel draws (`videos.*`), in the reader's language.
+public struct VideoLabels: Codable, Equatable {
+  /// "Original audio": the music line, before " · @handle".
+  public var originalAudio: String = "Original audio"
+  public var more: String = "more"
+  public var less: String = "less"
+  public var like: String = "Like"
+  public var reply: String = "Reply"
+  public var repost: String = "Repost"
+  public var send: String = "Send in Allo"
+  public var save: String = "Save"
+  public var share: String = "Share"
+}

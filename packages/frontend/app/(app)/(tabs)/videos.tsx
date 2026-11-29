@@ -54,6 +54,9 @@ import {
 } from '@/components/Post/postEngagementContext';
 import type { ReplyDraft } from '@/components/Post/replyDraft';
 import { VideoViewabilityProvider } from '@oxy.so/bloom/video-playback';
+import { BLOOM_ISLAND_FEED } from '@/config';
+import { VideosIslandList } from '@/components/videos/island/VideosIslandList';
+import { CAPTION_EXPAND_MIN_CHARS } from '@/components/videos/island/videosIslandData';
 import { useVideoPipSession } from '@/hooks/useVideoPipSession';
 import { useReelImpressions } from '@/hooks/useReelImpressions';
 import { useReelPrewarm } from '@/hooks/useReelPrewarm';
@@ -226,6 +229,8 @@ const GRADIENT_COLORS = [
 ] as const;
 const GRADIENT_LOCATIONS = [0, 0.4, 0.7, 1] as const;
 const LIKE_ACTIVE_COLOR = '#FF3040';
+/** The reels drawn by the Videos Compose island (Android, the islands' build flag). */
+const ISLAND_VIDEOS = Platform.OS === 'android' && BLOOM_ISLAND_FEED;
 
 const appColors = defineTokens({
   color: {
@@ -246,7 +251,6 @@ const reel = defineTokens({ space: { pauseDisc: 88 } });
 
 // Caption is collapsed to one line until this length, where a "more" toggle is
 // offered (TikTok-style expandable caption).
-const CAPTION_EXPAND_MIN_CHARS = 80;
 
 // ── Types ────────────────────────────────────────────────────────
 // Runtime media reference. The shared `MediaItem` declares `id` + `type` plus the
@@ -1175,6 +1179,8 @@ export default function VideosScreen() {
 
   const flatListRef = useRef<FlatList<VideoPost>>(null);
   const globalMuted = useVideoMuteStore((state) => state.isMuted);
+  // The reel's overlay clears the tab bar by this much (`VideoItem`'s own inset), for the island.
+  const videoBottomInset = useVideoContentBottomInset();
   const loadMutedState = useVideoMuteStore((state) => state.loadMutedState);
 
   // The raw/original URL — always playable, used as `fallbackVideoUrl`.
@@ -1980,6 +1986,22 @@ export default function VideosScreen() {
                         onRegisterTransportSeek={registerTransportSeek}
                       />
                     )}
+                  />
+                ) : ISLAND_VIDEOS ? (
+                  // The reels as a Compose island (Videos P1, behind the islands' flag).
+                  <VideosIslandList
+                    videos={posts}
+                    muted={globalMuted}
+                    bottomInset={videoBottomInset}
+                    onPage={selectPost}
+                    onLike={handleLike}
+                    onComment={handleComment}
+                    onBoost={handleBoost}
+                    onSave={handleSave}
+                    onShare={handleShare}
+                    onSendInAllo={interactions.sendInAllo}
+                    onMutedChange={handleMuteChange}
+                    onEndReached={handleLoadMore}
                   />
                 ) : WINDOW_HEIGHT > 0 ? (
                   <FlatList
