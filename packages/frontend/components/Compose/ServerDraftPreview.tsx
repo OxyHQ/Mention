@@ -55,20 +55,20 @@ const ServerDraftPreview: React.FC<ServerDraftPreviewProps> = ({
   const handlePublish = useCallback(async () => {
     setIsPublishing(true);
     try {
-      if (await confirmAndPublishDraft({ post, onPublish, t })) onDone();
+      if (await confirmAndPublishDraft({ post, onPublish })) onDone();
     } finally {
       setIsPublishing(false);
     }
-  }, [onDone, onPublish, post, t]);
+  }, [onDone, onPublish, post]);
 
   const handleDelete = useCallback(async () => {
     setIsDeleting(true);
     try {
-      if (await confirmAndDeleteServerDraft({ post, onDelete, t })) onDone();
+      if (await confirmAndDeleteServerDraft({ post, onDelete })) onDone();
     } finally {
       setIsDeleting(false);
     }
-  }, [onDelete, onDone, post, t]);
+  }, [onDelete, onDone, post]);
 
   return (
     <PostPreviewSurface

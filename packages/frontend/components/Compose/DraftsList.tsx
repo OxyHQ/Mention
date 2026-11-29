@@ -121,24 +121,24 @@ const DraftsList: React.FC<DraftsListProps> = ({
     async (post: HydratedPost) => {
       setBusyId(post.id);
       try {
-        await confirmAndPublishDraft({ post, onPublish: publishServerDraft, t });
+        await confirmAndPublishDraft({ post, onPublish: publishServerDraft });
       } finally {
         setBusyId(null);
       }
     },
-    [publishServerDraft, t],
+    [publishServerDraft],
   );
 
   const handleDeleteServerDraft = useCallback(
     async (post: HydratedPost) => {
       setBusyId(post.id);
       try {
-        await confirmAndDeleteServerDraft({ post, onDelete: deleteServerDraft, t });
+        await confirmAndDeleteServerDraft({ post, onDelete: deleteServerDraft });
       } finally {
         setBusyId(null);
       }
     },
-    [deleteServerDraft, t],
+    [deleteServerDraft],
   );
 
   const formatDate = useCallback(

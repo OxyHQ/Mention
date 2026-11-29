@@ -68,14 +68,14 @@ const ScheduledPostPreview: React.FC<ScheduledPostPreviewProps> = ({
   const handleCancel = useCallback(async () => {
     setIsCancelling(true);
     try {
-      const cancelled = await confirmAndCancel({ post, onCancel, t });
+      const cancelled = await confirmAndCancel({ post, onCancel });
       if (cancelled) {
         onCancelled();
       }
     } finally {
       setIsCancelling(false);
     }
-  }, [onCancel, onCancelled, post, t]);
+  }, [onCancel, onCancelled, post]);
 
   /**
    * Publishing early is a one-way, PUBLIC action — it federates and notifies —

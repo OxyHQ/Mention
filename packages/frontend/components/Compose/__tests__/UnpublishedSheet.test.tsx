@@ -54,6 +54,21 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
+// The confirm-and-act helpers localize through the app's i18n at call time; here it is the same stub.
+jest.mock('@/lib/i18n', () => ({
+  __esModule: true,
+  default: {
+    t: (...args: unknown[]) =>
+      (
+        jest.requireMock('react-i18next') as {
+          useTranslation: () => { t: (...a: unknown[]) => string };
+        }
+      )
+        .useTranslation()
+        .t(...args),
+  },
+}));
+
 jest.mock('@oxy.so/bloom/theme', () => ({
   useTheme: () => ({
     colors: {
