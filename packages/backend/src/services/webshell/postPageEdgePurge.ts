@@ -48,6 +48,7 @@
  */
 import { config, getCloudflarePurgeToken } from '../../config';
 import { enqueuePostPageEdgePurge } from '../../queue/producers';
+import { QueueFullError } from '../../queue/queueFullError';
 import {
   POST_PAGE_EDGE_PURGE_AUTHOR_DELAY_MS,
   POST_PAGE_EDGE_PURGE_DELAY_MS,
@@ -220,12 +221,15 @@ async function withinQueueDeadline(
  *
  * `priority: 'sweep'` is for batches swept on an author's behalf, so a person's
  * own delete or edit is never queued behind someone else's thousand posts.
+ *
+ * Resolves false, and otherwise nothing, when a full queue refused a purge before
+ * the deadline, so a sweep is not taken for done.
  */
 export async function purgePostPages(
   postIds: readonly string[],
   reason: PostPagePurgeReason,
   options: { priority?: 'action' | 'sweep' } = {},
-): Promise<void> {
+): Promise<false | undefined> {
   if (!isPostPageEdgePurgeEnabled()) return;
   const ids = uniqueIds(postIds);
   if (ids.length === 0) return;
@@ -234,12 +238,16 @@ export async function purgePostPages(
     ? POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP
     : POST_PAGE_EDGE_PURGE_PRIORITY_ACTION;
 
+  let accepted = true;
   await withinQueueDeadline(
-    queueWithDependents(ids, reason, priority),
+    queueWithDependents(ids, reason, priority).then((all) => {
+      accepted = all;
+    }),
     () =>
       recordPostPagePurgeFailure(reason, 'enqueue', ids.length, new Error('queue deadline passed')),
     sweep ? POST_PAGE_PURGE_SWEEP_DEADLINE_MS : POST_PAGE_PURGE_QUEUE_DEADLINE_MS,
   );
+  return accepted ? undefined : false;
 }
 
 /** The posts' own pages first, so a failed dependents read cannot hold them back. */
@@ -247,24 +255,29 @@ async function queueWithDependents(
   ids: readonly string[],
   reason: PostPagePurgeReason,
   priority: number,
-): Promise<void> {
-  await queuePurge(ids, reason, priority);
+): Promise<boolean> {
+  const own = await queuePurge(ids, reason, priority);
   let dependents: string[];
   try {
     dependents = await findDependentPostIds(ids);
   } catch (error) {
     recordPostPagePurgeFailure(reason, 'enqueue', ids.length, error);
-    return;
+    return own;
   }
-  if (dependents.length > 0) await queuePurge(dependents, reason, priority);
+  if (dependents.length === 0) return own;
+  return (await queuePurge(dependents, reason, priority)) && own;
 }
 
-/** Evict the origin's caches of these posts and queue their purge. Never rejects. */
+/**
+ * Evict the origin's caches of these posts and queue their purge. Never rejects;
+ * false when a full queue refused any of it.
+ */
 async function queuePurge(
   ids: readonly string[],
   reason: PostPagePurgeReason,
   priority: number,
-): Promise<void> {
+): Promise<boolean> {
+  let accepted = true;
   try {
     await evictOriginCaches(ids);
   } catch (error) {
@@ -283,9 +296,11 @@ async function queuePurge(
       );
       if (!queued) purgeInline(postIdsInCall, reason);
     } catch (error) {
+      if (error instanceof QueueFullError) accepted = false;
       recordPostPagePurgeFailure(reason, 'enqueue', postIdsInCall.length, error);
     }
   }
+  return accepted;
 }
 
 /**

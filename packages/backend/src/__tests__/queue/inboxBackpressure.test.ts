@@ -16,7 +16,10 @@ const mocks = vi.hoisted(() => ({
   pending: 0,
   add: vi.fn(),
   getJob: vi.fn(),
+  mode: 'enforce' as 'off' | 'shadow' | 'enforce',
 }));
+
+vi.mock('../../queue/admissionMode', () => ({ queueAdmissionMode: () => mocks.mode }));
 
 vi.mock('express-rate-limit', () => ({
   default: () => (_req: unknown, _res: unknown, next: () => void) => next(),
@@ -85,6 +88,7 @@ async function deliver(extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.pending = 0;
+  mocks.mode = 'enforce';
   mocks.fetchPublicKey.mockResolvedValue({ publicKeyPem: PUBLIC_PEM, actorUri: ACTOR });
   mocks.processInboxActivity.mockResolvedValue(undefined);
 });
@@ -95,6 +99,18 @@ describe('a delivery to the inbox queue', () => {
 
     expect(response.status).toBe(202);
     expect(mocks.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('is accepted and queued outside enforce, however full the queue is', async () => {
+    mocks.pending = QUEUE_CAPACITY['federation-inbox'].maxPending;
+    for (const mode of ['shadow', 'off'] as const) {
+      mocks.mode = mode;
+
+      expect((await deliver()).status).toBe(202);
+    }
+
+    expect(mocks.add).toHaveBeenCalledTimes(2);
+    expect(mocks.processInboxActivity).not.toHaveBeenCalled();
   });
 
   it('is refused for now when the queue is full', async () => {

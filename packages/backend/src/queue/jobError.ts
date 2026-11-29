@@ -7,13 +7,29 @@
 import { JOB_ERROR_MESSAGE_MAX_CHARS, JOB_ERROR_STACK_MAX_CHARS } from './constants';
 
 /**
- * Cut `error`'s message and stack in place, so its class (which BullMQ reads:
- * `UnrecoverableError`, `DelayedError`) stays what it was.
+ * Cut `error`'s message and stack where it stands, so its class (which BullMQ
+ * reads: `UnrecoverableError`, `DelayedError`), name, code and cause stay what
+ * they were. Never throws: some errors, a `DOMException` among them, expose these
+ * as read-only accessors, and one that cannot be changed is stored as it is.
  */
 export function shortenJobError(error: unknown): void {
   if (!(error instanceof Error)) return;
-  error.message = error.message.slice(0, JOB_ERROR_MESSAGE_MAX_CHARS);
-  error.stack = error.stack?.slice(0, JOB_ERROR_STACK_MAX_CHARS);
+  shorten(error, 'message', JOB_ERROR_MESSAGE_MAX_CHARS);
+  shorten(error, 'stack', JOB_ERROR_STACK_MAX_CHARS);
+}
+
+function shorten(error: Error, key: 'message' | 'stack', maxChars: number): void {
+  try {
+    const value = error[key];
+    if (typeof value !== 'string' || value.length <= maxChars) return;
+    Object.defineProperty(error, key, {
+      value: value.slice(0, maxChars),
+      writable: true,
+      configurable: true,
+    });
+  } catch {
+    // Keeping the real failure matters more than keeping it short.
+  }
 }
 
 /** A worker processor whose failures are stored short. */

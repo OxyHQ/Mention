@@ -11,9 +11,9 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { RequestHandler } from 'express';
-import { QueueFullError, type RefusalReason } from './capacity';
 import { INBOX_RETRY_AFTER_SECONDS } from './constants';
 import { enqueueInboxActivity } from './producers';
+import { QueueFullError, type RefusalReason } from './queueFullError';
 import type { InboxJobData } from './types';
 
 const deliveries = new AsyncLocalStorage<{ refused?: RefusalReason }>();

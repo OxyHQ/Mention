@@ -2,44 +2,41 @@
  * How much each queue may hold. The queues live in Redis memory, so every queue
  * that anything but a schedule fills has a ceiling on its unfinished jobs, and a
  * queue whose job data varies in size also has a byte budget for the large ones
- * (`QUEUE_CAPACITY`). A job over either is refused, and its producer says what
- * happens instead (`queue/producers`): nothing here discards work by itself.
+ * (`QUEUE_CAPACITY`).
+ *
+ * `QUEUE_ADMISSION_MODE` decides what that does. `enforce` refuses a job over
+ * either, and its producer says what happens instead (`queue/producers`): nothing
+ * here discards work by itself. `shadow`, the default, makes the same judgement
+ * and counts it, but adds every job, changes no job's data and lets no failure of
+ * the judgement stand in the way. `off` does neither.
  *
  * The job ceiling is read before the add, so concurrent producers may pass it by
  * what they have in flight. The byte budget is reserved atomically: a hash of
- * the large jobs held, with their sum. A finished job gives its bytes back by
- * letting go of its data. When the budget looks full it is recounted from the
- * jobs themselves, so a missed release corrects itself.
+ * the large jobs held, with their sum. A finished job gives its bytes back, and
+ * under `enforce` lets go of its data. When the budget looks full it is recounted
+ * from the jobs themselves, so a missed release corrects itself.
  */
 
 import type { Queue } from 'bullmq';
 import { logger } from '../utils/logger';
 import { metrics } from '../utils/metrics';
+import { type QueueAdmissionMode, queueAdmissionMode } from './admissionMode';
 import { getQueueConnection } from './connection';
 import {
   PAYLOAD_RECOUNT_INTERVAL_MS,
   PAYLOAD_RESERVATION_GRACE_MS,
   QUEUE_CAPACITY,
+  type QueueCapacity,
 } from './constants';
-
-export type RefusalReason = 'backlog' | 'payload-budget' | 'payload-size';
-
-/** A producer's way of saying a queue is full, where `false` would mean something else. */
-export class QueueFullError extends Error {
-  constructor(
-    readonly queueName: string,
-    readonly reason: RefusalReason,
-  ) {
-    super(`Queue ${queueName} is full (${reason})`);
-    this.name = 'QueueFullError';
-  }
-}
+import type { RefusalReason } from './queueFullError';
 
 /** The part of a BullMQ queue admission reads. */
 type BoundedQueue = Pick<Queue, 'name' | 'getJob' | 'getJobCountByTypes' | 'toKey'>;
 
-/** What a finished job's data is replaced with. */
-const STRIPPED_DATA = JSON.stringify({ stripped: true });
+/** What a finished job's data is replaced with; nothing outside `enforce`. */
+function strippedData(summary: Record<string, unknown> = {}): string {
+  return queueAdmissionMode() === 'enforce' ? JSON.stringify({ ...summary, stripped: true }) : '';
+}
 
 /** The keys holding one queue's payload budget. */
 export function payloadKeys(queue: Pick<Queue, 'toKey'>): {
@@ -56,7 +53,8 @@ export function payloadKeys(queue: Pick<Queue, 'toKey'>): {
 
 /*
  * KEYS: entries, total, recounted, completed, failed
- * ARGV: job key prefix, job id, bytes, budget, small bytes, now, grace, recount interval, stripped data
+ * ARGV: job key prefix, job id, bytes, budget, small bytes, now, grace, recount interval,
+ *       stripped data (empty: leave a finished job's data alone)
  */
 const RESERVE_SCRIPT = `
 local prefix, id = ARGV[1], ARGV[2]
@@ -78,7 +76,7 @@ if total - held() + bytes > budget and redis.call('set', KEYS[3], now, 'PX', ARG
     local length = redis.call('hstrlen', key, 'data')
     local size = 0
     if redis.call('zscore', KEYS[4], other) or redis.call('zscore', KEYS[5], other) then
-      if length > small then redis.call('hset', key, 'data', ARGV[9]) end
+      if length > small and ARGV[9] ~= '' then redis.call('hset', key, 'data', ARGV[9]) end
     elseif length > small then
       size = length
     elseif length == 0 and now - tonumber(string.match(value, '^(%d+):')) < grace then
@@ -102,7 +100,7 @@ return 1
 
 /*
  * KEYS: entries, total, completed, failed
- * ARGV: job key prefix, job id, stripped data
+ * ARGV: job key prefix, job id, stripped data (empty: leave the data alone)
  */
 const SETTLE_SCRIPT = `
 local value = redis.call('hget', KEYS[1], ARGV[2])
@@ -112,7 +110,7 @@ if redis.call('exists', key) == 1 then
   if not (redis.call('zscore', KEYS[3], ARGV[2]) or redis.call('zscore', KEYS[4], ARGV[2])) then
     return 0
   end
-  redis.call('hset', key, 'data', ARGV[3])
+  if ARGV[3] ~= '' then redis.call('hset', key, 'data', ARGV[3]) end
 end
 redis.call('hdel', KEYS[1], ARGV[2])
 local total = tonumber(redis.call('get', KEYS[2]) or '0') - tonumber(string.match(value, ':(%d+)$'))
@@ -143,21 +141,22 @@ async function reservePayload(
     Date.now(),
     PAYLOAD_RESERVATION_GRACE_MS,
     PAYLOAD_RECOUNT_INTERVAL_MS,
-    STRIPPED_DATA,
+    strippedData(),
   );
   return reserved === 1;
 }
 
 /**
- * Give back the budget of a job that is finished or was never added, replacing a
- * finished job's data with `stripped`. Does nothing to a job still to run, or to
- * one that holds no budget.
+ * Give back the budget of a job that is finished or was never added. Under
+ * `enforce` a finished job's data is replaced with `summary`. Does nothing to a
+ * job still to run, or to one that holds no budget.
  */
 export async function settlePayload(
   queue: Pick<Queue, 'toKey'>,
   jobId: string,
-  stripped: Record<string, unknown> = {},
+  summary?: Record<string, unknown>,
 ): Promise<void> {
+  if (queueAdmissionMode() === 'off') return;
   const keys = payloadKeys(queue);
   await getQueueConnection().eval(
     SETTLE_SCRIPT,
@@ -168,7 +167,7 @@ export async function settlePayload(
     queue.toKey('failed'),
     queue.toKey(''),
     jobId,
-    JSON.stringify({ ...stripped, stripped: true }),
+    strippedData(summary),
   );
 }
 
@@ -183,12 +182,21 @@ const adding = new Map<string, number>();
 const REFUSAL_LOG_INTERVAL_MS = 60_000;
 const lastRefusalLog = new Map<string, number>();
 
-function reportRefusal(queueName: string, reason: RefusalReason): void {
-  metrics.incrementCounter('queue_admission_refused_total', 1, { queue: queueName, reason });
+function reportRefusal(queueName: string, reason: RefusalReason, mode: QueueAdmissionMode): void {
+  metrics.incrementCounter('queue_admission_refused_total', 1, {
+    queue: queueName,
+    reason,
+    mode,
+  });
   const now = Date.now();
   if (now - (lastRefusalLog.get(queueName) ?? 0) < REFUSAL_LOG_INTERVAL_MS) return;
   lastRefusalLog.set(queueName, now);
-  logger.warn('[Queue] full; refusing a job', { queue: queueName, reason });
+  logger.warn(
+    mode === 'enforce'
+      ? '[Queue] full; refusing a job'
+      : '[Queue] full by its bounds; a job would be refused',
+    { queue: queueName, reason },
+  );
 }
 
 export interface AdmissionRequest {
@@ -197,47 +205,85 @@ export interface AdmissionRequest {
   data: unknown;
   /** Replaces the queue's job ceiling, for work given less or more room. */
   maxPending?: number;
+  /** Replaces the queue's byte budget, likewise. */
+  budgetBytes?: number;
+  /** A refusal of work that is kept and offered again: not counted. */
+  quiet?: boolean;
+}
+
+interface Verdict {
+  refused: RefusalReason | null;
+  /** Over a bound, but a job is already held under its id. */
+  held: boolean;
+  reserved: boolean;
+}
+
+const ROOM: Verdict = { refused: null, held: false, reserved: false };
+
+async function judge(
+  queue: BoundedQueue,
+  capacity: QueueCapacity,
+  request: AdmissionRequest,
+  ahead: number,
+): Promise<Verdict> {
+  const { jobId } = request;
+  const { payload } = capacity;
+  const bytes = payload ? Buffer.byteLength(JSON.stringify(request.data)) : 0;
+  // A job already held under this id takes no more room.
+  const refuse = async (reason: RefusalReason): Promise<Verdict> =>
+    jobId && (await queue.getJob(jobId)) ? { ...ROOM, held: true } : { ...ROOM, refused: reason };
+
+  if (payload && bytes > payload.maxBytes) return refuse('payload-size');
+  if ((await countPending(queue)) + ahead >= (request.maxPending ?? capacity.maxPending)) {
+    return refuse('backlog');
+  }
+  if (!payload || bytes <= payload.smallBytes) return ROOM;
+  const limits = {
+    smallBytes: payload.smallBytes,
+    budgetBytes: request.budgetBytes ?? payload.budgetBytes,
+  };
+  if (!(jobId && (await reservePayload(queue, jobId, bytes, limits)))) {
+    return refuse('payload-budget');
+  }
+  return { ...ROOM, reserved: true };
 }
 
 /**
- * Run `add` if the queue has room for the job. Returns null when it was added, or
- * is already held under its id, and otherwise why it was refused.
+ * Run `add` if the queue has room for the job, or in any case outside `enforce`.
+ * Returns null when it was added, or is already held under its id, and otherwise
+ * why it was refused.
  */
 export async function addWithinCapacity(
   queue: BoundedQueue,
   request: AdmissionRequest,
   add: () => Promise<unknown>,
 ): Promise<RefusalReason | null> {
+  const mode = queueAdmissionMode();
   const capacity = QUEUE_CAPACITY[queue.name];
-  if (!capacity) {
+  if (mode === 'off' || !capacity) {
     await add();
     return null;
   }
-  const { jobId } = request;
-  const { payload } = capacity;
-  const bytes = payload ? Buffer.byteLength(JSON.stringify(request.data)) : 0;
-  const large = payload !== undefined && bytes > payload.smallBytes;
-  const refuse = async (reason: RefusalReason): Promise<RefusalReason | null> => {
-    if (jobId && (await queue.getJob(jobId))) return null;
-    reportRefusal(queue.name, reason);
-    return reason;
-  };
-
-  if (payload && bytes > payload.maxBytes) return refuse('payload-size');
   const ahead = adding.get(queue.name) ?? 0;
   adding.set(queue.name, ahead + 1);
   try {
-    if ((await countPending(queue)) + ahead >= (request.maxPending ?? capacity.maxPending)) {
-      return await refuse('backlog');
+    let verdict = ROOM;
+    try {
+      verdict = await judge(queue, capacity, request, ahead);
+    } catch (error) {
+      if (mode === 'enforce') throw error;
+      logger.debug('[Queue] capacity could not be measured', { queue: queue.name, error });
     }
-    if (large && !(jobId && (await reservePayload(queue, jobId, bytes, payload)))) {
-      return await refuse('payload-budget');
+    if (verdict.refused) {
+      if (!request.quiet) reportRefusal(queue.name, verdict.refused, mode);
+      if (mode === 'enforce') return verdict.refused;
     }
+    if (verdict.held && mode === 'enforce') return null;
     try {
       await add();
     } catch (error) {
-      if (large && jobId) {
-        await settlePayload(queue, jobId).catch((releaseError: unknown) => {
+      if (verdict.reserved && request.jobId) {
+        await settlePayload(queue, request.jobId).catch((releaseError: unknown) => {
           logger.debug('[Queue] payload budget left to the next recount', { error: releaseError });
         });
       }

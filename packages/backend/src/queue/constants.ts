@@ -163,10 +163,24 @@ export const DELIVERY_WORKER_CONCURRENCY = 8;
 export const DELIVERY_DRAIN_PAGE_SIZE = 500;
 
 /**
- * How often the leader hands `federation_delivery_queue` rows to the queue: the
- * deliveries a full queue turned away wait there.
+ * Under `QUEUE_ADMISSION_MODE=enforce`, how often the leader hands
+ * `federation_delivery_queue` rows to the queue: the deliveries a full queue
+ * turned away wait there.
  */
-export const DELIVERY_DRAIN_INTERVAL_MS = 2 * MS_PER_MINUTE;
+export const DELIVERY_DRAIN_INTERVAL_MS = MS_PER_MINUTE;
+
+/** How far back that periodic drain reads, which bounds its query. */
+export const DELIVERY_DRAIN_WINDOW_MS = 14 * 24 * MS_PER_HOUR;
+
+/**
+ * Room above the delivery queue's ceiling and byte budget that only the table
+ * drain may use, so jobs waiting out a retry cannot by themselves stop it.
+ */
+export const DELIVERY_DRAIN_RESERVE_JOBS = 2_000;
+export const DELIVERY_DRAIN_RESERVE_BUDGET_FACTOR = 1.25;
+
+/** How long after the queue last refused a delivery the overflow may end. */
+export const DELIVERY_OVERFLOW_SETTLE_MS = MS_PER_MINUTE;
 
 // --- Periodic job tunables --------------------------------------------------
 
@@ -377,29 +391,33 @@ export const POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP = 5;
 const SECONDS_PER_DAY = 24 * 60 * 60;
 const MIB = 1024 * 1024;
 
-/** Finished jobs a queue keeps: at most `count`, none older than `age` seconds. */
+/** Finished jobs a queue keeps: at most `count`, and none older than `age` seconds. */
 export interface KeptJobs {
   count: number;
-  age: number;
+  age?: number;
 }
 
 const keep = (count: number, days: number): KeptJobs => ({ count, age: days * SECONDS_PER_DAY });
 
 /**
- * Finished-job retention per queue. BullMQ applies both limits when another job
- * of the queue finishes, so the count is the bound on memory.
+ * Finished-job retention per queue. BullMQ applies the limits when another job
+ * of the queue finishes, so the count is the bound on memory. A finished job
+ * keeps its id from being added again, so the counts of completed jobs are what
+ * they were and the ages generous; subscriber notifications, which rely on that
+ * to announce a post once, have no age.
  */
-export const QUEUE_RETENTION = {
-  [FEDERATION_INBOX_QUEUE]: { completed: keep(1_000, 1), failed: keep(1_000, 3) },
-  [FEDERATION_DELIVERY_QUEUE]: { completed: keep(1_000, 1), failed: keep(1_000, 7) },
-  [FEDERATION_PERIODIC_QUEUE]: { completed: keep(100, 1), failed: keep(100, 7) },
-  [FEDERATION_SHARING_CLEANUP_QUEUE]: { completed: keep(500, 7), failed: keep(500, 14) },
-  [INSTAGRAM_GRAPH_SYNC_QUEUE]: { completed: keep(200, 1), failed: keep(500, 7) },
-  [MEDIA_METADATA_ENRICH_QUEUE]: { completed: keep(500, 1), failed: keep(500, 7) },
-  [SUBSCRIBER_NOTIFICATION_QUEUE]: { completed: keep(500, 7), failed: keep(500, 7) },
-  [ACCOUNT_ERASURE_QUEUE]: { completed: keep(500, 7), failed: keep(500, 30) },
-  [POST_PAGE_EDGE_PURGE_QUEUE]: { completed: keep(500, 1), failed: keep(500, 7) },
-} as const;
+export const QUEUE_RETENTION: Readonly<Record<string, { completed: KeptJobs; failed: KeptJobs }>> =
+  {
+    [FEDERATION_INBOX_QUEUE]: { completed: keep(1_000, 30), failed: keep(1_000, 14) },
+    [FEDERATION_DELIVERY_QUEUE]: { completed: keep(1_000, 30), failed: keep(5_000, 14) },
+    [FEDERATION_PERIODIC_QUEUE]: { completed: keep(100, 30), failed: keep(500, 14) },
+    [FEDERATION_SHARING_CLEANUP_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [INSTAGRAM_GRAPH_SYNC_QUEUE]: { completed: keep(200, 30), failed: keep(500, 14) },
+    [MEDIA_METADATA_ENRICH_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [SUBSCRIBER_NOTIFICATION_QUEUE]: { completed: { count: 500 }, failed: keep(2_000, 14) },
+    [ACCOUNT_ERASURE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 30) },
+    [POST_PAGE_EDGE_PURGE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+  };
 
 /** Stack traces a job keeps, and the longest failure text it stores. */
 export const JOB_STACK_TRACE_LIMIT = 1;
@@ -409,7 +427,7 @@ export const JOB_ERROR_STACK_MAX_CHARS = 1_000;
 /** Entries a queue's event stream keeps; nothing here reads it back. */
 export const QUEUE_EVENTS_MAX_LENGTH = 1_000;
 
-/** What a queue may hold at once (`queue/capacity`). */
+/** What a queue may hold at once, when capacity is enforced (`queue/capacity`). */
 export interface QueueCapacity {
   /** Jobs not yet finished: waiting, delayed, prioritized, paused and active. */
   maxPending: number;
@@ -454,3 +472,6 @@ export const INBOX_RETRY_AFTER_SECONDS = 5 * SECONDS_PER_MINUTE;
 
 /** How often each worker process publishes the queues' sizes. */
 export const QUEUE_METRICS_INTERVAL_MS = MS_PER_MINUTE;
+
+/** The most jobs of one queue whose data sizes a report reads. */
+export const QUEUE_METRICS_SCAN_LIMIT = 20_000;

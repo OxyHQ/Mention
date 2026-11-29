@@ -70,7 +70,7 @@ import {
 } from '../../db/schema/memberships';
 import { posts } from '../../db/schema/posts';
 import { notifications, trending } from '../../db/schema/discovery';
-import { federatedFollows } from '../../db/schema/federation';
+import { federatedFollows, federationDeliveryQueue } from '../../db/schema/federation';
 import { bookmarks, likes, mutes } from '../../db/schema/engagement';
 import { accountListMembers, accountLists } from '../../db/schema/lists';
 import { reports } from '../../db/schema/moderation';
@@ -127,6 +127,9 @@ afterEach(async () => {
   await db.delete(lanes).where(like(lanes.ownerId, `${SCOPE_PREFIX}%`));
   await db.delete(federatedFollows).where(like(federatedFollows.localUserId, `${SCOPE_PREFIX}%`));
   await db.delete(trending).where(like(trending.name, `${SCOPE_PREFIX}%`));
+  await db
+    .delete(federationDeliveryQueue)
+    .where(like(federationDeliveryQueue.senderOxyUserId, `${SCOPE_PREFIX}%`));
   await clearServiceScope(scope);
 });
 
@@ -541,6 +544,27 @@ describe('ChannelDeletionService — the run contract', () => {
 
     expect(second.steps['posts.oxyUserId']).toBe(0);
     expect(second.preview.posts).toBe(0);
+  });
+
+  it('keeps the queued Deletes on a re-run, and drops what else is queued', async () => {
+    const queued = (type: string) => ({
+      activityJson: { id: `https://mention.test/activities/${type}`, type },
+      targetInbox: 'https://remote.example/inbox',
+      senderOxyUserId: CHANNEL,
+      nextAttemptAt: new Date(),
+    });
+    await getDb()
+      .insert(federationDeliveryQueue)
+      .values([queued('Create'), queued('Delete')]);
+
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+
+    const rows = await getDb()
+      .select({ activity: federationDeliveryQueue.activityJson })
+      .from(federationDeliveryQueue)
+      .where(eq(federationDeliveryQueue.senderOxyUserId, CHANNEL));
+    expect(rows.map((row) => (row.activity as { type: string }).type)).toEqual(['Delete']);
   });
 
   it('previews without touching anything', async () => {

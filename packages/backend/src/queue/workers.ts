@@ -113,8 +113,8 @@ const short = (value: unknown): string | undefined =>
   typeof value === 'string' ? value.slice(0, STRIPPED_ID_MAX_CHARS) : undefined;
 
 /**
- * Once a job with large data is finished, keep only enough to recognise it, which
- * gives its share of the queue's payload budget back.
+ * Once a job with large data is finished, give its share of the queue's payload
+ * budget back; under enforced capacity, keep only enough of it to recognise it.
  */
 function releasePayloadWhenFinished<Data>(
   worker: Worker<Data>,

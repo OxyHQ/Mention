@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
   connection: null as unknown,
   processInboxActivity: vi.fn(),
   deliverActivity: vi.fn(),
+  mode: 'enforce' as 'off' | 'shadow' | 'enforce',
 }));
+
+vi.mock('../../queue/admissionMode', () => ({ queueAdmissionMode: () => mocks.mode }));
 
 vi.mock('../../queue/connection', () => ({
   isQueueEnabled: () => true,
@@ -53,13 +56,6 @@ vi.mock('../../services/federation/FederationJobScheduler', () => ({
   federationJobScheduler: {},
 }));
 
-import { payloadKeys, settlePayload } from '../../queue/capacity';
-import { enqueueDeliveryWithJobId, enqueueInboxActivity } from '../../queue/producers';
-import { getDeliveryQueue, getInboxQueue, getPeriodicQueue } from '../../queue/queues';
-import { reportQueueMetrics } from '../../queue/queueMetrics';
-import { shutdownQueues, startWorkers } from '../../queue/workers';
-import { metrics } from '../../utils/metrics';
-
 const redisUrl = process.env.TEST_QUEUE_REDIS_URL ?? '';
 const suite = redisUrl ? describe : describe.skip;
 
@@ -69,33 +65,49 @@ const inbound = (id: number, bytes = 0) => ({
   verifiedActorUri: ACTOR,
 });
 
+/** Loaded only when the suite runs: the workers pull most of the backend in. */
+async function loadQueues() {
+  return {
+    ...(await import('../../queue/capacity')),
+    ...(await import('../../queue/deliveryOverflow')),
+    ...(await import('../../queue/producers')),
+    ...(await import('../../queue/queues')),
+    ...(await import('../../queue/queueMetrics')),
+    ...(await import('../../queue/workers')),
+    ...(await import('../../utils/metrics')),
+  };
+}
+
 suite('queue bounds on a real Redis', () => {
   let redis: IORedis;
+  let queues: Awaited<ReturnType<typeof loadQueues>>;
 
-  beforeAll(() => {
+  beforeAll(async () => {
+    queues = await loadQueues();
     redis = new IORedis(redisUrl, { maxRetriesPerRequest: null });
     mocks.connection = redis;
   });
 
   afterAll(async () => {
-    await shutdownQueues();
+    await queues.shutdownQueues();
     await redis.flushdb();
     await redis.quit();
   });
 
   beforeEach(async () => {
-    await shutdownQueues();
+    await queues.shutdownQueues();
     await redis.flushdb();
     vi.clearAllMocks();
+    mocks.mode = 'enforce';
     mocks.processInboxActivity.mockResolvedValue(undefined);
   });
 
   function inbox() {
-    const queue = getInboxQueue();
+    const queue = queues.getInboxQueue();
     if (!queue) throw new Error('no queue');
     return queue;
   }
-  const budget = async () => Number((await redis.get(payloadKeys(inbox()).total)) ?? 0);
+  const budget = async () => Number((await redis.get(queues.payloadKeys(inbox()).total)) ?? 0);
   const jobs = async () => {
     const all = await inbox().getJobs(['waiting', 'active', 'delayed', 'completed', 'failed']);
     return all.filter(Boolean);
@@ -103,35 +115,37 @@ suite('queue bounds on a real Redis', () => {
 
   it('holds no more unfinished jobs than the ceiling, delayed and paused ones included', async () => {
     await inbox().pause();
-    for (let id = 0; id < 5; id += 1) await enqueueInboxActivity(inbound(id));
+    for (let id = 0; id < 5; id += 1) await queues.enqueueInboxActivity(inbound(id));
 
-    await expect(enqueueInboxActivity(inbound(5))).rejects.toMatchObject({ reason: 'backlog' });
-    await expect(enqueueInboxActivity(inbound(0))).resolves.toBe(true);
+    await expect(queues.enqueueInboxActivity(inbound(5))).rejects.toMatchObject({
+      reason: 'backlog',
+    });
+    await expect(queues.enqueueInboxActivity(inbound(0))).resolves.toBe(true);
     expect(await jobs()).toHaveLength(5);
   });
 
   it('reserves the budget atomically under concurrent adds, leaving small jobs alone', async () => {
     const results = await Promise.allSettled(
-      [0, 1, 2, 3, 4].map((id) => enqueueInboxActivity(inbound(id, 9_000))),
+      [0, 1, 2, 3, 4].map((id) => queues.enqueueInboxActivity(inbound(id, 9_000))),
     );
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
     expect(await budget()).toBeGreaterThan(18_000);
     expect(await budget()).toBeLessThanOrEqual(25_000);
-    await expect(enqueueInboxActivity(inbound(9))).resolves.toBe(true);
+    await expect(queues.enqueueInboxActivity(inbound(9))).resolves.toBe(true);
   });
 
   it('lets go of a finished job’s large data, and takes large data again', async () => {
-    await enqueueInboxActivity(inbound(1, 12_000));
-    await enqueueInboxActivity(inbound(2, 12_000));
-    await expect(enqueueInboxActivity(inbound(3, 12_000))).rejects.toMatchObject({
+    await queues.enqueueInboxActivity(inbound(1, 12_000));
+    await queues.enqueueInboxActivity(inbound(2, 12_000));
+    await expect(queues.enqueueInboxActivity(inbound(3, 12_000))).rejects.toMatchObject({
       reason: 'payload-budget',
     });
     mocks.processInboxActivity.mockImplementation(async (activity: { id: string }) => {
       if (activity.id.endsWith('/2')) throw new Error('y'.repeat(50_000));
     });
 
-    startWorkers();
+    queues.startWorkers();
 
     await vi.waitFor(async () => expect(await budget()).toBe(0), { timeout: 10_000 });
     const finished = await jobs();
@@ -147,20 +161,20 @@ suite('queue bounds on a real Redis', () => {
       expect((activity as { content: string }).content).toHaveLength(12_000);
     }
     expect(mocks.processInboxActivity).toHaveBeenCalledTimes(6);
-    await expect(enqueueInboxActivity(inbound(3, 12_000))).resolves.toBe(true);
+    await expect(queues.enqueueInboxActivity(inbound(3, 12_000))).resolves.toBe(true);
   });
 
   it('takes a redelivery of a job that gave up, with its data', async () => {
     mocks.processInboxActivity.mockRejectedValue(new Error('no'));
-    await enqueueInboxActivity(inbound(1, 12_000));
-    startWorkers();
+    await queues.enqueueInboxActivity(inbound(1, 12_000));
+    queues.startWorkers();
     await vi.waitFor(async () => expect(await inbox().getJobCountByTypes('failed')).toBe(1), {
       timeout: 10_000,
     });
     await vi.waitFor(async () => expect(await budget()).toBe(0));
     mocks.processInboxActivity.mockClear().mockResolvedValue(undefined);
 
-    await enqueueInboxActivity(inbound(1, 12_000));
+    await queues.enqueueInboxActivity(inbound(1, 12_000));
 
     await vi.waitFor(() => expect(mocks.processInboxActivity).toHaveBeenCalledTimes(1));
     const [activity] = mocks.processInboxActivity.mock.calls[0];
@@ -168,9 +182,9 @@ suite('queue bounds on a real Redis', () => {
   });
 
   it('keeps no more finished jobs than the retention', async () => {
-    startWorkers();
+    queues.startWorkers();
     for (let id = 0; id < 8; id += 1) {
-      await enqueueInboxActivity(inbound(id));
+      await queues.enqueueInboxActivity(inbound(id));
       await vi.waitFor(async () =>
         expect(await inbox().getJobCountByTypes('waiting', 'active')).toBe(0),
       );
@@ -180,27 +194,68 @@ suite('queue bounds on a real Redis', () => {
   });
 
   it('recounts the budget from the jobs when releases were missed', async () => {
-    await enqueueInboxActivity(inbound(1, 12_000));
-    await enqueueInboxActivity(inbound(2, 12_000));
+    await queues.enqueueInboxActivity(inbound(1, 12_000));
+    await queues.enqueueInboxActivity(inbound(2, 12_000));
     for (const job of await jobs()) await job.remove();
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    await expect(enqueueInboxActivity(inbound(3, 12_000))).resolves.toBe(true);
+    await expect(queues.enqueueInboxActivity(inbound(3, 12_000))).resolves.toBe(true);
     expect(await budget()).toBeLessThan(13_000);
   });
 
   it('does not let go of a job that is still to run', async () => {
-    await enqueueInboxActivity(inbound(1, 12_000));
+    await queues.enqueueInboxActivity(inbound(1, 12_000));
     const [job] = await jobs();
 
-    await settlePayload(inbox(), job.id ?? '');
+    await queues.settlePayload(inbox(), job.id ?? '');
 
     expect(await budget()).toBeGreaterThan(12_000);
     expect((await jobs())[0].data.stripped).toBeUndefined();
   });
 
+  it('in shadow adds past both bounds and leaves every job’s data alone', async () => {
+    mocks.mode = 'shadow';
+    for (let id = 0; id < 8; id += 1) await queues.enqueueInboxActivity(inbound(id, 12_000));
+    expect(await jobs()).toHaveLength(8);
+    expect(await budget()).toBeLessThanOrEqual(25_000);
+    mocks.processInboxActivity.mockImplementation(async (activity: { id: string }) => {
+      if (activity.id.endsWith('/1')) throw new Error('no');
+    });
+
+    queues.startWorkers();
+
+    await vi.waitFor(async () => expect(await budget()).toBe(0), { timeout: 10_000 });
+    await vi.waitFor(async () =>
+      expect(await inbox().getJobCountByTypes('waiting', 'active', 'delayed')).toBe(0),
+    );
+    for (const job of await jobs()) {
+      expect(job.data.stripped).toBeUndefined();
+      expect((job.data.activity.content as string).length).toBe(12_000);
+    }
+  });
+
+  it('keeps later deliveries behind the table until it is drained', async () => {
+    const delivery = queues.getDeliveryQueue();
+    if (!delivery) throw new Error('no queue');
+    const job = {
+      activityJson: { id: 'https://local/a/delete', type: 'Delete' },
+      targetInbox: 'https://remote.example/inbox',
+      senderOxyUserId: 'u',
+    };
+    const before = Date.now() - 1;
+    await queues.beginDeliveryOverflow(delivery);
+
+    await expect(queues.enqueueDelivery(job)).resolves.toBe(false);
+    // Refused since the point asked about: the overflow goes on.
+    await queues.settleDeliveryOverflow(delivery, before);
+    await expect(queues.enqueueDelivery(job)).resolves.toBe(false);
+
+    await queues.settleDeliveryOverflow(delivery, Date.now());
+    await expect(queues.enqueueDelivery(job)).resolves.toBe(true);
+  });
+
   it('applies the defaults to scheduled jobs and table drains', async () => {
-    const periodic = getPeriodicQueue();
+    const periodic = queues.getPeriodicQueue();
     await periodic?.upsertJobScheduler(
       'test:schedule',
       { every: 60_000 },
@@ -209,11 +264,11 @@ suite('queue bounds on a real Redis', () => {
     const scheduled = await periodic?.getJobs(['delayed', 'waiting']);
     expect(scheduled?.[0]?.opts).toMatchObject({
       stackTraceLimit: 1,
-      removeOnFail: { count: 100 },
+      removeOnFail: { count: 500 },
     });
 
     await expect(
-      enqueueDeliveryWithJobId(
+      queues.enqueueDeliveryWithJobId(
         {
           activityJson: { id: 'https://local/a/1', content: 'x'.repeat(20_000) },
           targetInbox: 'https://remote.example/inbox',
@@ -221,13 +276,13 @@ suite('queue bounds on a real Redis', () => {
         },
         'delivery:migrated:1',
       ),
-    ).resolves.toBe(true);
-    const delivery = getDeliveryQueue();
+    ).resolves.toBe('queued');
+    const delivery = queues.getDeliveryQueue();
     if (!delivery) throw new Error('no queue');
-    expect(Number(await redis.get(payloadKeys(delivery).total))).toBeGreaterThan(20_000);
+    expect(Number(await redis.get(queues.payloadKeys(delivery).total))).toBeGreaterThan(20_000);
 
-    await reportQueueMetrics();
-    expect(metrics.getGauge('queue_pending_jobs', { queue: 'federation-delivery' })).toBe(1);
+    await queues.reportQueueMetrics();
+    expect(queues.metrics.getGauge('queue_pending_jobs', { queue: 'federation-delivery' })).toBe(1);
     expect(await redis.hget('bull:federation-delivery:meta', 'opts.maxLenEvents')).toBe('1000');
   });
 });

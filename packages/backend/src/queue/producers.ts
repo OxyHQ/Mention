@@ -9,7 +9,10 @@ import {
   getSubscriberNotificationQueue,
   getPostPageEdgePurgeQueue,
 } from './queues';
-import { addWithinCapacity, QueueFullError } from './capacity';
+import { queueAdmissionMode } from './admissionMode';
+import { addWithinCapacity } from './capacity';
+import { beginDeliveryOverflow, isDeliveryOverflowing } from './deliveryOverflow';
+import { QueueFullError, type RefusalReason } from './queueFullError';
 import {
   DELIVERY_JOB_ATTEMPTS,
   DELIVERY_BACKOFF_STRATEGY,
@@ -29,6 +32,8 @@ import {
   INBOX_REMOVAL_MAX_DELAYED,
   FEDERATION_DELIVERY_QUEUE,
   FEDERATION_INBOX_QUEUE,
+  DELIVERY_DRAIN_RESERVE_BUDGET_FACTOR,
+  DELIVERY_DRAIN_RESERVE_JOBS,
   POST_PAGE_EDGE_PURGE_QUEUE,
   QUEUE_CAPACITY,
 } from './constants';
@@ -50,13 +55,19 @@ import type {
  * return a boolean indicating whether the job was enqueued; `false` means the
  * queue is unavailable and the caller should use its inline/table-backed fallback).
  *
- * Every add is held to the queue's capacity (`queue/capacity`). What a full queue
- * means is each producer's to say: `false` where the caller's fallback keeps the
- * work, a `QueueFullError` where that fallback would be wrong.
+ * Every add is measured against the queue's capacity (`queue/capacity`), which
+ * refuses only under `QUEUE_ADMISSION_MODE=enforce`. What a full queue then means
+ * is each producer's to say: `false` where the caller's fallback keeps the work, a
+ * `QueueFullError` where that fallback would be wrong.
  */
 
-/** Draining table rows stops short of the ceiling, leaving room for new deliveries. */
-const DELIVERY_DRAIN_MAX_PENDING = QUEUE_CAPACITY[FEDERATION_DELIVERY_QUEUE].maxPending * 0.9;
+/** What the table drain may fill: the delivery queue's bounds and its reserve. */
+const DELIVERY_DRAIN_MAX_PENDING =
+  QUEUE_CAPACITY[FEDERATION_DELIVERY_QUEUE].maxPending + DELIVERY_DRAIN_RESERVE_JOBS;
+const DELIVERY_DRAIN_BUDGET_BYTES = Math.floor(
+  (QUEUE_CAPACITY[FEDERATION_DELIVERY_QUEUE].payload?.budgetBytes ?? 0) *
+    DELIVERY_DRAIN_RESERVE_BUDGET_FACTOR,
+);
 /** Room left to a person's own action while sweeps queue page purges. */
 const EDGE_PURGE_SWEEP_MAX_PENDING = QUEUE_CAPACITY[POST_PAGE_EDGE_PURGE_QUEUE].maxPending / 2;
 
@@ -142,8 +153,9 @@ export async function enqueueInboxActivity(data: InboxJobData): Promise<boolean>
 /**
  * Enqueue a single outbound delivery. Dedupes on (targetInbox + activity id) so
  * the same activity to the same inbox is not double-queued. Returns false when
- * no queue is available or it is full (caller should fall back to
- * `federation_delivery_queue`, which is drained as room appears).
+ * no queue is available (caller should fall back to `federation_delivery_queue`).
+ * Under `enforce` also when it is full, and while earlier deliveries still wait in
+ * that table, which the leader drains (`queue/deliveryOverflow`).
  */
 export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
   const queue = getDeliveryQueue();
@@ -156,6 +168,10 @@ export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
     ? `delivery-${shortHash(`${data.targetInbox}|${activityId}`)}`
     : undefined;
 
+  const enforced = queueAdmissionMode() === 'enforce';
+  if (enforced && (await isDeliveryOverflowing(queue))) {
+    return Boolean(jobId && (await queue.getJob(jobId)));
+  }
   const refused = await addWithinCapacity(queue, { jobId, data }, () =>
     queue.add('delivery', data, {
       ...(jobId ? { jobId } : {}),
@@ -163,24 +179,36 @@ export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
       backoff: { type: DELIVERY_BACKOFF_STRATEGY },
     }),
   );
+  // Data the queue never takes would hold the overflow open for good.
+  if (refused && refused !== 'payload-size') await beginDeliveryOverflow(queue);
   return !refused;
 }
 
+/** How the drain's offer of one table row went. */
+export type DrainOutcome = 'queued' | 'unavailable' | RefusalReason;
+
 /**
- * Enqueue a delivery with an explicit jobId. Used by the startup drain of the
- * `federation_delivery_queue` table so re-running the drain is idempotent (the
- * same row maps to the same BullMQ jobId and won't double-deliver).
+ * Enqueue a delivery with an explicit jobId. Used by the drain of the
+ * `federation_delivery_queue` table so re-running it is idempotent (the same row
+ * maps to the same BullMQ jobId and won't double-deliver). A refusal is not
+ * counted: the row stays and is offered again.
  */
 export async function enqueueDeliveryWithJobId(
   data: DeliveryJobData,
   jobId: string,
-): Promise<boolean> {
+): Promise<DrainOutcome> {
   const queue = getDeliveryQueue();
-  if (!queue) return false;
+  if (!queue) return 'unavailable';
 
   const refused = await addWithinCapacity(
     queue,
-    { jobId, data, maxPending: DELIVERY_DRAIN_MAX_PENDING },
+    {
+      jobId,
+      data,
+      maxPending: DELIVERY_DRAIN_MAX_PENDING,
+      budgetBytes: DELIVERY_DRAIN_BUDGET_BYTES,
+      quiet: true,
+    },
     () =>
       queue.add('delivery', data, {
         jobId,
@@ -188,7 +216,7 @@ export async function enqueueDeliveryWithJobId(
         backoff: { type: DELIVERY_BACKOFF_STRATEGY },
       }),
   );
-  return !refused;
+  return refused ?? 'queued';
 }
 
 /**

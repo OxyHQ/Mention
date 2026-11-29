@@ -35,7 +35,7 @@ import type {
  * wait is `queue/capacity`'s.
  */
 
-function baseQueueOptions(name: keyof typeof QUEUE_RETENTION): QueueOptions {
+function baseQueueOptions(name: string): QueueOptions {
   const { completed, failed } = QUEUE_RETENTION[name];
   return {
     connection: getQueueConnection(),

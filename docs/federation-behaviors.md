@@ -798,27 +798,46 @@ waits that would have delayed a post.
 
 ## What the queues hold
 
-The queues live in Redis memory, so each is bounded (`queue/capacity.ts`; the
-numbers are in `queue/constants.ts`):
+The queues live in Redis memory (the numbers are in `queue/constants.ts`).
 
-- **Waiting work** has a ceiling per queue, and inbox and delivery data larger
-  than the ordinary size also share a byte budget. A removal keeps room of its
-  own in the inbox. The periodic queue needs none: a schedule holds one job.
-- **A full inbox queue** answers the origin `503` with `Retry-After`, so the
-  activity is delivered again later; nothing is processed outside the queue in
-  its place (`queue/inboxBackpressure.ts`). A redelivery of a job already held is
-  accepted. Data larger than any job may carry is answered `413`.
-- **A full delivery queue** sends deliveries to `federation_delivery_queue`,
-  which the scheduler leader drains back as room appears.
-- **Other full queues**: subscriber notifications and sharing cleanup run in the
-  calling process; an account erasure waits on its ledger for the sweep; an
-  Instagram sync waits for its next trigger; a page purge is reported as failed;
-  a media metadata retry is not made.
-- **Finished jobs** are kept up to a count and an age, with one short stack trace
-  and message. A finished inbox or delivery job with large data keeps only what
-  identifies it, so it cannot be re-run by hand.
-- **Metrics**: `queue_pending_jobs`, `queue_failed_jobs`, `queue_payload_bytes`,
-  `queue_fill_percent_max` and `queue_admission_refused_total`.
+Always on:
+
+- **Finished jobs** are kept up to a count and, except completed subscriber
+  notifications, an age, with one short stack trace and message. Event streams are
+  trimmed.
+- **Metrics**: `queue_pending_jobs`, `queue_delayed_jobs`, `queue_failed_jobs`,
+  `queue_pending_data_bytes`, `queue_pending_large_bytes`,
+  `queue_failed_data_bytes` and `queue_fill_percent_max`.
+
+`QUEUE_ADMISSION_MODE` decides what each queue's capacity does
+(`queue/capacity.ts`): a ceiling on its unfinished jobs, and for inbox and
+delivery data larger than the ordinary size a byte budget. A removal keeps room
+of its own in the inbox. The periodic queue needs none: a schedule holds one job.
+
+- **`shadow` (default)** adds every job and counts in
+  `queue_admission_refused_total{mode="shadow"}` what would be refused. It changes
+  no job's data and a failure to measure does not stop an add.
+- **`off`** neither measures nor refuses.
+- **`enforce`** refuses:
+  - **inbox**: `503` with `Retry-After`, so the activity is delivered again later;
+    nothing is processed outside the queue in its place
+    (`queue/inboxBackpressure.ts`). A redelivery of a job already held is
+    accepted. Data larger than any job may carry is answered `413`. A finished job
+    with large data keeps only what identifies it, so it cannot be re-run by hand.
+  - **delivery**: to `federation_delivery_queue`. While rows wait there, new
+    deliveries follow them (`queue/deliveryOverflow.ts`), and the scheduler leader
+    drains the table oldest first, into a reserve of its own above the bounds. A
+    pass ends at the first refusal. Drained rows are deleted. A finished delivery
+    with large data keeps only what identifies it.
+  - **others**: subscriber notifications and sharing cleanup run in the calling
+    process; an account erasure waits on its ledger for the sweep; an Instagram
+    sync waits for its next trigger; a page purge is reported as failed, and a
+    sweep with one is not marked as swept; a media metadata retry is not made.
+
+Before `enforce`, check in production that each ceiling and budget stays well
+above the peaks of the gauges, delayed jobs included, over at least the longest
+retry schedule, and that the shadow refusal counter stays at zero. Retries that
+alone fill the delivery queue and its reserve would hold the table until they end.
 
 ## An erased account still has Deletes to deliver
 

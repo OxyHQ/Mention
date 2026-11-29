@@ -1,21 +1,39 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DelayedError, UnrecoverableError } from 'bullmq';
 
 /**
- * What each producer does when its queue is full, over stand-in queues. The
- * budget scripts themselves run against a real Redis in
+ * What each producer does when its queue is over its bounds, in each mode, over
+ * stand-in queues. The budget scripts themselves run against a real Redis in
  * `capacity.redis.test.ts`.
  */
 
 const mocks = vi.hoisted(() => ({
+  mode: 'enforce' as 'off' | 'shadow' | 'enforce',
   eval: vi.fn(),
-  get: vi.fn(),
+  set: vi.fn(),
+  exists: vi.fn(),
+  lrange: vi.fn(),
+  zrange: vi.fn(),
+  hstrlen: vi.fn(),
   queues: new Map<string, unknown>(),
 }));
 
+vi.mock('../../queue/admissionMode', () => ({ queueAdmissionMode: () => mocks.mode }));
 vi.mock('../../queue/connection', () => ({
   isQueueEnabled: () => true,
-  getQueueConnection: () => ({ eval: mocks.eval, get: mocks.get }),
+  getQueueConnection: () => ({
+    eval: mocks.eval,
+    set: mocks.set,
+    exists: mocks.exists,
+    lrange: mocks.lrange,
+    zrange: mocks.zrange,
+    pipeline: () => {
+      const keys: string[] = [];
+      return {
+        hstrlen: (key: string) => keys.push(key),
+        exec: async () => keys.map((key) => [null, mocks.hstrlen(key)]),
+      };
+    },
+  }),
 }));
 vi.mock('../../queue/queues', () => {
   const queue = (name: string) => () => mocks.queues.get(name) ?? null;
@@ -32,9 +50,12 @@ vi.mock('../../queue/queues', () => {
   };
 });
 
-import { addWithinCapacity, QueueFullError } from '../../queue/capacity';
-import { INBOX_REMOVAL_MAX_DELAYED, QUEUE_CAPACITY } from '../../queue/constants';
-import { shortenJobError, withShortFailures } from '../../queue/jobError';
+import { addWithinCapacity, settlePayload } from '../../queue/capacity';
+import {
+  DELIVERY_DRAIN_RESERVE_JOBS,
+  INBOX_REMOVAL_MAX_DELAYED,
+  QUEUE_CAPACITY,
+} from '../../queue/constants';
 import {
   enqueueAccountErasure,
   enqueueDelivery,
@@ -46,6 +67,7 @@ import {
   enqueueSharingCleanup,
   enqueueSubscriberNotifications,
 } from '../../queue/producers';
+import { QueueFullError } from '../../queue/queueFullError';
 import { reportQueueMetrics } from '../../queue/queueMetrics';
 import { metrics } from '../../utils/metrics';
 
@@ -74,15 +96,20 @@ const delivery = (content?: string, id: string | undefined = 'https://local/a/1'
   targetInbox: 'https://remote.example/inbox',
   senderOxyUserId: 'oxy_alice',
 });
+const refusals = (queue: string, reason: string, mode = 'enforce') =>
+  metrics.getCounter('queue_admission_refused_total', { queue, reason, mode });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.mode = 'enforce';
   mocks.queues.clear();
   mocks.eval.mockResolvedValue(1);
+  // No overflow is under way.
+  mocks.exists.mockResolvedValue(0);
   metrics.reset();
 });
 
-describe('the job ceiling', () => {
+describe('the job ceiling, enforced', () => {
   it('refuses an inbox activity to its caller, and counts it', async () => {
     const queue = full('federation-inbox');
 
@@ -91,12 +118,7 @@ describe('the job ceiling', () => {
       reason: 'backlog',
     });
     expect(queue.add).not.toHaveBeenCalled();
-    expect(
-      metrics.getCounter('queue_admission_refused_total', {
-        queue: 'federation-inbox',
-        reason: 'backlog',
-      }),
-    ).toBe(1);
+    expect(refusals('federation-inbox', 'backlog')).toBe(1);
   });
 
   it('keeps room for a removal, up to what may wait at once', async () => {
@@ -125,17 +147,42 @@ describe('the job ceiling', () => {
     const queue = full('federation-delivery');
 
     await expect(enqueueDelivery(delivery())).resolves.toBe(false);
+    expect(mocks.set).toHaveBeenLastCalledWith(
+      'bull:federation-delivery:overflow-at',
+      expect.any(Number),
+    );
 
     queue.getJob.mockResolvedValue({});
     await expect(enqueueDelivery(delivery())).resolves.toBe(true);
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it('stops draining table rows short of the ceiling', async () => {
-    standIn('federation-delivery', QUEUE_CAPACITY['federation-delivery'].maxPending * 0.9);
+  it('sends deliveries after the ones already in the table, even with room', async () => {
+    const queue = standIn('federation-delivery');
+    mocks.exists.mockResolvedValue(1);
 
-    await expect(enqueueDeliveryWithJobId(delivery(), 'delivery:migrated:1')).resolves.toBe(false);
+    await expect(enqueueDelivery(delivery())).resolves.toBe(false);
+    expect(queue.add).not.toHaveBeenCalled();
+    expect(refusals('federation-delivery', 'backlog')).toBe(0);
+    // Following the table does not extend the overflow.
+    expect(mocks.set).not.toHaveBeenCalled();
+
+    queue.getJob.mockResolvedValue({});
     await expect(enqueueDelivery(delivery())).resolves.toBe(true);
+  });
+
+  it('gives the table drain a reserve above the ceiling, and counts no refusal of it', async () => {
+    const queue = full('federation-delivery');
+
+    await expect(enqueueDeliveryWithJobId(delivery(), 'delivery:migrated:1')).resolves.toBe(
+      'queued',
+    );
+
+    queue.pending += DELIVERY_DRAIN_RESERVE_JOBS;
+    await expect(enqueueDeliveryWithJobId(delivery(), 'delivery:migrated:2')).resolves.toBe(
+      'backlog',
+    );
+    expect(metrics.getSeries('queue_admission_refused_total')).toEqual([]);
   });
 
   it('leaves the callers that can do the work themselves to do it', async () => {
@@ -206,7 +253,70 @@ describe('the job ceiling', () => {
   });
 });
 
-describe('the payload budget', () => {
+describe('shadow, the default', () => {
+  beforeEach(() => {
+    mocks.mode = 'shadow';
+  });
+
+  it('counts what would be refused, and adds it all the same', async () => {
+    const inbox = full('federation-inbox');
+    const deliveries = full('federation-delivery');
+    const erasures = full('account-erasure');
+
+    await expect(enqueueInboxActivity(like())).resolves.toBe(true);
+    await expect(enqueueDelivery(delivery())).resolves.toBe(true);
+    await expect(enqueueAccountErasure({ eventId: 'e' }, 0)).resolves.toBe(true);
+
+    for (const queue of [inbox, deliveries, erasures]) {
+      expect(queue.add).toHaveBeenCalledTimes(1);
+    }
+    expect(refusals('federation-inbox', 'backlog', 'shadow')).toBe(1);
+    expect(refusals('federation-delivery', 'backlog', 'shadow')).toBe(1);
+    expect(mocks.exists).not.toHaveBeenCalled();
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('adds the job when the measurement fails', async () => {
+    const queue = standIn('federation-inbox');
+    queue.getJobCountByTypes.mockRejectedValue(new Error('count failed'));
+
+    await expect(enqueueInboxActivity(like())).resolves.toBe(true);
+    expect(queue.add).toHaveBeenCalledTimes(1);
+
+    queue.getJobCountByTypes.mockResolvedValue(0);
+    mocks.eval.mockRejectedValue(new Error('script failed'));
+    await expect(enqueueInboxActivity(like(large))).resolves.toBe(true);
+    expect(queue.add).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks the budget without ever asking it to change a job’s data', async () => {
+    standIn('federation-inbox');
+    mocks.eval.mockResolvedValue(0);
+
+    await expect(enqueueInboxActivity(like(large))).resolves.toBe(true);
+    await settlePayload({ toKey: (key: string) => key }, 'job', { activity: {} });
+
+    expect(refusals('federation-inbox', 'payload-budget', 'shadow')).toBe(1);
+    // The stripped data is each script's last argument.
+    for (const call of mocks.eval.mock.calls) expect(call.at(-1)).toBe('');
+  });
+});
+
+describe('off', () => {
+  it('reads nothing and adds everything', async () => {
+    mocks.mode = 'off';
+    const queue = full('federation-inbox');
+
+    await expect(enqueueInboxActivity(like(large))).resolves.toBe(true);
+    await settlePayload({ toKey: (key: string) => key }, 'job');
+
+    expect(queue.add).toHaveBeenCalledTimes(1);
+    expect(queue.getJobCountByTypes).not.toHaveBeenCalled();
+    expect(mocks.eval).not.toHaveBeenCalled();
+  });
+});
+
+describe('the payload budget, enforced', () => {
   it('is not asked about small data', async () => {
     standIn('federation-inbox');
 
@@ -230,13 +340,16 @@ describe('the payload budget', () => {
     expect(queue.add).toHaveBeenCalledWith('inbox', job, expect.anything());
   });
 
-  it('refuses data no job may carry', async () => {
+  it('refuses data no job may carry, without holding the delivery overflow open', async () => {
     standIn('federation-inbox');
+    standIn('federation-delivery');
     const max = QUEUE_CAPACITY['federation-inbox'].payload?.maxBytes ?? 0;
 
     await expect(enqueueInboxActivity(like('x'.repeat(max)))).rejects.toMatchObject({
       reason: 'payload-size',
     });
+    await expect(enqueueDelivery(delivery('x'.repeat(max)))).resolves.toBe(false);
+    expect(mocks.set).not.toHaveBeenCalled();
   });
 
   it('turns away a large delivery with no id to hold its budget under', async () => {
@@ -256,41 +369,27 @@ describe('the payload budget', () => {
   });
 });
 
-describe('what a failed job stores', () => {
-  it('shortens the message and the stack, keeping the error itself', async () => {
-    for (const error of [
-      new UnrecoverableError('y'.repeat(100_000)),
-      new DelayedError('y'.repeat(100_000)),
-    ]) {
-      const processor = withShortFailures(async () => {
-        throw error;
-      });
-
-      await expect(processor({})).rejects.toBe(error);
-      expect(error.message).toHaveLength(300);
-      expect(error.stack?.length).toBeLessThanOrEqual(1_000);
-    }
-  });
-
-  it('passes the job and its token through, and leaves what is not an error', async () => {
-    const processor = vi.fn(async (job: string, token?: string) => `${job}:${token}`);
-
-    await expect(withShortFailures(processor)('job', 'token')).resolves.toBe('job:token');
-    expect(() => shortenJobError('text')).not.toThrow();
-  });
-});
-
 describe('reportQueueMetrics', () => {
-  it('publishes each queue and how full the fullest bound is', async () => {
-    standIn('federation-inbox', QUEUE_CAPACITY['federation-inbox'].maxPending / 4);
+  it('publishes depths, data bytes and how full the fullest bound is', async () => {
+    mocks.mode = 'shadow';
+    standIn('federation-inbox', 2);
     standIn('federation-periodic', 9);
-    mocks.get.mockResolvedValue(
-      String((QUEUE_CAPACITY['federation-inbox'].payload?.budgetBytes ?? 0) / 2),
+    const budget = QUEUE_CAPACITY['federation-inbox'].payload?.budgetBytes ?? 0;
+    mocks.lrange.mockImplementation(async (key: string) =>
+      key.endsWith(':wait') ? ['small', 'big'] : [],
     );
+    mocks.zrange.mockImplementation(async (key: string) =>
+      key.endsWith(':failed') ? ['gone'] : [],
+    );
+    mocks.hstrlen.mockImplementation((key: string) => (key.endsWith(':big') ? budget / 2 : 100));
 
     await reportQueueMetrics();
 
+    const inbox = { queue: 'federation-inbox' };
     expect(metrics.getGauge('queue_pending_jobs', { queue: 'federation-periodic' })).toBe(9);
+    expect(metrics.getGauge('queue_pending_data_bytes', inbox)).toBe(budget / 2 + 100);
+    expect(metrics.getGauge('queue_pending_large_bytes', inbox)).toBe(budget / 2);
+    expect(metrics.getGauge('queue_failed_data_bytes', inbox)).toBe(100);
     expect(metrics.getGauge('queue_fill_percent_max')).toBe(50);
   });
 
