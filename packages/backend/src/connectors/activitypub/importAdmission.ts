@@ -1,8 +1,33 @@
 import { MtnConfig } from '@mention/shared-types';
+import { apList } from '@oxy.so/federation';
+import { normalizeMultilineText } from '@oxy.so/core';
 import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
+import { addToImageHistory, type AuthorImageHistory } from '../../services/quality/imageHistory';
+import {
+  judgePost,
+  type JunkReason,
+  type QualityPost,
+  type QualityVerdict,
+} from '../../services/quality/judge';
 import { htmlToPlainText } from '../../utils/federation/htmlToPlainText';
+import { normalizePostHashtags } from '../../utils/textProcessing';
+import { extractApPoll } from './apPoll';
+import {
+  extractApContentHtml,
+  extractApSummary,
+  extractApTitle,
+  extractDeclaredCustomEmojiNames,
+  removeDeclaredCustomEmoji,
+  rewriteHashtagAnchors,
+} from './apPostContent';
+import { FEDERATION_MAX_CONTENT_LENGTH } from './constants';
+import {
+  extractApHashtags,
+  extractApMedia,
+  extractDeclaredQuote,
+  extractInReplyToUri,
+} from './helpers';
 import { xTimelineHandle } from './xTimeline';
-import { extractApContentHtml } from './apPostContent';
 
 /**
  * WHICH ACCOUNTS THE DISCOVERY BACKFILL COPIES, AND HOW MUCH OF THEM.
@@ -20,7 +45,9 @@ import { extractApContentHtml } from './apPostContent';
  * than by how many followers it claims. Followers do not measure quality.
  *
  * Pure policy with no I/O, like `repostTransportPolicy.ts`; the callers supply
- * the one fact it cannot know (whether a local user follows the account).
+ * the one fact it cannot know (whether a local user follows the account). What
+ * counts as junk is the quality judge's to say (`services/quality/judge.ts`);
+ * this file only reads an ActivityPub note into what the judge asks about.
  */
 
 /** Posts copied from an account no local user follows. */
@@ -62,21 +89,158 @@ export function discoveryAdmission(input: {
   };
 }
 
+type QualityMode = 'off' | 'shadow' | 'enforce';
+
+/** An outbox note as the screens read it. */
+export interface ScreenedNote {
+  note: Record<string, unknown>;
+  /** The outbox owner, or the member a community relayed. */
+  authorUri: string;
+}
+
+/** The account whose outbox the notes came from. */
+export interface ScreenedActor {
+  uri: string;
+  type?: string;
+}
+
+/** What each screen said about one note, for measuring one against the other. */
+export interface NoteJudgement {
+  /** The judge's first reason, `keep`, or `unread` for a note it did not read. */
+  reason: JunkReason | 'keep' | 'unread';
+  /** The text screen the judge replaces; it no longer runs under `enforce`. */
+  textScreen: 'keep' | 'junk' | 'not_run';
+}
+
+export interface NoteScreening<T> {
+  /** The notes the deciding screen keeps. */
+  admitted: T[];
+  /** One per note, in order. Empty when the judge is `off`. */
+  judgements: NoteJudgement[];
+}
+
+function hostOf(uri: string): string | undefined {
+  try {
+    return new URL(uri).hostname;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
- * Whether a note is worth storing, on its text alone: not empty, emoji-only or
- * link-only (low quality) and not confidently spam. Uses the discovery gate's own
- * thresholds, so the import and For You never disagree on what is junk.
+ * A note as the judge reads it: the body, title, media and poll the post would
+ * be stored with, so import and recommendation judge the same thing. Trailing
+ * hashtag lines are therefore off the body, as in the stored post.
  */
-export function isWorthImporting(
-  note: Record<string, unknown>,
-  actor: { type?: string; domain?: string },
-): boolean {
+export function qualityPostOfNote(
+  { note, authorUri }: ScreenedNote,
+  actor: ScreenedActor,
+): QualityPost {
+  const customEmoji = extractDeclaredCustomEmojiNames(note);
+  const text = removeDeclaredCustomEmoji(
+    htmlToPlainText(rewriteHashtagAnchors(extractApContentHtml(note))),
+    customEmoji,
+  );
+  const { content, hashtags } = normalizePostHashtags(text, extractApHashtags(note));
+  const body = normalizeMultilineText(content);
+  const { media } = extractApMedia(note);
+  return {
+    body,
+    title: extractApTitle(note, customEmoji),
+    structured: extractApPoll(note) !== null,
+    hasImage: media.some((item) => item.type === 'image'),
+    hasVideo: media.some((item) => item.type !== 'image'),
+    spamScore: computeDeterministicScores(body, hashtags.length, {
+      // A relayed member's type is not the community's.
+      actorType: authorUri === actor.uri ? actor.type : undefined,
+      instanceDomain: hostOf(authorUri),
+      isFederated: true,
+    }).spam,
+    // Any attachment counts, including one this server cannot show.
+    hasOtherContent:
+      apList(note.attachment).length > 0 ||
+      extractApSummary(note) !== undefined ||
+      extractDeclaredQuote(note, authorUri) !== undefined,
+  };
+}
+
+/**
+ * Unread is not junk: the importer decides about a malformed note, and refuses
+ * an oversized one itself, so neither costs a reading here.
+ */
+function readNote(note: ScreenedNote, actor: ScreenedActor): QualityPost | undefined {
+  try {
+    if (extractApContentHtml(note.note).length > FEDERATION_MAX_CONTENT_LENGTH) return undefined;
+    return qualityPostOfNote(note, actor);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The quality judge over one outbox page. Each author's image history is counted
+ * from the page itself: their own notes that are not replies (boosts are not
+ * notes). A page with too few of them leaves the history unknown, and unknown
+ * rejects nothing.
+ */
+function judgeNotes(
+  notes: readonly ScreenedNote[],
+  actor: ScreenedActor,
+): Array<QualityVerdict | undefined> {
+  const { sampleSize } = MtnConfig.feed.recommendationQuality.imageFarm;
+  const read = notes.map((note) => ({ ...note, post: readNote(note, actor) }));
+  const histories = new Map<string, AuthorImageHistory>();
+  for (const { note, authorUri, post } of read) {
+    if (!post || extractInReplyToUri(note.inReplyTo) !== undefined) continue;
+    const history = histories.get(authorUri) ?? { sample: 0, shortCaptionImages: 0 };
+    if (history.sample >= sampleSize) continue;
+    addToImageHistory(history, post);
+    histories.set(authorUri, history);
+  }
+  return read.map(
+    ({ authorUri, post }) => post && judgePost(post, { imageHistory: histories.get(authorUri) }),
+  );
+}
+
+/**
+ * The screen the judge replaces: text alone, so a picture without a caption
+ * scores as empty. It keeps deciding while the judge is only measured, and goes
+ * when `FEDERATION_IMPORT_QUALITY` stays at `enforce`.
+ */
+function passesTextScreen(note: Record<string, unknown>, actor: ScreenedActor): boolean {
   const text = htmlToPlainText(extractApContentHtml(note));
   const { spam, quality } = computeDeterministicScores(text, 0, {
     actorType: actor.type,
-    instanceDomain: actor.domain,
+    instanceDomain: hostOf(actor.uri),
     isFederated: true,
   });
   const gate = MtnConfig.feed.discoveryGate;
   return spam < gate.spamRejectThreshold && quality > gate.qualityRejectThreshold;
+}
+
+/**
+ * Which notes of an account on probation are worth storing, by `mode`
+ * (`FEDERATION_IMPORT_QUALITY`):
+ *  - `off`: the text screen decides; the judge does not run.
+ *  - `shadow`: the text screen decides; the judge's answer is reported beside it.
+ *  - `enforce`: the judge decides.
+ */
+export function screenProbationNotes<T extends ScreenedNote>(
+  notes: readonly T[],
+  actor: ScreenedActor,
+  mode: QualityMode,
+): NoteScreening<T> {
+  const textKeeps =
+    mode === 'enforce' ? undefined : notes.map(({ note }) => passesTextScreen(note, actor));
+  const verdicts = mode === 'off' ? undefined : judgeNotes(notes, actor);
+  return {
+    admitted: notes.filter((_, index) =>
+      textKeeps ? textKeeps[index] : verdicts?.[index]?.verdict !== 'junk',
+    ),
+    judgements:
+      verdicts?.map((verdict, index) => ({
+        reason: verdict ? (verdict.reasons[0] ?? 'keep') : 'unread',
+        textScreen: textKeeps ? (textKeeps[index] ? 'keep' : 'junk') : 'not_run',
+      })) ?? [],
+  };
 }

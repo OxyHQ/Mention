@@ -498,6 +498,16 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'report', 'enforce']).default('report'),
     ),
+    /**
+     * Which screen judges the content of those accounts' notes: `off` the text
+     * screen alone, `shadow` (default) the text screen while the quality judge
+     * (`services/quality/judge.ts`) is measured beside it, `enforce` the judge.
+     * Nothing is dropped either way unless discovery admission is `enforce`.
+     */
+    FEDERATION_IMPORT_QUALITY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
@@ -1145,6 +1155,7 @@ export const config = {
     enabled: environment.FEDERATION_ENABLED,
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
     discoveryAdmission: environment.FEDERATION_DISCOVERY_ADMISSION,
+    importQuality: environment.FEDERATION_IMPORT_QUALITY,
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,

@@ -7,6 +7,7 @@ import {
 } from '../shared/upstreamPostKey';
 import { findRecordedTransportCopies } from '../../db/posts/postTransportCopyRepository';
 import { logger } from '../../utils/logger';
+import { metrics } from '../../utils/metrics';
 import type { FederatedActorRecord } from '../../db/federation/actorRecord';
 import {
   findActorsByUris,
@@ -38,7 +39,7 @@ import {
   storeNotePost,
 } from './apNotePost';
 import { isBridgeFlattenedRetweet } from './flattenedRetweet';
-import { isWorthImporting } from './importAdmission';
+import { screenProbationNotes } from './importAdmission';
 import { config } from '../../config';
 import { resolveAnnouncedActivity } from './apRelay';
 import { normalizeMentionIds } from '../../utils/textProcessing';
@@ -665,9 +666,10 @@ export class OutboxSyncService {
 
   /**
    * The notes of an account on probation that are worth storing (see
-   * {@link isWorthImporting}). Like the flattened-retweet drop above, a dropped
-   * note still counts as inspected, so the cursor moves on. In `shadow` mode
-   * nothing is dropped; the count is logged so the effect can be measured first.
+   * {@link screenProbationNotes}). Like the flattened-retweet drop above, a
+   * dropped note still counts as inspected, so the cursor moves on. With
+   * discovery admission in `shadow` nothing is dropped; the count is logged so
+   * the effect can be measured first.
    */
   private admitNotes(
     actor: OutboxSyncActor,
@@ -677,17 +679,17 @@ export class OutboxSyncService {
     const mode = config.federation.discoveryAdmission;
     if (!filterContent || mode === 'off' || notes.length === 0) return notes;
 
-    let domain: string | undefined;
-    try {
-      domain = new URL(actor.uri).hostname;
-    } catch {
-      domain = undefined;
+    const judgeMode = config.federation.importQuality;
+    const { admitted, judgements } = screenProbationNotes(notes, actor, judgeMode);
+    for (const { reason, textScreen } of judgements) {
+      metrics.incrementCounter('federation_import_quality_total', 1, {
+        mode: judgeMode,
+        reason,
+        text_screen: textScreen,
+      });
     }
-    const admitted = notes.filter((c) => isWorthImporting(c.note, { type: actor.type, domain }));
     const dropped = notes.length - admitted.length;
     if (dropped > 0) {
-      // A log line, not a counter: Mention's Prometheus counters are not scraped,
-      // and the shadow rollout is measured in Logs Insights.
       logger.info('[FedSync] discovery admission', {
         decision: 'junk-note',
         mode,

@@ -1,6 +1,7 @@
 /**
- * The SHAPE rules a recommended post answers to. Pure: text and media facts in,
- * a verdict out. Nothing here reads what a post is about.
+ * The SHAPE of a post, and the rules that read it. Pure: text and media facts
+ * in, a yes or no out. Nothing here reads what a post is about. {@link judgePost}
+ * (`./judge`) turns these into a verdict.
  *
  * "Own letters" are the letters an author wrote themselves, after links,
  * hashtags and mentions are removed. Thresholds live in
@@ -39,7 +40,7 @@ const PROSE_WORD = /(?:\p{L}\p{M}*){3,}/gu;
 const UNMEASURED_SCRIPT =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
 
-/** What the image rule needs to know about a post. */
+/** What the shape rules need to know about a post. */
 export interface PostShape {
   /** The primary body. */
   body: string;

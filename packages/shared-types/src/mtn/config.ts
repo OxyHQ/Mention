@@ -664,9 +664,14 @@ export const MtnConfig = {
      * Applies to definitions marked `execution.recommendation` (For You discovery
      * lanes and its popular fallback, Explore, Videos, Media, Trending, Popular
      * with Friends). It never touches Following, profiles, lists, saved posts,
-     * hashtag/topic/trend destinations, search or import, and a signed-in reader's
-     * chosen authors are exempt. Independent of `discoveryGate` and its rollout:
-     * these rules are on whenever `enabled` is.
+     * hashtag/topic/trend destinations or search, and a signed-in reader's chosen
+     * authors are exempt. Independent of `discoveryGate` and its rollout: these
+     * rules are on whenever `enabled` is.
+     *
+     * `brokenBodyMarkers`, `hashtagStuffing` and the shape and history thresholds
+     * of `imageFarm` are the quality judge's (`services/quality/`), which the
+     * federated import reads too (`FEDERATION_IMPORT_QUALITY`); `enabled` does
+     * not switch them off there.
      *
      * Every rule reads the SHAPE of a post or of an account's recent posts, never
      * its subject or viewpoint. Thresholds come from owner labels; see

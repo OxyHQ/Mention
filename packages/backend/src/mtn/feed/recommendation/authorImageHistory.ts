@@ -1,7 +1,6 @@
 /**
- * How much of an account's recent output is short-captioned images: the
- * account-level half of the image-farm rule, and what keeps an artist who also
- * writes from being judged by one wordless picture.
+ * Reads the account history the image-farm rule judges
+ * (`services/quality/imageHistory.ts`).
  *
  * Read a batch of uncached authors per statement, each author's read bounded by
  * `historyScanLimit` rows off `posts_owner_chrono_idx`, under its own statement
@@ -13,17 +12,11 @@
 import { MtnConfig } from '@mention/shared-types';
 import { chunk } from '@oxy.so/utils/text';
 import { sql } from 'drizzle-orm';
+import { addToImageHistory, type AuthorImageHistory } from '../../../services/quality/imageHistory';
+import { SHAPE_BODY_LIMIT } from '../../../services/quality/postShape';
 import { createCache } from '../../../utils/cache';
 import { LocalTtlCache } from '../../../utils/localTtlCache';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
-import { isShortCaptionImage, SHAPE_BODY_LIMIT } from './postShape';
-
-export interface AuthorImageHistory {
-  /** Recent original posts looked at. */
-  sample: number;
-  /** How many of them are short-captioned images. */
-  shortCaptionImages: number;
-}
 
 const config = MtnConfig.feed.recommendationQuality.imageFarm;
 
@@ -42,12 +35,6 @@ let restUntil = 0;
 export function forgetAuthorImageHistory(authorIds: readonly string[]): void {
   for (const authorId of authorIds) local.delete(authorId);
   restUntil = 0;
-}
-
-/** Whether this history makes the account an image farm. Unknown is never one. */
-export function isImageFarmHistory(history: AuthorImageHistory | undefined): boolean {
-  if (!history || history.sample < config.minSample) return false;
-  return history.shortCaptionImages / history.sample >= config.minShare;
 }
 
 interface HistoryRow extends Record<string, unknown> {
@@ -111,15 +98,13 @@ async function readHistories(authorIds: string[]): Promise<Map<string, AuthorIma
   for (const row of rows) {
     const history = histories.get(row.authorId);
     if (!history) continue;
-    history.sample += 1;
-    const shaped = isShortCaptionImage({
+    addToImageHistory(history, {
       body: row.body ?? '',
       title: row.title ?? undefined,
       structured: row.structured,
       hasImage: row.hasImage,
       hasVideo: row.hasVideo,
     });
-    if (shaped) history.shortCaptionImages += 1;
   }
   return histories;
 }

@@ -366,6 +366,20 @@ describe('the signed-out popular page', () => {
     ).toEqual({ image_farm: 1, hashtag_stuffing: 1, broken_body: 1 });
   });
 
+  it('never applies the judge’s import-only rules: it supplies no evidence for them', async () => {
+    // At import the first is an empty post and the second confident spam.
+    const kept = await seed([
+      text('🫂', author('emoji')),
+      text(
+        'BUY NOW!!!!!!!!!! https://example.com/a https://example.com/b https://example.com/c',
+        author('shouting'),
+      ),
+    ]);
+    pool = kept;
+
+    expect(ids(await page(popularFeed, anonymous, 5))).toEqual(kept);
+  });
+
   it('keeps a cursor through a run of junk longer than one request reads', async () => {
     const farm = await seed(Array.from({ length: 20 }, () => image('', FARM)));
     const good = await seed([text(prose(), author('a')), text(prose(), author('b'))]);

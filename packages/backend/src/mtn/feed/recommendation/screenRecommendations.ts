@@ -1,7 +1,8 @@
 /**
- * Screen a batch of recommendation candidates against the shape rules, before the
- * engine spends a pool slot or a page position on any of them — which is what
- * makes a rejection backfill instead of shortening the page.
+ * Screen a batch of recommendation candidates with the quality judge
+ * (`services/quality/judge.ts`), before the engine spends a pool slot or a page
+ * position on any of them — which is what makes a rejection backfill instead of
+ * shortening the page.
  *
  * FAIL-OPEN, like every discovery refinement here: evidence that cannot be read,
  * or is not ready within the page's deadline, removes nothing, and is counted.
@@ -9,22 +10,19 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
+import type { AuthorImageHistory } from '../../../services/quality/imageHistory';
+import { judgePost, type JunkReason } from '../../../services/quality/judge';
+import { isShortCaptionImage, type PostShape } from '../../../services/quality/postShape';
 import { logger } from '../../../utils/logger';
 import { recordRecommendationScreenUnavailable } from '../feedMetrics';
 import type { CandidatePost, FeedEngineContext } from '../engine/types';
-import {
-  isImageFarmHistory,
-  loadAuthorImageHistories,
-  type AuthorImageHistory,
-} from './authorImageHistory';
+import { loadAuthorImageHistories } from './authorImageHistory';
 import { loadPostShapes } from './postEvidence';
-import { hasBrokenBody, isHashtagStuffed, isShortCaptionImage, type PostShape } from './postShape';
 import { isViewerChoiceUnknown, viewerChoicePredicate } from './viewerChoice';
 
-export type RecommendationRejection = 'broken_body' | 'hashtag_stuffing' | 'image_farm';
-
 export interface RecommendationScreen {
-  rejected: ReadonlyMap<string, RecommendationRejection>;
+  /** Why each rejected candidate was: the judge's first reason. */
+  rejected: ReadonlyMap<string, JunkReason>;
   /** The primary body of each screened SHELL, which page variety compares. */
   bodies: ReadonlyMap<string, string>;
 }
@@ -88,19 +86,26 @@ export async function screenRecommendations(
     return EMPTY_SCREEN;
   }
 
-  const rejected = new Map<string, RecommendationRejection>();
+  // The screen supplies the judge with shapes and account histories only, so its
+  // spam and empty-post rules, whose evidence it lacks, never fire here.
+  const rejected = new Map<string, JunkReason>();
+  const reject = (id: string, shape: PostShape, history?: AuthorImageHistory): boolean => {
+    const [reason] = judgePost(shape, { imageHistory: history }).reasons;
+    if (reason) rejected.set(id, reason);
+    return reason !== undefined;
+  };
   const bodies = new Map<string, string>();
-  const imagesByAuthor = new Map<string, string[]>();
+  const imagesByAuthor = new Map<string, Array<readonly [string, PostShape]>>();
   for (const post of strangers) {
     const shape = shapes.get(post.id);
     if (!shape) continue;
     if (post._unassembled) bodies.set(post.id, shape.body);
-    if (hasBrokenBody(shape.body)) rejected.set(post.id, 'broken_body');
-    else if (isHashtagStuffed(shape.body)) rejected.set(post.id, 'hashtag_stuffing');
-    else if (post.oxyUserId && isShortCaptionImage(shape)) {
-      const ids = imagesByAuthor.get(post.oxyUserId);
-      if (ids) ids.push(post.id);
-      else imagesByAuthor.set(post.oxyUserId, [post.id]);
+    if (reject(post.id, shape)) continue;
+    // History is read only for the authors whose verdict it can change.
+    if (post.oxyUserId && isShortCaptionImage(shape)) {
+      const images = imagesByAuthor.get(post.oxyUserId);
+      if (images) images.push([post.id, shape]);
+      else imagesByAuthor.set(post.oxyUserId, [[post.id, shape]]);
     }
   }
 
@@ -112,9 +117,8 @@ export async function screenRecommendations(
     } catch (error) {
       unavailable('history', descriptor, error);
     }
-    for (const [authorId, ids] of imagesByAuthor) {
-      if (!isImageFarmHistory(histories.get(authorId))) continue;
-      for (const id of ids) rejected.set(id, 'image_farm');
+    for (const [authorId, images] of imagesByAuthor) {
+      for (const [id, shape] of images) reject(id, shape, histories.get(authorId));
     }
   }
 

@@ -8,8 +8,8 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../../../db/postgres';
 import { postContentVariants, postMedia } from '../../../db/schema';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
+import { SHAPE_BODY_LIMIT, type PostShape } from '../../../services/quality/postShape';
 import type { CandidatePost } from '../engine/types';
-import { SHAPE_BODY_LIMIT, type PostShape } from './postShape';
 
 function isStructured(post: CandidatePost): boolean {
   const content = post.content ?? {};
