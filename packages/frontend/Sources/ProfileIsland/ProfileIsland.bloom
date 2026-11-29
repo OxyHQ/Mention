@@ -1,0 +1,310 @@
+// Mention's Profile (a person's posts tab) as a Compose island (Bloom ADR 0003): React Native's
+// screen hands it the account's summary, the tab strip and the posts as JSON, and carries out
+// what the reader does (`onIntent`). The list's header slot is the summary under its banner; the
+// tab strip is the first row, pinned at the top once scrolled to; the pinned post and the posts
+// are the rows after it. React Native keeps the screen's floating header and its data.
+
+import FeedIsland
+
+/// The banner band, and how far the summary rises into it (`ProfilePageHeader`).
+let BANNER = 170.0
+let OVERLAP = 45.0
+/// The avatar: 90 across with a 4 ring in the surface fill (`ProfileHeader`).
+let AVATAR_BOX = 90.0
+let AVATAR_IMAGE = 82.0
+/// The circle icon buttons beside the follow (Bloom's md circle Button).
+let CIRCLE = 36.0
+/// The tab strip (Bloom's underline Tabs).
+let STRIP_TAB = 38.0
+let STRIP_TAB_MIN = 76.0
+/// The room under the last row (ProfileTabs' `paddingBottom: 100`).
+let LIST_END = 100.0
+
+/// A row of the list: the tab strip, the pinned post, or a post.
+struct ProfileListRow: Identifiable, Equatable {
+  let id: String
+  var post: FeedPost? = none
+  var pinned: Bool = false
+}
+
+/// A person's profile, drawn natively.
+public struct ProfileIsland: View {
+  var summary: ProfileSummary? = none
+  var tabs: [ProfileTabItem] = []
+  var active: String = "posts"
+  var pinned: FeedPost? = none
+  var posts: [FeedPost] = []
+  var topInset: Double = 0.0
+  var bottomInset: Double = 0.0
+  /// Whether videos play without sound (React Native's `useVideoMuteStore`).
+  var videoMuted: Bool = false
+  let onIntent: (FeedIntent) -> Void
+
+  /// The reader's likes the props have not caught up with, by post.
+  @State private var liked: [String: Bool] = [:]
+
+  func shown(_ post: FeedPost) -> FeedPost {
+    guard let on = liked[post.id] else { return post }
+    if on == post.isLiked { return post }
+    var p = post
+    p.isLiked = on
+    p.likes = post.likes + (on ? 1 : -1)
+    return p
+  }
+
+  func handle(_ intent: FeedIntent) {
+    if intent.kind == "like" {
+      let all = posts + (pinned.map { [$0] } ?? [])
+      if let post = all.first(where: { $0.id == intent.postId }) {
+        let now = !(liked[post.id] ?? post.isLiked)
+        liked = liked.setting(post.id, now)
+      }
+    }
+    onIntent(intent)
+  }
+
+  func rows() -> [ProfileListRow] {
+    var out = [ProfileListRow(id: "\u{0}tabs")]
+    if let p = pinned { out.append(ProfileListRow(id: "pin:\(p.id)", post: p, pinned: true)) }
+    for p in posts { out.append(ProfileListRow(id: p.id, post: p)) }
+    return out
+  }
+
+  var body: some View {
+    VirtualList(rows(), { row in
+      ProfileCell(
+        row: row.item,
+        post: row.item.post.map { p in shown(p) },
+        tabs: tabs,
+        active: active,
+        muted: videoMuted,
+        onIntent: { intent in handle(intent) },
+      )
+    })
+    .headerContent(
+      VStack(alignment: .leading, spacing: .none) {
+        VStack(spacing: .none) {}.frame(height: topInset)
+        if let s = summary { ProfileSummaryView(summary: s, onIntent: { intent in handle(intent) }) }
+      },
+    )
+    .footerContent(VStack(spacing: .none) {}.frame(height: LIST_END + bottomInset))
+    .stickyIndices([0])
+    .onEndReached({ onIntent(FeedIntent(kind: "more", postId: "")) }, 2)
+    .onChange(of: posts) { _, _ in
+      // The props carry the reader's likes once React Native has them.
+      liked = [:]
+    }
+  }
+}
+
+/// A row: the tab strip, or a post (the pinned one first).
+struct ProfileCell: View {
+  let row: ProfileListRow
+  let post: FeedPost?
+  let tabs: [ProfileTabItem]
+  let active: String
+  var muted: Bool = true
+  let onIntent: (FeedIntent) -> Void
+
+  var body: some View {
+    if let p = post {
+      FeedRow(post: p, muted: muted, onIntent: onIntent)
+    } else {
+      ProfileTabStrip(tabs: tabs, active: active, onIntent: onIntent)
+    }
+  }
+}
+
+/// The tab strip (`ProfileTabBarRow`): Bloom's underline Tabs on the surface fill, a thin rule
+/// under it.
+struct ProfileTabStrip: View, Equatable {
+  let tabs: [ProfileTabItem]
+  let active: String
+  let onIntent: (FeedIntent) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      ScrollArea {
+        Tabs(Binding(get: active, set: { key in onIntent(FeedIntent(kind: "tab", postId: "", href: key)) })) {
+          for tab in tabs {
+            TabItem(tab.key, tab.label)
+              .font(.md)
+              .leading("18px")
+              .weight(tab.key == active ? .bold : .medium)
+              .padding(.horizontal, .md)
+              .frame(height: STRIP_TAB, minWidth: STRIP_TAB_MIN)
+          }
+        }
+        .style(.underline)
+        .frame(height: STRIP_TAB)
+      }
+    }
+    .background(.surface)
+    .border(.border, .thin, .bottom)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.tabs == b.tabs && a.active == b.active }
+}
+
+/// The summary under the banner: the avatar and the controls, the name over the handle, the
+/// counts, the bio, the meta line and who of the reader's follows follow the account
+/// (`ProfileContent`, `ProfileHeader`).
+struct ProfileSummaryView: View, Equatable {
+  let summary: ProfileSummary
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String, _ href: String) {
+    onIntent(FeedIntent(kind: kind, postId: "", href: href))
+  }
+
+  var body: some View {
+    ZStack {
+      // The banner band, the popover fill under it when there is no image.
+      if let banner = summary.banner {
+        Image(banner).contentFit(.cover).frame(width: .full, height: BANNER).background(.popover)
+      } else {
+        VStack(spacing: .none) {}.frame(width: .full, height: BANNER).background(.popover)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .bottom, spacing: .none) {
+          ProfileAvatar(url: summary.avatar)
+          ProfileControls(summary: summary, onIntent: onIntent)
+            .padding(.leading, .md)
+            .grow()
+        }
+        .padding(.bottom, "10")
+        HStack(spacing: .xs) {
+          Text(summary.name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
+          if summary.verified { Icon(.verifiedBadgeFill).size(.lg).foregroundStyle(.info) }
+          if summary.isFederated { Icon(.fediverse).size(.lg).foregroundStyle(.foreground) }
+        }
+        .padding(.top, "10")
+        .padding(.bottom, .xs)
+        HStack(spacing: .sm) {
+          Text("@\(summary.handle)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+          if summary.followsYou {
+            Text(summary.labels.followsYou)
+              .font(.xs)
+              .leading("16px")
+              .weight(.medium)
+              .foregroundStyle(.muted)
+              .lineLimit(1)
+              .padding(.horizontal, .sm)
+              .padding(.vertical, "2xs")
+              .background(.mutedFill)
+              .corner(.full)
+          }
+        }
+        .padding(.bottom, .md)
+        if summary.stats.count > 0 {
+          HStack(spacing: "10") {
+            for stat in summary.stats {
+              HStack(spacing: .xs) {
+                Text(stat.count).font(.md).weight(.bold)
+                Text(stat.label).font(.md).foregroundStyle(.muted)
+              }
+              .onPress { if stat.pressable { send("stat", stat.key) } }
+            }
+          }
+          .padding(.bottom, .md)
+        }
+        if summary.bio.count > 0 {
+          Body(runs: summary.bio, onLink: { r in send("link", r.href) }).padding(.bottom, .md)
+        }
+        if summary.location != none || summary.joined != none {
+          HStack(spacing: .lg) {
+            if let location = summary.location {
+              HStack(spacing: .xs) {
+                Icon(.mapPin).size(.sm).foregroundStyle(.muted)
+                Text(location).font(.md).foregroundStyle(.muted).lineLimit(1)
+              }
+            }
+            if let joined = summary.joined {
+              HStack(spacing: .xs) {
+                Icon(.flower).size(.sm).foregroundStyle(.muted)
+                Text(joined).font(.md).foregroundStyle(.muted).lineLimit(1)
+                Icon(.arrowRightS).size(.sm).foregroundStyle(.muted)
+              }
+              .onPress { send("about", "") }
+            }
+          }
+          .padding(.bottom, .md)
+        }
+        if let followedBy = summary.followedBy {
+          HStack(spacing: .sm) {
+            HStack(spacing: .none) {
+              for (i, avatar) in summary.followedByAvatars.enumerated() {
+                Avatar(avatar).size(.xs).border(.background, .thin).corner(.full).padding(.leading, i == 0 ? 0.0 : -6.0)
+              }
+            }
+            Text(followedBy).font(.md).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+          }
+          .onPress { send("inCommon", "") }
+          .padding(.bottom, .md)
+        }
+      }
+      .padding(.top, BANNER - OVERLAP)
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .lg)
+    }
+    .alignment(.top)
+    .background(.surface)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.summary == b.summary }
+}
+
+/// The avatar: 82 across in a 4 ring of the surface fill, 90 in all.
+struct ProfileAvatar: View, Equatable {
+  let url: String?
+
+  var body: some View {
+    ZStack {
+      if let u = url {
+        Image(u).contentFit(.cover).frame(width: AVATAR_IMAGE, height: AVATAR_IMAGE).background(.mutedFill).corner(.full)
+      } else {
+        VStack(spacing: .none) {}.frame(width: AVATAR_IMAGE, height: AVATAR_IMAGE).background(.mutedFill).corner(.full)
+      }
+    }
+    .frame(width: AVATAR_BOX, height: AVATAR_BOX)
+    .background(.surface)
+    .corner(.full)
+  }
+}
+
+/// The controls at the avatar row's end: on the reader's own profile Edit profile, Analytics
+/// and Settings; on another's the follow (the poke, the bell and the message are P2's).
+struct ProfileControls: View, Equatable {
+  let summary: ProfileSummary
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String) {
+    onIntent(FeedIntent(kind: kind, postId: ""))
+  }
+
+  var body: some View {
+    HStack(spacing: .sm) {
+      Spacer()
+      if summary.own {
+        Button(summary.labels.editProfile, { send("editProfile") }).style(.subtle).tint(.neutral)
+        // Bloom's md circle Button, subtle.
+        ZStack { Icon(.lineChart).size(.md) }
+          .frame(width: CIRCLE, height: CIRCLE)
+          .background(.mutedFill)
+          .corner(.full)
+          .onPress { send("analytics") }
+        // Bloom's md circle Button, subtle.
+        ZStack { Icon(.settings).size(.md) }
+          .frame(width: CIRCLE, height: CIRCLE)
+          .background(.mutedFill)
+          .corner(.full)
+          .onPress { send("settings") }
+      } else {
+        Button(summary.following ? summary.labels.following : summary.labels.follow, { send("follow") })
+          .style(summary.following ? .outline : .solid)
+      }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.summary == b.summary }
+}

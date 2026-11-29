@@ -43,6 +43,7 @@ import {
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
 import { FeedIslandList } from './island/FeedIslandList';
 import { PostDetailIslandList } from '@/components/Post/island/PostDetailIslandList';
+import { ProfileIslandList } from '@/components/Profile/island/ProfileIslandList';
 import { benchLog } from '@/lib/bench';
 
 /**
@@ -315,6 +316,7 @@ const Feed = (props: FeedProps) => {
       listStickyHeaderComponent,
       islandTabs,
       islandDetail,
+      islandProfile,
       listHeaderComponent,
       showComposeButton,
       onComposePress,
@@ -703,6 +705,26 @@ const Feed = (props: FeedProps) => {
   const renderedEmptyComponent = hasAuxiliaryRows ? null : core.emptyState;
   const renderedFooterComponent =
     feedRows.length === 0 && hasAuxiliaryRows ? core.emptyState : core.footer;
+
+  // A person's Profile: its summary in the island's header slot, its tab strip pinned as the
+  // first row, then the pinned post and the posts.
+  if (ISLAND_FEED && scrollEnabled !== false && islandProfile) {
+    return (
+      <FeedErrorBoundary>
+        <View style={[FEED_CONTAINER_BASE_STYLE, FEED_CONTAINER_FILL_STYLE, containerStyle]}>
+          <ProfileIslandList
+            profile={islandProfile}
+            rows={feedRows}
+            router={router}
+            feedDescriptor={feedDescriptor}
+            onLoadMore={handleLoadMore}
+            topInset={ownsScroll ? screenScroll.contentInsets.top : 0}
+            bottomInset={ownsScroll ? screenScroll.contentInsets.bottom : 0}
+          />
+        </View>
+      </FeedErrorBoundary>
+    );
+  }
 
   // Post detail's thread: the focused post and the thread above it in the island's header slot,
   // the replies its rows.

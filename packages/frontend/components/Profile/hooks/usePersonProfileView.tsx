@@ -4,7 +4,7 @@ import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import { useOpenInAllo } from '@/hooks/useOpenInAllo';
 import { alloDirectMessageLinks } from '@oxy.so/allo-sdk/links';
 import type React from 'react';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Href } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -81,6 +81,22 @@ import {
   toElement,
   defineModifier,
 } from '@oxy.so/bloom-language';
+import { useRouter } from '@/lib/navigation/router';
+import { useMutualFollowers } from '@/hooks/useMutualFollowers';
+import { displayNameOrHandle } from '@/utils/displayName';
+import { formatCompactNumber } from '@/utils/formatNumber';
+import { requestSettings } from '@/components/settings/settingsRoutes';
+import { Platform } from 'react-native';
+import type { FeedIslandIntent } from '@/components/Feed/island/feedIslandData';
+import {
+  feedIslandAvatar,
+  profileIslandBio,
+  type ProfileIslandStat,
+  type ProfileIslandSummary,
+} from '../island/profileIslandData';
+
+/** The posts tab drawn by the ProfileIsland Compose island (Bloom ADR 0003), natively only. */
+const ISLAND_FEED = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';
 
 /** The profile title's spacing, and the room under its handle line. */
 const PROFILE_NAME = defineModifier((v) => v.margin('top', '10').margin('bottom', 'xs'));
@@ -372,6 +388,185 @@ export function usePersonProfileView({
       onSelectTab(descriptor, profileTabHref(handle, descriptor));
     },
     [activeDescriptor?.key, chrome, handle, onSelectTab, tabDescriptors],
+  );
+
+  // The posts tab drawn natively (ProfileIsland): the summary as data, and what its presses do.
+  const islandMutuals = useMutualFollowers(ISLAND_FEED ? profileData?.id : undefined);
+  const [islandBioExpanded, setIslandBioExpanded] = useState(false);
+  const router = useRouter();
+  const islandSummary = useMemo<ProfileIslandSummary | undefined>(() => {
+    if (!ISLAND_FEED || !profileData) return undefined;
+    const showStats = !isPrivate || isOwnProfile;
+    const stats: ProfileIslandStat[] = [];
+    const stat = (
+      key: string,
+      count: number | null | undefined,
+      label: string,
+      pressable = true,
+    ) => {
+      if (count === undefined) return;
+      stats.push({
+        key,
+        count: count === null ? '--' : formatCompactNumber(count),
+        label,
+        pressable,
+      });
+    };
+    if (showStats) {
+      stat('following', followingCount, t('profile.following'));
+      stat(
+        'followers',
+        followerCount,
+        t(profileData.kind === 'community' ? 'profile.members' : 'profile.followers'),
+      );
+      stat(
+        'posts',
+        profileData.postsCount ?? 0,
+        t('profile.stats.posts', { count: profileData.postsCount ?? 0 }),
+      );
+      stat(
+        'boosts',
+        profileData.boostsCount ?? 0,
+        t('profile.stats.boosts', { count: profileData.boostsCount ?? 0 }),
+      );
+      if (profileTabsForAccountKind(profileData.kind).includes('replies')) {
+        stat(
+          'replies',
+          profileData.repliesCount ?? 0,
+          t('profile.stats.replies', { count: profileData.repliesCount ?? 0 }),
+        );
+      }
+      if (reputationTotal !== undefined)
+        stat('reputation', reputationTotal, t('profile.stats.reputation'), false);
+    }
+    const { mutuals, total } = islandMutuals;
+    let followedBy: string | undefined;
+    if (total > 0 && mutuals.length > 0 && !islandMutuals.isPending) {
+      const name1 = displayNameOrHandle(mutuals[0].name.displayName, mutuals[0].username);
+      const name2 = mutuals[1]
+        ? displayNameOrHandle(mutuals[1].name.displayName, mutuals[1].username)
+        : undefined;
+      followedBy =
+        total === 1 || !name2
+          ? t('profile.followedBy.one', { name1, defaultValue: 'Followed by {{name1}}' })
+          : total === 2
+            ? t('profile.followedBy.two', {
+                name1,
+                name2,
+                defaultValue: 'Followed by {{name1}} and {{name2}}',
+              })
+            : t('profile.followedBy.many', {
+                name1,
+                name2,
+                count: total - 2,
+                defaultValue: 'Followed by {{name1}}, {{name2}} and {{count}} others',
+              });
+    }
+    return {
+      name: profileData.design.displayName || `@${handle}`,
+      handle,
+      verified: Boolean(profileData.verified),
+      isFederated: Boolean(isFederated),
+      avatar: feedIslandAvatar(avatarUri),
+      banner: feedIslandAvatar(bannerUri),
+      own: isOwnProfile && currentUser?.username === handle,
+      following: isFollowingProfileUser,
+      followsYou: !isOwnProfile && Boolean(profileData.followsYou),
+      bio: profileIslandBio(
+        profileData.bio ?? '',
+        islandBioExpanded,
+        t('common.readMore', { defaultValue: 'Read more' }),
+      ),
+      stats,
+      location: profileData.primaryLocation || undefined,
+      joined: profileData.createdAt
+        ? `${t('profile.joined')} ${new Date(profileData.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}`
+        : undefined,
+      followedBy,
+      followedByAvatars: followedBy
+        ? mutuals.slice(0, 3).map((m) => feedIslandAvatar(m.avatar) ?? '')
+        : [],
+      labels: {
+        editProfile: t('profile.editProfile'),
+        follow: t('profile.follow', { defaultValue: 'Follow' }),
+        following: t('profile.following'),
+        followsYou: t('profile.followsYou', { defaultValue: 'Follows you' }),
+      },
+    };
+  }, [
+    profileData,
+    isPrivate,
+    isOwnProfile,
+    followingCount,
+    followerCount,
+    reputationTotal,
+    islandMutuals,
+    handle,
+    isFederated,
+    avatarUri,
+    bannerUri,
+    currentUser?.username,
+    isFollowingProfileUser,
+    islandBioExpanded,
+    t,
+  ]);
+  const islandTabs = useMemo(
+    () => tabDescriptors.map((d) => ({ key: d.key, label: d.label })),
+    [tabDescriptors],
+  );
+  const onIslandSummaryIntent = useCallback(
+    (intent: FeedIslandIntent) => {
+      const go = (href: string) => (router as { push: (h: never) => void }).push(href as never);
+      switch (intent.kind) {
+        case 'editProfile':
+          requestSettings('/settings/edit-profile');
+          break;
+        case 'settings':
+          requestSettings('/settings');
+          break;
+        case 'analytics':
+          go('/insights');
+          break;
+        case 'about':
+          go(`/@${handle}/about`);
+          break;
+        case 'inCommon':
+          go(`/@${handle}/in-common`);
+          break;
+        case 'link':
+          if (intent.href === 'bio') setIslandBioExpanded((v) => !v);
+          break;
+        case 'stat':
+          if (intent.href === 'following' || intent.href === 'followers')
+            go(`/@${handle}/${intent.href}`);
+          else selectTab(intent.href);
+          break;
+        default:
+          break;
+      }
+    },
+    [handle, router, selectTab],
+  );
+  const island = useMemo(
+    () =>
+      islandSummary && profileData
+        ? {
+            id: profileData.id,
+            summary: islandSummary,
+            tabs: islandTabs,
+            active: activeDescriptor?.key ?? 'posts',
+            onSelectTab: selectTab,
+            onSummaryIntent: onIslandSummaryIntent,
+          }
+        : undefined,
+    [
+      islandSummary,
+      profileData,
+      islandTabs,
+      activeDescriptor?.key,
+      selectTab,
+      onIslandSummaryIntent,
+    ],
   );
 
   const handlePostsPress = useCallback(() => selectTab('posts'), [selectTab]);
@@ -811,6 +1006,7 @@ export function usePersonProfileView({
       isFederated,
       actorUri: profileData?.actorUri,
       onProfileRefresh: refreshProfileSurface,
+      island,
     },
     selectTab,
   };

@@ -187,6 +187,13 @@ function linkified(text: string, style: FeedIslandRun['style'], out: FeedIslandR
   push(text.slice(last), '', '');
 }
 
+/** Plain text linkified as `LinkifiedText` draws it (a profile's bio): addresses and mentions as links. */
+export function islandLinkifiedRuns(text: string): FeedIslandRun[] {
+  const out: FeedIslandRun[] = [];
+  linkified(text, '', out);
+  return out;
+}
+
 /**
  * The body's runs as `PostContentText` draws it: its inline markdown (strong, emphasis,
  * strikethrough, `[label](url)` links underlined), each plain run linkified, cut where the feed

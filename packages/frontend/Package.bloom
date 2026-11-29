@@ -64,5 +64,7 @@ let package = Package(
     // `PostDetailIsland`: Post detail's thread (the focused post in the list's header slot, its
     // replies as rows), on FeedIsland's rows.
     .module("PostDetailIsland", dependencies: ["FeedIsland"], native: .island),
+    // `ProfileIsland`: a person's Profile (posts tab), on the feed's rows.
+    .module("ProfileIsland", dependencies: ["FeedIsland"], native: .island),
   ]
 )

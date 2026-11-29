@@ -26,6 +26,7 @@ import { useHoldForLeading } from './holdForLeading';
 import { type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
+import type { ProfileIslandInput } from '@/components/Profile/island/ProfileIslandList';
 
 /**
  * EVERYTHING A FEED IS, except how it scrolls.
@@ -84,6 +85,13 @@ export interface FeedProps {
     post: HydratedPost;
     ancestors: readonly HydratedPost[];
   };
+  /**
+   * A person's Profile for a feed drawn natively (the `ProfileIsland` Compose island, Bloom ADR
+   * 0003): the summary in the island's header slot, the tab strip pinned as its first row and the
+   * pinned post, over this feed's rows, where `listContentHeaderComponent`,
+   * `listStickyHeaderComponent` and `listLeadingComponent` would be.
+   */
+  islandProfile?: ProfileIslandInput;
   /** A normal row rendered before the sticky row. */
   listContentHeaderComponent?: React.ReactElement | null;
   /**
@@ -464,6 +472,7 @@ export function areFeedPropsEqual(prevProps: FeedProps, nextProps: FeedProps): b
     prevProps.threadPostId !== nextProps.threadPostId ||
     prevProps.listHeaderComponent !== nextProps.listHeaderComponent ||
     prevProps.islandDetail !== nextProps.islandDetail ||
+    prevProps.islandProfile !== nextProps.islandProfile ||
     prevProps.listTopComponent !== nextProps.listTopComponent ||
     prevProps.listContentHeaderComponent !== nextProps.listContentHeaderComponent ||
     prevProps.listStickyHeaderComponent !== nextProps.listStickyHeaderComponent ||
