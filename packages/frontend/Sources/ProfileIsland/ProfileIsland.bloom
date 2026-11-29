@@ -12,9 +12,13 @@ let OVERLAP = 45.0
 /// The avatar: 90 across with a 4 ring in the page's fill (`ProfileHeader`'s surface fill).
 let AVATAR_BOX = 90.0
 let AVATAR_IMAGE = 82.0
-/// The circle icon buttons beside the follow (Bloom's md circle Button in a Button.Group, on the
-/// group's glass: 44 on touch, measured against React Native's poke, 115 px at 2.625).
-let CIRCLE = 44.0
+/// The circle icon buttons beside the follow: Bloom's md circle Button in a Button.Group, a
+/// content control (docs/control-sizing.mdx): 36 visible, its touch reaching 48 on Android
+/// (Compose widens a small press target to the 48 dp minimum without moving the layout).
+let CIRCLE = 36.0
+/// The rule between a Button.Group's poke and the items after it.
+let GROUP_RULE = 20.0
+let GROUP_RULE_WIDTH = 1.0
 /// The tab strip (Bloom's underline Tabs).
 let STRIP_TAB = 38.0
 /// The room under the last row (ProfileTabs' `paddingBottom: 100`).
@@ -297,57 +301,80 @@ struct ProfileControls: View, Equatable {
       Spacer()
       if summary.own {
         Button(summary.labels.editProfile, { send("editProfile") }).style(.subtle).tint(.neutral)
-        // Bloom's md circle Button, subtle.
-        ZStack { Icon(.lineChart).size(.md) }
-          .frame(width: CIRCLE, height: CIRCLE)
-          .corner(.full)
-          .glass()
-          .onPress { send("analytics") }
-        // Bloom's md circle Button, subtle.
-        ZStack { Icon(.settings).size(.md) }
-          .frame(width: CIRCLE, height: CIRCLE)
-          .corner(.full)
-          .glass()
-          .onPress { send("settings") }
-      } else {
-        // The poke: RiHand on the group's glass, filled in the text colour while poked (Button's
-        // `.pressed`).
-        if summary.canPoke {
-          if summary.poked {
-            ZStack { Icon(.hand).size(.md).foregroundStyle(.background) }
-              .frame(width: CIRCLE, height: CIRCLE)
-              .background(.foreground)
-              .corner(.full)
-              .onPress { send("poke") }
-          } else {
-            ZStack { Icon(.hand).size(.md) }
-              .frame(width: CIRCLE, height: CIRCLE)
-              .corner(.full)
-              .glass()
-              .onPress { send("poke") }
-          }
+        // Analytics and Settings: one Button.Group of md circles on the page's glass.
+        HStack(spacing: .none) {
+          ZStack { Icon(.lineChart).size(.md) }.frame(width: CIRCLE, height: CIRCLE).onPress { send("analytics") }
+          ZStack { Icon(.settings).size(.md) }.frame(width: CIRCLE, height: CIRCLE).onPress { send("settings") }
         }
-        if summary.canInteract {
-          ZStack { Icon(summary.subscribed ? .notification3Fill : .notification3).size(.md) }
-            .frame(width: CIRCLE, height: CIRCLE)
-            .corner(.full)
-            .glass()
-            .onPress { send("subscribe") }
-          if summary.canMessage {
-            ZStack { Icon(.sendPlaneFill).size(.md) }
-              .frame(width: CIRCLE, height: CIRCLE)
-              .corner(.full)
-              .glass()
-              .onPress { send("message") }
+        .corner(.full)
+        .glass()
+      } else {
+        // The poke, the bell and the message: one Button.Group on the page's glass (Bloom
+        // 23.11.1: a page-content group takes its region's material), a rule after the poke.
+        if summary.canPoke || summary.canInteract {
+          HStack(spacing: .none) {
+            if summary.canPoke {
+              // Pressed once poked (Button's `.pressed`): the selected paint, the primary's tint.
+              ZStack { Icon(.hand).size(.md) }
+                .frame(width: CIRCLE, height: CIRCLE)
+                .background(summary.poked ? .primary.opacity(0.2) : .transparent)
+                .corner(.full)
+                .onPress { send("poke") }
+              if summary.canInteract {
+                VStack(spacing: .none) {}.frame(width: GROUP_RULE_WIDTH, height: GROUP_RULE).background(.border)
+              }
+            }
+            if summary.canInteract {
+              ZStack { Icon(summary.subscribed ? .notification3Fill : .notification3).size(.md) }
+                .frame(width: CIRCLE, height: CIRCLE)
+                .onPress { send("subscribe") }
+              if summary.canMessage {
+                ZStack { Icon(.sendPlaneFill).size(.md) }.frame(width: CIRCLE, height: CIRCLE).onPress { send("message") }
+              }
+            }
           }
+          .corner(.full)
+          .glass()
         }
         if summary.canFollow {
-          Button(summary.following ? summary.labels.following : summary.labels.follow, { send("follow") })
-          .style(summary.following ? .outline : .solid)
+          FollowToggle(
+            label: summary.following ? summary.labels.following : summary.labels.follow,
+            following: summary.following,
+            onPress: { send("follow") },
+          )
         }
       }
     }
   }
 
   static func == (a: Self, b: Self) -> Bool { a.summary == b.summary }
+}
+
+/// Bloom's FollowButton (`media-header`), its `support` tone: "Follow" in the secondary colour's
+/// fill; "Following" on the page's glass, its label in the secondary colour. A md control: 36.
+struct FollowToggle: View, Equatable {
+  let label: String
+  let following: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    if following {
+      // The label centred in the 36 band.
+      ZStack { Text(label).font(.body).weight(.medium).foregroundStyle(.secondary).lineLimit(1) }
+        .padding(.horizontal, .md)
+        .frame(height: CIRCLE)
+        .corner(.full)
+        .glass()
+        .onPress { onPress() }
+    } else {
+      ZStack { Text(label).font(.body).weight(.medium).foregroundStyle(.onSecondary).lineLimit(1) }
+        .padding(.horizontal, .md)
+        .frame(height: CIRCLE)
+        .background(.secondary)
+        .corner(.full)
+        .onPress { onPress() }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.label == b.label && a.following == b.following }
 }
