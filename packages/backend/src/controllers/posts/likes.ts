@@ -24,18 +24,40 @@ import {
 import type { EngagementPostSnapshot } from '../../services/engagement/PostEngagementCommandService';
 import { canRequestReadPost } from '../../services/posts/access/postReadAccess';
 import {
+  originReceivesMentionEngagement,
+  readOriginSnapshot,
+  shownCount,
+} from '../../connectors/originEngagement/store';
+import {
   loadEngagementCountPrivacy,
   visibleEngagementCounts,
 } from '../../services/engagement/engagementCountPrivacy';
 
 /**
  * The vote counters a response may carry: `null` for counters the author hides,
- * the same answer the post DTO and the realtime broadcast give.
+ * the same answer the post DTO and the realtime broadcast give. An imported
+ * post answers with its origin's like total, plus the caller's own like while
+ * that total cannot contain it, so the number the client just moved stays moved.
  */
-async function visibleVoteCounts(post: EngagementPostSnapshot) {
+async function visibleVoteCounts(
+  postId: string,
+  post: EngagementPostSnapshot,
+  vote: { liked: boolean; changed: boolean },
+) {
+  const [privacy, origin] = await Promise.all([
+    loadEngagementCountPrivacy(post.oxyUserId),
+    post.federationActivityId ? readOriginSnapshot(postId) : undefined,
+  ]);
+  const own =
+    vote.liked &&
+    origin !== undefined &&
+    (vote.changed || !originReceivesMentionEngagement(origin.network));
   const counts = visibleEngagementCounts(
-    { likes: post.statsLikesCount, downvotes: post.statsDownvotesCount },
-    await loadEngagementCountPrivacy(post.oxyUserId),
+    {
+      likes: shownCount(post.statsLikesCount, origin?.likes, own),
+      downvotes: post.statsDownvotesCount,
+    },
+    privacy,
   );
   return { likesCount: counts.likes ?? null, downvotesCount: counts.downvotes ?? null };
 }
@@ -113,7 +135,10 @@ export const likePost = async (req: AuthRequest, res: Response) => {
             : 'Post downvoted successfully'
           : 'Vote switched successfully'
         : 'Vote unchanged',
-      ...(await visibleVoteCounts(result.post)),
+      ...(await visibleVoteCounts(postId, result.post, {
+        liked: value === 1,
+        changed: result.changed,
+      })),
       liked: value === 1,
       downvoted: value === -1,
     });
@@ -153,7 +178,7 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
 
     res.json({
       message: result.changed ? 'Vote removed successfully' : 'No vote to remove',
-      ...(await visibleVoteCounts(result.post)),
+      ...(await visibleVoteCounts(postId, result.post, { liked: false, changed: result.changed })),
       liked: false,
       downvoted: false,
     });

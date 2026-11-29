@@ -237,6 +237,9 @@ scores. Pre-scored sources retain their own score order.
   neutral for an unresolved author — `restricted` accounts never reach Mention at
   all, so absence means "not resolved", never "badly behaved", and a penalty keyed
   on it would fall on cold caches rather than bad accounts.
+- Engagement everywhere in ranking, floors and popular ordering is what Mention
+  holds (`posts.stats_*`). An imported post's totals on its own network are
+  display only ([federation behaviors](./federation-behaviors.md#origin-engagement-totals)).
 - Never-blank fallback: when the unseen pool is exhausted (seen-set 1000
   cap / 30-min TTL), ForYou falls back to `fetchPopular`.
 - Surface-aware engagement: likes/saves/boosts from the Videos feed dampen

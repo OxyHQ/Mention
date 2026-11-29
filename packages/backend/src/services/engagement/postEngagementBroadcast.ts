@@ -12,6 +12,7 @@ import {
   type EngagementCounts,
 } from './engagementCountPrivacy';
 import { logger } from '../../utils/logger';
+import { readOriginSnapshot, shownCount } from '../../connectors/originEngagement/store';
 
 /**
  * The counters a single engagement write moved. Only the ones that actually
@@ -70,6 +71,28 @@ function buildPayload(
 }
 
 /**
+ * The counts as every reader is shown them: an imported post's origin totals
+ * where they are larger than the stored counters. Without this a like on such a
+ * post would push its small stored number over the total on every open screen.
+ * Nobody's own engagement is added: the room is everybody.
+ */
+async function withOriginTotals(
+  postId: string,
+  counts: PostEngagementCounts,
+): Promise<PostEngagementCounts> {
+  const { likes, boosts, replies } = counts;
+  if (likes === undefined && boosts === undefined && replies === undefined) return counts;
+  const origin = await readOriginSnapshot(postId);
+  if (!origin) return counts;
+  return {
+    ...counts,
+    ...(likes === undefined ? {} : { likes: shownCount(likes, origin.likes) }),
+    ...(boosts === undefined ? {} : { boosts: shownCount(boosts, origin.reposts) }),
+    ...(replies === undefined ? {} : { replies: shownCount(replies, origin.replies) }),
+  };
+}
+
+/**
  * The event name clients shipped before the rename still listen for, emitted
  * beside the current one. Removed together with the other deprecated aliases.
  */
@@ -90,7 +113,11 @@ export async function broadcastPostEngagement(input: BroadcastPostEngagementInpu
   const io = getRuntimeSocketServer();
   if (!io || !input.postId) return;
 
-  const payload = buildPayload(input, await loadEngagementCountPrivacy(input.authorOxyUserId));
+  const [privacy, counts] = await Promise.all([
+    loadEngagementCountPrivacy(input.authorOxyUserId),
+    withOriginTotals(input.postId, input.counts),
+  ]);
+  const payload = buildPayload({ ...input, counts }, privacy);
   if (!payload) return;
 
   const room = io.to(postEngagementRoom(input.postId));

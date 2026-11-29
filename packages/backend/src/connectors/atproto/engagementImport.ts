@@ -22,8 +22,9 @@ import { bridgyActorUriForDid } from '../shared/bridgyActor';
  *
  * An account not known here is skipped, never minted: this reads lists of
  * strangers, and an Oxy account per stranger is exactly what must not happen.
- * Each list is read for a bounded number of pages; the post's own counters keep
- * the origin's totals.
+ * Each list is read for a bounded number of pages. The post's own counters move
+ * only by these records, so they are NOT the origin's totals: those are read and
+ * shown by `connectors/originEngagement`, apart from the counters.
  */
 
 /** Pages of each list read per import (the AppView's maximum page is 100). */

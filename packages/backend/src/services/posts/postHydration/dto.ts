@@ -24,6 +24,11 @@ import { resolveMediaItems } from '../../../utils/mediaResolver';
 import { readPersistedMediaFields } from '../../media/MediaMetadataService';
 import { DEFAULT_PRIVACY } from '../../engagement/engagementCountPrivacy';
 import {
+  originReceivesMentionEngagement,
+  shownCount,
+  type OriginSnapshot,
+} from '../../../connectors/originEngagement/store';
+import {
   getHeaderAuthorshipEntries,
   getViewerEntry,
   normalizeAuthorship,
@@ -92,6 +97,8 @@ export async function buildPostSummary(params: {
   importMap: Map<string, PostImportHydration>;
   /** Channel accounts in this page whose `signPosts` is on — see {@link buildSigningChannelIds}. */
   signingChannelIds: Set<string>;
+  /** Origin totals of the page's imported posts; absent for every other post. */
+  originEngagementMap?: ReadonlyMap<string, OriginSnapshot>;
 }): Promise<HydratedPostSummary | null> {
   const {
     post,
@@ -111,6 +118,7 @@ export async function buildPostSummary(params: {
     crosspostMap,
     importMap,
     signingChannelIds,
+    originEngagementMap,
   } = params;
 
   const postId = resolveId(post);
@@ -224,6 +232,8 @@ export async function buildPostSummary(params: {
     authorPrivacy,
     replierAvatars,
     quoteCountMap ? (quoteCountMap.get(postId) ?? 0) : undefined,
+    originEngagementMap?.get(postId),
+    viewerState,
   );
 
   // Only include essential metadata for feed performance
@@ -745,13 +755,31 @@ function buildEngagement(
   post: RawPost,
   authorPrivacy: typeof DEFAULT_PRIVACY,
   recentReplierAvatars?: string[],
-  quotesCount?: number,
+  storedQuotesCount?: number,
+  origin?: OriginSnapshot,
+  viewerState?: PostViewerState,
 ): PostEngagementSummary {
   const stats = post?.stats || {};
-  const likesCount = typeof stats.likesCount === 'number' ? stats.likesCount : 0;
+  const storedLikes = typeof stats.likesCount === 'number' ? stats.likesCount : 0;
   const downvotesCount = typeof stats.downvotesCount === 'number' ? stats.downvotesCount : 0;
-  const repostsCount = typeof stats.boostsCount === 'number' ? stats.boostsCount : 0;
-  const repliesCount = typeof stats.commentsCount === 'number' ? stats.commentsCount : 0;
+  const storedReposts = typeof stats.boostsCount === 'number' ? stats.boostsCount : 0;
+  const storedReplies = typeof stats.commentsCount === 'number' ? stats.commentsCount : 0;
+  // An imported post shows its own network's totals where they are larger than
+  // what Mention holds. Display only: `stats` is never written from them.
+  const ownIsMissing = origin ? !originReceivesMentionEngagement(origin.network) : false;
+  const likesCount = shownCount(
+    storedLikes,
+    origin?.likes,
+    ownIsMissing && viewerState?.isLiked === true,
+  );
+  const repostsCount = shownCount(
+    storedReposts,
+    origin?.reposts,
+    ownIsMissing && viewerState?.isReposted === true,
+  );
+  const repliesCount = shownCount(storedReplies, origin?.replies);
+  const quotesCount =
+    storedQuotesCount === undefined ? undefined : shownCount(storedQuotesCount, origin?.quotes);
   const savesCount = typeof stats.savesCount === 'number' ? stats.savesCount : 0;
 
   const viewsCount = typeof stats.viewsCount === 'number' ? stats.viewsCount : 0;

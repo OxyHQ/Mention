@@ -171,6 +171,7 @@ class FeedController {
     options: {
       safetyRequester?: SafetyRequester;
       includeQuoteCounts?: boolean;
+      originEngagementLive?: boolean;
       operatedAccountReader?: OperatedAccountReader;
       // Threaded by a caller that already resolved these (e.g. `getFeedItemById`
       // via `resolveViewerPrivacyAndGraph`) so hydration skips its own unthreaded
@@ -201,6 +202,7 @@ class FeedController {
         includeFullArticleBody: false, // Don't include article bodies in feed
         includeFullMetadata: false, // Skip some metadata fields for performance
         includeQuoteCounts: options.includeQuoteCounts === true,
+        originEngagementLive: options.originEngagementLive === true,
         operatedAccountReader: options.operatedAccountReader,
         viewerPrivacy: options.viewerPrivacy,
         viewerGraph: options.viewerGraph,
@@ -1284,6 +1286,7 @@ class FeedController {
         {
           safetyRequester: safetyRequesterFor(req),
           includeQuoteCounts: true,
+          originEngagementLive: true,
           operatedAccountReader: callerOxyUser(req),
           viewerPrivacy: viewerContext?.viewerPrivacy,
           viewerGraph: viewerContext?.viewerGraph,

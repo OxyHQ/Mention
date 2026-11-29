@@ -14,6 +14,7 @@
  * - `dto.ts`, `mentions.ts`: turning a raw post and those maps into the served DTO.
  */
 import { hydratePostMedia, prefetchPostMediaAccess } from './hydratePostMedia';
+import { loadOriginEngagement } from '../../connectors/originEngagement';
 import type { SafetyDecision } from '@oxy.so/contracts';
 import { loadPostSafetyDecisions } from './access/postSafetyAccess';
 import { UNRATED_MATERIAL_ITEM } from '../moderation/contentAccessBatcher';
@@ -226,6 +227,7 @@ export class PostHydrationService {
       laneMap,
       crosspostMap,
       importMap,
+      originEngagementMap,
     ] = await Promise.all([
       populateViewerInteractions(postIds, viewerContext),
       (async () => {
@@ -290,6 +292,12 @@ export class PostHydrationService {
       // Import provenance ("Originally posted on Mastodon") for the whole page in
       // ONE primary-key `in (...)` — see `buildImportMap`.
       buildImportMap(postsForHydration),
+      // What the imported posts of the page have on their own networks, in ONE
+      // Redis read and none for a native page; stale ones are re-read behind.
+      loadOriginEngagement(
+        postsForHydration.map(({ post }) => ({ ...post, id: resolveId(post) })),
+        { live: options.originEngagementLive === true },
+      ),
     ]);
     const mentionCache: Map<string, PostUser> = new Map(userMap);
 
@@ -315,6 +323,7 @@ export class PostHydrationService {
           crosspostMap,
           importMap,
           signingChannelIds,
+          originEngagementMap,
         }),
       ),
     );

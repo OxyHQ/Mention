@@ -193,7 +193,9 @@ Anything else is a boost, as before.
   `Flag` (community moderation Mention does not model); a nested `Announce`; and
   every vote on a post that is not LOCAL. A community relays every vote on every
   post and comment, which is most of what it sends, and Mention records
-  engagement aimed at its own users' posts, never a mirror of a remote tally.
+  engagement aimed at its own users' posts, and no stored counter mirrors a
+  remote tally (see [Origin engagement totals](#origin-engagement-totals) for
+  what is shown).
 - **The follow gate.** A relayed `Create` is kept when the COMMUNITY is followed
   here, as well as on the usual grounds (its author is followed, or it replies to
   or mentions a local user). Deliveries only arrive for communities somebody
@@ -533,3 +535,36 @@ Oxy identity is cached for the same window (`FedSyncOxyIdentity`).
 silently (0 posts imported)**, and the outbox-sync cooldown makes that
 empty first sync permanent until `lastOutboxSyncAt` is cleared. Invisible
 at `LOG_LEVEL=info` — service-token failures log at `error`/`warn` only.
+
+## Origin engagement totals
+
+`posts.stats_*` count records Mention holds: a `likes` row, a repost post, a
+reply post. For an imported post those exist only for accounts known here
+(inbound activities, the Bluesky firehose and the likers import), so the counters
+are a small fraction of the post's own network's numbers. Nothing seeds them from
+remote totals, and nothing may: ranking, the engagement rank index, search
+floors, insights and the counter reconciliation read them.
+
+`connectors/originEngagement` reads the origin's totals and keeps them in Redis
+(`engagement:origin:v1:<postId>`, 7 days). They are applied only where a count is
+shown (post DTOs, the vote response, the live post room) as
+`max(stored, origin)`, never a sum. A reader's own like or repost adds one on a
+network Mention sends nothing to (Bluesky, X); an ActivityPub origin receives it.
+**Ordering is unaffected**: popular feeds, ranking and search still read only the
+stored counters.
+
+| Post                                                  | Read from                               | Totals                                                                                   |
+| ----------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Bluesky, native or via Bridgy Fed                     | `app.bsky.feed.getPosts`, 25 a request  | likes, reposts, replies, quotes                                                          |
+| X via bird.makeup                                     | FxTwitter's status endpoint             | likes, reposts, replies, quotes                                                          |
+| ActivityPub                                           | the object, signed, from its own server | what it publishes: Mastodon `likes` and `shares` (no replies); Pleroma and Akkoma counts |
+| Other mirrors (mastox.eu, kilogram.makeup), Instagram | not read                                | none                                                                                     |
+
+Bounds (`connectors/originEngagement/refresh.ts`): only public, published originals that are being hydrated;
+no sweep or backfill; one read per post per interval across the fleet (15 min
+under a day old, 3 h under a week, else a day); 500 queued and 2 workers per
+process; per process and minute, 60 Bluesky requests, 30 to FxTwitter, 15 per
+ActivityPub server and 120 across them; 429 and 503 honour `Retry-After`, a
+refusal rests the server an hour. Without Redis nothing is read and the stored
+counters show. A post shows its stored counters until the first read lands; an
+opened post's room is sent the totals as soon as it does.
