@@ -13,3 +13,10 @@ components/settings/pages/interests.bloom
 components/settings/pages/privacy/online-status.bloom
 components/settings/pages/privacy/profile-visibility.bloom
 components/videos/VideoFeedTabs.bloom
+components/settings/ThreadSortGroup.bloom
+components/settings/pages/deck.bloom
+components/settings/pages/external-media.bloom
+components/settings/pages/privacy/hide-counts.bloom
+components/settings/pages/privacy/tags-mentions.bloom
+components/settings/pages/thread-preferences.bloom
+components/widgets/WhoToFollowWidget.bloom

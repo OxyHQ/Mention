@@ -1,0 +1,68 @@
+import { useDeckSettings } from "@/components/deck/deckSettings"
+import { useDeckAvailable } from "@/components/deck/useDeckAvailable"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+public struct DeckSettingsPage: View {
+  let available = useDeckAvailable()
+  let homeScreen = useDeckSettings { state in state.homeScreen == true }
+  let setHomeScreen = useDeckSettings { state in state.setHomeScreen }
+  let { user, canUsePrivateApi } = useAuth()
+  let syncEnabled = useDeckSettings { state in state.syncEnabled }
+  let setSyncEnabled = useDeckSettings { state in state.setSyncEnabled }
+  let status = useDeckSettings { state in state.status }
+
+  var body: some View {
+    SettingsSection(String(localized: "deck.workspace.title", defaultValue: "Deck")) {
+      GroupedSection {
+        if available {
+          GroupedSectionItem(String(localized: "deck.workspace.homeScreen"))
+          .wrapControl()
+          .description(String(localized: "deck.workspace.homeScreenDescription"))
+          .trailing(
+            Toggle(Binding(get: homeScreen, set: setHomeScreen)).label(
+              String(localized: "deck.workspace.homeScreen"),
+            ),
+          )
+        }
+        GroupedSectionItem(
+          String(localized: "deck.workspace.sync", defaultValue: "Sync across devices"),
+        )
+        .wrapControl()
+        .description(
+          String(
+            localized: "deck.workspace.description",
+            defaultValue: "Save your panels, pages, navigation history and reading positions to your account.",
+          ),
+        )
+        .trailing(
+          Toggle(Binding(get: syncEnabled, set: setSyncEnabled))
+            .disabled(!canUsePrivateApi)
+            .label(String(localized: "deck.workspace.sync", defaultValue: "Sync across devices")),
+        )
+      }
+      RawText(
+        !(user?.id) ? String(
+          localized: "deck.workspace.anonymous",
+          defaultValue: "Sign in to sync your Deck. Your workspace is saved on this device.",
+        ) : status == "error" ? String(
+          localized: "deck.workspace.error",
+          defaultValue: "Changes are saved on this device. Sync could not finish and will retry automatically.",
+        ) : !syncEnabled ? String(
+          localized: "deck.workspace.local",
+          defaultValue: "Your workspace stays on this device. Turn sync on to share this workspace with your other devices.",
+        ) : status == "saved" ? String(
+          localized: "deck.workspace.saved",
+          defaultValue: "Your Deck is saved to your account.",
+        ) : String(
+          localized: "deck.workspace.saving",
+          defaultValue: "Your workspace is available immediately. Saving to your account…",
+        ),
+      )
+      .padding(.horizontal, .lg)
+      .foregroundStyle(.muted)
+      .font("14")
+      .leading("20px")
+      .liveRegion(.polite)
+    }
+  }
+}

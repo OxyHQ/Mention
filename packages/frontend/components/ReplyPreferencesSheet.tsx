@@ -6,8 +6,9 @@ import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
 import { RadioIndicator } from '@oxy.so/bloom/radio-indicator';
 
 import { RowIcon } from '@/components/settings/RowIcon';
-import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup';
+import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup.bloom';
 import { useThreadPreferencesStore } from '@/hooks/useThreadPreferences';
+import { toElement } from '@oxy.so/bloom-language';
 
 export default function ReplyPreferencesSheet() {
   const { t } = useTranslation();
@@ -35,9 +36,11 @@ export default function ReplyPreferencesSheet() {
         />
       </GroupedSection>
 
-      <ThreadSortGroup
-        title={t('replyPreferences.replySorting', { defaultValue: 'Reply sorting' })}
-      />
+      {toElement(
+        ThreadSortGroup({
+          title: t('replyPreferences.replySorting', { defaultValue: 'Reply sorting' }),
+        }),
+      )}
     </ScrollView>
   );
 }
