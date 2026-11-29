@@ -32,6 +32,8 @@ export interface ProfileIslandLabels {
   follow: string;
   following: string;
   followsYou: string;
+  /** The pinned post's context line (PostItem's `post.pinned`). */
+  pinned: string;
 }
 
 export interface ProfileIslandSummary {
@@ -48,6 +50,9 @@ export interface ProfileIslandSummary {
   canInteract: boolean;
   canMessage: boolean;
   subscribed: boolean;
+  /** Another's profile, not a federated account's: the poke (`usePoke`). */
+  canPoke: boolean;
+  poked: boolean;
   followsYou: boolean;
   bio: FeedIslandRun[];
   stats: ProfileIslandStat[];

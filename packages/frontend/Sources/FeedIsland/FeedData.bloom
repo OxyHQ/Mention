@@ -81,6 +81,8 @@ public struct FeedPost: Codable, Identifiable, Equatable {
   public var boosterAvatar: String? = none
   /// The reposter's name, when the row is a repost.
   public var repostedBy: String? = none
+  /// "Pinned" (its label) on a profile's pinned post: a context line above the name.
+  public var pinned: String? = none
   public var replies: Int = 0
   public var reposts: Int = 0
   public var likes: Int = 0

@@ -87,6 +87,7 @@ import { displayNameOrHandle } from '@/utils/displayName';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
+import { usePoke } from './usePoke';
 import { Platform } from 'react-native';
 import type { FeedIslandIntent } from '@/components/Feed/island/feedIslandData';
 import {
@@ -394,6 +395,15 @@ export function usePersonProfileView({
 
   // The posts tab drawn natively (ProfileIsland): the summary as data, and what its presses do.
   const islandMutuals = useMutualFollowers(ISLAND_FEED ? profileData?.id : undefined);
+  // The island's poke (ProfileHeader's usePoke): fetched only when the island draws the header.
+  const {
+    poked: islandPoked,
+    loading: islandPokeLoading,
+    toggle: toggleIslandPoke,
+  } = usePoke(
+    ISLAND_FEED ? profileData?.id : undefined,
+    !ISLAND_FEED || isOwnProfile || Boolean(isFederated),
+  );
   const [islandBioExpanded, setIslandBioExpanded] = useState(false);
   const router = useRouter();
   const islandSummary = useMemo<ProfileIslandSummary | undefined>(() => {
@@ -477,6 +487,8 @@ export function usePersonProfileView({
       canInteract: Boolean(canUsePrivateApi) && !isOwnProfile,
       canMessage: !isFederated,
       subscribed: Boolean(subscribed),
+      canPoke: !isOwnProfile && !isFederated,
+      poked: islandPoked,
       followsYou: !isOwnProfile && Boolean(profileData.followsYou),
       bio: profileIslandBio(
         profileData.bio ?? '',
@@ -497,6 +509,7 @@ export function usePersonProfileView({
         follow: t('profile.follow', { defaultValue: 'Follow' }),
         following: t('profile.following'),
         followsYou: t('profile.followsYou', { defaultValue: 'Follows you' }),
+        pinned: t('post.pinned', { defaultValue: 'Pinned' }),
       },
     };
   }, [
@@ -515,6 +528,7 @@ export function usePersonProfileView({
     isFollowingProfileUser,
     canUsePrivateApi,
     subscribed,
+    islandPoked,
     islandBioExpanded,
     t,
   ]);
@@ -964,6 +978,9 @@ export function usePersonProfileView({
         case 'subscribe':
           void toggleSubscription();
           break;
+        case 'poke':
+          if (!islandPokeLoading) void toggleIslandPoke();
+          break;
         case 'message':
           handleDM();
           break;
@@ -976,7 +993,17 @@ export function usePersonProfileView({
           break;
       }
     },
-    [handle, router, selectTab, toggleFollow, currentUser?.id, toggleSubscription, handleDM],
+    [
+      handle,
+      router,
+      selectTab,
+      toggleFollow,
+      currentUser?.id,
+      toggleSubscription,
+      handleDM,
+      islandPokeLoading,
+      toggleIslandPoke,
+    ],
   );
   const island = useMemo(
     () =>

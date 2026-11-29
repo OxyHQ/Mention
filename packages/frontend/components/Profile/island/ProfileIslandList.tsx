@@ -60,6 +60,9 @@ const SUMMARY_KINDS = new Set([
   'stat',
   'about',
   'inCommon',
+  'subscribe',
+  'message',
+  'poke',
 ]);
 
 export interface ProfileIslandListProps {

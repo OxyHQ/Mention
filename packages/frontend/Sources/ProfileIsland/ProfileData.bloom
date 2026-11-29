@@ -27,6 +27,8 @@ public struct ProfileLabels: Codable, Equatable {
   public var follow: String = "Follow"
   public var following: String = "Following"
   public var followsYou: String = "Follows you"
+  /// The pinned post's context line.
+  public var pinned: String = "Pinned"
 }
 
 /// Everything above the tab strip (`ProfileContent` and `ProfileHeader`).
@@ -48,6 +50,10 @@ public struct ProfileSummary: Codable, Equatable {
   public var canMessage: Bool = false
   /// The reader is subscribed to the account's posts (the bell is filled).
   public var subscribed: Bool = false
+  /// Another's profile, not a federated account's: the poke is drawn (`usePoke`), filled when
+  /// the reader has poked.
+  public var canPoke: Bool = false
+  public var poked: Bool = false
   public var followsYou: Bool = false
   public var bio: [FeedRun] = []
   public var stats: [ProfileStat] = []

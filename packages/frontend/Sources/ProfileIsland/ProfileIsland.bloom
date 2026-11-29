@@ -12,8 +12,9 @@ let OVERLAP = 45.0
 /// The avatar: 90 across with a 4 ring in the page's fill (`ProfileHeader`'s surface fill).
 let AVATAR_BOX = 90.0
 let AVATAR_IMAGE = 82.0
-/// The circle icon buttons beside the follow (Bloom's md circle Button).
-let CIRCLE = 36.0
+/// The circle icon buttons beside the follow (Bloom's md circle Button in a Button.Group, on the
+/// group's glass: 44 on touch, measured against React Native's poke, 115 px at 2.625).
+let CIRCLE = 44.0
 /// The tab strip (Bloom's underline Tabs).
 let STRIP_TAB = 38.0
 /// The room under the last row (ProfileTabs' `paddingBottom: 100`).
@@ -64,7 +65,12 @@ public struct ProfileIsland: View {
 
   func rows() -> [ProfileListRow] {
     var out = [ProfileListRow(id: "\u{0}tabs")]
-    if let p = pinned { out.append(ProfileListRow(id: "pin:\(p.id)", post: p, pinned: true)) }
+    if let p = pinned {
+      // PostItem's `showPinned`: the "Pinned" context line above its name.
+      var shownPin = p
+      shownPin.pinned = summary?.labels.pinned ?? "Pinned"
+      out.append(ProfileListRow(id: "pin:\(p.id)", post: shownPin, pinned: true))
+    }
     for p in posts { out.append(ProfileListRow(id: p.id, post: p)) }
     return out
   }
@@ -126,12 +132,10 @@ struct ProfileTabStrip: View, Equatable {
       ScrollArea {
         Tabs(Binding(get: active, set: { key in onIntent(FeedIntent(kind: "tab", postId: "", href: key)) })) {
           for tab in tabs {
-            // Bloom's underline TabItem as Profile's strip draws it: regular weight, the chosen
-            // one in the primary ink, 16 in from each side.
+            // Bloom's underline TabItem: the body step (medium when chosen, in the primary ink),
+            // 10 in from each side (Tabs' underline geometry; the strip sets them 4 apart).
             TabItem(tab.key, tab.label)
-              .font(.md)
-              .leading("18px")
-              .padding(.horizontal, .lg)
+              .padding(.horizontal, "10")
               .frame(height: STRIP_TAB)
           }
         }
@@ -140,7 +144,7 @@ struct ProfileTabStrip: View, Equatable {
       }
       .axis(.horizontal)
     }
-    .background(.background)
+    .background(.surfaceFill)
     .border(.border, .thin, .bottom)
   }
 
@@ -168,7 +172,9 @@ struct ProfileSummaryView: View, Equatable {
       }
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .bottom, spacing: .none) {
+          // ProfileHeader's collapse: over the first 120 of scroll, down to 45% and 16 lower.
           ProfileAvatar(url: summary.avatar)
+            .scrollLinked(over: 0...120, scale: 0.45, y: 16)
           ProfileControls(summary: summary, onIntent: onIntent)
             .padding(.leading, .md)
             .grow()
@@ -250,7 +256,8 @@ struct ProfileSummaryView: View, Equatable {
       .padding(.bottom, .lg)
     }
     .alignment(.top)
-    .background(.background)
+    // ProfileShell's list header: the surface fill the screen sits on.
+    .background(.surfaceFill)
   }
 
   static func == (a: Self, b: Self) -> Bool { a.summary == b.summary }
@@ -269,13 +276,14 @@ struct ProfileAvatar: View, Equatable {
       }
     }
     .frame(width: AVATAR_BOX, height: AVATAR_BOX)
-    .background(.background)
+    .background(.surfaceFill)
     .corner(.full)
   }
 }
 
 /// The controls at the avatar row's end: on the reader's own profile Edit profile, Analytics
-/// and Settings; on another's the follow (the poke, the bell and the message are P2's).
+/// and Settings; on another's the poke (not a federated account's), the bell, the message and
+/// the follow.
 struct ProfileControls: View, Equatable {
   let summary: ProfileSummary
   let onIntent: (FeedIntent) -> Void
@@ -292,27 +300,44 @@ struct ProfileControls: View, Equatable {
         // Bloom's md circle Button, subtle.
         ZStack { Icon(.lineChart).size(.md) }
           .frame(width: CIRCLE, height: CIRCLE)
-          .background(.mutedFill)
           .corner(.full)
+          .glass()
           .onPress { send("analytics") }
         // Bloom's md circle Button, subtle.
         ZStack { Icon(.settings).size(.md) }
           .frame(width: CIRCLE, height: CIRCLE)
-          .background(.mutedFill)
           .corner(.full)
+          .glass()
           .onPress { send("settings") }
       } else {
+        // The poke: RiHand on the group's glass, filled in the text colour while poked (Button's
+        // `.pressed`).
+        if summary.canPoke {
+          if summary.poked {
+            ZStack { Icon(.hand).size(.md).foregroundStyle(.background) }
+              .frame(width: CIRCLE, height: CIRCLE)
+              .background(.foreground)
+              .corner(.full)
+              .onPress { send("poke") }
+          } else {
+            ZStack { Icon(.hand).size(.md) }
+              .frame(width: CIRCLE, height: CIRCLE)
+              .corner(.full)
+              .glass()
+              .onPress { send("poke") }
+          }
+        }
         if summary.canInteract {
           ZStack { Icon(summary.subscribed ? .notification3Fill : .notification3).size(.md) }
             .frame(width: CIRCLE, height: CIRCLE)
-            .background(.mutedFill)
             .corner(.full)
+            .glass()
             .onPress { send("subscribe") }
           if summary.canMessage {
             ZStack { Icon(.sendPlaneFill).size(.md) }
               .frame(width: CIRCLE, height: CIRCLE)
-              .background(.mutedFill)
               .corner(.full)
+              .glass()
               .onPress { send("message") }
           }
         }

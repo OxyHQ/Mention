@@ -337,8 +337,10 @@ public struct AvatarRail: View, Equatable {
 
 /// A context line above the name (PostItem's), its glyph hung in the avatar's column.
 public struct ContextLine: View, Equatable {
-  /// "Replying to" (its glyph the corner arrow), else "Reposted by" (the repost glyph).
+  /// "Replying to" (its glyph the corner arrow), else "Reposted by" (the repost glyph), or with
+  /// `pin` "Pinned" (the pushpin).
   let reply: Bool
+  var pin: Bool = false
   let text: String
   var onPress: () -> Void = {}
 
@@ -346,6 +348,8 @@ public struct ContextLine: View, Equatable {
     HStack(spacing: "3") {
       if reply {
         Icon(.cornerDownRight).size("13").foregroundStyle(.muted)
+      } else if pin {
+        Icon(.pushpin).size("13").foregroundStyle(.muted)
       } else {
         Icon(.repeat2).size("13").foregroundStyle(.muted)
       }
@@ -356,12 +360,12 @@ public struct ContextLine: View, Equatable {
     .onPress { onPress() }
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.reply == b.reply && a.text == b.text }
+  static func == (a: Self, b: Self) -> Bool { a.reply == b.reply && a.pin == b.pin && a.text == b.text }
 }
 
 /// How many context lines a post's row draws above its name.
 public func contextLines(_ post: FeedPost) -> Int {
-  (post.repostedBy == none ? 0 : 1) + (post.replyingTo == none ? 0 : 1)
+  (post.repostedBy == none ? 0 : 1) + (post.pinned == none ? 0 : 1) + (post.replyingTo == none ? 0 : 1)
 }
 
 /// One row: what PostItem draws for a post, a repost, a quote or a reply, in its place in a
@@ -394,6 +398,9 @@ public struct FeedRow: View, Equatable {
           VStack(alignment: .leading, spacing: .xs) {
             if let by = post.repostedBy {
               ContextLine(reply: false, text: "Reposted by \(by)", onPress: { send("reposter") })
+            }
+            if let label = post.pinned {
+              ContextLine(reply: false, pin: true, text: label)
             }
             if let to = post.replyingTo {
               ContextLine(reply: true, text: "Replying to \(to)", onPress: { send("parent") })
