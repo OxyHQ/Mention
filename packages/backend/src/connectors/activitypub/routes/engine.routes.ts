@@ -17,6 +17,7 @@ import { getPublicKey } from '../crypto';
 import { buildLocalActorObject, loadProfileBanner } from '../actorObject';
 import { actorService } from '../actor.service';
 import { inboxProcessingService } from '../inbox.service';
+import { buildInboundSignaturePolicy } from '../inboundSignaturePolicy';
 import { enqueueInboxActivity } from '../../../queue/producers';
 import { webfingerCacheKey } from '../webfingerCache';
 import { withWebfingerAliasDomains } from '../webfingerAliasDomains';
@@ -196,6 +197,18 @@ export const actorRouter = createActorRouter({
     // origin Host to api.mention.earth while Mastodon signs over mention.earth
     // (forwarded in X-Forwarded-Host). Reconstruct the signed `host` line from it.
     trustForwardedHost: true,
+    // What a signature must cover (`FEDERATION_SIGNATURE_POLICY`). The hosts
+    // are the ones this service takes deliveries on: every actor document
+    // advertises its inboxes on the federation domain, and the API host serves
+    // the same `/ap` routes directly.
+    signaturePolicy: buildInboundSignaturePolicy({
+      mode: config.federation.signaturePolicy,
+      expectedHosts: [
+        config.federation.domain,
+        config.federation.actorDomain,
+        new URL(config.web.apiOrigin).host,
+      ],
+    }),
     enqueueInboxActivity: (job) => enqueueInboxActivity(job),
     processInboxActivity: (activity, verifiedActorUri) =>
       inboxProcessingService.processInboxActivity(activity, verifiedActorUri),

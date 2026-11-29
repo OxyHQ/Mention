@@ -487,6 +487,17 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
+    /**
+     * The minimum an inbound HTTP Signature must cover at the `/ap` inboxes:
+     * `off` applies none, `report` (default) gives the same verdicts as `off`
+     * and counts what falls short, `enforce` refuses it. `enforce` needs at
+     * least 72 hours of `report` data first (docs/federation-behaviors.md).
+     * `connectors/activitypub/inboundSignaturePolicy.ts`.
+     */
+    FEDERATION_SIGNATURE_POLICY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'report', 'enforce']).default('report'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
@@ -1135,6 +1146,7 @@ export const config = {
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
     discoveryAdmission: environment.FEDERATION_DISCOVERY_ADMISSION,
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
+    signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,

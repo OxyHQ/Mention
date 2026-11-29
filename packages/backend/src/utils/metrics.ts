@@ -54,6 +54,26 @@ const DEFINITIONS = {
     help: 'ActivityPub content normalization decisions by bounded ingest path',
     labelNames: ['path', 'decision'],
   },
+  federation_signature_evaluation_total: {
+    kind: 'counter',
+    help: 'Inbound signatures evaluated against the signature policy, by mode, verdict, sender software and whether they met the minimum',
+    labelNames: ['mode', 'outcome', 'software', 'compliant'],
+  },
+  /**
+   * `sender_host` is the one label here that comes from traffic, and it is
+   * bounded by its only writer (`connectors/activitypub/inboundSignaturePolicy.ts`)
+   * before it arrives: a host is named only for an accepted (authenticated)
+   * signature, and only for the first 64 software/host pairs a process sees; the
+   * rest are `other`, and a rejected one is `unauthenticated`. With 21 softwares
+   * and 17 violations the ceiling in one process, which runs one mode, is
+   * (64 + 21) x 17 accepted + 21 x 17 rejected = 1 802 series.
+   */
+  federation_signature_violation_total: {
+    kind: 'counter',
+    help: 'What inbound signatures lacked under the signature policy, one count per violation per request',
+    labelNames: ['mode', 'outcome', 'software', 'sender_host', 'violation'],
+    maxSeries: 2_048,
+  },
   post_equivalence_decision_total: {
     kind: 'counter',
     help: 'Cross-post equivalence decisions, by outcome and the evidence (or the refusal) behind it',

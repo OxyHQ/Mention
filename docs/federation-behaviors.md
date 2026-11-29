@@ -25,6 +25,64 @@ to oxy-api or `@oxy.so/federation`, and Mention adapts once it ships.
 | FEP-1b12 communities hosted here, outbound          | Members' posts relayed as `Announce`; removals and bans | `communityRelay.ts`, `communityPosting.ts`                                     |
 | Private signing keys at rest                        | None stored in Mention (custody in oxy-api)             | migration 0061                                                                 |
 
+## Inbound signature policy (`FEDERATION_SIGNATURE_POLICY`)
+
+Beyond verifying, `@oxy.so/federation` can require a minimum an inbound HTTP
+Signature covers; the `signaturePolicy` module there lists the minimum and what
+each fediverse server signs. Mention applies it at both `/ap` inboxes
+(`connectors/activitypub/inboundSignaturePolicy.ts`):
+
+| Value              | Effect                                                               |
+| ------------------ | -------------------------------------------------------------------- |
+| `off`              | No minimum is applied or counted.                                    |
+| `report` (default) | Every verdict is the same as `off`; each signature is counted.       |
+| `enforce`          | A request short of the minimum is refused (401) before its key read. |
+
+The hosts a signature may name are the federation domain, the actor domain
+(every actor document advertises its inboxes there) and the host of
+`MENTION_API_ORIGIN`, which serves the same routes directly. No actor document
+points at a web or API alias host, so those are not listed; a delivery signed for
+one would show as `host-unexpected`.
+
+**Metrics** (CloudWatch EMF, `Mention/Backend`, log properties, so read them in
+Logs Insights):
+
+- `federation_signature_evaluation_total` by `mode`, `outcome`, `software`,
+  `compliant`: one count per evaluated request. The denominator.
+- `federation_signature_violation_total` by `mode`, `outcome`, `software`,
+  `sender_host`, `violation`: one count per violation, so a request lacking two
+  things counts twice.
+
+Only `outcome=accepted` is authenticated. A rejected evaluation is whatever the
+caller sent: its `sender_host` is `unauthenticated` and its `software` is only a
+claim. Each backend process names the first 64 software/host pairs it sees fall
+short; later ones are `other`.
+
+```
+filter ispresent(federation_signature_evaluation_total) and outcome = "accepted"
+| stats sum(federation_signature_evaluation_total) as requests by software, compliant
+```
+
+```
+filter ispresent(federation_signature_violation_total) and outcome = "accepted"
+| stats sum(federation_signature_violation_total) as violations by software, sender_host, violation
+| sort violations desc
+```
+
+**Before `enforce`:** at least 72 hours of `report` data, and every accepted
+violation accounted for. What `enforce` would newly refuse is the
+`outcome=accepted, compliant=false` share: it should be under 0.1 % of accepted
+requests, with no software and no server people here follow among them (check
+`software` rows one by one: a small server's whole traffic can hide in a low
+total) and no unexplained `other` host. A `host-unexpected` for a host of ours
+means the list above is wrong, not the sender.
+
+In `enforce`, refusals show as `outcome=rejected, compliant=false`, without a
+host. Switching means naming `FEDERATION_SIGNATURE_POLICY` in the backend's
+`TASK_ENV_OVERRIDES_JSON` (`deploy-aws.yml`, `deploy-backend-config.yml`) and
+deploying; going back is `report` (or `off`) the same way. Removing the line
+does not remove the value: a revision derives from the running one.
+
 ## A handle that changed hands
 
 `federated_actors.acct` and `(domain, username)` are unique. A remote account
