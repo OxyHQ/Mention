@@ -153,6 +153,27 @@ describe('private mentions screen', () => {
     expect(rows[1].props.conversation.preview.attachment.label).toBe('Media');
   });
 
+  it('previews a mention as the name the post body draws, never its markup', () => {
+    // Private mentions always name someone, and the hydrated body stores each
+    // one as `[@Label](target)`. The preview is plain text, so it gets the label.
+    mockHook.conversations = [
+      conversation(
+        'root-5',
+        ['u1'],
+        { id: 'u1', username: 'ana', displayName: 'Ana' },
+        '[@Nate](nate) and [@@alice@example.social](https://example.social/@alice) see this',
+      ),
+    ];
+    const [row] = render().root.findAllByType('ListItem' as unknown as React.ElementType);
+
+    expect(row.props.conversation.preview).toEqual({
+      text: 'Nate and @alice@example.social see this',
+      sender: undefined,
+    });
+    expect(row.props.label).toContain('Nate and @alice@example.social see this');
+    expect(row.props.label).not.toContain('](');
+  });
+
   it('keeps an empty or failed read inside the list', () => {
     const empty = render().root.findByType('EmptyState' as unknown as React.ElementType);
     expect(empty.props.title).toBe('No private mentions yet');
