@@ -146,6 +146,20 @@ describe('the confirmation a live run needs', () => {
     expect(purgeOptionsFromEnv({ DRY_RUN: '' }).dryRun).toBe(true);
   });
 
+  it('refuses a PURGE_ACTOR_URI that is set but names no actor, dry or live', () => {
+    for (const PURGE_ACTOR_URI of ['', '   ', 'gone']) {
+      expect(() => purgeOptionsFromEnv({ PURGE_ACTOR_URI })).toThrow(/not an actor URL/);
+      expect(() =>
+        purgeOptionsFromEnv({
+          DRY_RUN: 'false',
+          CONFIRM_ADMIN_MUTATION: GONE_ACTOR_PURGE_SCRIPT,
+          PURGE_ACTOR_URI,
+        }),
+      ).toThrow(/not an actor URL/);
+    }
+    expect(purgeOptionsFromEnv({}).actorUris).toBeUndefined();
+  });
+
   it('refuses a live run that does not name the script', () => {
     expect(() => purgeOptionsFromEnv({ DRY_RUN: 'false' })).toThrow(/refusing/);
     expect(() =>
@@ -204,6 +218,14 @@ describe('what the origin has to answer', () => {
       return { response: stream, status: 200, headers: { 'content-type': 'text/html' } };
     });
     expect((await confirmActorGone(GONE)).verdict).toBe('unconfirmed');
+  });
+
+  it('confirms nothing from an answer too large to read, whatever its status', async () => {
+    const huge = { id: GONE, type: 'Tombstone', summary: 'x'.repeat(3 * 1024 * 1024) };
+    for (const status of [200, 410]) {
+      answers(status, huge);
+      expect((await confirmActorGone(GONE)).verdict).toBe('unconfirmed');
+    }
   });
 
   it('never asks about one of our own actors', async () => {
@@ -274,6 +296,45 @@ describe('a dry run', () => {
     const report = await purge(['gone'], { previewPostsPerActor: 2 });
 
     expect(report).toMatchObject({ truncatedActors: 1, posts: { matched: 2 } });
+  });
+});
+
+describe('what a dry run previews', () => {
+  it('starts where the next live run would, and leaves the cursor alone', async () => {
+    await tombstoned('one');
+    await tombstoned('two');
+    await postBy('one', 1);
+    await postBy('two', 1);
+    const run = (options: GoneActorPurgeOptions) =>
+      purge(['one', 'two'], { ignoreCursor: false, actorLimit: 1, ...options });
+    const live = await run({ dryRun: false });
+    confirmGone.mockClear();
+
+    const preview = await run({});
+    const again = await run({});
+
+    expect(preview.resumedFrom).toBe(live.cursor);
+    expect(again).toEqual(preview);
+    expect(preview.posts.deletable).toBe(1);
+    // The actor the preview showed is the one the next live run takes.
+    const [previewed] = confirmGone.mock.calls[0];
+    confirmGone.mockClear();
+    await run({ dryRun: false });
+    expect(confirmGone.mock.calls[0][0]).toBe(previewed);
+  });
+
+  it('can look from the beginning without forgetting the cursor', async () => {
+    await tombstoned('one');
+    await postBy('one', 1);
+    const run = (options: GoneActorPurgeOptions) =>
+      purge(['one'], { ignoreCursor: false, ...options });
+    await run({ dryRun: false, actorLimit: 1 });
+
+    const restarted = await run({ resetCursor: true });
+
+    expect(restarted.resumedFrom).toBeNull();
+    expect(restarted.actorsScanned).toBe(1);
+    expect((await run({})).resumedFrom).not.toBeNull();
   });
 });
 

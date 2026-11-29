@@ -81,7 +81,9 @@ export interface OriginAnswer {
 /**
  * Ask `actorUri`'s origin whether the account is permanently gone: `410`, or a
  * `Tombstone` with that id. Redirects are not followed — another URL's answer is
- * not this actor's.
+ * not this actor's. `signedFetch` bounds the body (`ACTIVITYPUB_JSON_MAX_BYTES`,
+ * an error status included) and the signal bounds the whole read; either limit
+ * confirms nothing.
  */
 export async function confirmActorGone(actorUri: string): Promise<OriginAnswer> {
   const unconfirmed = (detail: string): OriginAnswer => ({ verdict: 'unconfirmed', detail });
@@ -163,6 +165,8 @@ export interface GoneActorPurgeReport {
   repliesKept: number;
   /** Actors a dry run saw only the first posts of. */
   truncatedActors: number;
+  /** The stored cursor this run started after; null from the beginning. */
+  resumedFrom: string | null;
   /** The last actor id fully processed. */
   cursor: string | null;
   passCompleted: boolean;
@@ -171,12 +175,17 @@ export interface GoneActorPurgeReport {
 }
 
 export interface GoneActorPurgeOptions {
-  /** Defaults to `true`: reads and asks the origins, writes nothing. */
+  /**
+   * Defaults to `true`: reads and asks the origins, writes nothing. It starts
+   * where the next live run would (the stored cursor), but is not bounded by
+   * `postLimit`, so its counts may span several live runs.
+   */
   dryRun?: boolean;
   /** Narrow the walk to these actors: a canary, and the suite. */
   actorUris?: readonly string[];
   /** Neither read nor write the stored cursor (a targeted run). */
   ignoreCursor?: boolean;
+  /** Start from the beginning; a live run also forgets the stored cursor. */
   resetCursor?: boolean;
   actorLimit?: number;
   postLimit?: number;
@@ -366,13 +375,14 @@ export async function purgeGoneActorContent(
   const confirmGone = options.confirmGone ?? confirmActorGone;
   const lookupAccount = options.lookupAccount ?? lookupGoneAccount;
   const confirmArchivedAccount = options.confirmArchivedAccount ?? confirmArchivedRemoteAccount;
-  const useCursor = !dryRun && !options.ignoreCursor;
+  const readsCursor = !options.ignoreCursor;
+  const writesCursor = readsCursor && !dryRun;
 
-  if (options.resetCursor && useCursor) {
+  if (options.resetCursor && writesCursor) {
     await clearAdminScriptCursor(GONE_ACTOR_PURGE_SCRIPT, CURSOR_SCOPE);
   }
   const stored =
-    useCursor && !options.resetCursor
+    readsCursor && !options.resetCursor
       ? await readAdminScriptCursor(GONE_ACTOR_PURGE_SCRIPT, CURSOR_SCOPE)
       : null;
   // A finished pass starts a new one, which asks the unconfirmed origins again.
@@ -395,6 +405,7 @@ export async function purgeGoneActorContent(
     },
     repliesKept: 0,
     truncatedActors: 0,
+    resumedFrom: resumed?.cursor ?? null,
     cursor: resumed?.cursor ?? null,
     passCompleted: false,
     postLimitReached: false,
@@ -403,7 +414,7 @@ export async function purgeGoneActorContent(
   const scannedBefore = resumed?.scanned ?? 0;
 
   const saveCursor = async (completed: boolean): Promise<void> => {
-    if (!useCursor || report.cursor === null) return;
+    if (!writesCursor || report.cursor === null) return;
     const recorded = await recordAdminScriptCursor(GONE_ACTOR_PURGE_SCRIPT, CURSOR_SCOPE, {
       cursor: report.cursor,
       scanned: scannedBefore + report.actorsScanned,

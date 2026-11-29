@@ -14,7 +14,10 @@
  *
  *   DRY_RUN                    `false` deletes; anything else only reports (default).
  *                              A dry run asks the origins and reads; it writes nothing.
- *   PURGE_ACTOR_URI            only this actor (a canary); the stored cursor is not used
+ *                              It starts after the stored cursor, as the next live run
+ *                              would, and is not bounded by PURGE_POST_LIMIT.
+ *   PURGE_ACTOR_URI            only this actor (a canary); the stored cursor is not used.
+ *                              Set but empty or not a URL, the run is refused
  *   PURGE_ACTOR_LIMIT          actors examined this run (default 100)
  *   PURGE_POST_LIMIT           posts a live run may delete (default 5000)
  *   PURGE_BATCH_SIZE           posts per batch (default 25)
@@ -62,6 +65,10 @@ export function purgeOptionsFromEnv(env: Environment): GoneActorPurgeOptions {
   const dryRun = (env.DRY_RUN ?? 'true').trim().toLowerCase() !== 'false';
   assertAdminMutationAllowed({ scriptName: GONE_ACTOR_PURGE_SCRIPT, dryRun, environment: env });
   const actorUri = env.PURGE_ACTOR_URI?.trim();
+  // Set but unusable must never widen the run to every actor.
+  if (env.PURGE_ACTOR_URI !== undefined && !(actorUri && URL.canParse(actorUri))) {
+    throw new Error('PURGE_ACTOR_URI is set but is not an actor URL; unset it to walk every actor');
+  }
   return {
     dryRun,
     ...(actorUri ? { actorUris: [actorUri], ignoreCursor: true } : {}),

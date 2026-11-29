@@ -9,6 +9,8 @@ import { eq, or, sql, type SQL } from 'drizzle-orm';
 
 const mocks = vi.hoisted(() => ({
   lookupMany: vi.fn(),
+  invalidatePost: vi.fn(),
+  purgePostPages: vi.fn(),
 }));
 
 vi.mock('../../../connectors/activitypub/crypto', () => ({
@@ -22,7 +24,13 @@ vi.mock('../../../utils/oxyHelpers', () => ({
 vi.mock('../../../connectors/activitypub/outbox.service', () => ({
   outboxSyncService: { syncOutboxPosts: vi.fn() },
 }));
-vi.mock('../../../services/webshell/postPageEdgePurge', () => ({ purgePostPages: vi.fn() }));
+vi.mock('../../../services/webshell/postPageEdgePurge', () => ({
+  purgePostPages: mocks.purgePostPages,
+}));
+vi.mock('../../../services/posts/postDetailCache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/posts/postDetailCache')>()),
+  invalidate: mocks.invalidatePost,
+}));
 
 import { PostType } from '@mention/shared-types';
 import { actorlessPostOfActorSql } from '../../../connectors/activitypub/helpers';
@@ -31,12 +39,14 @@ import { postMatchesFederatedObjectSql } from '../../../connectors/shared/upstre
 import type { PostRecordInput } from '../../../db/posts/postRecord';
 import { deliveredByActorSql } from '../../../db/posts/postTransportCopyRepository';
 import { closePostgres, connectPostgres, getDb } from '../../../db/postgres';
+import { postTransportCopies } from '../../../db/schema/postContent';
 import { posts } from '../../../db/schema/posts';
 import { scansOfPosts } from '../../helpers/queryPlans';
 import {
   clearFederationScope,
   federationScope,
   seedActor,
+  seedFollow,
   seedPost,
 } from '../../helpers/federationFixtures';
 
@@ -110,6 +120,8 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await clearFederationScope(scope);
+  mocks.invalidatePost.mockReset();
+  mocks.purgePostPages.mockReset();
   mocks.lookupMany.mockReset();
   mocks.lookupMany.mockImplementation(async (ids: string[]) => ({
     found: ids.flatMap((id) => (OXY_TYPES.has(id) ? [{ id, type: OXY_TYPES.get(id) }] : [])),
@@ -183,7 +195,12 @@ describe('a post deleted at its origin', () => {
   });
 
   it('keeps a reply whose author Oxy cannot answer for', async () => {
-    mocks.lookupMany.mockRejectedValue(new Error('Oxy is down'));
+    // Oxy answers for the post's owner and fails for the replier.
+    mocks.lookupMany.mockImplementation(async (ids: string[]) =>
+      ids.includes(REMOTE_REPLIER)
+        ? { found: [], missing: [], failed: ids }
+        : { found: [{ id: AUTHOR, type: 'federated' }], missing: [], failed: [] },
+    );
     const original = await remotePost();
     const theirs = await remoteReply(original.id);
 
@@ -201,6 +218,89 @@ describe('a post deleted at its origin', () => {
     await deletePostSubtree(mine.id, eq(posts.oxyUserId, LOCAL));
 
     expect(await row(other.id)).toBeUndefined();
+  });
+
+  it('drops the cached copy of every reply that stays', async () => {
+    const original = await remotePost();
+    const mine = await localReply(original.id);
+    const continuation = await seedPost(scope, { oxyUserId: LOCAL, threadId: original.id });
+
+    await deliver(NOTE);
+
+    for (const kept of [mine.id, continuation.id]) {
+      expect(mocks.invalidatePost).toHaveBeenCalledWith(kept);
+      expect(mocks.purgePostPages).toHaveBeenCalledWith(expect.arrayContaining([kept]), 'delete');
+    }
+  });
+});
+
+describe('a Delete of a post a person here owns now', () => {
+  /** A post of the signing actor that a Move or a projection re-owned. */
+  const ownedBy = (oxyUserId: string) => remotePost({ oxyUserId });
+
+  it('keeps it', async () => {
+    const adopted = await ownedBy(MOVED_HERE);
+
+    await deliver(NOTE);
+
+    expect(await row(adopted.id)).toBeDefined();
+  });
+
+  it('keeps a legacy row with no actor URI too', async () => {
+    const adopted = await seedPost(scope, {
+      oxyUserId: MOVED_HERE,
+      federation: { activityId: NOTE },
+    });
+
+    await deliver(NOTE);
+
+    expect(await row(adopted.id)).toBeDefined();
+  });
+
+  it('is retried, removing nothing, while Oxy cannot say who owns it', async () => {
+    mocks.lookupMany.mockResolvedValue({ found: [], missing: [], failed: [AUTHOR] });
+    const original = await remotePost();
+
+    await expect(deliver(NOTE)).rejects.toThrow(/who owns/);
+
+    expect(await row(original.id)).toBeDefined();
+  });
+
+  it("still removes an archived remote account's post, which Oxy lists to nobody", async () => {
+    mocks.lookupMany.mockResolvedValue({ found: [], missing: [AUTHOR], failed: [] });
+    const original = await remotePost();
+
+    await deliver(NOTE);
+
+    expect(await row(original.id)).toBeUndefined();
+  });
+
+  it('keeps a post of an unlisted account that holds follows here', async () => {
+    mocks.lookupMany.mockResolvedValue({ found: [], missing: [LOCAL], failed: [] });
+    await seedFollow(scope, {
+      localUserId: LOCAL,
+      remoteActorUri: OTHER_URI,
+      direction: 'outbound',
+      status: 'accepted',
+    });
+    const adopted = await ownedBy(LOCAL);
+
+    await deliver(NOTE);
+
+    expect(await row(adopted.id)).toBeDefined();
+  });
+
+  it('keeps a post whose owner merged into an account here', async () => {
+    mocks.lookupMany.mockResolvedValue({
+      found: [{ id: LOCAL, type: 'local' }],
+      missing: [],
+      failed: [],
+    });
+    const original = await remotePost();
+
+    await deliver(NOTE);
+
+    expect(await row(original.id)).toBeDefined();
   });
 });
 
@@ -242,6 +342,23 @@ describe('a legacy post stored with no actor URI', () => {
 
     expect(await row(post.id)).toBeDefined();
     expect(actorlessPostOfActorSql(scope.origin)).toBeUndefined();
+  });
+
+  it("is not claimed through a delivered copy when it is outside the signer's path", async () => {
+    const note = `${OTHER_URI}/statuses/5`;
+    const post = await legacy(note);
+    await getDb()
+      .insert(postTransportCopies)
+      .values({
+        objectUri: note,
+        postId: post.id,
+        actorUri: AUTHOR_URI,
+        facts: { text: 'a post', media: [], sensitive: false } as never,
+      });
+
+    await deliver(note);
+
+    expect(await row(post.id)).toBeDefined();
   });
 
   it('leaves a post stamped with another actor to that actor', async () => {

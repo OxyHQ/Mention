@@ -42,6 +42,7 @@ vi.mock('../../services/posts/PostHydrationService', () => ({
   resolveUserSummaries: (...args: unknown[]) => resolveUserSummaries(...args),
 }));
 
+import { deletePostRecord, loadPostRecord } from '../../db/posts/postRepository';
 import { closePostgres, connectPostgres } from '../../db/postgres';
 import { clearServiceScope, seedPost, serviceScope } from '../helpers/serviceFixtures';
 import { threadSlicingService } from '../../services/posts/ThreadSlicingService';
@@ -377,6 +378,42 @@ describe('ThreadSlicingService thread children visibility', () => {
     expect(slices[0]._sliceKey).toBe(`${root.id}+${child.id}`);
     expect(slices[0].reason?.type).toBe('selfThread');
     expect(additionalPostIds).toEqual([child.id]);
+  });
+
+  it('does not take a reply that lost its parent for the thread root', async () => {
+    const author = scope.user('orphan-thread-author');
+    const replier = scope.user('orphan-replier');
+    const root = await seedPost(scope, { oxyUserId: author });
+    const child = await seedPost(scope, {
+      oxyUserId: author,
+      parentPostId: root.id,
+      threadId: root.id,
+    });
+    const removed = await seedPost(scope, {
+      oxyUserId: replier,
+      parentPostId: root.id,
+      threadId: root.id,
+    });
+    const reply = await seedPost(scope, {
+      oxyUserId: replier,
+      parentPostId: removed.id,
+      threadId: root.id,
+    });
+    // `ON DELETE SET NULL`: the reply stays in the thread with no parent.
+    await deletePostRecord(removed.id, undefined);
+    const orphan = await loadPostRecord(reply.id);
+    expect(orphan).toMatchObject({ isReply: true, threadId: root.id });
+    expect(orphan?.parentPostId).toBeFalsy();
+
+    // The orphan follows the root on the page: read as a root, its author would
+    // replace the thread's and the real continuation would be lost.
+    const { slices, additionalPostIds } = await threadSlicingService.sliceFeed(
+      [{ ...root, threadId: root.id }, orphan as PostRecord],
+      { enableThreadGrouping: true, enableReplyContext: false, maxSliceSize: 3 },
+    );
+
+    expect(additionalPostIds).toEqual([child.id]);
+    expect(slices[0].reason?.type).toBe('selfThread');
   });
 
   it('caps a slice at maxSliceSize, fetching no more children than can fit', async () => {

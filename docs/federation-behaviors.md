@@ -165,7 +165,15 @@ Instagram deletion, the federated cleanup scripts) goes through
 - **Legacy rows stored with no actor URI** are matched when their activity id is
   under the signing actor's own path (`actorlessPostOfActorSql`; never for an
   actor at a host's root). The object id selects the row through its index and the
-  path only filters it.
+  path only filters it. A delivered transport copy does not make such a row the
+  signer's.
+- **A post a person here owns now stays.** A Move or an identity projection
+  re-owns a source's posts; an inbound ActivityPub `Delete` (or an edit that
+  leaves nothing to store) then removes nothing. Oxy is asked who owns the post
+  (`isAccountHere`): a listed non-federated account, or an unlisted one with a
+  signing key or follow edges of its own here, is a person here. When Oxy cannot
+  be asked, the activity fails and is retried.
+- Cached copies of the replies and continuations that stay are dropped.
 
 ## Purging a deleted account's content
 
@@ -189,9 +197,12 @@ An actor is purged only when all of these hold at purge time:
 Of that actor's posts, one stays when anyone not provably federated authors or
 co-authors it, or another transport also delivered it. No reply is swept along:
 other people's replies stay with no parent. Not reached: legacy rows with neither
-an actor URI nor an author. `PURGE_ACTOR_URI` narrows a run to one actor;
-`PURGE_ACTOR_LIMIT` (100), `PURGE_POST_LIMIT` (5000) and `PURGE_BATCH_SIZE` (25)
-bound it, the backfill throttle paces it, and a live run resumes from its cursor.
+an actor URI nor an author. `PURGE_ACTOR_URI` narrows a run to one actor (set but
+empty or not a URL, the run is refused); `PURGE_ACTOR_LIMIT` (100),
+`PURGE_POST_LIMIT` (5000) and `PURGE_BATCH_SIZE` (25) bound it, the backfill
+throttle paces it, and a live run resumes from its cursor. A dry run starts after
+that same cursor and writes nothing; it is not bounded by `PURGE_POST_LIMIT`, so
+its counts may span several live runs.
 
 ## A remote account's pinned post, live
 

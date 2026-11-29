@@ -193,6 +193,12 @@ export const publishScheduledPostNow = async (req: AuthRequest, res: Response) =
       if (own && own.status === 'published') {
         return res.status(409).json({ message: 'This post has already been published' });
       }
+      // A scheduled post that is a draft now lost the post it replies to.
+      if (own && own.status === 'draft' && target.status === 'scheduled') {
+        return res.status(409).json({
+          message: 'The post this replies to is gone. It was moved to your drafts.',
+        });
+      }
       return res.status(404).json({ message: 'Post not found' });
     }
 

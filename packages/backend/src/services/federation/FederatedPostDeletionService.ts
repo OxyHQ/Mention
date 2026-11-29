@@ -32,7 +32,7 @@ async function remoteReplyAuthors(
         or(isNotNull(posts.federationActorUri), isNotNull(posts.federationActivityId)),
       ),
     )
-    // A subtree with more replies than this is refused whoever wrote them.
+    // Past this many authors the rest are not asked about, so their replies stay.
     .limit(MAX_DELETION_TARGETS + 1);
   const ids = authors.flatMap((row) => (row.oxyUserId ? [row.oxyUserId] : []));
   return ids.length > 0 ? classifyRemote(ids) : new Set();
@@ -43,7 +43,8 @@ async function remoteReplyAuthors(
  * The actor URI remains part of the DELETE claim for inbox authorization and
  * for administrative cleanup of old federated rows alike. `null` claims a row
  * stored with no actor at all (the dependency import once stored boosted
- * originals without one), which the caller has already matched to its owner.
+ * originals without one): an inbound caller first matches it to the signer's own
+ * path, an administrative one names it.
  *
  * Replies people HERE wrote are kept: the post's network takes back only what
  * came from it (`ReplyRemoval`). A reply whose author Oxy cannot answer for is

@@ -1039,8 +1039,8 @@ export function activityIdUnderActor(actorUri: string): SQL {
  * id lives under the actor's own path. Undefined for an actor at a host's root,
  * whose path would claim every post on that host.
  *
- * A FILTER on rows another predicate already selected by index: `starts_with`
- * drives no index on `posts`.
+ * `starts_with` drives no index on `posts`: use it only to narrow rows another
+ * predicate selects by index (the object id, or the author).
  */
 export function actorlessPostOfActorSql(actorUri: string): SQL | undefined {
   if (!URL.canParse(actorUri) || new URL(actorUri).pathname.replace(/\/+$/, '') === '') {

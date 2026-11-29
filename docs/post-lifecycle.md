@@ -56,6 +56,11 @@ post is classified and ranked once it exists.
   restamps a draft's `created_at` to the publish moment; a scheduled post keeps
   its own. A draft is edited in place (`PUT /posts/:id`, exempt from the
   30-minute window like a scheduled post) and is never part of a thread.
+- **A scheduled reply never goes out detached.** When the post it answers is
+  deleted while it waits (by its network, an account erasure or any removal that
+  keeps replies), the claim refuses it and moves it, with the author's scheduled
+  posts that continue it, to drafts (`services/scheduling/scheduledChain.ts`).
+  Only the author's publish of that draft sends it.
 - **Erasing an ACCOUNT is not a loop over `deletePost`.** When Oxy reports an
   account deleted, `services/accounts/accountErasure/erasePosts.ts` walks the account's
   posts in batches and reuses `cascadePostReferences`, but it KEEPS other

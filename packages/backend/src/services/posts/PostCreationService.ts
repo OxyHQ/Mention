@@ -58,7 +58,11 @@ import { mediaMetadataService } from '../media/MediaMetadataService';
 import { enrichIngestedPosts } from './postEnrichment';
 import { authorVariants, declaredBaseLanguages, toStoredContent } from './postVariants';
 import { recordRecentReplierForPost } from './PostRecentReplierService';
-import { parentHasPublished } from '../scheduling/scheduledChain';
+import {
+  isDetachedReply,
+  parentHasPublished,
+  parkDetachedScheduledReply,
+} from '../scheduling/scheduledChain';
 import { assertLaneAssignable } from '../../utils/laneAssignment';
 import { resolveNativePostCommunity } from '../communities/communityPosting';
 import {
@@ -751,9 +755,13 @@ class PostCreationService {
    * `services/scheduling/scheduledChain.ts`: `scheduled -> published` is one-way, so the
    * reading can only err toward waiting.
    *
+   * **A scheduled reply whose parent is gone is never published.** It moves to
+   * its author's drafts instead, with what continues it, and only their own
+   * publish of that draft sends it.
+   *
    * Returns `null` when the post was not claimable — gone, not this owner's,
-   * already published, or still behind its parent — leaving the caller to tell
-   * those apart if it needs to.
+   * already published, still behind its parent, or just moved to drafts — leaving
+   * the caller to tell those apart if it needs to.
    */
   async claimAndPublishScheduledPost(params: {
     postId: string;
@@ -761,11 +769,23 @@ class PostCreationService {
     from?: ClaimablePostStatus;
   }): Promise<PostRecord | null> {
     const [pending] = await getDb()
-      .select({ parentPostId: posts.parentPostId })
+      .select({
+        parentPostId: posts.parentPostId,
+        isReply: posts.isReply,
+        status: posts.status,
+        oxyUserId: posts.oxyUserId,
+      })
       .from(posts)
       .where(eq(posts.id, params.postId))
       .limit(1);
     if (!pending) {
+      return null;
+    }
+    if ((params.from ?? 'scheduled') === 'scheduled' && isDetachedReply(pending)) {
+      const ownerId = pending.oxyUserId;
+      if (ownerId && (!params.ownerId || params.ownerId === ownerId)) {
+        await parkDetachedScheduledReply(params.postId, ownerId);
+      }
       return null;
     }
     if (!(await parentHasPublished(pending))) {
