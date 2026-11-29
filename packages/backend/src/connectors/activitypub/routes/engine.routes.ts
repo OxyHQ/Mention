@@ -18,7 +18,6 @@ import { buildLocalActorObject, loadProfileBanner } from '../actorObject';
 import { actorService } from '../actor.service';
 import { inboxProcessingService } from '../inbox.service';
 import { buildInboundSignaturePolicy } from '../inboundSignaturePolicy';
-import { processInboxInline } from '../../../queue/inboxInline';
 import { enqueueInboxActivity } from '../../../queue/producers';
 import { webfingerCacheKey } from '../webfingerCache';
 import { withWebfingerAliasDomains } from '../webfingerAliasDomains';
@@ -212,11 +211,14 @@ export const actorRouter = createActorRouter({
     }),
     enqueueInboxActivity: (job) => enqueueInboxActivity(job),
     // The path with no queue: a `Delete` that cannot be applied yet is retried
-    // here instead of being lost (`queue/inboxInline`).
-    processInboxActivity: (activity, verifiedActorUri) =>
-      processInboxInline({ activity, verifiedActorUri }, (job) =>
+    // here instead of being lost (`queue/inboxInline`). Loaded on use, so the
+    // router does not pull the queue and database layers in with it.
+    processInboxActivity: async (activity, verifiedActorUri) => {
+      const { processInboxInline } = await import('../../../queue/inboxInline.js');
+      await processInboxInline({ activity, verifiedActorUri }, (job) =>
         inboxProcessingService.processInboxActivity(job.activity, job.verifiedActorUri),
-      ),
+      );
+    },
   },
   fetchFollowPage,
   // A community's moderators — its active members, as Oxy publishes them — for
