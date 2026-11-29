@@ -222,8 +222,11 @@ export async function pageLocalUsersWithRemoteFollowers(
   after: string,
   limit: number,
   db: DatabaseOrTransaction = getDb(),
+  edge: FollowFilter = REMOTE_FOLLOWER_EDGE,
 ): Promise<string[]> {
-  const clauses = followClauses(REMOTE_FOLLOWER_EDGE) ?? [];
+  // `null` means no row can match (an empty status list): answer that, never run unfiltered.
+  const clauses = followClauses(edge);
+  if (!clauses) return [];
   const rows = await db
     .selectDistinct({ localUserId: federatedFollows.localUserId })
     .from(federatedFollows)
@@ -240,8 +243,11 @@ export async function pageLocalUsersWithRemoteFollowers(
 export async function remoteFollowerHostCounts(
   localUserId: string,
   db: DatabaseOrTransaction = getDb(),
+  edge: FollowFilter = REMOTE_FOLLOWER_EDGE,
 ): Promise<Record<string, number>> {
-  const clauses = followClauses({ ...REMOTE_FOLLOWER_EDGE, localUserId }) ?? [];
+  // `null` means no row can match (an empty status list): answer that, never run unfiltered.
+  const clauses = followClauses({ ...edge, localUserId });
+  if (!clauses) return {};
   const rows = await db
     .select({ remoteActorUri: federatedFollows.remoteActorUri })
     .from(federatedFollows)
