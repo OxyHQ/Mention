@@ -10,6 +10,7 @@ import { logger } from '../utils/logger';
 import {
   activityPubConnector,
   isOutboxMarkedUnavailable,
+  isPermanentlyUnavailableOutboxReason,
 } from './activitypub/ActivityPubConnector';
 import {
   findActorByUri,
@@ -35,6 +36,8 @@ import {
 import { resolveOxyIdentity } from './oxyIdentity';
 import { isAbsoluteHttpUrl } from './shared/url';
 import { connectorRegistry } from './index';
+import { federatedProfileSync } from './federatedProfileSync';
+import { readAtprotoAccountOnView } from './atproto/viewRead';
 import {
   backfillFollowedTransport,
   followTransport,
@@ -748,7 +751,9 @@ export function buildActorPostsScopeSql(actor: { uri: string; oxyUserId?: string
 /**
  * GET /federation/actor/posts?uri=...&cursor=...
  * Get posts from a federated actor stored locally (any network). The empty-state
- * background sync dispatches by the actor's protocol.
+ * background sync dispatches by the actor's protocol, behind the profile view
+ * cooldown and policy (`federatedProfileSync.readForActorPosts`); `syncing` is
+ * only reported for a sync that is starting or running.
  */
 router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
   if (!requireAnyConnector(res)) return;
@@ -774,31 +779,41 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
     // If no local posts and no cursor (first page), trigger an async backfill
     // dispatched by the actor's network.
     if (posts.length === 0 && !parsed.data.cursor) {
+      const viewer = { signedIn: Boolean(req.user?.id) };
       // An Instagram identity — a kilogram bridge actor, whose outbox is always an
       // empty collection, or an `instagram-graph` actor — reads its posts from
       // the Graph API instead. `syncing` only while a first sync has never
       // finished, so the empty profile does not flicker on every cooldown.
       if (instagramGraphConnector.enabled && instagramGraphConnector.isInstagramIdentity(actor)) {
-        instagramGraphConnector.syncOnProfileView(actor);
+        const gate = await federatedProfileSync.readForActorPosts(actor, viewer, async () => {
+          instagramGraphConnector.syncOnProfileView(actor);
+          return false;
+        });
         return res.json({
           posts: [],
           hasMore: false,
-          syncing: instagramGraphConnector.isProfileSyncPending(actor),
+          // The Graph sync is queued, so it can outlast the claim on it.
+          syncing: gate !== 'refused' && instagramGraphConnector.isProfileSyncPending(actor),
         });
       }
-
-      // The admission policy treats a signed-out view of an account nobody here
-      // follows as a sync nobody asked for (`./shared/admissionPolicy`).
-      const read = { limit, anonymousViewer: !req.user?.id };
 
       if (actor.protocol === 'atproto') {
         if (actor.uri) {
           const connector = connectorRegistry.connectorFor(actor.uri);
           if (connector) {
-            connector.fetchPosts(actor.uri, read).catch((err) => {
-              logger.warn('Background atproto author-feed sync failed:', err);
+            const gate = await federatedProfileSync.readForActorPosts(actor, viewer, async () => {
+              // Stamps the attempt itself.
+              await readAtprotoAccountOnView(actor, connector, {
+                limit,
+                anonymousViewer: !viewer.signedIn,
+              });
+              return false;
             });
-            return res.json({ posts: [], hasMore: false, syncing: true });
+            return res.json({
+              posts: [],
+              hasMore: false,
+              syncing: gate === 'started' || gate === 'running',
+            });
           }
         }
         return res.json({ posts: [], hasMore: false });
@@ -809,15 +824,22 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
       // account's public statuses are still tried. It reports no `syncing`
       // then, because nothing promises the empty feed will fill.
       if (actor.outboxUrl) {
-        activityPubConnector
-          .syncProfileOutbox(actor, { ...read, importReason: 'requested_profile' })
-          .catch((err) => {
-            logger.warn('Background outbox sync failed:', err);
-          });
+        const gate = await federatedProfileSync.readForActorPosts(actor, viewer, async () => {
+          const result = await activityPubConnector.syncProfileOutbox(
+            actor,
+            await federatedProfileSync.viewOutboxOptions(actor.uri, viewer),
+          );
+          // A permanently unavailable outbox cleared the stamp; it stays clear.
+          return result.shouldStampCooldown && !isPermanentlyUnavailableOutboxReason(result.reason);
+        });
         if (isOutboxMarkedUnavailable(actor)) {
           return res.json({ posts: [], hasMore: false, syncing: false, syncUnavailable: true });
         }
-        return res.json({ posts: [], hasMore: false, syncing: true });
+        return res.json({
+          posts: [],
+          hasMore: false,
+          syncing: gate === 'started' || gate === 'running',
+        });
       }
     }
 

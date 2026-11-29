@@ -85,6 +85,8 @@ import { federatedProfileSync } from '../../connectors/federatedProfileSync';
 
 const AP_ACTOR_URI = `${scope.origin}/users/alice`;
 const AT_ACTOR_URI = 'did:plc:abc123';
+/** Who is looking: only the profile view policy asks (`profileViewPolicy.db.test.ts`). */
+const VIEWER = { signedIn: true };
 
 /** A cached federated actor row, never synced before. */
 function federatedActor(overrides: Record<string, unknown> = {}) {
@@ -151,7 +153,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
   it('reports pending and syncs the outbox for a known federated author', async () => {
     await seedCachedActor(federatedActor());
 
-    const pending = await federatedProfileSync.syncOnProfileView('fed1');
+    const pending = await federatedProfileSync.syncOnProfileView('fed1', VIEWER);
 
     expect(pending).toBe(true);
     // The background task is detached, so let its microtasks run before asserting.
@@ -164,7 +166,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
 
     // The mocked sync never settles until the test releases it. If the request
     // path awaited it, this would hang instead of resolving.
-    await expect(federatedProfileSync.syncOnProfileView('fed1')).resolves.toBe(true);
+    await expect(federatedProfileSync.syncOnProfileView('fed1', VIEWER)).resolves.toBe(true);
     await vi.waitFor(() => expect(releaseOutboxSync).toBeDefined());
     releaseOutboxSync?.();
   });
@@ -184,7 +186,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     });
     fetchRemoteActor.mockResolvedValue(null);
 
-    await expect(federatedProfileSync.syncOnProfileView('fed2')).resolves.toBe(false);
+    await expect(federatedProfileSync.syncOnProfileView('fed2', VIEWER)).resolves.toBe(false);
 
     await vi.waitFor(() => expect(fetchRemoteActor).toHaveBeenCalledOnce());
     expect(syncProfileOutbox).not.toHaveBeenCalled();
@@ -196,7 +198,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     // A local Oxy user has no `federation.actorUri`, so the background probe stops.
     getUserById.mockResolvedValue({ id: 'local1', type: 'user', username: 'local' });
 
-    const pending = await federatedProfileSync.syncOnProfileView('local1');
+    const pending = await federatedProfileSync.syncOnProfileView('local1', VIEWER);
 
     expect(pending).toBe(false);
     await vi.waitFor(() => expect(getUserById).toHaveBeenCalledWith('local1'));
@@ -212,7 +214,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
       }),
     );
 
-    await expect(federatedProfileSync.syncOnProfileView('fed1')).resolves.toBe(false);
+    await expect(federatedProfileSync.syncOnProfileView('fed1', VIEWER)).resolves.toBe(false);
   });
 
   it('does NOT report pending when the outbox is permanently unavailable', async () => {
@@ -223,7 +225,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
       }),
     );
 
-    await expect(federatedProfileSync.syncOnProfileView('fed1')).resolves.toBe(false);
+    await expect(federatedProfileSync.syncOnProfileView('fed1', VIEWER)).resolves.toBe(false);
   });
 
   it.each([
@@ -233,7 +235,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     connectorFor.mockReturnValue({ fetchPosts: atprotoFetchPosts });
     await seedCachedActor(actor);
 
-    await expect(federatedProfileSync.syncOnProfileView(id)).resolves.toBe(false);
+    await expect(federatedProfileSync.syncOnProfileView(id, VIEWER)).resolves.toBe(false);
     // The detached task starts its network calls in its first tick.
     await new Promise((resolve) => setImmediate(resolve));
     expect(getUserById).not.toHaveBeenCalled();
@@ -247,7 +249,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     const sixteenMinutesAgo = new Date(Date.now() - 16 * 60 * 1000);
     await seedCachedActor(federatedActor({ lastOutboxSyncAt: sixteenMinutesAgo }));
 
-    await expect(federatedProfileSync.syncOnProfileView('fed1')).resolves.toBe(true);
+    await expect(federatedProfileSync.syncOnProfileView('fed1', VIEWER)).resolves.toBe(true);
   });
 
   it('never throws when the actor lookup fails', async () => {
@@ -255,7 +257,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     // lookup must not fail the FEED, only cost this view its background sync.
     await closePostgres();
 
-    await expect(federatedProfileSync.syncOnProfileView('fed1')).resolves.toBe(false);
+    await expect(federatedProfileSync.syncOnProfileView('fed1', VIEWER)).resolves.toBe(false);
 
     await connectPostgres();
   });
@@ -265,7 +267,7 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     // pending would make the client poll "Loading posts…" forever.
     await seedCachedActor(atprotoActor({ postsCount: 0 }));
 
-    const pending = await federatedProfileSync.syncOnProfileView('at1');
+    const pending = await federatedProfileSync.syncOnProfileView('at1', VIEWER);
 
     expect(pending).toBe(false);
     // The AP outbox path must never run for an atproto actor.
@@ -276,13 +278,16 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     connectorFor.mockReturnValue({ fetchPosts: atprotoFetchPosts });
     await seedCachedActor(atprotoActor({ postsCount: 5 }));
 
-    const pending = await federatedProfileSync.syncOnProfileView('at1');
+    const pending = await federatedProfileSync.syncOnProfileView('at1', VIEWER);
     expect(pending).toBe(true);
 
     // The background task pulls the author feed, then stamps lastOutboxSyncAt so
     // the next poll can clear — the stamp lands AFTER the import writes posts.
     await vi.waitFor(() =>
-      expect(atprotoFetchPosts).toHaveBeenCalledWith('did:plc:abc123', { limit: 20 }),
+      expect(atprotoFetchPosts).toHaveBeenCalledWith('did:plc:abc123', {
+        limit: 20,
+        anonymousViewer: false,
+      }),
     );
     // The stamp lands ON THE ROW — without it `shouldReportPending` never
     // clears and an atproto profile polls forever.
@@ -306,9 +311,9 @@ describe('federatedProfileSync.syncOnProfileView', () => {
     await seedCachedActor(atprotoActor({ postsCount: 5 }));
 
     await Promise.all([
-      federatedProfileSync.syncOnProfileView('at1'),
-      federatedProfileSync.syncOnProfileView('at1'),
-      federatedProfileSync.syncOnProfileView('at1'),
+      federatedProfileSync.syncOnProfileView('at1', VIEWER),
+      federatedProfileSync.syncOnProfileView('at1', VIEWER),
+      federatedProfileSync.syncOnProfileView('at1', VIEWER),
     ]);
 
     await vi.waitFor(() => expect(atprotoFetchPosts).toHaveBeenCalledTimes(3));
@@ -348,7 +353,7 @@ describe('federatedProfileSync author backfill', () => {
   /** Let the detached background task reach the author backfill and finish it. */
   async function runSyncAndAwaitBackfill(oxyUserId: string, claimed: string): Promise<void> {
     syncProfileOutbox.mockResolvedValueOnce({ syncedCount: 3, shouldStampCooldown: true });
-    await federatedProfileSync.syncOnProfileView(oxyUserId);
+    await federatedProfileSync.syncOnProfileView(oxyUserId, VIEWER);
     // Wait on the ROW the backfill is supposed to write, not on a spy: the task
     // is detached, so there is no promise to await and no call to count.
     await vi.waitFor(async () => expect(await ownerOf(claimed)).toBe(oxyUserId), { timeout: 3000 });
@@ -403,7 +408,7 @@ describe('federatedProfileSync author backfill', () => {
     const alicePost = await seedOrphan(`${AP_ACTOR_URI}/statuses/1`);
 
     syncProfileOutbox.mockResolvedValueOnce({ syncedCount: 3, shouldStampCooldown: true });
-    await federatedProfileSync.syncOnProfileView('fed1');
+    await federatedProfileSync.syncOnProfileView('fed1', VIEWER);
     // The sync stamps the actor AFTER the claim would have run, so waiting on the
     // stamp proves the backfill finished rather than merely not having started.
     await vi.waitFor(async () =>

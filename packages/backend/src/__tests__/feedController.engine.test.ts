@@ -313,7 +313,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
 
     await mtnFeedController.getFeed(req, res as never);
 
-    expect(syncOnProfileView).toHaveBeenCalledWith('fed1');
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true });
     const body = res.body as { data: { pending?: boolean } };
     expect(body.data.pending).toBe(true);
   });
@@ -329,7 +329,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
 
     await mtnFeedController.getFeed(req, res as never);
 
-    expect(syncOnProfileView).toHaveBeenCalledWith('fed1');
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true });
   });
 
   it('leaves the page un-pending when the author has nothing left to sync', async () => {
@@ -359,7 +359,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
     await mtnFeedController.getFeed(req, res as never);
 
     expect(syncOnProfileView).not.toHaveBeenCalled();
-    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1');
+    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true });
     const body = res.body as { data: { pending?: boolean } };
     expect(body.data.pending).toBeUndefined();
   });

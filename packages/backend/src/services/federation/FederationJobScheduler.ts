@@ -8,6 +8,7 @@ import {
   claimOutboxBackfill,
   findActorsWithOutboxByUris,
   findOutboxBackfillCandidates,
+  findFollowedBackfillCandidates,
   findStaleActorsForRefresh,
   updateOutboxBackfill,
   type OutboxBackfillCandidate,
@@ -114,6 +115,8 @@ const OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE = 10;
 
 /** Per-actor distributed lock TTL for recent outbox backfill. */
 const OUTBOX_RECENT_BACKFILL_LOCK_MS = 10 * 60 * 1000;
+/** Followed accounts each run walks on top of the general batch (`findFollowedBackfillCandidates`). */
+const OUTBOX_FOLLOWED_BACKFILL_BATCH_SIZE = 10;
 
 class FederationJobScheduler {
   private actorRefreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -826,8 +829,26 @@ class FederationJobScheduler {
   }
 
   private async advanceActivityPubOutboxBackfills(): Promise<void> {
+    // Followed accounts first, in a share of their own: a follow asks for the
+    // account's history, whatever discovery had decided, and the general walk
+    // would reach it only after every account that never ran.
+    const followed = await findFollowedBackfillCandidates(new Date(), {
+      fullLimit: OUTBOX_RECENT_BACKFILL_LIMIT,
+      raceMarginMs: OUTBOX_RECENT_BACKFILL_LOCK_MS,
+      limit: OUTBOX_FOLLOWED_BACKFILL_BATCH_SIZE,
+    });
+    if (followed.length > 0) {
+      logger.info('[FedSync] advancing followed backfills', { count: followed.length });
+    }
+    for (const actor of followed) {
+      await this.runRecentOutboxBackfillForActor(actor, { followedShare: true });
+    }
+
+    const walked = new Set(followed.map((actor) => actor.id));
     const now = new Date();
-    const actors = await findOutboxBackfillCandidates(now, OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE);
+    const actors = (
+      await findOutboxBackfillCandidates(now, OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE)
+    ).filter((actor) => !walked.has(actor.id));
 
     if (actors.length === 0) return;
 
@@ -838,7 +859,19 @@ class FederationJobScheduler {
     }
   }
 
-  private async runRecentOutboxBackfillForActor(actor: OutboxBackfillCandidate): Promise<void> {
+  /**
+   * One run of one actor's walk.
+   *
+   * In the followed share it never writes `pending` or `failed`: an empty profile
+   * polls for a `pending` walk, so a walk reopened by a follow keeps `complete`
+   * (a saved cursor says it is under way) and an unfinished one keeps the status
+   * it had, until the walk ends. A build without the followed share leaves such a
+   * row alone, or resumes it from its cursor.
+   */
+  private async runRecentOutboxBackfillForActor(
+    actor: OutboxBackfillCandidate,
+    { followedShare = false }: { followedShare?: boolean } = {},
+  ): Promise<void> {
     const outboxUrl = actor.outboxUrl;
     if (!outboxUrl) return;
 
@@ -846,26 +879,26 @@ class FederationJobScheduler {
     const outboxChanged = Boolean(
       previousState?.outboxUrl && previousState.outboxUrl !== outboxUrl,
     );
-    const previousProcessedCount = outboxChanged
-      ? 0
-      : Math.max(0, previousState?.processedCount ?? 0);
-    const previousImportedCount = outboxChanged
-      ? 0
-      : Math.max(0, previousState?.importedCount ?? 0);
-    const previousExistingCount = outboxChanged
-      ? 0
-      : Math.max(0, previousState?.existingCount ?? 0);
-    const previousPageCount = outboxChanged ? 0 : Math.max(0, previousState?.pageCount ?? 0);
+    const finishedBefore = previousState?.status === 'complete';
+    // Read from the newest post: a moved outbox, and a finished walk a follow reopens.
+    const restart = outboxChanged || (followedShare && finishedBefore && !previousState?.cursorUrl);
+    const previousProcessedCount = restart ? 0 : Math.max(0, previousState?.processedCount ?? 0);
+    const previousImportedCount = restart ? 0 : Math.max(0, previousState?.importedCount ?? 0);
+    const previousExistingCount = restart ? 0 : Math.max(0, previousState?.existingCount ?? 0);
+    const previousPageCount = restart ? 0 : Math.max(0, previousState?.pageCount ?? 0);
 
     // Which accounts discovery copies, and how much of them (importAdmission.ts).
     // In `shadow` the decision is only counted; `off` is the old behaviour.
     const mode = config.federation.discoveryAdmission;
+    const followedLocally = await existsFollow({
+      remoteActorUri: actor.uri,
+      direction: 'outbound',
+      statuses: ['accepted'],
+    });
+    // Unfollowed since it was selected: the general walk's again.
+    if (followedShare && !followedLocally) return;
     const admission = discoveryAdmission({
-      followedLocally: await existsFollow({
-        remoteActorUri: actor.uri,
-        direction: 'outbound',
-        statuses: ['accepted'],
-      }),
+      followedLocally,
       actorUri: actor.uri,
       fullLimit: OUTBOX_RECENT_BACKFILL_LIMIT,
     });
@@ -893,7 +926,7 @@ class FederationJobScheduler {
       return;
     }
 
-    if (!outboxChanged && previousProcessedCount >= backfillLimit) {
+    if (!restart && previousProcessedCount >= backfillLimit) {
       await updateOutboxBackfill(actor.id, {
         status: 'complete',
         outboxUrl,
@@ -909,16 +942,22 @@ class FederationJobScheduler {
     const now = new Date();
     const lockUntil = new Date(now.getTime() + OUTBOX_RECENT_BACKFILL_LOCK_MS);
     const claimPatch: OutboxBackfillPatch = {
-      status: 'pending',
+      ...(followedShare ? {} : { status: 'pending' }),
       outboxUrl,
       lockedUntil: lockUntil,
       lastRunAt: now,
       lastError: null,
     };
 
+    // A `pending` left from the outbox it moved from would now count for this one.
+    if (followedShare && outboxChanged && previousState?.status === 'pending') {
+      claimPatch.status = null;
+    }
+
     // The remote MOVED its outbox: the stored counters describe a collection
     // that no longer exists, so the whole cursor is reset rather than resumed.
-    if (outboxChanged) {
+    // A reopened walk resets the same way.
+    if (restart) {
       claimPatch.cursorItemOffset = 0;
       claimPatch.processedCount = 0;
       claimPatch.importedCount = 0;
@@ -946,8 +985,8 @@ class FederationJobScheduler {
         importReason: 'discovery_backfill',
         filterContent: admission.filterContent,
         maxPages: OUTBOX_RECENT_BACKFILL_MAX_PAGES_PER_RUN,
-        startPageUrl: outboxChanged ? undefined : previousState?.cursorUrl,
-        startItemOffset: outboxChanged ? 0 : (previousState?.cursorItemOffset ?? 0),
+        startPageUrl: restart ? undefined : previousState?.cursorUrl,
+        startItemOffset: restart ? 0 : (previousState?.cursorItemOffset ?? 0),
       },
     );
 
@@ -973,18 +1012,19 @@ class FederationJobScheduler {
     };
 
     if (isPermanentlyUnavailableOutboxReason(result.reason)) {
-      patch.status = 'unavailable';
+      // A reopened walk that cannot go on is simply over; the actor stays `complete`.
+      if (!(followedShare && finishedBefore)) patch.status = 'unavailable';
       patch.completedAt = new Date();
       patch.cursorUrl = null;
     } else if (!result.shouldStampCooldown) {
-      patch.status = 'failed';
+      if (!followedShare) patch.status = 'failed';
       patch.lastError = result.reason ?? 'unknown';
     } else if (processedCount >= backfillLimit || result.reachedEnd || !result.nextCursor) {
       patch.status = 'complete';
       patch.completedAt = new Date();
       patch.cursorUrl = null;
     } else {
-      patch.status = 'pending';
+      if (!followedShare) patch.status = 'pending';
       patch.cursorUrl = result.nextCursor.url;
       patch.cursorItemOffset = result.nextCursor.itemOffset;
       patch.completedAt = null;
@@ -992,7 +1032,8 @@ class FederationJobScheduler {
 
     await updateOutboxBackfill(actor.id, patch);
     logger.info('[FedSync] recent backfill completed', {
-      status: String(patch.status),
+      status: String(patch.status ?? previousState?.status ?? 'unstarted'),
+      followedShare,
       processedCount,
       processingLimit: backfillLimit,
       importedCount,

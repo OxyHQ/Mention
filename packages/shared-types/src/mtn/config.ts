@@ -1563,6 +1563,26 @@ export const MtnConfig = {
       failureBackoffMaxMs: 30 * 24 * 60 * 60 * 1000,
     },
     /**
+     * What viewing a remote profile may start. Switched by
+     * `FEDERATION_PROFILE_VIEW_POLICY` (`off`, `shadow`, `enforce`); the cooldown
+     * of `GET /federation/actor/posts` applies in every mode.
+     */
+    profileView: {
+      /** One view-started read of an account per window, whether it worked or not. */
+      cooldownMs: 15 * 60 * 1000,
+      /** A read that never reported back stops counting as running after this. */
+      runningTtlMs: 5 * 60 * 1000,
+      /**
+       * Reads signed-out views may start per fixed window, across the fleet: in
+       * all, and against any one server (all of Bluesky counts as one).
+       */
+      signedOutBudget: {
+        windowMs: 10 * 60 * 1000,
+        global: 40,
+        perHost: 10,
+      },
+    },
+    /**
      * A Bluesky profile re-read that says nothing new writes nothing while the
      * stored row was fetched more recently than this. Plus the longest poll
      * interval, it stays under the 24 h after which a profile reads as stale.

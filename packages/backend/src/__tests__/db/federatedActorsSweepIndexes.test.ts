@@ -184,7 +184,13 @@ describe('findAtprotoHistoryBackfillCandidates', () => {
       const [expected, actual] = await inSnapshot(async (tx) => [
         await historyReference(NOW, ATPROTO_CHEAP_HISTORY_POSTS, limit, tx),
         (
-          await findAtprotoHistoryBackfillCandidates(NOW, ATPROTO_CHEAP_HISTORY_POSTS, limit, tx)
+          await findAtprotoHistoryBackfillCandidates(
+            NOW,
+            ATPROTO_CHEAP_HISTORY_POSTS,
+            limit,
+            {},
+            tx,
+          )
         ).map((candidate) => candidate.id),
       ]);
       expect(actual).toEqual(expected);
@@ -196,7 +202,7 @@ describe('findAtprotoHistoryBackfillCandidates', () => {
     await seedVariety();
     const [expected, actual] = await inSnapshot(async (tx) => [
       await historyReference(NOW, 1, 500, tx),
-      (await findAtprotoHistoryBackfillCandidates(NOW, 1, 500, tx)).map(
+      (await findAtprotoHistoryBackfillCandidates(NOW, 1, 500, {}, tx)).map(
         (candidate) => candidate.id,
       ),
     ]);

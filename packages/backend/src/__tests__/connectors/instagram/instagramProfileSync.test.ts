@@ -71,6 +71,7 @@ import { config } from '../../../config';
 import { federatedProfileSync } from '../../../connectors/federatedProfileSync';
 
 const MINUTE = 60_000;
+const VIEWER = { signedIn: true };
 
 function kilogramActor(overrides: Record<string, unknown> = {}) {
   return {
@@ -99,7 +100,7 @@ beforeEach(() => {
 describe('an Instagram-identity profile view', () => {
   it('starts a Graph sync and asks the reader to wait while none has ever finished', async () => {
     h.findActorByOxyUserId.mockResolvedValue(kilogramActor());
-    expect(await federatedProfileSync.syncOnProfileView('oxy-zuck')).toBe(true);
+    expect(await federatedProfileSync.syncOnProfileView('oxy-zuck', VIEWER)).toBe(true);
     await flush();
     expect(h.syncInBackground).toHaveBeenCalledWith(
       expect.objectContaining({ uri: 'https://kilogram.makeup/users/zuck' }),
@@ -114,7 +115,7 @@ describe('an Instagram-identity profile view', () => {
         instagramGraphSyncedAt: new Date(Date.now() - 20 * MINUTE),
       }),
     );
-    expect(await federatedProfileSync.syncOnProfileView('oxy-zuck')).toBe(false);
+    expect(await federatedProfileSync.syncOnProfileView('oxy-zuck', VIEWER)).toBe(false);
   });
 
   it('with the Graph connector off, stops waiting once the (empty) bridge outbox has been read', async () => {
@@ -122,7 +123,7 @@ describe('an Instagram-identity profile view', () => {
     h.findActorByOxyUserId.mockResolvedValue(
       kilogramActor({ lastOutboxSyncAt: new Date(Date.now() - 20 * MINUTE) }),
     );
-    expect(await federatedProfileSync.syncOnProfileView('oxy-zuck')).toBe(false);
+    expect(await federatedProfileSync.syncOnProfileView('oxy-zuck', VIEWER)).toBe(false);
     await flush();
     expect(h.syncInBackground).not.toHaveBeenCalled();
   });
@@ -136,7 +137,7 @@ describe('an Instagram-identity profile view', () => {
         outboxUrl: undefined,
       }),
     );
-    await federatedProfileSync.syncOnProfileView('oxy-zuck');
+    await federatedProfileSync.syncOnProfileView('oxy-zuck', VIEWER);
     await flush();
     expect(h.syncInBackground).toHaveBeenCalledTimes(1);
     expect(h.fetchRemoteActor).not.toHaveBeenCalled();
@@ -152,7 +153,7 @@ describe('an Instagram-identity profile view', () => {
         lastOutboxSyncAt: new Date(Date.now() - 20 * MINUTE),
       }),
     );
-    expect(await federatedProfileSync.syncOnProfileView('oxy-alice')).toBe(true);
+    expect(await federatedProfileSync.syncOnProfileView('oxy-alice', VIEWER)).toBe(true);
     await flush();
     expect(h.syncInBackground).not.toHaveBeenCalled();
   });

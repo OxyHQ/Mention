@@ -618,7 +618,22 @@ database that had run out of I/O credit. So:
   note is judged on its **content**, not on follower counts (see _Which screen judges_ below).
 - **An X account through a bridge that nobody follows** is not copied by discovery at all.
 - A reposted post still imports that one post and its author, never the author's other posts
-  (the `boost_dependency` road is not touched). Profile views still sync in full.
+  (the `boost_dependency` road is not touched). Profile views read their own page
+  (_What a profile view spends_ below).
+
+**Followed accounts have a share of each backfill run** (`findFollowedBackfillCandidates`, 10
+accounts a run on top of the general 10; newest follow first for its first run). The general walk
+orders every resolved account, so a followed one would wait behind all that never ran. The share
+takes unfinished walks, and **a follow reopens a walk that finished short**: an account skipped or
+capped here is marked `complete`, and one with fewer than 100 activities read before the follow
+was accepted is walked again from its newest post (the 10-minute lease is allowed for a walk
+already deciding how much to copy).
+
+The share never writes `pending` or `failed`, so no empty profile starts polling because of it: a
+reopened walk stays `complete`, with its saved cursor saying it is under way, and an unfinished
+one keeps its status until it ends. A build without the share leaves a `complete` row alone and
+resumes any other from its cursor. A Bluesky walk cut short on probation is resumed from its saved
+cursor by `resumeFollowedAtprotoHistories` (import admission below).
 
 `FEDERATION_DISCOVERY_ADMISSION` is `off` (old behaviour), `shadow` (only logs
 `[FedSync] discovery admission` lines, measured in Logs Insights) or `enforce` (default).
@@ -699,8 +714,8 @@ A post already stored is never judged, dropped or counted. Context only a droppe
 needed is not imported. A reposted post is context: the repost and its original are written
 as before.
 
-**Where the signed-out signal comes from.** `GET /federation/actor/posts` passes
-`anonymousViewer`. A caller that reads a profile for a viewer passes it the same way
+**Where the signed-out signal comes from.** A profile view and `GET /federation/actor/posts`
+pass `anonymousViewer`. A caller that reads a profile for a viewer passes it the same way
 (`syncProfileOutbox`, or `fetchPosts` for Bluesky); without it a read counts as requested.
 
 **Not covered:** Instagram Graph imports (followed accounts and profile views only).
@@ -723,6 +738,48 @@ filter ispresent(federation_import_admission_total)
 
 **Rolling back** is `FEDERATION_IMPORT_ADMISSION=shadow` (or `off`) and a restart. Posts
 dropped meanwhile are imported by a later read; Bluesky mentions kept as links stay links.
+
+## What a profile view spends (`connectors/profileViewAdmission.ts`)
+
+Any request can open a profile, signed in or not, and a view is the only read an account nobody
+follows gets. `FEDERATION_PROFILE_VIEW_POLICY` is `off`, `shadow` (default) or `enforce`.
+Thresholds: `MtnConfig.federation.profileView`.
+
+| Work                           | `off` and `shadow`              | `enforce`                                                              |
+| ------------------------------ | ------------------------------- | ---------------------------------------------------------------------- |
+| Actor refresh, one post page   | every view past the cooldown    | signed in: the same. Signed out: while the budget lasts                |
+| Bridged X timeline             | up to 5 pages                   | one page for an account nobody follows                                 |
+| Follow-graph crawl             | every profile or list view      | a followed account, or a signed-in view of its followers/following     |
+| Bluesky starter packs, feeds   | every view past the cooldown    | a followed account, or a signed-in view                                |
+| Bluesky history, small account | the walk, once anyone opened it | a followed account only (the walk): opening a profile reads no history |
+
+- **Budget** (signed-out views only): 40 reads per 10 minutes across the fleet and 10 per server,
+  with all of Bluesky counting as one server. A local profile spends nothing. A refused view
+  serves what is stored and is not `pending`.
+- **One claim per account** in Redis: while a read runs, and for 15 minutes after it ends,
+  successful or not, no view starts another. Under `enforce`, `pending` is true only while a read
+  is starting or running (an Instagram sync is queued, so it keeps its own pending rule).
+- **Redis down:** signed-in views read as before (behind `last_outbox_sync_at`), signed-out ones
+  are refused.
+- **`GET /federation/actor/posts`** keeps the cooldown in every mode: the sync stamp, which its
+  sync now writes, and the claim. `syncing` is true only for a sync starting or running. The
+  signed-out budget applies under `enforce`.
+- Unchanged: the inbox's crawl of an account that interacts with local content, the periodic
+  sweep and syncs of followed accounts, and the discovery backfill.
+
+**Measuring.** `federation_profile_view_total` (CloudWatch EMF) counts each question with `mode`,
+`work` (`posts`, `graph_profile`, `graph_connections`, `starter_feeds`, `history`), `viewer` and
+`decision` (`run`, `running`, `cooling`, `over_global`, `over_host`, `unavailable`,
+`not_requested`). In `shadow` a refused view still reads and stamps the account, so refusals are
+counted once where `enforce` would count every later view of it.
+
+```
+filter ispresent(federation_profile_view_total)
+| stats sum(federation_profile_view_total) by mode, work, viewer, decision
+```
+
+**Rolling back** is `FEDERATION_PROFILE_VIEW_POLICY=shadow` (or `off`) and a restart; the Redis
+keys expire on their own.
 
 ## What the periodic jobs spend on followed accounts
 
@@ -759,8 +816,9 @@ Each such read doubles the wait, up to 24 hours. A read that comes after a wait
 pages back to the previous read, up to 100 posts, so a missed post under newer
 delivered ones is found. A read that stores a post published since the previous
 one and more than 10 minutes ago counts it as missed: the account's wait and
-evidence are forgotten. A failed read, a missing Redis or any missing evidence
-means every tick.
+evidence are forgotten. A read that fails, even after storing some posts, keeps
+the previous completed read as the point to page back to (for up to 48 hours). A
+failed read, a missing Redis or any missing evidence means every tick.
 
 The remaining exposure: when push stops for ONE account while its server keeps
 delivering others (a follow dropped on their side), its next posts can wait out
@@ -770,7 +828,10 @@ noticed within 6 hours, our own inbox within 30 minutes.
 Logs Insights: `[FedSync] followed poll backoff` (`followed`, `read`, `waiting`,
 `missed`) and `[atproto] synced followed accounts` (`streamHealthy`, `wouldWait`,
 `missed`). In `shadow`, `missed` against `waiting` or `wouldWait` is the share of
-waits that would have delayed a post.
+waits that would have delayed a post. A `shadow` read comes every tick and stores a
+post before it is 10 minutes old, so no later read could count it: there every post
+the read got first counts, and `missed` is an upper bound (it includes posts that
+were still on their way).
 
 ## Federation Blocklist & Domain Purge
 

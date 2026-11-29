@@ -37,6 +37,7 @@ import {
   type AtprotoHistoryCandidate,
 } from '../../db/federation/actorRepository';
 import { isJetstreamHealthy } from './jetstream/health';
+import { failedAtprotoReads, recordAtprotoReadOutcome } from './failedReads';
 import type { FetchPostsOptions, FetchPostsResult } from '@oxy.so/federation';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import {
@@ -128,9 +129,13 @@ export async function importAccountPosts(
  * While Jetstream is healthy it already delivers their posts, so with the backoff
  * enforced an account is read every `healthyPollIntervalMs` instead. Any doubt
  * about the stream keeps the 15-minute cadence. A read that comes after a longer
- * wait asks for a wider page, whatever the stream's health by then. In `shadow` the
- * cadence is unchanged and the log says how many reads would have been skipped,
- * and how many reads found a post the stream should have delivered.
+ * wait asks for a wider page, whatever the stream's health by then. A failed read
+ * does not wait: it is retried on the short cadence, with the wide page
+ * (`./failedReads`). In `shadow` the cadence is unchanged and the log says how many
+ * reads would have been skipped, and how many reads found a post the stream should
+ * have delivered. A `shadow` read comes before a young post could be judged and
+ * stores it, so there every post the read got first counts: `missed` is an upper
+ * bound.
  */
 export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promise<number> {
   if (!ATPROTO_ENABLED) return 0;
@@ -139,12 +144,13 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
     MtnConfig.federation.followedPollBackoff.atproto;
   const due = new Date(now.getTime() - FOLLOWED_SYNC_DUE_MS);
   const healthy = mode !== 'off' && (await isJetstreamHealthy(now.getTime()));
-  const backingOff = healthy && mode === 'enforce';
+  const failedBefore = mode === 'enforce' ? await failedAtprotoReads(now.getTime()) : undefined;
+  const backingOff = healthy && failedBefore !== undefined;
   const pushCoveredDue = new Date(now.getTime() - healthyPollIntervalMs);
   const candidates = await findAtprotoFollowedSyncCandidates(
     due,
     FOLLOWED_SYNC_BATCH,
-    backingOff ? { pushCoveredDueBefore: pushCoveredDue } : {},
+    backingOff ? { pushCoveredDueBefore: pushCoveredDue, retryUris: [...failedBefore] } : {},
   );
   if (candidates.length === 0) return 0;
 
@@ -152,13 +158,15 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
   let missed = 0;
   await mapWithConcurrency(candidates, FOLLOWED_SYNC_CONCURRENCY, async (candidate) => {
     const lastRead = candidate.lastOutboxSyncAt;
+    const retrying = Boolean(failedBefore?.has(candidate.uri));
     const waited =
       mode === 'enforce' &&
       lastRead !== null &&
-      now.getTime() - lastRead.getTime() > 2 * FOLLOWED_SYNC_DUE_MS;
+      (retrying || now.getTime() - lastRead.getTime() > 2 * FOLLOWED_SYNC_DUE_MS);
     // The last read of an account the stream has been delivering since before it.
     const coveredSince = healthy && candidate.pushCovered ? candidate.lastOutboxSyncAt : null;
     if (coveredSince && coveredSince >= pushCoveredDue) wouldWait++;
+    let failed = false;
     try {
       const { posts } = await importAccountPosts(candidate.uri, {
         limit: waited ? pageSize : FOLLOWED_SYNC_PAGE_SIZE,
@@ -170,10 +178,14 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
         coveredSince !== null &&
         createdAt !== undefined &&
         createdAt.getTime() > coveredSince.getTime() - missGraceMs &&
-        createdAt.getTime() < now.getTime() - missGraceMs;
+        (mode !== 'enforce' || createdAt.getTime() < now.getTime() - missGraceMs);
       if (posts.some((post) => missedByPush(post.createdAt))) missed++;
     } catch (err) {
+      failed = true;
       logger.debug('[atproto] followed account sync failed', { error: errorMessage(err) });
+    }
+    if (mode === 'enforce' && (failed || retrying)) {
+      await recordAtprotoReadOutcome(candidate.uri, failed, now.getTime());
     }
     // A failed read is still a finished attempt (the profile-view rule): the
     // account goes to the back of the queue instead of being retried every tick.
@@ -198,6 +210,9 @@ export async function advanceAtprotoHistoryBackfills(now: Date = new Date()): Pr
     now,
     HISTORY_CHEAP_POSTS,
     HISTORY_ACCOUNTS_PER_RUN,
+    // With the profile view policy enforced, history comes with a follow: opening
+    // a profile reads its newest page and nothing older.
+    { followedOnly: config.federation.profileViewPolicy === 'enforce' },
   );
   for (const candidate of candidates) await advanceHistory(candidate, now);
   if (candidates.length > 0) {

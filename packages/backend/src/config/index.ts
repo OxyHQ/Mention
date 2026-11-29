@@ -488,6 +488,18 @@ const environmentSchema = z
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
     /**
+     * What viewing a remote profile may spend: `off` the old behaviour (every
+     * view starts the full sync), `shadow` (default) the same, counting what
+     * `enforce` would skip, `enforce` gives signed-out views a fleet-wide budget
+     * and keeps the follow-graph crawl, starter packs, feeds and history for
+     * followed accounts and signed-in requests (`MtnConfig.federation.profileView`,
+     * `connectors/profileViewAdmission.ts`).
+     */
+    FEDERATION_PROFILE_VIEW_POLICY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
+    /**
      * The minimum an inbound HTTP Signature must cover at the `/ap` inboxes:
      * `off` applies none, `report` (default) gives the same verdicts as `off`
      * and counts what falls short, `enforce` refuses it. `enforce` needs at
@@ -1179,6 +1191,7 @@ export const config = {
     importQuality: environment.FEDERATION_IMPORT_QUALITY,
     importAdmission: environment.FEDERATION_IMPORT_ADMISSION,
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
+    profileViewPolicy: environment.FEDERATION_PROFILE_VIEW_POLICY,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,

@@ -342,6 +342,13 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
       "`outbox_backfill_*` columns of whatever it selected, another file's actors included.",
   },
   {
+    path: 'src/__tests__/services/federation/followReopensBackfill.db.test.ts',
+    jobEntryPoint: 'syncRecentOutboxBackfills',
+    reason:
+      'Walks the next due actors of `federated_actors`, followed or not, and writes the ' +
+      "`outbox_backfill_*` columns of whatever it selected, another file's actors included.",
+  },
+  {
     path: 'src/__tests__/connectors/remoteGraphMirror.test.ts',
     jobEntryPoint: 'syncRemoteGraphMirror',
     reason:
