@@ -15,10 +15,18 @@ name: Coverage re-anchor
 # baseline), and ONE branch, `autobump/coverage-baseline`, is force-pushed with
 # ONE pull request that auto-merges through the queue once CI is green.
 #
-# A push or pull request made with GITHUB_TOKEN starts no workflow, so CI is
-# started with `workflow_dispatch` and the pull request's own run, which the
-# org holds for approval because the Actions bot counts as an outside
-# contributor, is approved here — the same as OxyHQ/oxy's oxy-autobump.yml.
+# A push, pull request or merge-queue entry made with GITHUB_TOKEN starts no
+# workflow. So when this repository holds the bun-autoupdate GitHub App's
+# credentials (BUN_BOT_CLIENT_ID, BUN_BOT_PRIVATE_KEY; oxy-infra
+# docs/bun-autoupdate.md: Contents, Pull requests and Merge queues write,
+# installed on Mention), everything is done with the App's installation token:
+# its push starts the pull request's CI, and its auto-merge puts the pull
+# request in the queue as the App, so the merge_group run starts too. Without
+# them (until the owner adds the two secrets here) it falls back to
+# GITHUB_TOKEN: CI is started with `workflow_dispatch`, the pull request's own
+# run (held for approval, the Actions bot being an outside contributor) is
+# approved here, and the queue entry it makes never gets a run, which the
+# Seldon CI router's queue watch puts back (oxy-infra runbook 70).
 
 on:
   schedule:
@@ -46,12 +54,29 @@ jobs:
       actions: write
     env:
       BRANCH: autobump/coverage-baseline
-      GH_TOKEN: ${{ github.token }}
+      # `secrets` cannot be read in a step's `if:`, so whether the App is
+      # configured is read here.
+      HAS_APP: ${{ secrets.BUN_BOT_CLIENT_ID != '' && secrets.BUN_BOT_PRIVATE_KEY != '' }}
     steps:
+      - name: The bun-autoupdate App's token, when this repository has its credentials
+        id: app
+        if: env.HAS_APP == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.BUN_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BUN_BOT_PRIVATE_KEY }}
+          owner: OxyHQ
+          repositories: Mention
+          permission-contents: write
+          permission-pull-requests: write
+          permission-merge-queues: write
+      # Checked out with the App's token when there is one, so the push below is
+      # the App's and starts the pull request's CI.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
           fetch-depth: 0
+          token: ${{ steps.app.outputs.token || github.token }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
@@ -110,6 +135,8 @@ jobs:
       - name: Open the pull request
         id: pr
         if: steps.push.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
         run: |
           number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
@@ -123,12 +150,17 @@ jobs:
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
+      # Only without the App: the App's push has already started it.
       - name: Start CI on the branch
-        if: steps.push.outputs.pushed == 'true'
+        if: steps.push.outputs.pushed == 'true' && steps.app.outputs.token == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: gh workflow run ci.yml --ref "$BRANCH"
 
       - name: Approve the pull request's own CI run
-        if: steps.push.outputs.pushed == 'true'
+        if: steps.push.outputs.pushed == 'true' && steps.app.outputs.token == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(git rev-parse HEAD)
           for attempt in $(seq 1 12); do
@@ -151,4 +183,20 @@ jobs:
         if: steps.pr.outputs.number != ''
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
-        run: gh pr merge "$NUMBER" --auto
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          VIA_APP: ${{ steps.app.outputs.token != '' }}
+        run: |
+          # GitHub enqueues as whoever turned auto-merge on. A re-anchor opened
+          # before this repository had the App keeps the Actions bot's request,
+          # which would still enqueue a group that never runs: drop it, so the
+          # App turns it on below.
+          if [ "$VIA_APP" = "true" ]; then
+            enabled_by="$(gh pr view "$NUMBER" --json autoMergeRequest --jq '.autoMergeRequest.enabledBy.login // ""')"
+            case "$enabled_by" in
+              github-actions*)
+                echo "::notice::#$NUMBER's auto-merge was turned on by $enabled_by; turning it off to turn it on again as the App."
+                gh pr merge "$NUMBER" --disable-auto
+                ;;
+            esac
+          fi
+          gh pr merge "$NUMBER" --auto

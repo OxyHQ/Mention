@@ -22,3 +22,9 @@ jobs:
     uses: OxyHQ/oxy/.github/workflows/oxy-autobump.yml@main
     with:
       merge_queue: true
+    # The bun-autoupdate App's credentials, so the pull request is pushed and
+    # enqueued as the App and its CI and merge_group runs start; without them
+    # the reusable workflow falls back to GITHUB_TOKEN.
+    secrets:
+      BUN_BOT_CLIENT_ID: ${{ secrets.BUN_BOT_CLIENT_ID }}
+      BUN_BOT_PRIVATE_KEY: ${{ secrets.BUN_BOT_PRIVATE_KEY }}
