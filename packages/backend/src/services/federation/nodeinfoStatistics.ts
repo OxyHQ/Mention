@@ -30,7 +30,7 @@
  * never analyzed) and is flagged separately.
  */
 import { count, sql } from 'drizzle-orm';
-import { getDb } from '../../db/postgres';
+import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 
 interface Split {
@@ -49,8 +49,8 @@ export interface NodeinfoStatistics {
   externalActors: { count: number; exact: boolean };
 }
 
-async function estimateRows(table: string): Promise<number | null> {
-  const [row] = await getDb().execute<{ estimate: number }>(
+async function estimateRows(table: string, db: DatabaseOrTransaction): Promise<number | null> {
+  const [row] = await db.execute<{ estimate: number }>(
     sql`select reltuples::float8 as estimate from pg_class where oid = to_regclass(${table})`,
   );
   const value = Number(row?.estimate);
@@ -58,10 +58,12 @@ async function estimateRows(table: string): Promise<number | null> {
   return Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
 }
 
-async function countExternalActors(): Promise<{ count: number; exact: boolean }> {
-  const estimate = await estimateRows('federated_actors');
+async function countExternalActors(
+  db: DatabaseOrTransaction,
+): Promise<{ count: number; exact: boolean }> {
+  const estimate = await estimateRows('federated_actors', db);
   if (estimate !== null) return { count: estimate, exact: false };
-  const [row] = await getDb().execute<{ n: string }>(
+  const [row] = await db.execute<{ n: string }>(
     sql`select count(*)::text as n from federated_actors`,
   );
   return { count: Number(row?.n ?? 0), exact: true };
@@ -73,8 +75,10 @@ const split = (postCount: number, commentCount: number): Split => ({
   total: postCount + commentCount,
 });
 
-export async function measureNodeinfoStatistics(now = Date.now()): Promise<NodeinfoStatistics> {
-  const db = getDb();
+export async function measureNodeinfoStatistics(
+  now = Date.now(),
+  db: DatabaseOrTransaction = getDb(),
+): Promise<NodeinfoStatistics> {
   const [localRows, externalRows, externalActors] = await Promise.all([
     db
       .select({ isReply: posts.isReply, n: count() })
@@ -90,7 +94,7 @@ export async function measureNodeinfoStatistics(now = Date.now()): Promise<Nodei
         sql`${posts.federationActorUri} is not null or ${posts.federationActivityId} is not null`,
       )
       .groupBy(posts.isReply),
-    countExternalActors(),
+    countExternalActors(db),
   ]);
 
   const pick = (rows: { isReply: boolean; n: number }[], reply: boolean) =>

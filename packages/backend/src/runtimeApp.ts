@@ -21,6 +21,7 @@ import { globalErrorHandler } from './utils/error';
 import { isAllowedOrigin } from './utils/allowedOrigins';
 import { logger } from './utils/logger';
 import { createCache } from './utils/cache';
+import { withStatementTimeout } from './utils/withStatementTimeout';
 
 /**
  * Nodeinfo statistics (`services/federation/nodeinfoStatistics.ts`), refreshed hourly from planner estimates and one index-only count.
@@ -64,7 +65,41 @@ const nodeinfoStatsCache = createCache({
  * with none, it rejects and the route omits the counts.
  */
 export function nodeinfoStatisticsCached(): Promise<NodeinfoStatistics> {
-  return nodeinfoStatsCache.getOrCompute(NODEINFO_STATS_KEY, () => measureNodeinfoStatistics());
+  return nodeinfoStatsCache.getOrCompute(NODEINFO_STATS_KEY, refreshNodeinfoStatistics);
+}
+
+/**
+ * The statement budget of one statistics refresh. The external side counts
+ * ~14M rows through `posts_external_kind_idx`, which takes 10-15 s with a
+ * cold cache, so the request pool's 15 s `statement_timeout` cancelled it again
+ * and again. A cancelled refresh writes nothing, so the stale entry stayed
+ * stale and every `/nodeinfo/2.0` hit started another doomed scan: 41 and 53
+ * an hour on 2026-11-29 15:00-17:00 (about 15 s and millions of buffers each),
+ * invisible to pg_stat_statements because cancelled statements are not
+ * recorded. Its own budget lets the hourly refresh finish.
+ */
+const NODEINFO_MEASURE_BUDGET_MS = 120_000;
+/** After a failed refresh, the stale entry is served without asking again for this long. */
+const NODEINFO_REFRESH_BACKOFF_MS = 10 * 60 * 1000;
+let nodeinfoRefreshFailedAt = 0;
+
+async function refreshNodeinfoStatistics(): Promise<NodeinfoStatistics> {
+  if (Date.now() - nodeinfoRefreshFailedAt < NODEINFO_REFRESH_BACKOFF_MS) {
+    throw new Error('Nodeinfo statistics refresh is backing off after a failure');
+  }
+  try {
+    return await withStatementTimeout(NODEINFO_MEASURE_BUDGET_MS, (tx) =>
+      measureNodeinfoStatistics(Date.now(), tx),
+    );
+  } catch (error) {
+    nodeinfoRefreshFailedAt = Date.now();
+    throw error;
+  }
+}
+
+/** Test seam: forget a failed refresh. */
+export function resetNodeinfoRefreshBackoffForTests(): void {
+  nodeinfoRefreshFailedAt = 0;
 }
 
 const NODEINFO_USERS_KEY = 'nodeinfo:v1:local-users';
