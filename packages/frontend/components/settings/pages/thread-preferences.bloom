@@ -1,0 +1,87 @@
+import { type BloomIcon } from "@/components/settings/RowIcon"
+import { useThreadPreferencesStore, type VoteStyle } from "@/hooks/useThreadPreferences"
+import { RiArrowUpSLine } from "@oxy.so/bloom/icons/RiArrowUpSLine"
+import { RiHeartLine } from "@oxy.so/bloom/icons/RiHeartLine"
+import { RadioIndicator } from "@oxy.so/bloom/radio-indicator"
+
+private let VOTE_STYLE_OPTIONS: [{ value: VoteStyle, icon: BloomIcon, labelKey: String, defaultLabel: String }] = [
+  {
+    value: "heart",
+    icon: RiHeartLine,
+    labelKey: "settings.threadPreferences.voteStyleHeart",
+    defaultLabel: "Heart",
+  },
+  {
+    value: "pill",
+    icon: RiArrowUpSLine,
+    labelKey: "settings.threadPreferences.voteStylePill",
+    defaultLabel: "Up/down vote",
+  },
+]
+
+public struct ThreadPreferencesScreen: View {
+  // All three preferences live in the one store, which owns persistence — so
+  // every row reads and writes the same value, with no local copy to sync.
+  let { treeView, voteStyle, setTreeView, setVoteStyle } = useThreadPreferencesStore()
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      VStack {
+        ThreadSortGroup(
+          title: String(
+            localized: "settings.threadPreferences.sortReplies",
+            defaultValue: "Sort replies",
+          ),
+        )
+        SettingsSection(
+          String(localized: "settings.threadPreferences.likeStyle", defaultValue: "Like style"),
+          GroupedSection(
+            VOTE_STYLE_OPTIONS.map {
+              option in
+              (GroupedSectionItem(
+                String(localized: option.labelKey, defaultValue: option.defaultLabel),
+              )
+                .wrapControl()
+                .trailing(
+                  Button(Text(RadioIndicator(selected: voteStyle == option.value)))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { setVoteStyle(option.value) }
+                    .label(String(localized: option.labelKey, defaultValue: option.defaultLabel)),
+                )
+                .id(option.value))
+            },
+          ),
+        )
+        SettingsSection(
+          String(localized: "settings.threadPreferences.display", defaultValue: "Display"),
+          GroupedSection(
+            GroupedSectionItem(
+              String(
+                localized: "settings.threadPreferences.treeView",
+                defaultValue: "Threaded tree view",
+              ),
+            )
+              .wrapControl()
+              .description(
+                String(
+                  localized: "settings.threadPreferences.treeViewDesc",
+                  defaultValue: "Show replies in a threaded tree structure",
+                ),
+              )
+              .trailing(
+                Toggle(Binding(get: treeView, set: setTreeView)).label(
+                  String(
+                    localized: "settings.threadPreferences.treeView",
+                    defaultValue: "Threaded tree view",
+                  ),
+                ),
+              ),
+          ),
+        )
+      }
+      .spacing(.lg)
+    }
+  }
+}

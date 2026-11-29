@@ -1,0 +1,71 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { useExternalEmbedsStore } from "@/stores/externalEmbedsStore"
+import { EXTERNAL_EMBED_SOURCES, externalEmbedLabels } from "@mention/shared-types/externalEmbeds"
+import { OxyAuthPrompt, useAuth } from "@oxy.so/services/ui/client"
+
+public struct ExternalMediaSettingsScreen: View {
+  let { isAuthResolved, canUsePrivateApi, isPrivateApiPending } = useAuth()
+
+  let prefs = useExternalEmbedsStore { state in state.prefs }
+  let setPref = useExternalEmbedsStore { state in state.setPref }
+
+  var body: some View {
+    if !isAuthResolved || isPrivateApiPending {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else if !canUsePrivateApi {
+      VStack(spacing: .lg) {
+        OxyAuthPrompt(
+          label: String(
+            localized: "settings.externalMedia.signInRequired",
+            defaultValue: "Sign in to manage external media",
+          ),
+          description: String(
+            localized: "settings.externalMedia.signInRequiredDesc",
+            defaultValue: "Choose which third-party media players can load inline.",
+          ),
+        )
+      }
+    } else {
+      VStack(spacing: .lg) {
+        VStack {
+          VStack {
+            Admonition(
+              Text(
+                String(
+                  localized: "settings.externalMedia.banner",
+                  defaultValue: "External media may allow websites to collect information about you and your device. No information is sent or requested until you press the \"play\" button.",
+                ),
+              ),
+            )
+            .style(.info)
+          }
+          .padding(.bottom, .xs)
+          .padding(.top, .sm)
+          SettingsSection(
+            String(
+              localized: "settings.externalMedia.enableFor",
+              defaultValue: "Enable media players for",
+            ),
+            GroupedSection(
+              EXTERNAL_EMBED_SOURCES.map {
+                source in
+                (GroupedSectionItem(externalEmbedLabels[source])
+                  .wrapControl()
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: prefs[source] == "show",
+                        set: { _ in setPref(source, prefs[source] == "show" ? "hide" : "show") },
+                      ),
+                    ),
+                  )
+                  .id(source))
+              },
+            ),
+          )
+        }
+        .spacing(.lg)
+      }
+    }
+  }
+}

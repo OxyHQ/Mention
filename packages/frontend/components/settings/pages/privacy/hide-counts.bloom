@@ -1,0 +1,134 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
+import { createLogger } from "@oxy.so/core/logger"
+import { OxyAuthPrompt, useAuth } from "@oxy.so/services/ui/client"
+
+private let hideCountsLogger = createLogger("HideCounts")
+
+private enum CountField: String {
+  case hideLikeCounts
+  case hideShareCounts
+  case hideReplyCounts
+  case hideSaveCounts
+}
+
+public struct HideCountsScreen: View {
+  let { canUsePrivateApi, isPrivateApiPending } = useAuth()
+  let { value: privacy, isLoading: loading, update } = useViewerSettingsSection("privacy")
+  let hideLikeCounts = privacy.hideLikeCounts == true
+  let hideShareCounts = privacy.hideShareCounts == true
+  let hideReplyCounts = privacy.hideReplyCounts == true
+  let hideSaveCounts = privacy.hideSaveCounts == true
+
+  let allHidden = hideLikeCounts && hideShareCounts && hideReplyCounts && hideSaveCounts
+
+  func updateSetting(_ field: CountField, _ value: Bool) {
+    task {
+      do { try await update([field: value]) } catch let error {
+        hideCountsLogger.error("Error updating setting", error)
+      }
+    }
+  }
+
+  func updateAllSettings(_ value: Bool) {
+    task {
+      do {
+        try await update(
+          hideLikeCounts: value,
+          hideShareCounts: value,
+          hideReplyCounts: value,
+          hideSaveCounts: value,
+        )
+      } catch let error { hideCountsLogger.error("Error updating all settings", error) }
+    }
+  }
+
+  var body: some View {
+    if isPrivateApiPending {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else if !canUsePrivateApi {
+      VStack(spacing: .lg) {
+        OxyAuthPrompt(
+          label: String(
+            localized: "settings.privacy.hideCounts.signInRequired",
+            defaultValue: "Sign in to hide engagement counts",
+          ),
+          description: String(
+            localized: "settings.privacy.hideCounts.signInRequiredDesc",
+            defaultValue: "Hide likes, boosts, replies, and saves on your posts.",
+          ),
+        )
+      }
+    } else if loading {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else {
+      VStack(spacing: .lg) {
+        VStack {
+          SettingsSection(
+            none,
+            GroupedSection(
+              GroupedSectionItem(String(localized: "settings.privacy.hideAllCounts"))
+                .wrapControl()
+                .description(String(localized: "settings.privacy.hideAllCountsDesc"))
+                .trailing(
+                  Toggle(Binding(get: allHidden, set: { value in updateAllSettings(value) })).label(
+                    String(localized: "settings.privacy.hideAllCounts"),
+                  ),
+                ),
+            ),
+          )
+          SettingsSection(
+            String(localized: "settings.privacy.individualSettings"),
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.hideLikeCounts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hideLikeCountsDesc"))
+              .trailing(
+                Toggle(
+                  Binding(
+                    get: hideLikeCounts,
+                    set: { value in updateSetting(.hideLikeCounts, value) },
+                  ),
+                ).label(String(localized: "settings.privacy.hideLikeCounts")),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.hideShareCounts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hideShareCountsDesc"))
+              .trailing(
+                Toggle(
+                  Binding(
+                    get: hideShareCounts,
+                    set: { value in updateSetting(.hideShareCounts, value) },
+                  ),
+                ).label(String(localized: "settings.privacy.hideShareCounts")),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.hideReplyCounts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hideReplyCountsDesc"))
+              .trailing(
+                Toggle(
+                  Binding(
+                    get: hideReplyCounts,
+                    set: { value in updateSetting(.hideReplyCounts, value) },
+                  ),
+                ).label(String(localized: "settings.privacy.hideReplyCounts")),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.hideSaveCounts"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.hideSaveCountsDesc"))
+              .trailing(
+                Toggle(
+                  Binding(
+                    get: hideSaveCounts,
+                    set: { value in updateSetting(.hideSaveCounts, value) },
+                  ),
+                ).label(String(localized: "settings.privacy.hideSaveCounts")),
+              )
+            },
+          )
+        }
+        .spacing(.lg)
+      }
+    }
+  }
+}

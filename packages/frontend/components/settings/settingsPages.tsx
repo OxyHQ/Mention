@@ -1,6 +1,6 @@
 import CommerceSettingsPage from './pages/commerce';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
-import DeckSettingsPage from './pages/deck';
+import { DeckSettingsPage } from './pages/deck.bloom';
 import { useTranslation } from 'react-i18next';
 import type { SettingsModalPage, SettingsNavGroup } from '@oxy.so/bloom/settings-modal';
 import { RiAccessibilityLine } from '@oxy.so/bloom/icons/RiAccessibilityLine';
@@ -23,7 +23,7 @@ import Page1 from './pages/about';
 import Page2 from './pages/accessibility';
 import Page3 from './pages/appearance';
 import Page4 from './pages/connected-ai';
-import Page5 from './pages/external-media';
+import { ExternalMediaSettingsScreen as Page5 } from './pages/external-media.bloom';
 import Page6 from './pages/fediverse/index';
 import TransparencySettingsPage from './pages/fediverse/transparency';
 import Page8 from './pages/feed';
@@ -35,15 +35,15 @@ import Page13 from './pages/notifications/subscriptions';
 import Page14 from './pages/notifications';
 import Page15 from './pages/privacy/blocked';
 import Page16 from './pages/privacy/hidden-words';
-import Page17 from './pages/privacy/hide-counts';
+import { HideCountsScreen as Page17 } from './pages/privacy/hide-counts.bloom';
 import Page18 from './pages/privacy/muted-lanes';
 import MutedAccountsPage from './pages/privacy/muted-accounts';
 import { OnlineStatusScreen as Page19 } from './pages/privacy/online-status.bloom';
 import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/profile-visibility.bloom';
 import Page21 from './pages/privacy/restricted';
-import Page22 from './pages/privacy/tags-mentions';
+import { TagsMentionsScreen as Page22 } from './pages/privacy/tags-mentions.bloom';
 import Page23 from './pages/privacy';
-import Page24 from './pages/thread-preferences';
+import { ThreadPreferencesScreen as Page24 } from './pages/thread-preferences.bloom';
 import EditProfilePage from './pages/edit-profile';
 import { toElement } from '@oxy.so/bloom-language';
 
@@ -63,7 +63,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('commerce.shop', { defaultValue: 'Shop' }),
       content: <CommerceSettingsPage />,
     },
-    deck: { title: t('deck.workspace.title', 'Deck'), content: <DeckSettingsPage /> },
+    deck: { title: t('deck.workspace.title', 'Deck'), content: toElement(DeckSettingsPage()) },
     account: {
       title: t('settings.account.manageAccount', { defaultValue: 'Account' }),
       content: <Page0 />,
@@ -94,7 +94,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.externalMedia.title', {
         defaultValue: 'External media',
       }),
-      content: <Page5 />,
+      content: toElement(Page5()),
     },
     fediverse: {
       title: t('fediverse.settings.title'),
@@ -148,7 +148,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/hide-counts': {
       title: t('settings.privacy.hideAllCounts'),
-      content: <Page17 />,
+      content: toElement(Page17()),
     },
     'privacy/muted-accounts': {
       title: t('settings.privacy.mutedAccounts.title'),
@@ -172,7 +172,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/tags-mentions': {
       title: t('settings.privacy.tagsAndMentions'),
-      content: <Page22 />,
+      content: toElement(Page22()),
     },
     privacy: {
       title: t('settings.privacy.title'),
@@ -182,7 +182,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.threadPreferences.title', {
         defaultValue: 'Thread preferences',
       }),
-      content: <Page24 />,
+      content: toElement(Page24()),
     },
   };
   const groups: SettingsNavGroup[] = [
