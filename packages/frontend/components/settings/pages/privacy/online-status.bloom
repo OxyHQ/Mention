@@ -1,0 +1,58 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
+import { logger } from "@oxy.so/core/logger"
+import { OxyAuthPrompt, useAuth } from "@oxy.so/services/ui/client"
+
+public struct OnlineStatusScreen: View {
+  let { canUsePrivateApi, isPrivateApiPending } = useAuth()
+  let { value: privacy, isLoading: loading, update } = useViewerSettingsSection("privacy")
+  let showOnlineStatus = privacy.showOnlineStatus != false
+
+  func updateSetting(_ value: Bool) {
+    task {
+      do { try await update(showOnlineStatus: value) } catch let error {
+        logger.error("Error updating setting", error)
+      }
+    }
+  }
+
+  var body: some View {
+    if isPrivateApiPending {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else if !canUsePrivateApi {
+      VStack(spacing: .lg) {
+        OxyAuthPrompt(
+          label: String(
+            localized: "settings.privacy.onlineStatus.signInRequired",
+            defaultValue: "Sign in to manage your online status",
+          ),
+          description: String(
+            localized: "settings.privacy.onlineStatus.signInRequiredDesc",
+            defaultValue: "Decide whether others see when you are online.",
+          ),
+        )
+      }
+    } else if loading {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else {
+      VStack(spacing: .lg) {
+        VStack {
+          SettingsSection(
+            none,
+            GroupedSection(
+              GroupedSectionItem(String(localized: "settings.privacy.showOnlineStatus"))
+                .wrapControl()
+                .description(String(localized: "settings.privacy.showOnlineStatusDesc"))
+                .trailing(
+                  Toggle(Binding(get: showOnlineStatus, set: updateSetting)).label(
+                    String(localized: "settings.privacy.showOnlineStatus"),
+                  ),
+                ),
+            ),
+          )
+        }
+        .spacing(.lg)
+      }
+    }
+  }
+}

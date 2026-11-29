@@ -1,0 +1,87 @@
+import { default as PostPreviewSurface } from "./PostPreviewSurface"
+import { type Draft } from "@/hooks/useDrafts"
+import { usePrivateMediaUrls } from "@/hooks/usePrivateMediaUrls"
+import { draftToPreviewPost } from "@/utils/draftPreview"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+public struct DraftPreviewProps {
+  let draft: Draft
+  let onBack: () -> Unit
+  // Open this draft in the composer.
+  let onEdit: () -> Unit
+}
+
+/// How a local draft will look once it is posted.
+///
+/// The same surface a scheduled post previews on — deliberately, because "what
+/// will this look like" has one right answer. What differs is where the DTO comes
+/// from: a scheduled post is hydrated server-side, whereas a draft has never been
+/// near the server, so `draftToPreviewPost` builds one from the draft plus the
+/// viewer's own identity (the viewer IS the author) and the app's canonical media
+/// chokepoint.
+///
+/// A thread draft previews its FIRST post and says how many follow. Rendering one
+/// post of a thread without saying so would misrepresent the draft, and rendering
+/// the whole thread is a different surface from the one this shares.
+public struct DraftPreview: View {
+  let draft: Draft
+  let onBack: () -> Unit
+  let onEdit: () -> Unit
+  let { user } = useAuth()
+
+  let author = ({
+    id: user?.id ?? "",
+    username: getNormalizedUserHandle(user) ?? "",
+    name: { displayName: user?.name?.displayName },
+    avatar: user?.avatar,
+  })
+
+  let resolveMediaUrl = usePrivateMediaUrls(
+    [
+      ..draft.mediaIds.map { item in item.id },
+      ..(draft.languages?.languages?.flatMap {
+        language in
+        language.items.flatMap { item in item.media?.map { media in media.id } ?? [] }
+      } ??
+        []),
+    ].map { fileId in ({ fileId: fileId }) },
+  )
+
+  let { post, remainingThreadItems } = (draftToPreviewPost(
+    draft: draft,
+    author: author,
+    resolveMediaUrl: resolveMediaUrl,
+  ))
+
+  var body: some View {
+    PostPreviewSurface(
+      post: post,
+      title: String(localized: "compose.draftPreviewTitle", defaultValue: "Draft preview"),
+      subtitle: remainingThreadItems > 0 ? (RawText(
+        String(
+          localized: "compose.draftPreviewThread",
+          count: remainingThreadItems,
+          defaultValue: "First post of {count} more in this thread",
+        ),
+      )
+        .font(.xs)
+        .leading("16px")
+        .foregroundStyle(.muted)
+        .margin(.top, .xxs)) : none,
+      onBack: onBack,
+    ) {
+      VStack {
+        Button {
+          Icon(.edit)
+          Text(String(localized: "compose.draftPreviewEdit", defaultValue: "Continue writing"))
+        }
+        .size(.lg)
+        .onPress(onEdit)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .border(.border, .thin, .top)
+    }
+  }
+}

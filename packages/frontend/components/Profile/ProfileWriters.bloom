@@ -1,0 +1,98 @@
+import { useChannelWriters } from "./hooks/useChannelWriters"
+import { ProfileCard, ProfileCardSkeletonList } from "@/components/ProfileCard"
+import { EmptyState } from "@/components/common/EmptyState"
+import { formatRelativeTime, useBloomLocale } from "@oxy.so/bloom/locale"
+
+/// A CHANNEL's writers — the people it has already NAMED on its posts.
+///
+/// WHAT THIS LIST IS, because the wrong reading of it is the dangerous one: it is
+/// who HAS WRITTEN, derived by the server from the channel's public, published
+/// posts. Every name here is already on a post any reader can open, so the tab
+/// aggregates a disclosure that has happened rather than making a new one. It is
+/// NOT the account's member roll, which would name people who have written
+/// nothing and consented to nothing. The caption says so on the screen, because a
+/// reader looking at a masthead will otherwise assume the other thing.
+///
+/// An EMPTY list and NO TAB AT ALL are different facts, and they look different.
+/// The strip carries this tab only once the server has confirmed the channel
+/// discloses, so arriving here with nothing to show means the channel names its
+/// writers and has published nothing signed yet — which is what the empty state
+/// says. A channel that does NOT name its writers has no tab to arrive at.
+///
+/// Rows are {@link ProfileCard}, the one user row, taking the canonical
+/// `PostUser` straight from the DTO with no adapter. That is what gives this list
+/// the handle normalization, the avatar resolution (a bare Oxy file id through
+/// Bloom's resolver), the live correction of a profile edited in this session,
+/// and — the one that matters most here — the ghost-handle rule: a writer Oxy
+/// could not resolve arrives with an EMPTY username and renders as "Unknown user"
+/// with no `@handle` line and no profile link, never as a raw id.
+///
+/// Pagination is a BUTTON rather than an `onEndReached` or a scroll sentinel: a
+/// profile tab does not own its scroll (the shell or the feed's list does), so a
+/// list here cannot observe the viewport without nesting a second scroller. The
+/// page is the server's default of 50 and the set is bounded by how many humans
+/// have ever published as this channel, so a second page is rare — and every
+/// other non-feed profile tab fetches exactly one page and stops, which this at
+/// least improves on.
+public struct ProfileWriters: View {
+  var channelOxyUserId: String? = none
+  let locale = useBloomLocale()
+  let { writers, loading, hasMore, loadingMore, loadMore } = useChannelWriters(channelOxyUserId)
+
+  var body: some View {
+    if loading {
+      ProfileCardSkeletonList(count: 5, showFollowButton: true)
+    } else if writers.count == 0 {
+      EmptyState(
+        title: String(localized: "channels.writers.empty", defaultValue: "No writers yet"),
+        subtitle: String(
+          localized: "channels.writers.emptyDetail",
+          defaultValue: "This channel names the person who wrote each post. None have been published yet.",
+        ),
+        sticker: "channelWriters",
+        containerStyle: { minHeight: 200 },
+      )
+    } else {
+      VStack {
+        RawText(
+          String(
+            localized: "channels.writers.caption",
+            defaultValue: "The people this channel has named on its posts.",
+          ),
+        )
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .foregroundStyle(.muted)
+        .font("14")
+        .leading("20px")
+        for (index, entry) in writers.enumerated() {
+          ProfileCard(
+            profile: entry.writer,
+            showFollowButton: true,
+            meta: String(
+              localized: "channels.writers.lastWrote",
+              args: [
+                "time": "\(formatRelativeTime(((try? Date(entry.lastPostAt, strategy: .iso8601)) ?? Date(millisecondsSince1970: .nan)), locale, style: "short",))",
+              ],
+              defaultValue: "Last wrote {time}",
+            ), // The last row's hairline would otherwise sit under nothing — unless
+            // the load-more button follows it, which it then separates.
+            showDivider: hasMore || index < writers.count - 1,
+          )
+          .id(entry.writer.id)
+        }
+        if hasMore {
+          VStack {
+            Button(Text(String(localized: "common.loadMore")))
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress(loadMore)
+            .loading(loadingMore)
+          }
+          .padding(.all, .lg)
+        }
+      }
+      .frame(width: .full)
+    }
+  }
+}

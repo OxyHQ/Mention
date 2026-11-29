@@ -1,7 +1,8 @@
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { ProfileMovedNotice } from '../ProfileMovedNotice';
+import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * A federated account that announced a verified `Move` says where it went, and
@@ -34,7 +35,7 @@ const MOVE = { handle: 'alice@new.example', actorUri: 'https://new.example/users
 function render(): TestRenderer.ReactTestRenderer {
   let tree: TestRenderer.ReactTestRenderer | null = null;
   act(() => {
-    tree = TestRenderer.create(<ProfileMovedNotice movedTo={MOVE} />);
+    tree = TestRenderer.create(toElement(ProfileMovedNotice({ movedTo: MOVE })));
   });
   return tree!;
 }

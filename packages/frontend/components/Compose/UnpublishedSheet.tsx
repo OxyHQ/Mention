@@ -17,7 +17,8 @@ import DraftsList from './DraftsList';
 import ScheduledPostsList from './ScheduledPostsList';
 import ScheduledPostPreview from './ScheduledPostPreview';
 import ServerDraftPreview from './ServerDraftPreview';
-import DraftPreview from './DraftPreview';
+import { DraftPreview } from './DraftPreview.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 const logger = createLogger('UnpublishedSheet');
 
@@ -212,14 +213,16 @@ const UnpublishedSheet: React.FC<UnpublishedSheetProps> = ({
   if (previewDraft) {
     return (
       <View className="flex-1 max-h-[600px] bg-background">
-        <DraftPreview
-          draft={previewDraft}
-          onBack={closeDraftPreview}
-          onEdit={() => {
-            closeDraftPreview();
-            void openDraft(previewDraft);
-          }}
-        />
+        {toElement(
+          DraftPreview({
+            draft: previewDraft,
+            onBack: closeDraftPreview,
+            onEdit: () => {
+              closeDraftPreview();
+              void openDraft(previewDraft);
+            },
+          }),
+        )}
       </View>
     );
   }
