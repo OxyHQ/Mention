@@ -11,8 +11,72 @@ type ResolveInput =
   | { handle: string }
   | { actorUri: string; transportAcct?: string; protocol: ExternalIdentityProtocol };
 
-/** Oxy's resolve answer, checked against the contract and its own canonical user. */
+/**
+ * How long one verified answer from Oxy answers the same question again.
+ *
+ * Mention asked Oxy to resolve the same actor several times within moments:
+ * 2,900 resolves in 30 minutes for 2,050 distinct actors (2026-11-29), from
+ * the outbox sync, boost-author resolution, profile syncs and the WebFinger
+ * fallback each asking for itself. Each resolve is a remote fetch by Oxy plus
+ * a registry write, 330-540 ms. Within this window, and for concurrent callers,
+ * they share one answer. Only a successful answer is shared; a refusal is asked
+ * again, as before. Zero in tests (every scripted answer is read), unless a
+ * test sets it.
+ */
+let resolveShareMs = process.env.NODE_ENV === 'test' ? 0 : 60_000;
+/** Bound on remembered answers; the oldest is forgotten first. */
+const MAX_SHARED_RESOLVES = 5_000;
+const sharedResolves = new Map<string, { at: number; answer: ResolveExternalIdentityResponse }>();
+const inFlightResolves = new Map<string, Promise<ResolveExternalIdentityResponse>>();
+
+/** Test seam: the sharing window, and forgetting every shared answer. */
+export function setOxyResolveShareMsForTests(ms: number): void {
+  resolveShareMs = ms;
+  sharedResolves.clear();
+  inFlightResolves.clear();
+}
+
+/** One key per question: the same fields in the same order, whatever the caller built. */
+function resolveKey(input: ResolveInput): string {
+  return 'handle' in input
+    ? JSON.stringify(['handle', input.handle])
+    : JSON.stringify(['actor', input.actorUri, input.transportAcct ?? null, input.protocol]);
+}
+
+/**
+ * {@link askOxyResolve}, shared: a concurrent caller joins the question in
+ * flight, and a successful answer younger than {@link resolveShareMs} answers
+ * the same question again. A rejection is never shared past its own callers.
+ */
 async function requestOxyResolve(input: ResolveInput): Promise<ResolveExternalIdentityResponse> {
+  if (resolveShareMs <= 0) return askOxyResolve(input);
+  const key = resolveKey(input);
+  const shared = sharedResolves.get(key);
+  if (shared && Date.now() - shared.at < resolveShareMs) return structuredClone(shared.answer);
+  let pending = inFlightResolves.get(key);
+  if (!pending) {
+    const askedAt = Date.now();
+    pending = askOxyResolve(input)
+      .then((answer) => {
+        sharedResolves.delete(key);
+        if (sharedResolves.size >= MAX_SHARED_RESOLVES) {
+          const oldest = sharedResolves.keys().next().value;
+          if (oldest !== undefined) sharedResolves.delete(oldest);
+        }
+        sharedResolves.set(key, { at: askedAt, answer });
+        return answer;
+      })
+      .finally(() => {
+        inFlightResolves.delete(key);
+      });
+    inFlightResolves.set(key, pending);
+  }
+  // Every caller gets its own copy: none can change another's answer.
+  return structuredClone(await pending);
+}
+
+/** Oxy's resolve answer, checked against the contract and its own canonical user. */
+async function askOxyResolve(input: ResolveInput): Promise<ResolveExternalIdentityResponse> {
   const response = await getServiceOxyClient().serviceRequest<unknown>(
     'POST',
     '/federation/identities/resolve',
