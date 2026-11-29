@@ -88,10 +88,12 @@ def members(src, ty):
     body = src[i:j - 1]
     # top-level members only
     out, depth, cur = [], 0, ''
-    for ch in body:
+    for k, ch in enumerate(body):
         if ch in '{(<[':
             depth += 1
-        elif ch in '})>]':
+        elif ch in '})]' or (ch == '>' and body[k - 1:k] != '='):
+            # lang-render-1: the `>` of an arrow type (`(x: T) => U`) closes nothing; counted, it
+            # merged every later field into the arrow's (NotificationsList lost 5 required props).
             depth -= 1
         if ch in ';\n' and depth == 0:
             out.append(cur); cur = ''
@@ -113,7 +115,9 @@ def value(ty):
     parts = [x.strip() for x in t.split('|')] if '=>' not in t and '{' not in t and '<' not in t else [t]
     if len(parts) > 1 and any(x in ('null', 'undefined') for x in parts):
         rest = [x for x in parts if x not in ('null', 'undefined')]
-        return value(' | '.join(rest)) if rest else 'null'
+        # lang-render-1: `null`/`undefined` is itself a value of the union when the rest has none.
+        v = value(' | '.join(rest)) if rest else None
+        return v if v is not None else ('null' if 'null' in parts else 'undefined')
     if t.endswith('[]') or t.startswith(('Array<', 'ReadonlyArray<')):
         return '[]'
     if t in ('string',):
@@ -127,7 +131,11 @@ def value(ty):
         return f"'{lit.group(1)}'"
     if '=>' in t:
         return '() => undefined'
-    if re.search(r'\b(ReactNode|ReactElement|JSX\.Element)\b', t):
+    if re.search(r'\b(ReactElement|JSX\.Element)\b', t):
+        # lang-render-1: a required element (no `| null`, stripped above) is one; `null` is not a
+        # value of the type, and the forms differ only in how they treat the invalid value.
+        return "createElement(Text, null, 'x')"
+    if re.search(r'\bReactNode\b', t):
         return 'null'
     return None
 
@@ -136,9 +144,23 @@ def props_of(src, fn):
     if fn is None:
         return {}, []
     m = re.search(r'function\s+%s\s*\(\s*([^)]*?)\)' % fn, src, re.S)
-    if not m or not m.group(1).strip():
+    fc = None
+    if not m:
+        # lang-render-1: `const X: React.FC<P> = ({ … }) =>` and `const X = ({ … }: P) =>`. The
+        # case was drawn with no props at all when neither matched (PostLanguageSheet,
+        # SourcesSheet, JobApplicationDetailSheet, PostPreviewSurface).
+        fc = re.search(r'const\s+%s\s*:\s*(?:React\.)?(?:FC|FunctionComponent)<\s*([A-Z]\w*)\s*>\s*=\s*\(' % fn, src)
+        m = fc or re.search(r'const\s+%s\s*=\s*(?:memo\(|React\.memo\()?\s*\(\s*(\{.*?\}\s*:\s*[A-Z]\w*)\s*\)\s*(?::[^=]*)?=>' % fn, src, re.S)
+        if not m:
+            if re.search(r'const\s+%s\s*[:=]' % fn, src):
+                return None, ['props signature not found']
+            return {}, []
+    if fc:
+        sig = ': ' + fc.group(1)
+    elif not m.group(1).strip():
         return {}, []
-    sig = m.group(1)
+    else:
+        sig = m.group(1)
     tm = re.search(r':\s*([A-Z]\w*)\s*$', sig.strip())
     if not tm:
         lit = re.search(r':\s*\{(.*)\}\s*$', sig, re.S)
@@ -158,7 +180,7 @@ def props_of(src, fn):
             missing.append(f'{name}: {ty[:40]}')
         else:
             props[name] = v
-    return (None if missing else props), missing
+    return props, missing
 
 
 os.makedirs(f'{OUT}/ts', exist_ok=True)
@@ -166,20 +188,45 @@ cases, skipped = [], {}
 # Hand fixtures: props a case needs to draw anything (the TS form drew nothing with the generated ones).
 FIXTURES = {
     'components/PresenceIndicator.tsx': {'userId': "'x'", 'showOffline': 'true'},
+    # lang-render-1: a post of the feed row-cost fixtures (the PostItem proof's), and an application.
+    'components/Compose/PostPreviewSurface.tsx': {
+        'post': "require('@/components/Feed/__perf__/fixtures').makeRow('text', 'case-post')"},
+    'components/Jobs/JobApplicationDetailSheet.tsx': {
+        'application': "{ id: 'application-1', jobId: 'x', applicantOxyUserId: 'person-1', displayName: 'Ada', "
+                       "status: 'new', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }"},
+}
+
+# Cases the harness cannot draw yet in either form, with what each needs (lang-render-1).
+NEEDS = {
+    # DeckColumnHeaderActions reads `usePanelNavigation()`, which only a deck panel's
+    # PanelNavigation provides (its context is not exported): the TS form throws too.
+    'components/deck/DeckColumn.tsx': "a deck panel's navigation (usePanelNavigation)",
+    # `useAppShell()` (app-shell/hooks, not the stand-in) throws outside the app's real AppShell.
+    'components/navigation/MentionHomeHeader.tsx': 'the app shell (useAppShell)',
+    # `useAccountColorSave` is real account-colour logic the signed-out services mock does not model.
+    'components/settings/pages/edit-profile.tsx': "useAccountColorSave's signed-out value",
+    # TabView draws expo-router's NativeTabs, which needs the router's own route context (its
+    # Jest render throws "No filename found" in both forms).
+    'app/(app)/(tabs)/_layout.tsx': "expo-router's route context (NativeTabs)",
 }
 
 for f in files:
+    if f in NEEDS:
+        skipped[f] = 'needs fixture: ' + NEEDS[f]
+        continue
     src = head(f)
     exp, fn = export_of(src)
     if not exp:
         skipped[f] = 'no view export'
         continue
     props, missing = props_of(src, fn)
-    if f in FIXTURES:
-        props = {**(props or {}), **FIXTURES[f]}
-    if props is None:
-        skipped[f] = 'needs fixture: ' + ', '.join(missing)
+    fixture = FIXTURES.get(f, {})
+    # A fixture fills the props the generator could not (lang-render-1: the generated ones stay).
+    missing = [m for m in missing if m.split(':')[0] not in fixture]
+    if props is None or missing:
+        skipped[f] = 'needs fixture: ' + ', '.join(missing or ['props'])
         continue
+    props = {**props, **fixture}
     name = flat(f)
     open(f'{OUT}/ts/{name}.tsx', 'w').write(
         f'// DEV ONLY: HEAD\'s {f}, relative imports as @/ paths (render case, lang-mention-17).\n'
@@ -191,7 +238,7 @@ for f in files:
 
 HARNESS = r'''import type { ReactElement, ReactNode } from 'react';
 import { createElement, isValidElement } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
@@ -260,16 +307,68 @@ jest.mock('expo-router', () => ({
 }));
 // Signed out: every Oxy service call resolves to nothing.
 jest.mock('@oxy.so/services/ui/client', () => {
+  // Signed out, as OxyContext gives it: no account languages, the device's locale (the harness's
+  // `preferBloomLocale('en-US')`), ready (lang-render-1).
+  const signedOut = {
+    isAuthenticated: false,
+    user: null,
+    isReady: true,
+    currentLanguage: 'en-US',
+    currentLanguages: [] as string[],
+    isLanguageReady: true,
+  };
+  const record = (arg: unknown) => ({
+    status: arg ? 'loading' : 'idle',
+    fetchStatus: arg ? 'fetching' : 'idle',
+    error: null,
+    value: undefined,
+    isLoading: Boolean(arg),
+    isFetching: Boolean(arg),
+    refresh: () => Promise.resolve(),
+  });
   const call: unknown = new Proxy(() => Promise.resolve(undefined), { get: () => call });
   // Every other export: a hook or function answering nothing (the real module loads Oxy's ESM core).
   const known: Record<string, unknown> = {
     __esModule: true,
-    useAuth: () => ({ isAuthenticated: false, user: null, isReady: true, oxyServices: call }),
-    useOxy: () => ({ isAuthenticated: false, user: null, isReady: true, oxyServices: call }),
+    useAuth: () => ({ ...signedOut, oxyServices: call }),
+    useOxy: () => ({ ...signedOut, oxyServices: call }),
+    // A person read (`@oxy.so/bloom-data`'s `useRecord`): skipped with no handle, else loading (signed
+    // out, no service call answers). The real hook's shape; `() => undefined` crashed both forms.
+    useUserByUsername: (name: unknown) => record(name),
+    useUserById: (id: unknown) => record(id),
   };
   return new Proxy(known, { get: (t, k) => (k in t ? t[k as string] : () => undefined) });
 });
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: () => undefined }));
+// Gesture Handler's own Jest module (its jestSetup.js): Jest has no native gesture module, and Bloom's
+// pressables configure handlers on it in both forms (ThreadSortGroup, ReplyPreferencesSheet).
+jest.mock('react-native-gesture-handler/src/RNGestureHandlerModule', () =>
+  jest.requireActual('react-native-gesture-handler/src/mocks/module'),
+);
+jest.mock('react-native-gesture-handler/lib/module/RNGestureHandlerModule', () =>
+  jest.requireActual('react-native-gesture-handler/lib/module/mocks/module'),
+);
+// The tab-pager stand-in (test-support/bloomTabPager.js) answers as a pager with no pages; Bloom's
+// newer `useTabPagerActions` (tab-pager/context.ts) is that pager's actions.
+jest.mock('@oxy.so/bloom/tab-pager', () => {
+  const stub = jest.requireActual('@oxy.so/bloom/tab-pager');
+  const { pages, progress, chromeProgress, selectTab, leaveTab, selectDestination } = stub.useTabPager();
+  const actions = { pages, progress, chromeProgress, selectTab, leaveTab, selectDestination };
+  return { ...stub, useTabPagerActions: () => actions };
+});
+// The app-shell stand-in (test-support/bloomAppShell.js) has only AppShell: outside a panel, Bloom's
+// `useAppShellPanel` is its OUTSIDE_PANEL value (app-shell/context.ts).
+jest.mock('@oxy.so/bloom/app-shell', () => ({
+  ...jest.requireActual('@oxy.so/bloom/app-shell'),
+  useAppShellPanel: () => ({ alone: false, framed: false, visibilityReady: true }),
+}));
+// No native audio in Jest: drawing never plays; a play would fail loudly here.
+jest.mock('expo-audio', () => ({
+  createAudioPlayer: () => {
+    throw new Error('render harness: no audio player');
+  },
+  setAudioModeAsync: async () => undefined,
+}));
 // Ready and not supervised (both forms run their real gates over it), as corpus13's world.
 jest.mock('@/hooks/useSupervisionState', () => ({
   useSupervisionState: () => ({
@@ -382,12 +481,23 @@ function isViewFactory(exported: unknown): boolean {
   const text = Function.prototype.toString.call(exported);
   return text.includes('new Node(') || text.includes("Node('view'") || text.includes('new _node.Node(');
 }
+function DrawnTs({ fn, props }: { fn: (p: unknown) => unknown; props: unknown }): ReactNode {
+  const out = fn(props);
+  return out && typeof out === 'object' && 'kind' in out && 'modifiers' in out ? toElement(out as never) : (out as ReactNode);
+}
 function element(form: 'ts' | 'bloom', c: Case): ReactElement {
   const mod = form === 'ts' ? c.ts() : c.bloom();
   const exported = (form === 'ts' ? mod[c.name] : (mod[c.bloomName] ?? mod.default)) as unknown;
   if (exported === undefined) throw new Error(`${c.file}: no ${form === 'ts' ? c.name : c.bloomName} in the ${form} form`);
   // A TS form written in the embedded language (`export const X = view(…)`) is a node factory too.
-  if (form === 'ts' && !(exported as { $$bloomView?: true }).$$bloomView && !isViewFactory(exported)) return createElement(exported as never, c.props);
+  // A plain TS function is called inside a component's render, as its JSX or node importers use it:
+  // a component draws its element, a function returning a node (`PostAttachmentRoom`, called by
+  // PostItem as `PostAttachmentRoom({ … })`) draws that node (lang-render-1).
+  if (form === 'ts' && !(exported as { $$bloomView?: true }).$$bloomView && !isViewFactory(exported)) {
+    const fn = exported as { prototype?: { isReactComponent?: unknown } };
+    if (typeof exported !== 'function' || fn.prototype?.isReactComponent) return createElement(exported as never, c.props);
+    return createElement(DrawnTs, { fn: exported as (p: unknown) => unknown, props: c.props });
+  }
   if (typeof exported === 'function') {
     try {
       const node = (exported as (p: unknown) => unknown)(c.props);
@@ -432,5 +542,25 @@ describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
 # Eight cases a file: a case that crashes its worker (a stack-deep render) takes only its chunk.
 for i in range(0, len(cases), 8):
     open(f'{OUT}/all{i // 8:02d}.test.tsx', 'w').write(HARNESS.replace('__CASES__', '\n'.join(cases[i:i + 8])))
+# The render cases' Jest config: the unit config, plus what these files load that no unit suite
+# draws whole (lang-render-1): Gemie's SDK ships TS source (MentionHomeHeader), and `lazy(() =>
+# import(…))` runs in Jest's VM through the dynamic-import transform the unit config gives a few
+# files (LazyInsightsView). Both forms load the same modules through it.
+open(f'{OUT}/jest.render.config.js', 'w').write(r'''const path = require('path');
+const root = path.resolve(__dirname, '../../..');
+const base = require(path.join(root, 'package.json')).jest;
+module.exports = {
+  ...base,
+  rootDir: root,
+  transform: {
+    ...base.transform,
+    '\\.[jt]sx?$': '<rootDir>/test-support/hlsPlaybackTransform.js',
+  },
+  transformIgnorePatterns: [
+    base.transformIgnorePatterns[0].replace('(?!(', '(?!(@gemies|'),
+    ...base.transformIgnorePatterns.slice(1),
+  ],
+};
+''')
 json.dump(skipped, open(f'{L}/allcases-skipped.json', 'w'), indent=1)
 print(f'cases {len(cases)}, skipped {len(skipped)}')

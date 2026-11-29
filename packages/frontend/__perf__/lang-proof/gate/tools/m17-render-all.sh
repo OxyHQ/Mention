@@ -8,7 +8,7 @@ $L/m13/revert.sh > /dev/null
 KEEP_OVERLAY=1 NOJEST=1 $L/m17/verify-all.sh r$1 $2 > /dev/null 2>&1
 cd $FE && rm -rf /tmp/claude-1000/-home-nate-Oxy-Bloom/ddd1cca7-1c43-4a3d-9b6c-d17d5a187c12/scratchpad/jest-m18
 ulimit -u $(( $(ps -eLf --no-headers | wc -l) + 1024 )) 2>/dev/null || true
-nice node --max-old-space-size=6144 ../../node_modules/jest/bin/jest.js --cacheDirectory=/tmp/claude-1000/-home-nate-Oxy-Bloom/ddd1cca7-1c43-4a3d-9b6c-d17d5a187c12/scratchpad/jest-m18 --watchAll=false --maxWorkers=3 --forceExit --json --outputFile=$L/m17/render-$1.json --runTestsByPath __perf__/lang-proof/all/all*.test.tsx > $L/m17/render-$1.log 2>&1
+nice node --max-old-space-size=6144 ../../node_modules/jest/bin/jest.js --cacheDirectory=/tmp/claude-1000/-home-nate-Oxy-Bloom/ddd1cca7-1c43-4a3d-9b6c-d17d5a187c12/scratchpad/jest-m18 --watchAll=false --maxWorkers=3 --forceExit --json --outputFile=$L/m17/render-$1.json --config __perf__/lang-proof/all/jest.render.config.js --runTestsByPath __perf__/lang-proof/all/all*.test.tsx > $L/m17/render-$1.log 2>&1
 $L/m13/revert.sh > /dev/null
 python3 - $L/m17/render-$1.json <<'PY'
 import json,sys,re
