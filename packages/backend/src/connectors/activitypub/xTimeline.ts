@@ -1,6 +1,7 @@
 import { readResponseBody, safeFetch } from '@oxy.so/core/server';
 import { z } from 'zod';
 import { logger } from '../../utils/logger';
+import { fxTweetCounts, hasOriginTotal, type OriginCounts } from '../originEngagement/counts';
 import { USER_AGENT } from './constants';
 import { sleep } from '../../utils/sleep';
 
@@ -16,7 +17,8 @@ import { sleep } from '../../utils/sleep';
  * FxTwitter's public API (`api.fxtwitter.com/2/profile/<handle>/statuses`,
  * no key) lists an account's timeline live: its own tweets and its retweets, by
  * tweet id, newest first, paged with a cursor. This module only DISCOVERS what
- * is there. Nothing is ever built from FxTwitter's JSON: a tweet is fetched from
+ * is there, and passes on each tweet's totals (`../originEngagement`). No post
+ * is ever built from FxTwitter's JSON: a tweet is fetched from
  * bird.makeup by its id and imported through the outbox's own item path, the
  * same signed, validated, deduplicated road every other outbox takes, so its
  * body, media, quote, mentions and upstream key (`x:<tweet id>`) are exactly the
@@ -97,9 +99,13 @@ export function isXTimelinePageUrl(url: string, handle: string): boolean {
  * One timeline item: the account's own tweet (`reply` when it answers a tweet,
  * as a self-thread's continuation does), or its retweet of `author`'s tweet `id`.
  */
-export type XTimelineEntry =
+export type XTimelineEntry = (
   | { kind: 'post'; id: string; reply: boolean }
-  | { kind: 'repost'; id: string; author: string };
+  | { kind: 'repost'; id: string; author: string }
+) & {
+  /** The tweet's totals on X, when the listing reports any above zero. */
+  totals?: OriginCounts;
+};
 
 export interface XTimelinePage {
   /** Newest first, as the timeline lists them. */
@@ -148,9 +154,13 @@ export async function fetchXTimelinePage(
       for (const item of parsed.data.results) {
         const author = item.author.screen_name.toLowerCase();
         const reposter = item.reposted_by?.screen_name.toLowerCase();
-        if (reposter === account) entries.push({ kind: 'repost', id: item.id, author });
-        else if (!reposter && author === account)
-          entries.push({ kind: 'post', id: item.id, reply: item.replying_to != null });
+        const counts = fxTweetCounts(item);
+        const totals = hasOriginTotal(counts) ? { totals: counts } : {};
+        if (reposter === account) {
+          entries.push({ kind: 'repost', id: item.id, author, ...totals });
+        } else if (!reposter && author === account) {
+          entries.push({ kind: 'post', id: item.id, reply: item.replying_to != null, ...totals });
+        }
       }
       const cursor = parsed.data.cursor?.bottom;
       return {

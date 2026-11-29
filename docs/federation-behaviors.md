@@ -781,6 +781,58 @@ filter ispresent(federation_profile_view_total)
 **Rolling back** is `FEDERATION_PROFILE_VIEW_POLICY=shadow` (or `off`) and a restart; the Redis
 keys expire on their own.
 
+## An imported post's engagement totals (`connectors/originEngagement/`)
+
+What the post's own network reports is kept in `post_origin_engagement`, apart
+from `posts.stats_*`, which count only what Mention holds. Ranking, floors, search
+filters, popular ordering and insights read the stored counters and nothing here
+writes them.
+
+`FEDERATION_ORIGIN_TOTALS`: `off` does nothing; `shadow` (default) counts what an
+import carried and takes the view claims, writing no row and sending no request;
+`enforce` stores and re-reads.
+
+Two ways in:
+
+| Network                                 | Captured from payloads already fetched                                                                                               | Re-read for a viewed post                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Bluesky (native, or through Bridgy Fed) | every imported `PostView`, quoted ones included                                                                                      | `app.bsky.feed.getPosts`, 25 posts a request |
+| X (through bird.makeup)                 | the FxTwitter timeline page (a retweet carries the original's totals)                                                                | FxTwitter's status endpoint                  |
+| ActivityPub                             | the object in an inbox `Create` or `Update`, an outbox page, a fetched dependency; Mastodon's account API listing (reply totals too) | the object, signed, from its own server      |
+| Instagram                               | not stored: `source` has no value for it (needs a migration)                                                                         | not read                                     |
+| Other mirrors (mastox, kilogram)        | not stored: their numbers are the mirror's own                                                                                       | not read                                     |
+
+Only a public, published original has totals. Mastodon publishes likes and shares
+on an object and no reply total; Lemmy publishes none.
+
+Writing is deliberately sparse: a post gets a row once a total is above zero; a
+row is written when a total, its source or its miss count changes; import payloads
+rewrite one row at most every 6 h (24 h for a post older than a week) unless they
+fill a total nobody knew; `observed_at` never moves alone. A total a read does not
+carry is kept, and a post the origin no longer returns (Bluesky), or answers 404
+or 410 for (ActivityPub), only raises `miss_count`, to at most 3.
+
+Creating a row follows the locking in `db/posts/originEngagementRepository.ts`:
+legacy mirrored likes are marked first (Oxy says which accounts are remote, before
+the transaction; no answer, no row yet), then the post is locked and the likes
+made here counted. `included_likes` and `included_reposts` are the ActivityPub
+likes and reposts made here by accounts that share to the fediverse, at least a
+minute before the read.
+
+The view refresh is bounded fleet-wide in Redis, and fails closed without it:
+
+| Bound                | Value                                                             |
+| -------------------- | ----------------------------------------------------------------- |
+| Reads started        | 1,000 an hour (a post counts once per read)                       |
+| Requests a minute    | Bluesky 6, FxTwitter 5, one ActivityPub server 4, all of them 20  |
+| A post is read again | after 1 h under a day old, 6 h under a week, else a day           |
+| Redis, worst case    | 25,000 claim keys and the host backoffs, under 8 MB, all expiring |
+
+A 429 or 5xx rests that host for every task and gives the claim back, as does a
+request with no answer. A 401, 403, 404, a redirect or a document that is not the
+post keeps that one post's claim and rests nothing. Metrics:
+`federation_origin_totals_total` (per post) and `federation_origin_request_total`.
+
 ## What the periodic jobs spend on followed accounts
 
 **Stale profiles** (`refreshStaleActors`, 50 a run every 6 h). Accounts local

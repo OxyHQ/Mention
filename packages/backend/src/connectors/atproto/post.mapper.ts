@@ -39,6 +39,8 @@ import type {
   NormalizedExternalMedia,
   NormalizedExternalPost,
 } from '@oxy.so/federation';
+import { captureOriginTotals } from '../originEngagement/capture';
+import { blueskyViewCounts } from '../originEngagement/counts';
 import { xrpcGet } from './xrpcClient';
 import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
 import { pdsEndpointFromDidDocument, resolveDidDocument } from './identityResolver';
@@ -143,6 +145,10 @@ interface AtprotoEmbedRecordView {
   embeds?: AtprotoEmbedView[];
   indexedAt?: string;
   record?: AtprotoEmbedRecordView;
+  likeCount?: number;
+  repostCount?: number;
+  replyCount?: number;
+  quoteCount?: number;
 }
 /** `app.bsky.embed.external#viewExternal` — a link card, or a GIF from the picker. */
 interface AtprotoExternalView {
@@ -177,6 +183,11 @@ export interface AtprotoPostView {
   /** Self-labels AND labels a labeler applied (Bluesky's moderation service by default). */
   labels?: AtprotoLabel[];
   indexedAt?: string;
+  /** The post's totals on Bluesky as of this view. */
+  likeCount?: number;
+  repostCount?: number;
+  replyCount?: number;
+  quoteCount?: number;
 }
 /** `#reasonRepost` on a repost, `#reasonPin` on the pinned post. */
 interface AtprotoFeedReason {
@@ -537,6 +548,10 @@ function quotedPostView(embed: AtprotoEmbedView | undefined): AtprotoPostView | 
     embed: view.embeds?.[0],
     labels: view.labels,
     indexedAt: view.indexedAt,
+    likeCount: view.likeCount,
+    repostCount: view.repostCount,
+    replyCount: view.replyCount,
+    quoteCount: view.quoteCount,
   };
 }
 
@@ -1263,7 +1278,11 @@ async function importPostViewBatch(
     ({ uri }) => !seen.has(uri) || (keyed.has(uri) && !merged.has(uri)),
   );
   const alreadyStored = (uri: string): ImportedView => ({ uri, created: false });
-  if (pending.length === 0) return candidates.map(({ uri }) => alreadyStored(uri));
+  if (pending.length === 0) {
+    const stored = candidates.map(({ uri }) => alreadyStored(uri));
+    captureViewTotals(offered, stored);
+    return stored;
+  }
 
   // Resolve each distinct author to its federated Oxy user (no orphan posts),
   // pre-resolve every mentioned DID across the batch, and find the PDS of each
@@ -1341,7 +1360,27 @@ async function importPostViewBatch(
       imported.push({ uri, post: entry.post, created });
     }
   }
+  captureViewTotals(offered, imported);
   return imported;
+}
+
+/**
+ * The totals the batch's own views carry (`../originEngagement/capture`): no
+ * request. A post that was not stored is not listed; one imported only as
+ * context is captured by its own batch.
+ */
+function captureViewTotals(
+  views: ReadonlyMap<string, { view: AtprotoPostView }>,
+  imported: readonly ImportedView[],
+): void {
+  captureOriginTotals(
+    'atproto',
+    imported.map(({ uri, created }) => ({
+      objectUri: uri,
+      counts: blueskyViewCounts(views.get(uri)?.view),
+      post: created ? 'new' : 'stored',
+    })),
+  );
 }
 
 /** A repost on an author's feed: its own AT-URI, the reposted post's, and when. */

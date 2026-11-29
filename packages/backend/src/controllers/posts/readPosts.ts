@@ -100,6 +100,7 @@ export const getPostById = async (req: AuthRequest, res: Response) => {
       includeLinkMetadata: true,
       // Single-post detail read — the surface that renders the quote count.
       includeQuoteCounts: true,
+      originTotalsPriority: true,
       // The route loads by id with no status filter (above), so this is the
       // surface where somebody asks for a post their feed would never have
       // shown them — including a channel's queued story, asked for by one of

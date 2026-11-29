@@ -35,6 +35,7 @@ export type OxyUserReadSource =
   | 'federation.retention'
   | 'federation.deletion'
   | 'federation.gone_actor_purge'
+  | 'federation.origin_engagement'
   | 'federation.handle_announcement';
 
 export type OxyUserLookup = Awaited<

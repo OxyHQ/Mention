@@ -14,6 +14,7 @@
  * - `dto.ts`, `mentions.ts`: turning a raw post and those maps into the served DTO.
  */
 import { hydratePostMedia, prefetchPostMediaAccess } from './hydratePostMedia';
+import { refreshViewedOriginTotals } from '../../connectors/originEngagement/refresh';
 import type { SafetyDecision } from '@oxy.so/contracts';
 import { loadPostSafetyDecisions } from './access/postSafetyAccess';
 import { UNRATED_MATERIAL_ITEM } from '../moderation/contentAccessBatcher';
@@ -227,6 +228,12 @@ export class PostHydrationService {
     );
 
     if (!postsForHydration.length) return [];
+    // The imported ones among them have their origin's totals re-read behind this
+    // response, within fleet-wide budgets. Queued only: no I/O here.
+    refreshViewedOriginTotals(
+      postsForHydration.map(({ post }) => ({ ...post, id: resolveId(post) })),
+      { priority: options.originTotalsPriority === true },
+    );
     const allowUnratedAttachments =
       safetyDecisions.get(UNRATED_MATERIAL_ITEM.resourceId)?.allowed === true;
     // The community notes of the page's own admitted posts are asked for NOW,

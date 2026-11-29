@@ -1,6 +1,7 @@
 import { readResponseBody, safeFetch } from '@oxy.so/core/server';
 import { createCache } from '../../utils/cache';
 import { logger } from '../../utils/logger';
+import { mastodonStatusCounts, type OriginCounts } from '../originEngagement/counts';
 import { USER_AGENT, isBlockedDomain } from './constants';
 import { asRecord, sameOrigin } from './helpers';
 
@@ -15,7 +16,8 @@ import { asRecord, sameOrigin } from './helpers';
  * there: it yields each status's canonical ActivityPub `uri`, and the caller
  * imports that URI through the verified note path (`ensureFederatedNote`) —
  * a signed fetch from the post's own origin, author and audience checks,
- * media, dedup. Nothing is ever built from the REST JSON. So a server that
+ * media, dedup. No post is ever built from the REST JSON; only a status's totals
+ * are passed on (`../originEngagement`). So a server that
  * refuses our signed object fetches (it blocked us, or is in allowlist mode)
  * still gets nothing imported, whatever its API lists.
  *
@@ -256,11 +258,13 @@ function localUsername(actor: { username?: string; acct?: string }): string | un
  * blocked domain, or an actor discovered within the last
  * {@link ACTOR_ATTEMPT_TTL_SECONDS}. Never throws.
  */
-export async function* mastodonPublicStatusUris(actor: {
-  uri: string;
-  username?: string;
-  acct?: string;
-}): AsyncGenerator<string> {
+export async function* mastodonPublicStatusUris(
+  actor: { uri: string; username?: string; acct?: string },
+  options: {
+    /** The totals the listing reports for a status it is about to yield. */
+    onTotals?: (uri: string, totals: OriginCounts) => void;
+  } = {},
+): AsyncGenerator<string> {
   let origin: string;
   try {
     const url = new URL(actor.uri);
@@ -307,7 +311,10 @@ export async function* mastodonPublicStatusUris(actor: {
       if (typeof status.visibility !== 'string' || !PUBLIC_VISIBILITIES.has(status.visibility)) {
         continue;
       }
-      if (typeof status.uri === 'string' && sameOrigin(status.uri, actor.uri)) yield status.uri;
+      if (typeof status.uri === 'string' && sameOrigin(status.uri, actor.uri)) {
+        options.onTotals?.(status.uri, mastodonStatusCounts(status));
+        yield status.uri;
+      }
     }
     const lastId = asRecord(statuses.at(-1))?.id;
     if (statuses.length < PAGE_SIZE || typeof lastId !== 'string' || !MASTODON_ID.test(lastId)) {

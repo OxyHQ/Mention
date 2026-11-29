@@ -163,6 +163,12 @@ export interface HydrationOptions {
    */
   includeQuoteCounts?: boolean;
   /**
+   * Somebody opened this post: its origin's totals are re-read ahead of the
+   * feed's (`connectors/originEngagement/refresh`). Every hydration asks for the
+   * imported posts it serves, with or without this.
+   */
+  originTotalsPriority?: boolean;
+  /**
    * Attach the community note CrowdSource shows under each post, when there is
    * one.
    *
