@@ -149,6 +149,45 @@ describe('EndorsementSignalService.syncScope', () => {
     expect((await outboxRow('starterPack', packId))?.status).toBe('sent');
   });
 
+  it('endorses nobody from a pack mirrored from another network, and does not retract as if deleted', async () => {
+    // The owner of a mirrored pack is a federated account that never chose to
+    // vouch inside Oxy. The pack EXISTS, so this is "no edges", not "deleted".
+    const [pack] = await getDb()
+      .insert(starterPacks)
+      .values({
+        ownerOxyUserId: 'remote-owner',
+        name: 'mirrored fixture',
+        sourceNetwork: 'atproto',
+        sourceUri: 'at://did:plc:remote/app.bsky.graph.starterpack/3k',
+        sourceSyncedAt: new Date(),
+      })
+      .returning({ id: starterPacks.id });
+    seededPackIds.push(pack.id);
+    await getDb()
+      .insert(starterPackMembers)
+      .values([{ packId: pack.id, oxyUserId: 'm1', position: 0 }]);
+
+    await makeService().syncScope('starterPack', pack.id);
+
+    expect(mocks.pushEndorsements).toHaveBeenCalledWith([]);
+    expect((await outboxRow('starterPack', pack.id))?.status).toBe('sent');
+  });
+
+  it('endorses nobody from a PRIVATE list, and a public one still endorses its members', async () => {
+    const listId = await seedList('owner', ['m1', 'm2']);
+    await getDb().update(accountLists).set({ isPublic: false }).where(eq(accountLists.id, listId));
+
+    await makeService().syncScope('accountList', listId);
+    expect(mocks.pushEndorsements).toHaveBeenLastCalledWith([]);
+
+    await getDb().update(accountLists).set({ isPublic: true }).where(eq(accountLists.id, listId));
+    await makeService().syncScope('accountList', listId);
+    expect(mocks.pushEndorsements).toHaveBeenLastCalledWith([
+      { ownerId: 'owner', memberId: 'm1', op: 'add', sourceId: listId },
+      { ownerId: 'owner', memberId: 'm2', op: 'add', sourceId: listId },
+    ]);
+  });
+
   it('is idempotent — re-running pushes the same edges again', async () => {
     const packId = await seedPack('owner', ['m1']);
 

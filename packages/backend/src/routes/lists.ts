@@ -502,6 +502,8 @@ type ListWriteOutcome =
       list: typeof accountLists.$inferSelect;
       previousMemberIds: string[];
       memberIds: string[];
+      /** Visibility BEFORE the write: only a public list endorses its members. */
+      wasPublic: boolean;
     };
 
 /**
@@ -590,21 +592,22 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
         .from(accountLists)
         .where(eq(accountLists.id, existing.id))
         .limit(1);
-      return { kind: 'ok', list, previousMemberIds, memberIds };
+      return { kind: 'ok', list, previousMemberIds, memberIds, wasPublic: existing.isPublic };
     });
 
     if (respondToFailure(res, outcome)) return;
 
-    if (replacesMembers) {
-      syncListMembershipChange(
-        outcome.list.id,
-        outcome.list.ownerOxyUserId,
-        outcome.previousMemberIds,
-        outcome.memberIds,
-      );
-    } else {
-      syncListEndorsements(outcome.list.id);
-    }
+    // Only a public list endorses its members, so the endorsed set is the member
+    // list when public and empty when private. Reporting both sides this way makes
+    // every edit one case: a list turned private retracts everyone it had
+    // endorsed, one turned public endorses its members, and a member edit moves
+    // only the difference.
+    syncListMembershipChange(
+      outcome.list.id,
+      outcome.list.ownerOxyUserId,
+      outcome.wasPublic ? outcome.previousMemberIds : [],
+      outcome.list.isPublic ? outcome.memberIds : [],
+    );
     res.json(serializeList(outcome.list, outcome.memberIds));
   } catch (error) {
     logger.error('[Lists] Failed to update list', {
@@ -639,7 +642,13 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
       const members = await loadMembersByList(tx, [existing.id]);
       await tx.delete(accountLists).where(eq(accountLists.id, existing.id));
       const memberIds = members.get(existing.id) ?? [];
-      return { kind: 'ok', list: existing, previousMemberIds: memberIds, memberIds };
+      return {
+        kind: 'ok',
+        list: existing,
+        previousMemberIds: memberIds,
+        memberIds,
+        wasPublic: existing.isPublic,
+      };
     });
 
     if (respondToFailure(res, outcome)) return;
@@ -699,7 +708,13 @@ router.post('/:id/members', async (req: AuthRequest, res: Response) => {
           })),
         );
       }
-      return { kind: 'ok', list: existing, previousMemberIds, memberIds };
+      return {
+        kind: 'ok',
+        list: existing,
+        previousMemberIds,
+        memberIds,
+        wasPublic: existing.isPublic,
+      };
     });
 
     if (respondToFailure(res, outcome)) return;
@@ -752,7 +767,13 @@ router.delete('/:id/members', async (req: AuthRequest, res: Response) => {
             ),
           );
       }
-      return { kind: 'ok', list: existing, previousMemberIds, memberIds };
+      return {
+        kind: 'ok',
+        list: existing,
+        previousMemberIds,
+        memberIds,
+        wasPublic: existing.isPublic,
+      };
     });
 
     if (respondToFailure(res, outcome)) return;
