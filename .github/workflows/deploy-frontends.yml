@@ -201,6 +201,7 @@ jobs:
           # the fediverse identity stays mention.earth for good.
           EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
           EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
+          EXPO_PUBLIC_FEDERATION_HANDLE_DOMAIN: mention.org
           # Mention's PRODUCTION Oxy client id. `packages/frontend/config.ts`
           # falls back to a committed id when this is unset, so a local build
           # runs unconfigured — which is why it must be injected here: without

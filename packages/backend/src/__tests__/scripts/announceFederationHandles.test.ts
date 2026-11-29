@@ -79,6 +79,7 @@ function harness(
   const announced: Array<[string, string]> = [];
   const sleeps: number[] = [];
   const lookups: string[][] = [];
+  const hostReads: string[] = [];
   const clock = { now: 0 };
   const backlog = [...(overrides.backlog ?? [])];
   const byUsername = new Map(
@@ -108,6 +109,10 @@ function harness(
       const all = { ...LOCAL, ...NO_REMOTE_FOLLOWERS };
       return new Map(ids.filter((id) => all[id]).map((id) => [id, all[id]]));
     },
+    remoteFollowerHosts: async (id) => {
+      hostReads.push(id);
+      return { 'mastodon.example': 2, 'misskey.example': 1 };
+    },
     isSharingEnabled: async (id) => !(overrides.sharingOff ?? []).includes(id),
     announce: async (id, username) => {
       announced.push([id, username]);
@@ -120,7 +125,7 @@ function harness(
     now: () => clock.now,
     ...overrides,
   };
-  return { deps, store, announced, sleeps, lookups, clock };
+  return { deps, store, announced, sleeps, lookups, clock, hostReads };
 }
 
 const LIVE: AnnounceOptions = { ...DEFAULT_ANNOUNCE_OPTIONS, dryRun: false, pauseMs: 1_000 };
@@ -240,6 +245,20 @@ describe('announceFederationHandles', () => {
     expect(h.announced).toEqual([]);
     expect(store.records).toEqual(new Map([['u1', `alice@${EARTH}`]]));
     expect(store.lockCalls).toBe(0);
+  });
+
+  it('reports the follower servers of every account it would change, in a dry run too', async () => {
+    const h = harness('all');
+    const result = await announceFederationHandles(DRY, h.deps);
+    expect(result.wouldAnnounce).toBe(5);
+    expect(h.hostReads).toHaveLength(5);
+  });
+
+  it('does not read follower servers for an account it leaves unchanged', async () => {
+    const store = new MemoryStore();
+    const h = harness([], { store });
+    await announceFederationHandles(DRY, h.deps);
+    expect(h.hostReads).toEqual([]);
   });
 
   it('skips an account whose sharing is off and keeps its record for later', async () => {
