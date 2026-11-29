@@ -6,7 +6,7 @@ import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import type { ReplyPermission } from '@mention/shared-types';
 import { KnownLikersRow } from '@/components/Post/KnownLikersRow';
 import { formatCompactNumber } from '@/utils/formatNumber';
-import { HStack, Icon, RawText, VStack, defineModifier, toElement } from '@oxy.so/bloom-language';
+import { HStack, Icon, Text, VStack, defineModifier, toElement } from '@oxy.so/bloom-language';
 
 /**
  * A detail row: its own full-width hairline rule on top, the post's side
@@ -132,13 +132,13 @@ const PostDetailStats = memo<Props>(function PostDetailStats({
       postId ? KnownLikersRow({ postId, onPress: onLikesPress, look: likersRow }) : null,
       timestampLabel || restrictions.length > 0
         ? HStack(
-            timestampLabel ? RawText(timestampLabel).foreground('muted').font('14') : null,
+            timestampLabel ? Text(timestampLabel).foreground('muted').font('14') : null,
             timestampLabel ? Icon(RiGlobalLine).size('14').foreground('muted') : null,
             restrictions.map((restriction) =>
               HStack(
-                RawText('·').foreground('muted').font('14'),
+                Text('·').foreground('muted').font('14'),
                 Icon(RiLockLine).size('13').foreground('muted'),
-                RawText(restriction).foreground('muted').font('14'),
+                Text(restriction).foreground('muted').font('14'),
               )
                 .align('center')
                 .spacing('xs')
@@ -156,11 +156,11 @@ const PostDetailStats = memo<Props>(function PostDetailStats({
         ? HStack(
             statsEntries.map((stat) =>
               HStack(
-                RawText(formatCompactNumber(stat.count))
+                Text(formatCompactNumber(stat.count))
                   .foreground('foreground')
                   .font('14')
                   .weight('bold'),
-                RawText(stat.label).foreground('muted').font('14'),
+                Text(stat.label).foreground('muted').font('14'),
               )
                 .align('center')
                 .spacing('xs')
