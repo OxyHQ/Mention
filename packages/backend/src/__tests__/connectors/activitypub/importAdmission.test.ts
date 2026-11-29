@@ -3,11 +3,11 @@ import { MtnConfig } from '@mention/shared-types';
 import { config } from '../../../config';
 import {
   discoveryAdmission,
-  PROBATION_POST_LIMIT,
   qualityPostOfNote,
   type ScreenedNote,
   screenProbationNotes,
 } from '../../../connectors/activitypub/importAdmission';
+import { PROBATION_POST_LIMIT } from '../../../connectors/shared/admissionPolicy';
 
 const person = 'https://mastodon.example/users/sara';
 const bridge = 'https://bird.makeup/users/sara';

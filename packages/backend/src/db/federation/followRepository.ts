@@ -92,6 +92,8 @@ export interface FollowFilter {
    */
   localUserIds?: readonly string[];
   remoteActorUri?: string;
+  /** SEVERAL remote actors at once; empty means "no actor can match". */
+  remoteActorUris?: readonly string[];
   direction?: FollowDirection;
   statuses?: readonly FollowStatus[];
   /** The protocol the edge was made over (`atproto` for a Bluesky follow). */
@@ -108,6 +110,10 @@ function followClauses(filter: FollowFilter): SQL[] | null {
   }
   if (filter.remoteActorUri !== undefined) {
     clauses.push(eq(federatedFollows.remoteActorUri, filter.remoteActorUri));
+  }
+  if (filter.remoteActorUris !== undefined) {
+    if (filter.remoteActorUris.length === 0) return null;
+    clauses.push(inArray(federatedFollows.remoteActorUri, [...filter.remoteActorUris]));
   }
   if (filter.direction !== undefined)
     clauses.push(eq(federatedFollows.direction, filter.direction));

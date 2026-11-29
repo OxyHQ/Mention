@@ -40,6 +40,7 @@ import { extractApPoll } from './apPoll';
 import { extractLocalPostIdFromApUri, isBlockedDomain, resolveOxyUser } from './constants';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import { extractApLanguage, extractApLanguages } from './apLanguage';
+import { countImportAdmission } from '../shared/admissionPolicy';
 import { storeRemoteLinkPreviews } from '../shared/linkPreviews';
 import { pollVoteService } from '../../services/posts/PollVoteService';
 import {
@@ -642,6 +643,9 @@ export class InboxProcessingService {
         !(await findRecordedTransportCopies([note.id])).has(note.id);
       if (!newCopy) return;
     }
+
+    // Everything the inbox keeps was asked for (the gate above): counted, never judged.
+    if (!existingPost) countImportAdmission('activitypub_inbox', importReason, 'requested');
 
     // The Oxy link is MANDATORY: a federated post must carry a real Oxy author.
     // An actor that is missing or not yet linked (Oxy unreachable when it was

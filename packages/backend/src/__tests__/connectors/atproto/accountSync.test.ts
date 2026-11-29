@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 
 /**
  * The background reads of Bluesky accounts, against real `federated_actors` /
@@ -27,13 +28,17 @@ import { MtnConfig } from '@mention/shared-types';
 import { config } from '../../../config';
 import {
   FOLLOWED_SYNC_PAGE_SIZE,
+  HISTORY_CHEAP_POSTS,
+  HISTORY_PAGE_SIZE,
   HISTORY_PAGES_PER_RUN,
   advanceAtprotoHistoryBackfills,
   syncFollowedAtprotoAccounts,
 } from '../../../connectors/atproto/accountSync';
 import { requestAtprotoCatchUp } from '../../../db/federation/actorRepository';
 import { writeJetstreamCursor } from '../../../db/federation/jetstreamCursorRepository';
-import { closePostgres, connectPostgres } from '../../../db/postgres';
+import { closePostgres, connectPostgres, getDb } from '../../../db/postgres';
+import { federatedActors } from '../../../db/schema/federation';
+import { PROBATION_POST_LIMIT } from '../../../connectors/shared/admissionPolicy';
 import {
   clearFederationScope,
   federationScope,
@@ -315,5 +320,90 @@ describe('advanceAtprotoHistoryBackfills', () => {
     mocks.importAuthorFeed.mockClear();
     await advanceAtprotoHistoryBackfills(new Date(first.getTime() + 2 * MINUTE));
     expect(mocks.importAuthorFeed).not.toHaveBeenCalled();
+  });
+
+  describe('the history of an account nobody here follows', () => {
+    const federation = config.federation as { importAdmission: string };
+    const defaults = { ...federation };
+    afterEach(() => {
+      Object.assign(federation, defaults);
+    });
+
+    /** An opened account with few posts: the walk reads it without a follow. */
+    async function openedAccount(): Promise<string> {
+      const uri = await seedBlueskyAccount('opened', {
+        followed: false,
+        lastOutboxSyncAt: new Date(),
+      });
+      await getDb()
+        .update(federatedActors)
+        .set({ postsCount: HISTORY_CHEAP_POSTS })
+        .where(eq(federatedActors.uri, uri));
+      mocks.fetchAndUpsertAtprotoProfile.mockResolvedValue({
+        externalId: uri,
+        oxyUserId: scope.user('opened'),
+      });
+      mocks.importAuthorFeed.mockImplementation(async (_actor, { cursor }) => ({
+        posts: [],
+        cursor: cursor ? undefined : 'older',
+      }));
+      return uri;
+    }
+
+    it('is walked as before while admission only measures', async () => {
+      await openedAccount();
+
+      await advanceAtprotoHistoryBackfills(new Date());
+
+      expect(mocks.importAuthorFeed.mock.calls.map(([, options]) => options)).toEqual([
+        { limit: HISTORY_PAGE_SIZE, origin: 'discovery_backfill', alreadyRead: 0 },
+        {
+          limit: HISTORY_PAGE_SIZE,
+          cursor: 'older',
+          origin: 'discovery_backfill',
+          alreadyRead: HISTORY_PAGE_SIZE,
+        },
+      ]);
+    });
+
+    it('stops at one probation page under enforce, and a follow resumes it', async () => {
+      federation.importAdmission = 'enforce';
+      const uri = await openedAccount();
+      const first = new Date();
+
+      await advanceAtprotoHistoryBackfills(first);
+
+      expect(mocks.importAuthorFeed.mock.calls.map(([, options]) => options)).toEqual([
+        { limit: PROBATION_POST_LIMIT, origin: 'discovery_backfill', alreadyRead: 0 },
+      ]);
+      expect((await readActor(uri))?.outboxBackfill).toMatchObject({
+        status: 'complete',
+        cursorUrl: 'older',
+        pageCount: 1,
+      });
+
+      mocks.importAuthorFeed.mockClear();
+      await advanceAtprotoHistoryBackfills(new Date(first.getTime() + MINUTE));
+      expect(mocks.importAuthorFeed).not.toHaveBeenCalled();
+
+      await seedFollow(scope, {
+        remoteActorUri: uri,
+        direction: 'outbound',
+        status: 'accepted',
+        network: 'atproto',
+      });
+      await advanceAtprotoHistoryBackfills(new Date(first.getTime() + 2 * MINUTE));
+
+      expect(mocks.importAuthorFeed.mock.calls.map(([, options]) => options)).toEqual([
+        {
+          limit: HISTORY_PAGE_SIZE,
+          cursor: 'older',
+          origin: 'followed_outbox',
+          alreadyRead: HISTORY_PAGE_SIZE,
+        },
+      ]);
+      expect((await readActor(uri))?.outboxBackfill).toMatchObject({ status: 'complete' });
+      expect((await readActor(uri))?.outboxBackfill?.cursorUrl).toBeUndefined();
+    });
   });
 });

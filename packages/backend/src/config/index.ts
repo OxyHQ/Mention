@@ -508,6 +508,17 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
+    /**
+     * The admission of every import road by who asked for it: `off` asks
+     * nothing, `shadow` (default) counts what would be dropped or left as a
+     * link, `enforce` holds what nobody asked for to a probation cap and the
+     * quality judge, and creates no account for a mention inside it
+     * (`connectors/shared/admissionPolicy.ts`).
+     */
+    FEDERATION_IMPORT_ADMISSION: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -1166,6 +1177,7 @@ export const config = {
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
     discoveryAdmission: environment.FEDERATION_DISCOVERY_ADMISSION,
     importQuality: environment.FEDERATION_IMPORT_QUALITY,
+    importAdmission: environment.FEDERATION_IMPORT_ADMISSION,
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
