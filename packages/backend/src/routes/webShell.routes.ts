@@ -387,6 +387,22 @@ async function postComments(
   postId: string,
   policyFor: AuthorPolicyReader,
 ): Promise<Record<string, unknown>[]> {
+  return hydrateComments(postId, await selectComments(postId, policyFor));
+}
+
+/** A reply {@link selectComments} chose for a page's structured data. */
+type CommentRow = Awaited<ReturnType<typeof loadNewestEligibleReplies>>[number];
+
+/**
+ * The first half of {@link postComments}: the newest eligible replies whose
+ * authors are public and have not opted out of search engines. It reads rows and
+ * asks each reply author's policy; it builds nothing. Fail-open: a failure is
+ * logged and yields no replies.
+ */
+async function selectComments(
+  postId: string,
+  policyFor: AuthorPolicyReader,
+): Promise<CommentRow[]> {
   try {
     const rows = (await loadNewestEligibleReplies(postId, SEO_REPLY_LIMIT)).filter(
       (row) => !requiresContentWarning(row),
@@ -397,32 +413,92 @@ async function postComments(
     const policies = new Map(
       await Promise.all(authorIds.map(async (id) => [id, await policyFor(id)] as const)),
     );
-    const shown = rows.filter((row) => policies.get(String(row.oxyUserId))?.indexable);
-    if (!shown.length) return [];
+    return rows.filter((row) => policies.get(String(row.oxyUserId))?.indexable);
+  } catch (error) {
+    reportCommentsFailure(postId, error);
+    return [];
+  }
+}
 
+/** The second half of {@link postComments}: the chosen replies as `Comment`s. Fail-open. */
+async function hydrateComments(
+  postId: string,
+  shown: CommentRow[],
+): Promise<Record<string, unknown>[]> {
+  if (!shown.length) return [];
+  try {
     const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
     return hydrated.flatMap((reply) => {
       const comment = reply ? mapReplyComment(reply, String(reply.id)) : null;
       return comment ? [comment] : [];
     });
   } catch (error) {
-    logger.warn('[webShell] Post replies for structured data failed', {
-      postId,
-      ...describeShellFailure(error),
-    });
+    reportCommentsFailure(postId, error);
     return [];
   }
 }
 
-/** The card with its replies attached, when the page is one a search engine indexes. */
+function reportCommentsFailure(postId: string, error: unknown): void {
+  logger.warn('[webShell] Post replies for structured data failed', {
+    postId,
+    ...describeShellFailure(error),
+  });
+}
+
+/**
+ * The card with its replies attached, when the page is one a search engine indexes.
+ *
+ * `started` is the reply read the route began once every decision allowed the
+ * page ({@link startPageComments}); it is used only when the card asks for
+ * replies, and the replies are read now when it was not started.
+ */
 async function withComments(
   og: OgData,
   postId: string,
   policyFor: AuthorPolicyReader,
+  started?: Promise<Record<string, unknown>[]>,
 ): Promise<OgData> {
   if (og.robots !== 'index,follow' || !og.jsonLd || og.jsonLd.commentCount === 0) return og;
-  const comment = await postComments(postId, policyFor);
+  const comment = await (started ?? postComments(postId, policyFor));
   return comment.length ? { ...og, jsonLd: { ...og.jsonLd, comment } } : og;
+}
+
+/**
+ * Start reading a post page's replies beside its card instead of after it: on a
+ * cold page the replies were Oxy round trips of their own that waited for the
+ * visibility decision AND the card (`webShellPostPageOxyStages.integration.test.ts`).
+ *
+ * In two halves, so nothing is built before the page is allowed:
+ * - {@link selectComments} starts BESIDE the visibility decision. It reads reply
+ *   rows and asks each reply author's policy (the decisions {@link withComments}
+ *   always made); it builds nothing.
+ * - {@link hydrateComments} starts once every decision allowed the page and it
+ *   is indexable, beside the card.
+ *
+ * Only for a page that can carry replies: a local post, not a boost (its page is
+ * `noindex`), not behind a content warning (`noindex` too), whose row counts
+ * replies. The answer is used only when the card asks for replies, exactly as
+ * before, and dropped otherwise. Never rejects (both halves are fail-open).
+ */
+function startCommentSelection(
+  post: PostRecord,
+  policyFor: AuthorPolicyReader,
+): Promise<CommentRow[]> | undefined {
+  if (post.boostOf || post.federation?.activityId || post.federation?.actorUri) return undefined;
+  const replies = post.stats?.commentsCount;
+  if (typeof replies !== 'number' || replies <= 0) return undefined;
+  if (requiresContentWarning(post)) return undefined;
+  return selectComments(String(post.id), policyFor);
+}
+
+/** The second half of {@link startCommentSelection}, for an allowed, indexable page. */
+function startPageComments(
+  postId: string,
+  selected: Promise<CommentRow[]> | undefined,
+  verdict: { indexable: boolean },
+): Promise<Record<string, unknown>[]> | undefined {
+  if (!selected || !verdict.indexable) return undefined;
+  return selected.then((shown) => hydrateComments(postId, shown));
 }
 
 /**
@@ -1118,12 +1194,16 @@ router.get(
       const original = originalId
         ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
         : Promise.resolve(null);
+      // Choosing the replies decides nothing about this page and builds nothing,
+      // so it runs beside the decisions rather than after them and the card.
+      const selectedComments = startCommentSelection(post, policyFor);
       const verdict = await postPageVisibility(post, original, policyFor);
       if (!verdict.visible) {
         await serveShell(res, unavailablePostPage(req.path, verdict.description));
         return;
       }
 
+      const pageComments = startPageComments(String(post.id), selectedComments, verdict);
       const safety = resolvePostOgSafety(post, await original);
       // Never serve a previously cached safe body after a sensitivity change.
       // A gated post is re-rendered from the current row on every request.
@@ -1166,7 +1246,7 @@ router.get(
       await serveShell(
         res,
         verdict.indexable
-          ? await withComments(og, String(post.id), policyFor)
+          ? await withComments(og, String(post.id), policyFor, pageComments)
           : withoutIndexing(og),
         200,
         undefined,
