@@ -186,7 +186,10 @@ async function importRepostedOriginals(
   if (wanted.length === 0) return undefined;
   const uris = [...new Set(wanted.map(({ uri }) => uri))];
   try {
-    await importPostsByUri(uris, { isDeleted: (uri) => deletions.has(uri) });
+    await importPostsByUri(uris, {
+      origin: 'repost_dependency',
+      isDeleted: (uri) => deletions.has(uri),
+    });
   } catch (error) {
     logger.warn('[jetstream] could not import reposted posts', { error: String(error) });
   }

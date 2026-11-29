@@ -15,6 +15,7 @@ import { parentIsChannelPost } from '../../utils/channelReplyGate';
 import { logger } from '../../utils/logger';
 import { buildAuthorship } from '../../utils/postAuthorship';
 import { reconcileMentionIdsForPost } from '../../utils/textProcessing';
+import type { UnrequestedImport } from '../shared/admissionPolicy';
 import { type RemoteLinkPreview, storeRemoteLinkPreviews } from '../shared/linkPreviews';
 import { getRemoteHost } from '../shared/url';
 import { absorbTransportCopy, transportCopyFacts } from '../shared/transportCopies';
@@ -92,6 +93,8 @@ export interface BuildPostFromNoteInput {
   relayedBy?: string;
   /** Mentions the caller already resolved (the outbox resolves a page at once). */
   mentions?: ResolvedInboundMentions;
+  /** Set when nobody asked for this note: its mentions create no account (`../shared/admissionPolicy`). */
+  unrequested?: UnrequestedImport;
   /** The caller's memo of author re-reads ({@link resolveApAudienceFor}). */
   audienceRefreshes?: AuthorRefreshOptions['refreshes'];
   /** Imports a quoted note this instance does not hold yet; null when it cannot. */
@@ -228,7 +231,7 @@ export async function buildPostFromNote(
 
   // Each `Mention` anchor becomes a `[mention:<id>]` placeholder BEFORE the body
   // is derived, so hydration renders it as a profile link, not dead `@user` text.
-  const mentions = input.mentions ?? (await resolveInboundMentions(note));
+  const mentions = input.mentions ?? (await resolveInboundMentions(note, input.unrequested));
   const noteObject = applyMentionPlaceholders(note, mentions.anchorMap);
 
   const authorHost = author.domain ?? getRemoteHost(author.uri) ?? '';

@@ -98,7 +98,10 @@ read, up to 6 hours later.
 `syncRecentOutboxBackfills`. It pages `app.bsky.feed.getAuthorFeed`
 (`HISTORY_PAGE_SIZE` items a page), `HISTORY_PAGES_PER_RUN` pages per account per
 run, and stops at `HISTORY_MAX_PAGES` pages, the per-account cap, or at the end
-of the feed. Progress is in the `outbox_backfill_*` columns the ActivityPub walk
+of the feed. With `FEDERATION_IMPORT_ADMISSION=enforce`
+([federation-behaviors](./federation-behaviors.md)), the walk of an account nobody
+follows is one page of `PROBATION_POST_LIMIT` items; it is marked `complete` with its
+cursor kept, and a follow resumes it from there. Progress is in the `outbox_backfill_*` columns the ActivityPub walk
 uses: the cursor holds the AppView's opaque cursor, and a lease stops two tasks
 from walking the same account. An account is a candidate when someone follows
 it, or when someone has opened it and its whole history is at most

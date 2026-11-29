@@ -594,6 +594,67 @@ filter ispresent(federation_import_quality_total)
 **Rolling back** is `FEDERATION_IMPORT_QUALITY=shadow` (or `off`) and a restart. The text screen
 goes away once `enforce` is the settled behaviour.
 
+## What each import road admits, by who asked (`admissionPolicy.ts`)
+
+`connectors/shared/admissionPolicy.ts` is one policy over every road a remote post is
+written through, for ActivityPub and Bluesky. It is keyed on why the import happens: the
+`FederationImportReason` the ledger records, or one of two values only the policy reads
+(`custom_feed`, `anonymous_profile`; the ledger's CHECK constraint has no value for them).
+
+| Why                                                                 | Treated as               |
+| ------------------------------------------------------------------- | ------------------------ |
+| `followed_outbox`, `inbox_*` (follow, mention, community, boost)    | asked for: always passes |
+| `requested_profile` (a profile a signed-in person opened)           | asked for: always passes |
+| `reply_dependency`, `quote_dependency`, `repost_dependency`         | context: always passes   |
+| `discovery_backfill` (ActivityPub walk, unfollowed Bluesky history) | automatic: probation     |
+| `custom_feed` (a Bluesky feed generator, read for its viewer)       | automatic: probation     |
+| `anonymous_profile` (a profile read by somebody signed out)         | automatic: probation     |
+
+An automatic read of an account a local user follows (accepted outbound
+`federated_follows`, under either spelling of a bridged Bluesky account) passes like a
+requested one. **Probation**, for every other account:
+
+- **A cap:** at most `PROBATION_POST_LIMIT` (20) of its posts per read, counting posts
+  already held. A Bluesky history walk is one read: it reads one page of 20 and stops,
+  keeping its cursor, and a follow resumes it (`resumeFollowedAtprotoHistories`).
+- **The quality judge** drops junk, with each author's image history counted from the same
+  read. A post it cannot read is kept. The ActivityPub discovery backfill is the exception:
+  its notes stay with the screen below (`FEDERATION_DISCOVERY_ADMISSION` and
+  `FEDERATION_IMPORT_QUALITY`) and are only counted here.
+- **No new account for a mention.** A mention inside such a post, or inside the context it
+  imports, names an account only when one is already held. Otherwise it stays a link to the
+  source profile (`[@@handle](https://…)`). A later requested read of an ActivityPub post
+  resolves it; a Bluesky post keeps the link.
+
+A post already stored is never judged, dropped or counted. Context only a dropped post
+needed is not imported. A reposted post is context: the repost and its original are written
+as before.
+
+**Where the signed-out signal comes from.** `GET /federation/actor/posts` passes
+`anonymousViewer`. A caller that reads a profile for a viewer passes it the same way
+(`syncProfileOutbox`, or `fetchPosts` for Bluesky); without it a read counts as requested.
+
+**Not covered:** Instagram Graph imports (followed accounts and profile views only).
+
+`FEDERATION_IMPORT_ADMISSION` is `off`, `shadow` (default) or `enforce`. `shadow` stores
+and resolves exactly what `off` does, and counts. In CloudWatch (`Mention/Backend`):
+
+- `federation_import_admission_total`: one per new post offered, with `mode`, `road`
+  (`activitypub_inbox`, `activitypub_outbox`, `activitypub_dependency`, `atproto`),
+  `reason`, `decision` (`admit` or `drop`) and `rule` (`requested`, `followed`, `context`,
+  `passed`, `unreadable`, `probation_cap`, `discovery_screen`, or the judge's reason). A
+  dropped post is not stored, so it is counted again if it is read again.
+- `federation_import_mention_held_total`: mentions of accounts not held, in posts nobody
+  asked for (`mode`, `road`, `reason`).
+
+```
+filter ispresent(federation_import_admission_total)
+| stats sum(federation_import_admission_total) by mode, road, reason, decision, rule
+```
+
+**Rolling back** is `FEDERATION_IMPORT_ADMISSION=shadow` (or `off`) and a restart. Posts
+dropped meanwhile are imported by a later read; Bluesky mentions kept as links stay links.
+
 ## What the periodic jobs spend on followed accounts
 
 **Stale profiles** (`refreshStaleActors`, 50 a run every 6 h). Accounts local

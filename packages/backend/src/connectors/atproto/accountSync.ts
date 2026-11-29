@@ -17,7 +17,9 @@
  *    account it delivers is read far less often
  *    (`FEDERATION_FOLLOWED_POLL_BACKOFF`).
  *  - {@link advanceAtprotoHistoryBackfills}: an account's older posts, a few
- *    pages per run, resumed from a persisted cursor and capped per account.
+ *    pages per run, resumed from a persisted cursor and capped per account
+ *    (harder for an account nobody here follows, when import admission is
+ *    enforced).
  *    Paginated `getAuthorFeed` rather than the account's repository CAR
  *    (`com.atproto.sync.getRepo`): see `docs/bluesky-ingestion.md`.
  */
@@ -29,6 +31,7 @@ import {
   claimOutboxBackfill,
   findAtprotoFollowedSyncCandidates,
   findAtprotoHistoryBackfillCandidates,
+  resumeFollowedAtprotoHistories,
   stampAtprotoRead,
   updateOutboxBackfill,
   type AtprotoHistoryCandidate,
@@ -36,6 +39,12 @@ import {
 import { isJetstreamHealthy } from './jetstream/health';
 import type { FetchPostsOptions, FetchPostsResult } from '@oxy.so/federation';
 import { mapWithConcurrency } from '../../utils/concurrency';
+import {
+  findUnrequestedAuthors,
+  isImportAdmissionEnforced,
+  type ImportOrigin,
+  PROBATION_POST_LIMIT,
+} from '../shared/admissionPolicy';
 import { logger } from '../../utils/logger';
 import { ATPROTO_ENABLED } from './constants';
 import { importAuthorFeed } from './post.mapper';
@@ -82,6 +91,14 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** What a read of an account asks for, and who asked (`../shared/admissionPolicy`). */
+export type AccountReadOptions = FetchPostsOptions & {
+  /** Why the account is read; a person's profile view unless it says otherwise. */
+  origin?: ImportOrigin;
+  /** A profile view by somebody who is not signed in. */
+  anonymousViewer?: boolean;
+};
+
 /**
  * Read one author-feed page of an account: refresh its profile (so its Oxy user
  * is known and no post is orphaned), then import the page. Throws `XrpcError`
@@ -89,7 +106,7 @@ function errorMessage(err: unknown): string {
  */
 export async function importAccountPosts(
   externalId: string,
-  opts: FetchPostsOptions = {},
+  opts: AccountReadOptions = {},
 ): Promise<FetchPostsResult> {
   const actor = await fetchAndUpsertAtprotoProfile(externalId);
   if (!actor) return { posts: [] };
@@ -100,6 +117,7 @@ export async function importAccountPosts(
   const { posts, cursor } = await importAuthorFeed(actor, {
     limit: opts.limit,
     cursor: opts.cursor,
+    origin: opts.anonymousViewer ? 'anonymous_profile' : opts.origin,
   });
   return { posts, cursor };
 }
@@ -144,6 +162,7 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
     try {
       const { posts } = await importAccountPosts(candidate.uri, {
         limit: waited ? pageSize : FOLLOWED_SYNC_PAGE_SIZE,
+        origin: 'followed_outbox',
       });
       // A post created since that read, old enough that the stream should have
       // stored it, and new to this one: push did not deliver it.
@@ -174,6 +193,7 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
 /** Advance the post history of the accounts that are due one. */
 export async function advanceAtprotoHistoryBackfills(now: Date = new Date()): Promise<number> {
   if (!ATPROTO_ENABLED) return 0;
+  await resumeFollowedAtprotoHistories();
   const candidates = await findAtprotoHistoryBackfillCandidates(
     now,
     HISTORY_CHEAP_POSTS,
@@ -202,9 +222,24 @@ async function advanceHistory(candidate: AtprotoHistoryCandidate, now: Date): Pr
     const actor = await fetchAndUpsertAtprotoProfile(candidate.uri);
     if (!actor?.oxyUserId) throw new Error('profile unavailable');
 
+    // The history of an account nobody here follows is one probation read
+    // (`../shared/admissionPolicy`): under `enforce` one short page, whose cursor
+    // is kept for the follow that resumes the walk.
+    const unfollowed = (await findUnrequestedAuthors('discovery_backfill', [candidate.uri])).has(
+      candidate.uri,
+    );
+    const origin: ImportOrigin = unfollowed ? 'discovery_backfill' : 'followed_outbox';
+    const probation = unfollowed && isImportAdmissionEnforced();
+    const maxPages = probation ? 1 : HISTORY_MAX_PAGES;
+
     let reachedEnd = false;
-    for (let run = 0; run < HISTORY_PAGES_PER_RUN && pageCount < HISTORY_MAX_PAGES; run++) {
-      const page = await importAuthorFeed(actor, { limit: HISTORY_PAGE_SIZE, cursor });
+    for (let run = 0; run < HISTORY_PAGES_PER_RUN && pageCount < maxPages; run++) {
+      const page = await importAuthorFeed(actor, {
+        limit: probation ? PROBATION_POST_LIMIT : HISTORY_PAGE_SIZE,
+        cursor,
+        origin,
+        alreadyRead: pageCount * HISTORY_PAGE_SIZE,
+      });
       pageCount += 1;
       importedCount += page.posts.length;
       cursor = page.cursor;
@@ -213,10 +248,11 @@ async function advanceHistory(candidate: AtprotoHistoryCandidate, now: Date): Pr
         break;
       }
     }
-    const complete = reachedEnd || pageCount >= HISTORY_MAX_PAGES;
+    const complete = reachedEnd || pageCount >= maxPages;
+    const resumable = !complete || (probation && !reachedEnd && pageCount < HISTORY_MAX_PAGES);
     await updateOutboxBackfill(candidate.id, {
       status: complete ? 'complete' : 'pending',
-      cursorUrl: complete ? null : (cursor ?? null),
+      cursorUrl: resumable ? (cursor ?? null) : null,
       pageCount,
       importedCount,
       lockedUntil: null,

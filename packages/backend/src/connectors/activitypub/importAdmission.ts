@@ -2,15 +2,11 @@ import { MtnConfig } from '@mention/shared-types';
 import { apList } from '@oxy.so/federation';
 import { normalizeMultilineText } from '@oxy.so/core';
 import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
-import { addToImageHistory, type AuthorImageHistory } from '../../services/quality/imageHistory';
-import {
-  judgePost,
-  type JunkReason,
-  type QualityPost,
-  type QualityVerdict,
-} from '../../services/quality/judge';
+import { judgeBatch } from '../../services/quality/batch';
+import type { JunkReason, QualityPost, QualityVerdict } from '../../services/quality/judge';
 import { htmlToPlainText } from '../../utils/federation/htmlToPlainText';
 import { normalizePostHashtags } from '../../utils/textProcessing';
+import { PROBATION_POST_LIMIT } from '../shared/admissionPolicy';
 import { extractApPoll } from './apPoll';
 import {
   extractApContentHtml,
@@ -46,11 +42,10 @@ import { xTimelineHandle } from './xTimeline';
  * Pure policy with no I/O, like `repostTransportPolicy.ts`; the callers supply
  * the one fact it cannot know (whether a local user follows the account). What
  * counts as junk is the quality judge's to say (`services/quality/judge.ts`);
- * this file only reads an ActivityPub note into what the judge asks about.
+ * this file reads an ActivityPub note into what the judge asks about.
+ * The probation every network's automatic reads are held to is
+ * `connectors/shared/admissionPolicy.ts`.
  */
-
-/** Posts copied from an account no local user follows. */
-export const PROBATION_POST_LIMIT = 20;
 
 export interface ActorAdmission {
   /** Posts to copy at most (the walk stops there). */
@@ -169,28 +164,17 @@ function readNote(note: ScreenedNote, actor: ScreenedActor): QualityPost | undef
   }
 }
 
-/**
- * The quality judge over one outbox page. Each author's image history is counted
- * from the page itself: their own notes that are not replies (boosts are not
- * notes). A page with too few of them leaves the history unknown, and unknown
- * rejects nothing.
- */
+/** The quality judge over one outbox page. */
 function judgeNotes(
   notes: readonly ScreenedNote[],
   actor: ScreenedActor,
 ): Array<QualityVerdict | undefined> {
-  const { sampleSize } = MtnConfig.feed.recommendationQuality.imageFarm;
-  const read = notes.map((note) => ({ ...note, post: readNote(note, actor) }));
-  const histories = new Map<string, AuthorImageHistory>();
-  for (const { note, authorUri, post } of read) {
-    if (!post || extractInReplyToUri(note.inReplyTo) !== undefined) continue;
-    const history = histories.get(authorUri) ?? { sample: 0, shortCaptionImages: 0 };
-    if (history.sample >= sampleSize) continue;
-    addToImageHistory(history, post);
-    histories.set(authorUri, history);
-  }
-  return read.map(
-    ({ authorUri, post }) => post && judgePost(post, { imageHistory: histories.get(authorUri) }),
+  return judgeBatch(
+    notes.map((note) => ({
+      authorKey: note.authorUri,
+      isReply: extractInReplyToUri(note.note.inReplyTo) !== undefined,
+      post: readNote(note, actor),
+    })),
   );
 }
 

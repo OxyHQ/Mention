@@ -42,6 +42,7 @@ import {
   type OutboxSyncResult,
   type OutboxSyncOptions,
   type OutboxSyncFailureReason,
+  type ProfileOutboxOptions,
 } from './outbox.service';
 
 // Re-export the outbox failure-reason contract from its owning sub-service so a
@@ -453,7 +454,7 @@ class ActivityPubConnector implements NetworkConnector<PostContent> {
   /** A profile view's outbox sync; see {@link OutboxSyncService.syncProfileOutbox}. */
   syncProfileOutbox(
     actor: FederatedActorRecord,
-    options: { limit: number; importReason: FederationImportReason },
+    options: ProfileOutboxOptions,
   ): Promise<OutboxSyncResult> {
     return outboxSyncService.syncProfileOutbox(actor, options);
   }

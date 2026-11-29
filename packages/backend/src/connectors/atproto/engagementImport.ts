@@ -156,5 +156,5 @@ export async function importAtprotoEngagement(postId: string, postUri: string): 
     });
   }
   const knownQuotes = quotes.filter((view) => known.has(quoteAuthor(view)));
-  if (knownQuotes.length > 0) await importPostViews(knownQuotes);
+  if (knownQuotes.length > 0) await importPostViews(knownQuotes, 'quote_dependency');
 }

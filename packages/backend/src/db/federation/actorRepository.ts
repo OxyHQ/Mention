@@ -1796,6 +1796,40 @@ export async function findAtprotoHistoryBackfillCandidates(
 }
 
 /**
+ * Reopen the history walk of every followed Bluesky account it was cut short for:
+ * `complete` with a cursor still saved, which only a walk stopped at its probation
+ * leaves (`connectors/atproto/accountSync.ts`). The followed accounts are reached
+ * by their URIs, so this costs one index read per follow.
+ */
+export async function resumeFollowedAtprotoHistories(
+  db: DatabaseOrTransaction = getDb(),
+): Promise<number> {
+  const followed = db
+    .select({ uri: federatedFollows.remoteActorUri })
+    .from(federatedFollows)
+    .where(
+      and(
+        eq(federatedFollows.direction, 'outbound'),
+        eq(federatedFollows.status, 'accepted'),
+        eq(federatedFollows.network, 'atproto'),
+      ),
+    );
+  const resumed = await db
+    .update(federatedActors)
+    .set({ outboxBackfillStatus: 'pending', outboxBackfillCompletedAt: null })
+    .where(
+      and(
+        inArray(federatedActors.uri, followed),
+        eq(federatedActors.protocol, 'atproto'),
+        eq(federatedActors.outboxBackfillStatus, 'complete'),
+        isNotNull(federatedActors.outboxBackfillCursorUrl),
+      ),
+    )
+    .returning({ id: federatedActors.id });
+  return resumed.length;
+}
+
+/**
  * The backfill-progress columns a caller may write.
  *
  * Named after the RECORD's field names rather than the columns' so the call sites

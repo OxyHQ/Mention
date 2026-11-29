@@ -787,11 +787,15 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
         });
       }
 
+      // The admission policy treats a signed-out view of an account nobody here
+      // follows as a sync nobody asked for (`./shared/admissionPolicy`).
+      const read = { limit, anonymousViewer: !req.user?.id };
+
       if (actor.protocol === 'atproto') {
         if (actor.uri) {
           const connector = connectorRegistry.connectorFor(actor.uri);
           if (connector) {
-            connector.fetchPosts(actor.uri, { limit }).catch((err) => {
+            connector.fetchPosts(actor.uri, read).catch((err) => {
               logger.warn('Background atproto author-feed sync failed:', err);
             });
             return res.json({ posts: [], hasMore: false, syncing: true });
@@ -806,7 +810,7 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
       // then, because nothing promises the empty feed will fill.
       if (actor.outboxUrl) {
         activityPubConnector
-          .syncProfileOutbox(actor, { limit, importReason: 'requested_profile' })
+          .syncProfileOutbox(actor, { ...read, importReason: 'requested_profile' })
           .catch((err) => {
             logger.warn('Background outbox sync failed:', err);
           });
