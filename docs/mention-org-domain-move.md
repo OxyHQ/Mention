@@ -616,6 +616,24 @@ relationship mutual.
   The fix (select accounts that have remote followers) is with #2123's author. Until then, a
   follower's server renames the account only on a new lookup or its periodic refresh.
 
+### Rollback runbook (rehearsed on the QA account, 2026-11-29)
+
+**Deleting a variable from the deploy workflows does not unset it.** `deploy-ecs-image.sh` merges
+`TASK_ENV_OVERRIDES_JSON` into the live task definition and drops only the names listed in
+`TASK_ENV_REMOVALS`. The rehearsal caught this: after #2146 removed the two lines, `oxy-mention:1036`
+still had both variables and the QA account still answered `@mention.org`.
+
+To roll the handle back:
+1. Remove `FEDERATION_HANDLE_DOMAIN*` from `TASK_ENV_OVERRIDES_JSON` **and add both names to
+   `TASK_ENV_REMOVALS`**, in `deploy-aws.yml` and `deploy-backend-config.yml` (#2153).
+2. A change to workflow files only skips the backend rollout, so dispatch `deploy-backend-config.yml`.
+3. Check that WebFinger answers `@mention.earth` and the actor has no `webfinger` property.
+4. Run `announceFederationHandles`, a dry run and then the real run. It re-announces the old handle
+   to the recorded accounts only.
+
+To switch again (for example to `all`): take both names **out** of `TASK_ENV_REMOVALS` in the same
+change that sets them. A name cannot be both set and removed; the deploy refuses it.
+
 ### AT Protocol / Bluesky (proposal only, nothing changed)
 
 - Mention reads AT Protocol and does not host identities: no PDS, no `did:web`, no `*.mention.earth`
