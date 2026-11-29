@@ -1,0 +1,99 @@
+/**
+ * Which pages the recommendation rules apply to, and how a candidate is read for
+ * page variety. The engine asks here; the rules themselves live beside it.
+ */
+
+import { MtnConfig, parseFeedDescriptor, type FeedDescriptor } from '@mention/shared-types';
+import { getPrimaryVariant } from '../../../services/posts/postVariants';
+import { getStoryIndex, storyOf } from '../../../services/trending/storyIndex';
+import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
+import type { VarietyUnit } from './pageVariety';
+import { isViewerChoiceUnknown } from './viewerChoice';
+
+/** Whether this definition's candidates are screened (see `FeedExecution.recommendation`). */
+export function screensRecommendations(definition: FeedDefinition): boolean {
+  return (
+    MtnConfig.feed.recommendationQuality.enabled &&
+    definition.execution?.recommendation !== undefined
+  );
+}
+
+/**
+ * Whether this page is a page of strangers that variety applies to: any page for
+ * a signed-out reader, a popular-fallback page, and every page of a surface that
+ * is discovery through and through.
+ */
+export function isVariedPage(
+  definition: FeedDefinition,
+  ctx: FeedEngineContext,
+  popularPage: boolean,
+): boolean {
+  if (!screensRecommendations(definition)) return false;
+  if (!MtnConfig.feed.recommendationQuality.pageVariety.enabled) return false;
+  if (isViewerChoiceUnknown(ctx)) return false;
+  return (
+    popularPage ||
+    !ctx.currentUserId ||
+    definition.execution?.recommendation?.variedForEveryone === true
+  );
+}
+
+/**
+ * The variety facts of a unit made of `posts`, described by `anchor` (the ranked
+ * post of a thread slice; the post itself on a flat page).
+ */
+export function varietyUnitOf(
+  posts: readonly CandidatePost[],
+  anchor: CandidatePost,
+  chosen: (post: CandidatePost) => boolean,
+): VarietyUnit {
+  const authors = new Map<string, number>();
+  for (const post of posts) {
+    if (post.oxyUserId) authors.set(post.oxyUserId, (authors.get(post.oxyUserId) ?? 0) + 1);
+  }
+  const classification = anchor.postClassification;
+  return {
+    authors,
+    text: anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '',
+    story: storyOf(classification?.trendTerms, getStoryIndex()) ?? undefined,
+    topic: classification?.topics?.[0]?.toLowerCase(),
+    exempt: chosen(anchor),
+  };
+}
+
+/** Feeds whose anonymous pages the rules shape, so their cache follows the rules. */
+const RECOMMENDATION_FEEDS: ReadonlySet<string> = new Set([
+  'for_you',
+  'explore',
+  'videos',
+  'media',
+  'trending',
+  'friends_popular',
+]);
+
+/**
+ * The anonymous-cache namespace of `descriptor`: a recommendation page built
+ * under other rules (or with them switched off) is never served under these.
+ */
+export function recommendationCacheNamespace(descriptor: FeedDescriptor, base: string): string {
+  if (!RECOMMENDATION_FEEDS.has(parseFeedDescriptor(descriptor).source)) return base;
+  const { enabled, revision } = MtnConfig.feed.recommendationQuality;
+  return `${base}:reco-${enabled ? `v${revision}` : 'off'}`;
+}
+
+/**
+ * Where the page built under the PREVIOUS rules is kept, for the one feed whose
+ * kept page must outlive a rule change: a cold Explore build can outlast the
+ * app's request timeout on a starved database (`anonKeepSecondsFor`), so its old
+ * first page stands in until a page under the current rules exists. Revision 1
+ * follows the namespace that had no suffix.
+ */
+export function previousRecommendationCacheNamespace(
+  descriptor: FeedDescriptor,
+  base: string,
+): string | undefined {
+  if (parseFeedDescriptor(descriptor).source !== 'explore') return undefined;
+  const { enabled, revision } = MtnConfig.feed.recommendationQuality;
+  const previous = enabled ? revision - 1 : revision;
+  return previous > 0 ? `${base}:reco-v${previous}` : base;
+}

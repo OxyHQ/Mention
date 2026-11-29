@@ -1,0 +1,153 @@
+/**
+ * Variety on a page of strangers: one copy of a near-identical text, and a bound
+ * on how much of the page one author, one trending story or one topic takes.
+ *
+ * Every key is structural (who wrote it, which words repeat, which story or topic
+ * it was filed under), so no viewpoint is favoured: the fourth post of a story is
+ * deferred whichever side it takes.
+ */
+
+import { MtnConfig } from '@mention/shared-types';
+import { countLetters, ownText } from './postShape';
+
+/** One thing a page holds: a post, or a thread slice. */
+export interface VarietyUnit {
+  /** Posts this unit adds per author. */
+  authors: ReadonlyMap<string, number>;
+  /** The body compared for copies. */
+  text: string;
+  story?: string;
+  topic?: string;
+  /** The reader chose this author: counted, never held back. */
+  exempt: boolean;
+}
+
+export type VarietyVerdict = 'accept' | 'duplicate' | 'author' | 'story' | 'topic';
+
+/** Enough of a body to recognise a copy by. */
+const COMPARED_CHARACTERS = 2000;
+const WORD = /(?:\p{L}\p{M}*)+/gu;
+
+interface TextPrint {
+  authors: ReadonlyMap<string, number>;
+  exact: string;
+  shingles: ReadonlySet<string>;
+}
+
+function printOf(unit: VarietyUnit): TextPrint | undefined {
+  const config = MtnConfig.feed.recommendationQuality.pageVariety.nearDuplicate;
+  const words = ownText(unit.text.slice(0, COMPARED_CHARACTERS)).toLowerCase().match(WORD) ?? [];
+  const exact = words.join(' ');
+  const proseWords = words.filter((word) => word.length >= 3);
+  const shingles = new Set<string>();
+  for (let i = 0; i + config.shingleWords <= proseWords.length; i += 1) {
+    shingles.add(proseWords.slice(i, i + config.shingleWords).join(' '));
+  }
+  if (countLetters(exact) < config.minExactLetters && shingles.size < config.minShingles) {
+    return undefined;
+  }
+  return { authors: unit.authors, exact, shingles };
+}
+
+function isNearCopy(a: TextPrint, b: TextPrint): boolean {
+  if (a.exact === b.exact) return true;
+  const { minShingles, minOverlap } =
+    MtnConfig.feed.recommendationQuality.pageVariety.nearDuplicate;
+  const smaller = a.shingles.size <= b.shingles.size ? a.shingles : b.shingles;
+  const larger = smaller === a.shingles ? b.shingles : a.shingles;
+  if (smaller.size < minShingles) return false;
+  let shared = 0;
+  for (const shingle of smaller) if (larger.has(shingle)) shared += 1;
+  return shared / smaller.size >= minOverlap;
+}
+
+function sharesAuthor(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
+  for (const author of a.keys()) if (b.has(author)) return true;
+  return false;
+}
+
+/** The running tally of one page. */
+export class PageVariety {
+  private readonly authors = new Map<string, number>();
+  private readonly stories = new Map<string, number>();
+  private readonly topics = new Map<string, number>();
+  private readonly prints: TextPrint[] = [];
+  private readonly maxPerTopic: number;
+
+  constructor(limit: number) {
+    const { maxTopicShare, minPerTopic } = MtnConfig.feed.recommendationQuality.pageVariety;
+    this.maxPerTopic = Math.max(minPerTopic, Math.floor(limit * maxTopicShare));
+  }
+
+  judge(unit: VarietyUnit): VarietyVerdict {
+    if (unit.exempt) return 'accept';
+    const print = printOf(unit);
+    if (
+      print &&
+      this.prints.some(
+        (held) => !sharesAuthor(held.authors, print.authors) && isNearCopy(held, print),
+      )
+    ) {
+      return 'duplicate';
+    }
+    const maxPerAuthor = MtnConfig.ranking.diversity.maxPerAuthorPerPage;
+    for (const [author, count] of unit.authors) {
+      const held = this.authors.get(author) ?? 0;
+      // An author's FIRST unit always fits, however long the thread.
+      if (held > 0 && held + count > maxPerAuthor) return 'author';
+    }
+    const { maxPerStory } = MtnConfig.feed.recommendationQuality.pageVariety;
+    if (unit.story && (this.stories.get(unit.story) ?? 0) >= maxPerStory) return 'story';
+    if (unit.topic && (this.topics.get(unit.topic) ?? 0) >= this.maxPerTopic) return 'topic';
+    return 'accept';
+  }
+
+  add(unit: VarietyUnit): void {
+    for (const [author, count] of unit.authors) {
+      this.authors.set(author, (this.authors.get(author) ?? 0) + count);
+    }
+    if (unit.story) this.stories.set(unit.story, (this.stories.get(unit.story) ?? 0) + 1);
+    if (unit.topic) this.topics.set(unit.topic, (this.topics.get(unit.topic) ?? 0) + 1);
+    const print = printOf(unit);
+    if (print) this.prints.push(print);
+  }
+}
+
+export interface VariedSelection<T> {
+  /** At most `limit` items: those that fit, then deferred ones if the page was short. */
+  page: T[];
+  /** Copies of something already on the page. Never used as filler. */
+  duplicates: T[];
+  /** Over a cap and not used as filler. */
+  deferred: T[];
+  /** Why each held-back item was held back, for metrics. */
+  held: Array<Exclude<VarietyVerdict, 'accept'>>;
+}
+
+/** Choose a varied page from rank-ordered items, in one pass. */
+export function selectVaried<T>(
+  items: readonly T[],
+  unitOf: (item: T) => VarietyUnit,
+  limit: number,
+): VariedSelection<T> {
+  const variety = new PageVariety(limit);
+  const page: T[] = [];
+  const duplicates: T[] = [];
+  const overflow: T[] = [];
+  const held: VariedSelection<T>['held'] = [];
+  for (const item of items) {
+    if (page.length >= limit) break;
+    const unit = unitOf(item);
+    const verdict = variety.judge(unit);
+    if (verdict === 'accept') {
+      variety.add(unit);
+      page.push(item);
+      continue;
+    }
+    held.push(verdict);
+    (verdict === 'duplicate' ? duplicates : overflow).push(item);
+  }
+  const filler = overflow.splice(0, limit - page.length);
+  page.push(...filler);
+  return { page, duplicates, deferred: overflow, held };
+}

@@ -20,6 +20,7 @@ import {
 } from '../../../../services/moderation/contentClassification/spamQuality';
 import { authorVariants, resolveVariant } from '../../../../services/posts/postVariants';
 import { feedModuleRegistry, type FeedModuleRegistry } from '../FeedModuleRegistry';
+import { isAffinityRelationship } from '../../recommendation/viewerChoice';
 import type { CandidatePost, FeedEngineContext, FilterModule } from '../types';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
@@ -1018,7 +1019,8 @@ function nativeEngagementCount(post: CandidatePost): number {
  * enough to bypass the native-engagement floor — via ANY of:
  *   - a classified TOPIC overlapping a `preferredTopics` entry above the weight
  *     floor,
- *   - the AUTHOR being one of the viewer's learned `preferredAuthors`, or
+ *   - the AUTHOR being one of the viewer's learned `preferredAuthors` with a
+ *     real relationship weight (a view alone is not one), or
  *   - FRESHNESS: the post is younger than the grace window (cold-start supply).
  * Pure; neutral (`false`) for an anonymous / behavior-less viewer.
  */
@@ -1044,7 +1046,7 @@ export function matchesViewerInterests(
   const authorId = post.oxyUserId;
   if (authorId) {
     const preferredAuthors = behavior?.preferredAuthors ?? [];
-    if (preferredAuthors.some((a) => a.authorId === authorId)) {
+    if (preferredAuthors.some((a) => a.authorId === authorId && isAffinityRelationship(a))) {
       return true;
     }
   }

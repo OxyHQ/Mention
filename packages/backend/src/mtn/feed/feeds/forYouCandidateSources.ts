@@ -61,6 +61,7 @@ import { assembleShellRecords } from '../../../db/posts/postRepository';
 import { ContentAffinityService } from '../../../services/feed/ContentAffinityService';
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
 import { viewerLanguageSql } from '../feedLanguage';
+import { isAffinityRelationship } from '../recommendation/viewerChoice';
 import { logger } from '../../../utils/logger';
 import { followedAuthorsSql } from '../../../utils/postAuthorship';
 import {
@@ -207,13 +208,13 @@ function withDiscoveryGuards(conditions: SQL[], params: GatherForYouCandidatesPa
  * quality is not in question. It is NOT trusted for LANGUAGE, which was the bug:
  * engagement vouches for an author, it does not teach the reader a language.
  *
- * The loop that made it visible: `view` carries weight 0.2, and
- * `isPositiveSignal` is `weight > 0`, so resting on a post for the 2 seconds
- * `FeedInteractionTracker` counts as a view is enough to add its author to
- * `preferredAuthors`. One off-language post that leaked in from anywhere — an
- * unfiltered surface, or the days before the filter existed — therefore bought
- * its author a PERMANENT exemption from the filter. Same self-reinforcing shape
- * as the learned `preferredLanguages` array this replaced, one level up.
+ * The loop that made it visible: resting on a post for the 2 seconds
+ * `FeedInteractionTracker` counts as a view used to add its author to
+ * `preferredAuthors` (at weight 0), and this lane took every entry. One
+ * off-language post that leaked in from anywhere therefore bought its author a
+ * PERMANENT exemption from the filter. A view no longer makes an author an
+ * affinity, but topic and hashtag affinity still admit people the viewer never
+ * chose, so the predicate stays.
  */
 function withViewerLanguage(
   conditions: SQL[],
@@ -273,7 +274,8 @@ async function runSource(
 }
 
 /**
- * Resolve the AFFINITY author-id set: top `preferredAuthors` (by weight) unioned
+ * Resolve the AFFINITY author-id set: top `preferredAuthors` (by weight, and only
+ * those above the relationship floor — see {@link isAffinityRelationship}) unioned
  * with `ContentAffinityService` candidates, de-duplicated, with the viewer and
  * already-followed authors removed (FOLLOWING covers those), clamped to the
  * `maxAuthorIds` cap. Soft-fails the affinity-service call to an empty set.
@@ -286,7 +288,7 @@ async function resolveAffinityAuthorIds(params: GatherForYouCandidatesParams): P
   const preferred = (params.userBehavior?.preferredAuthors ?? [])
     .filter(
       (a): a is { authorId: string; weight?: number } =>
-        typeof a.authorId === 'string' && a.authorId.length > 0,
+        typeof a.authorId === 'string' && a.authorId.length > 0 && isAffinityRelationship(a),
     )
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
     .slice(0, cfg.maxPreferredAuthors);

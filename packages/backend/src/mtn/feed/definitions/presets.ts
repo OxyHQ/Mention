@@ -292,6 +292,7 @@ export const forYouDefinition: FeedDefinition = {
     // (following/affinity/lists) content keeps a floor. On a thin follow graph the
     // cap is unmet and discovery backfills; `neverBlank` + popular fallback intact.
     maxDiscoveryShare: MtnConfig.feed.forYou.maxDiscoveryShare,
+    recommendation: {},
   },
 };
 
@@ -372,6 +373,7 @@ export const exploreDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: { variedForEveryone: true },
   },
 };
 
@@ -405,6 +407,7 @@ export const videosDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: {},
   },
 };
 
@@ -427,6 +430,7 @@ export const mediaDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: {},
   },
 };
 
@@ -448,6 +452,7 @@ export const trendingDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: { variedForEveryone: true },
   },
 };
 
@@ -489,6 +494,7 @@ export const friendsPopularDefinition: FeedDefinition = {
     hydrateMaxDepth: 1,
     threadGrouping: true,
     replyContext: false,
+    recommendation: {},
   },
 };
 
