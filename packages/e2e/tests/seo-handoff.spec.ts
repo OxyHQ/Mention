@@ -356,13 +356,12 @@ test('a verified alias waits for readiness and adopts the primary canonical', as
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('https://api.oxy.so/profiles/resolve?**', async (route) => {
+  await page.route('**/profile/by-handle?**', async (route) => {
     requested = true;
     await gate;
     await route.fulfill({
       json: {
-        success: true,
-        data: {
+        profile: {
           id: 'seo-alias-person',
           username,
           type: 'federated',

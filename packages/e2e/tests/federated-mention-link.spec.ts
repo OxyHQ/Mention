@@ -80,11 +80,10 @@ test('a source mention resolves its canonical Oxy identity inside the app and lo
       },
     });
   });
-  await page.route('https://api.oxy.so/profiles/resolve?**', (route) =>
+  await page.route('**/profile/by-handle?**', (route) =>
     route.fulfill({
       json: {
-        success: true,
-        data: {
+        profile: {
           id: 'fixture-canonical-group',
           username: canonicalHandle,
           type: 'federated',
