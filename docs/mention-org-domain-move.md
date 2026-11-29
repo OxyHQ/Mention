@@ -634,6 +634,27 @@ To roll the handle back:
 To switch again (for example to `all`): take both names **out** of `TASK_ENV_REMOVALS` in the same
 change that sets them. A name cannot be both set and removed; the deploy refuses it.
 
+### Rollout to every account, 2026-11-29 (owner: all at once)
+
+- **Rollback rehearsal on the QA account, before the rollout:**
+  - The rollback via `TASK_ENV_REMOVALS` (#2153) worked.
+  - The announcer touched only the recorded QA account (`rollout 0`, `candidates 1`).
+  - Mastodon 4.7.6 renamed the account back from the `Update(Person)` alone, with no lookup: same row, follows and interactions intact.
+- **#2160 live at 17:39 UTC (`oxy-mention:1043`):** `FEDERATION_HANDLE_DOMAIN=mention.org` with `…_ACCOUNTS=all`. Every account answers `acct:u@mention.org` on both hosts, its actor carries `webfinger: u@mention.org`, and the actor ids are unchanged. The web build and the OTA show `@user@mention.org`.
+- **Announcer:**
+  - Dry run: 6 candidates, 15 remote follows.
+  - Real run 17:44–17:49 UTC, `BATCH_SIZE=1`, `PAUSE_MS=60000`: `announced 6, failed 0`.
+- **Follows: 15 before, 15 after,** identical per account and per server. The "after" figure came from a dry run with the handle domain overridden on the one-off task only.
+- **Follower servers, read-only checks:**
+  - mastodon.social (Mastodon 5.0.0-rc.2): 5/5 announced accounts renamed in place, same rows, same follower counts.
+  - masto.es (4.7.6): 1/1 renamed in place.
+  - masto.ai (4.7.6): 1/1 renamed in place.
+  - opentoot.org: offline; its deliveries retry.
+  - Rows on servers where an account has **no** follower received no Update and keep `@mention.earth` until that server's routine refresh. Expected, and nothing is lost.
+- **Cleanup:**
+  - QA account deleted: Oxy 404, Mention 410. Its posts deleted.
+  - Sandboxes deleted. `hangar-mastodon-qa`: 22:24–23:05 UTC on 28 Nov (stopped by hangar-gc), deleted about 02:20. `qa-mastodon-mentionorg`: 02:09–17:57 UTC on 29 Nov. The GoToSocial sandbox ran 22:05–22:36 UTC on 28 Nov. Every quick tunnel was removed with its sandbox.
+
 ### AT Protocol / Bluesky (proposal only, nothing changed)
 
 - Mention reads AT Protocol and does not host identities: no PDS, no `did:web`, no `*.mention.earth`
