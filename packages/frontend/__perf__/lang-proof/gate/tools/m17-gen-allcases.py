@@ -275,6 +275,13 @@ FIXTURES = {
     'components/Compose/PostPreviewSurface.tsx': {
         'post': "require('@/components/Feed/__perf__/fixtures').makeRow('text', 'case-post')"},
     'components/Jobs/JobCurrencyField.tsx': {'value': "'EUR'"},
+    # A week's account insights (services/insightsService.ts's AccountInsights), fixed dates.
+    'components/insights/WeeklyRecapContent.tsx': {'stats': (
+        "{ period: { startDate: '2026-11-16T00:00:00.000Z', endDate: '2026-11-22T23:59:59.000Z', days: 7 }, "
+        "overview: { totalPosts: 6, totalViews: 1240, totalInteractions: 87, engagementRate: 7.0, averageEngagementPerPost: 14.5 }, "
+        "interactions: { likes: 60, replies: 12, boosts: 10, shares: 5 }, "
+        "dailyBreakdown: [{ date: '2026-11-16', views: 300, likes: 20, replies: 4, boosts: 3, interactions: 27 }], "
+        "topPosts: [], postsByType: { text: 4, image: 2 } }")},
     'components/Feed/interstitials/InterstitialShell.tsx': {'seeMoreHref': "'/explore'", 'report': '() => undefined'},
     # A cell's look, as the attachments row passes one (a frame, PostAttachmentEvent's shape).
     'components/Post/Attachments/PostAttachmentPoll.tsx': {
@@ -589,7 +596,17 @@ async function draw(element: () => ReactElement): Promise<string[]> {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   }
-  const drawn = lines(renderer.toJSON());
+  // lang-render-1: an animation still running (an insights bar growing to its width) is a snapshot
+  // of wall time, not of the view: wait until the tree holds still across 100ms (at most 3s).
+  let drawn = lines(renderer.toJSON());
+  for (let i = 0; i < 30; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    const next = lines(renderer.toJSON());
+    if (next.join('\n') === drawn.join('\n')) break;
+    drawn = next;
+  }
   act(() => renderer.unmount());
   queryClient.clear();
   return drawn;
