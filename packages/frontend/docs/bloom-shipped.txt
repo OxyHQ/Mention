@@ -8,7 +8,6 @@ components/Profile/FollowedByRow.bloom
 components/Profile/ProfileMovedNotice.bloom
 components/Profile/ProfileWriters.bloom
 components/deck/DeckAddPanel.bloom
-components/payments/CheckoutPlaygroundScreen.bloom
 components/payments/LocalCheckoutCardEntry.bloom
 components/settings/pages/interests.bloom
 components/settings/pages/privacy/online-status.bloom
