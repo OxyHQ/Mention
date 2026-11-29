@@ -151,6 +151,10 @@ export async function planFollowedPolls(
 /**
  * Whether this read found a post push should have delivered: published since the
  * last read, and long enough ago not to be merely still on its way.
+ *
+ * Only an enforced read comes late enough to tell. A `shadow` read comes every
+ * tick, stores the young post, and no later read can find it again, so there every
+ * post it got first counts: an upper bound, rather than the few old enough.
  */
 export function missedByPush(
   plan: FollowedPollPlan,
@@ -160,7 +164,10 @@ export function missedByPush(
   if (!plan.state) return false;
   const { missGraceMs } = MtnConfig.federation.followedPollBackoff.activityPub;
   const from = plan.state.readAt - missGraceMs;
-  const until = now - missGraceMs;
+  const until =
+    config.federation.followedPollBackoff === 'enforce'
+      ? now - missGraceMs
+      : Number.POSITIVE_INFINITY;
   return result.publishedAt.some((date) => date.getTime() > from && date.getTime() < until);
 }
 
@@ -175,21 +182,28 @@ export function nextPollIntervalMs(plan: FollowedPollPlan, result: FollowedPollR
 /**
  * Store what one read means for the next. A missed post forgets the account's
  * wait and its push evidence, so it is read every tick until the inbox delivers
- * from it again. Never throws.
+ * from it again. A read that failed, even one that stored some posts, keeps the
+ * last completed read as the boundary, so the next one pages back to it; after
+ * twice the longest wait with nothing completing, the boundary is given up. Never
+ * throws.
  */
 export async function recordFollowedPoll(
   plan: FollowedPollPlan,
   result: FollowedPollResult,
   now: number,
 ): Promise<void> {
-  const { maxPollIntervalMs } = MtnConfig.federation.followedPollBackoff.activityPub;
+  const { minPollIntervalMs, maxPollIntervalMs } =
+    MtnConfig.federation.followedPollBackoff.activityPub;
   const missed = missedByPush(plan, result, now);
-  const intervalMs = nextPollIntervalMs(plan, result);
+  const intervalMs = missed ? minPollIntervalMs : nextPollIntervalMs(plan, result);
+  const boundary = plan.state?.readAt;
+  const keepBoundary =
+    result.failed && boundary !== undefined && now - boundary <= maxPollIntervalMs * 2;
   const state: PollState = {
     intervalMs,
     dueAt: now + intervalMs,
     // A failed read judged nothing: the next one still answers for its window.
-    readAt: result.failed ? (plan.state?.readAt ?? now) : now,
+    readAt: keepBoundary ? boundary : now,
   };
   const client = getRedisClient();
   try {
@@ -197,8 +211,11 @@ export async function recordFollowedPoll(
       client,
       async () => {
         if (missed) {
-          await client.del([stateKey(plan.actorUri), actorKey(plan.actorUri)]);
-          return;
+          await client.del(actorKey(plan.actorUri));
+          if (!keepBoundary) {
+            await client.del(stateKey(plan.actorUri));
+            return;
+          }
         }
         await client.setEx(
           stateKey(plan.actorUri),

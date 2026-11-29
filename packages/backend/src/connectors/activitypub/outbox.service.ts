@@ -216,6 +216,7 @@ interface OutboxPagingOptions {
   startPageUrl?: string;
   startItemOffset: number;
   readBackTo?: Date;
+  maxTimelinePages?: number;
 }
 
 /** Where one sync's paging stopped. */
@@ -357,10 +358,15 @@ export interface OutboxSyncOptions {
    * a followed read after a wait covers the whole wait, up to `limit`.
    */
   readBackTo?: Date;
+  /** The pages of a bridged X timeline a read from the top takes at most. */
+  maxTimelinePages?: number;
 }
 
 /** What a profile view asks of a sync ({@link OutboxSyncService.syncProfileOutbox}). */
-export type ProfileOutboxOptions = Pick<OutboxSyncOptions, 'anonymousViewer'> & {
+export type ProfileOutboxOptions = Pick<
+  OutboxSyncOptions,
+  'anonymousViewer' | 'maxTimelinePages'
+> & {
   limit: number;
   importReason: FederationImportReason;
 };
@@ -659,6 +665,7 @@ export class OutboxSyncService {
             startPageUrl: limitOrOptions.startPageUrl,
             startItemOffset: limitOrOptions.startItemOffset ?? 0,
             readBackTo: limitOrOptions.readBackTo,
+            maxTimelinePages: limitOrOptions.maxTimelinePages,
           };
     const importReason =
       typeof limitOrOptions === 'number'
@@ -1064,7 +1071,9 @@ export class OutboxSyncService {
       }
   > {
     const fromTop = !(options.startPageUrl && isXTimelinePageUrl(options.startPageUrl, handle));
-    const maxPages = fromTop ? X_TIMELINE_MAX_PAGES : options.maxPages;
+    const maxPages = fromTop
+      ? (options.maxTimelinePages ?? X_TIMELINE_MAX_PAGES)
+      : options.maxPages;
     const handoff = actor.networkAcct
       ? (await transportHandoff(actor.networkAcct, 'x'))?.at
       : undefined;

@@ -34,7 +34,8 @@ import {
   loadRemoteGraphStates,
   pageMirroredConnections,
 } from '../../db/federation/remoteGraphRepository';
-import { crawlRemoteGraphInBackground, graphNode } from '../../connectors/remoteGraphMirror';
+import { crawlGraphForView } from '../../connectors/profileViewAdmission';
+import { graphNode } from '../../connectors/remoteGraphMirror';
 import { UserPrivacyManager } from '../../mtn/UserPrivacyManager';
 import { decodeOffsetCursor, encodeOffsetCursor } from '../../utils/offsetCursor';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
@@ -57,7 +58,7 @@ async function mirrorSelfNodes(
     (actor) => actor.protocol === 'activitypub' || actor.protocol === 'atproto',
   );
   if (actors.length === 0) return [];
-  for (const actor of actors) crawlRemoteGraphInBackground(actor);
+  for (const actor of actors) crawlGraphForView(actor, 'graph_connections', { signedIn });
   if (actors.some((actor) => actor.suspended)) return [];
   if (
     !signedIn &&

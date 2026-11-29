@@ -54,6 +54,7 @@ import { UserPrivacyManager } from '../UserPrivacyManager';
 import { trackFeedInteractions } from '../feed/FeedInteractionTracker';
 import { parseFeedInteractionBatch } from '../feed/interactionTelemetry';
 import { federatedProfileSync } from '../../connectors/federatedProfileSync';
+import type { ProfileViewer } from '../../connectors/profileViewAdmission';
 import { ownerHasProfileAffectingLane } from '../../services/feed/laneVisibility';
 import { logger } from '../../utils/logger';
 import { recordFeedFailure } from '../feed/feedMetrics';
@@ -324,6 +325,7 @@ async function resolveAuthorFeedPending(
   descriptor: FeedDescriptor,
   cursor: string | undefined,
   response: SlicedFeedResponse,
+  viewer: ProfileViewer,
 ): Promise<boolean> {
   if (cursor) return false;
   const { source, params } = parseFeedDescriptor(descriptor);
@@ -333,11 +335,11 @@ async function resolveAuthorFeedPending(
   if (response.items.length > 0) {
     // A profile that already has posts is refreshed in the background, so an
     // account nobody follows does not stay frozen at its first import.
-    federatedProfileSync.refreshOnProfileView(authorId);
+    federatedProfileSync.refreshOnProfileView(authorId, viewer);
     return false;
   }
   if (await ownerHasProfileAffectingLane(authorId)) return false;
-  return federatedProfileSync.syncOnProfileView(authorId);
+  return federatedProfileSync.syncOnProfileView(authorId, viewer);
 }
 
 function parseVideoFeedFilters(
@@ -724,7 +726,9 @@ class MtnFeedController {
       // imported yet — hand it to the federation layer (background sync) and
       // report `pending` so the client polls rather than showing an empty
       // profile. No-op for every other descriptor and for pages that have items.
-      const pending = await resolveAuthorFeedPending(descriptor, cursor, response);
+      const pending = await resolveAuthorFeedPending(descriptor, cursor, response, {
+        signedIn: Boolean(currentUserId),
+      });
       if (pending) {
         response.pending = true;
       }

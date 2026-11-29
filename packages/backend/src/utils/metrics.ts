@@ -150,6 +150,11 @@ const DEFINITIONS = {
     help: 'Inbound Announce and Update verdicts: whether somebody here asked for the work',
     labelNames: ['activity', 'decision', 'reason', 'mode'],
   },
+  federation_profile_view_total: {
+    kind: 'counter',
+    help: 'What a view of a remote profile asked for, and what the profile view policy answered',
+    labelNames: ['mode', 'work', 'viewer', 'decision'],
+  },
   feed_discovery_gated_total: {
     kind: 'counter',
     help: 'Feed discovery candidates rejected by the discovery gate',

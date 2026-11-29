@@ -52,6 +52,7 @@ import {
   sql,
   type Column,
   type SQL,
+  max,
 } from 'drizzle-orm';
 import { qualified } from '@oxy.so/db';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
@@ -1582,6 +1583,88 @@ export async function findOutboxBackfillCandidates(
   );
 }
 
+/** Followed actors looked up per statement by {@link findFollowedBackfillCandidates}. */
+const FOLLOWED_LOOKUP_CHUNK = 500;
+
+/**
+ * The followed actors whose history walk is owed, for the share of each run kept
+ * for them. The general walk ({@link findOutboxBackfillCandidates}) orders every
+ * resolved actor, so a followed one would wait behind all that never ran.
+ *
+ * Owed: an unfinished walk (never run, `pending` or `failed`), and a `complete`
+ * one that stopped short of `fullLimit` — an account on probation is copied in
+ * part or not at all (`importAdmission.ts`) — when the follow is newer than its
+ * end, or the walk a follow reopened is still under way (a saved cursor, or no
+ * end recorded), or the actor moved its outbox. "Newer" allows `raceMarginMs`
+ * for a walk that had decided how much to copy before the follow and finished
+ * after it. `unavailable` is never owed.
+ *
+ * Waiting longest for its first run since the follow comes first (newest follow
+ * first), then the rest, longest since their last run.
+ *
+ * Reads the follow edges, which are few, then those actors by their unique URI,
+ * {@link FOLLOWED_LOOKUP_CHUNK} at a time: a short list under the URI as the only
+ * predicate is read through `federated_actors_uri_key`, never by scanning the
+ * table, so the rest is decided here.
+ */
+export async function findFollowedBackfillCandidates(
+  now: Date,
+  options: { fullLimit: number; raceMarginMs: number; limit: number },
+  db: DatabaseOrTransaction = getDb(),
+): Promise<OutboxBackfillCandidate[]> {
+  const { fullLimit, raceMarginMs, limit } = options;
+  const follows = await db
+    .select({
+      uri: federatedFollows.remoteActorUri,
+      followedAt: max(federatedFollows.updatedAt),
+    })
+    .from(federatedFollows)
+    .where(and(eq(federatedFollows.direction, 'outbound'), eq(federatedFollows.status, 'accepted')))
+    .groupBy(federatedFollows.remoteActorUri);
+  if (follows.length === 0) return [];
+  const followedAt = new Map(follows.map((row) => [row.uri, row.followedAt?.getTime() ?? 0]));
+
+  const uris = [...followedAt.keys()];
+  const rows: ActorRow[] = [];
+  for (let start = 0; start < uris.length; start += FOLLOWED_LOOKUP_CHUNK) {
+    const chunk = uris.slice(start, start + FOLLOWED_LOOKUP_CHUNK);
+    rows.push(
+      ...(await db.select().from(federatedActors).where(inArray(federatedActors.uri, chunk))),
+    );
+  }
+
+  const owed = rows.flatMap((row) => {
+    const { outboxUrl } = row;
+    const since = followedAt.get(row.uri) ?? 0;
+    if (outboxUrl === null || row.oxyUserId === null) return [];
+    if (row.outboxBackfillLockedUntil && row.outboxBackfillLockedUntil > now) return [];
+    if (row.outboxBackfillStatus === 'unavailable') return [];
+    if (row.outboxBackfillStatus === 'complete' && row.outboxBackfillOutboxUrl === outboxUrl) {
+      if (row.outboxBackfillProcessedCount >= fullLimit) return [];
+      const underWay =
+        row.outboxBackfillCursorUrl !== null || row.outboxBackfillCompletedAt === null;
+      const endedAt = row.outboxBackfillCompletedAt?.getTime() ?? 0;
+      if (!underWay && since <= endedAt - raceMarginMs) return [];
+    }
+    const lastRun = row.outboxBackfillLastRunAt?.getTime() ?? 0;
+    return [{ row, outboxUrl, since, lastRun, waiting: lastRun < since }];
+  });
+  owed.sort(
+    (a, b) =>
+      Number(b.waiting) - Number(a.waiting) ||
+      (a.waiting ? b.since - a.since : a.lastRun - b.lastRun),
+  );
+
+  return owed.slice(0, limit).map(({ row, outboxUrl }) => ({
+    id: row.id,
+    uri: row.uri,
+    acct: row.acct,
+    outboxUrl,
+    oxyUserId: optional(row.oxyUserId),
+    outboxBackfill: assembleOutboxBackfill(row),
+  }));
+}
+
 /**
  * "Some local account follows this actor": an accepted outbound follow edge.
  * Correlated on `qualified()` columns — a bare reference would bind to the
@@ -1640,15 +1723,16 @@ function pushCoveredSql(): SQL {
  * otherwise wait behind every synced one.
  *
  * `pushCoveredDueBefore` is the older bound an account Jetstream is delivering
- * waits for instead; a newly followed one still answers to `dueBefore`.
+ * waits for instead; a newly followed one still answers to `dueBefore`, and so
+ * does one of `retryUris`, whose last read failed.
  */
 export async function findAtprotoFollowedSyncCandidates(
   dueBefore: Date,
   limit: number,
-  options: { pushCoveredDueBefore?: Date } = {},
+  options: { pushCoveredDueBefore?: Date; retryUris?: readonly string[] } = {},
   db: DatabaseOrTransaction = getDb(),
 ): Promise<AtprotoFollowedSyncCandidate[]> {
-  const { pushCoveredDueBefore } = options;
+  const { pushCoveredDueBefore, retryUris = [] } = options;
   return db
     .select({
       id: federatedActors.id,
@@ -1672,6 +1756,7 @@ export async function findAtprotoFollowedSyncCandidates(
               isNull(federatedActors.lastOutboxSyncAt),
               lt(federatedActors.lastOutboxSyncAt, pushCoveredDueBefore),
               sql`not ${pushCoveredSql()}`,
+              retryUris.length > 0 ? inArray(federatedActors.uri, [...retryUris]) : undefined,
             )
           : undefined,
       ),
@@ -1745,6 +1830,7 @@ export async function findAtprotoHistoryBackfillCandidates(
   now: Date,
   cheapPostsCount: number,
   limit: number,
+  options: { followedOnly?: boolean } = {},
   db: DatabaseOrTransaction = getDb(),
 ): Promise<AtprotoHistoryCandidate[]> {
   const unlocked = or(
@@ -1755,10 +1841,12 @@ export async function findAtprotoHistoryBackfillCandidates(
     sql`${federatedActors.outboxBackfillLastRunAt} asc nulls first`,
     asc(federatedActors.id),
   ];
+  const followed = and(atprotoHistoryDueSql(federatedActors), unlocked, followedLocallySql());
   // The cheap arm's bound is the index's literal; any other bound keeps the
   // single filter, which answers the same question without the index.
-  const where =
-    cheapPostsCount === ATPROTO_CHEAP_HISTORY_POSTS
+  const where = options.followedOnly
+    ? followed
+    : cheapPostsCount === ATPROTO_CHEAP_HISTORY_POSTS
       ? sql`${federatedActors.id} in ((${db
           .select({ id: federatedActors.id })
           .from(federatedActors)
@@ -1767,7 +1855,7 @@ export async function findAtprotoHistoryBackfillCandidates(
           .limit(limit)}) union (${db
           .select({ id: federatedActors.id })
           .from(federatedActors)
-          .where(and(atprotoHistoryDueSql(federatedActors), unlocked, followedLocallySql()))
+          .where(followed)
           .orderBy(...order)
           .limit(limit)}))`
       : and(

@@ -9,15 +9,20 @@
  * This is a SIDE EFFECT of serving an author feed, not part of building it. The
  * contract with the feed layer is therefore deliberately narrow:
  *
- *   `syncOnProfileView(oxyUserId)` → `pending`
+ *   `syncOnProfileView(oxyUserId, viewer)` → `pending`
  *
- * The ONLY request-path work is a single indexed `federated_actors` lookup to
- * decide whether to report the feed as `pending`; ALL federation network I/O
- * (Oxy user lookup, actor fetch, outbox sync, media downloads) runs detached.
- * A feed response must never block on remote I/O.
+ * The ONLY request-path work is a single indexed `federated_actors` lookup, plus
+ * one Redis admission when the profile view policy is enforced; ALL federation
+ * network I/O (Oxy user lookup, actor fetch, outbox sync, media downloads) runs
+ * detached. A feed response must never block on remote I/O.
  *
  * `pending: true` tells the client "posts are still being imported" so it shows
  * a loading state and refetches shortly, instead of rendering an empty profile.
+ *
+ * What a view may start depends on who is looking and on whether anybody here
+ * follows the account: `profileViewAdmission.ts`. With the policy enforced,
+ * `pending` is only ever reported while a read is starting or running, so a
+ * refused or finished view serves what is stored.
  */
 
 import { getErrorStatus, type User } from '@oxy.so/core';
@@ -32,9 +37,9 @@ import {
   findActorByOxyUserId,
   releaseAtprotoGraphSync,
   setActorOxyUserId,
-  stampAtprotoRead,
   stampLastOutboxSyncAt,
 } from '../db/federation/actorRepository';
+import { config } from '../config';
 import { createCache } from '../utils/cache';
 import { logger } from '../utils/logger';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
@@ -48,13 +53,24 @@ import {
   isWithinOutboxSyncCooldown,
   shouldForceUntrackedOutboxSync,
 } from './activitypub/outboxSyncCooldown';
+import { HISTORY_CHEAP_POSTS } from './atproto/accountSync';
 import { ATPROTO_ENABLED } from './atproto/constants';
 import { syncAtprotoProfileGraph } from './atproto/profileGraph';
+import { readAtprotoAccountOnView } from './atproto/viewRead';
 import { instagramGraphConnector } from './instagram/InstagramGraphConnector';
 import { INSTAGRAM_IDENTITY_DOMAIN } from './instagram/constants';
 import { identityDomainOfActor } from './activitypub/identityDomain';
 import { connectorRegistry } from './index';
-import { crawlRemoteGraphInBackground } from './remoteGraphMirror';
+import {
+  admitViewRead,
+  countProfileView,
+  crawlGraphForView,
+  finishViewRead,
+  isFollowedHere,
+  profileViewHost,
+  type ProfileViewDecision,
+  type ProfileViewer,
+} from './profileViewAdmission';
 
 /**
  * Minimum interval between background outbox re-syncs for the same federated
@@ -79,6 +95,12 @@ const ATPROTO_GRAPH_SYNC_MIN_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 /** Expire abandoned graph-sync claims if a worker dies while the detached task runs. */
 const ATPROTO_GRAPH_SYNC_LOCK_TTL_MS = 30 * 60 * 1000; // 30 minutes
+
+/**
+ * What became of the read `GET /federation/actor/posts` asked for: started now,
+ * already running, finished inside the cooldown, or refused.
+ */
+export type ActorPostsRead = 'started' | 'running' | 'cooling' | 'refused';
 
 /** What a viewed profile's Oxy account says about its federated identity. */
 interface OxyFederationIdentity {
@@ -119,16 +141,36 @@ function resolveOxyFederationIdentity(oxyUserId: string): Promise<OxyFederationI
   });
 }
 
+/**
+ * Whether the periodic walk would read the history of this account, were nobody
+ * here following it, because somebody once opened it: small and unfinished. An
+ * enforced policy leaves that to a follow; the view counts what that skips.
+ */
+function hasOpenedHistoryLeft(actor: FederatedActorRecord): boolean {
+  const { status } = actor.outboxBackfill;
+  const postsCount = actor.postsCount ?? 0;
+  return (
+    postsCount > 0 &&
+    postsCount <= HISTORY_CHEAP_POSTS &&
+    (status === undefined || status === 'pending' || status === 'failed')
+  );
+}
+
+function isInstagramIdentity(actor: FederatedActorRecord): boolean {
+  return actor.protocol === 'instagram-graph' || instagramGraphConnector.isInstagramIdentity(actor);
+}
+
 class FederatedProfileSync {
   /**
    * Entry point for the feed layer: an author feed was just served EMPTY on its
    * first page for `oxyUserId`.
    *
    * Kicks off the background sync (fire-and-forget) and returns whether the
-   * feed should be reported as `pending`. Awaits exactly one cheap indexed
-   * lookup; never performs network I/O on the caller's path and never throws.
+   * feed should be reported as `pending`. Awaits one cheap indexed lookup, and
+   * under an enforced policy the admission; never performs remote I/O on the
+   * caller's path and never throws.
    */
-  async syncOnProfileView(oxyUserId: string): Promise<boolean> {
+  async syncOnProfileView(oxyUserId: string, viewer: ProfileViewer): Promise<boolean> {
     if (!FEDERATION_ENABLED && !ATPROTO_ENABLED && !instagramGraphConnector.enabled) return false;
 
     let cachedActor: FederatedActorRecord | null = null;
@@ -146,8 +188,20 @@ class FederatedProfileSync {
       // outbox sync + actor refresh and tell the client the feed is being
       // populated so it polls, unless a recent sync already proved there are no
       // importable outbox items.
-      this.runInBackground(oxyUserId, cachedActor);
-      return this.shouldReportPending(cachedActor);
+      const read = this.startForKnownActor(oxyUserId, cachedActor, viewer);
+      if (config.federation.profileViewPolicy !== 'enforce') {
+        return this.shouldReportPending(cachedActor);
+      }
+      const decision = await read;
+      // An Instagram sync only QUEUES inside the view's read, so the read being
+      // over does not mean the posts are in.
+      const underWay =
+        decision === 'run' ||
+        decision === 'running' ||
+        (decision === 'cooling' &&
+          instagramGraphConnector.enabled &&
+          isInstagramIdentity(cachedActor));
+      return underWay && this.shouldReportPending(cachedActor);
     }
 
     // No cached actor row. This is either a local user with a genuinely empty
@@ -156,7 +210,7 @@ class FederatedProfileSync {
     // the identity in the background (a single Oxy lookup, off the request
     // path); if it turns out to be federated, the background task creates the
     // actor row and syncs, and the next fetch sees `pending`/posts.
-    this.runInBackground(oxyUserId, undefined);
+    void this.runInBackground(oxyUserId, undefined, viewer);
     return false;
   }
 
@@ -170,19 +224,169 @@ class FederatedProfileSync {
    * the page is already built, and nothing here touches the request path.
    *
    * A page with posts but no actor row is a local author, so there is no Oxy
-   * lookup here; and a profile synced inside the cooldown does no further work.
+   * lookup here; and a profile synced inside the cooldown does no further work,
+   * except what a signed-in person is the first to ask for.
    */
-  refreshOnProfileView(oxyUserId: string): void {
+  refreshOnProfileView(oxyUserId: string, viewer: ProfileViewer): void {
     if (!FEDERATION_ENABLED && !ATPROTO_ENABLED && !instagramGraphConnector.enabled) return;
     void findActorByOxyUserId(oxyUserId)
       .then((actor) => {
         if (!actor) return;
-        if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) return;
-        this.runInBackground(oxyUserId, actor);
+        if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) {
+          this.readRequestedExtras(actor, viewer);
+          return;
+        }
+        void this.startForKnownActor(oxyUserId, actor, viewer);
       })
       .catch((error) => {
         logger.warn('[FedSync] actor lookup for profile refresh failed', error);
       });
+  }
+
+  /**
+   * The read `GET /federation/actor/posts` starts for an actor with nothing
+   * stored. It keeps the profile view cooldown in every mode: the stamp of the
+   * last sync, and one claim per account across the fleet. Under an enforced
+   * policy it draws the signed-out budget like a profile view. `read` runs
+   * detached and answers whether the attempt may stamp the cooldown.
+   */
+  async readForActorPosts(
+    actor: FederatedActorRecord,
+    viewer: ProfileViewer,
+    read: () => Promise<boolean>,
+  ): Promise<ActorPostsRead> {
+    if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) {
+      this.readRequestedExtras(actor, viewer);
+      return 'cooling';
+    }
+    const subject = actor.oxyUserId ?? actor.uri;
+    const decision = await admitViewRead({
+      subject,
+      host: profileViewHost(actor.uri),
+      viewer,
+      budget: config.federation.profileViewPolicy === 'enforce',
+    });
+    countProfileView('posts', viewer, decision);
+    if (decision === 'running') return 'running';
+    if (decision === 'cooling') return 'cooling';
+    if (decision !== 'run') return 'refused';
+    void read()
+      .then(async (stamp) => {
+        if (stamp) await stampLastOutboxSyncAt(actor.id);
+      })
+      .catch((error) => {
+        logger.warn('[FedSync] actor posts sync failed', { error: String(error) });
+      })
+      .finally(() => finishViewRead(subject));
+    return 'started';
+  }
+
+  /**
+   * The outbox sync a view asks for: one page of posts, saying whether somebody
+   * signed in asked (`shared/admissionPolicy.ts`). A bridged X timeline is read
+   * past that page, to fill a followed account's gaps, so under an enforced
+   * policy a view of an account nobody follows stops at one page of it too.
+   */
+  async viewOutboxOptions(actorUri: string, viewer: ProfileViewer) {
+    const onePage =
+      config.federation.profileViewPolicy === 'enforce' && !(await isFollowedHere(actorUri));
+    return {
+      limit: OUTBOX_SYNC_LIMIT,
+      importReason: 'requested_profile' as const,
+      anonymousViewer: !viewer.signedIn,
+      ...(onePage ? { maxTimelinePages: 1 } : {}),
+    };
+  }
+
+  /**
+   * One view of a known actor, through the policy: `off` runs the sync, `shadow`
+   * runs it too and counts what `enforce` would have answered, `enforce` runs it
+   * only when admitted. Resolves to that answer (`run` outside `enforce`).
+   */
+  private async startForKnownActor(
+    oxyUserId: string,
+    actor: FederatedActorRecord,
+    viewer: ProfileViewer,
+  ): Promise<ProfileViewDecision> {
+    const mode = config.federation.profileViewPolicy;
+    if (mode === 'off') {
+      void this.runInBackground(oxyUserId, actor, viewer);
+      return 'run';
+    }
+    // Inside the cooldown there are no posts to admit: the run below stops at it.
+    const cooling =
+      !isInstagramIdentity(actor) &&
+      isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS);
+    if (cooling) {
+      countProfileView('posts', viewer, 'cooling');
+      void this.runInBackground(oxyUserId, actor, viewer);
+      this.readRequestedExtras(actor, viewer);
+      return mode === 'enforce' ? 'cooling' : 'run';
+    }
+
+    const admission = admitViewRead({
+      subject: oxyUserId,
+      host: profileViewHost(actor.uri),
+      viewer,
+    });
+    if (mode === 'shadow') {
+      const run = this.runInBackground(oxyUserId, actor, viewer);
+      void admission.then(async (decision) => {
+        countProfileView('posts', viewer, decision);
+        if (decision !== 'run') return;
+        await run;
+        await finishViewRead(oxyUserId);
+      });
+      return 'run';
+    }
+
+    const decision = await admission;
+    countProfileView('posts', viewer, decision);
+    if (decision === 'run') {
+      void this.runInBackground(oxyUserId, actor, viewer).finally(() => finishViewRead(oxyUserId));
+    } else {
+      this.readRequestedExtras(actor, viewer);
+    }
+    return decision;
+  }
+
+  /**
+   * A signed-in person asks for a Bluesky profile's starter packs and feeds too:
+   * when an enforced view starts no post read (one is recent, or running), they
+   * are not made to wait for the next one. Their own 24-hour lease bounds them.
+   */
+  private readRequestedExtras(actor: FederatedActorRecord, viewer: ProfileViewer): void {
+    if (config.federation.profileViewPolicy !== 'enforce' || !viewer.signedIn) return;
+    if (actor.protocol !== 'atproto') return;
+    void this.readAtprotoExtras(actor, viewer).catch((error) => {
+      logger.warn('[FedSync] requested profile extras failed', { error: String(error) });
+    });
+  }
+
+  /**
+   * A Bluesky account's starter packs and feeds, which have always been read on
+   * view; with the policy enforced they need a local follow or a signed-in viewer.
+   * Post history is never a view's to read then: it comes with a follow
+   * (`atproto/accountSync.ts`).
+   */
+  private async readAtprotoExtras(
+    actor: FederatedActorRecord,
+    viewer: ProfileViewer,
+  ): Promise<void> {
+    if (!ATPROTO_ENABLED || !actor.oxyUserId) return;
+    const mode = config.federation.profileViewPolicy;
+    if (mode === 'off') {
+      await this.syncAtprotoGraphIfDue(actor);
+      return;
+    }
+    const followed = await isFollowedHere(actor.uri);
+    const decision = followed || viewer.signedIn ? 'run' : 'not_requested';
+    countProfileView('starter_feeds', viewer, decision);
+    if (!followed && hasOpenedHistoryLeft(actor)) {
+      countProfileView('history', viewer, 'not_requested');
+    }
+    if (mode === 'enforce' && decision !== 'run') return;
+    await this.syncAtprotoGraphIfDue(actor);
   }
 
   /**
@@ -199,11 +403,19 @@ class FederatedProfileSync {
    *  4. Enqueues a full background actor refresh so avatar/banner/displayName
    *     populate (and refresh over time) for viewed profiles — followed or not.
    *
-   * Never throws; all errors are logged. Returns void synchronously to the
-   * caller (the work runs detached).
+   * A profile with no actor row is admitted here, once Oxy says it is federated:
+   * a local profile spends nothing.
+   *
+   * Never throws; all errors are logged. The work runs detached; the promise
+   * resolves when it is over.
    */
-  private runInBackground(syncUserId: string, cachedActor?: FederatedActorRecord): void {
-    void (async () => {
+  private runInBackground(
+    syncUserId: string,
+    cachedActor: FederatedActorRecord | undefined,
+    viewer: ProfileViewer,
+  ): Promise<void> {
+    return (async () => {
+      let claimed = false;
       try {
         // An Instagram identity (a kilogram bridge actor, or an `instagram-graph`
         // one) reads its posts from Meta's Graph API: the bridge never serves
@@ -218,7 +430,7 @@ class FederatedProfileSync {
         if (cachedActor?.protocol === 'instagram-graph') return;
 
         // The follow-graph mirror keeps its own 24-hour cooldown and lease.
-        if (cachedActor) crawlRemoteGraphInBackground(cachedActor);
+        if (cachedActor) crawlGraphForView(cachedActor, 'graph_profile', viewer);
 
         // Dispatch by the cached actor's network. atproto profiles backfill
         // through the atproto connector's pull-based author feed (no AP outbox
@@ -236,36 +448,23 @@ class FederatedProfileSync {
         }
 
         if (cachedActor?.protocol === 'atproto') {
-          if (cachedActor.uri) {
-            const connector = connectorRegistry.connectorFor(cachedActor.uri);
-            if (connector) {
-              try {
-                await connector.fetchPosts(cachedActor.uri, { limit: OUTBOX_SYNC_LIMIT });
-              } catch (fetchErr) {
-                // A failed backfill is still a COMPLETED sync attempt: stamp it
-                // below so the pending check can clear instead of polling forever.
-                const message = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
-                logger.warn('[FedSync] atproto backfill failed', {
-                  error: message,
-                });
-              }
-            }
+          // The post read stamps its attempt, success or not, which is what lets
+          // `shouldReportPending` clear. The atproto path never touches the
+          // ActivityPub outbox code that normally stamps `lastOutboxSyncAt`, so
+          // without it an atproto profile with an empty local feed would report
+          // `pending:true` on EVERY view forever.
+          await readAtprotoAccountOnView(
+            cachedActor,
+            cachedActor.uri ? connectorRegistry.connectorFor(cachedActor.uri) : undefined,
+            { limit: OUTBOX_SYNC_LIMIT, anonymousViewer: !viewer.signedIn },
+          );
 
-            // Discover the actor's starter packs + external feed references the
-            // SAME way posts are discovered — on profile view, best-effort and
-            // DETACHED so it never delays or fails the (already-detached) post
-            // backfill or its cooldown stamp below. Gated on a resolved Oxy owner
-            // (no orphan): a re-resolved atproto actor carries `oxyUserId`; when it
-            // does not yet, the next view (after the backfill stamps it) picks it up.
-            if (ATPROTO_ENABLED && cachedActor.oxyUserId) {
-              await this.syncAtprotoGraphIfDue(cachedActor);
-            }
-          }
-          // Stamp the post-backfill time so `shouldReportPending` can clear. The
-          // atproto path never touches the ActivityPub outbox code that normally
-          // stamps `lastOutboxSyncAt`, so without this an atproto profile with an
-          // empty local feed would report `pending:true` on EVERY view forever.
-          await this.stampPostBackfill(cachedActor);
+          // The actor's starter packs + external feed references are discovered
+          // the SAME way posts are — on profile view, best-effort and DETACHED so
+          // they never delay or fail the (already-detached) post backfill. Gated
+          // on a resolved Oxy owner (no orphan): a re-resolved atproto actor
+          // carries `oxyUserId`; when it does not yet, the next view picks it up.
+          await this.readAtprotoExtras(cachedActor, viewer);
           return;
         }
 
@@ -296,6 +495,18 @@ class FederatedProfileSync {
           if (!actorUri) {
             // Local user with an empty feed — nothing to sync.
             return;
+          }
+
+          const mode = config.federation.profileViewPolicy;
+          if (mode !== 'off') {
+            const decision = await admitViewRead({
+              subject: syncUserId,
+              host: profileViewHost(actorUri),
+              viewer,
+            });
+            countProfileView('posts', viewer, decision);
+            claimed = decision === 'run';
+            if (mode === 'enforce' && !claimed) return;
           }
 
           // An Instagram account Oxy resolved through the Graph API: cache it
@@ -404,10 +615,10 @@ class FederatedProfileSync {
           actor.oxyUserId = syncUserId;
         }
 
-        const syncResult = await activityPubConnector.syncProfileOutbox(actor, {
-          limit: OUTBOX_SYNC_LIMIT,
-          importReason: 'requested_profile',
-        });
+        const syncResult = await activityPubConnector.syncProfileOutbox(
+          actor,
+          await this.viewOutboxOptions(actor.uri, viewer),
+        );
         const syncedCount = syncResult.syncedCount;
         if (syncResult.reason === 'outbox-unavailable') {
           // Nothing to stamp, and the featured collection is not re-read on
@@ -474,6 +685,8 @@ class FederatedProfileSync {
         logger.warn('[FedSync] background profile sync failed', {
           error: message,
         });
+      } finally {
+        if (claimed) await finishViewRead(syncUserId);
       }
     })();
   }
@@ -534,28 +747,6 @@ class FederatedProfileSync {
         await releaseAtprotoGraphSync(actor.id, now, false);
       }
     })();
-  }
-
-  /**
-   * Stamp `lastOutboxSyncAt = now` on a federated actor after a post backfill.
-   *
-   * The field name is ActivityPub-flavoured, but `shouldReportPending` reads it
-   * as the single "when did we last try to import this actor's posts" signal for
-   * BOTH protocols. The atproto backfill (`fetchPosts`) never touches the AP
-   * outbox code that stamps it, so this is the atproto path's stamp point. An
-   * empty import is still a COMPLETED sync, so the caller stamps regardless of
-   * how many posts were imported. Fail-soft: a stamp failure only costs one more
-   * poll, never the detached task.
-   */
-  private async stampPostBackfill(actor: FederatedActorRecord): Promise<void> {
-    try {
-      await stampAtprotoRead(actor.id, actor.lastOutboxSyncAt);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      logger.warn('[FedSync] failed to stamp post backfill', {
-        error: message,
-      });
-    }
   }
 
   private shouldRefreshActorBeforeOutboxSync(actor: FederatedActorRecord): boolean {

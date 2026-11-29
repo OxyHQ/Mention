@@ -40,6 +40,7 @@ vi.mock('../../../db/federation/followRepository', async (importOriginal) => {
 import { config } from '../../../config';
 import { recordInboxDelivery } from '../../../connectors/activitypub/followedPollSchedule';
 import { closePostgres, connectPostgres } from '../../../db/postgres';
+import { logger } from '../../../utils/logger';
 import { federationJobScheduler } from '../../../services/federation/FederationJobScheduler';
 import { createMemoryRedis } from '../../helpers/memoryRedis';
 import {
@@ -201,6 +202,66 @@ describe('followed outbox poll backoff', () => {
     mocks.syncOutboxPostsDetailed.mockResolvedValue({ shouldStampCooldown: false });
 
     expect(await pushedTicks(6)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('keeps the boundary of a catch-up that failed part way, even one that found a miss', async () => {
+    await pushedTicks(40);
+    const reads: Array<Record<string, unknown>> = [];
+    let failures = 2;
+    mocks.syncOutboxPostsDetailed.mockImplementation(async (_actor, options) => {
+      reads.push(options);
+      if (failures === 0) return quietRead;
+      failures--;
+      // Some pages were stored, a post push missed among them, then one failed.
+      return { shouldStampCooldown: false, importedPublishedAt: [new Date(Date.now() - HOUR)] };
+    });
+    while (reads.length === 0) await pushedTicks(1);
+    const boundary = reads[0].readBackTo;
+    expect(boundary).toBeInstanceOf(Date);
+
+    // Read on every tick, from the same boundary, until one read completes.
+    expect(await tick()).toBe(true);
+    expect(await tick()).toBe(true);
+    expect(reads.slice(1, 3).map((options) => options.readBackTo)).toEqual([boundary, boundary]);
+
+    expect(await tick()).toBe(true);
+    expect(reads[3]).toMatchObject({ limit: 20 });
+  });
+
+  it('gives up a boundary nothing has completed against for two days', async () => {
+    await pushedTicks(40);
+    mocks.syncOutboxPostsDetailed.mockResolvedValue({ shouldStampCooldown: false });
+    while (!(await tick()));
+    now += 2 * settings.maxPollIntervalMs;
+    await tick();
+    await tick();
+
+    expect(mocks.syncOutboxPostsDetailed.mock.calls[0][1]).toMatchObject({ limit: 20 });
+  });
+
+  it.each([
+    ['shadow', 1],
+    ['enforce', 0],
+  ] as const)('counts a young post the read got first in %s: %i', async (mode, expected) => {
+    config.federation.followedPollBackoff = mode;
+    // Shadow reads every tick but moves the schedule only on due ones.
+    await pushedTicks(8);
+    const missed = vi.fn(() => undefined);
+    mocks.syncOutboxPostsDetailed.mockImplementation(async () => {
+      missed();
+      return {
+        ...quietRead,
+        importedPublishedAt: [new Date(Date.now() - settings.missGraceMs / 2)],
+      };
+    });
+    const info = vi.spyOn(logger, 'info');
+    while (missed.mock.calls.length === 0) await pushedTicks(1);
+
+    expect(info).toHaveBeenCalledWith(
+      '[FedSync] followed poll backoff',
+      expect.objectContaining({ missed: expected }),
+    );
+    info.mockRestore();
   });
 
   it('reads every tick when Redis is unavailable', async () => {
