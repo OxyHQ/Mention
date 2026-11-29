@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({
   getDeliveryQueue: vi.fn(),
   erasureAdd: vi.fn(),
   getAccountErasureQueue: vi.fn(),
+  inboxState: vi.fn(),
+  inboxRemove: vi.fn(),
 }));
 
 vi.mock('../../queue/queues', () => ({
@@ -26,6 +28,9 @@ import {
   DELIVERY_BACKOFF_STRATEGY,
   INBOX_JOB_ATTEMPTS,
   INBOX_BACKOFF_BASE_MS,
+  INBOX_REMOVAL_BACKOFF_INTERVALS_MS,
+  INBOX_REMOVAL_BACKOFF_STRATEGY,
+  INBOX_REMOVAL_JOB_ATTEMPTS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
   ACCOUNT_ERASURE_BACKOFF_BASE_MS,
 } from '../../queue/constants';
@@ -49,7 +54,12 @@ function expectValidBullmqJobId(jobId: unknown): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.getInboxQueue.mockReturnValue({ add: mocks.inboxAdd });
+  mocks.getInboxQueue.mockReturnValue({
+    add: mocks.inboxAdd,
+    getJobState: mocks.inboxState,
+    remove: mocks.inboxRemove,
+  });
+  mocks.inboxState.mockResolvedValue('unknown');
   mocks.getDeliveryQueue.mockReturnValue({ add: mocks.deliveryAdd });
   mocks.inboxAdd.mockResolvedValue(undefined);
   mocks.deliveryAdd.mockResolvedValue(undefined);
@@ -109,6 +119,63 @@ describe('enqueueInboxActivity', () => {
     expect(firstJobId).toBe(bobJobId);
     expect(secondJobId).toBe(malloryJobId);
     expect(firstJobId).not.toBe(secondJobId);
+  });
+
+  it('replaces a job that gave up, so a redelivery is not ignored', async () => {
+    const activity = { id: 'https://remote/a/failed', type: 'Delete' };
+    mocks.inboxState.mockResolvedValue('failed');
+
+    await enqueueInboxActivity({ activity, verifiedActorUri: 'https://remote/users/bob' });
+
+    const jobId = `inbox-${shortHash(`https://remote/users/bob|${activity.id}`)}`;
+    expect(mocks.inboxRemove).toHaveBeenCalledWith(jobId);
+    expect(mocks.inboxRemove.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.inboxAdd.mock.invocationCallOrder[0],
+    );
+  });
+
+  for (const state of ['unknown', 'waiting', 'delayed', 'active', 'completed']) {
+    it(`leaves a ${state} job alone`, async () => {
+      mocks.inboxState.mockResolvedValue(state);
+
+      await enqueueInboxActivity({
+        activity: { id: 'https://remote/a/2', type: 'Delete' },
+        verifiedActorUri: 'https://remote/users/bob',
+      });
+
+      expect(mocks.inboxRemove).not.toHaveBeenCalled();
+    });
+  }
+
+  const removals: Array<[string, Record<string, unknown>]> = [
+    ['a Delete', { type: 'Delete' }],
+    ['a Delete typed as a list', { type: ['Delete'] }],
+    ['a relayed Delete', { type: 'Announce', object: { type: 'Delete' } }],
+  ];
+  for (const [what, shape] of removals) {
+    it(`gives ${what} a schedule of days`, async () => {
+      await enqueueInboxActivity({
+        activity: { id: 'https://remote/a/3', ...shape },
+        verifiedActorUri: 'https://remote/users/bob',
+      });
+
+      expect(mocks.inboxAdd.mock.calls[0][2]).toMatchObject({
+        attempts: INBOX_REMOVAL_JOB_ATTEMPTS,
+        backoff: { type: INBOX_REMOVAL_BACKOFF_STRATEGY },
+      });
+      const window = INBOX_REMOVAL_BACKOFF_INTERVALS_MS.reduce((sum, delay) => sum + delay, 0);
+      expect(window).toBeGreaterThan(48 * 60 * 60 * 1000);
+      expect(INBOX_REMOVAL_JOB_ATTEMPTS).toBe(INBOX_REMOVAL_BACKOFF_INTERVALS_MS.length + 1);
+    });
+  }
+
+  it('keeps the short schedule for everything else', async () => {
+    await enqueueInboxActivity({
+      activity: { id: 'https://remote/a/4', type: 'Announce', object: { type: 'Create' } },
+      verifiedActorUri: 'https://remote/users/bob',
+    });
+
+    expect(mocks.inboxAdd.mock.calls[0][2]).toMatchObject({ attempts: INBOX_JOB_ATTEMPTS });
   });
 
   it('falls back (returns false) when the activity has no stable id to dedupe on', async () => {

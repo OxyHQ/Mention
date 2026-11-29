@@ -297,7 +297,8 @@ export function allDeletionTargets(targets: PostDeletionTargets): CascadedPostRo
 /**
  * Which direct replies leave with a post.
  *
- * - `all`: the post's own author or an operator removes it here.
+ * - `all`: the post's own author or an operator removes it here. A DRAFT reply
+ *   stays: nobody sees it, and only its author asks for it to be deleted.
  * - `remoteAuthorIds`: the removal came from the post's own network, which can
  *   take back what arrived from there and nothing a person here wrote. A reply
  *   goes only when it carries federation provenance AND its author is one of
@@ -313,7 +314,7 @@ function removedRepliesSql(
   removal: Exclude<ReplyRemoval, 'none'>,
 ): SQL | undefined {
   const direct = eq(posts.parentPostId, postId);
-  if (removal === 'all') return direct;
+  if (removal === 'all') return and(direct, ne(posts.status, 'draft'));
   return and(
     direct,
     or(isNotNull(posts.federationActorUri), isNotNull(posts.federationActivityId)),

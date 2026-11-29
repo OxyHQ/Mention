@@ -169,10 +169,17 @@ Instagram deletion, the federated cleanup scripts) goes through
   signer's.
 - **A post a person here owns now stays.** A Move or an identity projection
   re-owns a source's posts; an inbound ActivityPub `Delete` (or an edit that
-  leaves nothing to store) then removes nothing. Oxy is asked who owns the post
-  (`isAccountHere`): a listed non-federated account, or an unlisted one with a
-  signing key or follow edges of its own here, is a person here. When Oxy cannot
-  be asked, the activity fails and is retried.
+  leaves nothing to store) then removes nothing. Oxy is asked first who owns the
+  post (`isAccountHere`, 3 s), because the rows here miss a person with no
+  signing key and no follow edge yet: a listed non-federated account, or an
+  unlisted one with a signing key or follow edges of its own here, is a person
+  here.
+- **When Oxy cannot answer**, the post is removed only if the signer stamped it
+  and its account has no signing key and no follow edge here. Anything else is
+  kept and the activity fails, to be retried. A `Delete` job (direct or relayed)
+  retries for about three days (`INBOX_REMOVAL_BACKOFF_INTERVALS_MS`); one that
+  gives up stays `failed`, and a redelivery replaces it. With no queue, the same
+  schedule runs in memory (`queue/inboxInline.ts`) and a restart loses it.
 - Cached copies of the replies and continuations that stay are dropped.
 
 ## Purging a deleted account's content

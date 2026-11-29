@@ -13,6 +13,7 @@ import {
   reportResidue,
 } from '../posts/PostDeletionCascade';
 import {
+  boundedUserLookup,
   createRemoteAccountClassifier,
   type RemoteAccountClassifier,
 } from './remoteAccountClassifier';
@@ -61,7 +62,8 @@ export async function deleteFederatedPostSubtree(
     : {
         remoteAuthorIds: await remoteReplyAuthors(
           postId,
-          options.classifyRemote ?? createRemoteAccountClassifier(undefined, 'federation.deletion'),
+          options.classifyRemote ??
+            createRemoteAccountClassifier(boundedUserLookup(), 'federation.deletion'),
         ),
       };
   let deletion: Awaited<ReturnType<typeof deletePostSubtree>>;

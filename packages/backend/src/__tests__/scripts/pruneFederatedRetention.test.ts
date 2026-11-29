@@ -8,6 +8,7 @@
  * local, and the batch gate.
  */
 
+import { DEADLOCK_DETECTED, sqlStateOf } from '@oxy.so/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { PostType, PostVisibility } from '@mention/shared-types';
@@ -181,23 +182,35 @@ describe('which posts go', () => {
   });
 
   it('runs a batch again when it loses a deadlock to a live write', async () => {
-    const kept = await federated('a', { createdAt: RECENT });
-    const reply = await federated('b', { parentPostId: kept.id, threadId: kept.id });
-    let pruning: ReturnType<typeof run> | undefined;
+    // Postgres aborts whichever side checks for the cycle first. On a loaded
+    // runner the prune's check can run before the cycle exists, and then this
+    // test's transaction is the victim: stage it again until the prune loses.
+    for (let attempt = 1; ; attempt += 1) {
+      const kept = await federated('a', { createdAt: RECENT });
+      const reply = await federated('b', { parentPostId: kept.id, threadId: kept.id });
+      let pruning: ReturnType<typeof run> | undefined;
 
-    await getDb().transaction(async (tx) => {
-      const lock = (id: string) =>
-        tx.select({ id: posts.id }).from(posts).where(eq(posts.id, id)).for('update');
-      // The child first, against the prune's order: it holds the parent and waits
-      // here, and then this transaction asks for the parent.
-      await lock(reply.id);
-      pruning = run();
-      await waitUntilBlocked();
-      await lock(kept.id);
-    });
+      try {
+        await getDb().transaction(async (tx) => {
+          const lock = (id: string) =>
+            tx.select({ id: posts.id }).from(posts).where(eq(posts.id, id)).for('update');
+          // The child first, against the prune's order: it holds the parent and
+          // waits here, and then this transaction asks for the parent.
+          await lock(reply.id);
+          pruning = run();
+          await waitUntilBlocked();
+          await lock(kept.id);
+        });
+      } catch (error) {
+        await pruning;
+        if (attempt < 5 && sqlStateOf(error) === DEADLOCK_DETECTED) continue;
+        throw error;
+      }
 
-    expect((await pruning)?.posts?.deleted).toBe(1);
-    expect(await exists(reply.id)).toBe(false);
+      expect((await pruning)?.posts?.deleted).toBe(1);
+      expect(await exists(reply.id)).toBe(false);
+      return;
+    }
   });
 
   it('queues the re-hosted media of what it deletes, and nothing of what it keeps', async () => {

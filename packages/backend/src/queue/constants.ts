@@ -83,6 +83,30 @@ export const INBOX_JOB_ATTEMPTS = 5;
 /** Base delay for the inbox exponential backoff (ms). */
 export const INBOX_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
 
+/**
+ * The delays between attempts of an inbound `Delete`, about three days in all.
+ * Its origin was already answered 202 and will not send it again, and it may not
+ * be decidable while Oxy is down, so it outlasts a real outage.
+ */
+export const INBOX_REMOVAL_BACKOFF_INTERVALS_MS: readonly number[] = [
+  10 * MS_PER_SECOND,
+  30 * MS_PER_SECOND,
+  2 * MS_PER_MINUTE,
+  5 * MS_PER_MINUTE,
+  15 * MS_PER_MINUTE,
+  30 * MS_PER_MINUTE,
+  1 * MS_PER_HOUR,
+  2 * MS_PER_HOUR,
+  4 * MS_PER_HOUR,
+  8 * MS_PER_HOUR,
+  12 * MS_PER_HOUR,
+  24 * MS_PER_HOUR,
+  24 * MS_PER_HOUR,
+];
+export const INBOX_REMOVAL_JOB_ATTEMPTS = INBOX_REMOVAL_BACKOFF_INTERVALS_MS.length + 1;
+/** Custom backoff strategy key registered on the inbox Worker. */
+export const INBOX_REMOVAL_BACKOFF_STRATEGY = 'federation-inbox-removal';
+
 /** Concurrency for the inbox worker (per process). */
 export const INBOX_WORKER_CONCURRENCY = 8;
 

@@ -831,9 +831,12 @@ export class InboxProcessingService {
     }
 
     // A Move or an identity projection re-owns a source's posts to a person here:
-    // their old server can no longer remove them. Unanswered, this throws and the
-    // activity is retried.
-    if (post.oxyUserId && (await isAccountHere(post.oxyUserId))) {
+    // their old server can no longer remove them. Where that cannot be settled
+    // (`isAccountHere`), this throws and the activity is retried.
+    if (
+      post.oxyUserId &&
+      (await isAccountHere(post.oxyUserId, { stampedBySigner: post.actorUri === actorUri }))
+    ) {
       logger.info('[Federation] kept a post a person here owns despite a remote Delete');
       return;
     }
@@ -1160,7 +1163,8 @@ export class InboxProcessingService {
 
       if (built.customEmojiRemoved && !hasStorableContent(built)) {
         // The same rule as a Delete: not a post a person here owns now.
-        if (ownerOxyUserId && (await isAccountHere(ownerOxyUserId))) return;
+        const stampedBySigner = existingPost.federation?.actorUri === actorUri;
+        if (ownerOxyUserId && (await isAccountHere(ownerOxyUserId, { stampedBySigner }))) return;
         const deleted = await deleteFederatedPostSubtree(existingPost.id, actorUri);
         if (deleted === 'deleted')
           logger.debug('[Federation] deleted custom-emoji-only edited post');

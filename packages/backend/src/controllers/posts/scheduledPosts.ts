@@ -18,7 +18,7 @@ import { hydrationOptionsFor } from '../../utils/hydrationOptions';
 import { callerOxyUser, callerAccountAccess } from '../../utils/oxyHelpers';
 import { listOperatedChannelIds } from '../../services/accounts/publishAsAccount';
 import { postManagementRefusal } from '../../services/posts/access/postManagementAccess';
-import { loadScheduledChain } from '../../services/scheduling/scheduledChain';
+import { loadScheduledChain, parentHasPublished } from '../../services/scheduling/scheduledChain';
 
 /**
  * The server drafts this caller can act on, newest first: their own, plus those
@@ -186,17 +186,23 @@ export const publishScheduledPostNow = async (req: AuthRequest, res: Response) =
       // established they may manage this post. Scoped to the resolved OWNER, so
       // it still reports on the row the claim actually tried.
       const [own] = await getDb()
-        .select({ status: postsTable.status })
+        .select({ status: postsTable.status, parentPostId: postsTable.parentPostId })
         .from(postsTable)
         .where(and(eq(postsTable.id, targetId), eq(postsTable.oxyUserId, ownerId)))
         .limit(1);
       if (own && own.status === 'published') {
         return res.status(409).json({ message: 'This post has already been published' });
       }
-      // A scheduled post that is a draft now lost the post it replies to.
+      // A scheduled post that is a draft now could never have gone out on
+      // schedule (`services/scheduling/scheduledChain`).
       if (own && own.status === 'draft' && target.status === 'scheduled') {
         return res.status(409).json({
-          message: 'The post this replies to is gone. It was moved to your drafts.',
+          message: 'A post this replies to is gone or not published. It was moved to your drafts.',
+        });
+      }
+      if (own && own.status === 'draft' && !(await parentHasPublished(own))) {
+        return res.status(409).json({
+          message: 'This draft continues one that has not been published yet. Publish that first.',
         });
       }
       return res.status(404).json({ message: 'Post not found' });

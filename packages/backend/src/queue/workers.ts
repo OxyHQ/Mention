@@ -21,6 +21,7 @@ import {
   SHARING_CLEANUP_WORKER_CONCURRENCY,
   MEDIA_METADATA_ENRICH_WORKER_CONCURRENCY,
   DELIVERY_BACKOFF_INTERVALS_MS,
+  INBOX_REMOVAL_BACKOFF_INTERVALS_MS,
   DELIVERY_BACKOFF_STRATEGY,
   POST_PAGE_EDGE_PURGE_QUEUE,
   POST_PAGE_EDGE_PURGE_WORKER_CONCURRENCY,
@@ -97,6 +98,15 @@ function deliveryBackoff(attemptsMade: number): number {
   const lastIndex = DELIVERY_BACKOFF_INTERVALS_MS.length - 1;
   const index = Math.min(Math.max(attemptsMade - 1, 0), lastIndex);
   return DELIVERY_BACKOFF_INTERVALS_MS[index];
+}
+
+/**
+ * The delay before the next attempt of an inbound `Delete`
+ * ({@link INBOX_REMOVAL_BACKOFF_INTERVALS_MS}). Clamped like the delivery one.
+ */
+export function inboxRemovalBackoff(attemptsMade: number): number {
+  const lastIndex = INBOX_REMOVAL_BACKOFF_INTERVALS_MS.length - 1;
+  return INBOX_REMOVAL_BACKOFF_INTERVALS_MS[Math.min(Math.max(attemptsMade - 1, 0), lastIndex)];
 }
 
 /**
@@ -302,6 +312,8 @@ export function startWorkers(): void {
   inboxWorker = new Worker<InboxJobData>(FEDERATION_INBOX_QUEUE, processInboxJob, {
     connection,
     concurrency: INBOX_WORKER_CONCURRENCY,
+    // Asked only for jobs that name a custom strategy: the removals.
+    settings: { backoffStrategy: inboxRemovalBackoff },
   });
 
   deliveryWorker = new Worker<DeliveryJobData>(FEDERATION_DELIVERY_QUEUE, processDeliveryJob, {

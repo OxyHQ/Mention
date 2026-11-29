@@ -53,7 +53,31 @@ export function createRemoteAccountClassifier(
   };
 }
 
-/** Oxy could not be asked who owns a post a removal names: try the removal again. */
+/** How long a removal waits for Oxy before deciding without it. */
+export const OWNERSHIP_READ_TIMEOUT_MS = 3_000;
+
+/** `lookup`, given up on (rejected) after `timeoutMs`: a removal never hangs on Oxy. */
+export function boundedUserLookup(
+  lookup: typeof lookupOxyUsers = lookupOxyUsers,
+  timeoutMs = OWNERSHIP_READ_TIMEOUT_MS,
+): typeof lookupOxyUsers {
+  return async (ids, source, parts) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Oxy user read timed out')), timeoutMs);
+    });
+    try {
+      return await Promise.race([lookup(ids, source, parts), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
+/**
+ * Oxy could not be asked who owns a post a removal names, and the rows held here
+ * do not settle it: try the removal again.
+ */
 export class PostOwnershipUnknownError extends Error {
   constructor() {
     super('Oxy could not say who owns the post a removal names');
@@ -73,22 +97,34 @@ async function hasLocalFootprint(oxyUserId: string): Promise<boolean> {
 }
 
 /**
- * Whether an account is a person (or account) HERE — the positive question a
- * single removal asks, where {@link RemoteAccountClassifier} asks the cautious
- * one. Oxy lists no archived or restricted account, and the account of an actor
- * that is gone is archived: for an unlisted one, only a local footprint counts,
- * so its origin can still take its posts down.
+ * Whether the account owning a post is a person (or account) HERE — the positive
+ * question a single removal asks, where {@link RemoteAccountClassifier} asks the
+ * cautious one.
  *
- * Throws {@link PostOwnershipUnknownError} when Oxy cannot be asked.
+ * Oxy is asked FIRST, because only it knows that a Move or an identity projection
+ * re-owned a source's posts: the rows here miss a person who has no signing key
+ * of ours and no follow edge yet. Oxy lists no archived or restricted account,
+ * and the account of an actor that is gone is archived: for an unlisted one, only
+ * a local footprint counts, so its origin can still take its posts down.
+ *
+ * When Oxy cannot answer (down, or past {@link OWNERSHIP_READ_TIMEOUT_MS}), the
+ * one clear case is decided here: the signer stamped the post itself and the
+ * account left nothing local, so it is remote. Anything else throws
+ * {@link PostOwnershipUnknownError}: nothing is removed and the activity is
+ * retried.
  */
 export async function isAccountHere(
   oxyUserId: string,
-  lookup: typeof lookupOxyUsers = lookupOxyUsers,
+  options: { stampedBySigner: boolean; lookup?: typeof lookupOxyUsers; timeoutMs?: number },
 ): Promise<boolean> {
+  const lookup = boundedUserLookup(options.lookup, options.timeoutMs);
   const answer = await lookup([oxyUserId], 'federation.deletion').catch(() => null);
-  if (!answer || answer.failed.length > 0) throw new PostOwnershipUnknownError();
-  // One id was asked: a user answered under another id is the account it merged into.
-  const [user] = answer.found;
-  if (user) return !(user.type === 'federated' || user.isFederated === true);
-  return hasLocalFootprint(oxyUserId);
+  if (answer && answer.failed.length === 0) {
+    // One id was asked: a user answered under another id is the account it merged into.
+    const [user] = answer.found;
+    if (user) return !(user.type === 'federated' || user.isFederated === true);
+    return hasLocalFootprint(oxyUserId);
+  }
+  if (options.stampedBySigner && !(await hasLocalFootprint(oxyUserId))) return false;
+  throw new PostOwnershipUnknownError();
 }

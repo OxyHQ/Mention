@@ -35,8 +35,9 @@ import { invalidate as invalidatePostDetailCache } from '../posts/postDetailCach
  * A parent can also be DELETED while its reply waits, which leaves a reply with
  * no parent ({@link isDetachedReply}). Publishing that on schedule would put an
  * answer on screen as if it stood alone, so it never happens: the claim of a
- * scheduled post refuses it in its own `WHERE`, and the reply moves to its
- * author's drafts ({@link parkDetachedScheduledReply}).
+ * scheduled post refuses it in its own `WHERE`, and it moves to drafts with
+ * whatever continues it, as does anything scheduled behind a draft
+ * ({@link parkStrandedScheduledChain}).
  */
 
 /**
@@ -107,6 +108,7 @@ interface ChainNode {
   status: string;
   oxyUserId: string | null;
   parentPostId: string | null;
+  isReply: boolean;
 }
 
 const CHAIN_COLUMNS = {
@@ -114,6 +116,7 @@ const CHAIN_COLUMNS = {
   status: posts.status,
   oxyUserId: posts.oxyUserId,
   parentPostId: posts.parentPostId,
+  isReply: posts.isReply,
 } as const;
 
 /** One chain node by id, or null when the post is gone. */
@@ -217,24 +220,49 @@ export function isDetachedReply(post: { isReply: boolean; parentPostId?: string 
 }
 
 /**
- * Move a scheduled reply whose parent is gone, and `ownerId`'s scheduled posts
- * that continue it, to drafts. They leave the queue (so the sweep does not read
- * them forever) and go out only if their author publishes the draft. Returns how
- * many moved.
+ * The topmost scheduled post of a chain that can never publish on schedule, found
+ * from one of its posts: a reply that lost its parent, or one whose parent is a
+ * draft (nothing publishes a draft but its author). Null when the chain can still
+ * go out.
  */
-export async function parkDetachedScheduledReply(postId: string, ownerId: string): Promise<number> {
-  const chain = await loadScheduledChain(postId, ownerId);
-  if (!chain.ok || chain.postIds.length === 0) return 0;
+export async function findStrandedScheduledAnchor(postId: string): Promise<string | null> {
+  let node = await loadChainNode(postId);
+  const climbed = new Set<string>();
+  while (node && node.status === 'scheduled' && !climbed.has(node.id)) {
+    if (isDetachedReply(node)) return node.id;
+    if (!node.parentPostId) return null;
+    climbed.add(node.id);
+    const parent = await loadChainNode(node.parentPostId);
+    if (parent?.status === 'draft') return node.id;
+    node = parent;
+  }
+  return null;
+}
+
+/**
+ * Move the stranded post `anchorId`, and every scheduled post that continues it,
+ * to drafts — each stays its own author's, whoever that is. They leave the queue
+ * (so the sweep does not read them forever) and go out only if their author
+ * publishes the draft. Returns how many moved.
+ */
+export async function parkStrandedScheduledChain(anchorId: string): Promise<number> {
+  const ids = [anchorId];
+  const seen = new Set(ids);
+  for (let index = 0; index < ids.length; index += 1) {
+    const children = await getDb()
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.parentPostId, ids[index]), eq(posts.status, 'scheduled')));
+    for (const child of children) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      ids.push(child.id);
+    }
+  }
   const parked = await getDb()
     .update(posts)
     .set({ status: 'draft', scheduledFor: null })
-    .where(
-      and(
-        inArray(posts.id, chain.postIds),
-        eq(posts.oxyUserId, ownerId),
-        eq(posts.status, 'scheduled'),
-      ),
-    )
+    .where(and(inArray(posts.id, ids), eq(posts.status, 'scheduled')))
     .returning({ id: posts.id });
   await Promise.all(parked.map((post) => invalidatePostDetailCache(post.id)));
   return parked.length;

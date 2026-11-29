@@ -257,13 +257,36 @@ describe('a Delete of a post a person here owns now', () => {
     expect(await row(adopted.id)).toBeDefined();
   });
 
-  it('is retried, removing nothing, while Oxy cannot say who owns it', async () => {
+  const oxyCannotSay = () =>
     mocks.lookupMany.mockResolvedValue({ found: [], missing: [], failed: [AUTHOR] });
-    const original = await remotePost();
+
+  it('is retried, removing nothing, when neither Oxy nor the rows here can settle it', async () => {
+    oxyCannotSay();
+    // No actor stamped on the row: only Oxy knows whose it is now.
+    const legacy = await seedPost(scope, { oxyUserId: AUTHOR, federation: { activityId: NOTE } });
 
     await expect(deliver(NOTE)).rejects.toThrow(/who owns/);
 
-    expect(await row(original.id)).toBeDefined();
+    expect(await row(legacy.id)).toBeDefined();
+  });
+
+  it("is removed on the signer's own stamp when Oxy cannot say and nothing here is local", async () => {
+    oxyCannotSay();
+    const original = await remotePost();
+
+    await deliver(NOTE);
+
+    expect(await row(original.id)).toBeUndefined();
+  });
+
+  it('asks Oxy even for a stamped post of an account with nothing local', async () => {
+    // A Move target with no follow edge and no signing key of ours yet.
+    const adopted = await remotePost({ oxyUserId: MOVED_HERE });
+
+    await deliver(NOTE);
+
+    expect(mocks.lookupMany).toHaveBeenCalledWith([MOVED_HERE], expect.anything());
+    expect(await row(adopted.id)).toBeDefined();
   });
 
   it("still removes an archived remote account's post, which Oxy lists to nobody", async () => {

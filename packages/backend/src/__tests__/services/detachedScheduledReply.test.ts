@@ -7,6 +7,7 @@ vi.mock('../../utils/oxyHelpers', () => ({
   callerOxyUser: () => undefined,
 }));
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import type { Response } from 'express';
 
 /**
@@ -21,13 +22,17 @@ import type { OxyAuthRequest } from '@oxy.so/core/server';
 import { publishScheduledPostNow } from '../../controllers/posts/scheduledPosts';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { claimUnpublishedPost, deletePostRecord } from '../../db/posts/postRepository';
+import { posts } from '../../db/schema/posts';
 import { closePostgres, connectPostgres } from '../../db/postgres';
 import { postCreationService } from '../../services/posts/PostCreationService';
+import { deletePostSubtree } from '../../services/posts/PostDeletionCascade';
 import { clearServiceScope, readPost, seedPost, serviceScope } from '../helpers/serviceFixtures';
 
 const scope = serviceScope('detached-scheduled-reply');
 const OWNER = scope.user('author');
 const STRANGER = scope.user('someone-else');
+/** Another account the author operates. */
+const CHANNEL = scope.user('channel');
 
 const publishSpy = vi.spyOn(postCreationService, 'publishScheduledPost');
 const later = () => new Date(Date.now() + 60 * 60 * 1000);
@@ -49,6 +54,26 @@ async function orphanedThread() {
   });
   await deletePostRecord(parent.id, undefined);
   return { reply: reply.id, continuation: continuation.id };
+}
+
+/** What the "publish now" route answers `OWNER` for `postId`. */
+async function publishNow(postId: string): Promise<{ status: number; body: unknown }> {
+  const answer = { status: 200, body: undefined as unknown };
+  const res = {
+    status(code: number) {
+      answer.status = code;
+      return this;
+    },
+    json(body: unknown) {
+      answer.body = body;
+      return this;
+    },
+  } as unknown as Response;
+  await publishScheduledPostNow(
+    { user: { id: OWNER }, params: { id: postId } } as unknown as OxyAuthRequest,
+    res,
+  );
+  return answer;
 }
 
 beforeAll(async () => {
@@ -117,30 +142,108 @@ describe('a scheduled reply whose parent is gone', () => {
 
   it('tells an author who asks to publish it now where it went', async () => {
     const { reply, continuation } = await orphanedThread();
-    const answer = { status: 0, body: undefined as unknown };
-    const res = {
-      status(code: number) {
-        answer.status = code;
-        return this;
-      },
-      json(body: unknown) {
-        answer.body = body;
-        return this;
-      },
-    } as unknown as Response;
-
     // Asked on the continuation: its chain starts at the reply that lost its parent.
-    await publishScheduledPostNow(
-      { user: { id: OWNER }, params: { id: continuation } } as unknown as OxyAuthRequest,
-      res,
-    );
+    const answer = await publishNow(continuation);
 
     expect(answer).toEqual({
       status: 409,
-      body: { message: 'The post this replies to is gone. It was moved to your drafts.' },
+      body: {
+        message: 'A post this replies to is gone or not published. It was moved to your drafts.',
+      },
     });
     expect(publishSpy).not.toHaveBeenCalled();
     expect((await readPost(reply))?.status).toBe('draft');
+  });
+
+  it("parks a continuation another account wrote as that account's own draft", async () => {
+    const { reply } = await orphanedThread();
+    const theirs = await seedPost(scope, {
+      oxyUserId: CHANNEL,
+      status: 'scheduled',
+      scheduledFor: later(),
+      parentPostId: reply,
+    });
+    const further = await seedPost(scope, {
+      oxyUserId: OWNER,
+      status: 'scheduled',
+      scheduledFor: later(),
+      parentPostId: theirs.id,
+    });
+
+    await postCreationService.claimAndPublishScheduledPost({ postId: reply });
+
+    for (const [id, owner] of [
+      [reply, OWNER],
+      [theirs.id, CHANNEL],
+      [further.id, OWNER],
+    ]) {
+      expect(await readPost(id)).toMatchObject({ status: 'draft', oxyUserId: owner });
+    }
+  });
+
+  it('parks the chain from where it broke when only a continuation is due', async () => {
+    const { reply, continuation } = await orphanedThread();
+
+    await postCreationService.claimAndPublishScheduledPost({ postId: continuation });
+
+    expect((await readPost(reply))?.status).toBe('draft');
+    expect((await readPost(continuation))?.status).toBe('draft');
+    expect(publishSpy).not.toHaveBeenCalled();
+  });
+
+  it('parks a post scheduled behind a draft, which nothing would ever publish', async () => {
+    const parent = await seedPost(scope, { oxyUserId: OWNER, status: 'draft' });
+    const waiting = await seedPost(scope, {
+      oxyUserId: CHANNEL,
+      status: 'scheduled',
+      scheduledFor: later(),
+      parentPostId: parent.id,
+    });
+
+    expect(
+      await postCreationService.claimAndPublishScheduledPost({ postId: waiting.id }),
+    ).toBeNull();
+
+    expect(await readPost(waiting.id)).toMatchObject({ status: 'draft', oxyUserId: CHANNEL });
+  });
+
+  it('keeps the next draft when its author deletes the first one', async () => {
+    const { reply, continuation } = await orphanedThread();
+    await postCreationService.claimAndPublishScheduledPost({ postId: reply });
+
+    await deletePostSubtree(reply, eq(posts.oxyUserId, OWNER));
+
+    expect(await readPost(reply)).toBeNull();
+    expect(await readPost(continuation)).toMatchObject({ status: 'draft', isReply: true });
+  });
+
+  it('keeps a draft reply when the published post it answers is deleted here', async () => {
+    const parent = await seedPost(scope, { oxyUserId: STRANGER });
+    const draft = await seedPost(scope, {
+      oxyUserId: OWNER,
+      status: 'draft',
+      parentPostId: parent.id,
+    });
+    const live = await seedPost(scope, { oxyUserId: OWNER, parentPostId: parent.id });
+
+    await deletePostSubtree(parent.id, eq(posts.oxyUserId, STRANGER));
+
+    expect((await readPost(draft.id))?.status).toBe('draft');
+    expect(await readPost(live.id)).toBeNull();
+  });
+
+  it('says to publish the earlier draft first when a continuation is asked for', async () => {
+    const { reply, continuation } = await orphanedThread();
+    await postCreationService.claimAndPublishScheduledPost({ postId: reply });
+
+    expect(await publishNow(continuation)).toEqual({
+      status: 409,
+      body: {
+        message: 'This draft continues one that has not been published yet. Publish that first.',
+      },
+    });
+    expect(publishSpy).not.toHaveBeenCalled();
+    expect((await readPost(continuation))?.status).toBe('draft');
   });
 
   it('still publishes a scheduled post that is not a reply', async () => {
