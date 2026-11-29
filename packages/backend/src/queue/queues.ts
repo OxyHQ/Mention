@@ -6,28 +6,13 @@ import {
   FEDERATION_PERIODIC_QUEUE,
   FEDERATION_SHARING_CLEANUP_QUEUE,
   INSTAGRAM_GRAPH_SYNC_QUEUE,
-  INSTAGRAM_GRAPH_SYNC_REMOVE_ON_COMPLETE_COUNT,
-  INSTAGRAM_GRAPH_SYNC_REMOVE_ON_FAIL_COUNT,
   MEDIA_METADATA_ENRICH_QUEUE,
   SUBSCRIBER_NOTIFICATION_QUEUE,
-  SUBSCRIBER_NOTIFICATION_REMOVE_ON_COMPLETE_COUNT,
-  SUBSCRIBER_NOTIFICATION_REMOVE_ON_FAIL_COUNT,
   ACCOUNT_ERASURE_QUEUE,
   POST_PAGE_EDGE_PURGE_QUEUE,
-  POST_PAGE_EDGE_PURGE_REMOVE_ON_COMPLETE_COUNT,
-  POST_PAGE_EDGE_PURGE_REMOVE_ON_FAIL_COUNT,
-  ACCOUNT_ERASURE_REMOVE_ON_COMPLETE_COUNT,
-  ACCOUNT_ERASURE_REMOVE_ON_FAIL_COUNT,
-  INBOX_REMOVE_ON_COMPLETE_COUNT,
-  INBOX_REMOVE_ON_FAIL_COUNT,
-  DELIVERY_REMOVE_ON_COMPLETE_COUNT,
-  DELIVERY_REMOVE_ON_FAIL_COUNT,
-  PERIODIC_REMOVE_ON_COMPLETE_COUNT,
-  PERIODIC_REMOVE_ON_FAIL_COUNT,
-  SHARING_CLEANUP_REMOVE_ON_COMPLETE_COUNT,
-  SHARING_CLEANUP_REMOVE_ON_FAIL_COUNT,
-  MEDIA_METADATA_ENRICH_REMOVE_ON_COMPLETE_COUNT,
-  MEDIA_METADATA_ENRICH_REMOVE_ON_FAIL_COUNT,
+  JOB_STACK_TRACE_LIMIT,
+  QUEUE_EVENTS_MAX_LENGTH,
+  QUEUE_RETENTION,
 } from './constants';
 import type {
   InboxJobData,
@@ -45,17 +30,21 @@ import type {
  * Lazily-constructed BullMQ producer queues.
  *
  * Queues are created on first access (never at import time) and reuse the
- * single shared ioredis connection. Default job-retention options are applied
- * here so producers don't have to repeat them at every `add()` call.
+ * single shared ioredis connection. What a queue keeps of a finished job is set
+ * here so producers don't have to repeat it at every `add()` call; how much may
+ * wait is `queue/capacity`'s.
  */
 
-function baseQueueOptions(removeOnComplete: number, removeOnFail: number): QueueOptions {
+function baseQueueOptions(name: string): QueueOptions {
+  const { completed, failed } = QUEUE_RETENTION[name];
   return {
     connection: getQueueConnection(),
     defaultJobOptions: {
-      removeOnComplete: { count: removeOnComplete },
-      removeOnFail: { count: removeOnFail },
+      removeOnComplete: { ...completed },
+      removeOnFail: { ...failed },
+      stackTraceLimit: JOB_STACK_TRACE_LIMIT,
     },
+    streams: { events: { maxLen: QUEUE_EVENTS_MAX_LENGTH } },
   };
 }
 
@@ -78,7 +67,7 @@ export function getInboxQueue(): Queue<InboxJobData> | null {
   if (!inboxQueue) {
     inboxQueue = new Queue<InboxJobData>(
       FEDERATION_INBOX_QUEUE,
-      baseQueueOptions(INBOX_REMOVE_ON_COMPLETE_COUNT, INBOX_REMOVE_ON_FAIL_COUNT),
+      baseQueueOptions(FEDERATION_INBOX_QUEUE),
     );
   }
   return inboxQueue;
@@ -93,7 +82,7 @@ export function getDeliveryQueue(): Queue<DeliveryJobData> | null {
   if (!deliveryQueue) {
     deliveryQueue = new Queue<DeliveryJobData>(
       FEDERATION_DELIVERY_QUEUE,
-      baseQueueOptions(DELIVERY_REMOVE_ON_COMPLETE_COUNT, DELIVERY_REMOVE_ON_FAIL_COUNT),
+      baseQueueOptions(FEDERATION_DELIVERY_QUEUE),
     );
   }
   return deliveryQueue;
@@ -109,7 +98,7 @@ export function getPeriodicQueue(): Queue<PeriodicJobData> | null {
   if (!periodicQueue) {
     periodicQueue = new Queue<PeriodicJobData>(
       FEDERATION_PERIODIC_QUEUE,
-      baseQueueOptions(PERIODIC_REMOVE_ON_COMPLETE_COUNT, PERIODIC_REMOVE_ON_FAIL_COUNT),
+      baseQueueOptions(FEDERATION_PERIODIC_QUEUE),
     );
   }
   return periodicQueue;
@@ -124,10 +113,7 @@ export function getSharingCleanupQueue(): Queue<SharingCleanupJobData> | null {
   if (!sharingCleanupQueue) {
     sharingCleanupQueue = new Queue<SharingCleanupJobData>(
       FEDERATION_SHARING_CLEANUP_QUEUE,
-      baseQueueOptions(
-        SHARING_CLEANUP_REMOVE_ON_COMPLETE_COUNT,
-        SHARING_CLEANUP_REMOVE_ON_FAIL_COUNT,
-      ),
+      baseQueueOptions(FEDERATION_SHARING_CLEANUP_QUEUE),
     );
   }
   return sharingCleanupQueue;
@@ -139,10 +125,7 @@ export function getSubscriberNotificationQueue(): Queue<SubscriberNotificationJo
   if (!subscriberNotificationQueue) {
     subscriberNotificationQueue = new Queue<SubscriberNotificationJobData>(
       SUBSCRIBER_NOTIFICATION_QUEUE,
-      baseQueueOptions(
-        SUBSCRIBER_NOTIFICATION_REMOVE_ON_COMPLETE_COUNT,
-        SUBSCRIBER_NOTIFICATION_REMOVE_ON_FAIL_COUNT,
-      ),
+      baseQueueOptions(SUBSCRIBER_NOTIFICATION_QUEUE),
     );
   }
   return subscriberNotificationQueue;
@@ -154,10 +137,7 @@ export function getMediaMetadataEnrichQueue(): Queue<MediaMetadataEnrichJobData>
   if (!mediaMetadataEnrichQueue) {
     mediaMetadataEnrichQueue = new Queue<MediaMetadataEnrichJobData>(
       MEDIA_METADATA_ENRICH_QUEUE,
-      baseQueueOptions(
-        MEDIA_METADATA_ENRICH_REMOVE_ON_COMPLETE_COUNT,
-        MEDIA_METADATA_ENRICH_REMOVE_ON_FAIL_COUNT,
-      ),
+      baseQueueOptions(MEDIA_METADATA_ENRICH_QUEUE),
     );
   }
   return mediaMetadataEnrichQueue;
@@ -169,10 +149,7 @@ export function getAccountErasureQueue(): Queue<AccountErasureJobData> | null {
   if (!accountErasureQueue) {
     accountErasureQueue = new Queue<AccountErasureJobData>(
       ACCOUNT_ERASURE_QUEUE,
-      baseQueueOptions(
-        ACCOUNT_ERASURE_REMOVE_ON_COMPLETE_COUNT,
-        ACCOUNT_ERASURE_REMOVE_ON_FAIL_COUNT,
-      ),
+      baseQueueOptions(ACCOUNT_ERASURE_QUEUE),
     );
   }
   return accountErasureQueue;
@@ -184,10 +161,7 @@ export function getInstagramGraphSyncQueue(): Queue<InstagramGraphSyncJobData> |
   if (!instagramGraphSyncQueue) {
     instagramGraphSyncQueue = new Queue<InstagramGraphSyncJobData>(
       INSTAGRAM_GRAPH_SYNC_QUEUE,
-      baseQueueOptions(
-        INSTAGRAM_GRAPH_SYNC_REMOVE_ON_COMPLETE_COUNT,
-        INSTAGRAM_GRAPH_SYNC_REMOVE_ON_FAIL_COUNT,
-      ),
+      baseQueueOptions(INSTAGRAM_GRAPH_SYNC_QUEUE),
     );
   }
   return instagramGraphSyncQueue;
@@ -199,10 +173,7 @@ export function getPostPageEdgePurgeQueue(): Queue<PostPageEdgePurgeJobData> | n
   if (!postPageEdgePurgeQueue) {
     postPageEdgePurgeQueue = new Queue<PostPageEdgePurgeJobData>(
       POST_PAGE_EDGE_PURGE_QUEUE,
-      baseQueueOptions(
-        POST_PAGE_EDGE_PURGE_REMOVE_ON_COMPLETE_COUNT,
-        POST_PAGE_EDGE_PURGE_REMOVE_ON_FAIL_COUNT,
-      ),
+      baseQueueOptions(POST_PAGE_EDGE_PURGE_QUEUE),
     );
   }
   return postPageEdgePurgeQueue;

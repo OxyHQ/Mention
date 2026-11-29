@@ -79,6 +79,46 @@ const DEFINITIONS = {
     help: 'Inbound removals given an extra wait, or refused one because too many already wait',
     labelNames: ['outcome', 'cause'],
   },
+  queue_admission_refused_total: {
+    kind: 'counter',
+    help: 'Jobs over a queue bound, by queue, bound and mode: refused under enforce, only counted under shadow',
+    labelNames: ['queue', 'reason', 'mode'],
+  },
+  queue_pending_jobs: {
+    kind: 'gauge',
+    help: 'Unfinished jobs of a queue, the delayed ones included',
+    labelNames: ['queue'],
+  },
+  queue_delayed_jobs: {
+    kind: 'gauge',
+    help: 'Jobs of a queue waiting out a delay or a retry',
+    labelNames: ['queue'],
+  },
+  queue_failed_jobs: {
+    kind: 'gauge',
+    help: 'Failed jobs a queue holds',
+    labelNames: ['queue'],
+  },
+  queue_pending_data_bytes: {
+    kind: 'gauge',
+    help: 'Data bytes of the unfinished jobs read from a queue',
+    labelNames: ['queue'],
+  },
+  queue_pending_large_bytes: {
+    kind: 'gauge',
+    help: 'Data bytes of the unfinished jobs larger than the ordinary size, which the byte budget bounds',
+    labelNames: ['queue'],
+  },
+  queue_failed_data_bytes: {
+    kind: 'gauge',
+    help: 'Data bytes of the failed jobs read from a queue',
+    labelNames: ['queue'],
+  },
+  queue_fill_percent_max: {
+    kind: 'gauge',
+    help: 'How full the fullest queue bound is, in percent',
+    labelNames: [],
+  },
   federation_import_quality_total: {
     kind: 'counter',
     help: "Probation notes judged for import: the quality judge's reason beside the text screen it replaces",
@@ -232,7 +272,7 @@ const DEFINITIONS = {
   },
   post_page_author_sweep_total: {
     kind: 'counter',
-    help: 'Hidden-author post page checks, by result (swept, unchanged, visible, no_public_posts)',
+    help: 'Hidden-author post page checks, by result (swept, refused, unchanged, visible, no_public_posts)',
     labelNames: ['result'],
   },
   post_deletion_side_effect_failed_total: {

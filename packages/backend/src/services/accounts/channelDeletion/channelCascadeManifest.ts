@@ -769,7 +769,8 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     action: 'delete-row',
     why:
       'Undelivered outbound activities from the channel. They must go BEFORE the actor delete is ' +
-      'broadcast, or a queued Create races the Delete and republishes a post on the receiving instance.',
+      'broadcast, or a queued Create races the Delete and republishes a post on the receiving instance. ' +
+      'Queued Deletes stay: a re-run must not cancel the ones an earlier attempt queued.',
   },
   {
     table: 'federated_follows',

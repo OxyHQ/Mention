@@ -6,7 +6,7 @@ import {
   type HttpSignatureSigner,
   type SignatureEvaluation,
 } from '@oxy.so/federation';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The inbound signature policy (`FEDERATION_SIGNATURE_POLICY`): what the switch
@@ -92,6 +92,12 @@ async function load(mode: Mode) {
       .send(body);
   return { post, metrics };
 }
+
+// The first load transforms the router's whole module graph, which on a loaded
+// runner takes most of a test's time limit: paid here, so no test's time holds it.
+beforeAll(async () => {
+  await load('off');
+});
 
 beforeEach(() => {
   mocks.fetchPublicKey.mockReset().mockResolvedValue({ publicKeyPem: PUBLIC_PEM, actorUri: ACTOR });

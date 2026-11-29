@@ -383,10 +383,19 @@ const environmentSchema = z
      * Where BullMQ keeps its jobs, when that is not the cache. The cache Redis
      * evicts keys carrying a TTL under memory pressure (`volatile-lru`), and
      * BullMQ's job locks carry one: an evicted lock reads as a stalled job,
-     * which runs twice. In production this names a `noeviction` instance.
+     * which runs twice. It is meant to name a `noeviction` instance.
      * Unset, the queues use the cache connection above (local development).
      */
     QUEUE_REDIS_URL: optionalRedisUrl,
+    /**
+     * What a queue's capacity does (`queue/capacity`): `off` nothing is checked,
+     * `shadow` what would be refused is measured and every job is still added,
+     * `enforce` a full queue refuses.
+     */
+    QUEUE_ADMISSION_MODE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
 
     CACHE_USER_TTL: integerFromEnv(300, { minimum: 1 }),
     CACHE_POST_TTL: integerFromEnv(120, { minimum: 1 }),
@@ -1146,6 +1155,9 @@ export const config = {
   },
   federationDomain: environment.FEDERATION_DOMAIN,
   publicApiUrl: environment.MENTION_PUBLIC_API_URL ?? 'http://localhost:4110',
+  queues: {
+    admissionMode: environment.QUEUE_ADMISSION_MODE,
+  },
   redis: {
     configured: redisConfigFrom(environment).explicitlyConfigured,
   },

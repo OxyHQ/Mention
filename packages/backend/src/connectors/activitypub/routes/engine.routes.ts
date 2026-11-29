@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import { type Request, Router } from 'express';
 import { authorsMayFederate } from '../../../services/posts/access/postPublicationPolicy';
 import rateLimit from 'express-rate-limit';
 import type { User } from '@oxy.so/core';
@@ -18,7 +18,7 @@ import { buildLocalActorObject, loadProfileBanner } from '../actorObject';
 import { actorService } from '../actor.service';
 import { inboxProcessingService } from '../inbox.service';
 import { buildInboundSignaturePolicy } from '../inboundSignaturePolicy';
-import { enqueueInboxActivity } from '../../../queue/producers';
+import { answerRefusedDeliveries, enqueueInboxDelivery } from '../../../queue/inboxBackpressure';
 import { webfingerCacheKey } from '../webfingerCache';
 import { withWebfingerAliasDomains } from '../webfingerAliasDomains';
 import { withWebfingerHandleDomain } from '../webfingerHandleDomain';
@@ -173,8 +173,7 @@ export const webfingerRouter = withWebfingerHandleDomain(
   { policy: federationHandlePolicy, urls: federationUrls, webOrigin: config.web.origin },
 );
 
-/** Actor GET + inbox POST + followers/following router. */
-export const actorRouter = createActorRouter({
+const engineActorRouter = createActorRouter({
   domain: FEDERATION_DOMAIN,
   federationEnabled: FEDERATION_ENABLED,
   httpCacheTtlSeconds: 0,
@@ -209,7 +208,7 @@ export const actorRouter = createActorRouter({
         new URL(config.web.apiOrigin).host,
       ],
     }),
-    enqueueInboxActivity: (job) => enqueueInboxActivity(job),
+    enqueueInboxActivity: (job) => enqueueInboxDelivery(job),
     // The path with no queue: a `Delete` that cannot be applied yet is retried
     // here instead of being lost (`queue/inboxInline`). Loaded on use, so the
     // router does not pull the queue and database layers in with it.
@@ -234,3 +233,6 @@ export const actorRouter = createActorRouter({
       detail === undefined ? logger.error(message) : logger.error(message, detail),
   },
 });
+
+/** Actor GET + inbox POST + followers/following router. */
+export const actorRouter = Router().use(answerRefusedDeliveries, engineActorRouter);

@@ -87,7 +87,9 @@ async function forgetHiddenSweep(oxyUserId: string): Promise<void> {
   }
 }
 
-function countSweep(result: 'no_public_posts' | 'visible' | 'unchanged' | 'swept'): void {
+function countSweep(
+  result: 'no_public_posts' | 'visible' | 'unchanged' | 'swept' | 'refused',
+): void {
   try {
     metrics.incrementCounter(AUTHOR_SWEEP_METRIC, 1, { result });
   } catch {
@@ -110,11 +112,14 @@ function publicPages(where: SQL): SQL | undefined {
 /**
  * Purge the public boosts of `originalIds` in keyset pages of
  * {@link AUTHOR_SWEEP_BATCH}, so no purge call carries more than one page.
- * Returns how many were queued.
+ * Returns how many were queued, and whether the queue took every one.
  */
-async function sweepBoostsOf(originalIds: readonly string[]): Promise<number> {
+async function sweepBoostsOf(
+  originalIds: readonly string[],
+): Promise<{ queued: number; accepted: boolean }> {
   const db = getDb();
   let queued = 0;
+  let accepted = true;
   let after: string | null = null;
   for (;;) {
     const of = inArray(posts.repostOf, [...originalIds]);
@@ -126,15 +131,16 @@ async function sweepBoostsOf(originalIds: readonly string[]): Promise<number> {
       .limit(AUTHOR_SWEEP_BATCH);
     if (boosts.length === 0) break;
     after = boosts[boosts.length - 1].id;
-    await purgePostPages(
+    const taken = await purgePostPages(
       boosts.map((row) => row.id),
       'author_hidden',
       { priority: 'sweep' },
     );
+    if (taken === false) accepted = false;
     queued += boosts.length;
     if (boosts.length < AUTHOR_SWEEP_BATCH) break;
   }
-  return queued;
+  return { queued, accepted };
 }
 
 export async function runAuthorPostPagePurge(
@@ -169,6 +175,7 @@ export async function runAuthorPostPagePurge(
   }
 
   let swept = 0;
+  let accepted = true;
   let after: string | null = null;
   for (;;) {
     const rows: Array<{ id: string }> = await db
@@ -181,10 +188,18 @@ export async function runAuthorPostPagePurge(
     after = rows[rows.length - 1].id;
 
     const ids = rows.map((row) => row.id);
-    await purgePostPages(ids, 'author_hidden', { priority: 'sweep' });
-    swept += ids.length;
-    swept += await sweepBoostsOf(ids);
+    if ((await purgePostPages(ids, 'author_hidden', { priority: 'sweep' })) === false) {
+      accepted = false;
+    }
+    const boosts = await sweepBoostsOf(ids);
+    if (!boosts.accepted) accepted = false;
+    swept += ids.length + boosts.queued;
     if (rows.length < AUTHOR_SWEEP_BATCH) break;
+  }
+  // A refused purge leaves the author to be swept again by the next change.
+  if (!accepted) {
+    countSweep('refused');
+    return { swept };
   }
   await rememberHiddenSweep(oxyUserId);
   countSweep('swept');

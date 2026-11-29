@@ -93,6 +93,17 @@ describe('an author who stays hidden', () => {
     });
   });
 
+  it('is not taken for swept while the purge queue refused any of it', async () => {
+    const author = scope.user('refused');
+    await seedPost(scope, { oxyUserId: author });
+    mocks.authorSeoPolicy.mockResolvedValue(HIDDEN);
+    mocks.purgePostPages.mockResolvedValueOnce(false);
+
+    expect(await runAuthorPostPagePurge(author)).toEqual({ swept: 1 });
+    expect(await runAuthorPostPagePurge(author)).toEqual({ swept: 1 });
+    expect(await runAuthorPostPagePurge(author)).toEqual({ swept: 0, unchanged: true });
+  });
+
   it('is never skipped on another author’s mark', async () => {
     const first = scope.user('first');
     const second = scope.user('second');

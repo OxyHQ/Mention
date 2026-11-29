@@ -1,7 +1,10 @@
 import { DeliveryAuthorizationDeniedError } from '@oxy.so/federation/node';
 import { Worker, type Job, UnrecoverableError } from 'bullmq';
 import { getQueueConnection, isQueueEnabled, closeQueueConnection } from './connection';
-import { closeQueues } from './queues';
+import { closeQueues, getDeliveryQueue, getInboxQueue } from './queues';
+import { settlePayload } from './capacity';
+import { withShortFailures } from './jobError';
+import { startQueueMetrics, stopQueueMetrics } from './queueMetrics';
 import {
   FEDERATION_INBOX_QUEUE,
   FEDERATION_DELIVERY_QUEUE,
@@ -100,6 +103,36 @@ function deliveryBackoff(attemptsMade: number): number {
   return DELIVERY_BACKOFF_INTERVALS_MS[index];
 }
 
+/** A finished job let go of its data (`queue/capacity`); it cannot run again. */
+const STRIPPED_JOB = 'The job no longer holds its data';
+
+/** The longest id kept of a finished job whose data is let go. */
+const STRIPPED_ID_MAX_CHARS = 200;
+
+const short = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value.slice(0, STRIPPED_ID_MAX_CHARS) : undefined;
+
+/**
+ * Once a job with large data is finished, give its share of the queue's payload
+ * budget back; under enforced capacity, keep only enough of it to recognise it.
+ */
+function releasePayloadWhenFinished<Data>(
+  worker: Worker<Data>,
+  queue: () => Parameters<typeof settlePayload>[0] | null,
+  summary: (data: Data) => Record<string, unknown>,
+): void {
+  const release = (job: Job<Data> | undefined): void => {
+    const held = queue();
+    if (!held || !job?.id) return;
+    settlePayload(held, job.id, summary(job.data)).catch((error: unknown) => {
+      logger.debug('[Queue] payload budget left to the next recount', { error });
+    });
+  };
+  worker.on('completed', release);
+  // Also fired by an attempt that will be retried, which keeps its data.
+  worker.on('failed', release);
+}
+
 /**
  * Process one inbound activity. Delegates to the existing
  * `activityPubConnector.processInboxActivity`.
@@ -108,6 +141,7 @@ function deliveryBackoff(attemptsMade: number): number {
  * processor, so testing it directly avoids needing a live Redis connection.
  */
 export async function processInboxJob(job: Job<InboxJobData>, token?: string): Promise<void> {
+  if (job.data.stripped) throw new UnrecoverableError(STRIPPED_JOB);
   const { activity, verifiedActorUri } = job.data;
   try {
     await activityPubConnector.processInboxActivity(activity, verifiedActorUri);
@@ -157,6 +191,7 @@ export async function resolveSenderUsername(senderOxyUserId: string): Promise<st
  * Exported for unit testing (see {@link processInboxJob}).
  */
 export async function processDeliveryJob(job: Job<DeliveryJobData>): Promise<void> {
+  if (job.data.stripped) throw new UnrecoverableError(STRIPPED_JOB);
   const { activityJson, targetInbox, senderOxyUserId } = job.data;
 
   // The sender's username is needed to load the signing key. Uses the
@@ -306,31 +341,43 @@ export function startWorkers(): void {
 
   const connection = getQueueConnection();
 
-  inboxWorker = new Worker<InboxJobData>(FEDERATION_INBOX_QUEUE, processInboxJob, {
-    connection,
-    concurrency: INBOX_WORKER_CONCURRENCY,
-  });
+  inboxWorker = new Worker<InboxJobData>(
+    FEDERATION_INBOX_QUEUE,
+    withShortFailures(processInboxJob),
+    {
+      connection,
+      concurrency: INBOX_WORKER_CONCURRENCY,
+    },
+  );
 
-  deliveryWorker = new Worker<DeliveryJobData>(FEDERATION_DELIVERY_QUEUE, processDeliveryJob, {
-    connection,
-    concurrency: DELIVERY_WORKER_CONCURRENCY,
-    settings: {
-      backoffStrategy: (attemptsMade: number, type?: string): number => {
-        if (type === DELIVERY_BACKOFF_STRATEGY) return deliveryBackoff(attemptsMade);
-        // Unknown strategy name — fall back to the first tier rather than 0.
-        return DELIVERY_BACKOFF_INTERVALS_MS[0];
+  deliveryWorker = new Worker<DeliveryJobData>(
+    FEDERATION_DELIVERY_QUEUE,
+    withShortFailures(processDeliveryJob),
+    {
+      connection,
+      concurrency: DELIVERY_WORKER_CONCURRENCY,
+      settings: {
+        backoffStrategy: (attemptsMade: number, type?: string): number => {
+          if (type === DELIVERY_BACKOFF_STRATEGY) return deliveryBackoff(attemptsMade);
+          // Unknown strategy name — fall back to the first tier rather than 0.
+          return DELIVERY_BACKOFF_INTERVALS_MS[0];
+        },
       },
     },
-  });
+  );
 
-  periodicWorker = new Worker<PeriodicJobData>(FEDERATION_PERIODIC_QUEUE, processPeriodicJob, {
-    connection,
-    concurrency: PERIODIC_WORKER_CONCURRENCY,
-  });
+  periodicWorker = new Worker<PeriodicJobData>(
+    FEDERATION_PERIODIC_QUEUE,
+    withShortFailures(processPeriodicJob),
+    {
+      connection,
+      concurrency: PERIODIC_WORKER_CONCURRENCY,
+    },
+  );
 
   sharingCleanupWorker = new Worker<SharingCleanupJobData>(
     FEDERATION_SHARING_CLEANUP_QUEUE,
-    processSharingCleanupJob,
+    withShortFailures(processSharingCleanupJob),
     {
       connection,
       concurrency: SHARING_CLEANUP_WORKER_CONCURRENCY,
@@ -339,7 +386,7 @@ export function startWorkers(): void {
 
   mediaMetadataEnrichWorker = new Worker<MediaMetadataEnrichJobData>(
     MEDIA_METADATA_ENRICH_QUEUE,
-    processMediaMetadataEnrichWorkerJob,
+    withShortFailures(processMediaMetadataEnrichWorkerJob),
     {
       connection,
       concurrency: MEDIA_METADATA_ENRICH_WORKER_CONCURRENCY,
@@ -348,7 +395,7 @@ export function startWorkers(): void {
 
   subscriberNotificationWorker = new Worker<SubscriberNotificationJobData>(
     SUBSCRIBER_NOTIFICATION_QUEUE,
-    processSubscriberNotificationWorkerJob,
+    withShortFailures(processSubscriberNotificationWorkerJob),
     {
       connection,
       concurrency: SUBSCRIBER_NOTIFICATION_WORKER_CONCURRENCY,
@@ -357,7 +404,7 @@ export function startWorkers(): void {
 
   accountErasureWorker = new Worker<AccountErasureJobData>(
     ACCOUNT_ERASURE_QUEUE,
-    processAccountErasureJob,
+    withShortFailures(processAccountErasureJob),
     {
       connection,
       concurrency: ACCOUNT_ERASURE_WORKER_CONCURRENCY,
@@ -371,7 +418,7 @@ export function startWorkers(): void {
   instagramGraphSyncWorker = instagramGraphConnector.enabled
     ? new Worker<InstagramGraphSyncJobData>(
         INSTAGRAM_GRAPH_SYNC_QUEUE,
-        processInstagramGraphSyncJob,
+        withShortFailures(processInstagramGraphSyncJob),
         {
           connection,
           concurrency: INSTAGRAM_GRAPH_SYNC_WORKER_CONCURRENCY,
@@ -387,7 +434,7 @@ export function startWorkers(): void {
   postPageEdgePurgeWorker = isPostPageEdgePurgeEnabled()
     ? new Worker<PostPageEdgePurgeJobData>(
         POST_PAGE_EDGE_PURGE_QUEUE,
-        processPostPageEdgePurgeJob,
+        withShortFailures(processPostPageEdgePurgeJob),
         {
           connection,
           concurrency: POST_PAGE_EDGE_PURGE_WORKER_CONCURRENCY,
@@ -398,6 +445,16 @@ export function startWorkers(): void {
         },
       )
     : null;
+
+  releasePayloadWhenFinished(inboxWorker, getInboxQueue, ({ activity, verifiedActorUri }) => ({
+    verifiedActorUri: short(verifiedActorUri),
+    activity: { id: short(activity?.id), type: short(activity?.type) },
+  }));
+  releasePayloadWhenFinished(deliveryWorker, getDeliveryQueue, (data) => ({
+    activityJson: { id: short(data.activityJson?.id), type: short(data.activityJson?.type) },
+    targetInbox: short(data.targetInbox),
+    senderOxyUserId: short(data.senderOxyUserId),
+  }));
 
   for (const worker of [
     inboxWorker,
@@ -432,6 +489,8 @@ export function startWorkers(): void {
     });
   }
 
+  startQueueMetrics();
+
   logger.info(
     'Queue workers started (inbox, delivery, periodic, sharing-cleanup, media-metadata-enrich, account-erasure, subscriber-notifications, instagram-graph-sync, post-page-edge-purge)',
   );
@@ -445,6 +504,8 @@ export async function shutdownQueues(): Promise<void> {
   if (!workersStarted && !isQueueEnabled()) {
     return;
   }
+
+  stopQueueMetrics();
 
   const workers: Array<
     | Worker<InboxJobData>

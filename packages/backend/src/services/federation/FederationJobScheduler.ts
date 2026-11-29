@@ -31,6 +31,7 @@ import {
   findUnmigratedDeliveries,
   getNextRetryTime,
   markDeliveriesMigrated,
+  deleteMigratedDeliveries,
   recordDeliveryAttempt,
 } from '../../db/federation/deliveryQueueRepository';
 import {
@@ -49,7 +50,9 @@ import {
   MEDIA_CACHE_WORKER_INTERVAL_MS,
 } from '../media/mediaCache/constants';
 import { isQueueEnabled } from '../../queue/connection';
-import { getPeriodicQueue } from '../../queue/queues';
+import { getDeliveryQueue, getPeriodicQueue } from '../../queue/queues';
+import { queueAdmissionMode } from '../../queue/admissionMode';
+import { settleDeliveryOverflow } from '../../queue/deliveryOverflow';
 import { enqueueDeliveryWithJobId } from '../../queue/producers';
 import {
   PERIODIC_REFRESH_STALE_ACTORS,
@@ -76,7 +79,10 @@ import {
   FLUSH_ENDORSEMENT_OUTBOX_INTERVAL_MS,
   FLUSH_AFFINITY_EVENTS_INTERVAL_MS,
   INSTAGRAM_GRAPH_SYNC_INTERVAL_MS,
+  DELIVERY_DRAIN_INTERVAL_MS,
   DELIVERY_DRAIN_PAGE_SIZE,
+  DELIVERY_DRAIN_WINDOW_MS,
+  DELIVERY_OVERFLOW_SETTLE_MS,
 } from '../../queue/constants';
 import type { PeriodicTaskName } from '../../queue/types';
 import { interestScoreService } from '../feed/InterestScoreService';
@@ -149,6 +155,12 @@ class FederationJobScheduler {
   private isFederatedBannerMirrorsRunning = false;
   private isRemoteGraphMirrorRunning = false;
 
+  /** Enforced queue capacity: hands waiting `federation_delivery_queue` rows to the queue. */
+  private deliveryDrainInterval: ReturnType<typeof setInterval> | null = null;
+  /** Counts leadership terms, so a drain ends with the one that started it. */
+  private drainTerm = 0;
+  private drainingTerm: number | null = null;
+
   /** True when this scheduler registered BullMQ repeatable jobs (queue mode). */
   private usingQueue = false;
 
@@ -171,9 +183,16 @@ class FederationJobScheduler {
       void this.registerRepeatableJobs().catch((err) =>
         logger.error('Failed to register federation repeatable jobs:', err),
       );
-      void this.drainPendingTableDeliveries().catch((err) =>
-        logger.error('Failed to drain pending table deliveries into BullMQ:', err),
-      );
+      this.drainTableDeliveries();
+      // An enforced full queue turns deliveries away to the table; they return as
+      // it empties. Otherwise nothing refuses them and the drain at start is enough.
+      if (queueAdmissionMode() === 'enforce') {
+        this.deliveryDrainInterval = setInterval(
+          () => this.drainTableDeliveries(DELIVERY_DRAIN_WINDOW_MS),
+          DELIVERY_DRAIN_INTERVAL_MS,
+        );
+        this.deliveryDrainInterval.unref?.();
+      }
       logger.info('Federation job scheduler started (BullMQ queue mode)');
       return;
     }
@@ -418,29 +437,55 @@ class FederationJobScheduler {
     logger.info('Federation repeatable jobs registered');
   }
 
+  /** One drain at a time; a failure is reported and the next tick tries again. */
+  private drainTableDeliveries(windowMs?: number): void {
+    const term = this.drainTerm;
+    if (this.drainingTerm === term) return;
+    this.drainingTerm = term;
+    void this.drainPendingTableDeliveries(term, windowMs)
+      .catch((err) => logger.error('Failed to drain pending table deliveries into BullMQ:', err))
+      .finally(() => {
+        if (this.drainingTerm === term) this.drainingTerm = null;
+      });
+  }
+
   /**
    * Drain any `federation_delivery_queue` rows left in `pending` (written by an
-   * older build or while the queue was unavailable) into the BullMQ delivery
-   * queue, then mark them migrated so a re-run never re-enqueues the same row.
+   * older build, or while the queue was unavailable or full) into the BullMQ
+   * delivery queue, oldest first, then mark them migrated so a re-run never
+   * re-enqueues the same row. Under enforced capacity they are deleted instead,
+   * and the first refusal ends the pass: a later row must not overtake it.
    *
    * Idempotency: each row is enqueued with a STABLE jobId derived from its
    * `id`, so even if the process dies between enqueue and mark, re-running the
    * drain maps the same row to the same BullMQ job and BullMQ dedupes it. No
    * pending delivery is dropped.
    */
-  private async drainPendingTableDeliveries(): Promise<void> {
+  private async drainPendingTableDeliveries(term: number, windowMs?: number): Promise<void> {
+    const enforced = queueAdmissionMode() === 'enforce';
+    const startedAt = Date.now();
+    const since = windowMs === undefined ? undefined : new Date(startedAt - windowMs);
     let totalDrained = 0;
+    // Whether the pass saw the end of the table with nothing left that it could take.
+    let drained = false;
 
     // Page through pending, not-yet-migrated rows to bound memory.
-    for (;;) {
-      const rows = await findUnmigratedDeliveries(DELIVERY_DRAIN_PAGE_SIZE);
+    while (term === this.drainTerm) {
+      const rows = await findUnmigratedDeliveries(DELIVERY_DRAIN_PAGE_SIZE, undefined, since);
 
-      if (rows.length === 0) break;
+      if (rows.length === 0) {
+        drained = true;
+        break;
+      }
 
       const migratedIds: string[] = [];
+      let refused = false;
+      let failed = false;
       for (const row of rows) {
+        // Leadership lost: the next leader drains the rest.
+        if (term !== this.drainTerm) break;
         const jobId = `delivery:migrated:${row.id}`;
-        const enqueued = await enqueueDeliveryWithJobId(
+        const outcome = await enqueueDeliveryWithJobId(
           {
             activityJson: row.activityJson,
             targetInbox: row.targetInbox,
@@ -452,25 +497,39 @@ class FederationJobScheduler {
           logger.warn('[FedDeliver] drain enqueue failed', {
             error: message,
           });
-          return false;
+          return 'unavailable' as const;
         });
 
-        if (enqueued) {
+        if (outcome === 'queued') {
           migratedIds.push(row.id);
+        } else if (outcome === 'unavailable') {
+          failed = true;
+        } else if (outcome !== 'payload-size') {
+          // Data no job may carry would block the rows behind it for good; any
+          // other refusal is room that has to appear first.
+          refused = true;
+          break;
         }
       }
 
       if (migratedIds.length > 0) {
-        await markDeliveriesMigrated(migratedIds);
+        await (enforced ? deleteMigratedDeliveries : markDeliveriesMigrated)(migratedIds);
         totalDrained += migratedIds.length;
       }
 
-      // If nothing in this page could be enqueued (queue unavailable), stop to
-      // avoid an infinite loop over the same rows.
-      if (migratedIds.length === 0) break;
+      // Nothing in this page could be taken: stop rather than read it again.
+      if (refused || migratedIds.length === 0) break;
 
       // Last partial page → done.
-      if (rows.length < DELIVERY_DRAIN_PAGE_SIZE) break;
+      if (rows.length < DELIVERY_DRAIN_PAGE_SIZE) {
+        drained = !failed;
+        break;
+      }
+    }
+
+    if (enforced && drained && term === this.drainTerm) {
+      const queue = getDeliveryQueue();
+      if (queue) await settleDeliveryOverflow(queue, startedAt - DELIVERY_OVERFLOW_SETTLE_MS);
     }
 
     if (totalDrained > 0) {
@@ -484,6 +543,11 @@ class FederationJobScheduler {
     // by BullMQ and finish on whichever worker holds them.
     if (this.usingQueue) {
       this.usingQueue = false;
+      this.drainTerm += 1;
+      if (this.deliveryDrainInterval) {
+        clearInterval(this.deliveryDrainInterval);
+        this.deliveryDrainInterval = null;
+      }
       void this.removeRepeatableJobs().catch((err) =>
         logger.error('Failed to remove federation repeatable jobs:', err),
       );

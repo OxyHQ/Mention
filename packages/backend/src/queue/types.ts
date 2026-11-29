@@ -14,6 +14,8 @@ export interface InboxJobData {
   verifiedActorUri: string;
   /** Extra waits a removal has been given (`queue/inboxRemoval`). */
   removalRetries?: number;
+  /** Set on a finished job whose data was let go (`queue/capacity`). */
+  stripped?: true;
 }
 
 /** Outbound signed delivery to a single remote inbox. */
@@ -24,6 +26,8 @@ export interface DeliveryJobData {
   targetInbox: string;
   /** Oxy user id of the local sender (used to resolve signing key + username). */
   senderOxyUserId: string;
+  /** Set on a finished job whose data was let go (`queue/capacity`). */
+  stripped?: true;
 }
 
 /** Discriminator for which periodic federation task a repeatable job runs. */
