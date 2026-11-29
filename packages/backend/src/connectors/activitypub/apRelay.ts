@@ -43,6 +43,12 @@ export type AnnouncedActivity =
   /** Nothing to process; `reason` says why, for the log. */
   | { kind: 'dropped'; reason: string };
 
+/** The caller's last word on a relayed activity, before anything is fetched. */
+export type AdmitRelayedActivity = (
+  embedded: Record<string, unknown>,
+  type: string,
+) => Promise<boolean>;
+
 /**
  * The AS2 activity types (plus Lemmy's `Lock`). An `Announce` whose embedded
  * object has one of these types relays that activity; any other embedded object
@@ -193,7 +199,7 @@ async function verifyRelayedActivity(
  * `relayerUri` is the VERIFIED announcing actor — the signer of the inbox
  * delivery, or the owner of the outbox page it came from. `handles` names the
  * inner activity types the caller processes; anything else is dropped without a
- * fetch.
+ * fetch, as is one `admit` refuses.
  *
  * An `Announce` that names its object by IRI only is a boost of that IRI, as it
  * always was: the boost import fetches it and refuses anything that is not a
@@ -203,6 +209,7 @@ export async function resolveAnnouncedActivity(
   announce: Record<string, unknown>,
   relayerUri: string,
   handles: ReadonlySet<string>,
+  admit?: AdmitRelayedActivity,
 ): Promise<AnnouncedActivity> {
   const embedded = asRecord(announce.object);
   const type = embedded ? primaryApType(embedded.type) : undefined;
@@ -220,6 +227,7 @@ export async function resolveAnnouncedActivity(
   if (innerActor && isOwnActorUri(innerActor)) return { kind: 'dropped', reason: 'own-activity' };
   const unprocessed = unprocessedReason(type, embedded);
   if (unprocessed) return { kind: 'dropped', reason: unprocessed };
+  if (admit && !(await admit(embedded, type))) return { kind: 'dropped', reason: 'not-admitted' };
 
   const verified = await verifyRelayedActivity(embedded, type, relayerUri);
   if (!verified) return { kind: 'dropped', reason: 'unverified' };

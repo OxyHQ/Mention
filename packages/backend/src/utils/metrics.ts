@@ -79,6 +79,11 @@ const DEFINITIONS = {
     help: 'Cross-post equivalence decisions, by outcome and the evidence (or the refusal) behind it',
     labelNames: ['outcome', 'reason'],
   },
+  federation_inbound_gate_total: {
+    kind: 'counter',
+    help: 'Inbound Announce and Update verdicts: whether somebody here asked for the work',
+    labelNames: ['activity', 'decision', 'reason', 'mode'],
+  },
   feed_discovery_gated_total: {
     kind: 'counter',
     help: 'Feed discovery candidates rejected by the discovery gate',

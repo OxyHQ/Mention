@@ -52,6 +52,7 @@ import { outboxSyncService } from './outbox.service';
 import { deliveryService } from './delivery.service';
 import {
   asRecord,
+  extractActorUri,
   extractAnnouncedObjectUri,
   extractInReplyToUri,
   apAddressees,
@@ -66,6 +67,8 @@ import {
   storeNotePost,
 } from './apNotePost';
 import { INBOX_RELAYED_TYPES, resolveAnnouncedActivity } from './apRelay';
+import { admitInbound, judgeBoost, judgeProfileUpdate, judgeRelayedCreate } from './inboundGate';
+import { config } from '../../config';
 import { identityDomainOfActor } from './identityDomain';
 import { declaredOriginalUrls } from './declaredOriginal';
 import {
@@ -880,8 +883,26 @@ export class InboxProcessingService {
    * count without flooding anyone's feed.
    */
   private async handleAnnounce(activity: Record<string, unknown>, actorUri: string): Promise<void> {
-    // A community relaying a member's activity, or a boost (`apRelay.ts`).
-    const announced = await resolveAnnouncedActivity(activity, actorUri, INBOX_RELAYED_TYPES);
+    // A community relaying a member's activity, or a boost (`apRelay.ts`). A
+    // relayed `Create` nobody here asked for is not even verified (`inboundGate`);
+    // the other relayed types only act on what is already held.
+    const announced = await resolveAnnouncedActivity(
+      activity,
+      actorUri,
+      INBOX_RELAYED_TYPES,
+      (embedded, type) =>
+        type === 'Create'
+          ? admitInbound('relay', () => {
+              const object = asRecord(embedded.object);
+              return judgeRelayedCreate({
+                relayerUri: actorUri,
+                authorUri: extractActorUri(embedded.actor),
+                hasObject: object !== null,
+                addressesLocal: object !== null && addressesLocalUsers(object),
+              });
+            })
+          : Promise.resolve(true),
+    );
     if (announced.kind === 'dropped') {
       logger.debug('[Federation] dropped Announce', { result: announced.reason });
       return;
@@ -902,6 +923,13 @@ export class InboxProcessingService {
       logger.debug('[Federation] dropped Announce because sharing is disabled');
       return;
     }
+
+    // Nothing is resolved or imported for a boost nobody here asked for: a
+    // followed booster or a local target (`inboundGate`).
+    const admitted = await admitInbound('announce', () =>
+      judgeBoost({ boosterUri: actorUri, targetUri: announcedUri, targetPostId: announcedPostId }),
+    );
+    if (!admitted) return;
 
     // Record every booster as a real, listable user — resolve first and skip
     // when unresolvable so we never move the counter without a backing record.
@@ -1016,13 +1044,19 @@ export class InboxProcessingService {
       // and its Graph-imported twin cannot both exist (`post_source_keys` is
       // UNIQUE, and a Graph import skips a legacy bridge row). No ORDER BY has
       // anything to decide.
-      // Independent reads, so they run together. The actor lookup keys off
-      // `actorUri`, a parameter, not off the post — sequencing them cost a round
-      // trip for nothing.
-      const [[existingPost = null], editActor] = await Promise.all([
+      // The sender is resolved only for a post held here (`inboundGate`): an
+      // unheld one takes the Create path, which resolves it after its own gate.
+      // Until that is enforced the two reads run together, as they always have.
+      const resolveAfterLookup = config.federation.inboundGate === 'enforce';
+      const [[existingPost = null], eagerActor] = await Promise.all([
         findPostRecords(editFilter, { orderBy: UNIQUE_MATCH_NO_ORDER, limit: 1 }),
-        actorService.getOrFetchActor(actorUri),
+        resolveAfterLookup ? null : actorService.getOrFetchActor(actorUri),
       ]);
+      await admitInbound('update', async () =>
+        existingPost
+          ? { admit: true, reason: 'held-post' }
+          : { admit: false, reason: 'update-unknown-post' },
+      );
       // A previously rejected Create has no dedup row. If a later Update makes
       // that same object representable, run the normal Create path against its
       // current state; all follower, actor, content and notification guards are
@@ -1031,6 +1065,9 @@ export class InboxProcessingService {
         await this.handleCreate(activity, actorUri, relayedBy);
         return;
       }
+      const editActor = resolveAfterLookup
+        ? await actorService.getOrFetchActor(actorUri)
+        : eagerActor;
       // A poll's tallies and close arrive as an `Update(Question)` that edits
       // nothing else: it carries no `updated` (Mastodon stamps that only on an
       // edit). It refreshes the poll and leaves the post as it was.
@@ -1263,6 +1300,7 @@ export class InboxProcessingService {
       // never landed here. It also became load-bearing the moment a channel
       // started federating as `Organization`: without this, a Mention channel's
       // profile edit would not propagate to another Mention instance.
+      if (!(await admitInbound('update', () => judgeProfileUpdate(actorUri)))) return;
       await actorService.fetchRemoteActor(actorUri);
       logger.debug('[Federation] updated federated actor');
     }
