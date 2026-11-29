@@ -1005,6 +1005,33 @@ for (const workflowName of workflowNames) {
       `deploy-frontends.yml: the promotion job must need candidate and preview-gate, build nothing, and check the export's tree digest against candidate's before it promotes`,
     );
   }
+  // Monotonic promotion: the last guard before the Worker deploy reads what
+  // production serves (inside the lane) and refuses anything not strictly
+  // newer, and the deploy tags the version with its commit so the next
+  // release can read it back. Without the tag every later release would fall
+  // back to the marker; without the guard production could move backwards.
+  const liveIndex = promotionSteps.findIndex(
+    (step) => typeof step?.run === 'string' && step.run.includes('live-frontend-sha.sh'),
+  );
+  const guardIndex = promotionSteps.findIndex(
+    (step) =>
+      typeof step?.run === 'string' &&
+      step.run.includes('require-current-main.sh') &&
+      step?.env?.STALE_RELEASE === 'monotonic' &&
+      String(step?.env?.LIVE_SHA ?? '') ===
+        `\${{ steps.${promotionSteps[liveIndex]?.id}.outputs.live }}`,
+  );
+  const promoteRun = String(promotionSteps[promoteIndex]?.run ?? '');
+  if (
+    liveIndex < 0 ||
+    guardIndex < liveIndex ||
+    guardIndex > promoteIndex ||
+    !/deploy --secrets-file "\$secrets_file" \\\s*--tag "\$DEPLOY_SHA"/.test(promoteRun)
+  ) {
+    failures.push(
+      `deploy-frontends.yml: the promotion must read the live commit (live-frontend-sha.sh), refuse anything not newer with STALE_RELEASE=monotonic before deploying, and deploy with --tag "$DEPLOY_SHA"`,
+    );
+  }
   const previewGate = deploy?.jobs?.['preview-gate'];
   const previewShards = previewGate?.strategy?.matrix?.shard;
   if (

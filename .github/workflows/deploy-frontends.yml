@@ -114,16 +114,20 @@ jobs:
           else
             bash .github/scripts/release-provenance.sh
           fi
-      # Checked here as well as in the deploy job, and this one is what keeps
-      # the release lane ordered: a run whose SHA main has already left never
-      # reaches the concurrency group, so it cannot displace a newer release
-      # waiting there (GitHub cancels a PENDING run when another queues behind
-      # it). Neutral, not red — the newer head's release carries this commit.
-      - name: Skip a commit main has already moved past
+      # Monotonic releases (2026-11-29). A commit is released while it is ON
+      # main, not only while it is main's head: with merges every 8-10 minutes
+      # and a ~25-minute release, "head only" meant every release went stale
+      # before its promotion and production stopped moving (05:02 to the
+      # evening that day). Every stage before the promotion checks `on-main`;
+      # the promotion, inside the release lane, checks `monotonic` against what
+      # the shell Worker serves, so production only moves forward: an older
+      # release that reaches the lane after a newer one promoted is skipped.
+      # Neutral, not red, either way.
+      - name: Skip a commit that is not on main
         id: current
         if: steps.provenance.outputs.release == 'true'
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
       # The scope diff runs from the `deployed/frontend` marker to the
       # candidate, so it needs the marker tags and the history that connects
@@ -133,7 +137,15 @@ jobs:
       # narrowed scope.
       - name: Fetch the history and markers the scope diff needs
         if: steps.current.outputs.current == 'true'
-        run: git fetch --unshallow --tags --no-recurse-submodules origin
+        # The guard above may have deepened the clone (never completed it, but
+        # a short history can end complete), and --unshallow refuses a
+        # complete repository.
+        run: |
+          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+            git fetch --unshallow --tags --no-recurse-submodules origin
+          else
+            git fetch --tags --no-recurse-submodules origin
+          fi
       - name: Detect frontend deployment scope
         id: filter
         if: steps.current.outputs.current == 'true'
@@ -176,7 +188,7 @@ jobs:
       - name: Verify current main before building
         id: current_build
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
@@ -277,7 +289,7 @@ jobs:
         id: current_changes
         if: steps.current_build.outputs.current == 'true'
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
 
       # `bunx wrangler`, NOT `cloudflare/wrangler-action` (forbidden fleet-wide).
@@ -441,10 +453,22 @@ jobs:
           fi
           echo "Promoting tree digest $digest."
 
+      # Inside the release lane, so no other promotion can change the answer
+      # between this read and the deploy below.
+      - name: Read which commit production serves
+        id: live
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: bash .github/scripts/live-frontend-sha.sh
+
+      # Forward only: on main, and strictly newer than what is live.
       - name: Re-verify current main before production promotion
         id: current_release
         env:
-          STALE_RELEASE: skip
+          STALE_RELEASE: monotonic
+          LIVE_SHA: ${{ steps.live.outputs.live }}
         run: bash .github/scripts/require-current-main.sh
 
       # The same export is intentionally tested as a Pages preview first. Its
@@ -524,7 +548,10 @@ jobs:
           secrets_file="$(mktemp)"
           trap 'rm -f "$secrets_file"' EXIT
           jq -n --arg key "$MENTION_SHELL_ACCESS_KEY" '{SHELL_ACCESS_KEY: $key}' >"$secrets_file"
-          bunx "wrangler@$WRANGLER_VERSION" deploy --secrets-file "$secrets_file"
+          # --tag names the commit on the Worker version: live-frontend-sha.sh
+          # reads it back, and a rollback keeps it with the version.
+          bunx "wrangler@$WRANGLER_VERSION" deploy --secrets-file "$secrets_file" \
+            --tag "$DEPLOY_SHA" --message "Mention web $DEPLOY_SHA"
 
       # The Worker has no per-deployment URL to smoke the way a Pages preview
       # does: `wrangler deploy` replaces what `shell.mention.earth` serves, in one
