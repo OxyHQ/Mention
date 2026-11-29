@@ -17,7 +17,7 @@ import { insertPostRecord } from '../../db/posts/postRepository';
 import type { PostRecordInput } from '../../db/posts/postRecord';
 import { adminScriptCursors } from '../../db/schema/adminScripts';
 import { notifications } from '../../db/schema/discovery';
-import { bookmarks, likes } from '../../db/schema/engagement';
+import { bookmarks, likes, postOriginEngagement } from '../../db/schema/engagement';
 import {
   federatedActors,
   federatedFollows,
@@ -227,6 +227,18 @@ describe('which posts go', () => {
 
     expect(await exists(post.id)).toBe(false);
     expect(await getDb().select().from(likes).where(eq(likes.postId, post.id))).toEqual([]);
+  });
+
+  it('deletes a post whose origin totals are stored, and the totals with it', async () => {
+    const post = await federated();
+    await getDb()
+      .insert(postOriginEngagement)
+      .values({ postId: post.id, source: 'activitypub', likes: 500, observedAt: RECENT });
+
+    const report = await run();
+
+    expect(report.posts?.deleted).toBe(1);
+    expect(await getDb().select().from(postOriginEngagement)).toEqual([]);
   });
 
   it('keeps what a local user engaged with or depends on', async () => {

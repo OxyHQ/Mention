@@ -76,6 +76,11 @@ export interface ScriptScopeDeclaration {
  */
 export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
   // ── Whole-table. Every one of these has a file in ISOLATED_DATABASE_FILES. ──
+  recomputeFederatedEngagement: {
+    scope: 'whole-table',
+    reason:
+      'Pages every federated post by primary key (`federation_activity_id is not null`) and rewrites its like counter from the `likes` rows.',
+  },
   migrateGifLibraryToApplicationFiles: {
     scope: 'whole-table',
     reason: "Every gifs row with storage = 'federation_cache', and every post naming its files.",

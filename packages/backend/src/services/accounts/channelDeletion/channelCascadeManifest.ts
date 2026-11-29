@@ -407,6 +407,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'What each transport copy of a destroyed post said. `ON DELETE CASCADE` on `posts.id`.',
   },
   {
+    table: 'post_origin_engagement',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: "The origin network's engagement totals for a destroyed post. `ON DELETE CASCADE` on `posts.id`.",
+  },
+  {
     table: 'post_link_previews',
     column: 'postId',
     scope: 'channel-posts',

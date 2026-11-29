@@ -47,6 +47,7 @@ const {
   bookmarks: pgBookmarks,
   entityFollows: pgEntityFollows,
   likes: pgLikes,
+  postOriginEngagement: pgPostOriginEngagement,
   postSubscriptions: pgPostSubscriptions,
 } = await import('../../db/schema/engagement');
 const { notifications: pgNotifications } = await import('../../db/schema/discovery');
@@ -411,6 +412,10 @@ async function seed(): Promise<void> {
     { userId: 'oxy-blocked', postId: P.localPost, value: 1 },
   ]);
   await db.insert(pgBookmarks).values({ userId: 'oxy-local', postId: P.blockedPost });
+  // The blocked origin's own totals, which go with the post.
+  await db
+    .insert(pgPostOriginEngagement)
+    .values({ postId: P.blockedPost, source: 'activitypub', observedAt: new Date() });
 
   await db.insert(pgNotifications).values([
     {

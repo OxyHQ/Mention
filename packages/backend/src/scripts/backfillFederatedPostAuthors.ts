@@ -311,14 +311,19 @@ async function processOrphan(orphan: OrphanRow): Promise<keyof Omit<Counters, 's
     // actor URI to resolve here (a gone object yields none), so the post is dead.
     if (!DELETE_GONE) return 'gone';
     if (!APPLY) return 'deleteCandidates';
-    await assertPostsSafeToDelete(`backfillFederatedPostAuthors:${orphan.id}`, [
-      {
-        id: orphan.id,
-        uris: [orphan.federation?.activityId, orphan.federation?.url].filter(
-          (value): value is string => typeof value === 'string' && value.length > 0,
-        ),
-      },
-    ]);
+    await assertPostsSafeToDelete(
+      `backfillFederatedPostAuthors:${orphan.id}`,
+      [
+        {
+          id: orphan.id,
+          uris: [orphan.federation?.activityId, orphan.federation?.url].filter(
+            (value): value is string => typeof value === 'string' && value.length > 0,
+          ),
+        },
+      ],
+      // The origin's totals describe only this post and cascade with it.
+      { removedByCascade: ['post_origin_engagement.post_id'] },
+    );
     await deletePostRecord(orphan.id, undefined);
     return 'deleted';
   }

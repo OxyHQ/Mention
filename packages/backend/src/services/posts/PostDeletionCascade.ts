@@ -3,18 +3,18 @@ import { eventAttendance } from '../../db/schema/events';
  * Everything that has to happen when a `Post` row is deleted, for the LIVE
  * delete path — the route every user hits, not an administrative sweep.
  *
- * ## SEVEN references, not thirteen, and the boundary is the database's
+ * ## SEVEN references need this module, and the boundary is the database's
  *
- * {@link PostReferenceProbeName} enumerates thirteen ways a row can name a
- * post. **Six of them are `ON DELETE CASCADE` on `posts.id`** — `polls`,
- * `articles`, `likes`, `bookmarks`, `post_recent_repliers` and
- * `engagement_outbox` (plus seven more child tables nothing probes) — so
- * Postgres removes them inside the same `DELETE` statement that removes the
- * post. Writing a leg for those would re-implement work the database has
- * already done, and it would be **permanently untestable**: the residue check
- * runs after the delete, when the rows are gone either way, so it cannot tell
- * "my leg ran" from "the FK ran". A leg nothing can ever prove ran is
- * indistinguishable from a leg that never worked.
+ * {@link PostReferenceProbeName} enumerates the ways a row can name a post.
+ * **Most of them are `ON DELETE CASCADE` on `posts.id`** — `polls`, `articles`,
+ * `likes`, `bookmarks`, `post_recent_repliers`, `engagement_outbox`,
+ * `post_evaluations`, `post_corrections` and `post_origin_engagement` (plus more
+ * child tables nothing probes) — so Postgres removes them inside the same
+ * `DELETE` statement that removes the post. Writing a leg for those would
+ * re-implement work the database has already done, and it would be **permanently
+ * untestable**: the residue check runs after the delete, when the rows are gone
+ * either way, so it cannot tell "my leg ran" from "the FK ran". A leg nothing
+ * can ever prove ran is indistinguishable from a leg that never worked.
  *
  * The seven that need explicit handling are exactly the shapes a foreign key
  * cannot express: polymorphic (`notifications.entity_id`,
@@ -22,11 +22,11 @@ import { eventAttendance } from '../../db/schema/events';
  * id-keyed (`feed_interactions.post_uri`), a JSON blob
  * (`federation_delivery_queue.activity_json`), and the two gate tables whose
  * `post_id` is plain `text()` because a gate is upserted on `post_uri` without
- * proving the post exists. **Do not "complete" this module by adding the six
- * back.**
+ * proving the post exists. **Do not "complete" this module by adding the
+ * database's back.**
  *
- * They are not claimed to the residue check either. Claiming them would make it
- * re-run six probes on a user-facing route to verify something the schema
+ * Those are not claimed to the residue check either. Claiming them would make it
+ * re-run their probes on a user-facing route to verify something the schema
  * guarantees structurally — and an FK that went missing is caught by the
  * schema/migration parity gate, which is where a schema regression belongs.
  * They are exported as {@link POST_REFERENCES_REMOVED_BY_DATABASE} so an
@@ -147,6 +147,8 @@ const POST_REFERENCE_DISPOSITION: Record<PostReferenceProbeName, ReferenceDispos
   'articles.post_id': 'database',
   'likes.post_id': 'database',
   'bookmarks.post_id': 'database',
+  // The origin's totals for a post that is gone describe nothing.
+  'post_origin_engagement.post_id': 'database',
   'post_recent_repliers.post_id': 'database',
   'engagement_outbox.payload_post_id': 'database',
   /**

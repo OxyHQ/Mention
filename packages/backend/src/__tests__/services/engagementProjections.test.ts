@@ -2,6 +2,7 @@
  * The two engagement projections and their repair, against REAL rows:
  * `post_recent_repliers` (incremental writer, post-delete repair) and the
  * reconciliation sweep that re-derives both it and `posts.stats_saves_count`.
+ * Also that no counter repair, that sweep included, touches an origin's totals.
  *
  * ## Why one file for three concerns
  *
@@ -54,9 +55,11 @@ import { eq, inArray, sql } from 'drizzle-orm';
 
 import { isForeignKeyViolation } from '@oxy.so/db';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
-import { bookmarks } from '../../db/schema/engagement';
+import { bookmarks, likes, postOriginEngagement } from '../../db/schema/engagement';
 import { postRecentRepliers } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
+import recomputeFederatedEngagement from '../../scripts/recomputeFederatedEngagement';
+import { repairPostCounters } from '../../scripts/repairPostCounters';
 import {
   isRetryableTransactionError,
   reconcileEngagementProjections,
@@ -68,6 +71,12 @@ import {
 } from '../../services/posts/PostRecentReplierService';
 import { withDeadlockRetry } from '../helpers/serviceFixtures';
 import { logger } from '../../utils/logger';
+
+// The recompute one-shot closes the pool when it finishes; this file keeps using it.
+vi.mock('../../scripts/lib/adminScriptLifecycle', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../scripts/lib/adminScriptLifecycle')>()),
+  closeAdminScriptResources: vi.fn(async () => undefined),
+}));
 
 let db: Database;
 const createdPostIds: string[] = [];
@@ -808,5 +817,56 @@ describe('the reconciliation sweep — recent repliers', () => {
     // alice 12:00, bob 11:00, carol 10:00 — dave falls off, and alice's 08:00
     // reply does not give her a second slot.
     expect(await replierIds(parentPostId)).toEqual(['alice', 'bob', 'carol']);
+  });
+});
+
+describe('counter repairs and the origin totals', () => {
+  it('rewrite Mention’s counters and leave post_origin_engagement exactly as it was', async () => {
+    const postId = await seedPost({
+      federationActivityId: 'https://origin-totals.test/notes/1',
+      statsLikesCount: 999,
+      statsRepostsCount: 50,
+      statsCommentsCount: 50,
+      statsSavesCount: 9,
+    });
+    await db.insert(likes).values([
+      { postId, userId: 'origin-totals-mirrored', provenance: 'origin' },
+      { postId, userId: 'origin-totals-local' },
+    ]);
+    await db.insert(postOriginEngagement).values({
+      postId,
+      source: 'activitypub',
+      likes: 1_000,
+      reposts: 200,
+      replies: 30,
+      quotes: 4,
+      includedLikes: 1,
+      includedReposts: 2,
+      localLikes: 1,
+      observedAt: new Date('2026-11-01T00:00:00.000Z'),
+      missCount: 1,
+    });
+    const originRow = () =>
+      db.select().from(postOriginEngagement).where(eq(postOriginEngagement.postId, postId));
+    const before = await originRow();
+
+    vi.stubEnv('CONFIRM_ADMIN_MUTATION', 'recomputeFederatedEngagement');
+    try {
+      await recomputeFederatedEngagement();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    await repairPostCounters({ dryRun: false, postIds: [postId] });
+    await reconcileEngagementProjections();
+
+    const [post] = await db.select().from(posts).where(eq(posts.id, postId));
+    // Every repair ran: the stored counters are now what the rows say.
+    expect(post).toMatchObject({
+      statsLikesCount: 2,
+      statsRepostsCount: 0,
+      statsCommentsCount: 0,
+      statsSavesCount: 0,
+    });
+    expect(await originRow()).toEqual(before);
   });
 });

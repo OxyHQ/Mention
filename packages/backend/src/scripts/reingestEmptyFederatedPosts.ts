@@ -169,14 +169,19 @@ async function reingestEmptyFederatedPosts(): Promise<void> {
 
   const deleteIfUnreferenced = async (post: EmptyFederatedPostRow): Promise<boolean> => {
     try {
-      await assertPostsSafeToDelete(`reingestEmptyFederatedPosts:${post.id}`, [
-        {
-          id: post.id,
-          uris: [post.federation?.activityId, post.federation?.url].filter(
-            (value): value is string => typeof value === 'string' && value.length > 0,
-          ),
-        },
-      ]);
+      await assertPostsSafeToDelete(
+        `reingestEmptyFederatedPosts:${post.id}`,
+        [
+          {
+            id: post.id,
+            uris: [post.federation?.activityId, post.federation?.url].filter(
+              (value): value is string => typeof value === 'string' && value.length > 0,
+            ),
+          },
+        ],
+        // The origin's totals describe only this post and cascade with it.
+        { removedByCascade: ['post_origin_engagement.post_id'] },
+      );
     } catch (error) {
       if (!(error instanceof DeletionPreflightError)) throw error;
       counts.blockedDelete += 1;

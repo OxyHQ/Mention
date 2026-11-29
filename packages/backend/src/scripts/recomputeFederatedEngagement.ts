@@ -3,13 +3,17 @@
  * real `likes` rows that back it. The reply and repost counters, of every post,
  * are `repairPostCounters`.
  *
- * Federated/imported posts (those carrying a `federation.activityId`) once seeded
- * their `stats.likesCount/boostsCount/commentsCount` from remote aggregate totals
- * (`note.likes/shares/replies.totalItems`). Those foreign aggregates had no
- * backing listable records here, so the counters could diverge from reality.
+ * `posts.stats_likes_count` counts what Mention holds: one per `likes` row with
+ * `value = 1`, whether the vote was made here or mirrored from the post's network
+ * (`likes.provenance`). The network's own totals are not part of it. They live in
+ * `post_origin_engagement`, which this script neither reads nor writes, so a run
+ * cannot lower them; the count a reader is shown combines the two
+ * (`services/engagement/displayedEngagement.ts`).
  *
- * Engagement is now relational and native: a like is a `likes` row
- * `(user_id, post_id, value = 1)`.
+ * One exception to keep in mind before a run: older imports seeded this counter
+ * from the remote totals (`likes.totalItems`), with no rows behind them. For a
+ * post that has no `post_origin_engagement` row yet, that seeded number is the
+ * only copy of the origin's total, and recomputing it discards it.
  *
  * This script recomputes each federated post's like counter from those rows and
  * writes it back. It is idempotent (re-running over already-correct posts is a
