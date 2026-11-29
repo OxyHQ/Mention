@@ -66,6 +66,7 @@ import {
 import {
   hasRemoteFollowers,
   pageLocalUsersWithRemoteFollowers,
+  remoteFollowerHostCounts,
 } from '../db/federation/followRepository';
 import { connectPostgres } from '../db/postgres';
 import { logger } from '../utils/logger';
@@ -109,6 +110,8 @@ export interface AnnounceDependencies {
   ): Promise<{ oxyUserId: string; hasRemoteFollowers: boolean } | null>;
   /** Current usernames by Oxy user id; an id missing from the map could not be read. */
   usernamesFor(oxyUserIds: readonly string[]): Promise<Map<string, string>>;
+  /** Accepted remote ActivityPub followers per server host, for the per-candidate report. */
+  remoteFollowerHosts(oxyUserId: string): Promise<Record<string, number>>;
   isSharingEnabled(oxyUserId: string): Promise<boolean>;
   /** Queue one `Update(Person)` to the account's followers. */
   announce(oxyUserId: string, username: string): Promise<void>;
@@ -232,6 +235,16 @@ async function announceBatch(
       result.sharingOff += 1;
       continue;
     }
+    // One line per account that would change, in dry and real runs alike: the
+    // before/after evidence that a handle change kept every remote follow.
+    const followerHosts = await deps.remoteFollowerHosts(id);
+    logger.info(`[${SCRIPT_NAME}] candidate`, {
+      username,
+      from: previous,
+      to: desired,
+      remoteFollowers: Object.values(followerHosts).reduce((sum, n) => sum + n, 0),
+      followerHosts,
+    });
     if (options.dryRun) {
       result.wouldAnnounce += 1;
       continue;
@@ -396,6 +409,7 @@ async function productionDependencies(redis: RedisClientType): Promise<AnnounceD
       if (!oxyUserId) return null;
       return { oxyUserId, hasRemoteFollowers: await hasRemoteFollowers(oxyUserId) };
     },
+    remoteFollowerHosts: (oxyUserId) => remoteFollowerHostCounts(oxyUserId),
     async usernamesFor(oxyUserIds) {
       const found = await lookup.lookupOxyUsers(oxyUserIds, 'federation.handle_announcement');
       const usernames = new Map<string, string>();

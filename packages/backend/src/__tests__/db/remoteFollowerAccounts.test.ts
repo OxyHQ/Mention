@@ -13,6 +13,7 @@ import { closePostgres, connectPostgres } from '../../db/postgres';
 import {
   hasRemoteFollowers,
   pageLocalUsersWithRemoteFollowers,
+  remoteFollowerHostCounts,
 } from '../../db/federation/followRepository';
 import { clearFederationScope, federationScope, seedFollow } from '../helpers/federationFixtures';
 
@@ -90,6 +91,16 @@ describe('local accounts with remote followers', () => {
     expect(await hasRemoteFollowers(local('g'))).toBe(true);
     for (const name of ['b', 'c', 'd', 'nobody']) {
       expect(await hasRemoteFollowers(local(name))).toBe(false);
+    }
+  });
+
+  it('counts accepted remote ActivityPub followers per server host', async () => {
+    const host = new URL(scope.origin).hostname.toLowerCase();
+    expect(await remoteFollowerHostCounts(local('a'))).toEqual({ [host]: 2 });
+    expect(await remoteFollowerHostCounts(local('g'))).toEqual({ [host]: 1 });
+    // Pending, outbound and Bluesky edges are not followers an Update reaches.
+    for (const name of ['b', 'c', 'd', 'nobody']) {
+      expect(await remoteFollowerHostCounts(local(name))).toEqual({});
     }
   });
 });

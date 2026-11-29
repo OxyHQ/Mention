@@ -233,6 +233,32 @@ export async function pageLocalUsersWithRemoteFollowers(
   return rows.map((row) => row.localUserId);
 }
 
+/**
+ * A local account's accepted remote ActivityPub followers, counted per server
+ * host (lowercased). Read-only; used to verify a handle change kept every follow.
+ */
+export async function remoteFollowerHostCounts(
+  localUserId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<Record<string, number>> {
+  const clauses = followClauses({ ...REMOTE_FOLLOWER_EDGE, localUserId }) ?? [];
+  const rows = await db
+    .select({ remoteActorUri: federatedFollows.remoteActorUri })
+    .from(federatedFollows)
+    .where(and(...clauses));
+  const counts: Record<string, number> = {};
+  for (const { remoteActorUri } of rows) {
+    let host = 'unparseable';
+    try {
+      host = new URL(remoteActorUri).hostname.toLowerCase();
+    } catch {
+      // Counted under one bucket rather than dropped, so the total stays exact.
+    }
+    counts[host] = (counts[host] ?? 0) + 1;
+  }
+  return counts;
+}
+
 /** Whether a local account has at least one remote ActivityPub follower. */
 export async function hasRemoteFollowers(
   localUserId: string,
