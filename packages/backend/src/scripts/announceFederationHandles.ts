@@ -21,8 +21,15 @@
  * the durable delivery queue and its retries). The record is written after the
  * Update is queued, so a killed run re-sends at most one Update per account.
  *
- * Candidates: the accounts in `FEDERATION_HANDLE_DOMAIN_ACCOUNTS` (every local
- * federating account for `all`), plus every account with a recorded announcement.
+ * Candidates: the accounts an `Update(Person)` reaches, that is local accounts
+ * with at least one accepted remote ActivityPub follower (`federated_follows`,
+ * inbound), among those in `FEDERATION_HANDLE_DOMAIN_ACCOUNTS` (all of them for
+ * `all`), plus every account with a recorded announcement. NOT `actor_key_pairs`:
+ * signing moved to Oxy and nothing writes that table any more, so it lists only
+ * accounts that federated before the move (measured in production, 2026-11-29: the
+ * QA account had remote followers and no row). An account with no remote follower
+ * has nobody to tell; it is counted as `noRemoteFollowers`, and the actor document
+ * and WebFinger already carry its new handle for anyone who looks it up.
  *
  * ROLLBACK uses the same run. Unset `FEDERATION_HANDLE_DOMAIN` (or empty the list)
  * and deploy, then run this again: every recorded account now differs from its
@@ -49,7 +56,6 @@
  */
 
 import { once } from 'node:events';
-import { asc, gt } from 'drizzle-orm';
 import { ALL_HANDLE_DOMAIN_ACCOUNTS } from '../config';
 import {
   type FederationHandlePolicy,
@@ -57,9 +63,11 @@ import {
   isHandlePolicyActive,
   localAcct,
 } from '../connectors/activitypub/federationHandleDomain';
-import { hasActorKeyPair } from '../db/federation/actorKeyPairRepository';
-import { connectPostgres, getDb } from '../db/postgres';
-import { actorKeyPairs } from '../db/schema/federation';
+import {
+  hasRemoteFollowers,
+  pageLocalUsersWithRemoteFollowers,
+} from '../db/federation/followRepository';
+import { connectPostgres } from '../db/postgres';
 import { logger } from '../utils/logger';
 import { getRedisClient, type RedisClientType } from '../utils/redis';
 import { sleep as realSleep } from '../utils/sleep';
@@ -73,7 +81,7 @@ export const SCRIPT_NAME = 'announceFederationHandles';
 export const ANNOUNCED_HANDLES_KEY = 'ap:federation-handle:announced';
 const RUN_LOCK_KEY = 'ap:federation-handle:announce-lock';
 const RUN_LOCK_TTL_SECONDS = 60 * 60;
-const KEY_PAIR_PAGE = 500;
+const FOLLOWED_PAGE = 500;
 const REDIS_READY_TIMEOUT_MS = 30_000;
 
 /** The announcement record. */
@@ -90,10 +98,15 @@ export interface AnnouncedHandleStore {
 export interface AnnounceDependencies {
   policy: FederationHandlePolicy;
   store: AnnouncedHandleStore;
-  /** Every local federating account (an `actor_key_pairs` row), in pages of Oxy user ids. */
-  localActorIdPages(): AsyncIterable<string[]>;
-  /** The Oxy user id of a local federating account by username, or null (unknown, or never federated). */
-  localActorIdForUsername(username: string): Promise<string | null>;
+  /** Every local account with a remote ActivityPub follower, in pages of Oxy user ids. */
+  followedLocalIdPages(): AsyncIterable<string[]>;
+  /**
+   * A listed username: its Oxy user id and whether it has a remote ActivityPub
+   * follower, or null when no local account has that username.
+   */
+  resolveListedAccount(
+    username: string,
+  ): Promise<{ oxyUserId: string; hasRemoteFollowers: boolean } | null>;
   /** Current usernames by Oxy user id; an id missing from the map could not be read. */
   usernamesFor(oxyUserIds: readonly string[]): Promise<Map<string, string>>;
   isSharingEnabled(oxyUserId: string): Promise<boolean>;
@@ -129,6 +142,8 @@ export interface AnnounceResult {
   sharingOff: number;
   /** Usernames that did not resolve, or ids Oxy could not read: retried by the next run. */
   unresolvable: number;
+  /** Listed accounts with no remote follower: nobody to send an Update to. */
+  noRemoteFollowers: number;
   /** An announcement that threw: retried by the next run. */
   failed: number;
   /** Stopped at MAX_RUNTIME_MS with candidates left. */
@@ -153,14 +168,15 @@ async function collectCandidates(
   const { policy } = deps;
   if (isHandlePolicyActive(policy)) {
     if (policy.accounts === ALL_HANDLE_DOMAIN_ACCOUNTS) {
-      for await (const page of deps.localActorIdPages()) {
+      for await (const page of deps.followedLocalIdPages()) {
         for (const id of page) ids.add(id);
       }
     } else {
       for (const username of policy.accounts) {
-        const id = await deps.localActorIdForUsername(username);
-        if (id) ids.add(id);
-        else result.unresolvable += 1;
+        const account = await deps.resolveListedAccount(username);
+        if (account === null) result.unresolvable += 1;
+        else if (!account.hasRemoteFollowers) result.noRemoteFollowers += 1;
+        else ids.add(account.oxyUserId);
       }
     }
   }
@@ -254,6 +270,7 @@ export async function announceFederationHandles(
     cleared: 0,
     sharingOff: 0,
     unresolvable: 0,
+    noRemoteFollowers: 0,
     failed: 0,
     stopped: false,
   };
@@ -364,24 +381,20 @@ async function productionDependencies(redis: RedisClientType): Promise<AnnounceD
   return {
     policy: federationHandlePolicy,
     store: redisAnnouncedHandleStore(redis),
-    async *localActorIdPages() {
+    async *followedLocalIdPages() {
       let after = '';
       for (;;) {
-        const rows = await getDb()
-          .select({ id: actorKeyPairs.id, oxyUserId: actorKeyPairs.oxyUserId })
-          .from(actorKeyPairs)
-          .where(gt(actorKeyPairs.id, after))
-          .orderBy(asc(actorKeyPairs.id))
-          .limit(KEY_PAIR_PAGE);
-        if (rows.length === 0) return;
-        after = rows[rows.length - 1].id;
-        yield rows.map((row) => row.oxyUserId);
+        const ids = await pageLocalUsersWithRemoteFollowers(after, FOLLOWED_PAGE);
+        if (ids.length === 0) return;
+        after = ids[ids.length - 1];
+        yield ids;
       }
     },
-    async localActorIdForUsername(username) {
+    async resolveListedAccount(username) {
       const user = await resolveOxyUser(username);
-      const id = user ? String(user.id ?? user._id ?? '') : '';
-      return id && (await hasActorKeyPair(id)) ? id : null;
+      const oxyUserId = user ? String(user.id ?? user._id ?? '') : '';
+      if (!oxyUserId) return null;
+      return { oxyUserId, hasRemoteFollowers: await hasRemoteFollowers(oxyUserId) };
     },
     async usernamesFor(oxyUserIds) {
       const found = await lookup.lookupOxyUsers(oxyUserIds, 'federation.handle_announcement');

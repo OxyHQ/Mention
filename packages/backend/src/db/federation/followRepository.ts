@@ -21,7 +21,7 @@
  * would mean a remote server could accept a follow it was never asked about.
  */
 
-import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { federatedFollows } from '../schema/federation';
 
@@ -199,6 +199,46 @@ export async function distinctRemoteActorUris(
     .from(federatedFollows)
     .where(clauses.length > 0 ? and(...clauses) : undefined);
   return rows.map((row) => row.remoteActorUri);
+}
+
+/**
+ * The edges an `Update(Person)` fan-out reaches: accepted ActivityPub follows of
+ * a local account by a remote actor. The same direction and status as the
+ * delivery service's follower read (`listAcceptedInboundFollowerActorUris`),
+ * narrowed to ActivityPub because only an ActivityPub follower has an inbox.
+ */
+export const REMOTE_FOLLOWER_EDGE: FollowFilter = {
+  direction: 'inbound',
+  statuses: ['accepted'],
+  network: 'activitypub',
+};
+
+/**
+ * One page of the local accounts with at least one remote ActivityPub follower,
+ * in `local_user_id` order after `after` (keyset paging; `''` starts). Served by
+ * `federated_follows_local_direction_status_idx`.
+ */
+export async function pageLocalUsersWithRemoteFollowers(
+  after: string,
+  limit: number,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<string[]> {
+  const clauses = followClauses(REMOTE_FOLLOWER_EDGE) ?? [];
+  const rows = await db
+    .selectDistinct({ localUserId: federatedFollows.localUserId })
+    .from(federatedFollows)
+    .where(and(gt(federatedFollows.localUserId, after), ...clauses))
+    .orderBy(asc(federatedFollows.localUserId))
+    .limit(limit);
+  return rows.map((row) => row.localUserId);
+}
+
+/** Whether a local account has at least one remote ActivityPub follower. */
+export async function hasRemoteFollowers(
+  localUserId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<boolean> {
+  return existsFollow({ ...REMOTE_FOLLOWER_EDGE, localUserId }, db);
 }
 
 /** One edge identified by the unique triple, or `null`. */

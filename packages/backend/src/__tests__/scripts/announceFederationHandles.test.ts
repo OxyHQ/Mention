@@ -19,7 +19,10 @@ import {
 const EARTH = 'mention.earth';
 const ORG = 'mention.org';
 
-/** Local federating accounts: Oxy id → username. `carol` never federated (no key pair). */
+/**
+ * Local accounts with remote ActivityPub followers: Oxy id → username. Whether an
+ * account has an `actor_key_pairs` row plays no part (newer accounts have none).
+ */
 const LOCAL: Record<string, string> = {
   u1: 'alice',
   u2: 'bob',
@@ -27,7 +30,8 @@ const LOCAL: Record<string, string> = {
   u4: 'dave',
   u5: 'erin',
 };
-const NOT_FEDERATING: Record<string, string> = { u9: 'carol' };
+/** A local account nobody remote follows. */
+const NO_REMOTE_FOLLOWERS: Record<string, string> = { u9: 'carol' };
 
 class MemoryStore implements AnnouncedHandleStore {
   readonly records = new Map<string, string>();
@@ -78,7 +82,10 @@ function harness(
   const clock = { now: 0 };
   const backlog = [...(overrides.backlog ?? [])];
   const byUsername = new Map(
-    Object.entries(LOCAL).map(([id, username]) => [username.toLowerCase(), id]),
+    Object.entries({ ...LOCAL, ...NO_REMOTE_FOLLOWERS }).map(([id, username]) => [
+      username.toLowerCase(),
+      id,
+    ]),
   );
   const deps: AnnounceDependencies = {
     policy: createFederationHandlePolicy({
@@ -87,15 +94,18 @@ function harness(
       accounts,
     }),
     store,
-    async *localActorIdPages() {
+    async *followedLocalIdPages() {
       const ids = Object.keys(LOCAL);
       yield ids.slice(0, 2);
       yield ids.slice(2);
     },
-    localActorIdForUsername: async (username) => byUsername.get(username.toLowerCase()) ?? null,
+    resolveListedAccount: async (username) => {
+      const oxyUserId = byUsername.get(username.toLowerCase());
+      return oxyUserId ? { oxyUserId, hasRemoteFollowers: oxyUserId in LOCAL } : null;
+    },
     usernamesFor: async (ids) => {
       lookups.push([...ids]);
-      const all = { ...LOCAL, ...NOT_FEDERATING };
+      const all = { ...LOCAL, ...NO_REMOTE_FOLLOWERS };
       return new Map(ids.filter((id) => all[id]).map((id) => [id, all[id]]));
     },
     isSharingEnabled: async (id) => !(overrides.sharingOff ?? []).includes(id),
@@ -134,11 +144,26 @@ describe('announceFederationHandles', () => {
     expect(h.store.records).toEqual(new Map([['u3', `oxyqa@${ORG}`]]));
   });
 
-  it('skips a listed username that is unknown or never federated', async () => {
+  it('announces a listed account with remote followers, whether or not it has a key-pair row', async () => {
+    // The production QA case (2026-11-29): a newer account, remote followers, no
+    // `actor_key_pairs` row. The candidate rule never asks for one.
+    const h = harness(['oxyqa']);
+    const result = await announceFederationHandles(LIVE, h.deps);
+    expect(result).toMatchObject({ candidates: 1, announced: 1, unresolvable: 0 });
+  });
+
+  it('skips a listed account with no remote follower without calling it unresolvable', async () => {
     const h = harness(['oxyqa', 'carol', 'nobody']);
     const result = await announceFederationHandles(LIVE, h.deps);
     expect(h.announced).toEqual([['u3', 'OxyQA']]);
-    expect(result.unresolvable).toBe(2);
+    expect(result).toMatchObject({ candidates: 1, noRemoteFollowers: 1, unresolvable: 1 });
+  });
+
+  it('takes every followed account across pages for `all`, and nobody else', async () => {
+    const h = harness('all');
+    const result = await announceFederationHandles(LIVE, h.deps);
+    expect(h.announced.map(([id]) => id)).toEqual(['u1', 'u2', 'u3', 'u4', 'u5']);
+    expect(result).toMatchObject({ candidates: 5, noRemoteFollowers: 0 });
   });
 
   it('is idempotent: a second run sends nothing', async () => {
