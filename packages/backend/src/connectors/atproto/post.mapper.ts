@@ -880,6 +880,7 @@ async function prepareNormalizedPost(
   post: AtprotoNormalizedPost,
   ownerOxyUserId: string,
   did: string,
+  unrequested?: UnrequestedImport,
 ) {
   const media: MediaItem[] = (post.media ?? []).map((item) => ({
     id: item.id,
@@ -901,6 +902,7 @@ async function prepareNormalizedPost(
   const materialized = await materializeFederatedMedia(media, attachments, ownerOxyUserId, {
     activityId: post.activityId,
     actorUri: did,
+    unrequested,
   });
   const links = await resolveThreadAndQuoteLinks(post);
   const content: PostContent = {
@@ -923,8 +925,9 @@ async function createPostFromNormalized(
   ownerOxyUserId: string,
   did: string,
   instanceDomain: string,
+  unrequested: UnrequestedImport | undefined,
 ): Promise<boolean> {
-  const { content, links } = await prepareNormalizedPost(post, ownerOxyUserId, did);
+  const { content, links } = await prepareNormalizedPost(post, ownerOxyUserId, did, unrequested);
 
   try {
     const created = await getPostCreator().create({
@@ -1322,7 +1325,8 @@ async function importPostViewBatch(
   }
 
   const imported: ImportedView[] = [];
-  for (const { uri } of candidates) {
+  for (const candidate of candidates) {
+    const { uri } = candidate;
     const stored = seen.get(uri);
     const entry = mapped.get(uri);
     if (stored) {
@@ -1336,6 +1340,7 @@ async function importPostViewBatch(
         entry.oxyUserId,
         entry.did,
         entry.instanceDomain,
+        unrequestedOf(candidate),
       );
       // A creation that failed (or lost the dedup race) is listed, not created.
       imported.push({ uri, post: entry.post, created });

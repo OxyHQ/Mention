@@ -360,7 +360,10 @@ clients use the backend's guarded media routes:
 Upstream requests use DNS pinning, private-address denial, redirect
 revalidation, content-type checks, byte limits, stream abort, and timeouts.
 SVG is rejected. Frequently used remote media can be cached in Oxy object
-storage when the cache-write feature is enabled.
+storage when the cache-write feature is enabled. With
+`FEDERATION_UNREQUESTED_MEDIA=enforce`, the media of posts nobody asked for is
+served from its origin and never copied
+([details](./federation-behaviors.md#media-of-posts-nobody-asked-for-originmediats)).
 
 ### Federated banners
 

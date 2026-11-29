@@ -561,6 +561,16 @@ const environmentSchema = z
      * default.
      */
     FEDERATION_MEDIA_CACHE_WRITE_ENABLED: booleanFromEnv(true),
+    /**
+     * The media of a post nobody asked for: `off` copies every remote file into
+     * Oxy at import, `shadow` (default) does the same and counts what `enforce`
+     * would leave at the origin, `enforce` leaves it there, served through the
+     * media proxy and never copied (`connectors/shared/originMedia.ts`).
+     */
+    FEDERATION_UNREQUESTED_MEDIA: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
 
     MENTION_MCP_PUBLIC_URL: z.preprocess(
       emptyAsUndefined,
@@ -1211,6 +1221,7 @@ export const config = {
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,
     crosspostRecheckBatchSize: environment.CROSSPOST_RECHECK_BATCH_SIZE,
     mediaCacheWriteEnabled: environment.FEDERATION_MEDIA_CACHE_WRITE_ENABLED,
+    unrequestedMedia: environment.FEDERATION_UNREQUESTED_MEDIA,
   },
   mcp: {
     resourceUrl: environment.MENTION_MCP_PUBLIC_URL,

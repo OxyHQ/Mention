@@ -1,5 +1,5 @@
 import type { User } from '@oxy.so/core';
-import { createDomainPolicy, createUrlBuilders } from '@oxy.so/federation';
+import { canonicalFederationHost, createDomainPolicy, createUrlBuilders } from '@oxy.so/federation';
 import { config } from '../../config';
 import { logger } from '../../utils/logger';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
@@ -37,6 +37,18 @@ export const FEDERATION_BLOCKS = resolveFederationBlocks(
  * published there.
  */
 const FEDERATION_BLOCKED_DOMAINS = new Set(FEDERATION_BLOCKS.map((block) => block.domain));
+
+/**
+ * Whether a published moderation block covers the host of `url`. Unlike
+ * `isBlockedDomain`, our own domains and the Oxy apex are not blocks.
+ */
+export function isModerationBlockedUrl(url: string): boolean {
+  try {
+    return FEDERATION_BLOCKED_DOMAINS.has(canonicalFederationHost(new URL(url).hostname));
+  } catch {
+    return false;
+  }
+}
 
 export const AP_CONTENT_TYPE = 'application/activity+json';
 

@@ -739,6 +739,95 @@ filter ispresent(federation_import_admission_total)
 **Rolling back** is `FEDERATION_IMPORT_ADMISSION=shadow` (or `off`) and a restart. Posts
 dropped meanwhile are imported by a later read; Bluesky mentions kept as links stay links.
 
+## Media of posts nobody asked for (`originMedia.ts`)
+
+An import copies a remote post's images and videos into Oxy.
+`FEDERATION_UNREQUESTED_MEDIA` (`off`, `shadow` (default) or `enforce`;
+`connectors/shared/originMedia.ts`) lets the media of a post nobody asked for stay
+at its origin instead, served through `/media/proxy`.
+
+**Who asked** is the admission policy above, and nothing else: the road and reason
+of an `UnrequestedImport` (an automatic read of an account nobody here follows,
+and the context it imports). So `FEDERATION_IMPORT_ADMISSION=off` also means
+everything is copied. The author is checked once more per item, so an account
+followed here that is quoted or replied to by a stranger is copied.
+
+Even then an item is copied, as before, when:
+
+| Rule                 | Item                                                                      |
+| -------------------- | ------------------------------------------------------------------------- |
+| `requested`          | somebody asked for the post (or it names no author)                       |
+| `followed`           | its author is followed here                                               |
+| `follows_unreadable` | the follows could not be read                                             |
+| `expiring_url`       | a signed or time-limited URL, or a Meta, TikTok or Discord media host     |
+| `video_format`       | a video that is not `.mp4`, `.m4v`, `.mov` or `.m3u8`                     |
+| `video_geometry`     | a video with no declared width and height, which the Videos lanes require |
+
+`video_format` covers every Bluesky video, and Bridgy Fed's copies: a PDS
+`getBlob` answers a range request with the whole file, which iOS will not play.
+
+**Under `enforce`** the remaining items (`unrequested`) are neither downloaded nor
+queued. Each is stored under its remote URL with `remoteUrl` set and
+`cachedFromFederation: false`, keeping the declared width, height, orientation,
+duration and alt text. An edit of such a post leaves its media there too, until
+its author is followed.
+
+- **The proxy queues no copy** of a URL every holding post left at the origin,
+  while nobody here follows their authors (`post_media_media_id_idx`), nor of the
+  segments of such a playlist (`origin=1` on the rewritten URIs). Following the
+  author lets the next view cache it, as any remote media.
+- **Blocked hosts.** `/media/proxy` and `/media/poster` answer 403 for a host on
+  the published blocklist, redirects included. Matching is the blocklist's exact
+  host, so a blocked instance's separate file host needs its own entry.
+
+**What is given up** for those items, compared with a copy:
+
+- The file lasts as long as the origin serves it. A deletion, a closed server or a
+  moved account loses it. An item already gone at import is no longer detected and
+  dropped: the post shows a broken item.
+- No Oxy variants: a thumbnail is the full original. No Oxy HLS ladder: a video
+  plays as uploaded.
+- A video poster is extracted by `/media/poster` on each request that misses the
+  client's own cache, and never stored.
+- Each view fetches from the origin, from this API's addresses; nothing caches in
+  front of it. An origin that rate-limits those addresses shows broken media.
+- Oxy never holds the file, so Oxy's file takedown cannot reach it: removing the
+  post, or blocking the host, is what stops it. Report evidence declares it as
+  `not_rehosted`. Browsers may keep a proxied response for a day.
+- A video that declares no duration stays eligible for the Videos lanes however
+  short, since an unknown duration qualifies and Oxy never measures it.
+- Nothing copies these later on its own. A transport copy merged from a second
+  network may still be hosted.
+
+A domain purge needs nothing new: it removes the posts and any cache rows for
+their URLs, and there is no Oxy file to delete.
+
+**Measuring** (CloudWatch EMF, `Mention/Backend`):
+
+- `federation_media_hosting_total`: one per remote item an import offered,
+  with `mode`, `rule`, `media_type`, `road`, `reason` and `copied`.
+- `federation_media_hosting_bytes_total`: bytes copied, with the same labels
+  but `copied`. In `shadow`, `rule = "unrequested"` is what `enforce` would not
+  copy. It is an upper bound on storage saved (Oxy stores identical files once),
+  and it leaves out video posters and Oxy's own renditions. `enforce` downloads
+  nothing, so it counts items only.
+- `media_proxy_origin_only_total` and `media_proxy_blocked_host_total`
+  (`enforce`): proxy requests streamed without queueing, and refused.
+
+```
+filter ispresent(federation_media_hosting_total)
+| stats sum(federation_media_hosting_total) by mode, rule, media_type, reason, copied
+```
+
+```
+filter ispresent(federation_media_hosting_bytes_total)
+| stats sum(federation_media_hosting_bytes_total) by mode, rule, media_type, reason
+```
+
+**Rolling back** is `FEDERATION_UNREQUESTED_MEDIA=shadow` (or `off`) and a
+restart: new imports are copied again and the proxy caches on view as before.
+Items stored meanwhile keep their remote URLs; no backfill copies them.
+
 ## What a profile view spends (`connectors/profileViewAdmission.ts`)
 
 Any request can open a profile, signed in or not, and a view is the only read an account nobody

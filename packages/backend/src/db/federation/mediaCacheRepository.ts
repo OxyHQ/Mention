@@ -20,6 +20,8 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { type FEDERATED_MEDIA_CACHE_STATES, federatedMediaCache } from '../schema/federation';
+import { postMedia } from '../schema/postContent';
+import { posts } from '../schema/posts';
 
 /** Lifecycle state of one remote media URL. See `db/schema/federation.ts`. */
 export type FederatedMediaCacheState = (typeof FEDERATED_MEDIA_CACHE_STATES)[number];
@@ -82,6 +84,32 @@ export async function lookupMediaCacheRow(
     posterFileId: optional(row.posterFileId),
     contentType: optional(row.contentType),
   };
+}
+
+/** The holders of one URL read by {@link findPostMediaHolders}. */
+const MEDIA_HOLDER_LIMIT = 20;
+
+/** A post holding a URL as its media: how it stores the item, and whose it is. */
+export interface PostMediaHolder {
+  /** `false` when the bytes were deliberately left at the origin; null when not recorded. */
+  cachedFromFederation: boolean | null;
+  actorUri: string | null;
+}
+
+/** Posts whose shared media names `remoteUrl` (`post_media_media_id_idx`), bounded. */
+export async function findPostMediaHolders(
+  remoteUrl: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<PostMediaHolder[]> {
+  return db
+    .select({
+      cachedFromFederation: postMedia.cachedFromFederation,
+      actorUri: posts.federationActorUri,
+    })
+    .from(postMedia)
+    .innerJoin(posts, eq(posts.id, postMedia.postId))
+    .where(eq(postMedia.mediaId, remoteUrl))
+    .limit(MEDIA_HOLDER_LIMIT);
 }
 
 /** Bump `last_accessed_at` on an existing row. A missing row is a no-op. */

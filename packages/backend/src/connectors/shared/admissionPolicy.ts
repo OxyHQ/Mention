@@ -110,6 +110,26 @@ function followSpellings(actorUri: string): string[] {
 }
 
 /**
+ * The accounts among `actorUris` no local user follows (an accepted outbound
+ * follow, under either spelling of a bridged Bluesky account). Throws when the
+ * follows cannot be read.
+ */
+export async function findUnfollowedAuthors(
+  actorUris: readonly string[],
+): Promise<ReadonlySet<string>> {
+  const uris = [...new Set(actorUris)];
+  if (uris.length === 0) return NOBODY;
+  const followed = new Set(
+    await distinctRemoteActorUris({
+      remoteActorUris: uris.flatMap(followSpellings),
+      direction: 'outbound',
+      statuses: ['accepted'],
+    }),
+  );
+  return new Set(uris.filter((uri) => !followSpellings(uri).some((s) => followed.has(s))));
+}
+
+/**
  * The accounts among `actorUris` whose posts nobody asked for under `origin`:
  * those no local user follows, when the origin is automatic. None for a
  * requested origin, with the policy `off`, or when the follows cannot be read
@@ -120,17 +140,8 @@ export async function findUnrequestedAuthors(
   actorUris: readonly string[],
 ): Promise<ReadonlySet<string>> {
   if (config.federation.importAdmission === 'off' || !AUTOMATIC_ORIGINS.has(origin)) return NOBODY;
-  const uris = [...new Set(actorUris)];
-  if (uris.length === 0) return NOBODY;
   try {
-    const followed = new Set(
-      await distinctRemoteActorUris({
-        remoteActorUris: uris.flatMap(followSpellings),
-        direction: 'outbound',
-        statuses: ['accepted'],
-      }),
-    );
-    return new Set(uris.filter((uri) => !followSpellings(uri).some((s) => followed.has(s))));
+    return await findUnfollowedAuthors(actorUris);
   } catch (error) {
     logger.warn('[Federation] import admission could not read follows', { error });
     return NOBODY;
