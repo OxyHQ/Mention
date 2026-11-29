@@ -13,6 +13,7 @@ import { RiEditLine } from '@oxy.so/bloom/icons/RiEditLine';
 import { RiImageLine } from '@oxy.so/bloom/icons/RiImageLine';
 import { RiListCheck3 } from '@oxy.so/bloom/icons/RiListCheck3';
 import { useTranslation } from 'react-i18next';
+import i18n from '@/lib/i18n';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { HydratedPost } from '@mention/shared-types';
@@ -62,23 +63,22 @@ export interface ScheduledPostsListProps {
 export async function confirmAndCancel(params: {
   post: HydratedPost;
   onCancel: (postId: string) => Promise<void>;
-  t: (key: string, options?: Record<string, unknown>) => string;
 }): Promise<boolean> {
-  const { post, onCancel, t } = params;
+  const { post, onCancel } = params;
   const pastDue = isPastDue(post);
 
   const confirmed = await confirmDialog({
-    title: t('compose.scheduled.cancelTitle', { defaultValue: 'Cancel scheduled post' }),
+    title: i18n.t('compose.scheduled.cancelTitle', { defaultValue: 'Cancel scheduled post' }),
     message: pastDue
-      ? t('compose.scheduled.cancelConfirmPastDue', {
+      ? i18n.t('compose.scheduled.cancelConfirmPastDue', {
           defaultValue:
             'Its time has passed, so it may already have been published. Either way this post will be deleted.',
         })
-      : t('compose.scheduled.cancelConfirm', {
+      : i18n.t('compose.scheduled.cancelConfirm', {
           defaultValue: 'This post will be deleted and never published.',
         }),
-    okText: t('compose.scheduled.cancelConfirmAction', { defaultValue: 'Cancel post' }),
-    cancelText: t('common.cancel'),
+    okText: i18n.t('compose.scheduled.cancelConfirmAction', { defaultValue: 'Cancel post' }),
+    cancelText: i18n.t('common.cancel'),
     destructive: true,
   });
 
@@ -88,14 +88,16 @@ export async function confirmAndCancel(params: {
 
   try {
     await onCancel(post.id);
-    toast(t('compose.scheduled.cancelled', { defaultValue: 'Scheduled post cancelled' }), {
+    toast(i18n.t('compose.scheduled.cancelled', { defaultValue: 'Scheduled post cancelled' }), {
       type: 'success',
     });
     return true;
   } catch (error) {
     logger.error('Error cancelling scheduled post', error);
     toast(
-      t('compose.scheduled.cancelError', { defaultValue: 'Failed to cancel the scheduled post' }),
+      i18n.t('compose.scheduled.cancelError', {
+        defaultValue: 'Failed to cancel the scheduled post',
+      }),
       { type: 'error' },
     );
     return false;
@@ -129,12 +131,12 @@ const ScheduledPostsList: React.FC<ScheduledPostsListProps> = ({
     async (post: HydratedPost) => {
       setCancellingId(post.id);
       try {
-        await confirmAndCancel({ post, onCancel, t });
+        await confirmAndCancel({ post, onCancel });
       } finally {
         setCancellingId(null);
       }
     },
-    [onCancel, t],
+    [onCancel],
   );
 
   const getPreview = useCallback(
