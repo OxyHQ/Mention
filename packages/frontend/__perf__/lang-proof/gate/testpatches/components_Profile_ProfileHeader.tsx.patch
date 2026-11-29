@@ -64,8 +64,28 @@ index bd9645e..4951a1c 100644
      }
    });
  });
+diff --git a/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx b/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
+index e829657b2..cf064feeb 100644
+--- a/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
++++ b/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
+@@ -102,9 +102,13 @@ describe('profile tab row surface', () => {
+  * none names the theme background.
+  */
+ describe('profile avatar ring surface', () => {
+-  const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
++  const { existsSync, readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
+   const { resolve } = jest.requireActual<typeof import('node:path')>('node:path');
+-  const read = (file: string) => readFileSync(resolve(__dirname, '..', file), 'utf8');
++  // A module migrated to Bloom is read from its `.bloom` file.
++  const read = (file: string) => {
++    const at = resolve(__dirname, '..', file);
++    return readFileSync(existsSync(at) ? at : at.replace(/\.tsx?$/, '.bloom'), 'utf8');
++  };
+ 
+   it.each(['ProfileHeader.tsx', 'ChannelHeader.tsx', 'ProfileSkeleton.tsx'])(
+     '%s rings the avatar in the surface fill',
 diff --git a/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts b/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
-index 2769a9f..d6caee2 100644
+index 2769a9f41..07aeb1c88 100644
 --- a/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
 +++ b/packages/frontend/components/Profile/__tests__/editProfilePresentation.test.ts
 @@ -1,14 +1,18 @@
@@ -91,35 +111,21 @@ index 2769a9f..d6caee2 100644
      expect(route).toMatch(/createSettingsRoute\('edit-profile'\)/);
      expect(read('components/settings/settingsRoutes.ts')).toMatch(/'edit-profile'/);
    });
-@@ -17,7 +21,10 @@ describe('Edit Profile presentation', () => {
+@@ -17,9 +21,14 @@ describe('Edit Profile presentation', () => {
      const banner = read('components/Profile/EditProfile/BannerSection.tsx');
      expect(banner).toMatch(/aspectRatio: 3/);
      // Named in JSX (`accessibilityLabel={…}`) or in the Bloom language (`.label(…)`).
 -    expect(banner).toMatch(/(accessibilityLabel=\{|\.label\()`\$\{t\('common\.edit'\)\}/);
+-    expect(banner).toMatch(/(accessibilityLabel=\{|\.label\()`\$\{t\('common\.remove'\)\}/);
+-    expect(banner).toMatch(/defaultVisibility: 'public'/);
 +    // TS's template, or Bloom's interpolation (`.label("\(t("common.edit")) …")`).
 +    expect(banner).toMatch(
 +      /(accessibilityLabel=\{|\.label\()`\$\{t\('common\.edit'\)\}|\.label\("\\\(t\("common\.edit"\)\)/,
 +    );
-     expect(banner).toMatch(/(accessibilityLabel=\{|\.label\()`\$\{t\('common\.remove'\)\}/);
-     expect(banner).toMatch(/defaultVisibility: 'public'/);
++    expect(banner).toMatch(
++      /(accessibilityLabel=\{|\.label\()`\$\{t\('common\.remove'\)\}|\.label\("\\\(t\("common\.remove"\)\)/,
++    );
++    expect(banner).toMatch(/defaultVisibility: ['"]public['"]/);
    });
-diff --git a/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx b/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
-index e829657b2..cf064feeb 100644
---- a/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
-+++ b/packages/frontend/components/Profile/__tests__/profileChromeSurface.test.tsx
-@@ -102,9 +102,13 @@ describe('profile tab row surface', () => {
-  * none names the theme background.
-  */
- describe('profile avatar ring surface', () => {
--  const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
-+  const { existsSync, readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
-   const { resolve } = jest.requireActual<typeof import('node:path')>('node:path');
--  const read = (file: string) => readFileSync(resolve(__dirname, '..', file), 'utf8');
-+  // A module migrated to Bloom is read from its `.bloom` file.
-+  const read = (file: string) => {
-+    const at = resolve(__dirname, '..', file);
-+    return readFileSync(existsSync(at) ? at : at.replace(/\.tsx?$/, '.bloom'), 'utf8');
-+  };
+ });
  
-   it.each(['ProfileHeader.tsx', 'ChannelHeader.tsx', 'ProfileSkeleton.tsx'])(
-     '%s rings the avatar in the surface fill',

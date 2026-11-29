@@ -1,0 +1,50 @@
+diff --git a/packages/frontend/components/providers/__tests__/predictiveBackNavigation.test.ts b/packages/frontend/components/providers/__tests__/predictiveBackNavigation.test.ts
+index 082e0be14..a5c7fad90 100644
+--- a/packages/frontend/components/providers/__tests__/predictiveBackNavigation.test.ts
++++ b/packages/frontend/components/providers/__tests__/predictiveBackNavigation.test.ts
+@@ -14,7 +14,10 @@ function walk(directory: string): string[] {
+   return readdirSync(directory).flatMap((entry) => {
+     const path = join(directory, entry);
+     if (statSync(path).isDirectory()) return walk(path);
+-    return /\.[jt]sx?$/.test(path) && !/\.(test|spec)\.[jt]sx?$/.test(path) ? [path] : [];
++    // A route migrated to Bloom is its `.bloom` file (its `.d.bloom.ts` declarations are not one).
++    return /\.([jt]sx?|bloom)$/.test(path) && !/\.(test|spec)\.[jt]sx?$/.test(path) && !/\.d\.bloom\.ts$/.test(path)
++      ? [path]
++      : [];
+   });
+ }
+ 
+@@ -51,19 +54,23 @@ describe('Android predictive-back navigation wiring', () => {
+         .filter((name) => /^(?:Experimental)?Stack(?:\s+as\s+\w+)?$/.test(name))
+         .map(() => path),
+     );
+-    const languageStacks = navigationSources.filter(({ source }) =>
+-      /import\s*\{[^}]*\bStack\b[^}]*\}\s*from\s*['"]@oxy\.so\/bloom-language\/router['"]/.test(
+-        source,
+-      ),
++    // A `.bloom` layout draws the language's own Stack (`struct X: Layout { … Stack() }`), unimported.
++    const languageStacks = navigationSources.filter(
++      ({ path, source }) =>
++        /import\s*\{[^}]*\bStack\b[^}]*\}\s*from\s*['"]@oxy\.so\/bloom-language\/router['"]/.test(source) ||
++        (path.endsWith('.bloom') && /:\s*Layout\b/.test(source) && /\bStack\(/.test(source)),
+     );
++    const byModule = (path: string) => path.replace(/\.(tsx|bloom)$/, '');
+ 
+     expect(routerStacks).toEqual([]);
+-    expect(languageStacks.map(({ path }) => path.slice(appRoot.length + 1)).sort()).toEqual([
+-      '(app)/(tabs)/(home)/_layout.tsx',
+-      '(app)/(tabs)/notifications/_layout.tsx',
+-      '(app)/(tabs)/you/_layout.tsx',
+-      '(app)/_layout.tsx',
+-    ]);
++    expect(languageStacks.map(({ path }) => byModule(path.slice(appRoot.length + 1))).sort()).toEqual(
++      [
++        '(app)/(tabs)/(home)/_layout.tsx',
++        '(app)/(tabs)/notifications/_layout.tsx',
++        '(app)/(tabs)/you/_layout.tsx',
++        '(app)/_layout.tsx',
++      ].map(byModule),
++    );
+   });
+ 
+   it('keeps the hidden-header crash workaround installed', () => {
