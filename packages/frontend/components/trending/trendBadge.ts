@@ -1,6 +1,6 @@
-import type { TFunction } from 'i18next';
 import { NEW_TREND_MAX_AGE_MS } from '@mention/shared-types/trending';
 import type { Trend } from '@/interfaces/Trend';
+import i18n from '@/lib/i18n';
 
 const MS_PER_HOUR = 60 * 60 * 1000;
 const HOURS_PER_DAY = 24;
@@ -22,14 +22,16 @@ export interface TrendBadge {
  * run's age. A row without `firstSeenAt` (written before the field) falls back
  * to the run onset, and one with no `startedAt` at all gets NO badge rather than
  * a guessed one.
+ *
+ * Its text is in the app's language when it is called (`@/lib/i18n`); a row calling it in render
+ * re-renders on a language switch through its own `useTranslation()`.
  */
 export function getTrendBadge(
   trend: Pick<Trend, 'status' | 'startedAt' | 'firstSeenAt'>,
-  t: TFunction,
   now: number = Date.now(),
 ): TrendBadge | null {
   if (trend.status === 'hot') {
-    return { text: t('trend.badge.hot', { defaultValue: 'Hot' }), tone: 'hot' };
+    return { text: i18n.t('trend.badge.hot', { defaultValue: 'Hot' }), tone: 'hot' };
   }
   if (!trend.startedAt) return null;
 
@@ -42,16 +44,19 @@ export function getTrendBadge(
   if (ageMs < NEW_TREND_MAX_AGE_MS) {
     const firstSeenAt = trend.firstSeenAt ? Date.parse(trend.firstSeenAt) : startedAt;
     const isNew = !Number.isNaN(firstSeenAt) && now - firstSeenAt < NEW_TREND_MAX_AGE_MS;
-    return isNew ? { text: t('trend.badge.new', { defaultValue: 'New' }), tone: 'new' } : null;
+    return isNew ? { text: i18n.t('trend.badge.new', { defaultValue: 'New' }), tone: 'new' } : null;
   }
 
   const hours = Math.floor(ageMs / MS_PER_HOUR);
   if (hours < HOURS_PER_DAY) {
     return {
-      text: t('trend.badge.hoursAgo', { count: hours, defaultValue: `${hours}h` }),
+      text: i18n.t('trend.badge.hoursAgo', { count: hours, defaultValue: `${hours}h` }),
       tone: 'age',
     };
   }
   const days = Math.floor(hours / HOURS_PER_DAY);
-  return { text: t('trend.badge.daysAgo', { count: days, defaultValue: `${days}d` }), tone: 'age' };
+  return {
+    text: i18n.t('trend.badge.daysAgo', { count: days, defaultValue: `${days}d` }),
+    tone: 'age',
+  };
 }

@@ -1,11 +1,15 @@
-import type { TFunction } from 'i18next';
 import { MtnConfig } from '@mention/shared-types/mtn/config';
 import { NEW_TREND_MAX_AGE_MS } from '@mention/shared-types/trending';
 import { getTrendBadge } from '@/components/trending/trendBadge';
 
-// Echo the default so the assertions read as the text a reader sees.
-const t = ((_key: string, options?: { defaultValue?: string }) =>
-  options?.defaultValue ?? '') as unknown as TFunction;
+// The badge localizes through the app's i18n; echo the default so the assertions read as the
+// text a reader sees.
+jest.mock('@/lib/i18n', () => ({
+  __esModule: true,
+  default: {
+    t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? '',
+  },
+}));
 
 const now = Date.parse('2026-10-15T10:00:00Z');
 const MINUTE = 60_000;
@@ -18,12 +22,12 @@ describe('getTrendBadge', () => {
   });
 
   it('switches from new to age exactly at the shared window', () => {
-    expect(getTrendBadge({ startedAt: ago(newWindowMinutes - 1) }, t, now)?.tone).toBe('new');
-    expect(getTrendBadge({ startedAt: ago(newWindowMinutes) }, t, now)?.tone).toBe('age');
+    expect(getTrendBadge({ startedAt: ago(newWindowMinutes - 1) }, now)?.tone).toBe('new');
+    expect(getTrendBadge({ startedAt: ago(newWindowMinutes) }, now)?.tone).toBe('age');
   });
 
   it('calls a term that first trended inside the window new', () => {
-    expect(getTrendBadge({ startedAt: ago(30), firstSeenAt: ago(30) }, t, now)).toEqual({
+    expect(getTrendBadge({ startedAt: ago(30), firstSeenAt: ago(30) }, now)).toEqual({
       text: 'New',
       tone: 'new',
     });
@@ -32,30 +36,26 @@ describe('getTrendBadge', () => {
   // The defect: `us` trended all week, fell off the five-slot list for a few
   // hours and came back. Its run restarted; it is not a new trend.
   it('gives a returning trend no badge while its new run is young', () => {
-    expect(getTrendBadge({ startedAt: ago(30), firstSeenAt: ago(3 * 24 * 60) }, t, now)).toBeNull();
+    expect(getTrendBadge({ startedAt: ago(30), firstSeenAt: ago(3 * 24 * 60) }, now)).toBeNull();
   });
 
   it("shows a returning trend's run age once the run is past the new window", () => {
     expect(
-      getTrendBadge(
-        { startedAt: ago(newWindowMinutes + 60), firstSeenAt: ago(3 * 24 * 60) },
-        t,
-        now,
-      ),
+      getTrendBadge({ startedAt: ago(newWindowMinutes + 60), firstSeenAt: ago(3 * 24 * 60) }, now),
     ).toEqual({ text: '3h', tone: 'age' });
   });
 
   it('falls back to the run onset for a row written before firstSeenAt', () => {
-    expect(getTrendBadge({ startedAt: ago(30) }, t, now)?.tone).toBe('new');
+    expect(getTrendBadge({ startedAt: ago(30) }, now)?.tone).toBe('new');
   });
 
   it('lets hot outrank new', () => {
     expect(
-      getTrendBadge({ status: 'hot', startedAt: ago(30), firstSeenAt: ago(30) }, t, now)?.tone,
+      getTrendBadge({ status: 'hot', startedAt: ago(30), firstSeenAt: ago(30) }, now)?.tone,
     ).toBe('hot');
   });
 
   it('shows nothing without an onset', () => {
-    expect(getTrendBadge({ firstSeenAt: ago(30) }, t, now)).toBeNull();
+    expect(getTrendBadge({ firstSeenAt: ago(30) }, now)).toBeNull();
   });
 });

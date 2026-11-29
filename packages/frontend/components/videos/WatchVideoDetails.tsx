@@ -173,7 +173,6 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
             showRepostMenu({
               isBoosted: Boolean(viewerState.isReposted),
               quotesDisabled: Boolean(current.metadata.quotesDisabled),
-              t,
               onRepost: () => void interactions.toggleRepost(current, 'videos'),
               onQuote: () =>
                 router.push({ pathname: '/compose', params: { quotePostId: post.id } }),

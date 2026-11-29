@@ -1,17 +1,20 @@
-import type { TFunction } from 'i18next';
 import { showActionMenu } from '@/components/common/ActionMenu';
 import { buildMenuGroups } from '@/components/common/actionMenuGroups';
 import { showRepostMenu } from '../showRepostMenu';
 
 jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: jest.fn() }));
-const t = ((_key: string, fallback: string) => fallback) as TFunction;
+// The menu localizes through the app's i18n when it opens; here it echoes each label's fallback.
+jest.mock('@/lib/i18n', () => ({
+  __esModule: true,
+  default: { t: (_key: string, fallback: string) => fallback },
+}));
 
 it.each([false, true])(
   'offers repost and quote without publishing on open (boosted=%s)',
   (isReposted) => {
     const onRepost = jest.fn();
     const onQuote = jest.fn();
-    showRepostMenu({ isBoosted: isReposted, quotesDisabled: false, t, onRepost, onQuote });
+    showRepostMenu({ isBoosted: isReposted, quotesDisabled: false, onRepost, onQuote });
     const request = jest.mocked(showActionMenu).mock.calls.at(-1)![0];
     expect(request.groups[0].map((action) => action.label)).toEqual([
       isReposted ? 'Undo repost' : 'Repost',
@@ -34,7 +37,6 @@ it('respects the author disabling quotes', () => {
   showRepostMenu({
     isBoosted: false,
     quotesDisabled: true,
-    t,
     onRepost: jest.fn(),
     onQuote: jest.fn(),
   });
