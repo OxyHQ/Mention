@@ -37,6 +37,7 @@ import {
   useIslandTheme,
 } from './islandHost';
 import { sendPostDetailFocal } from '@/components/Post/island/PostDetailIslandList';
+import { useVideoMuteStore } from '@/stores/videoMuteStore';
 
 /** A user's name as Bloom's avatar reads it (`accountName`): the display name, else the handle. */
 function accountName(user: { name?: unknown; username?: string } | undefined): string | undefined {
@@ -135,18 +136,20 @@ export function FeedIslandList({
     return () => cancelAnimationFrame(frame);
   }, [firstScreen]);
   const key = feedIslandKey(feedDescriptor);
+  // The app's one sound setting, as VideoPlayer's mute button sets it.
+  const videoMuted = useVideoMuteStore((s) => s.isMuted);
   // The theme and the posts go to the island from this render, not the commit after it.
   const { colorPreset, scheme, colors } = useIslandTheme(key);
   const json = useMemo(() => {
     const shown = firstScreen ? posts.slice(0, FIRST_SCREEN) : posts;
-    const text = JSON.stringify({ posts: shown, topInset, bottomInset, header });
+    const text = JSON.stringify({ posts: shown, topInset, bottomInset, header, videoMuted });
     if (shown.length > 0) {
       // Bench: the first time the feed hands the island posts.
       benchMark('island-props');
       islands?.setProps(key, text);
     }
     return text;
-  }, [key, posts, firstScreen, topInset, bottomInset, header]);
+  }, [key, posts, firstScreen, topInset, bottomInset, header, videoMuted]);
 
   useIslandIntents(key, (intent, anchor) => {
     if (intent.kind === 'more') {

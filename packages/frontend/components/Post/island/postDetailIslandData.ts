@@ -48,6 +48,8 @@ export interface PostDetailIslandProps {
   replies: IslandThreadRow[];
   topInset: number;
   bottomInset: number;
+  /** Whether videos play without sound (`useVideoMuteStore`). */
+  videoMuted: boolean;
 }
 
 /** The post a row draws: a boost's original. */

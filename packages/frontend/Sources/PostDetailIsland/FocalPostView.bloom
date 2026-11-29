@@ -78,6 +78,8 @@ struct DetailStats: View, Equatable {
 public struct FocalPostView: View, Equatable {
   let focal: FocalPost
   var fromAbove: Bool = false
+  /// Whether videos play without sound (React Native's `useVideoMuteStore`).
+  var muted: Bool = true
   let onIntent: (FeedIntent) -> Void
 
   func send(_ kind: String) { onIntent(FeedIntent(kind: kind, postId: focal.post.id)) }
@@ -147,7 +149,7 @@ public struct FocalPostView: View, Equatable {
       VStack(alignment: .leading, spacing: .md) {
         VStack(alignment: .leading, spacing: .md) {
           if post.media.count == 1 && post.link == none {
-            MediaBox(media: post.media[0])
+            MediaBox(media: post.media[0], muted: muted, mutable: true, onMute: { send("mute") })
             .onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
           } else if post.media.count > 0 {
             MediaStrip(
@@ -178,5 +180,7 @@ public struct FocalPostView: View, Equatable {
     .border(.border, .hairline, .bottom)
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.focal == b.focal && a.fromAbove == b.fromAbove }
+  static func == (a: Self, b: Self) -> Bool {
+    a.focal == b.focal && a.fromAbove == b.fromAbove && a.muted == b.muted
+  }
 }

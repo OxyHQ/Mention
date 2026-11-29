@@ -35,6 +35,7 @@ import {
   postDetailPostById,
   type PostDetailIslandProps,
 } from './postDetailIslandData';
+import { useVideoMuteStore } from '@/stores/videoMuteStore';
 
 /** The island of the post `id`. */
 export function postDetailIslandKey(id: string): string {
@@ -62,6 +63,7 @@ export function sendPostDetailFocal(post: HydratedPost, t: TFunction): void {
     replies: [],
     topInset: lastInsets.top,
     bottomInset: lastInsets.bottom,
+    videoMuted: useVideoMuteStore.getState().isMuted,
   };
   benchMark('detail-tap-props');
   const key = postDetailIslandKey(post.id);
@@ -98,6 +100,7 @@ export function PostDetailIslandList({
   const hostRef = useRef<ViewInstance>(null);
   const key = postDetailIslandKey(post.id);
   const { colorPreset, scheme, colors } = useIslandTheme(key);
+  const videoMuted = useVideoMuteStore((s) => s.isMuted);
   lastInsets.top = topInset;
   lastInsets.bottom = bottomInset;
 
@@ -115,12 +118,13 @@ export function PostDetailIslandList({
       replies,
       topInset,
       bottomInset,
+      videoMuted,
     };
     const text = JSON.stringify(props);
     benchMark('detail-props');
     islands?.setProps(key, text);
     return text;
-  }, [key, focal, above, replies, topInset, bottomInset]);
+  }, [key, focal, above, replies, topInset, bottomInset, videoMuted]);
 
   useIslandIntents(key, (intent, anchor) => {
     if (intent.kind === 'more') {

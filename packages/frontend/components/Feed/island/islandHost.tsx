@@ -26,6 +26,7 @@ import { usePostInteractions } from '../postInteractions';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { presentSheet } from '@/utils/sheet';
+import { useVideoMuteStore } from '@/stores/videoMuteStore';
 import type { FeedIslandIntent } from './feedIslandData';
 
 const EngagementList = lazy(() => import('@/components/Post/EngagementList'));
@@ -212,7 +213,8 @@ export interface PostIntentContext {
 /**
  * Carries out an intent on `post` as the row's own interactions and routes do: like, repost,
  * save, share, send, reply, the author's profile, opening the post (or its media, its quote or
- * its parent), and the focused post's counts.
+ * its parent), the focused post's counts, and a video's mute button (the app's one sound
+ * setting, `useVideoMuteStore`, which the islands' props carry back as `videoMuted`).
  */
 export function carryOutPostIntent(
   intent: FeedIslandIntent,
@@ -229,6 +231,9 @@ export function carryOutPostIntent(
     if (href) (router as Router).push(href as never);
   };
   switch (intent.kind) {
+    case 'mute':
+      void useVideoMuteStore.getState().toggleMuted();
+      break;
     case 'like':
       if (interactions.requireSession()) void interactions.toggleLike(post, feedDescriptor);
       break;

@@ -14,6 +14,8 @@ public struct PostDetailIsland: View {
   /// The room the screen's chrome takes over the list: its header and the reply prompt.
   var topInset: Double = 0.0
   var bottomInset: Double = 0.0
+  /// Whether videos play without sound (React Native's `useVideoMuteStore`).
+  var videoMuted: Bool = false
   let onIntent: (FeedIntent) -> Void
 
   /// The reader's likes the props have not caught up with, by post.
@@ -62,13 +64,16 @@ public struct PostDetailIsland: View {
   var body: some View {
     VirtualList(
       replies,
-      { row in ThreadRowView(row: shownRow(row.item), onIntent: { intent in handle(intent) }) },
+      { row in
+        ThreadRowView(row: shownRow(row.item), muted: videoMuted, onIntent: { intent in handle(intent) })
+      },
     )
     .headerContent(
       DetailHeader(
         focal: focal.map { f in shownFocal(f) },
         ancestors: ancestors.map { a in shownRow(a) },
         topInset: topInset,
+        muted: videoMuted,
         onIntent: { intent in handle(intent) },
       ),
     )
@@ -87,14 +92,15 @@ struct DetailHeader: View, Equatable {
   var focal: FocalPost? = none
   var ancestors: [ThreadRow] = []
   let topInset: Double
+  var muted: Bool = true
   let onIntent: (FeedIntent) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       VStack(spacing: .none) {}.frame(height: topInset)
-      for row in ancestors { ThreadRowView(row: row, onIntent: onIntent) }
+      for row in ancestors { ThreadRowView(row: row, muted: muted, onIntent: onIntent) }
       if let f = focal {
-        FocalPostView(focal: f, fromAbove: ancestors.count > 0, onIntent: onIntent)
+        FocalPostView(focal: f, fromAbove: ancestors.count > 0, muted: muted, onIntent: onIntent)
       }
     }
     .onAppear {
@@ -104,6 +110,6 @@ struct DetailHeader: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.focal == b.focal && a.ancestors == b.ancestors && a.topInset == b.topInset
+    a.focal == b.focal && a.ancestors == b.ancestors && a.topInset == b.topInset && a.muted == b.muted
   }
 }

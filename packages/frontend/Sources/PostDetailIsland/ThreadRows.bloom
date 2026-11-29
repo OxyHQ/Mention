@@ -28,6 +28,8 @@ struct BranchLevel: View, Equatable {
         .frame(width: ELBOW_WIDTH, height: elbow)
         .border(.border, .thick, .left)
         .border(.border, .thick, .bottom)
+        // Rounded where its two lines meet (PostItem's `BranchElbow`, `borderBottomLeftRadius: 8`).
+        .corner(.sm, .bottomLeading)
         .offset(x: BRANCH_LINE)
       }
       if line {
@@ -47,6 +49,8 @@ struct BranchLevel: View, Equatable {
 /// `replyBranch`), with "View conversation" under it when it has replies the tree leaves out.
 public struct ThreadRowView: View, Equatable {
   let row: ThreadRow
+  /// Whether videos play without sound (React Native's `useVideoMuteStore`).
+  var muted: Bool = true
   let onIntent: (FeedIntent) -> Void
 
   public var body: some View {
@@ -61,7 +65,7 @@ public struct ThreadRowView: View, Equatable {
         )
       }
       VStack(alignment: .leading, spacing: .none) {
-        FeedRow(post: row.post, thread: row.thread, onIntent: onIntent)
+        FeedRow(post: row.post, thread: row.thread, muted: muted, onIntent: onIntent)
         if let more = row.more {
           // The parent's line goes on through the link.
           HStack(alignment: .top, spacing: .none) {
@@ -93,5 +97,5 @@ public struct ThreadRowView: View, Equatable {
     .border(row.endsGroup ? .border : .transparent, .hairline, .bottom)
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.row == b.row }
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row && a.muted == b.muted }
 }
