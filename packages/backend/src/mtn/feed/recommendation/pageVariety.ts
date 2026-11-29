@@ -8,7 +8,7 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
-import { countLetters, ownText } from './postShape';
+import { countLetters, ownText } from '../../../services/quality/postShape';
 
 /** One thing a page holds: a post, or a thread slice. */
 export interface VarietyUnit {

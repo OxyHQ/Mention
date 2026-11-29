@@ -170,10 +170,19 @@ Rules for what Mention puts in front of a reader who did not choose it
 They are always on, independent of `DISCOVERY_GATE_ROLLOUT`, and read only the
 shape of a post or of an account's recent posts: never its subject or viewpoint.
 
+**One judge.** What counts as junk is decided in one place,
+`packages/backend/src/services/quality/judge.ts` (`judgePost`): a pure verdict over a post's shape and
+what is known about its account. A rule fires only on evidence the caller
+supplies, so each consumer applies the rules it can support. Recommendation
+supplies shapes and image histories, which gives it the three rules below. The
+[federated import](./federation-behaviors.md#which-accounts-the-discovery-backfill-copies-importadmissionts)
+also supplies a spam score and whether a post carries anything besides its body,
+which adds `confident_spam` and `no_content`.
+
 **Where.** Definitions with `execution.recommendation`: For You (its discovery
 lanes, the signed-out page and the never-blank fallback), Explore, Videos, Media,
 Trending and Popular with Friends. Following, profiles, lists, saved, hashtag,
-topic, trend and custom feeds, search and import are untouched.
+topic, trend and custom feeds and search are untouched.
 
 **Who is exempt.** For a signed-in reader: their own posts, followed authors and
 communities, subscribed-list members, bell subscriptions, accepted co-authors

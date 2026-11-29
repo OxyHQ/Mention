@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { config } from '../../../config';
 import { closePostgres, connectPostgres } from '../../../db/postgres';
 import {
   clearFederationScope,
@@ -215,6 +216,16 @@ describe('handleUpdate — NoSQL-injection safety + ownership scope', () => {
       .from(posts)
       .where(eq(posts.id, edited.id));
     expect(row.isEdited).toBe(true);
+  });
+
+  it.each([
+    ['body', { content: 'a'.repeat(config.federation.maxContentLength + 1) }],
+    ['translated body', { contentMap: { es: 'a'.repeat(config.federation.maxContentLength + 1) } }],
+    ['content warning', { summary: 'a'.repeat(config.federation.maxContentLength + 1) }],
+  ])('leaves the post as it was when the edit’s %s is over the size cap', async (_field, over) => {
+    await inboxProcessingService.processInboxActivity(updateActivity(over), ACTOR_URI);
+
+    expect(await storedVariants(edited.id)).toEqual([{ tag: 'en', body: 'original' }]);
   });
 
   /**

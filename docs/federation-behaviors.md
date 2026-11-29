@@ -529,6 +529,13 @@ URI (`connectors/oxyIdentity.ts`) and takes the user and `canonicalAcct` it
 returns. Mention keeps no merge, alias or equivalence logic of its own, so
 discovery order cannot change the answer (OxyHQ/oxy#1253).
 
+## Oversized objects
+
+A note is refused whole, before its text is read, when its `content`, any `contentMap`
+language, its `summary`, the `name` of a `Page`/`Article` or a link card's `name`/`summary`
+is longer than `FEDERATION_MAX_CONTENT_LENGTH` (`isOversizedApNote`). A new one is not
+stored, an `Update` carrying one leaves the post as it was, and the discovery screens drop it.
+
 ## Which accounts the discovery backfill copies (`importAdmission.ts`)
 
 The discovery backfill (`FederationJobScheduler.runRecentOutboxBackfillForActor`)
@@ -539,16 +546,53 @@ database that had run out of I/O credit. So:
 - **An account a local user follows** (accepted outbound `federated_follows`) is copied in
   full, as before.
 - **Any other account is on probation:** at most `PROBATION_POST_LIMIT` (20) posts, and each
-  note is judged on its **content**, not on follower counts: empty, emoji-only or link-only
-  notes (quality <= `discoveryGate.qualityRejectThreshold`) and confident spam
-  (>= `spamRejectThreshold`) are not stored. The thresholds are the For You discovery gate's own.
+  note is judged on its **content**, not on follower counts (see _Which screen judges_ below).
 - **An X account through a bridge that nobody follows** is not copied by discovery at all.
 - A reposted post still imports that one post and its author, never the author's other posts
   (the `boost_dependency` road is not touched). Profile views still sync in full.
 
 `FEDERATION_DISCOVERY_ADMISSION` is `off` (old behaviour), `shadow` (only logs
-`[FedSync] discovery admission` lines, measured in Logs Insights; Mention's Prometheus
-counters are not scraped) or `enforce` (default).
+`[FedSync] discovery admission` lines, measured in Logs Insights) or `enforce` (default).
+
+### Which screen judges a probation note
+
+`FEDERATION_IMPORT_QUALITY` chooses it. Notes are only ever dropped while discovery admission
+is `enforce`.
+
+| Value              | Decides           | Measured                             |
+| ------------------ | ----------------- | ------------------------------------ |
+| `off`              | the text screen   | nothing                              |
+| `shadow` (default) | the text screen   | the quality judge's answer beside it |
+| `enforce`          | the quality judge | the judge                            |
+
+- **The text screen** drops what scores as empty, emoji-only or link-only text (quality <=
+  `discoveryGate.qualityRejectThreshold`) and confident spam (>= `spamRejectThreshold`). It
+  reads nothing but the text, so it also drops every photo, drawing, comic or video posted
+  without a caption.
+- **The quality judge** (`packages/backend/src/services/quality/judge.ts`, [feed ranking](./feed-ranking.md#recommendation-quality))
+  drops a failed scrape (`broken_body`), more hashtags than prose (`hashtag_stuffing`), a
+  short-captioned image from an account that posts little else (`image_farm`), confident spam
+  (`confident_spam`) and a note with no media, nothing attached and no word (`no_content`). A
+  score a wordless picture or poll earned for its silence is not spam, and length alone never
+  rejects. It reads each note as it would be stored, and counts an author's image history from
+  their own non-reply notes in the same page; fewer than `imageFarm.minSample` rejects
+  nothing.
+
+**A note the judge cannot read** (its reading throws) is kept under `enforce`: unknown is
+never junk, and the importer still decides about it.
+
+**Measuring.** `federation_import_quality_total` (CloudWatch EMF, `Mention/Backend`) counts
+one per judged note that is not already stored, with `mode`, `reason` (the judge's first,
+`keep`, or `unreadable`) and `text_screen` (`keep`, `junk`, `not_run`). A note a screen drops
+is not stored, so it is counted again if its page is read again. In Logs Insights:
+
+```
+filter ispresent(federation_import_quality_total)
+| stats sum(federation_import_quality_total) by mode, reason, text_screen
+```
+
+**Rolling back** is `FEDERATION_IMPORT_QUALITY=shadow` (or `off`) and a restart. The text screen
+goes away once `enforce` is the settled behaviour.
 
 ## What the periodic jobs spend on followed accounts
 

@@ -74,6 +74,11 @@ const DEFINITIONS = {
     labelNames: ['mode', 'outcome', 'software', 'sender_host', 'violation'],
     maxSeries: 2_048,
   },
+  federation_import_quality_total: {
+    kind: 'counter',
+    help: "Probation notes judged for import: the quality judge's reason beside the text screen it replaces",
+    labelNames: ['mode', 'reason', 'text_screen'],
+  },
   post_equivalence_decision_total: {
     kind: 'counter',
     help: 'Cross-post equivalence decisions, by outcome and the evidence (or the refusal) behind it',

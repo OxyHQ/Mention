@@ -7,6 +7,7 @@ import {
 } from '../shared/upstreamPostKey';
 import { findRecordedTransportCopies } from '../../db/posts/postTransportCopyRepository';
 import { logger } from '../../utils/logger';
+import { metrics } from '../../utils/metrics';
 import type { FederatedActorRecord } from '../../db/federation/actorRecord';
 import {
   findActorsByUris,
@@ -37,8 +38,9 @@ import {
   storeNoteExtras,
   storeNotePost,
 } from './apNotePost';
+import { isOversizedApNote } from './apPostContent';
 import { isBridgeFlattenedRetweet } from './flattenedRetweet';
-import { isWorthImporting } from './importAdmission';
+import { screenProbationNotes } from './importAdmission';
 import { config } from '../../config';
 import { resolveAnnouncedActivity } from './apRelay';
 import { normalizeMentionIds } from '../../utils/textProcessing';
@@ -665,29 +667,37 @@ export class OutboxSyncService {
 
   /**
    * The notes of an account on probation that are worth storing (see
-   * {@link isWorthImporting}). Like the flattened-retweet drop above, a dropped
-   * note still counts as inspected, so the cursor moves on. In `shadow` mode
-   * nothing is dropped; the count is logged so the effect can be measured first.
+   * {@link screenProbationNotes}). Like the drops its caller makes, a dropped
+   * note still counts as inspected, so the cursor moves on. With discovery
+   * admission in `shadow` nothing is dropped; the count is logged so the effect
+   * can be measured first. The quality metric counts only notes not already
+   * `stored`, so a page read again is not measured twice.
    */
   private admitNotes(
     actor: OutboxSyncActor,
     notes: Extract<OutboxCandidate, { kind: 'note' }>[],
     filterContent: boolean,
+    stored: ReadonlyMap<string, unknown>,
   ): Extract<OutboxCandidate, { kind: 'note' }>[] {
     const mode = config.federation.discoveryAdmission;
     if (!filterContent || mode === 'off' || notes.length === 0) return notes;
 
-    let domain: string | undefined;
-    try {
-      domain = new URL(actor.uri).hostname;
-    } catch {
-      domain = undefined;
+    const judgeMode = config.federation.importQuality;
+    const { admitted, judgements } = screenProbationNotes(
+      notes,
+      actor,
+      judgeMode,
+      (note) => !stored.has(note.activityId),
+    );
+    for (const { reason, textScreen } of judgements) {
+      metrics.incrementCounter('federation_import_quality_total', 1, {
+        mode: judgeMode,
+        reason,
+        text_screen: textScreen,
+      });
     }
-    const admitted = notes.filter((c) => isWorthImporting(c.note, { type: actor.type, domain }));
     const dropped = notes.length - admitted.length;
     if (dropped > 0) {
-      // A log line, not a counter: Mention's Prometheus counters are not scraped,
-      // and the shadow rollout is measured in Logs Insights.
       logger.info('[FedSync] discovery admission', {
         decision: 'junk-note',
         mode,
@@ -1046,18 +1056,6 @@ export class OutboxSyncService {
     healedMentionCount: number;
     pendingAuthorCount: number;
   }> {
-    // A retweet a reviewed bridge flattened into a Note under the retweeter's
-    // byline is no candidate at all: it is decided on the bridge's own text
-    // before the page's mentions are resolved. It still counts as inspected
-    // (`candidates`), so the backfill cursor moves on.
-    const noteCandidates = this.admitNotes(
-      actor,
-      candidates.filter(
-        (c): c is Extract<OutboxCandidate, { kind: 'note' }> =>
-          c.kind === 'note' && !isBridgeFlattenedRetweet(c.note, c.authorUri),
-      ),
-      filterContent,
-    );
     const announceCandidates = candidates.filter(
       (c): c is Extract<OutboxCandidate, { kind: 'announce' }> => c.kind === 'announce',
     );
@@ -1065,6 +1063,21 @@ export class OutboxSyncService {
     // One query for the whole page. The stored records also carry what the
     // mention self-heal compares against, so it needs no read of its own.
     const existing = await this.findExistingCandidates(candidates, importReason);
+    // An oversized note, and a retweet a reviewed bridge flattened into a Note
+    // under the retweeter's byline, are no candidates at all: both are decided
+    // before the page's text is read or its mentions resolved. They still count
+    // as inspected (`candidates`), so the backfill cursor moves on.
+    const noteCandidates = this.admitNotes(
+      actor,
+      candidates.filter(
+        (c): c is Extract<OutboxCandidate, { kind: 'note' }> =>
+          c.kind === 'note' &&
+          !isOversizedApNote(c.note) &&
+          !isBridgeFlattenedRetweet(c.note, c.authorUri),
+      ),
+      filterContent,
+      existing,
+    );
     const newNotes = noteCandidates.filter((c) => !existing.has(c.activityId));
     const newAnnounces = announceCandidates.filter((a) => !existing.has(a.activityId));
     const healCandidates = this.mentionHealCandidates(noteCandidates, existing);

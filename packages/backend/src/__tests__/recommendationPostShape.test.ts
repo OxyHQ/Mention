@@ -1,10 +1,12 @@
 /**
- * The shape rules a recommended post answers to. Every body here is synthetic.
+ * The shape rules a recommended post answers to, and the verdicts recommendation
+ * gets from the quality judge on them. Every body here is synthetic.
  */
 
 import { describe, expect, it } from 'vitest';
 import { MtnConfig } from '@mention/shared-types';
-import { isImageFarmHistory } from '../mtn/feed/recommendation/authorImageHistory';
+import { isImageFarmHistory } from '../services/quality/imageHistory';
+import { judgePost } from '../services/quality/judge';
 import {
   countLetters,
   hasBrokenBody,
@@ -13,7 +15,7 @@ import {
   ownText,
   SHAPE_BODY_LIMIT,
   type PostShape,
-} from '../mtn/feed/recommendation/postShape';
+} from '../services/quality/postShape';
 
 const config = MtnConfig.feed.recommendationQuality;
 
@@ -140,5 +142,72 @@ describe('what the rules leave alone', () => {
       expect(isHashtagStuffed(body)).toBe(false);
     }
     expect(isShortCaptionImage(image({ hasImage: false, hasVideo: true }))).toBe(false);
+  });
+});
+
+describe('what recommendation gets from the judge', () => {
+  it('is measured with these thresholds', () => {
+    expect(config.brokenBodyMarkers).toEqual(['javascript:void(0)']);
+    expect(config.hashtagStuffing).toEqual({ minHashtags: 3, hashtagWeight: 3 });
+    expect(config.imageFarm).toMatchObject({
+      maxOwnLetters: 40,
+      minShare: 0.6,
+      minSample: 6,
+      sampleSize: 30,
+    });
+    expect(SHAPE_BODY_LIMIT).toBe(1000);
+  });
+
+  const bodies = [
+    '',
+    'ok',
+    '🔥🔥',
+    '#one',
+    '#one #two #three',
+    'https://example.com/a',
+    'BUY NOW!!!!!!!!!! https://example.com/a https://example.com/b',
+    'javascript:void(0)',
+    'javascript:void(0) #one #two #three',
+    'a'.repeat(config.imageFarm.maxOwnLetters),
+    'a'.repeat(config.imageFarm.maxOwnLetters + 1),
+    'a'.repeat(SHAPE_BODY_LIMIT + 1),
+    '今天早上我们去附近的公园散步了很久',
+  ];
+  const flags = [false, true];
+  const shapes: PostShape[] = bodies.flatMap((body) =>
+    flags.flatMap((hasImage) =>
+      flags.flatMap((hasVideo) =>
+        flags.flatMap((structured) =>
+          [undefined, 'A headline well past the forty letters the image rule allows'].map(
+            (title) => ({ body, title, structured, hasImage, hasVideo }),
+          ),
+        ),
+      ),
+    ),
+  );
+  const histories = [
+    undefined,
+    { sample: 0, shortCaptionImages: 0 },
+    { sample: 5, shortCaptionImages: 5 },
+    { sample: 10, shortCaptionImages: 5 },
+    { sample: 10, shortCaptionImages: 6 },
+  ];
+
+  it('is the three shape rules and nothing else, the first one that applies', () => {
+    for (const shape of shapes) {
+      for (const imageHistory of histories) {
+        // The screen's precedence, written out.
+        let expected: string | undefined;
+        if (hasBrokenBody(shape.body)) expected = 'broken_body';
+        else if (isHashtagStuffed(shape.body)) expected = 'hashtag_stuffing';
+        else if (isShortCaptionImage(shape) && isImageFarmHistory(imageHistory)) {
+          expected = 'image_farm';
+        }
+        const { reasons } = judgePost(shape, { imageHistory });
+        expect(reasons[0]).toBe(expected);
+        expect(reasons).not.toContain('confident_spam');
+        expect(reasons).not.toContain('no_content');
+      }
+    }
   });
 });
