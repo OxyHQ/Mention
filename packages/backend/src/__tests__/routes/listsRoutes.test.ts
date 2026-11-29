@@ -54,6 +54,7 @@ import { posts } from '../../db/schema/posts';
 import { uuidv7 } from '@oxy.so/db';
 import { clearPostScope, postScope, seedCrosspostCluster, seedPost } from '../helpers/postFixtures';
 import listRoutes from '../../routes/lists';
+import { endorsementSignalService } from '../../services/feed/EndorsementSignalService';
 
 const scope = postScope('lists-routes');
 
@@ -260,6 +261,30 @@ describe('membership order survives the junction', () => {
 
     expect(res.body.title).toBe('renamed');
     expect(res.body.memberOxyUserIds).toEqual(['a', 'b']);
+  });
+
+  it('retracts every endorsement when a public list is made private, and re-endorses when public again', async () => {
+    const created = await createList({ memberOxyUserIds: ['a', 'b'] });
+    const sync = vi.mocked(endorsementSignalService.syncScopeMembershipChange);
+    sync.mockClear();
+
+    await request(app).put(`/lists/${created.body.id}`).send({ isPublic: false }).expect(200);
+    expect(sync).toHaveBeenLastCalledWith(
+      'accountList',
+      created.body.id,
+      expect.any(String),
+      ['a', 'b'],
+      [],
+    );
+
+    await request(app).put(`/lists/${created.body.id}`).send({ isPublic: true }).expect(200);
+    expect(sync).toHaveBeenLastCalledWith(
+      'accountList',
+      created.body.id,
+      expect.any(String),
+      [],
+      ['a', 'b'],
+    );
   });
 
   it('deletes a list along with its members', async () => {
