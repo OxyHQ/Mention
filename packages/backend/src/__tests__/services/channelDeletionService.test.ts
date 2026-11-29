@@ -71,7 +71,7 @@ import {
 import { posts } from '../../db/schema/posts';
 import { notifications, trending } from '../../db/schema/discovery';
 import { federatedFollows } from '../../db/schema/federation';
-import { likes, mutes } from '../../db/schema/engagement';
+import { bookmarks, likes, mutes } from '../../db/schema/engagement';
 import { accountListMembers, accountLists } from '../../db/schema/lists';
 import { reports } from '../../db/schema/moderation';
 import { mcpConnections } from '../../db/schema/mcp';
@@ -114,6 +114,7 @@ afterEach(async () => {
   await db.delete(mutes).where(like(mutes.userId, `${SCOPE_PREFIX}%`));
   await db.delete(mutes).where(like(mutes.mutedId, `${SCOPE_PREFIX}%`));
   await db.delete(likes).where(like(likes.userId, `${SCOPE_PREFIX}%`));
+  await db.delete(bookmarks).where(like(bookmarks.userId, `${SCOPE_PREFIX}%`));
   await db.delete(accountLists).where(like(accountLists.ownerOxyUserId, `${SCOPE_PREFIX}%`));
   await db.delete(accountListMembers).where(like(accountListMembers.oxyUserId, `${SCOPE_PREFIX}%`));
   await db.delete(reports).where(like(reports.reporter, `${SCOPE_PREFIX}%`));
@@ -479,7 +480,7 @@ describe('ChannelDeletionService — what happens to real rows', () => {
 
   it('repairs the counter on a surviving post the channel had boosted', async () => {
     const strangersPost = await seedPost(scope, { oxyUserId: STRANGER });
-    await getDb().update(posts).set({ statsRepostsCount: 2 }).where(eq(posts.id, strangersPost.id));
+    await seedPost(scope, { oxyUserId: VIEWER, type: 'boost', boostOf: strangersPost.id });
     await seedChannelPost({ type: 'boost', boostOf: strangersPost.id });
 
     await deleteChannelContent(CHANNEL, { dryRun: false });
@@ -489,6 +490,29 @@ describe('ChannelDeletionService — what happens to real rows', () => {
       .from(posts)
       .where(eq(posts.id, strangersPost.id));
     expect(survivor.n).toBe(1);
+  });
+
+  it('takes a downvote and a bookmark off their own counters, once however often it runs', async () => {
+    const strangersPost = await seedPost(scope, { oxyUserId: STRANGER });
+    await getDb()
+      .update(posts)
+      .set({ statsLikesCount: 2, statsDownvotesCount: 2, statsSavesCount: 2 })
+      .where(eq(posts.id, strangersPost.id));
+    await getDb().insert(likes).values({ userId: CHANNEL, postId: strangersPost.id, value: -1 });
+    await getDb().insert(bookmarks).values({ userId: CHANNEL, postId: strangersPost.id });
+
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+
+    const [survivor] = await getDb()
+      .select({
+        likes: posts.statsLikesCount,
+        downvotes: posts.statsDownvotesCount,
+        saves: posts.statsSavesCount,
+      })
+      .from(posts)
+      .where(eq(posts.id, strangersPost.id));
+    expect(survivor).toEqual({ likes: 2, downvotes: 1, saves: 1 });
   });
 });
 

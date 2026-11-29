@@ -54,7 +54,19 @@ import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vi
  * needs a nullable sort key must say `nulls first` explicitly.
  */
 
-import { and, asc, eq, getTableColumns, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import {
   enqueueFederatedMediaDeletions,
   enqueueFederatedMediaDeletionsForPosts,
@@ -62,7 +74,7 @@ import {
   federatedMediaIdsOfPost,
   findGoneFederatedMedia,
 } from '../federation/mediaDeletionRepository';
-import type { AnyPgColumn, PgTable, PgUpdateSetSource } from 'drizzle-orm/pg-core';
+import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import type {
   MediaItem,
@@ -85,7 +97,8 @@ import {
 import { ApiError } from '../../utils/error';
 import { postTextHasHttpLink } from '../../utils/postSearchMetadata';
 import { translatedBaseLanguages } from '../../services/posts/postVariants';
-import { getDb, type DatabaseOrTransaction } from '../postgres';
+import { getDb, type DatabaseOrTransaction, type Transaction } from '../postgres';
+import { countPostRows, deletePostRows, inPostRemovalTransaction } from './postCounters';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { uuidv7 } from '@oxy.so/db';
 import { posts } from '../schema/posts';
@@ -116,7 +129,10 @@ import {
 // through, not duplicated at every caller that happens to remember it. See
 // `services/posts/postDetailCache.ts`'s own doc comment for what it does and does not
 // invalidate.
-import { invalidate as invalidatePostDetailCache } from '../../services/posts/postDetailCache';
+import {
+  invalidate as invalidatePostDetailCache,
+  invalidateMany as invalidatePostDetails,
+} from '../../services/posts/postDetailCache';
 import { findRetiredGifFileRedirects } from '../oxyFiles/gifCacheRetirementRepository';
 
 type PostRow = typeof posts.$inferSelect;
@@ -1796,24 +1812,9 @@ async function writePostRecord(input: PostRecordInput, db: DatabaseOrTransaction
       input.federation?.goneMediaPolicy,
     );
     await insertPostRecipients(id, audience.recipients, tx);
-    // A reply COUNTS on its parent, from whichever path created it.
-    //
-    // This lived in the callers, and only two of the five ever did it — the
-    // native `createReply` and the federated inbox. `PostCreationService`
-    // (`POST /posts` and threads) and `PostMaterializer` (atproto) both write
-    // `parentPostId` and neither bumped, so their replies existed without ever
-    // being counted. Since `deletePostRecord` decrements for EVERY reply, that
-    // asymmetry could drive a parent's count below the truth.
-    //
-    // It belongs here for the same reason the decrement belongs in the delete:
-    // this function already derives `isReply` itself (`derivesReplyIntent`, in
-    // `toPostInsert`), so it is the one place that knows a reply was created, and
-    // no future creation path can forget. Inside the transaction, so the counter
-    // and the row it counts land together — which is the contract
-    // `scripts/reconcile-engagement-projections.ts` states for these projections.
-    if (insert.isReply && insert.parentPostId) {
-      await bumpPostCounters(insert.parentPostId, { comments: 1 }, tx);
-    }
+    // A reply counts on its parent and a repost on its original, from whichever
+    // path created it and in the row's own transaction (`./postCounters`).
+    await countPostRows([insert], 1, tx);
   };
 
   // A caller already inside a transaction passes its handle; a `Transaction` has
@@ -2009,42 +2010,7 @@ export async function replaceTopicRefs(
   await write(db);
 }
 
-/**
- * The denormalized counters a caller outside `PostEngagementCommandService` moves.
- *
- * Likes, downvotes and saves are deliberately ABSENT: those three are maintained
- * transactionally with the `likes`/`bookmarks` rows they project, and a second
- * door onto them is how a projection starts disagreeing with its authority.
- * These four have no relationship table of their own — a reply, a boost and a
- * view are counted where they happen.
- */
-export interface PostCounterDelta {
-  comments?: number;
-  boosts?: number;
-  /** Of {@link boosts}, the subset that arrived as an inbound AP Announce. */
-  federatedBoosts?: number;
-  views?: number;
-}
-
-/**
- * Apply counter deltas to a post and return the counters as they now stand, or
- * `null` when no row matched.
- *
- * One statement — the increment, the clamp and the read-back are the same
- * `UPDATE … RETURNING`, so no window exists in which a response could report a
- * value another transaction has already moved.
- *
- * The `greatest(0, …)` clamp is DELIBERATE, and matches what
- * `PostEngagementCommandService` chose: without it a double unboost drives
- * `stats.boostsCount` negative, and a negative count is both nonsense on the wire and a ranking input that pushes a post below
- * every post with no engagement at all.
- *
- * The AUTHOR comes back with the counters, on the same round trip, because the
- * realtime broadcast needs both: whose privacy settings decide what may be sent,
- * and what the numbers now are. Reading the author separately would be a second
- * query that could answer about a different version of the row.
- */
-/** The counter projection, shared by the bump and the read so they cannot drift. */
+/** The counter projection {@link readPostCounters} answers with. */
 const POST_COUNTER_COLUMNS = {
   oxyUserId: posts.oxyUserId,
   likesCount: posts.statsLikesCount,
@@ -2057,52 +2023,12 @@ const POST_COUNTER_COLUMNS = {
   savesCount: posts.statsSavesCount,
 } as const;
 
-export async function bumpPostCounters(
-  postId: string,
-  delta: PostCounterDelta,
-  db: DatabaseOrTransaction = getDb(),
-): Promise<(PostStats & { oxyUserId: string | null }) | null> {
-  // `PgUpdateSetSource`, not `Partial<PostInsert>`: each value here is a SQL
-  // EXPRESSION (`greatest(0, col + n)`) rather than a literal, which the insert
-  // type's `number` columns reject.
-  const values: PgUpdateSetSource<typeof posts> = {
-    ...(delta.comments
-      ? { statsCommentsCount: sql`greatest(0, ${posts.statsCommentsCount} + ${delta.comments})` }
-      : {}),
-    ...(delta.boosts
-      ? { statsRepostsCount: sql`greatest(0, ${posts.statsRepostsCount} + ${delta.boosts})` }
-      : {}),
-    ...(delta.federatedBoosts
-      ? {
-          statsFederatedRepostsCount: sql`greatest(0, ${posts.statsFederatedRepostsCount} + ${delta.federatedBoosts})`,
-        }
-      : {}),
-    ...(delta.views
-      ? { statsViewsCount: sql`greatest(0, ${posts.statsViewsCount} + ${delta.views})` }
-      : {}),
-  };
-  if (Object.keys(values).length === 0) return null;
-
-  const [row] = await db
-    .update(posts)
-    .set(values)
-    .where(eq(posts.id, postId))
-    .returning(POST_COUNTER_COLUMNS);
-  return row ?? null;
-}
-
 /**
- * Read a post's counters, in the SAME shape {@link bumpPostCounters} returns.
+ * Read a post's counters, with its author on the same round trip: the realtime
+ * broadcast needs whose privacy settings apply and what the numbers now are.
  *
- * The counter WRITE moved into `insertPostRecord`/`deletePostRecord` so that
- * every path that creates or removes a reply moves its parent's count without
- * having to remember. A caller that needs the number afterwards — the reply
- * endpoint, which broadcasts the parent's new count to the post's room — then
- * needs a read rather than a second bump, and reading is what it actually wanted
- * all along: `UPDATE … RETURNING` was only ever the way it got the number back.
- *
- * Shares `POST_COUNTER_COLUMNS` with the bump so the two can never report
- * different shapes of the same row.
+ * Reading is all a caller does with the reply and repost counts. They are moved
+ * by the write that creates or removes the row (`./postCounters`).
  */
 export async function readPostCounters(
   postId: string,
@@ -2474,10 +2400,9 @@ export async function replacePostAuthorship(
  * Attach a reply to its parent AFTER it was written, and count it there.
  *
  * The outbox backfill and the thread-link repair script insert a reply first and
- * link it once the parent is resolvable, so {@link writePostRecord} never saw it
- * as a reply — while {@link deletePostRecord} decrements every linked one. The
- * count moves only when the parent actually changes, so a re-link never counts
- * twice. Returns whether a row matched.
+ * link it once the parent is resolvable, so {@link writePostRecord} had no parent
+ * to count it on. The count moves only when the parent actually changes, so a
+ * re-link never counts twice. Returns whether a row matched.
  */
 export async function linkReplyToParent(
   where: SQL,
@@ -2492,6 +2417,7 @@ export async function linkReplyToParent(
         visibility: posts.visibility,
         parentPostId: posts.parentPostId,
         isReply: posts.isReply,
+        type: posts.type,
       })
       .from(posts)
       .where(where)
@@ -2516,9 +2442,9 @@ export async function linkReplyToParent(
       })
       .where(where);
     await insertPostRecipients(current.id, audience.recipients, tx);
-    if (current.isReply && current.parentPostId !== link.parentPostId) {
-      if (current.parentPostId) await bumpPostCounters(current.parentPostId, { comments: -1 }, tx);
-      await bumpPostCounters(link.parentPostId, { comments: 1 }, tx);
+    if (current.parentPostId !== link.parentPostId) {
+      await countPostRows([current], -1, tx);
+      await countPostRows([{ ...current, parentPostId: link.parentPostId }], 1, tx);
     }
     if (audience.visibility !== current.visibility) narrowedPostId = current.id;
     return true;
@@ -2537,48 +2463,67 @@ export async function linkReplyToParent(
  * Child rows go with it by `ON DELETE CASCADE`; `boostOf` cascades (a boost with
  * no original renders nothing), while `quoteOf`, `threadId` and `parentPostId`
  * are set null so posts with bodies of their own survive.
+ *
+ * A deleted reply stops counting on its parent, and a deleted repost on its
+ * original, in the same transaction ({@link deletePostRows}). No caller adjusts a
+ * counter around this.
  */
 export async function deletePostRecord(
   postId: string,
   where: SQL | undefined,
-  db: DatabaseOrTransaction = getDb(),
+  tx?: Transaction,
 ): Promise<PostRecord | null> {
-  const record = await loadPostRecord(postId, db);
+  const record = await loadPostRecord(postId, tx ?? getDb());
   if (!record) return null;
 
-  // Queue its re-hosted federated media BEFORE the rows go (the media rows are
-  // what says which files they were). Always safe: the drain re-checks every
-  // reference under a lock before deleting anything, so a delete that then
-  // fails, or a file another post shares, is simply kept.
-  await enqueueFederatedMediaDeletionsForPosts([postId], db);
+  const claim = and(eq(posts.id, postId), where) ?? eq(posts.id, postId);
+  const remove = async (transaction: Transaction): Promise<number> => {
+    // Queue its re-hosted federated media BEFORE the rows go (the media rows are
+    // what says which files they were). Always safe: the drain re-checks every
+    // reference under a lock before deleting anything, so a delete that then
+    // claims nothing, or a file another post shares, is simply kept.
+    await enqueueFederatedMediaDeletionsForPosts([postId], transaction);
+    return (await deletePostRows(transaction, claim)).length;
+  };
+  // A caller's transaction is retried by whoever opened it.
+  const removed = tx ? await remove(tx) : await inPostRemovalTransaction(remove);
 
-  const deleted = await db
-    .delete(posts)
-    .where(where === undefined ? eq(posts.id, postId) : and(eq(posts.id, postId), where))
-    .returning({ id: posts.id });
-
-  if (deleted.length === 0) return null;
+  if (removed === 0) return null;
   await invalidatePostDetailCache(postId);
-
-  // A deleted reply STOPS counting on its parent.
-  //
-  // Nothing decremented it before — `comments: -1` existed nowhere in the tree —
-  // so `stats.commentsCount` only ever went up, and a thread that lost half its
-  // replies kept advertising them. It belongs HERE rather than in each caller
-  // for the reason the record is loaded here: this is the one place that knows
-  // what was deleted, and there are six callers (two federated, two native, two
-  // scripts) that would otherwise each have to remember.
-  //
-  // Guarded on `isReply` as well as on the link, because `parentPostId` alone is
-  // not the same question: the cascade nulls it on surviving children, and a
-  // quote carries `quoteOf` instead. `bumpPostCounters` clamps at zero, so a
-  // double delete or a reply whose parent was never counted cannot drive the
-  // counter negative.
-  if (record.isReply && record.parentPostId) {
-    await bumpPostCounters(record.parentPostId, { comments: -1 }, db);
-  }
-
   return record;
+}
+
+/**
+ * Cancel part of a scheduled thread: delete the posts among `postIds` that are
+ * still `ownerId`'s and still scheduled, except the direct replies to `rootId`,
+ * which the root's own delete takes (with their references). Returns how many
+ * went.
+ *
+ * ONE transaction and one statement. A thread is a chain, and deleting its posts
+ * one by one in parallel deadlocks neighbours: each delete clears the next post's
+ * parent link and then updates the previous post's counter. It throws, deleting
+ * nothing, when it cannot finish; run it BEFORE the root's delete, so a failure
+ * never leaves a continuation without a parent to publish on its own.
+ */
+export async function deleteScheduledContinuations(
+  rootId: string,
+  postIds: readonly string[],
+  ownerId: string,
+): Promise<number> {
+  if (postIds.length === 0) return 0;
+  const cancelled = and(
+    inArray(posts.id, [...postIds]),
+    eq(posts.oxyUserId, ownerId),
+    eq(posts.status, 'scheduled'),
+    or(isNull(posts.parentPostId), ne(posts.parentPostId, rootId)),
+  ) as SQL;
+  const removed = await inPostRemovalTransaction(async (tx) => {
+    // Before the rows cascade away: afterwards nothing names the re-hosted files.
+    await enqueueFederatedMediaDeletionsForPosts(postIds, tx);
+    return deletePostRows(tx, cancelled);
+  });
+  await invalidatePostDetails(removed.map((row) => row.id));
+  return removed.length;
 }
 
 /**

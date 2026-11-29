@@ -26,7 +26,6 @@ import {
 import { getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import {
-  bumpPostCounters,
   CHRONO_DESC,
   UNIQUE_MATCH_NO_ORDER,
   deletePostRecord,
@@ -428,9 +427,9 @@ export class InboxProcessingService {
 
   /**
    * Undo(Announce): delete the native boost `Post` (matched by the Announce
-   * `federation.activityId`, with the boosted-post fallback) and move
-   * `stats.boostsCount` -1 ONLY when a boost Post was actually removed (floored
-   * at 0).
+   * `federation.activityId`, with the boosted-post fallback). The delete itself
+   * takes the boost off the original's counters, only when a row was removed
+   * (`db/posts/postCounters`).
    *
    * Deliberately NOT gated on the target owner's sharing flag, unlike
    * `handleAnnounce` — see the matching comment on `handleUndoLike` above:
@@ -489,12 +488,6 @@ export class InboxProcessingService {
     if (!deleted) return;
     // The boost's own page leaves the edge. Never throws.
     await purgePostPages([repost.id], 'delete');
-    // Both counters move in lockstep, because the federated Announce incremented
-    // both at import. `bumpPostCounters` clamps at zero, which is what the two
-    // separate `$gt: 0`-filtered updates were expressing — and it does so in ONE
-    // statement, so `federatedBoostsCount` lagging on a pre-field post can no
-    // longer leave the two decrements half-applied.
-    await bumpPostCounters(repost.boostOf, { boosts: -1, federatedBoosts: -1 });
     logger.debug('[Federation] processed Announce undo');
   }
 

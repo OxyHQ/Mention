@@ -18,7 +18,6 @@ import {
 import { mentionTextsFromContent } from '@mention/shared-types/mentions';
 import { posts as postsTable } from '../db/schema/posts';
 import {
-  bumpPostCounters,
   readPostCounters,
   CHRONO_DESC,
   deletePostRecord,
@@ -802,8 +801,8 @@ class FeedController {
           .catch(() => undefined);
       }
 
-      // Update original post boost count and get the updated count
-      const updatedStats = await bumpPostCounters(originalPostId, { boosts: 1 });
+      // The insert counted the boost; read the number the broadcast carries.
+      const updatedStats = await readPostCounters(originalPostId);
 
       // Record interaction for user preference learning
       try {
@@ -898,10 +897,8 @@ class FeedController {
         );
       }
 
-      // Update original post boost count and get the updated count
-      const updatedStats = repost.boostOf
-        ? await bumpPostCounters(repost.boostOf, { boosts: -1 })
-        : null;
+      // The delete took the boost off; read the number the broadcast carries.
+      const updatedStats = repost.boostOf ? await readPostCounters(repost.boostOf) : null;
 
       const repostOriginalId = repost.boostOf ?? '';
       emitPostEngagement({

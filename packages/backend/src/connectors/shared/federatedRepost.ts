@@ -1,7 +1,7 @@
 import { PostVisibility } from '@mention/shared-types';
 import { isUniqueViolation } from '@oxy.so/db';
 import type { FederationImportReason } from '../../db/schema/federationImports';
-import { bumpPostCounters, loadPostRecord } from '../../db/posts/postRepository';
+import { loadPostRecord } from '../../db/posts/postRepository';
 import { getPostCreator } from '../../services/serviceRegistry';
 import { logger } from '../../utils/logger';
 import { upstreamPostKey } from './upstreamPostKey';
@@ -16,10 +16,10 @@ import { upstreamPostKey } from './upstreamPostKey';
  * published and public. Idempotent on `activityId` (the boost's own identity on
  * its network, held by the unique `federation.activityId` index) and on its
  * upstream key (a Bluesky repost reached natively and through Bridgy Fed is one
- * repost): a duplicate is `false`, not an error. The original's `boostsCount` and `federatedBoostsCount`
- * move +1 in lockstep only when a new boost Post is created — this is the ONLY
- * site a federated boost becomes a boost count, so `boostsCount -
- * federatedBoostsCount` isolates the native ones.
+ * repost): a duplicate is `false`, not an error. The new row counts on the
+ * original's `boostsCount` and, because it carries an activity id, on
+ * `federatedBoostsCount` — in the insert's own transaction (`db/posts/postCounters`),
+ * so `boostsCount - federatedBoostsCount` isolates the native ones.
  *
  * @returns true when a new boost Post was created.
  */
@@ -70,6 +70,5 @@ export async function createFederatedRepost(input: {
     return false;
   }
 
-  await bumpPostCounters(input.originalPostId, { boosts: 1, federatedBoosts: 1 });
   return true;
 }

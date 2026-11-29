@@ -121,6 +121,7 @@ const P = {
   localReply: 'purge-test-local-reply',
   localQuote: 'purge-test-local-quote',
   localBoost: 'purge-test-local-boost',
+  blockedReplyToLocal: 'purge-test-blocked-reply-to-local',
 } as const;
 
 let labelerId: string;
@@ -919,6 +920,36 @@ describe('purgeBlockedDomainContent — the boost policy', () => {
     // would be a permanent placeholder card with nothing behind it.
     expect(await postExists(P.localBoost)).toBe(false);
     expect(report.totals.boostsByOthers).toBe(1);
+  });
+
+  it('takes a removed reply off a SURVIVING post, once however often it runs', async () => {
+    await seed();
+    await getDb()
+      .insert(pgPosts)
+      .values({
+        id: P.blockedReplyToLocal,
+        oxyUserId: 'oxy-blocked',
+        type: 'text',
+        parentPostId: P.localPost,
+        isReply: true,
+        federationActorUri: BLOCKED_ACTOR_URI,
+        federationActivityId: `https://${BLOCKED}/notes/reply`,
+      });
+    // Its own count, plus one another (surviving) reply holds.
+    await getDb().update(pgPosts).set({ statsCommentsCount: 2 }).where(eq(pgPosts.id, P.localPost));
+
+    const preview = await run({ dryRun: true });
+    const report = await run();
+    await run();
+
+    expect(preview.totals.replyCountersRepaired).toBe(1);
+    expect(report.totals.replyCountersRepaired).toBe(1);
+    expect(report.totals.boostCountersRepaired).toBe(1);
+    const [local] = await getDb()
+      .select({ comments: pgPosts.statsCommentsCount })
+      .from(pgPosts)
+      .where(eq(pgPosts.id, P.localPost));
+    expect(local.comments).toBe(1);
   });
 
   it('repairs the boost counters on a SURVIVING post it took a boost from', async () => {

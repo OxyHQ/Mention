@@ -994,8 +994,8 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-account',
     action: 'delete-row',
     why:
-      "Likes BY the channel on other people's posts. Their `stats_likes_count` is repaired in the same " +
-      'run — a surviving post must not keep a count that includes a deleted record.',
+      "Likes BY the channel on other people's posts. Their counter moves in the same statement as the " +
+      'delete — a surviving post must not keep a count that includes a deleted record.',
   },
   {
     table: 'bookmarks',

@@ -11,6 +11,7 @@ import { count, inArray, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { getDb } from '../../../db/postgres';
 import { posts } from '../../../db/schema/posts';
+import { deletePostRows, inPostRemovalTransaction } from '../../../db/posts/postCounters';
 import type { PostBatch } from './channelDeletionTargets';
 import { purgePostPages } from '../../webshell/postPageEdgePurge';
 import { findDependentPostIds } from '../../webshell/postPageDependents';
@@ -45,10 +46,10 @@ export async function deleteBatchPosts(batch: PostBatch, dryRun: boolean): Promi
   if (dryRun) return ids.length;
   // Read first: the delete cascades the boosts and unlinks quotes and replies.
   const dependentPageIds = await findDependentPostIds(ids);
-  const removed = await getDb()
-    .delete(posts)
-    .where(inArray(posts.id, ids))
-    .returning({ id: posts.id });
+  // A channel's repost of somebody else's post comes off that original here.
+  const removed = await inPostRemovalTransaction((tx) =>
+    deletePostRows(tx, inArray(posts.id, ids)),
+  );
   // The deleted channel's pages, and those that repeated them, leave
   // Cloudflare's edge. Never throws.
   await purgePostPages([...removed.map((row) => row.id), ...dependentPageIds], 'author_erased', {

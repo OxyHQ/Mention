@@ -49,9 +49,10 @@
  *     ({@link materializeEngagementTombstone}), so the local author's like count
  *     drops in lockstep instead of being left permanently inflated by engagement
  *     from an instance we no longer accept.
- *   - A blocked actor's BOOST of a surviving local post is deleted with the same
- *     guarded `stats.boostsCount` / `stats.federatedBoostsCount` decrements the
- *     live `Undo(Announce)` path performs.
+ *   - A blocked actor's BOOST of a surviving local post, and its REPLY to one, is
+ *     deleted through the same owner as every other post delete
+ *     (`db/posts/postCounters`), which takes it off that post's counters in the
+ *     same transaction.
  *   - A local post whose THREAD ROOT was removed is KEPT, `threadId` left
  *     dangling — the same reasoning as a reply, and `buildContext` simply emits a
  *     thread id that resolves to nothing.
@@ -63,11 +64,6 @@
  *     A report asking for this content to be removed is satisfied by removing it,
  *     and one left behind names an id no moderation surface can load. Rows about
  *     the ACTOR are retained, which is consistent: the identity survives too.
- *   - `stats.commentsCount` on a surviving post whose reply we removed is
- *     deliberately NOT adjusted. Mention's own `deletePost` does not adjust it
- *     either, so a reply count can already exceed the replies on screen; making
- *     this script the only writer of a counter nothing else maintains would put
- *     it in a state no other code path can produce. Reported, not silently fixed.
  *
  * THE OXY IDENTITY IS RETAINED
  *   Deleting the Oxy `User` behind a federated actor would claim the account is
@@ -104,7 +100,8 @@
  *
  * SAFETY
  *   - `DRY_RUN=1` is fully supported and writes NOTHING: every destructive step
- *     funnels through {@link countOrDelete}, which counts instead.
+ *     funnels through {@link countOrDelete}, which counts instead; the posts
+ *     themselves are counted from the rows the batch captured.
  *   - A mutating run requires `CONFIRM_ADMIN_MUTATION=purgeBlockedDomainContent`.
  *   - Bounded batches throughout; never one unbounded `deleteMany` over the
  *     corpus.
@@ -161,6 +158,12 @@ import { connectPostgres, getDb } from '../db/postgres';
 import { bookmarks, entityFollows, likes, postSubscriptions } from '../db/schema/engagement';
 import { notifications, notificationsAboutPosts } from '../db/schema/discovery';
 import { posts } from '../db/schema/posts';
+import {
+  deletePostRows,
+  inPostRemovalTransaction,
+  repliedPostId,
+  repostedPostId,
+} from '../db/posts/postCounters';
 import {
   postAuthorships,
   postMedia,
@@ -434,8 +437,10 @@ export interface PurgeCounts {
   /** Likes a blocked actor left on a SURVIVING post (counter-preserving teardown). */
   likesByBlockedActors: number;
   bookmarksByBlockedActors: number;
-  /** Surviving posts whose boost counters were repaired after a boost was removed. */
+  /** Removed boosts taken off a SURVIVING post's counters. */
   boostCountersRepaired: number;
+  /** Removed replies taken off a SURVIVING post's reply counter. */
+  replyCountersRepaired: number;
   /** `PostRecentReplier` projections deleted with their post. */
   recentReplierProjections: number;
   /** Surviving projections a blocked actor was pulled out of. */
@@ -484,6 +489,7 @@ const COUNT_KEYS: readonly (keyof PurgeCounts)[] = [
   'likesByBlockedActors',
   'bookmarksByBlockedActors',
   'boostCountersRepaired',
+  'replyCountersRepaired',
   'recentReplierProjections',
   'recentReplierEntriesPulled',
   'mentionsDelinked',
@@ -566,8 +572,9 @@ function record(report: PurgeReport, domain: string, key: keyof PurgeCounts, del
  *
  * This is the SINGLE place a row is removed, which is what makes the dry-run
  * guarantee checkable rather than a claim: no other code path in this module
- * calls `db.delete`, except the three repository functions that ARE one
- * (`deleteActorsByUris`, `deleteFollowsFor`, `deleteMediaCacheRowsByUrls`).
+ * calls `db.delete`, except the repository functions that ARE one
+ * (`deleteActorsByUris`, `deleteFollowsFor`, `deleteMediaCacheRowsByUrls`, and
+ * `deletePostRows`, which moves the counters with the posts).
  *
  * `returning` is what makes the live count real — a delete without it hands back
  * a driver result whose shape is the driver's business, and a wrong read of it
@@ -635,7 +642,9 @@ interface PostRow {
   id: string;
   type: string;
   oxyUserId: string | null;
-  boostOf: string | null;
+  repostOf: string | null;
+  isReply: boolean;
+  parentPostId: string | null;
   federationActivityId: string | null;
   federationUrl: string | null;
   federationActorUri: string | null;
@@ -655,7 +664,9 @@ const POST_CASCADE_COLUMNS = {
   id: posts.id,
   type: posts.type,
   oxyUserId: posts.oxyUserId,
-  boostOf: posts.repostOf,
+  repostOf: posts.repostOf,
+  isReply: posts.isReply,
+  parentPostId: posts.parentPostId,
   federationActivityId: posts.federationActivityId,
   federationUrl: posts.federationUrl,
   federationActorUri: posts.federationActorUri,
@@ -784,63 +795,6 @@ async function purgeMediaForUrls(
         ? await countMediaCacheRowsByUrls(removable)
         : await deleteMediaCacheRowsByUrls(removable),
     );
-  }
-}
-
-/**
- * Repair the denormalized boost counters on posts that SURVIVE this purge but
- * lose a boost to it.
- *
- * Mirrors the live `Undo(Announce)` teardown exactly: two independently guarded
- * `$gt: 0` decrements, so neither counter can underflow and a `federatedBoostsCount`
- * that legitimately lags (posts predating the field) never blocks the
- * `boostsCount` decrement beside it.
- */
-async function repairRepostCounters(
-  removed: readonly PostRow[],
-  removedIds: ReadonlySet<string>,
-  options: PurgeOptions,
-  report: PurgeReport,
-  domain: string,
-): Promise<void> {
-  // There is no id-shape guard here, deliberately: `posts.id` is `text` and
-  // holds either id space (legacy 24-hex and uuid v7), so nothing is
-  // uncastable and a shape guard would only skip boost counter repairs while
-  // the run still reported success.
-  const survivingTargets = removed
-    .filter((post) => post.boostOf !== null && !removedIds.has(post.boostOf))
-    .map((post) => ({
-      boostOf: String(post.boostOf),
-      federated: post.federationActorUri !== null || post.federationActivityId !== null,
-    }));
-  if (survivingTargets.length === 0) return;
-
-  const db = getDb();
-  for (const target of survivingTargets) {
-    if (options.dryRun) {
-      // The post must still exist for a decrement to be meaningful; counting the
-      // same predicate the live write uses keeps the dry-run figure honest.
-      const [row] = await db
-        .select({ id: posts.id })
-        .from(posts)
-        .where(and(eq(posts.id, target.boostOf), gt(posts.statsRepostsCount, 0)))
-        .limit(1);
-      record(report, domain, 'boostCountersRepaired', row ? 1 : 0);
-      continue;
-    }
-
-    const updated = await db
-      .update(posts)
-      .set({ statsRepostsCount: sql`${posts.statsRepostsCount} - 1` })
-      .where(and(eq(posts.id, target.boostOf), gt(posts.statsRepostsCount, 0)))
-      .returning({ id: posts.id });
-    record(report, domain, 'boostCountersRepaired', updated.length);
-    if (target.federated) {
-      await db
-        .update(posts)
-        .set({ statsFederatedRepostsCount: sql`${posts.statsFederatedRepostsCount} - 1` })
-        .where(and(eq(posts.id, target.boostOf), gt(posts.statsFederatedRepostsCount, 0)));
-    }
   }
 }
 
@@ -981,7 +935,6 @@ async function purgePostBatch(
   }
 
   await measureSurvivingDependents(removedIdStrings, removedIdSet, report, domain);
-  await repairRepostCounters(removed, removedIdSet, options, report, domain);
 
   /**
    * Engagement and side tables FIRST, so nothing can be left pointing at a post
@@ -1172,30 +1125,34 @@ async function purgePostBatch(
     issues,
   );
 
-  // Boosts before their originals: a boost outliving its target for even part of
-  // a run is the one shape that renders as a dead placeholder. (`posts.repost_of`
-  // is `ON DELETE CASCADE`, so the database would take them either way — but
-  // then the run could not report how many, which is the same reason the side
-  // tables above are deleted explicitly.)
-  const repostIds = reposts.map((post) => post.id);
-  if (repostIds.length > 0) {
-    record(
-      report,
-      domain,
-      'boostsByOthers',
-      await countOrDelete(posts, posts.id, inArray(posts.id, repostIds), options.dryRun),
-    );
-  }
-  const removedSeeds = await countOrDelete(
-    posts,
-    posts.id,
-    inArray(
-      posts.id,
-      seeds.map((post) => post.id),
-    ),
-    options.dryRun,
-  );
+  // ONE statement for the seeds and their boosts: a boost outliving its target
+  // for even part of a run is the one shape that renders as a dead placeholder.
+  // (`posts.repost_of` is `ON DELETE CASCADE`, so the database would take them
+  // either way — but then the run could not report how many, which is the same
+  // reason the side tables above are deleted explicitly.) The counters on
+  // surviving posts move in the same transaction.
+  const gone = options.dryRun
+    ? removed
+    : await inPostRemovalTransaction((tx) =>
+        deletePostRows(tx, inArray(posts.id, removedIdStrings)),
+      );
+  const seedIds = new Set(seeds.map((post) => post.id));
+  const removedSeeds = gone.filter((post) => seedIds.has(post.id)).length;
+  const onSurvivor = (target: string | null) => target !== null && !removedIdSet.has(target);
+  record(report, domain, 'boostsByOthers', gone.length - removedSeeds);
   record(report, domain, seedCountKey, removedSeeds);
+  record(
+    report,
+    domain,
+    'boostCountersRepaired',
+    gone.filter((post) => onSurvivor(repostedPostId(post))).length,
+  );
+  record(
+    report,
+    domain,
+    'replyCountersRepaired',
+    gone.filter((post) => onSurvivor(repliedPostId(post))).length,
+  );
 
   // The gate above could only check the probes this cascade did NOT claim. Now
   // that the posts are gone, re-run the CLAIMED ones with nothing acknowledged:

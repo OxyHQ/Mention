@@ -47,7 +47,8 @@
  * `stats.commentsCount`. Re-linking `parentPostId` therefore needs no count
  * recompute, and this migration deliberately leaves all counters (and content,
  * `threadId`, and the root post) untouched. Engagement-count reconciliation is a
- * separate concern owned by `recomputeFederatedEngagement.ts`.
+ * separate concern: a live run leaves the reply counters of the re-linked posts
+ * to `repairPostCounters.ts`.
  *
  * ## RUN ORDER — this script MUST run BEFORE `backfillThreadRootThreadId`
  *
