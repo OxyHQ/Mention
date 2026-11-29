@@ -23,6 +23,21 @@ import type { User } from '@oxy.so/core';
 
 const mockSupervision = { ready: true, supervised: false, isError: false };
 jest.mock('@/hooks/useSupervisionState', () => ({ useSupervisionState: () => mockSupervision }));
+// A federated profile is read through Mention's backend (`GET /profile/by-handle`),
+// never from the browser against Oxy's discovery: the double answers as that
+// route does, `{ profile }`, from what the test scripts on `mockResolveProfile`.
+const mockBackendGet = jest.fn(
+  async (endpoint: string, config?: { params?: { handle?: string } }) => {
+    if (endpoint !== '/profile/by-handle') throw new Error(`unexpected ${endpoint}`);
+    return { data: { profile: (await mockResolveProfile(config?.params?.handle)) ?? null } };
+  },
+);
+jest.mock('@/utils/api', () => ({
+  authenticatedClient: {
+    get: (endpoint: string, config?: { params?: { handle?: string } }) =>
+      mockBackendGet(endpoint, config),
+  },
+}));
 
 const mockViewer: { current: User | null } = { current: null };
 const mockFetchProfile = jest.fn<Promise<User | null>, [string | null]>();
@@ -55,7 +70,7 @@ jest.mock('@oxy.so/services/ui/client', () => {
     useAuth: () => ({
       user: mockViewer.current,
       oxyServices: {
-        users: { resolveHandle: mockResolveProfile, byUsername: mockByUsername },
+        users: { byUsername: mockByUsername },
         safety: { people: mockPeople },
         assets: { renderUrl: (ref: string) => `https://cloud.oxy.so/${ref}` },
       },
@@ -348,6 +363,7 @@ describe('useProfileData — Oxy-proven public aliases', () => {
       const renderer = mountProbe(handle, sink);
       await settle();
       expect(mockResolveProfile).toHaveBeenCalledWith(handle);
+      expect(mockBackendGet).toHaveBeenCalledWith('/profile/by-handle', { params: { handle } });
       expect(sink.at(-1)).toMatchObject({ loading: false, displayName });
       act(() => renderer.unmount());
     },
