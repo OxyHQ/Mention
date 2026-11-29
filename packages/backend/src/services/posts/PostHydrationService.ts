@@ -15,6 +15,7 @@
  */
 import { hydratePostMedia, prefetchPostMediaAccess } from './hydratePostMedia';
 import { refreshViewedOriginTotals } from '../../connectors/originEngagement/refresh';
+import { loadShownOrigins } from '../engagement/shownEngagement';
 import type { SafetyDecision } from '@oxy.so/contracts';
 import { loadPostSafetyDecisions } from './access/postSafetyAccess';
 import { UNRATED_MATERIAL_ITEM } from '../moderation/contentAccessBatcher';
@@ -290,6 +291,7 @@ export class PostHydrationService {
       laneMap,
       crosspostMap,
       importMap,
+      originMap,
     ] = await Promise.all([
       populateViewerInteractions(postIds, viewerContext),
       (async () => {
@@ -354,6 +356,13 @@ export class PostHydrationService {
       // Import provenance ("Originally posted on Mastodon") for the whole page in
       // ONE primary-key `in (...)` — see `buildImportMap`.
       buildImportMap(postsForHydration),
+      // What the imported posts of the page have on their own networks, in one
+      // primary-key `in (...)`; no read for a native page or while not shown.
+      loadShownOrigins(
+        postsForHydration.flatMap(({ post }) =>
+          post.federation?.activityId ? [resolveId(post)] : [],
+        ),
+      ),
     ]);
     const mentionCache: Map<string, PostUser> = new Map(userMap);
 
@@ -379,6 +388,7 @@ export class PostHydrationService {
           crosspostMap,
           importMap,
           signingChannelIds,
+          originMap,
         }),
       ),
     );

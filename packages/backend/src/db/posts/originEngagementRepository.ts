@@ -74,6 +74,22 @@ export async function moveOriginLocalLikes(
     .where(sql`${postOriginEngagement.postId} = d.post_id`);
 }
 
+/**
+ * An upvote mirrored from the origin was withdrawn on Mention: the origin's total
+ * still holds it, so one more of that total is now Mention's to account for.
+ * Without this the shown count would not move, and liking again would count the
+ * person twice. The next write of a changed total recomputes `included_likes`.
+ *
+ * Called like {@link moveOriginLocalLikes}: after the post's counter, as a
+ * statement of its own.
+ */
+export async function releaseMirroredLike(postId: string, tx: Transaction): Promise<void> {
+  await tx
+    .update(postOriginEngagement)
+    .set({ includedLikes: sql`${postOriginEngagement.includedLikes} + 1` })
+    .where(eq(postOriginEngagement.postId, postId));
+}
+
 /** Consecutive misses after which a row stops being written for them. */
 export const MAX_MISS_COUNT = 3;
 
@@ -85,6 +101,8 @@ export interface StoredOriginRow {
   reposts: number | null;
   replies: number | null;
   quotes: number | null;
+  includedLikes: number;
+  includedReposts: number;
   localLikes: number;
   observedAt: Date;
   missCount: number;
@@ -104,6 +122,8 @@ export async function readOriginRows(
       reposts: postOriginEngagement.reposts,
       replies: postOriginEngagement.replies,
       quotes: postOriginEngagement.quotes,
+      includedLikes: postOriginEngagement.includedLikes,
+      includedReposts: postOriginEngagement.includedReposts,
       localLikes: postOriginEngagement.localLikes,
       observedAt: postOriginEngagement.observedAt,
       missCount: postOriginEngagement.missCount,

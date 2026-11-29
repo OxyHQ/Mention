@@ -43,6 +43,8 @@ export interface RawPost {
     downvotesCount?: number;
     boostsCount?: number;
     commentsCount?: number;
+    /** The reposts among `boostsCount` that arrived from another network. */
+    federatedBoostsCount?: number;
     viewsCount?: number;
     savesCount?: number;
   };

@@ -322,7 +322,11 @@ describe('a vote mirrored from the origin', () => {
 
     await votePostCommand({ postId, userId: ALICE, value: 1 });
     expect(await localLikes(postId)).toBe(1);
-    await expectTotalsUntouched(postId);
+    // The mirrored vote was withdrawn once: the total holds one Mention now owns.
+    expect(await originRow(postId)).toMatchObject({
+      ...OBSERVED,
+      includedLikes: OBSERVED.includedLikes + 1,
+    });
   });
 
   it('is removed on Mention without moving local_likes', async () => {
@@ -332,6 +336,7 @@ describe('a vote mirrored from the origin', () => {
     await removeVoteCommand({ postId, userId: ALICE });
 
     expect(await localLikes(postId)).toBe(1);
+    expect((await originRow(postId))?.includedLikes).toBe(OBSERVED.includedLikes + 1);
   });
 
   it('takes a vote made here off local_likes when the retraction matches one', async () => {

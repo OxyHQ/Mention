@@ -15,8 +15,8 @@
  * and the answer never falls below what Mention itself can list. A mirrored vote
  * is inside both `stored` and `origin`, which the `max` does not add up.
  *
- * Nothing displays this yet. Ranking, floors, search filters and insights keep
- * reading the stored counters.
+ * `shownEngagement.ts` is what applies it, behind a switch. Ranking, floors,
+ * search filters and insights keep reading the stored counters.
  */
 
 /** Mention's own counters of one post. */
