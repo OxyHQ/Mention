@@ -40,8 +40,10 @@ public struct VideosIsland: View {
         onIntent: onIntent,
       )
     })
-    .scrollTargetBehavior(.paging)
-    .scrollPosition(id: $current)
+    // The pager, once the checker has SwiftUI's two (lang-2-core19): until then the reels scroll as
+    // a list, the first one in front.
+    //   .scrollTargetBehavior(.paging)
+    //   .scrollPosition(id: $current)
     .onChange(of: current) { _, id in
       if let page = id { onIntent(FeedIntent(kind: "page", postId: page)) }
     }
