@@ -115,6 +115,7 @@ const INDEX_EXPRESSION_FUNCTIONS: readonly string[] = [
   'custom_feeds_search_text',
   'custom_feeds_search_fold',
   'mention_search_fold',
+  'mention_search_fold_piece',
 ];
 
 beforeAll(async () => {

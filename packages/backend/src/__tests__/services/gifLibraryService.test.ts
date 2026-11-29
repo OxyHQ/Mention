@@ -205,6 +205,12 @@ describe('searchLocal ranking — 5:1 searchTerms:title weighting', () => {
     expect(normalizeToTerms('ＦＡＣＵ İstanbul')).toEqual(['facu', 'istanbul']);
   });
 
+  it('tokenizes only the beginning of a huge input', () => {
+    // Whole, this run of combining marks blocks the event loop for tens of
+    // seconds inside `normalize`, and the test times out.
+    expect(normalizeToTerms(`cat ${'\u0301\u0316'.repeat(250_000)} dog`)).toEqual(['cat']);
+  });
+
   it('matches a query term against a stored term regardless of the query casing', async () => {
     // Both sides go through `normalizeToTerms`, which is what `default_language:
     // 'none'` meant: the stored lexeme is verbatim and the query is cast to

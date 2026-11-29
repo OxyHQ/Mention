@@ -20,15 +20,23 @@
 -- IMMUTABLE (`pg_proc.provolatile = 'i'`), which is what lets an index be built
 -- on the function. `normalize` needs a UTF8 database.
 --
--- Postgres takes IMMUTABLE as a promise: REPLACING either body below leaves the
--- indexes built on it silently stale. A different folding is a new function and
--- new indexes. `searchIndexes.test.ts` asserts both volatilities.
+-- `normalize` reorders a run of combining marks in O(n^2) and does not check for
+-- interrupts: 1 MB of marks holds a core for minutes, past statement_timeout. So
+-- no call sees more than 1000 characters. A longer text is folded in pieces of
+-- 255, which bounds the whole function to linear time for every caller: index
+-- writes, this migration over rows already stored, post bodies and terms. The
+-- one difference: in such a long text, a character stored DECOMPOSED across a
+-- piece boundary stays decomposed (accents are dropped either way).
 --
--- `custom_feeds_search_fold` exists because folding `keywords` needs
--- `array_to_string`, which is only STABLE (see 0038). It names
--- `public.mention_search_fold` because index maintenance runs with a restricted
--- `search_path`.
-CREATE OR REPLACE FUNCTION mention_search_fold(text)
+-- Postgres takes IMMUTABLE as a promise: REPLACING any body below leaves the
+-- indexes built on it silently stale. A different folding is a new function and
+-- new indexes. `searchIndexes.test.ts` asserts the volatilities.
+--
+-- Both wrappers name the functions they call with `public.` because index
+-- maintenance runs with a restricted `search_path`. `custom_feeds_search_fold`
+-- exists because folding `keywords` needs `array_to_string`, which is only
+-- STABLE (see 0038).
+CREATE OR REPLACE FUNCTION mention_search_fold_piece(text)
 RETURNS text
 LANGUAGE sql
 IMMUTABLE
@@ -45,6 +53,24 @@ AS $$
     ),
     NFC
   )
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION mention_search_fold(text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+STRICT
+PARALLEL SAFE
+AS $$
+BEGIN
+  IF char_length($1) <= 1000 THEN
+    RETURN public.mention_search_fold_piece($1);
+  END IF;
+  RETURN (
+    SELECT string_agg(public.mention_search_fold_piece(piece[1]), '' ORDER BY position)
+    FROM regexp_matches($1, '.{1,255}', 'g') WITH ORDINALITY AS pieces(piece, position)
+  );
+END
 $$;
 --> statement-breakpoint
 CREATE OR REPLACE FUNCTION custom_feeds_search_fold(text, text, text[])

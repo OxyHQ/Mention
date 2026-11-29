@@ -20,6 +20,7 @@ import {
   accountListSearchPredicate,
   customFeedSearchPredicate,
   foldedContains,
+  SEARCH_TERM_MAX_LENGTH,
   starterPackSearchPredicate,
 } from '../../utils/searchPredicates';
 
@@ -121,6 +122,55 @@ describe('foldedContains — a term is text, never a pattern', () => {
     for (const term of ['\u0301', '\u00b4', '\u0301\u0308', '\u00a8']) {
       expect(await contains('two words', term)).toBe(false);
     }
+  });
+});
+
+/**
+ * `normalize` reorders a run of combining marks in O(n^2) and cannot be
+ * interrupted, so no input may reach it whole. Folded whole, the long inputs
+ * here take tens of seconds each and the test times out.
+ */
+describe('mention_search_fold — long text is folded in pieces', () => {
+  /** Alternating canonical classes (Thai 103 and 107), the reordering worst case; both are kept. */
+  const keptMarks = '\u0e38\u0e48'.repeat(100_000);
+  /** The same worst case with marks the folding drops (classes 230 and 220). */
+  const droppedMarks = '\u0301\u0316'.repeat(100_000);
+
+  it('folds a huge run of dropped marks', async () => {
+    expect(await fold(`a${droppedMarks}b`)).toBe('ab');
+  });
+
+  it('folds a huge run of kept marks', async () => {
+    expect((await fold(`a${keptMarks}`)).length).toBe(keptMarks.length + 1);
+  });
+
+  it('folds long text exactly as it folds short text, wherever the pieces fall', async () => {
+    // 11 characters, so successive pieces of 255 cut it at every offset; the
+    // newline pins that a piece boundary and a line break lose nothing.
+    const unit = 'Fácu Díaz\n𝐃';
+    expect(await fold(unit.repeat(500))).toBe('facu diaz\nd'.repeat(500));
+  });
+
+  it('drops an accent stored apart from its letter across a piece boundary', async () => {
+    expect(await fold(`${'x'.repeat(254)}e\u0301${'y'.repeat(1_000)}`)).toBe(
+      `${'x'.repeat(254)}e${'y'.repeat(1_000)}`,
+    );
+  });
+
+  it('keeps the empty string empty', async () => {
+    expect(await fold('')).toBe('');
+  });
+});
+
+describe('foldedContains — the term is bounded', () => {
+  it('matches a longer term on its beginning', async () => {
+    const head = 'a'.repeat(SEARCH_TERM_MAX_LENGTH);
+    expect(await contains(`x ${head} y`, `${head}zzz`)).toBe(true);
+    expect(await contains(`x ${head.slice(1)} y`, `${head}zzz`)).toBe(false);
+  });
+
+  it('answers a huge term of combining marks', async () => {
+    expect(await contains('two words', `two${'\u0301\u0316'.repeat(100_000)}`)).toBe(true);
   });
 });
 

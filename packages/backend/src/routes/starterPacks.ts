@@ -14,7 +14,12 @@ import { starterPackSearchPredicate } from '../utils/searchPredicates';
 import { resolveUserSummaries } from '../services/posts/PostHydrationService';
 import { resolveKnownUsers } from '../utils/knownUsers';
 import { invalidate as invalidateUserSummaries } from '../services/accounts/userSummaryCache';
-import type { AvatarIdentitySummary, PostUser } from '@mention/shared-types';
+import {
+  type AvatarIdentitySummary,
+  type PostUser,
+  STARTER_PACK_MAX_DESCRIPTION_LENGTH,
+  STARTER_PACK_MAX_NAME_LENGTH,
+} from '@mention/shared-types';
 import { avatarIdentitySummary } from '../utils/avatarIdentitySummary';
 import { logger } from '../utils/logger';
 import { queryString } from '../utils/queryParams';
@@ -29,16 +34,30 @@ import { endorsementSignalService } from '../services/feed/EndorsementSignalServ
  * `name === undefined`, so `name: null` wrote the four-character string
  * `"null"` over a real name.
  *
- * NO length cap is imposed: the columns are unbounded `text` and always have
- * been, and capping here would refuse rows that already exist.
+ * Both texts are length-capped here: the columns are unbounded `text`, and the
+ * search index folds them on every write. A row stored before the cap keeps its
+ * text until its owner edits that field.
  *
  * `memberOxyUserIds` stays `unknown` because `normalizeMemberIds` is already
  * total over any JSON value; it is named only because zod strips a key it was
  * not told about.
  */
+const NAME_TOO_LONG = `name must be ${STARTER_PACK_MAX_NAME_LENGTH} characters or less`;
+
+const packDescriptionSchema = z
+  .string('description must be a string')
+  .max(
+    STARTER_PACK_MAX_DESCRIPTION_LENGTH,
+    `description must be ${STARTER_PACK_MAX_DESCRIPTION_LENGTH} characters or less`,
+  )
+  .nullish();
+
 const createStarterPackSchema = z.object({
-  name: z.string('Name is required').min(1, 'Name is required'),
-  description: z.string('description must be a string').nullish(),
+  name: z
+    .string('Name is required')
+    .min(1, 'Name is required')
+    .max(STARTER_PACK_MAX_NAME_LENGTH, NAME_TOO_LONG),
+  description: packDescriptionSchema,
   memberOxyUserIds: z.unknown().optional(),
 });
 
@@ -47,8 +66,9 @@ const updateStarterPackSchema = z.object({
   name: z
     .string('name must be a non-empty string')
     .min(1, 'name must be a non-empty string')
+    .max(STARTER_PACK_MAX_NAME_LENGTH, NAME_TOO_LONG)
     .optional(),
-  description: z.string('description must be a string').nullish(),
+  description: packDescriptionSchema,
   memberOxyUserIds: z.unknown().optional(),
 });
 

@@ -9,6 +9,10 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Search } from '@oxy.so/bloom/search';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
+import {
+  ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH,
+  ACCOUNT_LIST_MAX_TITLE_LENGTH,
+} from '@mention/shared-types/list';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -110,6 +114,7 @@ function CreateListScreen() {
                 label={t('lists.create.titleLabel')}
                 value={title}
                 onChangeText={setTitle}
+                maxLength={ACCOUNT_LIST_MAX_TITLE_LENGTH}
                 placeholder={t('lists.create.titlePlaceholder')}
               />
             </Field>
@@ -118,6 +123,7 @@ function CreateListScreen() {
               <Textarea
                 value={description}
                 onChangeText={setDescription}
+                maxLength={ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH}
                 placeholder={t('lists.create.descriptionPlaceholder')}
                 rows={3}
               />

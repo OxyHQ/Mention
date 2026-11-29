@@ -53,6 +53,10 @@ import {
 } from '../db/schema/lists';
 import { customFeeds, customFeedsSearchFoldSql } from '../db/schema/feeds';
 import { searchFoldSql } from '../db/schema/searchFold';
+import { truncateText } from './truncateText';
+
+/** The longest term matched; a longer one matches on its beginning. */
+export const SEARCH_TERM_MAX_LENGTH = 200;
 
 /**
  * The `LIKE` pattern matching `term` anywhere inside an already-folded text.
@@ -64,9 +68,12 @@ import { searchFoldSql } from '../db/schema/searchFold';
  * A term that folds to nothing but spaces (a lone combining mark, a spacing
  * accent such as `´`) yields NULL, which matches no row — `%%` would match all
  * of them.
+ *
+ * The term is cut to {@link SEARCH_TERM_MAX_LENGTH} first: no route bounds it,
+ * and the database may fold it once per row.
  */
 function foldedContainsPattern(term: string): SQL {
-  const folded = searchFoldSql(term);
+  const folded = searchFoldSql(truncateText(term, SEARCH_TERM_MAX_LENGTH));
   return sql`(case when btrim(${folded}) <> '' then '%' || replace(replace(replace(${folded}, '\\', '\\\\'), '%', '\\%'), '_', '\\_') || '%' end)`;
 }
 

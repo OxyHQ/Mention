@@ -7,6 +7,10 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Search } from '@oxy.so/bloom/search';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
+import {
+  STARTER_PACK_MAX_DESCRIPTION_LENGTH,
+  STARTER_PACK_MAX_NAME_LENGTH,
+} from '@mention/shared-types/list';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -116,6 +120,7 @@ export default function CreateStarterPackScreen() {
                 label="Name"
                 value={name}
                 onChangeText={setName}
+                maxLength={STARTER_PACK_MAX_NAME_LENGTH}
                 placeholder="e.g. Tech people to follow"
               />
             </Field>
@@ -124,6 +129,7 @@ export default function CreateStarterPackScreen() {
               <Textarea
                 value={description}
                 onChangeText={setDescription}
+                maxLength={STARTER_PACK_MAX_DESCRIPTION_LENGTH}
                 placeholder={t('starterPacks.descriptionPlaceholder')}
                 rows={3}
               />

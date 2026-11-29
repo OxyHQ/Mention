@@ -8,7 +8,8 @@
  * Greek, Cyrillic, Hebrew, Arabic — NOT the kana voicing marks or the Indic and
  * Thai vowel signs, which tell words apart), lower-case, NFC (so Hangul and
  * kana are whole characters again). Letters Unicode does not decompose (`ø`,
- * `ł`, `đ`, `ß`) stay themselves.
+ * `ł`, `đ`, `ß`) stay themselves. Unicode normalization is quadratic and cannot
+ * be interrupted, so the function folds a long text in short pieces.
  *
  * It lives in the database because index expressions are built on it and both
  * sides of a comparison must go through the very same definition. It is called

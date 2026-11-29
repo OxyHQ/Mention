@@ -15,6 +15,12 @@
  * column to NULL rather than storing an empty string.
  */
 
+import {
+  ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH,
+  ACCOUNT_LIST_MAX_TITLE_LENGTH,
+  STARTER_PACK_MAX_DESCRIPTION_LENGTH,
+  STARTER_PACK_MAX_NAME_LENGTH,
+} from '@mention/shared-types';
 import express, { type NextFunction, type Response } from 'express';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -156,6 +162,76 @@ describe('POST/PUT /lists title and description', () => {
     expect(res.status).toBe(200);
     const [row] = await db.select().from(accountLists).where(eq(accountLists.id, created.body.id));
     expect(row.title).toBe('After');
+    expect(row.description).toBe('blurb');
+  });
+});
+
+describe('/lists text limits', () => {
+  const atLimit = {
+    title: 't'.repeat(ACCOUNT_LIST_MAX_TITLE_LENGTH),
+    description: 'd'.repeat(ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH),
+  };
+
+  it('stores both texts at exactly the limit', async () => {
+    const res = await createList(atLimit);
+
+    expect(res.status).toBe(201);
+    const [row] = await db.select().from(accountLists).where(eq(accountLists.id, res.body.id));
+    expect({ title: row.title, description: row.description }).toEqual(atLimit);
+  });
+
+  it.each(['title', 'description'] as const)('refuses a POST with %s over it', async (field) => {
+    const res = await createList({ ...atLimit, [field]: `${atLimit[field]}x` });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(`${field} must be`);
+  });
+
+  it.each(['title', 'description'] as const)('refuses a PUT with %s over it', async (field) => {
+    const created = await createList({ title: 'Short', description: 'blurb' });
+
+    const res = await request(app)
+      .put(`/lists/${created.body.id}`)
+      .send({ [field]: `${atLimit[field]}x` });
+
+    expect(res.status).toBe(400);
+    const [row] = await db.select().from(accountLists).where(eq(accountLists.id, created.body.id));
+    expect(row.title).toBe('Short');
+    expect(row.description).toBe('blurb');
+  });
+});
+
+describe('/starter-packs text limits', () => {
+  const atLimit = {
+    name: 'n'.repeat(STARTER_PACK_MAX_NAME_LENGTH),
+    description: 'd'.repeat(STARTER_PACK_MAX_DESCRIPTION_LENGTH),
+  };
+
+  it('stores both texts at exactly the limit', async () => {
+    const res = await createPack(atLimit);
+
+    expect(res.status).toBe(201);
+    const [row] = await db.select().from(starterPacks).where(eq(starterPacks.id, res.body.id));
+    expect({ name: row.name, description: row.description }).toEqual(atLimit);
+  });
+
+  it.each(['name', 'description'] as const)('refuses a POST with %s over it', async (field) => {
+    const res = await createPack({ ...atLimit, [field]: `${atLimit[field]}x` });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(`${field} must be`);
+  });
+
+  it.each(['name', 'description'] as const)('refuses a PUT with %s over it', async (field) => {
+    const created = await createPack({ name: 'Short', description: 'blurb' });
+
+    const res = await request(app)
+      .put(`/starter-packs/${created.body.id}`)
+      .send({ [field]: `${atLimit[field]}x` });
+
+    expect(res.status).toBe(400);
+    const [row] = await db.select().from(starterPacks).where(eq(starterPacks.id, created.body.id));
+    expect(row.name).toBe('Short');
     expect(row.description).toBe('blurb');
   });
 });
