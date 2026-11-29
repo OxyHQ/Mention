@@ -8,6 +8,7 @@ import { useEntities } from '@oxy.so/bloom-data';
 import { User as UserRecord } from '@oxy.so/services/ui/client';
 import type { User } from '@oxy.so/core';
 import type { PrivateMentionConversation } from '@mention/shared-types';
+import { toReaderText } from '@mention/shared-types/textEntities';
 import { useRouter } from '@/lib/navigation/router';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
@@ -98,7 +99,9 @@ export const PrivateMentionRow = memo(function PrivateMentionRow({
         }))
       : undefined;
 
-  const text = latestPost.content?.text?.trim();
+  // The preview is plain text, so each `[@Label](target)` mention in the hydrated
+  // body becomes the label the post itself draws, not its markup.
+  const text = toReaderText(latestPost.content?.text ?? '').trim() || undefined;
   const hasMedia = (latestPost.content?.media?.length ?? 0) > 0;
   const fromViewer = Boolean(viewerId) && latestPost.user?.id === viewerId;
   const sender = fromViewer
