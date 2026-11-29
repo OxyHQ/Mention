@@ -9,14 +9,13 @@ import FeedIsland
 /// The banner band, and how far the summary rises into it (`ProfilePageHeader`).
 let BANNER = 170.0
 let OVERLAP = 45.0
-/// The avatar: 90 across with a 4 ring in the surface fill (`ProfileHeader`).
+/// The avatar: 90 across with a 4 ring in the page's fill (`ProfileHeader`'s surface fill).
 let AVATAR_BOX = 90.0
 let AVATAR_IMAGE = 82.0
 /// The circle icon buttons beside the follow (Bloom's md circle Button).
 let CIRCLE = 36.0
 /// The tab strip (Bloom's underline Tabs).
 let STRIP_TAB = 38.0
-let STRIP_TAB_MIN = 76.0
 /// The room under the last row (ProfileTabs' `paddingBottom: 100`).
 let LIST_END = 100.0
 
@@ -127,12 +126,13 @@ struct ProfileTabStrip: View, Equatable {
       ScrollArea {
         Tabs(Binding(get: active, set: { key in onIntent(FeedIntent(kind: "tab", postId: "", href: key)) })) {
           for tab in tabs {
+            // Bloom's underline TabItem as Profile's strip draws it: regular weight, the chosen
+            // one in the primary ink, 16 in from each side.
             TabItem(tab.key, tab.label)
               .font(.md)
               .leading("18px")
-              .weight(tab.key == active ? .bold : .medium)
-              .padding(.horizontal, .md)
-              .frame(height: STRIP_TAB, minWidth: STRIP_TAB_MIN)
+              .padding(.horizontal, .lg)
+              .frame(height: STRIP_TAB)
           }
         }
         .style(.underline)
@@ -140,7 +140,7 @@ struct ProfileTabStrip: View, Equatable {
       }
       .axis(.horizontal)
     }
-    .background(.surface)
+    .background(.background)
     .border(.border, .thin, .bottom)
   }
 
@@ -250,7 +250,7 @@ struct ProfileSummaryView: View, Equatable {
       .padding(.bottom, .lg)
     }
     .alignment(.top)
-    .background(.surface)
+    .background(.background)
   }
 
   static func == (a: Self, b: Self) -> Bool { a.summary == b.summary }
@@ -269,7 +269,7 @@ struct ProfileAvatar: View, Equatable {
       }
     }
     .frame(width: AVATAR_BOX, height: AVATAR_BOX)
-    .background(.surface)
+    .background(.background)
     .corner(.full)
   }
 }
