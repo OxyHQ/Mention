@@ -4,8 +4,10 @@
 // `PostActions`' video column. React Native hands it the reels as JSON and carries out what the
 // reader does, sent back as `onIntent` (`VideosData.bloom`).
 //
-// Not drawn yet (P2): the follow button, the repost bubble, the scrubber, picture in picture, the
-// overlay's gradient (waiting for the language's `LinearGradient`).
+// Not drawn yet: the follow button, the repost bubble, the scrubber, picture in picture; and,
+// waiting on Bloom (lang-2-core19's scope note), the pager (Bloom's VirtualList gains paging and
+// a settled-item callback) and the overlay's gradient (a Bloom gradient primitive). The text keeps
+// its shadows over the video meanwhile.
 
 import FeedIsland
 
@@ -131,14 +133,14 @@ struct ReelCaption: View {
         Avatar(reel.author.avatar ?? "").size(.md)
         VStack(alignment: .leading, spacing: .none) {
           HStack(alignment: .center, spacing: .xs) {
-            Text(reel.author.name).font(.sm).weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+            Text(reel.author.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
             if reel.author.isVerified {
               Icon(.verifiedBadgeFill).size("14").foregroundStyle(.info).padding(.leading, .xxs)
             }
           }
           HStack(alignment: .center, spacing: "6") {
             Icon(.music2).size("13").foregroundStyle(.white)
-            Text("\(labels.originalAudio) · @\(reel.author.handle)").font(.xs).weight(.medium).foregroundStyle(.white).lineLimit(1).shrink(.normal)
+            Text("\(labels.originalAudio) · @\(reel.author.handle)").font(.xs).weight(.medium).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
           }
           .padding(.top, .xxs)
         }
@@ -147,15 +149,16 @@ struct ReelCaption: View {
       .onPress { onProfile() }
       if !reel.caption.isEmpty {
         if expanded {
-          Text(reel.caption).font(.sm).foregroundStyle(.white)
+          Text(reel.caption).font(.sm).leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
         } else {
-          Text(reel.caption).font(.sm).foregroundStyle(.white).lineLimit(1)
+          Text(reel.caption).font(.sm).leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
         }
         if reel.expandable {
           Text(expanded ? labels.less : labels.more)
             .font(.sm)
             .weight(.bold)
             .foregroundStyle(.white.opacity(0.85))
+            .textShadow("0 1px 2px rgb(0 0 0 / 0.8)")
             .padding(.top, .xxs)
             .onPress { expanded = !expanded }
         }
