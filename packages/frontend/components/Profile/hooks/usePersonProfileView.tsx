@@ -86,6 +86,7 @@ import { useMutualFollowers } from '@/hooks/useMutualFollowers';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { requestSettings } from '@/components/settings/settingsRoutes';
+import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 import { Platform } from 'react-native';
 import type { FeedIslandIntent } from '@/components/Feed/island/feedIslandData';
 import {
@@ -305,6 +306,7 @@ export function usePersonProfileView({
     followerCount: rawFollowerCount,
     followingCount: rawFollowingCount,
     isFollowing: isFollowingProfileUser = false,
+    toggleFollow,
     fetchStatus: refreshFollowStatus,
     fetchUserCounts: refreshFollowCounts,
   } = useFollow(stableUserId);
@@ -472,6 +474,9 @@ export function usePersonProfileView({
       own: isOwnProfile && currentUser?.username === handle,
       following: isFollowingProfileUser,
       canFollow: Boolean(currentUser) && !isOwnProfile,
+      canInteract: Boolean(canUsePrivateApi) && !isOwnProfile,
+      canMessage: !isFederated,
+      subscribed: Boolean(subscribed),
       followsYou: !isOwnProfile && Boolean(profileData.followsYou),
       bio: profileIslandBio(
         profileData.bio ?? '',
@@ -506,8 +511,10 @@ export function usePersonProfileView({
     isFederated,
     avatarUri,
     bannerUri,
-    currentUser?.username,
+    currentUser,
     isFollowingProfileUser,
+    canUsePrivateApi,
+    subscribed,
     islandBioExpanded,
     t,
   ]);
@@ -515,61 +522,6 @@ export function usePersonProfileView({
     () => tabDescriptors.map((d) => ({ key: d.key, label: d.label })),
     [tabDescriptors],
   );
-  const onIslandSummaryIntent = useCallback(
-    (intent: FeedIslandIntent) => {
-      const go = (href: string) => (router as { push: (h: never) => void }).push(href as never);
-      switch (intent.kind) {
-        case 'editProfile':
-          requestSettings('/settings/edit-profile');
-          break;
-        case 'settings':
-          requestSettings('/settings');
-          break;
-        case 'analytics':
-          go('/insights');
-          break;
-        case 'about':
-          go(`/@${handle}/about`);
-          break;
-        case 'inCommon':
-          go(`/@${handle}/in-common`);
-          break;
-        case 'link':
-          if (intent.href === 'bio') setIslandBioExpanded((v) => !v);
-          break;
-        case 'stat':
-          if (intent.href === 'following' || intent.href === 'followers')
-            go(`/@${handle}/${intent.href}`);
-          else selectTab(intent.href);
-          break;
-        default:
-          break;
-      }
-    },
-    [handle, router, selectTab],
-  );
-  const island = useMemo(
-    () =>
-      islandSummary && profileData
-        ? {
-            id: profileData.id,
-            summary: islandSummary,
-            tabs: islandTabs,
-            active: activeDescriptor?.key ?? 'posts',
-            onSelectTab: selectTab,
-            onSummaryIntent: onIslandSummaryIntent,
-          }
-        : undefined,
-    [
-      islandSummary,
-      profileData,
-      islandTabs,
-      activeDescriptor?.key,
-      selectTab,
-      onIslandSummaryIntent,
-    ],
-  );
-
   const handlePostsPress = useCallback(() => selectTab('posts'), [selectTab]);
   const handleBoostsPress = useCallback(() => selectTab('boosts'), [selectTab]);
   const handleRepliesPress = useCallback(() => selectTab('replies'), [selectTab]);
@@ -980,6 +932,73 @@ export function usePersonProfileView({
       robots="noindex,nofollow"
     />
   ) : null;
+
+  const onIslandSummaryIntent = useCallback(
+    (intent: FeedIslandIntent) => {
+      const go = (href: string) => (router as { push: (h: never) => void }).push(href as never);
+      switch (intent.kind) {
+        case 'editProfile':
+          requestSettings('/settings/edit-profile');
+          break;
+        case 'settings':
+          requestSettings('/settings');
+          break;
+        case 'analytics':
+          go('/insights');
+          break;
+        case 'about':
+          go(`/@${handle}/about`);
+          break;
+        case 'inCommon':
+          go(`/@${handle}/in-common`);
+          break;
+        case 'link':
+          if (intent.href === 'bio') setIslandBioExpanded((v) => !v);
+          break;
+        case 'follow':
+          // The SDK's follow, as OxyFollowButton writes it; the island redraws from useFollow.
+          void toggleFollow?.().then(() => {
+            if (currentUser?.id) notifyFeedRankingChanged(currentUser.id);
+          });
+          break;
+        case 'subscribe':
+          void toggleSubscription();
+          break;
+        case 'message':
+          handleDM();
+          break;
+        case 'stat':
+          if (intent.href === 'following' || intent.href === 'followers')
+            go(`/@${handle}/${intent.href}`);
+          else selectTab(intent.href);
+          break;
+        default:
+          break;
+      }
+    },
+    [handle, router, selectTab, toggleFollow, currentUser?.id, toggleSubscription, handleDM],
+  );
+  const island = useMemo(
+    () =>
+      islandSummary && profileData
+        ? {
+            id: profileData.id,
+            summary: islandSummary,
+            tabs: islandTabs,
+            active: activeDescriptor?.key ?? 'posts',
+            onSelectTab: selectTab,
+            onSummaryIntent: onIslandSummaryIntent,
+          }
+        : undefined,
+    [
+      islandSummary,
+      profileData,
+      islandTabs,
+      activeDescriptor?.key,
+      selectTab,
+      onIslandSummaryIntent,
+    ],
+  );
 
   return {
     ...account,

@@ -301,9 +301,25 @@ struct ProfileControls: View, Equatable {
           .background(.mutedFill)
           .corner(.full)
           .onPress { send("settings") }
-      } else if summary.canFollow {
-        Button(summary.following ? summary.labels.following : summary.labels.follow, { send("follow") })
+      } else {
+        if summary.canInteract {
+          ZStack { Icon(summary.subscribed ? .notification3Fill : .notification3).size(.md) }
+            .frame(width: CIRCLE, height: CIRCLE)
+            .background(.mutedFill)
+            .corner(.full)
+            .onPress { send("subscribe") }
+          if summary.canMessage {
+            ZStack { Icon(.sendPlaneFill).size(.md) }
+              .frame(width: CIRCLE, height: CIRCLE)
+              .background(.mutedFill)
+              .corner(.full)
+              .onPress { send("message") }
+          }
+        }
+        if summary.canFollow {
+          Button(summary.following ? summary.labels.following : summary.labels.follow, { send("follow") })
           .style(summary.following ? .outline : .solid)
+        }
       }
     }
   }

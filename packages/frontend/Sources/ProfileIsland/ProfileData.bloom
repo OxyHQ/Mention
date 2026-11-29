@@ -42,6 +42,12 @@ public struct ProfileSummary: Codable, Equatable {
   public var following: Bool = false
   /// A signed-in reader on another's profile: the follow is drawn.
   public var canFollow: Bool = false
+  /// A signed-in reader with the private API on another's profile: the bell, and the message
+  /// when the account is not federated (`interactionActions`).
+  public var canInteract: Bool = false
+  public var canMessage: Bool = false
+  /// The reader is subscribed to the account's posts (the bell is filled).
+  public var subscribed: Bool = false
   public var followsYou: Bool = false
   public var bio: [FeedRun] = []
   public var stats: [ProfileStat] = []
