@@ -1,11 +1,10 @@
-// Mention's Notifications as a Compose island (Bloom ADR 0003): React Native's screen keeps its
-// header and filter tabs and hands the island the rows as JSON; the island draws them
-// (`NotificationItem`'s anatomy) and sends what the reader does (`onIntent`).
+// Mention's Notifications as a Compose island (Bloom ADR 0003). React Native's screen keeps its
+// title bar and hands the island the filter tabs, the rows and the empty state as JSON; the
+// island draws them (`NotificationItem`'s anatomy) and sends what the reader does (`onIntent`).
 
 import FeedIsland
 
 /// The row's insets (`POST_ITEM_SPACING`): 12 across and down, the avatar 40 and 12 from the text.
-let N_PAD = 12.0
 let N_AVATAR = 40.0
 /// The action badge on the avatar: 20 across, its glyph 12 in white, a thick ring of the page.
 let N_BADGE = 20.0
@@ -13,29 +12,134 @@ let N_BADGE = 20.0
 let N_BADGE_OUT = 2.0
 let N_THUMB = 48.0
 let N_DOT = 8.0
+/// A group's avatars (`STACK_AVATAR_SIZE`), in the strip and the opened list.
+let N_STACK = 24.0
+/// The strip's disc: the avatar and its thick ring of the page; each overlaps the one before by 8.
+let N_STACK_DISC = 28.0
+let N_STACK_STEP = 20.0
+/// The tab strip (Bloom's underline Tabs: a trigger 8 above and below a 20 label).
+let N_TAB = 38.0
+/// The Pokes tab's header: its 32 square glyph tile.
+let N_POKES_TILE = 32.0
+/// The empty state's sticker (`EmptyStateSticker`'s 120), and Bloom's comfortable block.
+let N_STICKER = 120.0
+let N_EMPTY_PAD = 48.0
+let N_EMPTY_TEXT = 360.0
 /// The room under the last row.
 let N_END = 100.0
 
 /// The notifications, drawn natively.
 public struct NotificationsIsland: View {
+  var tabs: [NotificationTab] = []
+  var activeTab: String = "all"
   var rows: [NotificationRow] = []
+  var labels: NotificationLabels = NotificationLabels()
+  var empty: NotificationEmpty = NotificationEmpty()
+  var refreshing: Bool = false
   var topInset: Double = 0
   var bottomInset: Double = 0
   let onIntent: (FeedIntent) -> Void
 
   public var body: some View {
     VirtualList(rows, { row in
-      NotificationCell(row: row.item, onIntent: onIntent)
+      NotificationCell(row: row.item, labels: labels, onIntent: onIntent)
     })
-    .headerContent(VStack(spacing: .none) {}.frame(height: topInset))
+    .headerContent(
+      NotificationsHeader(tabs: tabs, active: activeTab, labels: labels, topInset: topInset, onIntent: onIntent)
+    )
     .footerContent(VStack(spacing: .none) {}.frame(height: N_END + bottomInset))
+    .emptyState(NotificationsEmpty(empty: empty))
+    .refreshable({ refreshing: refreshing, onRefresh: { onIntent(FeedIntent(kind: "refresh", postId: "")) } })
     .onEndReached({ onIntent(FeedIntent(kind: "more", postId: "")) }, 2)
   }
+}
+
+/// The list's header, which scrolls with it: the filter tabs with their unread counts, and on the
+/// Pokes tab its header row.
+struct NotificationsHeader: View, Equatable {
+  let tabs: [NotificationTab]
+  let active: String
+  let labels: NotificationLabels
+  let topInset: Double
+  let onIntent: (FeedIntent) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      VStack(spacing: .none) {}.frame(height: topInset)
+      if tabs.count > 0 {
+        ScrollArea {
+          Tabs(Binding(get: active, set: { key in onIntent(FeedIntent(kind: "tab", postId: "", href: key)) })) {
+            for tab in tabs {
+              TabItem(tab.id, tab.label)
+                .count(tab.count)
+                .padding(.horizontal, "10")
+                .frame(height: N_TAB)
+            }
+          }
+          .style(.underline)
+          .frame(height: N_TAB)
+        }
+        .axis(.horizontal)
+      }
+      if active == "pokes" {
+        HStack(spacing: .md) {
+          ZStack {
+            Icon(.hand).size("18").foregroundStyle(.white)
+          }
+          .frame(width: N_POKES_TILE, height: N_POKES_TILE)
+          .background(.primary)
+          .corner(.xl)
+          VStack(alignment: .leading, spacing: .none) {
+            Text(labels.pokesTitle).font(.md).weight(.semibold).leading("24px")
+            Text(labels.pokesSubtitle).font(.sm).leading("24px").foregroundStyle(.muted).padding(.top, "1")
+          }
+          .grow()
+          Icon(.arrowRightS).size(.md).foregroundStyle(.muted)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, "14")
+        .frame(width: .full)
+        .border(.border, .thin, .bottom)
+        .onPress { onIntent(FeedIntent(kind: "pokes", postId: "")) }
+      }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.tabs == b.tabs && a.active == b.active && a.labels == b.labels && a.topInset == b.topInset
+  }
+}
+
+/// The chosen tab with nothing in it: its sticker's still, title and subtitle (Bloom's EmptyState,
+/// comfortable: 48 above and below, 16 between the mark and the text, 6 between the lines).
+struct NotificationsEmpty: View, Equatable {
+  let empty: NotificationEmpty
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .lg) {
+      if let s = empty.sticker {
+        Image(s).contentFit(.contain).frame(width: N_STICKER, height: N_STICKER)
+      } else {
+        VStack(spacing: .none) {}.frame(width: N_STICKER, height: N_STICKER)
+      }
+      VStack(alignment: .center, spacing: "6") {
+        Text(empty.title).font(.headline).weight(.semibold).textAlign(.center)
+        Text(empty.subtitle).font(.md).foregroundStyle(.muted).textAlign(.center)
+      }
+      .frame(maxWidth: N_EMPTY_TEXT)
+      .padding(.horizontal, .lg)
+    }
+    .frame(width: .full)
+    .padding(.vertical, N_EMPTY_PAD)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.empty == b.empty }
 }
 
 /// A row: a time bucket's header ("TODAY"), or a notification (`NotificationItem`).
 struct NotificationCell: View, Equatable {
   let row: NotificationRow
+  let labels: NotificationLabels
   let onIntent: (FeedIntent) -> Void
 
   var body: some View {
@@ -48,18 +152,20 @@ struct NotificationCell: View, Equatable {
       .padding(.top, .md)
       .padding(.bottom, .xs)
     } else {
-      NotificationItemRow(row: row, onIntent: onIntent)
+      NotificationItemRow(row: row, labels: labels, onIntent: onIntent)
     }
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.row == b.row }
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row && a.labels == b.labels }
 }
 
-/// A notification (`NotificationItem`): the avatar with the type's badge, the byline (the name, the
-/// handle, "· time"), the action, the post's preview, its picture, and the unread dot. An unread
-/// row is tinted (primary at 5%); a rule under every row.
+/// A notification (`NotificationItem`): the avatar with the type's badge; a group's strip; the
+/// byline (the name, the handle, "· time"); the channel; the action; the post's preview; a group's
+/// actors and its "Show all"; an invite's buttons or answer; its picture; the unread dot. An unread
+/// row is tinted (primary at 5%); a rule under every row. A press opens it, a long press its menu.
 struct NotificationItemRow: View, Equatable {
   let row: NotificationRow
+  let labels: NotificationLabels
   let onIntent: (FeedIntent) -> Void
 
   func send(_ kind: String) {
@@ -75,10 +181,17 @@ struct NotificationItemRow: View, Equatable {
       .alignment(.bottomTrailing)
       .padding(.trailing, .md)
       .onPress { send("actor") }
+      .onLongPress { send("menu") }
       VStack(alignment: .leading, spacing: .xs) {
+        if row.strip.count > 1 && !row.expanded {
+          NotificationStrip(actors: row.strip, extra: row.extra)
+        }
         HStack(alignment: .bottom, spacing: .sm) {
           HStack(spacing: .none) {
             Text(row.name).font(.md).leading("20px").weight(.bold).lineLimit(1)
+            if row.verified {
+              Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
+            }
             if let h = row.handle {
               Text(" @\(h)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.first)
             }
@@ -86,9 +199,54 @@ struct NotificationItemRow: View, Equatable {
           .shrink(.normal)
           Text("· \(row.time)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1)
         }
+        if let c = row.channel {
+          Text(c).font(.sm).leading("16px").foregroundStyle(.muted).lineLimit(1)
+        }
         Text(row.action).font(.md).leading("20px").foregroundStyle(.muted).lineLimit(2)
         if let p = row.preview {
           Text(p).font("14").leading("20px").foregroundStyle(.muted).lineLimit(2)
+        }
+        if row.expandable {
+          VStack(alignment: .leading, spacing: .sm) {
+            if row.expanded {
+              VStack(alignment: .leading, spacing: .sm) {
+                for (i, a) in row.actors.enumerated() {
+                  HStack(spacing: .sm) {
+                    Avatar(a.avatar ?? "", { name: a.name }).frame(width: N_STACK, height: N_STACK).corner(.full)
+                    Text(a.name).font(.sm).weight(.bold).lineLimit(1)
+                  }
+                  .onPress { onIntent(FeedIntent(kind: "actorAt", postId: row.id, index: i)) }
+                }
+              }
+            }
+            Text(row.expanded ? labels.showLess : labels.showAll)
+              .font("14")
+              .leading("20px")
+              .weight(.semibold)
+              .foregroundStyle(.primary)
+              .onPress { send("toggle") }
+          }
+          .padding(.top, .xs)
+        }
+        if row.collab == "pending" {
+          HStack(spacing: .sm) {
+            Button(labels.accept, { if !row.busy { send("accept") } }).grow()
+            Button(labels.decline, { if !row.busy { send("decline") } }).style(.subtle).tint(.neutral).grow()
+          }
+          .opacity(row.busy ? .half : .opaque)
+          .padding(.top, .sm)
+        } else if row.collab == "accepted" {
+          HStack(spacing: "6") {
+            Icon(.checkboxCircleFill).size(.sm).foregroundStyle(.success)
+            Text(labels.accepted).font(.md).leading("20px").foregroundStyle(.muted)
+          }
+          .padding(.top, .xs)
+        } else if row.collab == "declined" {
+          HStack(spacing: "6") {
+            Icon(.closeCircle).size(.sm).foregroundStyle(.muted)
+            Text(labels.declined).font(.md).leading("20px").foregroundStyle(.muted)
+          }
+          .padding(.top, .xs)
         }
       }
       .grow()
@@ -107,9 +265,44 @@ struct NotificationItemRow: View, Equatable {
     .background(row.unread ? .primary.opacity(0.05) : .surfaceFill)
     .border(.border, .thin, .bottom)
     .onPress { send("open") }
+    .onLongPress { send("menu") }
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.row == b.row }
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row && a.labels == b.labels }
+}
+
+/// A group's collapsed strip (`AvatarStrip`): up to three avatars, each in a thick ring of the page
+/// and over the next by 8, then "+N" on the primary fill.
+struct NotificationStrip: View, Equatable {
+  let actors: [NotificationActor]
+  let extra: Int
+
+  var body: some View {
+    HStack(spacing: .none) {
+      for (i, a) in actors.enumerated() {
+        ZStack {
+          Avatar(a.avatar ?? "", { name: a.name }).frame(width: N_STACK, height: N_STACK).corner(.full)
+        }
+        .frame(width: N_STACK_DISC, height: N_STACK_DISC)
+        .background(.background)
+        .corner(.full)
+        .offset(x: -8.0 * Double(i))
+        .zIndex(actors.count - i)
+      }
+      if extra > 0 {
+        ZStack {
+          Text("+\(extra)").font("9").weight(.bold).foregroundStyle(.onPrimary)
+        }
+        .frame(width: N_STACK_DISC, height: N_STACK_DISC)
+        .background(.primary)
+        .border(.background, .thick)
+        .corner(.full)
+        .offset(x: -8.0 * Double(actors.count))
+      }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.actors == b.actors && a.extra == b.extra }
 }
 
 /// The action badge (`notificationDescriptors`): the type's glyph, 12 in white, on its colour role,

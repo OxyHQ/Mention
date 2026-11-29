@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { BloomImage } from '@oxy.so/bloom/image';
 import { useRouter } from '@/lib/navigation/router';
@@ -10,7 +10,6 @@ import { RiCloseCircleLine } from '@oxy.so/bloom/icons/RiCloseCircleLine';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { hoverGroupProps, SubtleHover } from '@oxy.so/bloom/subtle-hover';
 import { createTokenStyles, tokenAlpha, useTheme } from '@oxy.so/bloom/theme';
-import { toast } from '@oxy.so/bloom/toast';
 import { type Store, useStore, withStore } from '@oxy.so/bloom-data';
 import { User as UserRecord } from '@oxy.so/services/ui/client';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -23,27 +22,17 @@ import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
 import { AccountBadge } from '@/components/AccountBadge';
-import CollabAcceptSheet from '@/components/Compose/CollabAcceptSheet';
-import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
-import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { getDescriptor, type TranslateFn } from './notificationDescriptors';
+import { showNotificationMenu, useCollabInvite } from './notificationRowActions';
 import { useUserById } from '@/hooks/useCachedUser';
 import { SYSTEM_NOTIFICATION_ACTOR_ID } from '@mention/shared-types/notification';
 import { useKnownIdentitySet, type IdentityUpdate } from '@/stores/identityUpdates';
 import type { GroupedNotification } from '@/utils/groupNotifications';
 import type { NotificationIntent } from '@/types/notificationIntent';
-import { normalizeApiError } from '@/utils/apiError';
 import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
-import { presentCancelableSheet } from '@/utils/sheet';
-import { showCancelableActionMenu } from '@/components/common/ActionMenu';
-import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
-import { feedService } from '@/services/feedService';
-import { usePostsStore } from '@/stores/postsStore';
 import { readerKeys, useReaderFlag } from '@/stores/readerStateStore';
-import { createLogger } from '@oxy.so/core/logger';
-import { useStorePost } from '@/hooks/useStorePost';
 
 import {
   Button,
@@ -62,14 +51,12 @@ import {
 } from '@oxy.so/bloom-language';
 
 /** The account's held copy of a person (the SDK's `User`), read once without subscribing. */
-function readUser(store: Store, id: string): User | undefined {
+export function readUser(store: Store, id: string): User | undefined {
   return withStore(store, () => UserRecord.get(id)) as User | undefined;
 }
 
 /** The byline's name keeps its width; the handle beside it gives way. */
 const NAME_HOLDS_WIDTH = defineModifier((v) => v.shrink('never'));
-
-const logger = createLogger('NotificationItem');
 
 type GroupedActor = GroupedNotification['actors'][number];
 
@@ -176,7 +163,7 @@ function normalizedHandle(
  * correct AND makes the memo that computes it depend on something that actually
  * changes when a profile is edited, which is the only reason it re-runs at all.
  */
-function correctedIdentity(
+export function correctedIdentity(
   cached: User | undefined,
   known: IdentityUpdate | undefined,
 ): CachedIdentity | undefined {
@@ -184,7 +171,7 @@ function correctedIdentity(
   return { ...cached, ...known };
 }
 
-function mergeActor(
+export function mergeActor(
   actor: GroupedActor | undefined,
   cached: CachedIdentity | undefined,
 ): ResolvedActor {
@@ -207,7 +194,7 @@ function mergeActor(
 }
 
 /** Human label for an actor: display name, else `@handle`, else neutral "Someone". */
-function actorLabel(actor: ResolvedActor, someone: string): string {
+export function actorLabel(actor: ResolvedActor, someone: string): string {
   if (actor.displayName) return actor.displayName;
   if (actor.handle) return `@${actor.handle}`;
   return someone;
@@ -374,11 +361,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   const rowTokens = useRowTokens();
   const surfaceFill = useSurfaceFill();
   const dataStore = useStore();
-  // Shared post cache (SQLite/memory) that every feed + the post detail read from.
-  // Accepting/declining an invite mutates the post's authorship, so the updated
-  // post must be propagated here — updating only the React Query post-detail cache
-  // leaves the timeline/profile rendering the pre-collaboration copy.
-  const cachePosts = usePostsStore((s) => s.cachePosts);
 
   const descriptor = getDescriptor(item.type);
   const primaryActor = item.actors[0];
@@ -394,10 +376,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   // type, so a row-held boolean opened the next group of that type, and an
   // opened group folded shut when the reader scrolled away and back.
   const [expanded, toggleExpanded] = useReaderFlag(readerKeys.notificationGroup(item.key));
-  // An invite action in flight, stamped with the post it is for so a recycled
-  // row never shows another notification's request as its own.
-  const [actionLoadingFor, setActionLoadingFor] = useState<string | null>(null);
-  const actionLoading = actionLoadingFor !== null && actionLoadingFor === postId;
 
   // Resolve the PRIMARY actor from the Oxy user cache reactively (the screen
   // prewarms it via `prewarmUsersByIds`). Cached fields are merged over the raw
@@ -446,24 +424,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
       ),
     [item.actors, resolvedPrimary, dataStore, knownIdentities],
   );
-
-  // Collab invites carry no backend preview — read the invited post through the
-  // shared posts store, fresh, since the invite state may postdate a cached copy.
-  const collabPost = useStorePost(postId, { enabled: isCollabInvite, fresh: true });
-
-  // Whether THIS viewer's invite is still actionable, read from the invited post's
-  // authoritative `viewerState` (derived server-side from the post's authorship —
-  // the single source of truth). While the post is loading, or once the viewer no
-  // longer has view access (a declined private post), none of these are true and
-  // the row shows no actionable UI. Accept/decline update the post cache below, so
-  // these flip reactively without a manual refresh.
-  const collabViewerState = collabPost?.viewerState;
-  const collabInvitePending = collabViewerState?.collabInvitePending === true;
-  const collabAccepted = collabViewerState?.isCollaborator === true;
-  // The viewer holds a collaborator entry that is neither pending nor accepted →
-  // they responded by declining the invite.
-  const collabDeclined =
-    collabViewerState?.viewerRole === 'collaborator' && !collabInvitePending && !collabAccepted;
 
   const timeLabel = formatRelativeTime(new Date(item.createdAt), locale, { style: 'short' });
   const actionText = descriptor.actionPhrase(t);
@@ -514,6 +474,44 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     .filter(Boolean)
     .join('. ');
 
+  /**
+   * The inviter as the canonical `PostUser`, or ABSENT when the actor carried no
+   * id. `PostUser.id` is required because a real account always has one, and an
+   * empty string in its place would be the same sentinel this path just stopped
+   * telling itself: every consumer would have to decide whether the id it holds
+   * is real. An invite with no identified inviter cannot be acted on, so the
+   * sheet does not open — see `openAcceptSheet`.
+   */
+  const inviter = useMemo<PostUser | undefined>(() => {
+    const id = resolvedPrimary.id;
+    if (!id) return undefined;
+    return {
+      id,
+      username: resolvedPrimary.username,
+      name: { displayName: resolvedPrimary.displayName ?? bylineName },
+      avatar: resolvedPrimary.avatar ?? null,
+    };
+  }, [resolvedPrimary, bylineName]);
+
+  // A collaboration invite's state and answers (`useCollabInvite`, shared with the island's host).
+  const collab = useCollabInvite({
+    postId,
+    enabled: isCollabInvite,
+    notificationIds: item.notificationIds,
+    inviter,
+    t,
+    onMarkAsRead,
+    captureIntent,
+    isCurrentIntent,
+    ownNotificationSurface,
+  });
+  const collabPost = collab.post;
+  const collabInvitePending = collab.pending;
+  const collabAccepted = collab.accepted;
+  const collabDeclined = collab.declined;
+  const actionLoading = collab.busy;
+  const { openAcceptSheet } = collab;
+
   const previewText = useMemo(() => {
     if (!descriptor.hasPreview) return undefined;
     const backend = item.leadNotification.preview?.trim();
@@ -547,48 +545,30 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     if (href && isCurrentIntent(intent)) router.push(href);
   }, [captureIntent, hasUnread, isCurrentIntent, item, onMarkAsRead, resolvedPrimary, router]);
 
-  // Long-press opens a small action sheet offering "Mark as read" (only when the
-  // row is unread) and a destructive "Delete". Dismissing the sheet is the
-  // implicit cancel. Tapping a row acts, then closes the sheet.
-  const handleLongPress = useCallback(() => {
-    const intent = captureIntent();
-    if (!intent) return;
-    void ownNotificationSurface(intent, (signal, onClosed) =>
-      showCancelableActionMenu({
-        signal,
-        onClosed,
-        label: t('common.options', { defaultValue: 'Options' }),
-        groups: [
-          hasUnread
-            ? [
-                {
-                  icon: toElement(Icon(RiCheckDoubleLine).size('md').foreground('muted')),
-                  label: t('notification.mark_read', { defaultValue: 'Mark as read' }),
-                  onPress: () => onMarkAsRead(item.notificationIds, intent),
-                },
-              ]
-            : [],
-          [
-            {
-              icon: toElement(Icon(RiDeleteBinLine).size('md').foreground('error')),
-              label: t('notification.delete', { defaultValue: 'Delete' }),
-              color: theme.colors.error,
-              onPress: () => onDelete(item.notificationIds, intent),
-            },
-          ],
-        ],
+  // Long-press opens the row's menu (mark as read, delete): `showNotificationMenu`.
+  const handleLongPress = useCallback(
+    () =>
+      showNotificationMenu({
+        notificationIds: item.notificationIds,
+        hasUnread,
+        t,
+        errorColor: theme.colors.error,
+        onMarkAsRead,
+        onDelete,
+        captureIntent,
+        ownNotificationSurface,
       }),
-    );
-  }, [
-    hasUnread,
-    theme.colors.error,
-    t,
-    onMarkAsRead,
-    onDelete,
-    item.notificationIds,
-    captureIntent,
-    ownNotificationSurface,
-  ]);
+    [
+      hasUnread,
+      theme.colors.error,
+      t,
+      onMarkAsRead,
+      onDelete,
+      item.notificationIds,
+      captureIntent,
+      ownNotificationSurface,
+    ],
+  );
 
   const openActorProfile = useCallback(
     (actor: ResolvedActor) => {
@@ -599,124 +579,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     },
     [captureIntent, isCurrentIntent, router],
   );
-
-  /**
-   * The inviter as the canonical `PostUser`, or ABSENT when the actor carried no
-   * id. `PostUser.id` is required because a real account always has one, and an
-   * empty string in its place would be the same sentinel this path just stopped
-   * telling itself: every consumer would have to decide whether the id it holds
-   * is real. An invite with no identified inviter cannot be acted on, so the
-   * sheet does not open — see `openAcceptSheet`.
-   */
-  const inviter = useMemo<PostUser | undefined>(() => {
-    const id = resolvedPrimary.id;
-    if (!id) return undefined;
-    return {
-      id,
-      username: resolvedPrimary.username,
-      name: { displayName: resolvedPrimary.displayName ?? bylineName },
-      avatar: resolvedPrimary.avatar ?? null,
-    };
-  }, [resolvedPrimary, bylineName]);
-
-  /** Resolves `true` once the invite is accepted. */
-  const runAccept = useCallback(
-    async (intent: NotificationIntent): Promise<boolean> => {
-      if (!postId || !isCurrentIntent(intent)) return false;
-      setActionLoadingFor(postId);
-      try {
-        const result = await feedService.acceptCollabInvite(postId, intent.viewerId);
-        if (!isCurrentIntent(intent)) return false;
-        if (!result.success) throw new Error('Collaboration was not accepted');
-        if (result.post) {
-          // The shared posts store is this row's source of truth (drives the
-          // resolved state) and every feed's + the post detail's, so the
-          // collaboration shows everywhere without a manual refresh.
-          cachePosts([result.post]);
-        }
-        onMarkAsRead(item.notificationIds, intent);
-        toast(
-          t('collab.acceptedToast', { defaultValue: "You're now a collaborator on this post" }),
-          {
-            type: 'success',
-          },
-        );
-        return true;
-      } catch (error) {
-        if (!isCurrentIntent(intent) || normalizeApiError(error).code === 'VIEWER_CHANGED')
-          return false;
-        logger.error('Failed to accept collab invite', error);
-        toast(t('collab.acceptFailed', { defaultValue: 'Failed to accept invite' }), {
-          type: 'error',
-        });
-        return false;
-      } finally {
-        setActionLoadingFor((current) => (current === postId ? null : current));
-      }
-    },
-    [postId, cachePosts, onMarkAsRead, item.notificationIds, t, isCurrentIntent],
-  );
-
-  /** Resolves `true` once the invite is declined. */
-  const runDecline = useCallback(
-    async (intent: NotificationIntent): Promise<boolean> => {
-      if (!postId || !isCurrentIntent(intent)) return false;
-      setActionLoadingFor(postId);
-      try {
-        const result = await feedService.declineCollabInvite(postId, intent.viewerId);
-        if (!isCurrentIntent(intent)) return false;
-        if (!result.success) throw new Error('Collaboration was not declined');
-        if (result.post) {
-          // Flip this row to the resolved state and reflect the declined status on
-          // any cached copy of the post (private posts return no post here, in which
-          // case the actionable UI is simply dropped — the viewer lost view access).
-          cachePosts([result.post]);
-        }
-        onMarkAsRead(item.notificationIds, intent);
-        return true;
-      } catch (error) {
-        if (!isCurrentIntent(intent) || normalizeApiError(error).code === 'VIEWER_CHANGED')
-          return false;
-        logger.error('Failed to decline collab invite', error);
-        toast(t('collab.declineFailed', { defaultValue: 'Failed to decline invite' }), {
-          type: 'error',
-        });
-        return false;
-      } finally {
-        setActionLoadingFor((current) => (current === postId ? null : current));
-      }
-    },
-    [postId, cachePosts, onMarkAsRead, item.notificationIds, t, isCurrentIntent],
-  );
-
-  const openAcceptSheet = useCallback(() => {
-    if (!inviter) return;
-    const intent = captureIntent();
-    if (!intent) return;
-    void ownNotificationSurface(intent, (signal, onClosed) =>
-      presentCancelableSheet(
-        (surface) => (
-          <OwnedSurfaceContent signal={signal}>
-            <CollabAcceptSheet
-              inviter={inviter}
-              onAccept={async () => {
-                if (signal.aborted) return;
-                if (!isCurrentIntent(intent)) return surface.dismiss();
-                if ((await runAccept(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onDecline={async () => {
-                if (signal.aborted) return;
-                if (!isCurrentIntent(intent)) return surface.dismiss();
-                if ((await runDecline(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onClose={() => surface.dismiss()}
-            />
-          </OwnedSurfaceContent>
-        ),
-        { signal, onClosed },
-      ),
-    );
-  }, [inviter, runAccept, runDecline, captureIntent, isCurrentIntent, ownNotificationSurface]);
 
   const showStrip = isGroup && resolvedActors.length > 1 && !expanded;
 
@@ -929,10 +791,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                           .tint('neutral')
                           .flex('1')
                           .stopPropagation()
-                          .onPress(() => {
-                            const intent = captureIntent();
-                            if (intent) void runDecline(intent);
-                          })
+                          .onPress(collab.decline)
                           .disabled(actionLoading),
                       )
                         .spacing('sm')

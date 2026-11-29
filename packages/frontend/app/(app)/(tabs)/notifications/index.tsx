@@ -53,6 +53,7 @@ import {
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { getNextNotificationPage } from '@/lib/notificationPagination';
 import { NotificationsList } from '@/components/NotificationsList';
+import type { NotificationsIslandScreen } from '@/components/notifications/island/NotificationsIslandList';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { notificationSubjectHref } from '@/utils/notificationRoute';
 import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
@@ -771,45 +772,72 @@ const NotificationsScreen = screen(function NotificationsScreen() {
   // The tabs scroll up and away with the list (its first row) rather than
   // staying pinned under the header; while there is no list yet (loading, an
   // error) they sit above what is shown, at the same place.
+  const tabs = useMemo(
+    () => [
+      { id: 'all', label: t('notifications.tabs.all'), count: unreadCount },
+      { id: 'mentions', label: t('notifications.tabs.mentions'), count: tabUnreadCounts.mentions },
+      { id: 'follows', label: t('notifications.tabs.follows'), count: tabUnreadCounts.follows },
+      { id: 'likes', label: t('notifications.tabs.likes'), count: tabUnreadCounts.likes },
+      { id: 'posts', label: t('notifications.tabs.posts'), count: tabUnreadCounts.posts },
+      {
+        id: 'pokes',
+        label: t('notifications.tabs.pokes', { defaultValue: 'Pokes' }),
+        count: tabUnreadCounts.pokes,
+      },
+    ],
+    [t, unreadCount, tabUnreadCounts],
+  );
   const tabBar = canUsePrivateApi
     ? LtoElement(
         LTabs(
           [activeTab, handleTabPress],
-          [
-            { id: 'all', label: t('notifications.tabs.all'), count: unreadCount },
-            {
-              id: 'mentions',
-              label: t('notifications.tabs.mentions'),
-              count: tabUnreadCounts.mentions,
-            },
-            {
-              id: 'follows',
-              label: t('notifications.tabs.follows'),
-              count: tabUnreadCounts.follows,
-            },
-            {
-              id: 'likes',
-              label: t('notifications.tabs.likes'),
-              count: tabUnreadCounts.likes,
-            },
-            {
-              id: 'posts',
-              label: t('notifications.tabs.posts'),
-              count: tabUnreadCounts.posts,
-            },
-            {
-              id: 'pokes',
-              label: t('notifications.tabs.pokes', { defaultValue: 'Pokes' }),
-              count: tabUnreadCounts.pokes,
-            },
-          ].map((tab: { id: string; label: string; count?: number }) =>
-            TabItem(tab.id, tab.label).count(tab.count),
-          ),
+          tabs.map((tab) => TabItem(tab.id, tab.label).count(tab.count)),
         )
           .pressOpenTab('reselect')
           .style('underline'),
       )
     : null;
+
+  // What the Notifications island draws and does (`NotificationsList.native`, behind the feed's
+  // flag): the same tabs, header, empty state and row actions as the rows above.
+  const openPokes = useCallback(() => router.push('/notifications/pokes'), [router]);
+  // A tab pressed again refreshes, as `pressOpenTab('reselect')` does.
+  const selectIslandTab = useCallback(
+    (id: string) => {
+      if (id === activeTab) void handleRefresh();
+      else handleTabPress(id);
+    },
+    [activeTab, handleTabPress, handleRefresh],
+  );
+  const islandScreen = useMemo<NotificationsIslandScreen>(
+    () => ({
+      tabs: canUsePrivateApi ? tabs.map((tab) => ({ ...tab, count: tab.count ?? 0 })) : [],
+      activeTab,
+      onTab: selectIslandTab,
+      onPokes: openPokes,
+      empty: emptyStateConfig,
+      onRowIntent: handleIslandRowIntent,
+      onMarkAsRead: handleMarkAsRead,
+      onDelete: handleDelete,
+      captureIntent: captureRowIntent,
+      isCurrentIntent,
+      ownNotificationSurface,
+    }),
+    [
+      canUsePrivateApi,
+      tabs,
+      activeTab,
+      selectIslandTab,
+      openPokes,
+      emptyStateConfig,
+      handleIslandRowIntent,
+      handleMarkAsRead,
+      handleDelete,
+      captureRowIntent,
+      isCurrentIntent,
+      ownNotificationSurface,
+    ],
+  );
 
   const renderContent = () => {
     // Auth cold-boot: the SSO restore can take several seconds. Show a
@@ -902,7 +930,7 @@ const NotificationsScreen = screen(function NotificationsScreen() {
         onEndReached={handleLoadMore}
         hasMore={!!hasNextPage}
         isFetchingMore={isFetchingNextPage}
-        onRowIntent={handleIslandRowIntent}
+        island={islandScreen}
       />
     );
   };

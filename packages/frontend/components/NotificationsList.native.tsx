@@ -4,7 +4,10 @@ import { useCallback } from 'react';
 import { VirtualList } from '@oxy.so/bloom/list';
 import type { NotificationListItem } from '@/utils/groupNotifications';
 import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
-import { NotificationsIslandList } from '@/components/notifications/island/NotificationsIslandList';
+import {
+  NotificationsIslandList,
+  type NotificationsIslandScreen,
+} from '@/components/notifications/island/NotificationsIslandList';
 
 /** The rows as the `NotificationsIsland` Compose island (Bloom ADR 0003), behind the feed's flag. */
 const ISLAND_NOTIFICATIONS = process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';
@@ -27,13 +30,11 @@ export interface NotificationsListProps {
   /** True while the next page is in flight (renders a footer skeleton). */
   isFetchingMore?: boolean;
   /**
-   * A row pressed in the island (`open`) or its avatar (`actor`): what `NotificationItem`'s press
-   * does. With it, and the island flag, the rows are the island's.
+   * What the Notifications island needs from the screen (its tabs, empty state and row actions).
+   * With it, and the island flag, the island draws the whole list: the header, the rows, the
+   * empty state and pull to refresh.
    */
-  onRowIntent?: (
-    item: Extract<NotificationListItem, { kind: 'row' }>,
-    kind: 'open' | 'actor',
-  ) => void;
+  island?: NotificationsIslandScreen;
 }
 
 const EMPTY_CONTENT = { flexGrow: 1 } as const;
@@ -54,7 +55,7 @@ export function NotificationsList({
   onEndReached,
   hasMore,
   isFetchingMore,
-  onRowIntent,
+  island,
 }: NotificationsListProps) {
   const renderItem = useCallback(
     ({ item }: { item: NotificationListItem }) => renderRow(item),
@@ -74,22 +75,17 @@ export function NotificationsList({
     }
   }, [hasMore, onEndReached]);
 
-  // P1: the island draws the rows under React Native's header (the filter tabs); an empty list
-  // keeps React Native's empty state.
-  if (ISLAND_NOTIFICATIONS && onRowIntent && items.length > 0) {
-    return toElement(
-      VStack(
-        Embed(header),
-        Embed(
-          <NotificationsIslandList
-            items={items}
-            onRowIntent={onRowIntent}
-            onEndReached={handleEndReached}
-          />,
-        ),
-      )
-        .frame({ minHeight: 'none' })
-        .grow(),
+  // The island draws the whole list (Bloom ADR 0003): the filter tabs and the Pokes header in its
+  // header slot, the rows, the empty state and pull to refresh.
+  if (ISLAND_NOTIFICATIONS && island) {
+    return (
+      <NotificationsIslandList
+        items={items}
+        screen={island}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        onEndReached={handleEndReached}
+      />
     );
   }
 

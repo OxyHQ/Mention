@@ -4,6 +4,7 @@ import { VirtualList } from '@oxy.so/bloom/list';
 import type React from 'react';
 import { useScrollRestoration } from '@oxy.so/bloom/scroll';
 import type { NotificationListItem } from '@/utils/groupNotifications';
+import type { NotificationsIslandScreen } from '@/components/notifications/island/NotificationsIslandList';
 import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 
 export interface NotificationsListProps {
@@ -22,11 +23,8 @@ export interface NotificationsListProps {
   hasMore?: boolean;
   /** True while the next page is in flight (renders a footer skeleton). */
   isFetchingMore?: boolean;
-  /** The native island's row press (`NotificationsList.native`); the web draws its own rows. */
-  onRowIntent?: (
-    item: Extract<NotificationListItem, { kind: 'row' }>,
-    kind: 'open' | 'actor',
-  ) => void;
+  /** The native Notifications island's screen (`NotificationsList.native`); the web draws its own list. */
+  island?: NotificationsIslandScreen;
 }
 
 // First-paint size guess before a row is measured. Single-actor rows land around

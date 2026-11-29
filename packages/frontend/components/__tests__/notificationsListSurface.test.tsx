@@ -12,6 +12,11 @@ jest.mock('@oxy.so/bloom/list', () => ({
 }));
 
 // The mocks above must be installed first.
+// The island's host (behind EXPO_PUBLIC_BLOOM_ISLAND_FEED, off here) reaches the SDK's client.
+jest.mock('@/components/notifications/island/NotificationsIslandList', () => ({
+  NotificationsIslandList: () => null,
+}));
+
 import { NotificationsList } from '../NotificationsList.native';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 
