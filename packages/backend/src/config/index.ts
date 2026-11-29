@@ -489,6 +489,16 @@ const environmentSchema = z
     ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
+    /**
+     * Whether an inbound `Announce` or `Update` nobody here asked for still costs
+     * a resolution or an import: `off` asks nothing, `shadow` (default) counts
+     * what would be dropped, `enforce` drops it
+     * (`connectors/activitypub/inboundGate.ts`).
+     */
+    FEDERATION_INBOUND_GATE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -1137,6 +1147,7 @@ export const config = {
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
+    inboundGate: environment.FEDERATION_INBOUND_GATE,
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,
     crosspostRecheckBatchSize: environment.CROSSPOST_RECHECK_BATCH_SIZE,
     mediaCacheWriteEnabled: environment.FEDERATION_MEDIA_CACHE_WRITE_ENABLED,

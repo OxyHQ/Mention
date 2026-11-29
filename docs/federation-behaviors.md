@@ -190,6 +190,34 @@ them — that reconstructs from prose a relationship the bridge already
 destroyed, and it is the fragility that was deliberately removed from the
 identity path.
 
+## An inbound boost or edit nobody here asked for
+
+`FEDERATION_INBOUND_GATE` (`off`, `shadow` (default) or `enforce`;
+`connectors/activitypub/inboundGate.ts`) decides, from rows already held and
+before anything is resolved, fetched or written, whether an inbound activity gets
+that work:
+
+- **A boost** (an `Announce` of an object): the booster is followed here, or the
+  boosted post is a local one. A followed community that boosts by IRI is a
+  followed booster, and a follow of a Bluesky account covers its Bridgy Fed
+  actor. A pending follow is not a follow, as for a `Create`.
+- **A relayed `Create`** (below): the community is followed, or the embedded
+  copy's author is, or its object replies to or mentions a local user — the
+  `Create`'s own grounds, asked before the activity is verified at its origin.
+  Relayed `Update`, `Delete`, `Like` and `Undo` are not asked: they only act on
+  what is already held.
+- **An `Update` of a post**: the post is looked up first and the sender resolved
+  only when it is held. An unheld one takes the `Create` path, whose gate comes
+  before the resolution.
+- **An `Update` of an actor**: the actor is already held.
+
+`shadow` counts every verdict in `federation_inbound_gate_total` (`activity`,
+`decision`, `reason`, `mode`) and changes nothing. In Logs Insights:
+`filter ispresent(federation_inbound_gate_total) and decision = "drop" | stats
+sum(federation_inbound_gate_total) by activity, reason, mode`.
+
+`Undo`, `Delete` and `Like` are not asked.
+
 ## A community relays its members (FEP-1b12)
 
 A Lemmy, PieFed or Mbin community is an ActivityPub `Group`. Members address
