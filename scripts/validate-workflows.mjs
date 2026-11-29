@@ -598,6 +598,21 @@ for (const workflowName of workflowNames) {
           `${workflowName}: CI complete may accept skipped e2e shards only when e2e-build succeeded and answered exactly false`,
         );
       }
+      // The pull request's browser gate is informational: it runs on
+      // pull_request alone and nothing required waits on it, so it can never
+      // block a merge or stand in for the queue's gate.
+      if (workflow?.jobs?.['e2e-pr']) {
+        if (String(workflow.jobs['e2e-pr'].if ?? '') !== "github.event_name == 'pull_request'") {
+          failures.push(`${workflowName}: e2e-pr must run on pull_request alone`);
+        }
+        for (const [name, job] of Object.entries(workflow.jobs)) {
+          if ([job?.needs ?? []].flat().includes('e2e-pr')) {
+            failures.push(
+              `${workflowName}: ${name} needs e2e-pr, which is informational and must gate nothing`,
+            );
+          }
+        }
+      }
       if (
         String(workflow?.jobs?.['frontend-bundle']?.if ?? '') !==
         "github.event_name == 'merge_group'"
@@ -889,6 +904,121 @@ for (const workflowName of workflowNames) {
         );
       }
     }
+  }
+}
+
+/**
+ * The frontend release promotes the export the merge queue's browser gate
+ * tested instead of rebuilding it (deploy-frontends.yml, `candidate`). That is
+ * only the same release while both were built the same way, so the two
+ * "Build frontend" steps must carry an identical env, and the bytes must be
+ * checked at each hand-off: every e2e shard and the release recompute
+ * tree-digest.sh, and the promotion job builds nothing of its own.
+ */
+{
+  const load = async (name) =>
+    parseDocument(await readFile(resolve(workflowsDirectory, name), 'utf8')).toJS();
+  const ci = await load('ci.yml');
+  const deploy = await load('deploy-frontends.yml');
+  const buildEnv = (job) =>
+    (job?.steps || []).find((step) => step?.name === 'Build frontend')?.env ?? null;
+  const ciEnv = buildEnv(ci?.jobs?.['e2e-build']);
+  const deployEnv = buildEnv(deploy?.jobs?.candidate);
+  const canonical = (env) =>
+    JSON.stringify(
+      Object.fromEntries(Object.entries(env ?? {}).sort(([a], [b]) => a.localeCompare(b))),
+    );
+  if (!ciEnv || !deployEnv || canonical(ciEnv) !== canonical(deployEnv)) {
+    failures.push(
+      `deploy-frontends.yml: candidate's "Build frontend" env must be identical to ci.yml e2e-build's, or a promoted export is not the one the release would have built`,
+    );
+  }
+  const runsOf = (job) =>
+    (job?.steps || []).map((step) => (typeof step?.run === 'string' ? step.run : ''));
+  const e2eBuild = ci?.jobs?.['e2e-build'];
+  const upload = (e2eBuild?.steps || []).find(
+    (step) =>
+      typeof step?.uses === 'string' &&
+      step.uses.startsWith('actions/upload-artifact@') &&
+      String(step?.with?.name ?? '').startsWith('mention-e2e-candidate-'),
+  );
+  if (
+    !runsOf(e2eBuild).some((run) => run.includes('tree-digest.sh')) ||
+    String(upload?.with?.name ?? '') !==
+      `mention-e2e-candidate-\${{ github.sha }}-\${{ steps.digest.outputs.digest }}`
+  ) {
+    failures.push(
+      `ci.yml: e2e-build must fingerprint the candidate with tree-digest.sh and upload it as mention-e2e-candidate-<sha>-<digest>, the name gate-candidate.sh promotes`,
+    );
+  }
+  if (
+    !(ci?.jobs?.e2e?.steps || []).some(
+      (step) =>
+        typeof step?.run === 'string' &&
+        step.run.includes('tree-digest.sh') &&
+        String(step?.env?.TESTED_DIGEST ?? '') === `\${{ needs.e2e-build.outputs.digest }}`,
+    )
+  ) {
+    failures.push(
+      `ci.yml: every e2e shard must recompute the candidate's tree digest against e2e-build's before it tests`,
+    );
+  }
+  const candidateRuns = runsOf(deploy?.jobs?.candidate);
+  if (
+    !candidateRuns.some((run) => run.includes('gate-candidate.sh')) ||
+    !(deploy?.jobs?.candidate?.steps || []).some(
+      (step) =>
+        typeof step?.run === 'string' &&
+        step.run.includes('tree-digest.sh') &&
+        String(step?.env?.TESTED_DIGEST ?? '') === `\${{ steps.gate.outputs.digest }}`,
+    )
+  ) {
+    failures.push(
+      `deploy-frontends.yml: candidate must find the gated export through gate-candidate.sh and refuse one whose tree digest is not the tested one`,
+    );
+  }
+  const promotion = Object.entries(deploy?.jobs || {}).find(([, job]) =>
+    (job?.steps || []).some(
+      (step) => step?.name === 'Promote the validated assets to the shell Worker',
+    ),
+  );
+  const promotionSteps = promotion?.[1]?.steps || [];
+  const digestIndex = promotionSteps.findIndex(
+    (step) =>
+      typeof step?.run === 'string' &&
+      step.run.includes('tree-digest.sh') &&
+      String(step?.env?.TESTED_DIGEST ?? '') === `\${{ needs.candidate.outputs.digest }}`,
+  );
+  const promoteIndex = promotionSteps.findIndex(
+    (step) => step?.name === 'Promote the validated assets to the shell Worker',
+  );
+  const promotionNeeds = [promotion?.[1]?.needs ?? []].flat();
+  if (
+    !promotion ||
+    digestIndex < 0 ||
+    digestIndex > promoteIndex ||
+    promotionSteps.some((step) => step?.name === 'Build frontend') ||
+    !promotionNeeds.includes('preview-gate') ||
+    !promotionNeeds.includes('candidate')
+  ) {
+    failures.push(
+      `deploy-frontends.yml: the promotion job must need candidate and preview-gate, build nothing, and check the export's tree digest against candidate's before it promotes`,
+    );
+  }
+  const previewGate = deploy?.jobs?.['preview-gate'];
+  const previewShards = previewGate?.strategy?.matrix?.shard;
+  if (
+    !Array.isArray(previewShards) ||
+    previewShards.some((shard, index) => Number(shard) !== index + 1) ||
+    previewGate?.strategy?.['fail-fast'] !== false ||
+    !runsOf(previewGate).some(
+      (run) =>
+        run.includes('packages/e2e test') && run.includes('--shard="$SHARD_INDEX/$SHARD_TOTAL"'),
+    )
+  ) {
+    failures.push(
+      `deploy-frontends.yml: preview-gate must run the browser gate in shards 1..N with fail-fast: false`,
+    );
   }
 }
 

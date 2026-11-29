@@ -264,6 +264,7 @@ jobs:
           bash .github/scripts/test-smoke-mention.sh
           bash .github/scripts/test-smoke-frontend.sh
           bash .github/scripts/test-carry-previous-static.sh
+          bash .github/scripts/test-gate-candidate.sh
           bash .github/scripts/test-capture-live-static.sh
           bash .github/scripts/test-check-schema-migration-parity.sh
           bun .github/scripts/test-runtime-image-audit.mjs
@@ -1016,6 +1017,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      digest: ${{ steps.digest.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -1064,16 +1066,27 @@ jobs:
       - name: Validate static hosting contract
         if: steps.scope.outputs.run == 'true'
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
+      # The export's tree digest (every file's path and bytes) names it. Each
+      # shard recomputes it before it tests, and deploy-frontends.yml promotes
+      # this very artefact for a queue-merged commit (gate-candidate.sh) after
+      # recomputing it again, so production gets the bytes the gate tested.
+      - name: Fingerprint the candidate
+        id: digest
+        if: steps.scope.outputs.run == 'true'
+        run: echo "digest=$(bash .github/scripts/tree-digest.sh packages/frontend/dist)" >> "$GITHUB_OUTPUT"
       # Dotfiles included: the export is uploaded whole, as the shards serve it.
+      # Kept 3 days, for a release that waits (a rollout hold); past that the
+      # release builds its own, as it always did.
       - name: Hand the candidate to the shards
         if: steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mention-e2e-candidate-${{ github.sha }}-${{ github.run_attempt }}
+          name: mention-e2e-candidate-${{ github.sha }}-${{ steps.digest.outputs.digest }}
           path: packages/frontend/dist
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 1
+          overwrite: true
+          retention-days: 3
 
   e2e:
     name: Browser gate (e2e ${{ matrix.shard }}/${{ strategy.job-total }})
@@ -1106,8 +1119,19 @@ jobs:
       - name: Download the candidate e2e-build exported
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: mention-e2e-candidate-${{ github.sha }}-${{ github.run_attempt }}
+          name: mention-e2e-candidate-${{ github.sha }}-${{ needs.e2e-build.outputs.digest }}
           path: packages/frontend/dist
+      - name: Verify it is byte for byte the candidate e2e-build exported
+        env:
+          TESTED_DIGEST: ${{ needs.e2e-build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          digest="$(bash .github/scripts/tree-digest.sh packages/frontend/dist)"
+          if [[ -z "$TESTED_DIGEST" || "$digest" != "$TESTED_DIGEST" ]]; then
+            echo "::error::The downloaded candidate has digest $digest, not '$TESTED_DIGEST', the one e2e-build exported."
+            exit 1
+          fi
+          echo "Testing tree digest $digest."
       - name: Validate static hosting contract
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
       - name: Install the Chromium build the browser gate drives
@@ -1147,6 +1171,111 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mention-e2e-report-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.shard }}
+          path: packages/e2e/playwright-report
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # The browser gate on a pull request, for its author: informational, never
+  # required (2026-11-29). The gate proper stays at the merge queue, where
+  # `CI complete` needs it; this job is in no one's `needs`, so it cannot block
+  # a merge, but a change that breaks the suite shows a red check on its own
+  # pull request instead of failing in the queue and evicting the entries
+  # behind it (Bloom 23.11.1, #2147, took #2146 out with it on 2026-11-29).
+  # Hosted, one job (the suite's two workers), and only when the web build
+  # changed. Superseded by the next push like every pull request job.
+  e2e-pr:
+    name: Browser gate (informational)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Decide whether the web build changed at all
+        id: scope
+        env:
+          CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
+        run: bash .github/scripts/ci-scope.sh frontend
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        if: steps.scope.outputs.run == 'true'
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Set up the pinned Node runtime for the browser gate
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install exact dependency graph
+        if: steps.scope.outputs.run == 'true'
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Build shared runtime package
+        if: steps.scope.outputs.run == 'true'
+        run: bun run build:shared-types
+      # Byte-for-byte the environment deploy-frontends.yml builds with, so the
+      # candidate under test is the one that would be promoted.
+      - name: Build frontend
+        if: steps.scope.outputs.run == 'true'
+        run: bun run build:frontend
+        env:
+          NODE_ENV: production
+          EXPO_PUBLIC_ENV: production
+          # The production web build's origins (deploy-frontends.yml,
+          # docs/mention-org-domain-move.md); the fediverse identity stays mention.earth.
+          EXPO_PUBLIC_API_URL: https://api.mention.org
+          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
+          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
+          EXPO_PUBLIC_OXY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OXY_CLIENT_ID }}
+          # Match the production export: catalogue bindings are inlined by Expo.
+          EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID }}
+          EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY }}
+          EXPO_PUBLIC_MENTION_PLUS_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_ID }}
+          EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION }}
+          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID }}
+          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION }}
+      - name: Validate static hosting contract
+        if: steps.scope.outputs.run == 'true'
+        run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
+      - name: Install the Chromium build the browser gate drives
+        if: steps.scope.outputs.run == 'true'
+        run: bun run --cwd packages/e2e install-browser
+      # Readiness is polled on a real request, bounded, and a server that never
+      # answers fails this step by name rather than every flow downstream.
+      - name: Serve the candidate on the Pages runtime
+        if: steps.scope.outputs.run == 'true'
+        env:
+          WRANGLER_VERSION: '4.130.0'
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          nohup bunx "wrangler@$WRANGLER_VERSION" pages dev packages/frontend/dist \
+            --ip 127.0.0.1 --port 4110 >"$RUNNER_TEMP/wrangler-pages-dev.log" 2>&1 &
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail --output /dev/null http://127.0.0.1:4110/; then
+              echo "Candidate is served at http://127.0.0.1:4110 (after ${attempt}s)."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/wrangler-pages-dev.log"
+          echo "::error::wrangler pages dev did not serve the candidate within 90 seconds."
+          exit 1
+      - name: Gate the candidate build in a real browser
+        if: steps.scope.outputs.run == 'true'
+        env:
+          MENTION_E2E_CANDIDATE_ORIGIN: http://127.0.0.1:4110
+          # The origins the build above was made for; the gate must route and
+          # assert on the same ones (packages/e2e/environment.ts).
+          MENTION_E2E_APP_ORIGIN: https://mention.org
+          MENTION_E2E_API_ORIGIN: https://api.mention.org
+        run: bun run --cwd packages/e2e test
+      - name: Upload the browser gate report
+        if: always() && steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mention-e2e-pr-report-${{ github.sha }}-${{ github.run_attempt }}
           path: packages/e2e/playwright-report
           if-no-files-found: ignore
           retention-days: 14
