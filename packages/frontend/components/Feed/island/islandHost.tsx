@@ -10,12 +10,10 @@ import { lazy, Suspense, type RefObject, useEffect, useMemo, useRef, useState } 
 import { Embed, Menu, toElement } from '@oxy.so/bloom-language';
 import {
   DeviceEventEmitter,
-  requireNativeComponent,
   View,
   TurboModuleRegistry,
   type TurboModule,
   type ViewInstance,
-  type ViewProps,
 } from 'react-native';
 import { useBloomTheme, useColorTokens, useTheme } from '@oxy.so/bloom/theme';
 import { resolveAvatarTint, type AvatarColor } from '@oxy.so/bloom/avatar';
@@ -47,17 +45,7 @@ export interface IslandAnchor {
   height: number;
 }
 
-interface NativeIslandProps extends ViewProps {
-  island: string;
-  islandKey?: string;
-  props?: string;
-  themePreset?: string;
-  themeScheme?: string;
-  /** The theme's resolved colours (`useColorTokens()`), as JSON: they win over the preset's. */
-  themeColors?: string;
-}
-
-export const BloomIsland = requireNativeComponent<NativeIslandProps>('BloomIsland');
+export { BloomIsland } from './bloomIslandView';
 
 /** `:bloom-islands`' keyed channel: a keyed island's data, set off React's commit. */
 interface BloomIslandsModule extends TurboModule {

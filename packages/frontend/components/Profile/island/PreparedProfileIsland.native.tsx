@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { BloomIsland } from '@/components/Feed/island/islandHost';
+import { BloomIsland } from '@/components/Feed/island/bloomIslandView';
 import { preparedProfileKey } from './preparedProfiles';
 
 /**
