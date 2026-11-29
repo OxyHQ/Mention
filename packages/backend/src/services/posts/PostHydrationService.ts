@@ -29,6 +29,7 @@ import type {
 import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
 import { completeShellRecords, loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
+import type { CommunityNoteSummary } from '@mention/shared-types';
 import { loadShownNotes } from '../moderation/communityNotes/CommunityNotesService';
 import { assignThreadState } from './ThreadSlicingService';
 import { normalizeAuthorship } from '../../utils/postAuthorship';
@@ -83,6 +84,52 @@ export {
   resolveOrphanFederatedAuthors,
   resolveUserSummaries,
 } from './postHydration/userSummaries';
+
+/** A community-note read {@link startCommunityNotes} began, and the posts it asked about. */
+interface StartedCommunityNotes {
+  asked: ReadonlySet<string>;
+  notes: Promise<Map<string, CommunityNoteSummary>>;
+}
+
+/**
+ * Start reading the community notes of a page's admitted top-level posts, so the
+ * read runs beside the rest of the hydration. Nothing when the caller did not
+ * ask for notes. Never rejects (`loadShownNotes` is fail-open per batch).
+ */
+function startCommunityNotes(
+  postIds: readonly string[],
+  options: HydrationOptions,
+): StartedCommunityNotes | undefined {
+  if (options.includeCommunityNotes === false || postIds.length === 0) return undefined;
+  const notes = loadShownNotes(postIds);
+  notes.catch(() => undefined);
+  return { asked: new Set(postIds), notes };
+}
+
+/**
+ * The notes of exactly these posts: from the read already started where it asked
+ * about them, and read now for any it did not (so the answer is the one
+ * `loadShownNotes(postIds)` gives).
+ */
+async function communityNotesFor(
+  postIds: readonly string[],
+  started: StartedCommunityNotes | undefined,
+): Promise<Map<string, CommunityNoteSummary>> {
+  if (!started) return loadShownNotes(postIds);
+  const unasked = postIds.filter((id) => !started.asked.has(id));
+  const [early, late] = await Promise.all([
+    started.notes,
+    unasked.length
+      ? loadShownNotes(unasked)
+      : Promise.resolve(new Map<string, CommunityNoteSummary>()),
+  ]);
+  const notes = new Map<string, CommunityNoteSummary>();
+  for (const id of postIds) {
+    const note = early.get(id) ?? late.get(id);
+    if (note) notes.set(id, note);
+  }
+  return notes;
+}
 
 export class PostHydrationService {
   async hydratePosts(rawPosts: object[], options: HydrationOptions = {}): Promise<HydratedPost[]> {
@@ -182,6 +229,16 @@ export class PostHydrationService {
     if (!postsForHydration.length) return [];
     const allowUnratedAttachments =
       safetyDecisions.get(UNRATED_MATERIAL_ITEM.resourceId)?.allowed === true;
+    // The community notes of the page's own admitted posts are asked for NOW,
+    // beside the hydration reads below, instead of after the whole hydration:
+    // the CrowdSource round trip used to be the last serial step of every page.
+    // They are still attached only to the posts that survive (`attachCommunityNotes`).
+    const notesRead = allowUnratedAttachments
+      ? startCommunityNotes(
+          postsForHydration.filter(({ depth }) => depth === 0).map(({ post }) => resolveId(post)),
+          options,
+        )
+      : undefined;
     // What this hydration rendered from, for a caller caching the result (see
     // `hydrationRevisions`). The parents are included: whom a reply answers is
     // read from them.
@@ -393,9 +450,12 @@ export class PostHydrationService {
     }
 
     // After the ACL, not before: a note is attached to the posts this viewer
-    // actually receives, so a post dropped by `attachNestedContext` never costs
-    // a lookup and a note never travels attached to a post that did not survive.
-    if (allowUnratedAttachments) await this.attachCommunityNotes(hydratedResults, options);
+    // actually receives, so a note never travels attached to a post that did not
+    // survive. The read itself started once the page's posts were admitted
+    // (`notesRead`), so a post `attachNestedContext` then dropped was asked
+    // about in the same batch call; it is never given a note.
+    if (allowUnratedAttachments)
+      await this.attachCommunityNotes(hydratedResults, options, notesRead);
 
     return hydratedResults;
   }
@@ -449,9 +509,13 @@ export class PostHydrationService {
   private async attachCommunityNotes(
     posts: HydratedPost[],
     options: HydrationOptions,
+    started?: StartedCommunityNotes,
   ): Promise<void> {
     if (options.includeCommunityNotes === false || posts.length === 0) return;
-    const notes = await loadShownNotes(posts.map((post) => post.id));
+    const notes = await communityNotesFor(
+      posts.map((post) => post.id),
+      started,
+    );
     if (notes.size === 0) return;
     for (const post of posts) {
       const note = notes.get(post.id);
