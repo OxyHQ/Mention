@@ -33,6 +33,8 @@ export type OxyUserReadSource =
   | 'web_shell.profile'
   | 'web_shell.post_activitypub'
   | 'federation.retention'
+  | 'federation.deletion'
+  | 'federation.gone_actor_purge'
   | 'federation.handle_announcement';
 
 export type OxyUserLookup = Awaited<

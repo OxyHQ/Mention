@@ -188,6 +188,8 @@ export interface BackfillProgress {
 export interface BackfillThrottle {
   /** Call at the top of every batch: waits for the window and paces after the previous batch. */
   beforeBatch(progress?: BackfillProgress): Promise<void>;
+  /** Run work whose time is not the database's (a remote fetch), so it never reads as a slow batch. */
+  outsideBatch<T>(work: () => Promise<T>): Promise<T>;
 }
 
 /** The plain pause between batches, no window and no backpressure: in-process callers and the suites. */
@@ -201,6 +203,7 @@ export function fixedPauseThrottle(
       if (started && pauseMs > 0) await sleep(pauseMs);
       started = true;
     },
+    outsideBatch: (work) => work(),
   };
 }
 
@@ -362,6 +365,14 @@ export function createBackfillThrottle(opts: CreateBackfillThrottleOptions): Bac
       if (lastStartedAt !== null) await paceAfter(now() - lastStartedAt, progress);
       await waitForWindow();
       lastStartedAt = now();
+    },
+    async outsideBatch(work) {
+      const startedAt = now();
+      try {
+        return await work();
+      } finally {
+        if (lastStartedAt !== null) lastStartedAt += now() - startedAt;
+      }
     },
   };
 }

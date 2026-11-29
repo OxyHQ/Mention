@@ -1,6 +1,6 @@
 import { observeFederationImportReason } from '../../db/federation/importProvenanceRepository';
 import type { FederationImportReason } from '../../db/schema/federationImports';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import { postMatchesFederatedObjectSql } from '../shared/upstreamPostKey';
 import { recordHandoffOnAccept } from './transportHandoff';
 import {
@@ -51,6 +51,7 @@ import { requireActorOxyUserId } from '../shared/ActorResolutionPendingError';
 import { outboxSyncService } from './outbox.service';
 import { deliveryService } from './delivery.service';
 import {
+  actorlessPostOfActorSql,
   asRecord,
   extractActorUri,
   extractAnnouncedObjectUri,
@@ -799,10 +800,12 @@ export class InboxProcessingService {
     // best-effort actor-cache lookup.
     // `postMatchesFederatedObjectSql`: the object, or the post holding the
     // upstream post it names. The ownership half: only a post the signing actor
-    // delivered matches — stamped with it, or merged from a copy it delivered.
+    // delivered matches — stamped with it, merged from a copy it delivered, or
+    // stored with no actor at all under an object id inside the actor's own path.
+    // The object half picks the row through its index; ownership only filters it.
     const ownedByActor = and(
       postMatchesFederatedObjectSql(objectId),
-      deliveredByActorSql(actorUri),
+      or(deliveredByActorSql(actorUri), actorlessPostOfActorSql(actorUri)),
     );
     const [post] = await getDb()
       .select({
@@ -821,7 +824,8 @@ export class InboxProcessingService {
       return;
     }
 
-    const deleted = await deleteFederatedPostSubtree(post.id, post.actorUri ?? actorUri);
+    // `null` claims the row stored with no actor, matched above.
+    const deleted = await deleteFederatedPostSubtree(post.id, post.actorUri);
     if (deleted !== 'deleted') return;
     logger.debug('[Federation] deleted federated post');
 

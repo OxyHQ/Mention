@@ -291,6 +291,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'Reads feed_interactions since a cutoff and scores them; no writes.',
   },
+  purgeGoneActorContent: {
+    scope: 'caller-scoped',
+    reason:
+      'The suite imports only `purgeOptionsFromEnv`, which reads env. The service it drives is ' +
+      'narrowed by inArray(federated_actors.uri, actorUris), and the suite always passes its own.',
+  },
   cleanFederatedCustomEmoji: {
     scope: 'caller-scoped',
     reason:

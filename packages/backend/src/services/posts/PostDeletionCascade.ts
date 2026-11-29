@@ -58,7 +58,7 @@ import { eventAttendance } from '../../db/schema/events';
  * **Fail-soft is fine, silent is not.**
  */
 
-import { and, eq, inArray, ne, or, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, or, type SQL } from 'drizzle-orm';
 import { enqueueFederatedMediaDeletionsForPosts } from '../../db/federation/mediaDeletionRepository';
 
 import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
@@ -282,7 +282,7 @@ export class PostDeletionTooLargeError extends Error {
 export interface PostDeletionTargets {
   /** The post itself, as it stands before the delete. */
   post: CascadedPostRow;
-  /** Its direct replies — deleted with it, and NOT by any foreign key. */
+  /** The direct replies deleted with it ({@link ReplyRemoval}), and NOT by any foreign key. */
   replies: CascadedPostRow[];
   /** Every boost of the post or of one of those replies, transitively. */
   boosts: CascadedPostRow[];
@@ -291,6 +291,33 @@ export interface PostDeletionTargets {
 /** Every row one deletion removes, in one list. */
 export function allDeletionTargets(targets: PostDeletionTargets): CascadedPostRow[] {
   return [targets.post, ...targets.replies, ...targets.boosts];
+}
+
+/**
+ * Which direct replies leave with a post.
+ *
+ * - `all`: the post's own author or an operator removes it here.
+ * - `remoteAuthorIds`: the removal came from the post's own network, which can
+ *   take back what arrived from there and nothing a person here wrote. A reply
+ *   goes only when it carries federation provenance AND its author is one of
+ *   these (or it has no author); every other reply stays, as `is_reply` with no
+ *   parent.
+ * - `none`: every reply stays — a bulk purge that judges each post on its own.
+ */
+export type ReplyRemoval = 'all' | 'none' | { remoteAuthorIds: ReadonlySet<string> };
+
+/** The direct replies of `postId` that `removal` takes. */
+function removedRepliesSql(
+  postId: string,
+  removal: Exclude<ReplyRemoval, 'none'>,
+): SQL | undefined {
+  const direct = eq(posts.parentPostId, postId);
+  if (removal === 'all') return direct;
+  return and(
+    direct,
+    or(isNotNull(posts.federationActorUri), isNotNull(posts.federationActivityId)),
+    or(isNull(posts.oxyUserId), inArray(posts.oxyUserId, [...removal.remoteAuthorIds])),
+  );
 }
 
 /**
@@ -312,15 +339,19 @@ export function allDeletionTargets(targets: PostDeletionTargets): CascadedPostRo
 export async function collectDeletionTargets(
   postId: string,
   tx: DatabaseOrTransaction,
+  replyRemoval: ReplyRemoval = 'all',
 ): Promise<PostDeletionTargets | null> {
   const [post] = await tx.select(CASCADE_ROW_COLUMNS).from(posts).where(eq(posts.id, postId));
   if (!post) return null;
 
-  const replies = await tx
-    .select(CASCADE_ROW_COLUMNS)
-    .from(posts)
-    .where(eq(posts.parentPostId, postId))
-    .limit(MAX_DELETION_TARGETS + 1);
+  const replies =
+    replyRemoval === 'none'
+      ? []
+      : await tx
+          .select(CASCADE_ROW_COLUMNS)
+          .from(posts)
+          .where(removedRepliesSql(postId, replyRemoval))
+          .limit(MAX_DELETION_TARGETS + 1);
 
   // Transitive, because `repost_of` can name a boost. One level would leave a
   // boost of a boost pointing at a row the FK removed — the same blank card the
@@ -475,6 +506,10 @@ export interface DeletedPostSubtree {
  * parent and `is_reply: true` — a ROOT POST in every feed, written by somebody
  * who never posted it. Replies must go with their parent.
  *
+ * `is_reply` has since closed that promotion, and a removal that arrives from the
+ * post's own network now keeps what people here wrote ({@link ReplyRemoval}):
+ * those replies stay replies, with no parent.
+ *
  * The ORDER inside the transaction is the fix and is not a preference:
  *
  *   1. CAPTURE the closure first. `posts.repost_of` is `ON DELETE CASCADE`, so
@@ -533,6 +568,7 @@ export async function deletePostSubtree(
   postId: string,
   ownership: SQL | undefined,
   eventPolicy: 'require-cancellation' | 'privileged-removal' = 'require-cancellation',
+  replyRemoval: ReplyRemoval = 'all',
 ): Promise<DeletedPostSubtree | null> {
   let result: DeletedPostSubtree | null = null;
   let equivalenceClusterIds: string[] = [];
@@ -542,7 +578,7 @@ export async function deletePostSubtree(
     // assigned by the attempt that commits.
     await inPostRemovalTransaction(async (tx) => {
       result = null;
-      const collected = await collectDeletionTargets(postId, tx);
+      const collected = await collectDeletionTargets(postId, tx, replyRemoval);
       if (!collected) return;
 
       const all = allDeletionTargets(collected);
