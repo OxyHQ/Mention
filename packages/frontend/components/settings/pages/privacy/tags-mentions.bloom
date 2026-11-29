@@ -1,0 +1,70 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
+import { logger } from "@oxy.so/core/logger"
+import { OxyAuthPrompt, useAuth } from "@oxy.so/services/ui/client"
+
+public struct TagsMentionsScreen: View {
+  let { isAuthResolved, canUsePrivateApi, isPrivateApiPending } = useAuth()
+  let { value: privacy, isLoading: loading, update } = useViewerSettingsSection("privacy")
+  let allowTags = privacy.allowTags != false
+  let allowMentions = privacy.allowMentions != false
+
+  func updateSetting(_ field: "allowTags" | "allowMentions", _ value: Bool) {
+    task {
+      do { try await update([field: value]) } catch let error {
+        logger.error("Error updating setting", error)
+      }
+    }
+  }
+
+  var body: some View {
+    if !isAuthResolved || isPrivateApiPending {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else if !canUsePrivateApi {
+      VStack(spacing: .lg) {
+        OxyAuthPrompt(
+          label: String(
+            localized: "settings.privacy.tagsMentions.signInRequired",
+            defaultValue: "Sign in to manage tags and mentions",
+          ),
+          description: String(
+            localized: "settings.privacy.tagsMentions.signInRequiredDesc",
+            defaultValue: "Control who can tag or mention you in posts.",
+          ),
+        )
+      }
+    } else if loading {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else {
+      VStack(spacing: .lg) {
+        VStack {
+          SettingsSection(
+            none,
+            GroupedSection {
+              GroupedSectionItem(String(localized: "settings.privacy.allowTags"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.allowTagsDesc"))
+              .trailing(
+                Toggle(
+                  Binding(get: allowTags, set: { value in updateSetting("allowTags", value) }),
+                ).label(String(localized: "settings.privacy.allowTags")),
+              )
+              GroupedSectionItem(String(localized: "settings.privacy.allowMentions"))
+              .wrapControl()
+              .description(String(localized: "settings.privacy.allowMentionsDesc"))
+              .trailing(
+                Toggle(
+                  Binding(
+                    get: allowMentions,
+                    set: { value in updateSetting("allowMentions", value) },
+                  ),
+                ).label(String(localized: "settings.privacy.allowMentions")),
+              )
+            },
+          )
+        }
+        .spacing(.lg)
+      }
+    }
+  }
+}
