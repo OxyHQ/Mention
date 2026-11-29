@@ -1549,6 +1549,59 @@ export const MtnConfig = {
     aheadSlackShare: 0.1,
   },
 
+  // --- Federation upkeep: what the periodic jobs spend on remote accounts ---
+  federation: {
+    /** The stale-profile refresh (`refreshStaleActors`). */
+    actorRefresh: {
+      /** A failed refresh waits this long, doubling per failure in a row. */
+      failureBackoffBaseMs: 6 * 60 * 60 * 1000,
+      failureBackoffMaxMs: 30 * 24 * 60 * 60 * 1000,
+    },
+    /**
+     * A Bluesky profile re-read that says nothing new writes nothing while the
+     * stored row was fetched more recently than this. Plus the longest poll
+     * interval, it stays under the 24 h after which a profile reads as stale.
+     */
+    unchangedActorTouchMs: 12 * 60 * 60 * 1000,
+    /**
+     * Polling followed accounts less often where push already delivers their
+     * posts. Switched by `FEDERATION_FOLLOWED_POLL_BACKOFF` (`off`, `shadow`,
+     * `enforce`). Whatever cannot be established leaves an account on the
+     * 15-minute cadence.
+     */
+    followedPollBackoff: {
+      atproto: {
+        /** How often a followed account is read while Jetstream is healthy. */
+        healthyPollIntervalMs: 6 * 60 * 60 * 1000,
+        /** Jetstream is healthy while its saved cursor is at most this far behind. */
+        maxStreamLagMs: 5 * 60 * 1000,
+        /** The wider page a read after a long wait asks for (one request). */
+        pageSize: 50,
+        /** A post younger than this may still be on its way by the stream. */
+        missGraceMs: 10 * 60 * 1000,
+      },
+      activityPub: {
+        minPollIntervalMs: 15 * 60 * 1000,
+        /** Reached by doubling after each read that found nothing push missed. */
+        maxPollIntervalMs: 24 * 60 * 60 * 1000,
+        /** A tick this close to an account's due time reads it. */
+        dueSlackMs: 60 * 1000,
+        /**
+         * An account waits longer than the minimum only while all three hold: a
+         * post arrived by inbox from anyone, from its server, and from itself,
+         * each within these windows.
+         */
+        inboxWindowMs: 30 * 60 * 1000,
+        domainWindowMs: 6 * 60 * 60 * 1000,
+        actorWindowMs: 7 * 24 * 60 * 60 * 1000,
+        /** A post younger than this may still be on its way by inbox. */
+        missGraceMs: 10 * 60 * 1000,
+        /** Posts read at once from an account found to have missed one. */
+        catchUpLimit: 100,
+      },
+    },
+  },
+
   // --- Protocol constants ---
   protocol: {
     version: 1,

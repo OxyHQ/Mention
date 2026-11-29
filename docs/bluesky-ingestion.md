@@ -62,6 +62,33 @@ longest-waiting first, `FOLLOWED_SYNC_CONCURRENCY` at a time.
   spreads over several ticks instead of arriving at once.
 - **A failed read is still stamped** (the profile-view rule). The account goes to
   the back of the queue rather than being retried every tick.
+- **A read with nothing new writes only that stamp.** Posts already stored cost no
+  profile read, and an unchanged profile does not rewrite its actor row for 12
+  hours.
+
+#### While Jetstream delivers, read less often
+
+With `FEDERATION_FOLLOWED_POLL_BACKOFF=enforce`
+([federation-behaviors](./federation-behaviors.md)), an account is read every 6
+hours, 50 items at a time, while both hold:
+
+- **The stream is healthy**: the saved cursor is at most 5 minutes behind
+  (`connectors/atproto/jetstream/health.ts`). The cursor only moves past batches every handler
+  finished, so a stream that is off, down, stalled, replaying or failing reads as
+  unhealthy, and everyone is due after 15 minutes again.
+- **The stream delivers this account**: an accepted `atproto` follow older than
+  the account's last read. A new follow is read on the short cadence once.
+
+The stream does not cover two things the read did, so under `enforce`:
+
+- a followed account's **repost of a post not yet stored** imports the original in
+  the repost handler;
+- a followed account's post or reposted original that **could not be stored** (the
+  AppView had not indexed it, or the import failed) moves its
+  `last_outbox_sync_at` to the epoch, so the next tick reads the account.
+
+A profile edit or a changed pin of a followed account reaches Mention at the next
+read, up to 6 hours later.
 
 ### Full history: paginated author feed, not the repository CAR
 
@@ -165,7 +192,8 @@ was handled:
   one and a replay faster, so one that does not has stalled.
 - **An outage longer than Jetstream's replay window** (36 h) starts at the oldest
   event it still has, with an `OutdatedCursor` notice in the log. The periodic
-  author-feed sync covers the gap.
+  author-feed sync covers the gap: it is back on its short cadence for as long as
+  the stream is behind.
 
 ### Likes, reposts and follows
 

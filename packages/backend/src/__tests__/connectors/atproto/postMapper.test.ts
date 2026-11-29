@@ -855,6 +855,20 @@ describe('importPostViews', () => {
   });
 });
 
+describe('re-reading posts already stored', () => {
+  it('reads no author profile for them', async () => {
+    const other = 'did:plc:alreadystored0000000000';
+    const uri = `at://${other}/app.bsky.feed.post/kept`;
+    await seedPost(scope, { federation: { activityId: uri, actorUri: other } });
+
+    const uris = await importPostViews([viewBy(other, 'o.bsky.social', 'kept', 'kept')]);
+
+    expect(uris).toEqual([uri]);
+    expect(mocks.fetchProfile).not.toHaveBeenCalled();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
 /**
  * A record stream names posts by AT-URI only. Each is hydrated through
  * `getPosts` with the posts it replies to, mapped by the one mapper, and
@@ -885,7 +899,7 @@ describe('importPostsByUri', () => {
 
     const created = await importPostsByUri([atUri('reply'), atUri('stored')]);
 
-    expect(created).toBe(1);
+    expect(created).toEqual({ created: 1, missed: [] });
     expect(mocks.xrpcGet.mock.calls.map(([, nsid, params]) => [nsid, params])).toEqual([
       ['app.bsky.feed.getPosts', { uris: [atUri('reply')] }],
       ['app.bsky.feed.getPosts', { uris: [atUri('parent')] }],
@@ -901,6 +915,15 @@ describe('importPostsByUri', () => {
         federation: expect.objectContaining({ activityId: atUri('reply'), actorUri: DID }),
       }),
     );
+  });
+
+  it('names the URIs it could not store', async () => {
+    mocks.xrpcGet.mockResolvedValue({ posts: [] });
+
+    await expect(importPostsByUri([atUri('not-indexed-yet')])).resolves.toEqual({
+      created: 0,
+      missed: [atUri('not-indexed-yet')],
+    });
   });
 });
 

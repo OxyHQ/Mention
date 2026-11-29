@@ -1,3 +1,4 @@
+import { MtnConfig } from '@mention/shared-types';
 import { resolveAvatarUrl } from '../../utils/mediaResolver';
 import { normalizeInlineText, normalizeMultilineText } from '@oxy.so/core';
 import { logger } from '../../utils/logger';
@@ -236,6 +237,9 @@ export async function upsertAtprotoActor(
         lastFetchedAt: new Date(),
       },
       [],
+      undefined,
+      // This row is re-read on every poll of a followed account.
+      { skipUnchangedWithinMs: MtnConfig.federation.unchangedActorTouchMs },
     );
   } catch (err) {
     // Continuing with no row must not abort discovery — but it is NOT a benign

@@ -23,11 +23,16 @@ vi.mock('../../../connectors/atproto/profile.mapper', () => ({
   fetchAndUpsertAtprotoProfile: mocks.fetchAndUpsertAtprotoProfile,
 }));
 
+import { MtnConfig } from '@mention/shared-types';
+import { config } from '../../../config';
 import {
+  FOLLOWED_SYNC_PAGE_SIZE,
   HISTORY_PAGES_PER_RUN,
   advanceAtprotoHistoryBackfills,
   syncFollowedAtprotoAccounts,
 } from '../../../connectors/atproto/accountSync';
+import { requestAtprotoCatchUp } from '../../../db/federation/actorRepository';
+import { writeJetstreamCursor } from '../../../db/federation/jetstreamCursorRepository';
 import { closePostgres, connectPostgres } from '../../../db/postgres';
 import {
   clearFederationScope,
@@ -46,7 +51,12 @@ function did(name: string): string {
 
 async function seedBlueskyAccount(
   name: string,
-  options: { followed: boolean; lastOutboxSyncAt?: Date },
+  options: {
+    followed: boolean;
+    lastOutboxSyncAt?: Date;
+    followedAt?: Date;
+    followNetwork?: 'atproto' | 'activitypub';
+  },
 ): Promise<string> {
   const uri = did(name);
   await seedActor(scope, {
@@ -64,7 +74,8 @@ async function seedBlueskyAccount(
       remoteActorUri: uri,
       direction: 'outbound',
       status: 'accepted',
-      network: 'atproto',
+      network: options.followNetwork ?? 'atproto',
+      ...(options.followedAt ? { updatedAt: options.followedAt } : {}),
     });
   }
   return uri;
@@ -117,6 +128,115 @@ describe('syncFollowedAtprotoAccounts', () => {
     mocks.importAuthorFeed.mockClear();
     await syncFollowedAtprotoAccounts(new Date(now.getTime() + MINUTE));
     expect(mocks.importAuthorFeed).not.toHaveBeenCalled();
+  });
+});
+
+describe('followed sync while Jetstream is healthy', () => {
+  const HOUR = 60 * MINUTE;
+  const { healthyPollIntervalMs, maxStreamLagMs, pageSize } =
+    MtnConfig.federation.followedPollBackoff.atproto;
+  const configured = config.federation.followedPollBackoff;
+  const now = new Date();
+  const ago = (ms: number) => new Date(now.getTime() - ms);
+  /** The stream's saved cursor, `lagMs` behind live (unix microseconds). */
+  const streamBehind = (lagMs: number) =>
+    writeJetstreamCursor('bluesky', String((now.getTime() - lagMs) * 1000));
+  /** `[did, page size]` of each account the run read. */
+  const reads = () =>
+    mocks.importAuthorFeed.mock.calls
+      .map(([actor, options]) => [actor.externalId, options.limit] as const)
+      .sort();
+
+  async function seedAccounts() {
+    const longAgo = ago(30 * 24 * HOUR);
+    return {
+      delivered: await seedBlueskyAccount('delivered', {
+        followed: true,
+        followedAt: longAgo,
+        lastOutboxSyncAt: ago(HOUR),
+      }),
+      overdue: await seedBlueskyAccount('overdue', {
+        followed: true,
+        followedAt: longAgo,
+        lastOutboxSyncAt: ago(healthyPollIntervalMs + HOUR),
+      }),
+      justFollowed: await seedBlueskyAccount('justfollowed', {
+        followed: true,
+        followedAt: ago(5 * MINUTE),
+        lastOutboxSyncAt: ago(30 * MINUTE),
+      }),
+      // A follow the stream does not track: nothing delivers its posts.
+      untracked: await seedBlueskyAccount('untracked', {
+        followed: true,
+        followedAt: longAgo,
+        followNetwork: 'activitypub',
+        lastOutboxSyncAt: ago(HOUR),
+      }),
+    };
+  }
+
+  beforeEach(() => {
+    config.federation.followedPollBackoff = 'enforce';
+    mocks.fetchAndUpsertAtprotoProfile.mockImplementation(async (uri: string) => ({
+      externalId: uri,
+      oxyUserId: 'oxy-owner',
+    }));
+    mocks.importAuthorFeed.mockResolvedValue({ posts: [] });
+  });
+
+  afterAll(async () => {
+    config.federation.followedPollBackoff = configured;
+    await streamBehind(24 * HOUR);
+  });
+
+  it('waits for the long interval only on accounts the stream is delivering', async () => {
+    const accounts = await seedAccounts();
+    await streamBehind(MINUTE);
+
+    await syncFollowedAtprotoAccounts(now);
+
+    expect(reads()).toEqual(
+      [accounts.overdue, accounts.justFollowed, accounts.untracked]
+        .map((uri) => [uri, pageSize] as const)
+        .sort(),
+    );
+  });
+
+  it.each([
+    ['the stream is behind', maxStreamLagMs + MINUTE],
+    ['the stream has not moved in hours', 5 * HOUR],
+  ])('reads everyone on the short cadence when %s', async (_label, lag) => {
+    const accounts = await seedAccounts();
+    await streamBehind(lag);
+
+    await syncFollowedAtprotoAccounts(now);
+
+    expect(reads()).toEqual(
+      Object.values(accounts)
+        .map((uri) => [uri, FOLLOWED_SYNC_PAGE_SIZE] as const)
+        .sort(),
+    );
+  });
+
+  it.each(['shadow', 'off'] as const)('reads everyone due in %s', async (mode) => {
+    config.federation.followedPollBackoff = mode;
+    await seedAccounts();
+    await streamBehind(MINUTE);
+
+    await syncFollowedAtprotoAccounts(now);
+
+    expect(reads()).toHaveLength(4);
+    expect(reads().every(([, limit]) => limit === FOLLOWED_SYNC_PAGE_SIZE)).toBe(true);
+  });
+
+  it('reads an account the stream asked to catch up on', async () => {
+    const accounts = await seedAccounts();
+    await streamBehind(MINUTE);
+
+    await requestAtprotoCatchUp([accounts.delivered]);
+    await syncFollowedAtprotoAccounts(now);
+
+    expect(reads().map(([uri]) => uri)).toContain(accounts.delivered);
   });
 });
 

@@ -17,7 +17,8 @@ import { logger } from '../../utils/logger';
 /**
  * Record the banner a federated account's source advertises. Writes only when
  * the URL is NEW or CHANGED (a changed URL re-arms the row at once, resetting
- * its backoff); an unchanged one is left alone, mirrored or backing off.
+ * its backoff); an unchanged one is left alone, mirrored or backing off, and is
+ * not even locked: an upsert whose `setWhere` is false still locks the row.
  * Returns whether a mirror is now owed.
  */
 export async function recordFederatedBanner(
@@ -25,6 +26,12 @@ export async function recordFederatedBanner(
   db: DatabaseOrTransaction = getDb(),
 ): Promise<boolean> {
   if (!input.oxyUserId || !isAbsoluteHttpUrl(input.bannerUrl)) return false;
+  const [stored] = await db
+    .select({ sourceUrl: federatedBannerMirrors.sourceUrl })
+    .from(federatedBannerMirrors)
+    .where(eq(federatedBannerMirrors.oxyUserId, input.oxyUserId))
+    .limit(1);
+  if (stored?.sourceUrl === input.bannerUrl) return false;
   const written = await db
     .insert(federatedBannerMirrors)
     .values({ oxyUserId: input.oxyUserId, actorUri: input.actorUri, sourceUrl: input.bannerUrl })

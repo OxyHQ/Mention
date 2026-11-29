@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   getUserById: vi.fn(),
   findErasedAccountUsernames: vi.fn(),
   processAccountErasure: vi.fn(),
+  recordInboxDelivery: vi.fn(),
+}));
+
+vi.mock('../../connectors/activitypub/followedPollSchedule', () => ({
+  recordInboxDelivery: mocks.recordInboxDelivery,
 }));
 
 // The erasure ledger is the delivery worker's fallback for a sender Oxy no longer
@@ -72,11 +77,18 @@ describe('processInboxJob', () => {
     expect(mocks.processInboxActivity).toHaveBeenCalledWith(activity, 'https://remote/users/bob');
   });
 
+  it('notes a processed activity as inbox delivery from its signer', async () => {
+    await processInboxJob(inboxJob({ id: 'y', type: 'Create' }, 'https://remote/users/bob'));
+
+    expect(mocks.recordInboxDelivery).toHaveBeenCalledWith('Create', 'https://remote/users/bob');
+  });
+
   it('propagates handler errors so BullMQ can retry', async () => {
     mocks.processInboxActivity.mockRejectedValueOnce(new Error('handler boom'));
     await expect(
       processInboxJob(inboxJob({ id: 'x', type: 'Create' }, 'https://remote/users/bob')),
     ).rejects.toThrow('handler boom');
+    expect(mocks.recordInboxDelivery).not.toHaveBeenCalled();
   });
 });
 

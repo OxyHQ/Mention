@@ -42,6 +42,7 @@ import type {
 import { runSubscriberNotificationJob } from '../services/notifications/subscriberNotifications';
 import { logger } from '../utils/logger';
 import { activityPubConnector } from '../connectors/activitypub/ActivityPubConnector';
+import { recordInboxDelivery } from '../connectors/activitypub/followedPollSchedule';
 import { federationJobScheduler } from '../services/federation/FederationJobScheduler';
 import { runSharingCleanup } from '../connectors/activitypub/sharingCleanup.service';
 import { instagramGraphConnector } from '../connectors/instagram/InstagramGraphConnector';
@@ -108,6 +109,9 @@ function deliveryBackoff(attemptsMade: number): number {
 export async function processInboxJob(job: Job<InboxJobData>): Promise<void> {
   const { activity, verifiedActorUri } = job.data;
   await activityPubConnector.processInboxActivity(activity, verifiedActorUri);
+  // Evidence that push delivers from this account, which the followed outbox
+  // sync waits for before reading it less often.
+  await recordInboxDelivery(activity.type, verifiedActorUri);
 }
 
 /**

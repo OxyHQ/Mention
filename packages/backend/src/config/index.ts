@@ -476,6 +476,17 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('enforce'),
     ),
+    /**
+     * Whether followed accounts whose posts arrive by push (Jetstream, the
+     * ActivityPub inbox) are polled less often: `off` polls everyone every 15
+     * minutes, `shadow` (default) does the same and logs what it would skip and
+     * what push missed, `enforce` backs off
+     * (`MtnConfig.federation.followedPollBackoff`).
+     */
+    FEDERATION_FOLLOWED_POLL_BACKOFF: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
@@ -1123,6 +1134,7 @@ export const config = {
     enabled: environment.FEDERATION_ENABLED,
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
     discoveryAdmission: environment.FEDERATION_DISCOVERY_ADMISSION,
+    followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,

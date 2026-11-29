@@ -301,6 +301,11 @@ export interface OutboxSyncResult {
   existingCount?: number;
   importedBoostCount?: number;
   /**
+   * When each note or boost this run stored for the first time was published —
+   * what the followed sync reads to tell whether push had missed it.
+   */
+  importedPublishedAt?: Date[];
+  /**
    * Existing posts whose bare-text @mentions were re-resolved and rewritten from
    * the in-hand outbox notes this run (organic self-heal of pre-mention-fix
    * imports). Zero on every page that carries no such posts.
@@ -638,6 +643,7 @@ export class OutboxSyncService {
         newPostCount: imported.newPostCount,
         existingCount: imported.existingCount,
         importedBoostCount: imported.importedBoostCount,
+        importedPublishedAt: imported.importedPublishedAt,
         healedMentionCount: imported.healedMentionCount,
         pendingAuthorCount: imported.pendingAuthorCount,
         pagesFetched: paging.pagesFetched,
@@ -1015,6 +1021,7 @@ export class OutboxSyncService {
     newPostCount: number;
     existingCount: number;
     importedBoostCount: number;
+    importedPublishedAt: Date[];
     healedMentionCount: number;
     pendingAuthorCount: number;
   }> {
@@ -1081,7 +1088,7 @@ export class OutboxSyncService {
       mentionsByNote,
       importReason,
     );
-    await this.insertOutboxNotes(built, importReason);
+    const importedPublishedAt = await this.insertOutboxNotes(built, importReason);
     await this.linkOutboxReplies(built);
     const healedMentionCount = await this.healExistingMentions(healCandidates, mentionsByNote);
     const copies = await this.buildOutboxNotes(copyNotes, authors, mentionsByNote, importReason);
@@ -1110,6 +1117,10 @@ export class OutboxSyncService {
         ),
       );
       importedRepostCount += results.filter(Boolean).length;
+      for (const [index, imported] of results.entries()) {
+        const published = imported ? parseApPublished(batch[index].activity.published) : undefined;
+        if (published) importedPublishedAt.push(published);
+      }
     }
 
     logger.debug('[FedSync] completed outbox sync', {
@@ -1123,6 +1134,7 @@ export class OutboxSyncService {
       newPostCount: built.length,
       existingCount: existing.size,
       importedBoostCount: importedRepostCount,
+      importedPublishedAt,
       healedMentionCount,
       pendingAuthorCount,
     };
@@ -1290,12 +1302,14 @@ export class OutboxSyncService {
    * its own post; a unique violation is the expected outcome of a concurrent
    * import and is counted, not logged as a failure. The batch form rather than
    * `insertPostRecord` per row, which took the whole connection pool (#1158).
+   *
+   * @returns when each inserted note was published.
    */
   private async insertOutboxNotes(
     built: BuiltOutboxNote[],
     importReason: FederationImportReason,
-  ): Promise<void> {
-    if (built.length === 0) return;
+  ): Promise<Date[]> {
+    if (built.length === 0) return [];
     const records = built.map((b) => b.record);
     const results = await insertPostRecords(records);
 
@@ -1346,6 +1360,7 @@ export class OutboxSyncService {
       const note = byId.get(post.id);
       if (note) await storeNoteExtras(post.id, note);
     }
+    return inserted.flatMap((post) => byId.get(post.id)?.params.createdAt ?? []);
   }
 
   /**

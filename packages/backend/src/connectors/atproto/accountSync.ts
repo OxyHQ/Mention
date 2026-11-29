@@ -13,13 +13,17 @@
  *    account that is due, a bounded batch per tick, the longest-waiting first.
  *    Due-ness is `last_outbox_sync_at`, the stamp a profile view writes too, so
  *    the two never fetch the same account back to back, and the load is spread
- *    across ticks rather than arriving at once.
+ *    across ticks rather than arriving at once. While Jetstream is healthy an
+ *    account it delivers is read far less often
+ *    (`FEDERATION_FOLLOWED_POLL_BACKOFF`).
  *  - {@link advanceAtprotoHistoryBackfills}: an account's older posts, a few
  *    pages per run, resumed from a persisted cursor and capped per account.
  *    Paginated `getAuthorFeed` rather than the account's repository CAR
  *    (`com.atproto.sync.getRepo`): see `docs/bluesky-ingestion.md`.
  */
 
+import { MtnConfig } from '@mention/shared-types';
+import { config } from '../../config';
 import { ATPROTO_CHEAP_HISTORY_POSTS } from '../../db/schema/federation';
 import {
   claimOutboxBackfill,
@@ -29,6 +33,7 @@ import {
   updateOutboxBackfill,
   type AtprotoHistoryCandidate,
 } from '../../db/federation/actorRepository';
+import { isJetstreamHealthy } from './jetstream/health';
 import type { FetchPostsOptions, FetchPostsResult } from '@oxy.so/federation';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { logger } from '../../utils/logger';
@@ -37,7 +42,10 @@ import { importAuthorFeed } from './post.mapper';
 import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
 import { XrpcError } from './xrpcClient';
 
-/** A followed account is re-read once its last import is older than this. */
+/**
+ * A followed account is re-read once its last import is older than this — unless
+ * Jetstream is delivering it and the poll backoff is enforced.
+ */
 export const FOLLOWED_SYNC_DUE_MS = 15 * 60 * 1000;
 
 /** Followed accounts read per tick; the rest wait for the next one. */
@@ -96,16 +104,49 @@ export async function importAccountPosts(
   return { posts, cursor };
 }
 
-/** Read the newest page of each followed Bluesky account that is due. */
+/**
+ * Read the newest page of each followed Bluesky account that is due.
+ *
+ * While Jetstream is healthy it already delivers their posts, so with the backoff
+ * enforced an account is read every `healthyPollIntervalMs` instead, with a wider
+ * page. Any doubt about the stream keeps the 15-minute cadence. In `shadow` the
+ * cadence is unchanged and the log says how many reads would have been skipped,
+ * and how many reads found a post the stream should have delivered.
+ */
 export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promise<number> {
   if (!ATPROTO_ENABLED) return 0;
+  const mode = config.federation.followedPollBackoff;
+  const { healthyPollIntervalMs, missGraceMs, pageSize } =
+    MtnConfig.federation.followedPollBackoff.atproto;
   const due = new Date(now.getTime() - FOLLOWED_SYNC_DUE_MS);
-  const candidates = await findAtprotoFollowedSyncCandidates(due, FOLLOWED_SYNC_BATCH);
+  const healthy = mode !== 'off' && (await isJetstreamHealthy(now.getTime()));
+  const backingOff = healthy && mode === 'enforce';
+  const pushCoveredDue = new Date(now.getTime() - healthyPollIntervalMs);
+  const candidates = await findAtprotoFollowedSyncCandidates(
+    due,
+    FOLLOWED_SYNC_BATCH,
+    backingOff ? { pushCoveredDueBefore: pushCoveredDue } : {},
+  );
   if (candidates.length === 0) return 0;
 
+  let wouldWait = 0;
+  let missed = 0;
   await mapWithConcurrency(candidates, FOLLOWED_SYNC_CONCURRENCY, async (candidate) => {
+    // The last read of an account the stream has been delivering since before it.
+    const coveredSince = healthy && candidate.pushCovered ? candidate.lastOutboxSyncAt : null;
+    if (coveredSince && coveredSince >= pushCoveredDue) wouldWait++;
     try {
-      await importAccountPosts(candidate.uri, { limit: FOLLOWED_SYNC_PAGE_SIZE });
+      const { posts } = await importAccountPosts(candidate.uri, {
+        limit: backingOff ? pageSize : FOLLOWED_SYNC_PAGE_SIZE,
+      });
+      // A post created since that read, old enough that the stream should have
+      // stored it, and new to this one: push did not deliver it.
+      const missedByPush = (createdAt: Date | undefined): boolean =>
+        coveredSince !== null &&
+        createdAt !== undefined &&
+        createdAt.getTime() > coveredSince.getTime() - missGraceMs &&
+        createdAt.getTime() < now.getTime() - missGraceMs;
+      if (posts.some((post) => missedByPush(post.createdAt))) missed++;
     } catch (err) {
       logger.debug('[atproto] followed account sync failed', { error: errorMessage(err) });
     }
@@ -113,7 +154,14 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
     // account goes to the back of the queue instead of being retried every tick.
     await stampLastOutboxSyncAt(candidate.id);
   });
-  logger.info('[atproto] synced followed accounts', { count: candidates.length });
+  // A log line, not a counter: Mention's Prometheus counters are not scraped.
+  logger.info('[atproto] synced followed accounts', {
+    count: candidates.length,
+    backoff: mode,
+    streamHealthy: healthy,
+    wouldWait,
+    missed,
+  });
   return candidates.length;
 }
 

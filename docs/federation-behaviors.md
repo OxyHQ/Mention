@@ -464,6 +464,53 @@ database that had run out of I/O credit. So:
 `[FedSync] discovery admission` lines, measured in Logs Insights; Mention's Prometheus
 counters are not scraped) or `enforce` (default).
 
+## What the periodic jobs spend on followed accounts
+
+**Stale profiles** (`refreshStaleActors`, 50 a run every 6 h). Accounts local
+users follow come first, then remote followers and any other resolved account,
+each part longest-waiting first; suspended ones are left out. An ActivityPub account
+is re-fetched, a Bluesky one is read through the Bluesky connector. A failed
+attempt cannot stamp `last_fetched_at` (which says when the profile was READ), so
+it is kept in Redis (`services/federation/actorRefreshBackoff.ts`): the account waits 6 h, doubling
+per failure in a row up to 30 days. Without that, accounts that always fail
+filled every batch. Without Redis nothing is remembered.
+
+**A read with nothing new writes nothing.** The import-reason ledger is read
+before any post is locked (a `FOR KEY SHARE` lock is a write), an unchanged
+banner URL does not touch its mirror row, an unchanged Bluesky profile does not
+rewrite its actor row for `unchangedActorTouchMs` (12 h), and a Bluesky post
+already stored costs no profile read. `last_outbox_sync_at` is still stamped: it
+is what makes the account not due.
+
+**Poll backoff** (`FEDERATION_FOLLOWED_POLL_BACKOFF`: `off`, `shadow` (default)
+or `enforce`; thresholds in `MtnConfig.federation.followedPollBackoff`). Push
+already delivers followed accounts' posts; the periodic read is the net under it.
+`shadow` reads at the 15-minute cadence and logs what `enforce` would skip. The
+Bluesky half is in [bluesky-ingestion](./bluesky-ingestion.md). An ActivityPub
+account (`connectors/activitypub/followedPollSchedule.ts`) waits longer than 15 minutes only while all of
+these hold:
+
+- the inbox accepted a `Create` or `Announce` from anyone in the last 30 minutes;
+- one from its server in the last 6 hours;
+- one from the account itself in the last 7 days;
+- its last completed read found nothing push had missed.
+
+Each such read doubles the wait, up to 24 hours. A read that stores a post
+published since the previous one and more than 10 minutes ago counts it as
+missed: the account's wait and evidence are forgotten, and after a long wait up to
+100 posts are read at once. A failed read, a missing Redis or any missing
+evidence means every tick.
+
+The remaining exposure: when push stops for ONE account while its server keeps
+delivering others (a follow dropped on their side), its next posts can wait out
+the current interval, at most 24 hours. A server that stops altogether is
+noticed within 6 hours, our own inbox within 30 minutes.
+
+Logs Insights: `[FedSync] followed poll backoff` (`followed`, `read`, `waiting`,
+`missed`) and `[atproto] synced followed accounts` (`streamHealthy`, `wouldWait`,
+`missed`). In `shadow`, `missed` against `waiting` or `wouldWait` is the share of
+waits that would have delayed a post.
+
 ## Federation Blocklist & Domain Purge
 
 - **Blocklist**: `connectors/activitypub/federationBlockPolicy.ts` is the

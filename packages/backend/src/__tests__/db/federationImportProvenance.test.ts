@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { connectPostgres, closePostgres, getDb } from '../../db/postgres';
 import {
   federationPostImports,
@@ -68,6 +68,35 @@ describe('private federation import evidence', () => {
       origin: { initialReason: 'discovery_backfill' },
       reasons: ['discovery_backfill', 'followed_outbox', 'requested_profile'],
     });
+  });
+
+  it('neither locks nor writes a post whose reason is already recorded', async () => {
+    const post = await remote('discovery_backfill');
+    const other = await remote('discovery_backfill');
+    await observeFederationImportReason([post.id], 'followed_outbox');
+    // A row lock is a write: it stamps the tuple's xmax.
+    const rowVersions = () =>
+      getDb()
+        .select({ id: posts.id, xmin: sql<string>`xmin::text`, xmax: sql<string>`xmax::text` })
+        .from(posts)
+        .where(inArray(posts.id, [post.id, other.id]))
+        .orderBy(posts.id);
+    const before = await rowVersions();
+
+    await observeFederationImportReason([post.id], 'followed_outbox');
+    await observeFederationImportReason([post.id, other.id], 'discovery_backfill');
+    expect(await rowVersions()).toEqual(before);
+
+    // Only the post that lacks the reason is touched.
+    await observeFederationImportReason([post.id, other.id], 'followed_outbox');
+    const after = await rowVersions();
+    expect(after.find((row) => row.id === post.id)).toEqual(
+      before.find((row) => row.id === post.id),
+    );
+    expect(after.find((row) => row.id === other.id)).not.toEqual(
+      before.find((row) => row.id === other.id),
+    );
+    expect((await provenance(other.id)).reasons).toEqual(['discovery_backfill', 'followed_outbox']);
   });
 
   it('does not invent the initial reason of an old row', async () => {

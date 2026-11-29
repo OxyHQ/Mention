@@ -1,0 +1,211 @@
+/**
+ * The followed outbox sync and the poll backoff: an account waits longer only
+ * while the inbox demonstrably delivers it, and every doubt puts it back on every
+ * 15-minute tick. The outbox read itself is mocked at the connector; the follow
+ * and actor rows are real.
+ */
+
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MtnConfig } from '@mention/shared-types';
+
+const mocks = vi.hoisted(() => ({
+  syncOutboxPostsDetailed: vi.fn(),
+  redis: { current: undefined as unknown },
+}));
+
+vi.mock('../../../utils/redis', () => ({
+  getRedisClient: () => mocks.redis.current,
+  closeRedisConnection: vi.fn(),
+  reportRedisConnectionFailure: vi.fn(),
+}));
+
+vi.mock('../../../connectors/activitypub/ActivityPubConnector', () => ({
+  activityPubConnector: { syncOutboxPostsDetailed: mocks.syncOutboxPostsDetailed },
+  isPermanentlyUnavailableOutboxReason: () => false,
+}));
+
+vi.mock('../../../connectors/atproto/AtprotoConnector', () => ({
+  atprotoConnector: { syncFollowedAccounts: vi.fn(async () => 0) },
+}));
+
+vi.mock('../../../db/federation/followRepository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../db/federation/followRepository')>();
+  return {
+    ...actual,
+    distinctRemoteActorUris: async (filter: Parameters<typeof actual.distinctRemoteActorUris>[0]) =>
+      (await actual.distinctRemoteActorUris(filter)).filter((uri) => uri.includes('pollbackoff')),
+  };
+});
+
+import { config } from '../../../config';
+import { recordInboxDelivery } from '../../../connectors/activitypub/followedPollSchedule';
+import { closePostgres, connectPostgres } from '../../../db/postgres';
+import { federationJobScheduler } from '../../../services/federation/FederationJobScheduler';
+import { createMemoryRedis } from '../../helpers/memoryRedis';
+import {
+  clearFederationScope,
+  federationScope,
+  seedActor,
+  seedFollow,
+} from '../../helpers/federationFixtures';
+
+const scope = federationScope('pollbackoff');
+const redis = createMemoryRedis();
+const TICK = 15 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const settings = MtnConfig.federation.followedPollBackoff.activityPub;
+const configured = config.federation.followedPollBackoff;
+let actorUri: string;
+let now: number;
+
+const quietRead = { shouldStampCooldown: true, importedPublishedAt: [] as Date[] };
+
+/** One tick of the job; whether it read the followed account. */
+async function tick(): Promise<boolean> {
+  vi.setSystemTime(now);
+  mocks.syncOutboxPostsDetailed.mockClear();
+  await federationJobScheduler.syncFollowedActorsPosts();
+  now += TICK;
+  return mocks.syncOutboxPostsDetailed.mock.calls.length > 0;
+}
+
+/** `count` ticks, the inbox delivering from the account before each. */
+async function pushedTicks(count: number): Promise<number[]> {
+  const read: number[] = [];
+  for (let i = 0; i < count; i++) {
+    vi.setSystemTime(now);
+    await recordInboxDelivery('Create', actorUri);
+    if (await tick()) read.push(i);
+  }
+  return read;
+}
+
+beforeAll(async () => {
+  await connectPostgres();
+});
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  now = Date.parse('2026-06-01T00:00:00Z');
+  redis.clear();
+  mocks.redis.current = redis;
+  config.federation.followedPollBackoff = 'enforce';
+  mocks.syncOutboxPostsDetailed.mockResolvedValue(quietRead);
+  await clearFederationScope(scope);
+  actorUri = (await seedActor(scope, { oxyUserId: scope.user('remote') })).uri;
+  await seedFollow(scope, { remoteActorUri: actorUri, direction: 'outbound' });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  config.federation.followedPollBackoff = configured;
+});
+
+afterAll(async () => {
+  await clearFederationScope(scope);
+  await closePostgres();
+});
+
+describe('followed outbox poll backoff', () => {
+  it('is only measured by default', () => {
+    expect(configured).toBe('shadow');
+  });
+
+  it('keeps reading every tick an account the inbox never delivered', async () => {
+    for (let i = 0; i < 6; i++) expect(await tick()).toBe(true);
+  });
+
+  it('doubles the wait of a delivered account up to a day', async () => {
+    const read = await pushedTicks(400);
+    const gaps = read.slice(1).map((at, index) => (at - read[index]) * TICK);
+
+    expect(gaps.slice(0, 7)).toEqual([
+      TICK,
+      2 * TICK,
+      4 * TICK,
+      8 * TICK,
+      16 * TICK,
+      32 * TICK,
+      64 * TICK,
+    ]);
+    expect(Math.max(...gaps)).toBe(settings.maxPollIntervalMs);
+  });
+
+  it.each([
+    ['no delivery from anyone', settings.inboxWindowMs],
+    ['no delivery from its server', settings.domainWindowMs],
+  ])('reads again once there is %s', async (_label, window) => {
+    await pushedTicks(200);
+    expect(await tick()).toBe(false);
+
+    now += window;
+    // Keep the wider signals alive when only the narrower one is meant to lapse.
+    if (window === settings.domainWindowMs) {
+      vi.setSystemTime(now);
+      await recordInboxDelivery('Create', 'https://elsewhere.example/users/other');
+    }
+    expect(await tick()).toBe(true);
+    // And on every tick until it delivers again.
+    expect(await tick()).toBe(true);
+  });
+
+  it('goes back to every tick, and reads further, after a post push missed', async () => {
+    await pushedTicks(40);
+    let missedAt: number | undefined;
+    mocks.syncOutboxPostsDetailed.mockImplementation(async () => {
+      if (missedAt !== undefined) return quietRead;
+      missedAt = Date.now();
+      return { ...quietRead, importedPublishedAt: [new Date(Date.now() - HOUR)] };
+    });
+    while (missedAt === undefined) await pushedTicks(1);
+
+    expect(mocks.syncOutboxPostsDetailed.mock.calls.map(([, options]) => options.limit)).toEqual([
+      20,
+      settings.catchUpLimit,
+    ]);
+    // No wait is left, and the account's own evidence is gone.
+    for (let i = 0; i < 4; i++) expect(await tick()).toBe(true);
+  });
+
+  it('does not count a post still on its way', async () => {
+    await pushedTicks(40);
+    mocks.syncOutboxPostsDetailed.mockImplementation(async () => ({
+      ...quietRead,
+      importedPublishedAt: [new Date(Date.now() - settings.missGraceMs / 2)],
+    }));
+
+    const read = await pushedTicks(100);
+
+    expect(read.length).toBeLessThan(10);
+  });
+
+  it('does not lengthen a wait on a read that failed', async () => {
+    mocks.syncOutboxPostsDetailed.mockResolvedValue({ shouldStampCooldown: false });
+
+    expect(await pushedTicks(6)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('reads every tick when Redis is unavailable', async () => {
+    await pushedTicks(40);
+    mocks.redis.current = { isReady: false };
+
+    for (let i = 0; i < 4; i++) expect(await tick()).toBe(true);
+  });
+
+  it.each(['shadow', 'off'] as const)('reads every tick in %s', async (mode) => {
+    config.federation.followedPollBackoff = mode;
+
+    expect(await pushedTicks(6)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+
+  it('counts only the activities that carry a post', async () => {
+    vi.setSystemTime(now);
+    await recordInboxDelivery('Like', actorUri);
+    await recordInboxDelivery(['Delete'], actorUri);
+    expect(await redis.get(`federation:push:actor:${actorUri}`)).toBeNull();
+
+    await recordInboxDelivery(['Announce'], actorUri);
+    expect(await redis.get(`federation:push:actor:${actorUri}`)).toBe('1');
+  });
+});

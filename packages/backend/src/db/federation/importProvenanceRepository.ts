@@ -1,4 +1,4 @@
-import { and, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { posts } from '../schema/posts';
 import {
@@ -21,13 +21,28 @@ export async function recordNewFederationImport(
  * Retain a later reason to hold existing federated posts without rewriting their
  * first import. Legacy posts keep a NULL origin, even if their reason is known now.
  * The enum and composite key bound storage to eleven reason rows per post.
+ *
+ * A reason already recorded costs one index read and nothing else: the periodic
+ * outbox sync sees the same posts again every time, and a row lock is a write.
  */
 export async function observeFederationImportReason(
   postIds: readonly string[],
   reason: FederationImportReason,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<void> {
-  const uniqueIds = [...new Set(postIds)];
+  const observedIds = [...new Set(postIds)];
+  if (observedIds.length === 0) return;
+  const recorded = await db
+    .select({ postId: federationPostImportReasons.postId })
+    .from(federationPostImportReasons)
+    .where(
+      and(
+        inArray(federationPostImportReasons.postId, observedIds),
+        eq(federationPostImportReasons.reason, reason),
+      ),
+    );
+  const known = new Set(recorded.map((row) => row.postId));
+  const uniqueIds = observedIds.filter((id) => !known.has(id));
   if (uniqueIds.length === 0) return;
   const write = async (tx: DatabaseOrTransaction): Promise<void> => {
     // Hold row locks until evidence is inserted, so a concurrent Delete cannot
