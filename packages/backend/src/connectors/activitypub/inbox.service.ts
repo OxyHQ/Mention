@@ -57,7 +57,11 @@ import {
   apAddressees,
   resolvePostIdFromObjectUri,
 } from './helpers';
-import { buildFederatedNoteContentForEdit, hasStorableContent } from './apPostContent';
+import {
+  buildFederatedNoteContentForEdit,
+  hasStorableContent,
+  isOversizedApNote,
+} from './apPostContent';
 import {
   absorbNoteCopy,
   buildPostFromNote,
@@ -1001,6 +1005,11 @@ export class InboxProcessingService {
       // regardless of store, and it is the recognized CodeQL sanitizer.
       const objectActivityId = object.id;
       if (typeof objectActivityId !== 'string' || objectActivityId.length === 0) return;
+      // The same size rule as a Create: the post stays as it was.
+      if (isOversizedApNote(object)) {
+        logSkippedNote('Update', { skip: true, reason: 'oversized' });
+        return;
+      }
 
       // An Update may only edit a post the SENDING actor delivered: stamped with
       // its `federation.actorUri`, or merged from a copy it delivered — so a

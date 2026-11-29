@@ -13,6 +13,7 @@ import { normalizePostHashtags } from '../../utils/textProcessing';
 import type { PostRecordFederation } from '../../db/posts/postRecord';
 import type { FederatedPollInput } from '../../db/polls/pollRepository';
 import { extractApPoll } from './apPoll';
+import { FEDERATION_MAX_CONTENT_LENGTH } from './constants';
 import { materializeFederatedMedia, type ExtractedMediaAttachment } from '../shared/federatedMedia';
 import { isAbsoluteHttpUrl } from '../shared/url';
 import { isMediaLinkAttachment, type ApAttachment } from './apMedia';
@@ -488,6 +489,30 @@ export function extractApSubjectLink(object: Record<string, unknown>): string | 
     }
   }
   return undefined;
+}
+
+/**
+ * Whether any text the importer reads off this object is longer than
+ * `FEDERATION_MAX_CONTENT_LENGTH`: the body in `content` or any `contentMap`
+ * language, the content warning, a headline, or a link card's title or
+ * description. An oversized object is refused whole, before any of those is
+ * read, which bounds what one document can cost. Every ingest road and the
+ * discovery screen ask this one question.
+ */
+export function isOversizedApNote(object: Record<string, unknown>): boolean {
+  const texts: unknown[] = [
+    object.content,
+    object.summary,
+    hasHeadline(object) ? object.name : undefined,
+    ...Object.values(getApContentMap(object) ?? {}),
+  ];
+  for (const attachment of apList(object.attachment)) {
+    const preview = asRecord(asRecord(attachment)?.preview);
+    texts.push(preview?.name, preview?.summary);
+  }
+  return texts.some(
+    (text) => typeof text === 'string' && text.length > FEDERATION_MAX_CONTENT_LENGTH,
+  );
 }
 
 /**

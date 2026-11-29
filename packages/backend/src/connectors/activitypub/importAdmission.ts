@@ -17,10 +17,9 @@ import {
   extractApSummary,
   extractApTitle,
   extractDeclaredCustomEmojiNames,
+  isOversizedApNote,
   removeDeclaredCustomEmoji,
-  rewriteHashtagAnchors,
 } from './apPostContent';
-import { FEDERATION_MAX_CONTENT_LENGTH } from './constants';
 import {
   extractApHashtags,
   extractApMedia,
@@ -106,8 +105,8 @@ export interface ScreenedActor {
 
 /** What each screen said about one note, for measuring one against the other. */
 export interface NoteJudgement {
-  /** The judge's first reason, `keep`, or `unread` for a note it did not read. */
-  reason: JunkReason | 'keep' | 'unread';
+  /** The judge's first reason, `keep`, or `unreadable` for a note it failed to read. */
+  reason: JunkReason | 'keep' | 'unreadable';
   /** The text screen the judge replaces; it no longer runs under `enforce`. */
   textScreen: 'keep' | 'junk' | 'not_run';
 }
@@ -115,7 +114,7 @@ export interface NoteJudgement {
 export interface NoteScreening<T> {
   /** The notes the deciding screen keeps. */
   admitted: T[];
-  /** One per note, in order. Empty when the judge is `off`. */
+  /** One per measured note within the size cap, in order. Empty when the judge is `off`. */
   judgements: NoteJudgement[];
 }
 
@@ -137,10 +136,7 @@ export function qualityPostOfNote(
   actor: ScreenedActor,
 ): QualityPost {
   const customEmoji = extractDeclaredCustomEmojiNames(note);
-  const text = removeDeclaredCustomEmoji(
-    htmlToPlainText(rewriteHashtagAnchors(extractApContentHtml(note))),
-    customEmoji,
-  );
+  const text = removeDeclaredCustomEmoji(htmlToPlainText(extractApContentHtml(note)), customEmoji);
   const { content, hashtags } = normalizePostHashtags(text, extractApHashtags(note));
   const body = normalizeMultilineText(content);
   const { media } = extractApMedia(note);
@@ -164,13 +160,9 @@ export function qualityPostOfNote(
   };
 }
 
-/**
- * Unread is not junk: the importer decides about a malformed note, and refuses
- * an oversized one itself, so neither costs a reading here.
- */
+/** `undefined` for a note whose reading fails. */
 function readNote(note: ScreenedNote, actor: ScreenedActor): QualityPost | undefined {
   try {
-    if (extractApContentHtml(note.note).length > FEDERATION_MAX_CONTENT_LENGTH) return undefined;
     return qualityPostOfNote(note, actor);
   } catch {
     return undefined;
@@ -224,23 +216,35 @@ function passesTextScreen(note: Record<string, unknown>, actor: ScreenedActor): 
  *  - `off`: the text screen decides; the judge does not run.
  *  - `shadow`: the text screen decides; the judge's answer is reported beside it.
  *  - `enforce`: the judge decides.
+ *
+ * In every mode an oversized note ({@link isOversizedApNote}) is dropped unread,
+ * because the importer refuses it. Under `enforce` a note the judge fails to read
+ * is KEPT: unknown is never junk, and the importer still decides about it.
+ *
+ * `measured` says which notes to report a judgement for; every note given still
+ * counts towards its author's history.
  */
 export function screenProbationNotes<T extends ScreenedNote>(
   notes: readonly T[],
   actor: ScreenedActor,
   mode: QualityMode,
+  measured: (note: T) => boolean = () => true,
 ): NoteScreening<T> {
+  const sized = notes.filter(({ note }) => !isOversizedApNote(note));
   const textKeeps =
-    mode === 'enforce' ? undefined : notes.map(({ note }) => passesTextScreen(note, actor));
-  const verdicts = mode === 'off' ? undefined : judgeNotes(notes, actor);
+    mode === 'enforce' ? undefined : sized.map(({ note }) => passesTextScreen(note, actor));
+  const verdicts = mode === 'off' ? undefined : judgeNotes(sized, actor);
   return {
-    admitted: notes.filter((_, index) =>
+    admitted: sized.filter((_, index) =>
       textKeeps ? textKeeps[index] : verdicts?.[index]?.verdict !== 'junk',
     ),
-    judgements:
-      verdicts?.map((verdict, index) => ({
-        reason: verdict ? (verdict.reasons[0] ?? 'keep') : 'unread',
+    judgements: sized.flatMap((note, index) => {
+      if (!verdicts || !measured(note)) return [];
+      const verdict = verdicts[index];
+      return {
+        reason: verdict ? (verdict.reasons[0] ?? 'keep') : 'unreadable',
         textScreen: textKeeps ? (textKeeps[index] ? 'keep' : 'junk') : 'not_run',
-      })) ?? [],
+      } satisfies NoteJudgement;
+    }),
   };
 }

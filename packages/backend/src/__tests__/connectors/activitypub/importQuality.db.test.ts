@@ -86,8 +86,8 @@ const PAGE = [
   create('empty', { content: '<p>🫂</p>' }),
 ];
 
-/** The ids of the notes a sync on probation stored. */
-async function sync(): Promise<string[]> {
+/** The ids of the notes stored after a sync, on probation unless said otherwise. */
+async function sync(filterContent = true): Promise<string[]> {
   await outboxSyncService.syncOutboxPostsDetailed(
     {
       uri: ACTOR_URI,
@@ -95,7 +95,7 @@ async function sync(): Promise<string[]> {
       outboxUrl: OUTBOX_URL,
       oxyUserId: 'oxy_painter',
     },
-    { limit: 10, maxPages: 1, filterContent: true, importReason: 'discovery_backfill' },
+    { limit: 10, maxPages: 1, filterContent, importReason: 'discovery_backfill' },
   );
   const stored = await findPostRecords(like(posts.federationActivityId, `${ACTOR_URI}/%`), {
     orderBy: [asc(posts.federationActivityId)],
@@ -113,14 +113,17 @@ beforeAll(async () => {
   await connectPostgres();
 });
 
+let page = PAGE;
+
 beforeEach(() => {
+  page = PAGE;
   metrics.reset();
   mocks.safeFetch.mockImplementation(async (url: string) => {
     const body =
       url === OUTBOX_URL
-        ? { type: 'OrderedCollection', totalItems: PAGE.length, first: PAGE_URL }
+        ? { type: 'OrderedCollection', totalItems: page.length, first: PAGE_URL }
         : url === PAGE_URL
-          ? { type: 'OrderedCollectionPage', id: PAGE_URL, orderedItems: PAGE }
+          ? { type: 'OrderedCollectionPage', id: PAGE_URL, orderedItems: page }
           : undefined;
     const stream = new PassThrough();
     stream.end(Buffer.from(JSON.stringify(body ?? {})));
@@ -156,6 +159,32 @@ describe('FEDERATION_IMPORT_QUALITY', () => {
       { mode: 'shadow', reason: 'keep', text_screen: 'keep', sum: 1 },
       { mode: 'shadow', reason: 'no_content', text_screen: 'junk', sum: 1 },
     ]);
+  });
+
+  it('counts a note once: not again when the page is read after it was stored', async () => {
+    await sync();
+    metrics.reset();
+    await sync();
+    // The two the screen dropped are not stored, so they are judged again.
+    expect(measured()).toEqual([
+      { mode: 'shadow', reason: 'keep', text_screen: 'junk', sum: 1 },
+      { mode: 'shadow', reason: 'no_content', text_screen: 'junk', sum: 1 },
+    ]);
+  });
+
+  it.each([
+    ['on probation', true],
+    ['of a followed account', false],
+  ])('never stores or measures an oversized note %s', async (_account, filterContent) => {
+    const over = `<p>${'word '.repeat(config.federation.maxContentLength / 5)}</p>`;
+    page = [
+      create('body', { content: over }),
+      create('translated', { content: '', contentMap: { en: over } }),
+      create('warned', { content: '<p>Short.</p>', summary: over }),
+      PAGE[1],
+    ];
+    expect(await sync(filterContent)).toEqual(['words']);
+    expect(measured().reduce((total, series) => total + series.sum, 0)).toBe(filterContent ? 1 : 0);
   });
 
   it('off stores the same and measures nothing', async () => {

@@ -501,6 +501,13 @@ URI (`connectors/oxyIdentity.ts`) and takes the user and `canonicalAcct` it
 returns. Mention keeps no merge, alias or equivalence logic of its own, so
 discovery order cannot change the answer (OxyHQ/oxy#1253).
 
+## Oversized objects
+
+A note is refused whole, before its text is read, when its `content`, any `contentMap`
+language, its `summary`, the `name` of a `Page`/`Article` or a link card's `name`/`summary`
+is longer than `FEDERATION_MAX_CONTENT_LENGTH` (`isOversizedApNote`). A new one is not
+stored, an `Update` carrying one leaves the post as it was, and the discovery screens drop it.
+
 ## Which accounts the discovery backfill copies (`importAdmission.ts`)
 
 The discovery backfill (`FederationJobScheduler.runRecentOutboxBackfillForActor`)
@@ -543,10 +550,13 @@ is `enforce`.
   their own non-reply notes in the same page; fewer than `imageFarm.minSample` rejects
   nothing.
 
+**A note the judge cannot read** (its reading throws) is kept under `enforce`: unknown is
+never junk, and the importer still decides about it.
+
 **Measuring.** `federation_import_quality_total` (CloudWatch EMF, `Mention/Backend`) counts
-one per judged note, with `mode`, `reason` (the judge's first, `keep`, or `unread` for a
-malformed or oversized note, which the judge never drops) and `text_screen` (`keep`, `junk`,
-`not_run`). In Logs Insights:
+one per judged note that is not already stored, with `mode`, `reason` (the judge's first,
+`keep`, or `unreadable`) and `text_screen` (`keep`, `junk`, `not_run`). A note a screen drops
+is not stored, so it is counted again if its page is read again. In Logs Insights:
 
 ```
 filter ispresent(federation_import_quality_total)

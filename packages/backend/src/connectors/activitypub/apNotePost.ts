@@ -29,8 +29,12 @@ import {
   resolveApAudienceFor,
   resolveInboundMentions,
 } from './apMentions';
-import { buildFederatedNoteContent, buildFederatedNoteProvenance } from './apPostContent';
-import { extractLocalPostIdFromApUri, FEDERATION_MAX_CONTENT_LENGTH } from './constants';
+import {
+  buildFederatedNoteContent,
+  buildFederatedNoteProvenance,
+  isOversizedApNote,
+} from './apPostContent';
+import { extractLocalPostIdFromApUri } from './constants';
 import {
   extractDeclaredQuote,
   extractInReplyToUri,
@@ -190,8 +194,7 @@ export async function buildPostFromNote(
 ): Promise<NotePost | SkippedNotePost> {
   const { note, author, activityId } = input;
 
-  const rawContent = typeof note.content === 'string' ? note.content : '';
-  if (rawContent.length > FEDERATION_MAX_CONTENT_LENGTH) return { skip: true, reason: 'oversized' };
+  if (isOversizedApNote(note)) return { skip: true, reason: 'oversized' };
 
   // A retweet a reviewed bridge flattened into a Note under the retweeter's
   // byline, with no reference to the original. Decided on the bridge's own text,

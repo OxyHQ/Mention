@@ -79,6 +79,18 @@ describe('what the judge reads from a note', () => {
     });
   });
 
+  it.each([
+    [
+      'Mastodon',
+      '<a href="https://mastodon.example/tags/ink" class="mention hashtag" rel="tag">#<span>ink</span></a>',
+    ],
+    ['Bridgy Fed', '<a class="hashtag" rel="tag" href="https://bsky.app/search?q=%23ink">#ink</a>'],
+  ])('reads a %s hashtag link as the tag it shows', (_server, anchor) => {
+    expect(qualityPostOfNote(note(`<p>Drawn in ${anchor} today</p>`), actor).body).toBe(
+      'Drawn in #ink today',
+    );
+  });
+
   it('sees videos, polls and headlines', () => {
     expect(qualityPostOfNote(note('', { attachment: [video] }), actor)).toMatchObject({
       hasImage: false,
@@ -191,26 +203,47 @@ describe('screenProbationNotes', () => {
     });
   });
 
-  it('does not read an oversized note, which the importer refuses itself', () => {
-    const huge = note('a'.repeat(config.federation.maxContentLength + 1));
-    expect(screenProbationNotes([huge], actor, 'enforce')).toEqual({
-      admitted: [huge],
-      judgements: [{ reason: 'unread', textScreen: 'not_run' }],
-    });
+  const over = 'a'.repeat(config.federation.maxContentLength + 1);
+  it.each([
+    ['body', note(over)],
+    ['translated body', note('', { contentMap: { en: over } })],
+    ['second language', note('Hi', { contentMap: { en: 'Hi', es: over } })],
+    ['content warning', note('Hi', { summary: over })],
+    ['headline', note('', { type: 'Page', name: over })],
+    ['link card', note('Hi', { attachment: [{ type: 'Link', preview: { summary: over } }] })],
+  ])('drops a note whose %s is over the size cap, unread, in every mode', (_field, huge) => {
+    for (const mode of ['off', 'shadow', 'enforce'] as const) {
+      expect(screenProbationNotes([huge], actor, mode)).toEqual({ admitted: [], judgements: [] });
+    }
   });
 
-  it('never calls a note it cannot read junk', () => {
+  it('screens a note exactly at the size cap', () => {
+    const full = note('word '.repeat(config.federation.maxContentLength / 5));
+    expect(admitted([full], 'enforce')).toEqual([full]);
+  });
+
+  it('keeps a note the judge fails to read: unknown is never junk', () => {
     const unreadable: ScreenedNote = {
       authorUri: person,
       note: {
-        get content(): string {
+        type: 'Note',
+        content: '',
+        get tag(): never {
           throw new Error('unreadable');
         },
       },
     };
     expect(screenProbationNotes([unreadable], actor, 'enforce')).toEqual({
       admitted: [unreadable],
-      judgements: [{ reason: 'unread', textScreen: 'not_run' }],
+      judgements: [{ reason: 'unreadable', textScreen: 'not_run' }],
     });
+  });
+
+  it('reports only the notes asked for, and counts them all as history', () => {
+    const { minSample } = MtnConfig.feed.recommendationQuality.imageFarm;
+    const notes = Array.from({ length: minSample }, () => photo());
+    const screening = screenProbationNotes(notes, actor, 'enforce', (n) => n === notes[0]);
+    expect(screening.admitted).toEqual([]);
+    expect(screening.judgements).toEqual([{ reason: 'image_farm', textScreen: 'not_run' }]);
   });
 });
