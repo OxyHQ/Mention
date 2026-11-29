@@ -21,7 +21,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { getDb } from '../../../../db/postgres';
+import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
 import { withStatementTimeout } from '../../../../utils/withStatementTimeout';
 import { postClassificationTopicRefs, postMedia, posts } from '../../../../db/schema';
 import { assemblePostRecords, assembleShellRecords } from '../../../../db/posts/postRepository';
@@ -38,6 +38,12 @@ import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageSql } from '../../feedLanguage';
+import {
+  newestVideoWindowSql,
+  popularVideoScanKey,
+  scanChronologicalVideos,
+  scanPopularVideos,
+} from './videoLanguageWindow';
 import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
 
 /**
@@ -167,12 +173,12 @@ function discoveryGuardsSql(ctx: FeedEngineContext): SQL {
  * `post_id`; this column is only ORDERED on, and `desc nulls last` puts such a row
  * at the bottom of the lane rather than out of it.
  */
-async function selectVideoCandidatesByMediaChrono(
+async function selectVideoRowsByMediaChrono(
+  db: DatabaseOrTransaction,
   ctx: FeedEngineContext,
   cap: number,
-): Promise<CandidatePost[]> {
-  const db = getDb();
-  const rows = await db
+) {
+  return db
     .selectDistinctOn([postMedia.postCreatedAt, postMedia.postId], getTableColumns(posts))
     .from(postMedia)
     .innerJoin(posts, eq(posts.id, postMedia.postId))
@@ -196,6 +202,40 @@ async function selectVideoCandidatesByMediaChrono(
       sql`${postMedia.postId} desc nulls last`,
     )
     .limit(cap);
+}
+
+/**
+ * The Videos lane's candidates. A reader with no language predicate walks the
+ * media index alone; one with a predicate goes through the bounded window of
+ * `videoLanguageWindow.ts`.
+ */
+async function selectVideoCandidatesByMediaChrono(
+  ctx: FeedEngineContext,
+  cap: number,
+): Promise<CandidatePost[]> {
+  const db = getDb();
+  const exact = (handle: DatabaseOrTransaction) => selectVideoRowsByMediaChrono(handle, ctx, cap);
+  const rows = viewerLanguageSql(ctx.viewerBaseLanguages)
+    ? await scanChronologicalVideos(
+        {
+          window: () =>
+            db
+              .select()
+              .from(posts)
+              .where(
+                and(
+                  newestVideoWindowSql(ctx),
+                  FeedQueryBuilder.videoPostConditions(),
+                  discoveryGuardsSql(ctx),
+                ),
+              )
+              .orderBy(...chronoOrderBy())
+              .limit(cap),
+          exact,
+        },
+        cap,
+      )
+    : await exact(db);
 
   return assemblePostRecords(rows, db);
 }
@@ -564,21 +604,34 @@ function popularOrder(engagementScore: SQL<number>): SQL[] {
   return [desc(engagementScore), desc(posts.createdAt), desc(posts.id)];
 }
 
+/** One popular scan's rows, each with the engagement score it sorted on. */
+function selectPopularRows(
+  db: DatabaseOrTransaction,
+  where: SQL,
+  engagementScore: SQL<number>,
+  cap: number,
+) {
+  return db
+    .select({ ...getTableColumns(posts), engagementScore })
+    .from(posts)
+    .where(where)
+    .orderBy(...popularOrder(engagementScore))
+    .limit(cap);
+}
+
+type PopularRow = Awaited<ReturnType<typeof selectPopularRows>>[number];
+
 /** Run one popular scan, stamping the engagement score each candidate sorted on. */
 async function runPopular(
   where: SQL,
   engagementScore: SQL<number>,
   cap: number,
 ): Promise<CandidatePost[]> {
-  const db = getDb();
-  const rows = await db
-    .select({ ...getTableColumns(posts), engagementScore })
-    .from(posts)
-    .where(where)
-    .orderBy(...popularOrder(engagementScore))
-    .limit(cap);
+  return assemblePopular(await selectPopularRows(getDb(), where, engagementScore, cap));
+}
 
-  const candidates: CandidatePost[] = await assemblePostRecords(rows, db);
+async function assemblePopular(rows: PopularRow[]): Promise<CandidatePost[]> {
+  const candidates: CandidatePost[] = await assemblePostRecords(rows, getDb());
   return candidates.map((candidate, index) => {
     candidate.engagementScore = rows[index].engagementScore;
     return candidate;
@@ -630,22 +683,34 @@ function popularKeysetSql(engagementScore: SQL<number>, parsed?: ScoreCursorData
   )`;
 }
 
-/** Shared engagement-sorted popular scan for the media/video fallbacks. */
-async function gatherPopularByQuery(
+/** A content predicate narrowed to what a media/video fallback cursor has not served. */
+function popularContinuationSql(
   contentPredicate: SQL,
-  cap: number,
+  engagementScore: SQL<number>,
   cursor?: string,
-): Promise<CandidatePost[]> {
+): SQL {
   const parsed = ScoreCursor.parse(cursor);
-  const engagementScore = engagementScoreSql();
-
   const conditions: SQL[] = [contentPredicate];
   const cursorExcluded = excludeSeenSql(parsed?.excludeIds ?? []);
   if (cursorExcluded) conditions.push(cursorExcluded);
   const keyset = popularKeysetSql(engagementScore, parsed);
   if (keyset) conditions.push(keyset);
 
-  return runPopular(and(...conditions) as SQL, engagementScore, cap);
+  return and(...conditions) as SQL;
+}
+
+/** Shared engagement-sorted popular scan for the media/video fallbacks. */
+async function gatherPopularByQuery(
+  contentPredicate: SQL,
+  cap: number,
+  cursor?: string,
+): Promise<CandidatePost[]> {
+  const engagementScore = engagementScoreSql();
+  return runPopular(
+    popularContinuationSql(contentPredicate, engagementScore, cursor),
+    engagementScore,
+    cap,
+  );
 }
 
 /**
@@ -662,18 +727,43 @@ export const popularVideosSource: SourceModule = {
   id: 'popularVideos',
   kind: 'source',
   userComposable: false,
-  gather: async (ctx, _params, cap) =>
-    gatherPopularByQuery(
-      and(
-        FeedQueryBuilder.buildVideosQuery(ctx.seenPostIds ?? [], {
-          orientation: ctx.videoFilters?.orientation,
-          minDurationSec: ctx.videoFilters?.minDurationSec,
-        }),
-        discoveryGuardsSql(ctx),
-      ) as SQL,
-      cap,
-      ctx.cursor,
-    ),
+  gather: async (ctx, _params, cap) => {
+    const content = and(
+      FeedQueryBuilder.buildVideosQuery(ctx.seenPostIds ?? [], {
+        orientation: ctx.videoFilters?.orientation,
+        minDurationSec: ctx.videoFilters?.minDurationSec,
+      }),
+      discoveryGuardsSql(ctx),
+    ) as SQL;
+    if (!viewerLanguageSql(ctx.viewerBaseLanguages)) {
+      return gatherPopularByQuery(content, cap, ctx.cursor);
+    }
+
+    const engagementScore = engagementScoreSql();
+    const scan = (db: DatabaseOrTransaction, predicate: SQL) =>
+      selectPopularRows(
+        db,
+        popularContinuationSql(predicate, engagementScore, ctx.cursor),
+        engagementScore,
+        cap,
+      );
+    const rows = await scanPopularVideos(
+      {
+        window: () =>
+          scan(
+            getDb(),
+            and(
+              newestVideoWindowSql(ctx),
+              FeedQueryBuilder.videoPostConditions(),
+              discoveryGuardsSql(ctx),
+            ) as SQL,
+          ),
+        exact: (db) => scan(db, content),
+      },
+      { key: popularVideoScanKey(ctx), continuation: Boolean(ctx.cursor) },
+    );
+    return assemblePopular(rows);
+  },
 };
 
 /** `popularMedia`: the Media fallback. Same shape as above. */

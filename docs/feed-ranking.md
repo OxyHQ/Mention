@@ -279,6 +279,30 @@ The language filter describes the post text, not speech or text embedded inside
 video frames. Mention does not transcribe audio or OCR video as part of feed
 selection.
 
+### The Videos lanes with a reader language
+
+The language predicate is two array overlaps with their own GIN indexes, and
+Postgres may drive a video lane from them: every post in the reader's languages
+is read before the page, so the cost grows with the language, not the page. On
+2026-11-29 the anonymous Videos feed (`popularVideos`) answered `en` in 1.8 s,
+`de` in 11.6 s and `es` with `503 FEED_SOURCE_UNAVAILABLE` at the 15 s statement
+timeout. `engine/sources/videoLanguageWindow.ts` bounds both lanes:
+
+- The bounded form takes the newest 5,000 qualifying videos from
+  `post_media_video_chrono_idx` (after the seen set), probes those posts by id
+  and applies the language there. Its cost does not depend on the language.
+- `videos` (chronological) runs the bounded form first: a full page from it is
+  the page the unbounded statement returns. An underfilled window (a rarely
+  posted language) runs the unbounded statement under a 4 s budget and keeps the
+  short page if that runs out.
+- `popularVideos` (engagement order) runs the unbounded statement first under the
+  same budget, so a language that finishes keeps the all-time order. One that
+  does not is ranked **within the window**, and that process goes straight to the
+  window for those languages and media filters for 10 minutes. Its pagination
+  ends with the window.
+
+A reader with no language predicate takes neither path.
+
 MCP feed tools accept an optional explicit `lang` tag. Their delegated Oxy client
 does not expose the owner-profile language read: without a warm viewer-language
 cache or an explicit request language, readability is unknown and language
