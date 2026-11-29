@@ -18,6 +18,8 @@ const mockStore = {
   updatePostEverywhere: jest.fn(),
   getPostFromDb: jest.fn(() => null),
 };
+// The menu localizes through the app's i18n; here each key reads as itself.
+jest.mock('@/lib/i18n', () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock('@/stores/postsStore', () => ({ usePostsStore: { getState: () => mockStore } }));
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn(() => Promise.resolve()) }));
 
@@ -121,7 +123,6 @@ const back = jest.fn();
 
 const deps = {
   theme: { colors: { textSecondary: '#888', error: '#f00' } },
-  t: (key: string) => key,
   viewerId: 'viewer-1',
   canUsePrivateApi: true,
   router,
