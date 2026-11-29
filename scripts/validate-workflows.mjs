@@ -796,12 +796,18 @@ for (const workflowName of workflowNames) {
  * Worker code; the backend reads its copy from SSM.
  */
 {
+  // The bun-autoupdate GitHub App (oxy-infra docs/bun-autoupdate.md): the bot
+  // workflows open, push and enqueue their pull requests as the App, because
+  // nothing done with GITHUB_TOKEN starts a workflow, merge_group included.
+  const BOT_APP = ['BUN_BOT_CLIENT_ID', 'BUN_BOT_PRIVATE_KEY'];
   const CI_SECRET_ALLOWLIST = {
     'deploy-frontends.yml': [
       'CLOUDFLARE_ACCOUNT_ID',
       'CLOUDFLARE_API_TOKEN',
       'MENTION_SHELL_ACCESS_KEY',
     ],
+    'coverage-reanchor.yml': BOT_APP,
+    'oxy-autobump.yml': BOT_APP,
   };
   let secretReads = 0;
   for (const workflowName of workflowNames) {
