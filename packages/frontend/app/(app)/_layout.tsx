@@ -1,7 +1,7 @@
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
 import { useDeckSync } from '@/components/deck/useDeckSync';
-import { DeckAddPanel } from '@/components/deck/DeckAddPanel';
+import { DeckAddPanel } from '@/components/deck/DeckAddPanel.bloom';
 import { useDeckSettings, deckRouteForSource } from '@/components/deck/deckSettings';
 import { isDefaultLeadingDeckPanel } from '@/components/deck/deckEntry';
 import { useLayoutEffect } from 'react';
@@ -44,6 +44,7 @@ import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels'
 import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
 
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { toElement } from '@oxy.so/bloom-language';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -250,7 +251,7 @@ export default function AppLayout() {
                 }
               : undefined,
             revealPanel: deckOpen ? deckRevealPanel : undefined,
-            trailingAction: deckOpen ? <DeckAddPanel /> : undefined,
+            trailingAction: deckOpen ? toElement(DeckAddPanel()) : undefined,
             widths: Object.fromEntries(
               Object.entries(deckPanels).map(([id, panel]) => [id, panel.width]),
             ),

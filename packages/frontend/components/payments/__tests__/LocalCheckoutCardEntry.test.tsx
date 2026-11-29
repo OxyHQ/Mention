@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import type { CardFormProps } from '@oxy.so/bloom/card-form';
-import { LocalCheckoutCardEntry } from '../LocalCheckoutCardEntry';
+import { LocalCheckoutCardEntry } from '../LocalCheckoutCardEntry.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 let mockForm: CardFormProps;
 let mockButton: { disabled: boolean; onPress(): void };
 let mockCheckbox: { checked: boolean; onCheckedChange(value: boolean): void };
@@ -45,7 +46,7 @@ it('requires well-formed fields and passes only masked metadata, clearing inputs
     onDone = jest.fn();
   act(() => {
     renderer = TestRenderer.create(
-      <LocalCheckoutCardEntry card={null} onCard={onCard} onDone={onDone} />,
+      toElement(LocalCheckoutCardEntry({ card: null, onCard, onDone })),
     );
   });
   expect(mockButton.disabled).toBe(true);
@@ -79,12 +80,12 @@ it('requires well-formed fields and passes only masked metadata, clearing inputs
 it('does not restore card input values after Back or close unmounts the entry', () => {
   const props = { card: null, onCard: jest.fn(), onDone: jest.fn() };
   act(() => {
-    renderer = TestRenderer.create(<LocalCheckoutCardEntry {...props} />);
+    renderer = TestRenderer.create(toElement(LocalCheckoutCardEntry({ ...props })));
   });
   act(() => mockForm.onValueChange?.(input));
   act(() => renderer.unmount());
   act(() => {
-    renderer = TestRenderer.create(<LocalCheckoutCardEntry {...props} />);
+    renderer = TestRenderer.create(toElement(LocalCheckoutCardEntry({ ...props })));
   });
   expect(mockForm.value).toMatchObject({
     number: '',
@@ -100,11 +101,13 @@ it('does not restore card input values after Back or close unmounts the entry', 
 it('does not carry an earlier card saving preference into a new card', () => {
   act(() => {
     renderer = TestRenderer.create(
-      <LocalCheckoutCardEntry
-        card={{ id: 'prior', brand: 'Visa', last4: '4242', saveForLater: true }}
-        onCard={jest.fn()}
-        onDone={jest.fn()}
-      />,
+      toElement(
+        LocalCheckoutCardEntry({
+          card: { id: 'prior', brand: 'Visa', last4: '4242', saveForLater: true },
+          onCard: jest.fn(),
+          onDone: jest.fn(),
+        }),
+      ),
     );
   });
   expect(mockCheckbox.checked).toBe(false);

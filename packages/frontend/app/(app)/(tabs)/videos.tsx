@@ -28,7 +28,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
-import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs';
+import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs.bloom';
 import { usePublishVideoSuggestions } from '@/components/videos/VideoSuggestions';
 import { RiHeartFill } from '@oxy.so/bloom/icons/RiHeartFill';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
@@ -101,6 +101,7 @@ import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
+import { toElement } from '@oxy.so/bloom-language';
 
 // ── Tuning constants ─────────────────────────────────────────────
 // One-screen vertical pager: keep the live-player window tight so only the
@@ -1853,7 +1854,7 @@ export default function VideosScreen() {
                 onPress={() => router.push('/video-upload')}
               />
             }
-            title={<VideoFeedTabs value={activeFeed} onValueChange={handleSelectFeed} />}
+            title={toElement(VideoFeedTabs({ value: activeFeed, onValueChange: handleSelectFeed }))}
           />
         }
       >

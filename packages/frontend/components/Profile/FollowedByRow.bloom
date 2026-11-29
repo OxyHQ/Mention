@@ -1,0 +1,85 @@
+import { AccountAvatarGroup } from "@/components/ui/AccountAvatarGroup"
+import { useMutualFollowers } from "@/hooks/useMutualFollowers"
+import { useRouter } from "@/lib/navigation/router"
+import { displayNameOrHandle } from "@/utils/displayName"
+import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
+
+// Id of the profile being viewed.
+// Normalized handle of the profile (drives navigation to the connections screen).
+
+/// Twitter/Instagram-style social-proof row — "Followed by Ana, Luis and N
+/// others" with overlapping avatars — for the viewer's mutual followers (people
+/// the viewer follows who also follow this profile).
+///
+/// Renders nothing for the viewer's own profile, signed-out viewers, zero
+/// mutuals, or while the first fetch is still in flight (all surfaced through
+/// {@link useMutualFollowers}). Tapping the row opens the connections screen on
+/// the "In common" tab.
+public struct FollowedByRow: View {
+  let profileId: String
+  let username: String
+  let router = useRouter()
+  let { mutuals, total, isPending } = useMutualFollowers(profileId)
+
+  let avatarItems = mutuals.map {
+    mutual in
+    ({
+      id: mutual.id,
+      uri: mutual.avatar,
+      kind: mutual.kind,
+      character: mutual.character,
+      color: mutual.color,
+      displayName: displayNameOrHandle(mutual.name.displayName, mutual.username),
+      username: mutual.username,
+    })
+  }
+
+  var body: some View {
+    // No mutuals, not signed in, or own profile -> the hook returns total 0.
+    // No sample yet (including the in-flight first fetch) -> nothing to show.
+    if !((total == 0 || mutuals.count == 0) || isPending) {
+      let name1 = displayNameOrHandle(mutuals[0].name.displayName, mutuals[0].username)
+      let name2 = (mutuals.element(at: 1)) != none ? displayNameOrHandle(
+        mutuals[1].name.displayName,
+        mutuals[1].username,
+      ) : none
+      let label = {
+        if total == 1 || name2 == none || name2.isEmpty {
+          return String(
+            localized: "profile.followedBy.one",
+            args: ["name1": "\(name1)"],
+            defaultValue: "Followed by {name1}",
+          )
+        } else if total == 2 {
+          return String(
+            localized: "profile.followedBy.two",
+            args: ["name1": "\(name1)", "name2": "\(name2)"],
+            defaultValue: "Followed by {name1} and {name2}",
+          )
+        } else {
+          return String(
+            localized: "profile.followedBy.many",
+            count: total - 2,
+            args: ["name1": "\(name1)", "name2": "\(name2)"],
+            defaultValue: "Followed by {name1}, {name2} and {count} others",
+          )
+        }
+      }()
+      HStack(alignment: .center) {
+        AccountAvatarGroup(
+          items: avatarItems,
+          size: 20,
+          max: 3,
+          total: total,
+          variant: MEDIA_VARIANT_AVATAR,
+        )
+        RawText(label).foreground(.muted).font(.md).shrink(.normal).lines(1)
+      }
+      .spacing(.sm)
+      .margin(.bottom, .md)
+      .onPress { router.push("/@\(username)/in-common") }
+      .role(.button)
+      .label(label)
+    }
+  }
+}

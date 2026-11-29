@@ -1,0 +1,16 @@
+# Mention's files in Bloom's own language (.bloom) on main, one path per line, by batch.
+# The corpus harness (Bloom #1007's `bloom migrate`) reads this list: a file here is real Mention
+# source, out of the corpus it measures. A batch adds its files when it merges.
+#
+# Batch 1 (compiler 1.12.0): migrated from main's TS (JS codemod 0.8.0, then `bloom migrate`).
+components/Compose/DraftPreview.bloom
+components/Profile/FollowedByRow.bloom
+components/Profile/ProfileMovedNotice.bloom
+components/Profile/ProfileWriters.bloom
+components/deck/DeckAddPanel.bloom
+components/payments/CheckoutPlaygroundScreen.bloom
+components/payments/LocalCheckoutCardEntry.bloom
+components/settings/pages/interests.bloom
+components/settings/pages/privacy/online-status.bloom
+components/settings/pages/privacy/profile-visibility.bloom
+components/videos/VideoFeedTabs.bloom

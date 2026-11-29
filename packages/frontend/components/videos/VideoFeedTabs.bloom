@@ -1,0 +1,50 @@
+import { FollowingAvatars } from "./FollowingAvatars"
+import { type VideoFeedTab } from "@/hooks/useVideoFeed"
+import { PressableScale } from "@oxy.so/bloom/pressable-scale"
+import { createTokenStyles } from "@oxy.so/bloom/theme"
+import { Text } from "@oxy.so/bloom/typography"
+
+private let useTextStyles = createTokenStyles {
+  ({
+    tab: { fontSize: 18, lineHeight: 28, fontWeight: "600", color: "rgba(255, 255, 255, 0.6)" },
+    tabSelected: { color: "#ffffff" },
+  })
+}
+
+private let VIDEOS_FOLLOWING = ["videos", "following"]
+
+/// Plain labels over the video; the parent header owns its safe-area and scrim.
+public struct VideoFeedTabs: View {
+  let value: VideoFeedTab
+  let onValueChange: (VideoFeedTab) -> Unit
+  let textStyles = useTextStyles()
+
+  var body: some View {
+    HStack(alignment: .center) {
+      for tab in VIDEOS_FOLLOWING {
+        PressableScale(
+          accessibilityRole: "tab",
+          ..["aria-selected": value == tab],
+          onPress: { onValueChange(tab) },
+          style: {
+            minHeight: 44,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 6,
+          },
+          testID: "video-feed-tab-\(tab)",
+        ) {
+          Text(style: [textStyles.tab, value == tab && textStyles.tabSelected]) {
+            String(localized: tab == "videos" ? "videos.tabs.forYou" : "videos.tabs.following")
+          }
+          if tab == "following" { FollowingAvatars() }
+        }
+        .id(tab)
+      }
+    }
+    .justify(.center)
+    .spacing(.xl)
+    .role(.tablist)
+  }
+}

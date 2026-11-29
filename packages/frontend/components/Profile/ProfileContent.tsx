@@ -6,13 +6,14 @@ import { ProfileStats } from './ProfileStats';
 import { ProfileMeta } from './ProfileMeta';
 import { ProfileLinkChips } from './ProfileLinkChips';
 import { ProfileMedia } from './ProfileMedia';
-import { FollowedByRow } from './FollowedByRow';
+import { FollowedByRow } from './FollowedByRow.bloom';
 import { ProfileCommunities } from './ProfileCommunities';
 import { LAYOUT } from './types';
 import type { ProfileContentProps } from './types';
 import { mergeBioAndProfileLinks } from '@/utils/mergeBioAndProfileLinks';
 import { useAppearanceStore } from '@/stores/appearanceStore';
 import { useExpandableText } from '@/hooks/useExpandableText';
+import { toElement } from '@oxy.so/bloom-language';
 
 /** Profile bio collapse threshold (chars) — fixed, not user-configurable; only the on/off toggle is (`collapseLongBio`). */
 const BIO_COLLAPSE_CHARS = 200;
@@ -139,7 +140,7 @@ export const ProfileContent = memo(function ProfileContent({
       )}
 
       {/* Social proof — mutual followers ("Followed by Ana, Luis and N others") */}
-      <FollowedByRow profileId={profileData.id} username={profileHandle} />
+      {toElement(FollowedByRow({ profileId: profileData.id, username: profileHandle }))}
 
       {/* Communities */}
       {profileData.communities &&

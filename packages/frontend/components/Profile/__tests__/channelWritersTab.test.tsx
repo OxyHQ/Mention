@@ -220,7 +220,7 @@ jest.mock('@/utils/api', () => ({
 }));
 
 import { useChannelWriters } from '../hooks/useChannelWriters';
-import { ProfileWriters } from '../ProfileWriters';
+import { ProfileWriters } from '../ProfileWriters.bloom';
 import {
   buildProfileTabDescriptors,
   CHANNEL_ONLY_TAB_NAMES,
@@ -228,6 +228,7 @@ import {
   type ProfileTab,
 } from '../types';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language';
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -532,7 +533,7 @@ describe('the writers tab on screen', () => {
   it('says the list is empty rather than showing nothing', async () => {
     mockGet.mockResolvedValue(page({ writers: [] }));
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
 
     expect(renderedText(renderer)).toContain('No writers yet');
@@ -548,7 +549,7 @@ describe('the writers tab on screen', () => {
       }),
     );
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
 
     const text = renderedText(renderer);
@@ -573,7 +574,7 @@ describe('the writers tab on screen', () => {
       }),
     );
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
 
     expect(compactText(renderer)).toContain('Unknown user');
@@ -589,7 +590,7 @@ describe('the writers tab on screen', () => {
       }),
     );
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
     expect(renderedText(renderer)).toContain('Load more');
 
@@ -601,7 +602,7 @@ describe('the writers tab on screen', () => {
     );
     const lastPageClient = newClient();
     const lastPageRenderer = render(
-      <ProfileWriters channelOxyUserId={CHANNEL_ID} />,
+      toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })),
       lastPageClient,
     );
     await settleUi(lastPageRenderer);
