@@ -8,13 +8,7 @@
  */
 import { lazy, Suspense, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
 import { Embed, Menu, toElement } from '@oxy.so/bloom-language';
-import {
-  DeviceEventEmitter,
-  View,
-  TurboModuleRegistry,
-  type TurboModule,
-  type ViewInstance,
-} from 'react-native';
+import { DeviceEventEmitter, View, type ViewInstance } from 'react-native';
 import { useBloomTheme, useColorTokens, useTheme } from '@oxy.so/bloom/theme';
 import { resolveAvatarTint, type AvatarColor } from '@oxy.so/bloom/avatar';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
@@ -27,6 +21,7 @@ import { presentSheet } from '@/utils/sheet';
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
 import { type FeedIslandIntent, islandAuthor } from './feedIslandData';
 import { rememberPreparedProfile } from '@/components/Profile/island/preparedProfiles';
+import { islands } from './islandChannel';
 
 const EngagementList = lazy(() => import('@/components/Post/EngagementList'));
 
@@ -47,18 +42,7 @@ export interface IslandAnchor {
 
 export { BloomIsland } from './bloomIslandView';
 
-/** `:bloom-islands`' keyed channel: a keyed island's data, set off React's commit. */
-interface BloomIslandsModule extends TurboModule {
-  setProps(key: string, json: string): void;
-  /**
-   * Composes the key's island ahead of its host (a screen about to be pushed), so the host draws
-   * it at once (Bloom #1080). Absent from an older native build: call it guarded.
-   */
-  prepare?(key: string, island: string): void;
-  setTheme(key: string, preset: string | null, scheme: string | null, colors: string | null): void;
-}
-
-export const islands = TurboModuleRegistry.get<BloomIslandsModule>('BloomIslands');
+export { islands };
 
 export const ISLAND_BENCH = process.env.EXPO_PUBLIC_BLOOM_BENCH === '1';
 

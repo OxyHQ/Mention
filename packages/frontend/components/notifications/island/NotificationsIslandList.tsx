@@ -24,6 +24,10 @@ import {
   useIslandIntents,
   useIslandTheme,
 } from '@/components/Feed/island/islandHost';
+import {
+  NOTIFICATIONS_ISLAND_KEY,
+  rememberNotificationsIslandProps,
+} from './prepareNotificationsIsland';
 import { correctedIdentity, mergeActor, type ResolvedActor } from '../NotificationItem';
 import {
   type NotificationIdsAction,
@@ -38,8 +42,7 @@ import {
   notificationsIslandRows,
 } from './notificationsIslandData';
 
-/** The Notifications island's one key: the tab keeps one composition. */
-export const NOTIFICATIONS_ISLAND_KEY = 'notifications';
+export { NOTIFICATIONS_ISLAND_KEY };
 
 type Row = Extract<NotificationListItem, { kind: 'row' }>;
 
@@ -248,6 +251,8 @@ export function NotificationsIslandList({
     const text = JSON.stringify(props);
     benchMark('notifications-props');
     islands?.setProps(key, text);
+    // The tab bar's press-in hands these back before the next visit (`prepareNotificationsIsland`).
+    if (islands) rememberNotificationsIslandProps(text);
     return text;
   }, [
     items,
