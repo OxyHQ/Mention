@@ -498,7 +498,7 @@ for (const workflowName of workflowNames) {
         );
       }
       const completeNeeds = workflow?.jobs?.['ci-complete']?.needs ?? [];
-      for (const job of ['provenance', 'quality', 'tests', 'backend-test', 'e2e']) {
+      for (const job of ['provenance', 'quality', 'tests', 'backend-test', 'e2e-build', 'e2e']) {
         if (!completeNeeds.includes(job)) {
           failures.push(`${workflowName}: CI complete must need ${job}`);
         }
@@ -532,12 +532,70 @@ for (const workflowName of workflowNames) {
       }
       // The browser gate and the bundle budget are left to the merge queue:
       // skipped on pull_request, never on the queue entry that gates main.
+      // The gate is two jobs: e2e-build exports the candidate once, and the e2e
+      // shards each run their share of the suite against that one export.
       if (
-        String(workflow?.jobs?.e2e?.if ?? '') !==
+        String(workflow?.jobs?.['e2e-build']?.if ?? '') !==
         `\${{ ${provenanceCondition} && github.event_name != 'pull_request' }}`
       ) {
         failures.push(
-          `${workflowName}: e2e may be skipped only on a queue-verified push or a pull request; its if: must be exactly the provenance condition plus github.event_name != 'pull_request'`,
+          `${workflowName}: e2e-build may be skipped only on a queue-verified push or a pull request; its if: must be exactly the provenance condition plus github.event_name != 'pull_request'`,
+        );
+      }
+      // The shards may additionally be skipped only when e2e-build succeeded
+      // and its scope answered that the web build did not change, and CI
+      // complete must accept that skip on exactly those terms.
+      if (
+        String(workflow?.jobs?.e2e?.if ?? '') !==
+        `\${{ !cancelled() && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.run == 'true' && needs.provenance.outputs.verified != 'true' && github.event_name != 'pull_request' }}`
+      ) {
+        failures.push(
+          `${workflowName}: the e2e shards may be skipped only on a queue-verified push, a pull request, or when e2e-build succeeded and found no web change; their if: must be exactly that condition`,
+        );
+      }
+      if (
+        String(workflow?.jobs?.['e2e-build']?.outputs?.run ?? '') !==
+        `\${{ steps.scope.outputs.run }}`
+      ) {
+        failures.push(
+          `${workflowName}: e2e-build must output its ci-scope.sh frontend answer as run, which the shards and CI complete read`,
+        );
+      }
+      const e2eShards = workflow?.jobs?.e2e?.strategy?.matrix?.shard;
+      const e2eRuns = (workflow?.jobs?.e2e?.steps || []).map((step) =>
+        typeof step?.run === 'string' ? step.run : '',
+      );
+      if (
+        !Array.isArray(e2eShards) ||
+        e2eShards.length < 1 ||
+        e2eShards.some((shard, index) => Number(shard) !== index + 1) ||
+        workflow?.jobs?.e2e?.strategy?.['fail-fast'] !== false
+      ) {
+        failures.push(
+          `${workflowName}: the e2e shard list must be 1..N with fail-fast: false, so every shard of the suite runs and reports`,
+        );
+      }
+      if (
+        !e2eRuns.some(
+          (run) =>
+            run.includes('packages/e2e test') &&
+            run.includes('--shard="$SHARD_INDEX/$SHARD_TOTAL"'),
+        )
+      ) {
+        failures.push(
+          `${workflowName}: every e2e shard must run its share of the suite with --shard="$SHARD_INDEX/$SHARD_TOTAL"`,
+        );
+      }
+      if (
+        !mergeRuns.some(
+          (run) =>
+            run.includes('"e2e-build".result') &&
+            run.includes('"e2e-build".outputs.run // ""') &&
+            run.includes('= false ]'),
+        )
+      ) {
+        failures.push(
+          `${workflowName}: CI complete may accept skipped e2e shards only when e2e-build succeeded and answered exactly false`,
         );
       }
       if (
