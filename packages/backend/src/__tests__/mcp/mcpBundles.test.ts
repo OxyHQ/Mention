@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   getUserById: vi.fn(),
   getProfileByUsername: vi.fn(),
+  lookupMany: vi.fn(),
   serviceRequest: vi.fn(),
 }));
 
@@ -21,6 +22,7 @@ vi.mock('../../utils/oxyHelpers', () => ({
       get: mocks.getUserById,
       byUsername: mocks.getProfileByUsername,
       getMany: vi.fn(),
+      lookupMany: mocks.lookupMany,
     },
     // The connection routes reach Oxy through the SERVICE credential; the MCP
     // bearer travels as the subject of the call, never as its credential.
@@ -33,6 +35,24 @@ import type { OxyAuthRequestWithMcp } from '../../mcp/middleware/mcpAuth';
 
 const USER_A = 'mcpbun-user-a';
 const USER_B = 'mcpbun-user-b';
+
+/** The public profiles Oxy knows, by id, for the bulk read. */
+const PROFILES: Record<string, { id: string; username: string; name: { displayName: string } }> = {
+  [USER_A]: { id: USER_A, username: 'alice', name: { displayName: 'Alice' } },
+  [USER_B]: { id: USER_B, username: 'brand', name: { displayName: 'Brand' } },
+};
+
+/** `users.lookupMany` as Oxy answers it: found, and every other id missing. */
+function answerFromProfiles(profiles: Record<string, unknown>) {
+  return async (ids: string[]) => {
+    const unique = Array.from(new Set(ids));
+    return {
+      found: unique.flatMap((id) => (profiles[id] ? [profiles[id]] : [])),
+      missing: unique.filter((id) => !profiles[id]),
+      failed: [],
+    };
+  };
+}
 
 function buildApp(userId: string, mcpContext?: OxyAuthRequestWithMcp['mcp']) {
   const app = express();
@@ -60,6 +80,12 @@ const centralContext: OxyAuthRequestWithMcp['mcp'] = {
   activeUserId: USER_A,
 };
 
+/** The two accounts the central connection below covers. */
+const CONNECTED_ACCOUNTS = [
+  { accountId: USER_A, isOrigin: true, linkedAt: '2026-01-01T00:00:00.000Z' },
+  { accountId: USER_B, isOrigin: false, linkedAt: '2026-02-01T00:00:00.000Z' },
+];
+
 /** A central connection Oxy says covers two accounts, acting as the first. */
 const connectedCentralContext: OxyAuthRequestWithMcp['mcp'] = {
   ...centralContext,
@@ -67,10 +93,7 @@ const connectedCentralContext: OxyAuthRequestWithMcp['mcp'] = {
     connectionId: 'connection-1',
     originAccountId: USER_A,
     activeAccountId: USER_A,
-    accounts: [
-      { accountId: USER_A, isOrigin: true, linkedAt: '2026-01-01T00:00:00.000Z' },
-      { accountId: USER_B, isOrigin: false, linkedAt: '2026-02-01T00:00:00.000Z' },
-    ],
+    accounts: CONNECTED_ACCOUNTS,
   },
 };
 
@@ -82,6 +105,7 @@ describe('MCP bundles routes', () => {
       username: 'alice',
       name: { displayName: 'Alice' },
     });
+    mocks.lookupMany.mockImplementation(answerFromProfiles(PROFILES));
   });
 
   it('refuses a caller that is not an MCP connection', async () => {
@@ -109,21 +133,174 @@ describe('MCP bundles routes', () => {
   });
 
   it('lists every account Oxy says the central connection covers', async () => {
-    mocks.getUserById.mockImplementation(async (id: string) => ({
-      id,
-      username: id === USER_A ? 'alice' : 'brand',
-      name: { displayName: id === USER_A ? 'Alice' : 'Brand' },
+    const res = await request(buildApp(USER_A, connectedCentralContext)).get(
+      '/mcp/bundles/accounts',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      accounts: [
+        {
+          oxyUserId: USER_A,
+          handle: 'alice',
+          displayName: 'Alice',
+          isPrimary: true,
+          isActive: true,
+        },
+        {
+          oxyUserId: USER_B,
+          handle: 'brand',
+          displayName: 'Brand',
+          isPrimary: false,
+          isActive: false,
+        },
+      ],
+      activeUserId: USER_A,
+      connectionId: 'connection-1',
+    });
+  });
+
+  it('reads every account of a connection in ONE bulk Oxy call, in Oxy order', async () => {
+    // Production connections carry about fifteen accounts: that was fifteen
+    // `GET /users/:id` round trips per request.
+    const ids = Array.from({ length: 15 }, (_, index) => `mcpbun-member-${index}`);
+    const origin = 'mcpbun-member-0';
+    const active = 'mcpbun-member-3';
+    const profiles = Object.fromEntries(
+      ids.map((id, index) => [
+        id,
+        { id, username: `member${index}`, name: { displayName: `Member ${index}` } },
+      ]),
+    );
+    // Oxy's bulk answer is unordered; the response keeps the connection's order.
+    mocks.lookupMany.mockImplementation(async (asked: string[]) => ({
+      found: [...asked].reverse().map((id) => profiles[id]),
+      missing: [],
+      failed: [],
     }));
+
+    const res = await request(
+      buildApp(active, {
+        ...centralContext,
+        activeUserId: active,
+        connection: {
+          connectionId: 'connection-15',
+          originAccountId: origin,
+          activeAccountId: active,
+          accounts: ids.map((accountId, index) => ({
+            accountId,
+            isOrigin: index === 0,
+            linkedAt: '2026-01-01T00:00:00.000Z',
+          })),
+        },
+      }),
+    ).get('/mcp/bundles/accounts');
+
+    expect(res.status).toBe(200);
+    // Only the profile: no follower counts or links are computed for it.
+    expect(mocks.lookupMany).toHaveBeenCalledTimes(1);
+    expect(mocks.lookupMany).toHaveBeenCalledWith(ids, { include: [] });
+    expect(mocks.getUserById).not.toHaveBeenCalled();
+    expect(res.body.accounts).toEqual(
+      ids.map((id, index) => ({
+        oxyUserId: id,
+        handle: `member${index}`,
+        displayName: `Member ${index}`,
+        isPrimary: index === 0,
+        isActive: index === 3,
+      })),
+    );
+  });
+
+  it('degrades an account Oxy does not return, and resolves a merged one', async () => {
+    mocks.lookupMany.mockResolvedValue({
+      // USER_B was merged into another account: Oxy answers with the account
+      // it now is, as the single read by id does.
+      found: [
+        PROFILES[USER_A],
+        {
+          id: 'mcpbun-canonical-b',
+          username: 'brand',
+          name: { displayName: 'Brand' },
+          redirectedUserIds: [USER_B],
+        },
+      ],
+      missing: [USER_B, 'mcpbun-gone'],
+      failed: [],
+    });
+
+    const res = await request(
+      buildApp(USER_A, {
+        ...centralContext,
+        connection: {
+          connectionId: 'connection-1',
+          originAccountId: USER_A,
+          activeAccountId: USER_A,
+          accounts: [
+            ...CONNECTED_ACCOUNTS,
+            { accountId: 'mcpbun-gone', isOrigin: false, linkedAt: '2026-03-01T00:00:00.000Z' },
+          ],
+        },
+      }),
+    ).get('/mcp/bundles/accounts');
+
+    expect(res.status).toBe(200);
+    expect(res.body.accounts).toEqual([
+      { oxyUserId: USER_A, handle: 'alice', displayName: 'Alice', isPrimary: true, isActive: true },
+      {
+        oxyUserId: USER_B,
+        handle: 'brand',
+        displayName: 'Brand',
+        isPrimary: false,
+        isActive: false,
+      },
+      {
+        oxyUserId: 'mcpbun-gone',
+        handle: '',
+        displayName: 'Unknown user',
+        isPrimary: false,
+        isActive: false,
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'the bulk read fails',
+      () =>
+        mocks.lookupMany.mockResolvedValue({
+          found: [],
+          missing: [],
+          failed: [USER_A, USER_B],
+          error: new Error('oxy unavailable'),
+        }),
+    ],
+    ['the SDK throws', () => mocks.lookupMany.mockRejectedValue(new Error('oxy unavailable'))],
+  ])('lists the accounts as unknown, not a 500, when %s', async (_case, fail) => {
+    // A failed single read degraded its account to the placeholder; a failed
+    // bulk read degrades every account it covered the same way.
+    fail();
 
     const res = await request(buildApp(USER_A, connectedCentralContext)).get(
       '/mcp/bundles/accounts',
     );
 
     expect(res.status).toBe(200);
-    expect(res.body.connectionId).toBe('connection-1');
     expect(res.body.accounts).toEqual([
-      expect.objectContaining({ oxyUserId: USER_A, isPrimary: true, isActive: true }),
-      expect.objectContaining({ oxyUserId: USER_B, isPrimary: false, isActive: false }),
+      {
+        oxyUserId: USER_A,
+        handle: '',
+        displayName: 'Unknown user',
+        isPrimary: true,
+        isActive: true,
+      },
+      {
+        oxyUserId: USER_B,
+        handle: '',
+        displayName: 'Unknown user',
+        isPrimary: false,
+        isActive: false,
+      },
     ]);
   });
 

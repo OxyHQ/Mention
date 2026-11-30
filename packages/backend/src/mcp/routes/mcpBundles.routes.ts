@@ -7,6 +7,7 @@ import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { stripHandlePrefix } from '@mention/shared-types/handle';
 import type { McpRequestContext, OxyAuthRequestWithMcp } from '../middleware/mcpAuth';
 import { logger } from '../../utils/logger';
+import { lookupOxyUsers } from '../../utils/oxyUserLookup';
 import { toMcpUserSummary, type McpUserSummary } from '../utils/mcpUserSummary';
 
 const router = Router();
@@ -18,6 +19,41 @@ async function hydrateUserSummary(oxyUserId: string): Promise<McpUserSummary> {
   } catch {
     return toMcpUserSummary(oxyUserId);
   }
+}
+
+/**
+ * The summaries of several accounts, in the order asked, from ONE bulk Oxy read
+ * (`POST /users/by-ids`, chunks of 100) instead of one `GET /users/:id` each.
+ *
+ * As fresh as {@link hydrateUserSummary}'s `{ cache: false }`: the bulk read goes
+ * over the service lane and is never served from or written to the SDK's
+ * response cache, so a rename shows on the next call. Oxy answers it with the
+ * same public profile and the same visibility rule as the single read, and
+ * resolves a merged account the same way, which is why an id a found user's
+ * `redirectedUserIds` lists is that user. An account Oxy did not return, or
+ * could not be asked about, degrades to the placeholder exactly as a failed
+ * single read does; this never rejects.
+ */
+async function hydrateUserSummaries(oxyUserIds: readonly string[]): Promise<McpUserSummary[]> {
+  const users = new Map<string, User>();
+  try {
+    const lookup = await lookupOxyUsers(oxyUserIds, 'mcp.bundle_accounts');
+    for (const user of lookup.found) {
+      const aliases = (user as unknown as { redirectedUserIds?: unknown }).redirectedUserIds;
+      const keys = [
+        String(user.id ?? ''),
+        ...(Array.isArray(aliases)
+          ? aliases.filter((alias): alias is string => typeof alias === 'string')
+          : []),
+      ];
+      for (const key of keys) if (key) users.set(key, user);
+    }
+  } catch (error) {
+    logger.warn('[McpBundles] account summaries unavailable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return oxyUserIds.map((oxyUserId) => toMcpUserSummary(oxyUserId, users.get(oxyUserId)));
 }
 
 /** The request's MCP connection, or a 403 for a caller that is not one. */
@@ -81,9 +117,7 @@ router.get('/accounts', async (req: AuthRequest, res: Response) => {
     const members = context.connection?.accounts ?? [
       { accountId: context.activeUserId, isOrigin: true, linkedAt: '' },
     ];
-    const summaries = await Promise.all(
-      members.map((member) => hydrateUserSummary(member.accountId)),
-    );
+    const summaries = await hydrateUserSummaries(members.map((member) => member.accountId));
     return res.json({
       accounts: members.map((member, index) => ({
         oxyUserId: member.accountId,
