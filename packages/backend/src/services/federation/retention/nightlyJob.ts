@@ -2,8 +2,10 @@
  * The retention run that happens by itself, once a night.
  *
  * `FEDERATION_RETENTION_NIGHTLY`: `off` (default) does nothing; `shadow` runs it
- * as a dry run, which writes nothing and logs what it would delete; `enforce`
- * deletes, at most `FEDERATION_RETENTION_NIGHTLY_MAX_DELETES` posts a night.
+ * as a dry run, which writes nothing and logs what it would delete from a sample
+ * of each deadline's range; `enforce` deletes, at most
+ * `FEDERATION_RETENTION_NIGHTLY_MAX_DELETES` posts a night, and refuses until the
+ * community-note holds are imported (`./holds.ts`).
  *
  * Leader-gated (`runtime/schedulers.ts`), inside
  * `FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC` and never in the closed hour
@@ -118,6 +120,12 @@ export class FederatedRetentionNightlyJob {
       });
       record(report);
       const outcome = report.stopped ?? 'completed';
+      if (report.stopped === 'backfill-required') {
+        logger.error(
+          '[FederatedRetentionNightlyJob] deleting nothing: import the community-note holds first',
+          { night },
+        );
+      }
       metrics.incrementCounter('federated_retention_runs_total', 1, { mode: nightly, outcome });
       logger.info('[FederatedRetentionNightlyJob] run ended', {
         mode: nightly,

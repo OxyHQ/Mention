@@ -6,7 +6,8 @@
  *
  * One test per rule: above all every reason a post is KEPT, then what goes under
  * each deadline, the nightly cap, the dry run, the cursors, the re-checks inside
- * the delete, and how a run takes a failure.
+ * the delete, and how a run takes a failure. Every test starts with the
+ * community-note holds imported (an empty export), so a live run may delete.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -42,6 +43,9 @@ import { postContentVariants, postTransportCopies } from '../../db/schema/postCo
 import { posts } from '../../db/schema/posts';
 import { postQuality, qualitySignals } from '../../db/schema/quality';
 import { upsertRemoteFollowEdges } from '../../db/federation/remoteGraphRepository';
+import { deletePostRows, inPostRemovalTransaction } from '../../db/posts/postCounters';
+import { postRetentionHolds } from '../../db/schema/retention';
+import { trackFeedInteractions } from '../../mtn/feed/FeedInteractionTracker';
 import {
   SCRIPT_NAME,
   type FederatedRetentionOptions,
@@ -52,13 +56,47 @@ import {
   createRetentionGate,
   parseRetentionWindow,
 } from '../../services/federation/retention/gate';
+import { importCommunityNoteSubjects } from '../../services/federation/retention/holds';
 import { RETENTION_LIMITS } from '../../services/federation/retention/limits';
-import { nightDeleted, nightKey } from '../../services/federation/retention/night';
+import {
+  addNightDeleted,
+  lockNightDeleted,
+  nightDeleted,
+  nightKey,
+  nightOxyRequests,
+} from '../../services/federation/retention/night';
 import { FederatedRetentionNightlyJob } from '../../services/federation/retention/nightlyJob';
 import { idFloor } from '../../services/federation/retention/policy';
 import { prunePosts } from '../../services/federation/retention/prunePosts';
+import { nativeAnswerQueries } from '../../services/federation/retention/sweep';
+import {
+  drawCommunityNotesToRate,
+  writeCommunityNote,
+} from '../../services/moderation/communityNotes/CommunityNotesService';
 import type { lookupOxyUsers } from '../../utils/oxyUserLookup';
 import { waitUntilBlocked } from '../helpers/serviceFixtures';
+
+/** CrowdSource, holding the notes this file writes and hands out. */
+const crowdSource = vi.hoisted(() => ({ drawn: [] as string[] }));
+vi.mock('../../services/moderation/crowdSourceClient', () => {
+  const note = (externalSubjectId: string) => ({
+    id: `note-${externalSubjectId}`,
+    externalSubjectId,
+    text: 'context',
+    sourceUrls: [],
+    status: 'needs_ratings',
+    createdAt: '2026-11-01T00:00:00.000Z',
+  });
+  return {
+    getCrowdSourceClient: () => ({
+      communityNotes: {
+        write: async (input: { externalSubjectId: string }) => note(input.externalSubjectId),
+        drawToRate: async () =>
+          crowdSource.drawn.map((id) => ({ note: note(id), expiresAt: '2026-12-01T00:00:00Z' })),
+      },
+    }),
+  };
+});
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 interface PlanNode {
@@ -244,6 +282,47 @@ async function surviving(ids: readonly { id: string }[]): Promise<boolean[]> {
   return Promise.all(ids.map((post) => exists(post.id)));
 }
 
+const IMPORT_SCOPE = 'holds:community-notes';
+
+async function cursorScopes(): Promise<string[]> {
+  const rows = await getDb().select({ scope: adminScriptCursors.scope }).from(adminScriptCursors);
+  return rows.map((row) => row.scope);
+}
+
+/** As if nobody had imported the community notes yet. */
+async function forgetImport(): Promise<void> {
+  await getDb().delete(adminScriptCursors).where(eq(adminScriptCursors.scope, IMPORT_SCOPE));
+}
+
+/** A reply that was never linked: it only names its parent. */
+async function unlinked(parentUri: string, author = 'u', overrides: Overrides = {}) {
+  seq += 1;
+  return federated(author, {
+    federation: {
+      actorUri: actorUri(author),
+      activityId: `${ORIGIN}/notes/unlinked-${seq}`,
+      inReplyTo: parentUri,
+    },
+    ...overrides,
+  });
+}
+
+const uriOf = (post: { federation?: { activityId?: string | null } | null }): string => {
+  const uri = post.federation?.activityId;
+  if (!uri) throw new Error('post without an activity id');
+  return uri;
+};
+
+/** Runs `then` on the nth Oxy question from now. */
+function onLookup(nth: number, then: () => Promise<unknown>): typeof lookupOxyUsers {
+  let asked = 0;
+  return (async (...args: Parameters<typeof lookupOxyUsers>) => {
+    asked += 1;
+    if (asked === nth) await then();
+    return lookup(...args);
+  }) as typeof lookupOxyUsers;
+}
+
 async function run(overrides: Partial<FederatedRetentionOptions> = {}) {
   const report = await pruneFederatedRetention({
     dryRun: false,
@@ -264,6 +343,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   followers.clear();
   unanswered.clear();
+  crowdSource.drawn = [];
   duringLookup = undefined;
   lookup.mockClear();
   // This file owns its database: start every test from empty tables.
@@ -271,8 +351,9 @@ beforeEach(async () => {
     truncate posts, likes, bookmarks, notifications, reports, content_labels, labelers,
       federated_follows, federated_actors, federation_delivery_queue, admin_script_cursors,
       remote_follow_edges, remote_actor_refs, federated_media_deletions, feed_interactions,
-      postgates, threadgates cascade
+      postgates, threadgates, post_retention_holds cascade
   `);
+  await importCommunityNoteSubjects([], 0);
 });
 
 afterAll(async () => {
@@ -1154,6 +1235,419 @@ describe('the delete', () => {
   });
 });
 
+describe('kept for good: what no record on the post shows', () => {
+  const like = (postId: string) => getDb().insert(likes).values({ userId: 'local-u', postId });
+
+  it('keeps a post somebody here wrote a community note about', async () => {
+    const noted = await federated('a');
+    await writeCommunityNote({
+      viewerId: 'local-u',
+      postId: noted.id,
+      postAuthorId: 'remote-a',
+      language: 'en',
+      text: 'context',
+      sourceUrls: [],
+    });
+
+    const report = await run();
+
+    expect(await exists(noted.id)).toBe(true);
+    expect(report.standard.keptBy.held).toBe(1);
+  });
+
+  it('keeps a post whose note somebody here was handed to rate, and what it answers', async () => {
+    const parent = await federated('p');
+    const noted = await unlinked(uriOf(parent));
+    crowdSource.drawn = [noted.id];
+    await drawCommunityNotesToRate('local-v', ['en'], 'key');
+
+    await run();
+
+    expect(await surviving([parent, noted])).toEqual([true, true]);
+  });
+
+  it('keeps what the interaction log saw after its rows have expired', async () => {
+    const parent = await federated('p');
+    const seen = await unlinked(uriOf(parent));
+    await trackFeedInteractions([
+      {
+        userId: 'local-u',
+        feedDescriptor: 'for_you',
+        postUri: seen.id,
+        event: 'click',
+        timestamp: ago(100),
+      },
+    ]);
+    await getDb().delete(feedInteractions);
+
+    await run();
+
+    expect(await surviving([parent, seen])).toEqual([true, true]);
+  });
+
+  it('holds a log entry written before holds were, while the row lasts', async () => {
+    const seen = await federated('a');
+    await getDb()
+      .insert(feedInteractions)
+      .values({ userId: 'local-u', feedDescriptor: 'for_you', postUri: seen.id, event: 'click' });
+    await run();
+    await getDb().delete(feedInteractions);
+
+    await run({ resetCursor: true });
+
+    expect(await exists(seen.id)).toBe(true);
+  });
+
+  it.each(['like', 'bookmark', 'report'] as const)(
+    'keeps the parent an unlinked reply with a %s here names, wherever the reply is',
+    async (kind) => {
+      const parent = await federated('p');
+      // Imported too recently to be walked: only its own record leads to it.
+      const reply = await unlinked(uriOf(parent), 'u', { importedDaysAgo: 5 });
+      if (kind === 'like') await like(reply.id);
+      if (kind === 'bookmark') {
+        await getDb().insert(bookmarks).values({ userId: 'local-u', postId: reply.id });
+      }
+      if (kind === 'report') {
+        await getDb()
+          .insert(reports)
+          .values({
+            reportedType: 'post',
+            reportedId: reply.id,
+            reporter: 'local-u',
+            categories: [REPORT_CATEGORIES[0]],
+          });
+      }
+
+      await run();
+
+      expect(await exists(parent.id)).toBe(true);
+    },
+  );
+
+  it('goes on past a parent URI too long to hold', async () => {
+    const long = `https://long.test/${randomBytes(4000).toString('hex')}`;
+    const reply = await unlinked(long, 'u', { importedDaysAgo: 5 });
+    await like(reply.id);
+    const other = await federated('b');
+
+    await run();
+
+    expect(await exists(other.id)).toBe(false);
+  });
+
+  it('keeps the whole chain over a liked reply, through links and names', async () => {
+    const top = await federated('top');
+    const middle = await unlinked(uriOf(top), 'm', { importedDaysAgo: 5 });
+    const leaf = await reply(middle, 'l', { importedDaysAgo: 5 });
+    await like(leaf.id);
+
+    await run();
+
+    expect(await exists(top.id)).toBe(true);
+  });
+
+  it('takes the parent of an unlinked reply only the network liked', async () => {
+    const parent = await federated('p');
+    const reply = await unlinked(uriOf(parent), 'u', { importedDaysAgo: 5 });
+    await getDb()
+      .insert(likes)
+      .values({ userId: 'remote-fan', postId: reply.id, provenance: 'origin' });
+
+    await run();
+
+    expect(await exists(parent.id)).toBe(false);
+  });
+
+  it.each([PostVisibility.PUBLIC, PostVisibility.FOLLOWERS_ONLY])(
+    'keeps the parent of an unlinked reply a local user answered (%s)',
+    async (visibility) => {
+      const parent = await federated('p');
+      const reply = await unlinked(uriOf(parent), 'u', { importedDaysAgo: 5 });
+      await local({ parentPostId: reply.id, threadId: reply.id, visibility, importedDaysAgo: 5 });
+
+      await run();
+
+      expect(await exists(parent.id)).toBe(true);
+    },
+  );
+
+  it('keeps the parent named by an unlinked reply of a followed account', async () => {
+    await follow(actorUri('friend'));
+    // The reply is older than the parent it names, so it is walked first.
+    const parentUri = `${ORIGIN}/notes/arrived-later`;
+    await unlinked(parentUri, 'friend', { importedDaysAgo: 150 });
+    const parent = await federated('p', {
+      importedDaysAgo: 120,
+      federation: { actorUri: actorUri('p'), activityId: parentUri },
+    });
+
+    await run({ postBatchSize: 1 });
+
+    expect(await exists(parent.id)).toBe(true);
+  });
+
+  it('keeps the parent of a reply liked while the batch is being decided', async () => {
+    const parent = await federated('p');
+    const reply = await unlinked(uriOf(parent), 'u', { importedDaysAgo: 5 });
+
+    await run({ lookup: onLookup(1, () => like(reply.id)) });
+
+    expect(await exists(parent.id)).toBe(true);
+  });
+
+  it('keeps a reply naming a liked parent by another transport’s URI', async () => {
+    const at = 'at://did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/3kabcdefghij2';
+    const parent = await federated('p', {
+      importedDaysAgo: 5,
+      federation: {
+        actorUri: actorUri('p'),
+        activityId: `https://bsky.brid.gy/convert/ap/${at}`,
+        sourcePostKey: `bluesky:${at}`,
+      },
+    });
+    await like(parent.id);
+    const child = await unlinked(at, 'c');
+
+    await run();
+
+    expect(await exists(child.id)).toBe(true);
+  });
+
+  it('keeps the other branches when the thread’s root is gone', async () => {
+    const root = await federated('root');
+    const middle = await reply(root, 'x', {
+      federation: {
+        actorUri: actorUri('x'),
+        activityId: `${ORIGIN}/notes/middle`,
+        inReplyTo: uriOf(root),
+      },
+    });
+    const cousin = await reply(middle, 'c');
+    const liked = await reply(middle, 'd');
+    await like(liked.id);
+    await inPostRemovalTransaction((tx) => deletePostRows(tx, eq(posts.id, root.id)));
+
+    // A dry run records no hold: the conversation alone says so.
+    const planned = await run({ dryRun: true });
+    expect(planned.posts.deletable).toBe(0);
+    await run();
+
+    expect(await surviving([middle, cousin, liked])).toEqual([true, true, true]);
+  });
+
+  it('keeps a reply that no longer says what it answers', async () => {
+    const root = await federated('root');
+    const orphan = await reply(root, 'a');
+    await inPostRemovalTransaction((tx) => deletePostRows(tx, eq(posts.id, root.id)));
+
+    const report = await run();
+
+    expect(await exists(orphan.id)).toBe(true);
+    expect(report.standard.keptBy.orphanedReply).toBe(1);
+  });
+
+  it('keeps an old repost of a post somebody here liked', async () => {
+    const original = await federated('o', { importedDaysAgo: 5 });
+    await like(original.id);
+    const boost = await federated('booster', {
+      type: PostType.REPOST,
+      boostOf: original.id,
+      content: {},
+    });
+
+    await run();
+
+    expect(await exists(boost.id)).toBe(true);
+  });
+});
+
+describe('before the community notes are imported', () => {
+  it('refuses to delete, and a dry run still reports', async () => {
+    await forgetImport();
+    const post = await federated();
+
+    const refused = await run();
+    const planned = await run({ dryRun: true });
+
+    expect(refused.posts).toMatchObject({ stopped: 'backfill-required', scanned: 0 });
+    expect(planned.standard.deletable).toBe(1);
+    expect(await exists(post.id)).toBe(true);
+  });
+
+  it('deletes only once the whole export is in, and keeps every subject of it', async () => {
+    await forgetImport();
+    const first = await federated('a');
+    const parent = await federated('p');
+    const second = await unlinked(uriOf(parent));
+    const unnoted = await federated('b');
+    const holds = (subjects: string[], dryRun = false) =>
+      pruneFederatedRetention({
+        dryRun,
+        phases: ['holds'],
+        communityNotes: { subjects, total: 2 },
+      });
+
+    expect((await holds([first.id], true)).holds).toEqual({ given: 1, total: 2 });
+    expect((await holds([first.id])).holds).toMatchObject({ imported: 1, complete: false });
+    // Given again, it counts once.
+    expect((await holds([first.id])).holds).toMatchObject({ imported: 1, complete: false });
+    expect((await run()).posts.stopped).toBe('backfill-required');
+    expect((await holds([second.id])).holds).toMatchObject({ imported: 2, complete: true });
+    await run();
+
+    expect(await surviving([first, parent, second, unnoted])).toEqual([true, true, true, false]);
+  });
+
+  it('is said out loud by the nightly run, which deletes nothing', async () => {
+    await forgetImport();
+    const original = { ...config.federation.retention };
+    Object.assign(config.federation.retention, { nightly: 'enforce', nightlyWindowUtc: '02-07' });
+    const post = await federated();
+    const job = new FederatedRetentionNightlyJob((options) => prunePosts({ ...options, lookup }));
+
+    try {
+      expect(await job.tick(NOW.getTime())).toBe('ran');
+    } finally {
+      Object.assign(config.federation.retention, original);
+    }
+    expect(await exists(post.id)).toBe(true);
+  });
+});
+
+describe('followed, however the follow is stored', () => {
+  it.each([
+    ['a handle', 'h@retention.test'],
+    ['a handle typed with its @', '@H@Retention.Test'],
+  ])('keeps an account followed under %s', async (_name, handle) => {
+    await follow(handle);
+    const post = await federated('h');
+
+    await run();
+
+    expect(await exists(post.id)).toBe(true);
+  });
+
+  it('keeps a Bluesky account followed under its handle', async () => {
+    await getDb().insert(federatedActors).values({
+      protocol: 'atproto',
+      uri: 'did:plc:handlefollowedaccount000',
+      username: 'someone',
+      domain: 'bsky.social',
+      acct: 'someone@bsky.social',
+      oxyUserId: 'remote-someone',
+    });
+    await follow('someone.bsky.social');
+    const post = await federated('s', {
+      oxyUserId: 'remote-someone',
+      authorship: [{ oxyUserId: 'remote-someone', role: 'owner', status: 'accepted' }],
+    });
+
+    await run();
+
+    expect(await exists(post.id)).toBe(true);
+  });
+
+  /** Oxy answering that `remote-a` has these fields too. */
+  const linkedLookup = (fields: Record<string, unknown>) =>
+    (async (...args: Parameters<typeof lookupOxyUsers>) => {
+      const answer = await lookup(...args);
+      return {
+        ...answer,
+        found: answer.found.map((user) => (user.id === 'remote-a' ? { ...user, ...fields } : user)),
+      };
+    }) as typeof lookupOxyUsers;
+
+  it('keeps an account with others linked to it, whose followers Oxy counts apart', async () => {
+    const post = await federated('a');
+
+    await run({ lookup: linkedLookup({ redirectedUserIds: ['another-account'] }) });
+
+    expect(await exists(post.id)).toBe(true);
+  });
+
+  it.each([
+    ['actor', { actorUri: `${ORIGIN}/users/elsewhere` }, `${ORIGIN}/users/elsewhere`],
+    ['handle', { canonicalAcct: 'a@elsewhere.test' }, 'a@elsewhere.test'],
+  ])(
+    'keeps an account followed under an %s only Oxy knows it by',
+    async (_n, identity, followed) => {
+      await follow(followed);
+      const post = await federated('a');
+
+      await run({ lookup: linkedLookup({ externalIdentities: [identity] }) });
+
+      expect(await exists(post.id)).toBe(true);
+    },
+  );
+
+  it('asks Oxy again just before deleting, however recently it answered', async () => {
+    const first = await federated('f', { importedDaysAgo: OLD });
+    const second = await federated('f', { importedDaysAgo: 150 });
+    const gate = {
+      failed() {},
+      beforeBatch: vi.fn(async () => {
+        // After the first batch is gone: one call before the sweep, one a batch.
+        if (gate.beforeBatch.mock.calls.length === 3) followers.set('remote-f', 1);
+      }),
+    };
+
+    await run({ postBatchSize: 1, gate });
+
+    expect(await surviving([first, second])).toEqual([false, true]);
+  });
+
+  it('keeps a reply whose conversation’s author is followed in Oxy after it was read', async () => {
+    const root = await federated('root', { importedDaysAgo: 5 });
+    const candidate = await reply(root, 'a');
+
+    // The third question is the one just before the delete.
+    await run({ lookup: onLookup(3, async () => followers.set('remote-root', 1)) });
+
+    expect(await exists(candidate.id)).toBe(true);
+  });
+});
+
+describe('changed while the batch was being decided', () => {
+  it('keeps a quote of a post liked after the conversation was read', async () => {
+    const quoted = await federated('q', { importedDaysAgo: 5 });
+    const candidate = await federated('c', { type: PostType.QUOTE, quoteOf: quoted.id });
+
+    const report = await run({
+      lookup: onLookup(2, () =>
+        getDb().insert(likes).values({ userId: 'local-u', postId: quoted.id }),
+      ),
+    });
+
+    expect(await exists(candidate.id)).toBe(true);
+    expect(report.standard.keptAtDelete).toBe(1);
+  });
+});
+
+describe('the Oxy budget', () => {
+  it('stops a run that may ask no more, deleting nothing it has not asked about', async () => {
+    const post = await federated();
+
+    const report = await run({ maxOxyRequests: 0 });
+
+    expect(report.posts).toMatchObject({ stopped: 'oxy-budget', deleted: 0 });
+    expect(await exists(post.id)).toBe(true);
+  });
+
+  it('is one night’s, counted across its runs', async () => {
+    await federated('a');
+    await run({ maxOxyRequests: 100 });
+    const spent = await nightOxyRequests(nightKey(NOW));
+    expect(spent).toBeGreaterThan(0);
+    const post = await federated('b');
+
+    expect((await run({ maxOxyRequests: spent, resetCursor: true })).posts.stopped).toBe(
+      'oxy-budget',
+    );
+    expect(await exists(post.id)).toBe(true);
+  });
+});
+
 describe('the nightly cap', () => {
   it('never deletes more than its cap in one night, whoever runs', async () => {
     const all = [await federated(), await federated(), await federated()];
@@ -1180,6 +1674,18 @@ describe('the nightly cap', () => {
     expect(await getDb().select().from(posts)).toHaveLength(3);
   });
 
+  it('keeps one night’s count whatever another night writes', async () => {
+    const add = (night: string, n: number) =>
+      getDb().transaction(async (tx) => {
+        await lockNightDeleted(tx, night);
+        await addNightDeleted(tx, night, n);
+      });
+    await add('2026-11-28', 9000);
+    await add('2026-11-29', 1);
+
+    expect(await nightDeleted('2026-11-28')).toBe(9000);
+  });
+
   it('refuses a cap over the most a night may delete', async () => {
     await expect(run({ maxDeletes: 100_001 })).rejects.toThrow(/1 to 100000/);
   });
@@ -1204,8 +1710,9 @@ describe('dry run and resume', () => {
     expect(report.short).toMatchObject({ scanned: 1, deletable: 1, deleted: 0 });
     expect(report.standard.deletableByType).toEqual({ text: 1 });
     expect(await surviving([doomed, junk, kept])).toEqual([true, true, true]);
-    expect(await getDb().select().from(adminScriptCursors)).toEqual([]);
+    expect(await cursorScopes()).toEqual([IMPORT_SCOPE]);
     expect(await getDb().select().from(federatedMediaDeletions)).toEqual([]);
+    expect(await getDb().select().from(postRetentionHolds)).toEqual([]);
   });
 
   it('resumes each deadline from its own cursor', async () => {
@@ -1261,6 +1768,20 @@ describe('dry run and resume', () => {
 
     expect(report.standard.deleted).toBe(1);
     expect(await exists(waiting.id)).toBe(false);
+  });
+
+  it('samples the whole of a deadline’s range, not only its oldest end', async () => {
+    for (let index = 0; index < 5; index += 1) {
+      await federated('a', { importedDaysAgo: 400 });
+    }
+    const newest = await federated('b', { importedDaysAgo: 100 });
+    await getDb().insert(bookmarks).values({ userId: 'local-u', postId: newest.id });
+
+    // One post a stratum.
+    const report = await run({ dryRun: true, limit: 2 * RETENTION_LIMITS.sampleStrata });
+
+    expect(report.standard).toMatchObject({ scanned: 2, deletable: 1, passCompleted: false });
+    expect(report.standard.keptBy.bookmarked).toBe(1);
   });
 
   it('samples from an import date without touching a cursor', async () => {
@@ -1342,7 +1863,7 @@ describe('the nightly run', () => {
 
     expect(run.mock.calls[0][0].dryRun).toBe(true);
     expect(await exists(post.id)).toBe(true);
-    expect(await getDb().select().from(adminScriptCursors)).toEqual([]);
+    expect(await cursorScopes()).toEqual([IMPORT_SCOPE]);
   });
 
   it('in enforce deletes up to its cap, once a night', async () => {
@@ -1469,6 +1990,57 @@ describe('the plans', () => {
         'Seq Scan',
       );
     }
+  }, 60_000);
+});
+
+describe('the plans of what a live run reads first', () => {
+  async function nodes(query: SQL, relation: string): Promise<string[]> {
+    const rows = await getDb().execute<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
+      sql`explain (format json) ${query}`,
+    );
+    const found: string[] = [];
+    const walk = (node: PlanNode): void => {
+      if (node['Relation Name'] === relation) found.push(node['Node Type']);
+      for (const child of node.Plans ?? []) walk(child);
+    };
+    walk(rows[0]['QUERY PLAN'][0].Plan);
+    return found;
+  }
+
+  it('finds native posts without walking `posts`', async () => {
+    await getDb().execute(sql`
+      insert into posts (id, oxy_user_id, type, federation_activity_id)
+      select 'bulk-' || n, 'remote-bulk', 'text',
+        case when n % 2000 <> 0 then 'https://bulk.test/' || n end
+      from generate_series(1, 40000) as n
+    `);
+    await getDb().execute(sql`vacuum analyze posts`);
+
+    for (const query of nativeAnswerQueries()) {
+      expect(await nodes(query, 'posts')).not.toContain('Seq Scan');
+    }
+  }, 60_000);
+
+  it('finds a post’s queued deliveries on an index', async () => {
+    await getDb().execute(sql`
+      insert into posts (id, oxy_user_id, type, federation_activity_id)
+      select 'queued-' || n, 'remote-bulk', 'text', 'https://queued.test/' || n
+      from generate_series(1, 20000) as n
+    `);
+    await getDb().execute(sql`
+      insert into engagement_outbox (id, kind, revision, payload_post_id,
+        payload_actor_oxy_user_id, payload_relationship_id, expires_at)
+      select 'event-' || n, 'post.like', 1, 'queued-' || n, 'someone', 'r', now()
+      from generate_series(1, 20000) as n
+    `);
+    await getDb().execute(sql`analyze engagement_outbox`);
+
+    expect(
+      await nodes(
+        sql`select 1 from engagement_outbox where payload_post_id = 'queued-7'`,
+        'engagement_outbox',
+      ),
+    ).not.toContain('Seq Scan');
   }, 60_000);
 });
 

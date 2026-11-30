@@ -38,6 +38,25 @@ export const RETENTION_LIMITS = {
     /** Posts replying to, quoting or reposting one post read, looking for a native one. */
     maxReferrers: 500,
   },
+  /** The longest reference held: what a btree entry takes. */
+  maxHeldRefBytes: 2600,
   /** Accounts whose recent posts one run may read for the image-farm rule. */
   maxHistoryReads: 20_000,
+  /**
+   * Oxy requests of one night, every run of it together (100 accounts each). A
+   * run that reaches it stops.
+   */
+  maxOxyRequestsPerNight: 10_000,
+  /** How long an answer about an account is reused. A delete asks again. */
+  accountMemoryMs: 60 * 60 * 1000,
+  /** Strata a dry run samples each deadline's range in. */
+  sampleStrata: 20,
+  sweep: {
+    /** Interaction records read per statement. */
+    pageSize: 2000,
+    /** The newest records are read again next time: they may have committed late. */
+    marginMs: 10 * 60 * 1000,
+    /** Posts one run remembers having walked up from before it forgets them all. */
+    rememberedPosts: 100_000,
+  },
 } as const;

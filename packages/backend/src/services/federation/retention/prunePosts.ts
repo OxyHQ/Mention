@@ -7,7 +7,12 @@
  * it needs no index of its own and reads no post outside a deadline's range. The
  * two deadlines take turns, batch by batch. Each keeps its own cursor in
  * `admin_script_cursors`, moved after every batch: a run that stops resumes there,
- * and the standard deadline starts over once it has walked its whole range.
+ * and the standard deadline starts over once it has walked its whole range. A dry
+ * run keeps no cursor: it reads runs of posts spread over each deadline's range.
+ *
+ * A live run first reads what people here did (`./sweep.ts`), and asks again
+ * before every deletion. It refuses to start until the community notes written
+ * before holds were recorded have been imported (`./holds.ts`).
  *
  * A batch that fails (a statement or lock timeout, a lost connection, Oxy not
  * answering) is retried smaller after a rest; one post that still fails is left
@@ -15,6 +20,7 @@
  */
 
 import { sqlStateOf } from '@oxy.so/db';
+import { chunk } from '@oxy.so/utils/text';
 import { sql } from 'drizzle-orm';
 import { invalidateMany } from '../../posts/postDetailCache';
 import { DeletionPreflightError } from '../../../scripts/lib/adminDeletionPreflight';
@@ -26,18 +32,41 @@ import {
 import { logger } from '../../../utils/logger';
 import type { lookupOxyUsers } from '../../../utils/oxyUserLookup';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
-import { type AccountReader, createAccountReader, RetentionAccountsUnknownError } from './accounts';
-import { type ConversationReader, createConversationReader } from './conversation';
+import {
+  type AccountReader,
+  createAccountReader,
+  RetentionAccountsUnknownError,
+  RetentionOxyBudgetError,
+} from './accounts';
+import {
+  type ConversationReader,
+  type Conversations,
+  createConversationReader,
+} from './conversation';
 import { loadFacts, type PostFacts } from './facts';
-import { type RetentionGate, RetentionStoppedError, type RetentionStopReason } from './gate';
+import {
+  isTransientDatabaseError,
+  type RetentionGate,
+  RetentionStoppedError,
+  type RetentionStopReason,
+} from './gate';
+import { communityNotesImported, holdAnswered } from './holds';
 import { RETENTION_LIMITS } from './limits';
-import { addNightScanned, nightDeleted, nightKey, RETENTION_SCRIPT_NAME } from './night';
+import {
+  addNightOxyRequests,
+  addNightScanned,
+  nightDeleted,
+  nightKey,
+  nightOxyRequests,
+  RETENTION_SCRIPT_NAME,
+} from './night';
 import {
   daysBefore,
   DEFAULT_NIGHTLY_DELETES,
   ID_SEGMENTS,
   type IdSegment,
   idFloor,
+  idTime,
   importedAt,
   type LaneRules,
   laneRules,
@@ -45,12 +74,14 @@ import {
   nightlyScanLimit,
   POST_KEEP_REASONS,
   type PostKeepReason,
+  RETENTION_LANES,
   type RetentionDeadlines,
   type RetentionLane,
   segmentRange,
 } from './policy';
 import { createQualityReader, type QualityReader } from './quality';
 import { removePosts } from './removal';
+import { createSweep } from './sweep';
 
 /** A dry run is a sample unless the caller asks for more: reads cost IO too. */
 export const DEFAULT_DRY_RUN_LIMIT = 20_000;
@@ -66,6 +97,8 @@ export interface PrunePostsOptions extends Partial<RetentionDeadlines> {
   maxDeletes?: number;
   /** Walk from the posts imported at this time instead of from the saved cursors. */
   startAt?: Date;
+  /** Oxy requests this NIGHT, by every run of it together. */
+  maxOxyRequests?: number;
   /** Forget both cursors first (a live run only). */
   resetCursor?: boolean;
   gate: RetentionGate;
@@ -113,12 +146,27 @@ export interface PostRetentionReport {
 
 // ── The walk ────────────────────────────────────────────────────────────────
 
-interface Walk {
-  rules: LaneRules;
-  /** A sampling run's own starting point, instead of the saved cursor. */
-  startAt?: Date;
+/** A range of one segment's ids still to be read: `after < id < before`. */
+interface Span {
   segment: IdSegment;
   after: string;
+  before: string;
+  /** The spans of one stratum share its quota of posts. */
+  stratum: number;
+}
+
+interface Walk {
+  rules: LaneRules;
+  /** What is left to read, in order. */
+  spans: Span[];
+  /** Posts a stratum is read for before the walk goes on to the next. */
+  quota: number;
+  /** Posts read of the current stratum. */
+  taken: number;
+  /** Where the walk got to: the saved cursor. */
+  position: { segment: IdSegment; after: string };
+  /** A sample, not a pass over the whole range. */
+  sampled: boolean;
   /** Posts scanned since this pass began. */
   inPass: number;
   done: boolean;
@@ -127,7 +175,7 @@ interface Walk {
 }
 
 const scopeOf = (lane: RetentionLane): string => `posts:${lane}`;
-const encodeCursor = (walk: Walk): string => `${walk.segment}|${walk.after}`;
+const encodeCursor = ({ position }: Walk): string => `${position.segment}|${position.after}`;
 
 function decodeCursor(raw: string): { segment: IdSegment; after: string } | null {
   const [segment, after] = raw.split('|');
@@ -135,14 +183,86 @@ function decodeCursor(raw: string): { segment: IdSegment; after: string } | null
   return known && after ? { segment: known, after } : null;
 }
 
-async function startWalk(rules: LaneRules, options: PrunePostsOptions, now: Date): Promise<Walk> {
+/** The later of two ids of one segment: both start with the time, so text order is time order. */
+const later = (a: string, b: string): string => (a > b ? a : b);
+
+/** The whole of a deadline's range, from `startAt` if given: one stratum a segment. */
+function wholeRange(rules: LaneRules, now: Date, startAt?: Date): Span[] {
+  return ID_SEGMENTS.map((segment, stratum) => {
+    const { after, before } = segmentRange(segment, rules, now);
+    return {
+      segment,
+      after: startAt ? later(after, idFloor(segment, startAt)) : after,
+      before,
+      stratum,
+    };
+  });
+}
+
+/** When the oldest post was imported, as its id says it. */
+async function oldestImport(now: Date): Promise<Date> {
+  const times: number[] = [now.getTime()];
+  for (const segment of ID_SEGMENTS) {
+    const everything = segmentRange(segment, { ...laneRules()[0], minAgeDays: 0 }, now);
+    const [row] = await withStatementTimeout(RETENTION_LIMITS.statementTimeoutMs, (tx) =>
+      tx.execute<{ id: string }>(sql`
+        select id from posts
+        where id > ${everything.after} and id < ${everything.before} order by id limit 1
+      `),
+    );
+    const minted = row ? idTime(row.id, now) : null;
+    if (minted) times.push(minted.getTime());
+  }
+  return new Date(Math.min(...times));
+}
+
+/**
+ * A deadline's range cut into equal stretches of import time, each read from its
+ * start: what a dry run reports then speaks for the whole range, not its oldest
+ * end.
+ */
+async function sampleSpans(rules: LaneRules, now: Date): Promise<Span[]> {
+  const to = daysBefore(now, rules.minAgeDays).getTime();
+  const from = (
+    rules.maxAgeDays === undefined ? await oldestImport(now) : daysBefore(now, rules.maxAgeDays)
+  ).getTime();
+  if (from >= to) return [];
+  const width = (to - from) / RETENTION_LIMITS.sampleStrata;
+  return Array.from({ length: RETENTION_LIMITS.sampleStrata }, (_, stratum) => {
+    const start = new Date(from + Math.floor(stratum * width));
+    const end = new Date(from + Math.floor((stratum + 1) * width));
+    return ID_SEGMENTS.map((segment) => {
+      const range = segmentRange(segment, rules, now);
+      return {
+        segment,
+        after: later(range.after, idFloor(segment, start)),
+        before:
+          stratum === RETENTION_LIMITS.sampleStrata - 1 ? range.before : idFloor(segment, end),
+        stratum,
+      };
+    }).filter((span) => span.after < span.before);
+  }).flat();
+}
+
+async function startWalk(
+  rules: LaneRules,
+  options: PrunePostsOptions,
+  now: Date,
+  scanLimit: number,
+): Promise<Walk> {
+  const sampled = options.dryRun && !options.startAt;
+  const spans = sampled ? await sampleSpans(rules, now) : wholeRange(rules, now, options.startAt);
   const walk: Walk = {
     rules,
-    startAt: options.startAt,
-    segment: ID_SEGMENTS[0],
-    after: segmentStart(ID_SEGMENTS[0], rules, now, options.startAt),
+    spans,
+    quota: sampled
+      ? Math.ceil(scanLimit / (RETENTION_LANES.length * RETENTION_LIMITS.sampleStrata))
+      : Number.POSITIVE_INFINITY,
+    taken: 0,
+    position: { segment: ID_SEGMENTS[0], after: spans[0]?.after ?? '' },
+    sampled,
     inPass: 0,
-    done: false,
+    done: spans.length === 0,
     failures: 0,
     report: {
       lane: rules.lane,
@@ -163,34 +283,36 @@ async function startWalk(rules: LaneRules, options: PrunePostsOptions, now: Date
       passCompleted: false,
     },
   };
-  if (options.startAt || options.resetCursor) return walk;
+  if (options.dryRun || options.startAt || options.resetCursor) return walk;
   const saved = await readAdminScriptCursor(RETENTION_SCRIPT_NAME, scopeOf(rules.lane));
   // A finished pass of a lane that starts over begins again at the oldest post.
   if (!saved || (saved.completedAt && rules.restarts)) return walk;
   const position = decodeCursor(saved.cursor);
   if (!position) return walk;
-  walk.segment = position.segment;
+  walk.spans = spans.slice(spans.findIndex((span) => span.segment === position.segment));
   // A deadline's range moves forward: a cursor left behind it is brought up.
-  walk.after = later(position.after, segmentStart(position.segment, rules, now));
+  walk.spans[0].after = later(position.after, walk.spans[0].after);
+  walk.position = { segment: position.segment, after: walk.spans[0].after };
   walk.inPass = saved.scanned;
   return walk;
 }
 
-/** The later of two ids of one segment: both start with the time, so text order is time order. */
-const later = (a: string, b: string): string => (a > b ? a : b);
-
-/** Where a segment's walk begins: the start of the deadline's range, or the sample's start. */
-function segmentStart(segment: IdSegment, rules: LaneRules, now: Date, startAt?: Date): string {
-  const { after } = segmentRange(segment, rules, now);
-  return startAt ? later(after, idFloor(segment, startAt)) : after;
+/** Leave the current span, and its whole stratum when `stratum` is set. */
+function leaveSpan(walk: Walk, stratum = false): void {
+  const [current] = walk.spans;
+  do walk.spans.shift();
+  while (stratum && walk.spans[0]?.stratum === current.stratum);
+  const next = walk.spans[0];
+  if (!next) return;
+  if (next.stratum !== current.stratum) walk.taken = 0;
+  walk.position = { segment: next.segment, after: next.after };
 }
 
-async function readPage(walk: Walk, now: Date, limit: number): Promise<string[]> {
-  const { before } = segmentRange(walk.segment, walk.rules, now);
+async function readPage({ spans: [span] }: Walk, limit: number): Promise<string[]> {
   const rows = await withStatementTimeout(RETENTION_LIMITS.statementTimeoutMs, (tx) =>
     tx.execute<{ id: string }>(sql`
       select id from posts
-      where id > ${walk.after} and id < ${before}
+      where id > ${span.after} and id < ${span.before}
       order by id
       limit ${limit}
     `),
@@ -224,7 +346,7 @@ function keptForGoodBy(accounts: AccountReader, now: Date) {
       if (permanent) kept.add(post.id);
       else undecided.push(post);
     }
-    const { reasons } = await accounts(undecided);
+    const { reasons } = await accounts.read(undecided);
     for (const id of reasons.keys()) kept.add(id);
     return kept;
   };
@@ -238,10 +360,17 @@ interface Readers {
 
 interface Decision {
   doomed: PostFacts[];
+  /** The conversation read around each doomed post that has one. */
+  members: Conversations['members'];
   remote: Set<string>;
   external: number;
   keptBy: PostKeepReason[];
+  /** Posts somebody here keeps that answer another: what they answer is held. */
+  keptAnswers: string[];
 }
+
+/** Reasons that keep a post only for now. */
+const PASSING: ReadonlySet<PostKeepReason> = new Set(['referenced', 'tooRecent', 'passesQuality']);
 
 async function decide(
   facts: readonly PostFacts[],
@@ -250,9 +379,15 @@ async function decide(
   readers: Readers,
 ): Promise<Decision> {
   const keptBy: PostKeepReason[] = [];
+  const keptAnswers: string[] = [];
+  const note = (post: PostFacts, reasons: readonly PostKeepReason[]): void => {
+    keptBy.push(...reasons);
+    const answers = post.parentPostId ?? post.inReplyTo ?? post.quoteOf ?? post.repostOf;
+    if (answers && reasons.some((reason) => !PASSING.has(reason))) keptAnswers.push(post.id);
+  };
   let open = facts.filter((post) => {
     const reasons = directReasons(post, walk.report.importedBefore, now);
-    keptBy.push(...reasons);
+    note(post, reasons);
     return reasons.length === 0;
   });
   const external = facts.filter((post) => !post.reasons.includes('local')).length;
@@ -260,7 +395,7 @@ async function decide(
     open = open.filter((post) => {
       const reasons = reasonOf(post);
       if (!reasons?.length) return true;
-      keptBy.push(...reasons);
+      note(post, reasons);
       return false;
     });
   };
@@ -270,24 +405,28 @@ async function decide(
     const below = await readers.quality(open);
     keep((post) => (below.has(post.id) ? undefined : ['passesQuality']));
   }
-  const standing = await readers.accounts(open);
+  const standing = await readers.accounts.read(open);
   keep((post) => standing.reasons.get(post.id));
   const conversations = await readers.conversation(open);
   keep((post) => {
-    const reason = conversations.get(post.id);
+    const reason = conversations.reasons.get(post.id);
     return reason ? [reason] : undefined;
   });
-  return { doomed: open, remote: standing.remote, external, keptBy };
+  return {
+    doomed: open,
+    members: conversations.members,
+    remote: standing.remote,
+    external,
+    keptBy,
+    keptAnswers,
+  };
 }
 
 // ── The run ─────────────────────────────────────────────────────────────────
 
 /** Errors that may pass on their own: the batch is retried, the run goes on. */
 function isTransient(error: unknown): boolean {
-  if (error instanceof RetentionAccountsUnknownError) return true;
-  // Connection, rollback, resource, lock and cancelled-statement classes, and the
-  // driver's own connection failures.
-  return /^(08|40|53|55|57)|^CONNECT/.test(sqlStateOf(error) ?? '');
+  return error instanceof RetentionAccountsUnknownError || isTransientDatabaseError(error);
 }
 
 export async function prunePosts(options: PrunePostsOptions): Promise<PostRetentionReport> {
@@ -304,20 +443,27 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
   const lanes = laneRules(options);
   const night = nightKey(now);
 
-  if (options.resetCursor && !options.dryRun) {
+  const refused = !options.dryRun && !(await communityNotesImported());
+  if (options.resetCursor && !options.dryRun && !refused) {
     for (const { lane } of lanes) {
       await clearAdminScriptCursor(RETENTION_SCRIPT_NAME, scopeOf(lane));
     }
   }
   const walks: Walk[] = [];
-  for (const rules of lanes) walks.push(await startWalk(rules, options, now));
+  for (const rules of lanes) walks.push(await startWalk(rules, options, now, scanLimit));
 
-  const accounts = createAccountReader({ lookup: options.lookup });
+  const maxOxyRequests = options.maxOxyRequests ?? RETENTION_LIMITS.maxOxyRequestsPerNight;
+  const asked = options.dryRun ? 0 : await nightOxyRequests(night);
+  const accounts = createAccountReader({
+    lookup: options.lookup,
+    maxRequests: Math.max(0, maxOxyRequests - asked),
+  });
   const readers: Readers = {
     accounts,
     quality: createQualityReader(options.maxHistoryReads),
     conversation: createConversationReader({ keptForGood: keptForGoodBy(accounts, now) }),
   };
+  const sweep = createSweep(now);
 
   const report: PostRetentionReport = {
     dryRun: options.dryRun,
@@ -331,6 +477,7 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
     >,
     cursorWriteFailed: 0,
   };
+  if (refused) return { ...report, stopped: 'backfill-required' };
   let deletedTonight = options.dryRun ? 0 : await nightDeleted(night);
 
   const saveCursor = async (walk: Walk, completed = false): Promise<void> => {
@@ -344,12 +491,25 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
   };
 
   const advance = async (walk: Walk, ids: readonly string[]): Promise<void> => {
-    walk.after = ids[ids.length - 1];
+    const last = ids[ids.length - 1];
+    walk.spans[0].after = last;
+    walk.position = { segment: walk.spans[0].segment, after: last };
+    walk.taken += ids.length;
     walk.inPass += ids.length;
     walk.report.scanned += ids.length;
     report.scanned += ids.length;
     await saveCursor(walk);
     if (!options.dryRun) await addNightScanned(night, ids.length);
+    if (walk.taken >= walk.quota) leaveSpan(walk, true);
+  };
+
+  /** Count this run's Oxy requests against the night. */
+  let charged = 0;
+  const chargeOxy = async (): Promise<void> => {
+    const spent = accounts.requests() - charged;
+    if (options.dryRun || spent === 0) return;
+    await addNightOxyRequests(night, spent);
+    charged += spent;
   };
 
   /** One batch of one deadline. Returns whether the night's cap stopped it. */
@@ -361,10 +521,19 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
     let deleted: string[] = [];
     let blocked = false;
     let overCap = 0;
+    if (!options.dryRun) {
+      for (const slice of chunk(decision.keptAnswers, RETENTION_LIMITS.factsPerStatement)) {
+        await holdAnswered(slice, { keepThem: false });
+      }
+    }
     if (!options.dryRun && decision.doomed.length > 0) {
+      // What people did while this batch was being decided on.
+      await sweep.catchUp();
       try {
         const removal = await removePosts({
           posts: decision.doomed,
+          members: decision.members,
+          accounts,
           remote: decision.remote,
           readAt: new Date(clock.now),
           night,
@@ -405,6 +574,10 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
   };
 
   try {
+    if (!options.dryRun) {
+      await options.gate.beforeBatch();
+      await sweep.catchUp(options.gate);
+    }
     // A turn that found a segment empty ran no batch, so the gate is not told of
     // one: it would read as a fast batch and forget the slow ones before it.
     let ran = true;
@@ -427,29 +600,26 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
         sizes[Math.min(walk.failures, sizes.length - 1)],
         batchSize,
         scanLimit - report.scanned,
+        walk.quota - walk.taken,
       );
       let ids: string[] = [];
       try {
-        ids = await readPage(walk, now, size);
+        ids = await readPage(walk, size);
         if (ids.length === 0) {
           ran = false;
-          const next = ID_SEGMENTS[ID_SEGMENTS.indexOf(walk.segment) + 1];
-          if (next) {
-            walk.segment = next;
-            walk.after = segmentStart(next, walk.rules, now, walk.startAt);
-          } else {
-            walk.done = true;
-            walk.report.passCompleted = true;
-            // A lane that only walks forward is never marked finished: it goes on from here.
-            if (walk.rules.restarts) await saveCursor(walk, true);
-          }
-          continue;
-        }
-        if (await runBatch(walk, ids)) {
+          leaveSpan(walk);
+        } else if (await runBatch(walk, ids)) {
           report.stopped = 'night-cap';
           break;
+        } else {
+          walk.failures = 0;
         }
-        walk.failures = 0;
+        if (walk.spans.length === 0) {
+          walk.done = true;
+          walk.report.passCompleted = !walk.sampled;
+          // A lane that only walks forward is never marked finished: it goes on from here.
+          if (walk.rules.restarts) await saveCursor(walk, true);
+        }
       } catch (error) {
         if (!isTransient(error)) throw error;
         options.gate.failed();
@@ -465,12 +635,17 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
         if (walk.failures >= sizes.length && ids.length === 1) {
           walk.report.skipped += 1;
           await advance(walk, ids);
+          walk.done = walk.spans.length === 0;
         }
+      } finally {
+        await chargeOxy();
       }
     }
   } catch (error) {
-    if (!(error instanceof RetentionStoppedError)) throw error;
-    report.stopped = error.reason;
+    if (error instanceof RetentionStoppedError) report.stopped = error.reason;
+    else if (error instanceof RetentionOxyBudgetError) report.stopped = 'oxy-budget';
+    else throw error;
   }
+  report.cursorWriteFailed += sweep.cursorWriteFailed();
   return report;
 }

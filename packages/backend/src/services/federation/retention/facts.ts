@@ -62,6 +62,8 @@ type SqlReason = Extract<
   | 'moderation'
   | 'feature'
   | 'interacted'
+  | 'held'
+  | 'orphanedReply'
 >;
 
 /**
@@ -102,15 +104,53 @@ export const SQL_RULES: Readonly<Record<SqlReason, SQL>> = {
   interacted: sql`(exists (select 1 from feed_interactions fi where fi.post_uri = any(${POST_KEYS}))
     or coalesce(cardinality(p.translated_languages), 0) > 0
     or exists (select 1 from quality_signals qs where qs.post_id = p.id))`,
+  // `./holds.ts`: touched through something not recorded here, or named by an
+  // unlinked reply somebody here touched (its siblings name the same parent).
+  held: sql`(exists (select 1 from post_retention_holds h where h.ref = any(array[
+      p.id, p.federation_activity_id, p.federation_url,
+      case when p.parent_post_id is null then p.federation_in_reply_to end]))
+    or exists (select 1 from post_source_keys k
+      join post_retention_holds h on h.ref = k.source_key where k.post_id = p.id))`,
+  // A reply that has lost every trace of what it answers: nothing can say whose
+  // conversation it is part of.
+  orphanedReply: sql`(p.is_reply and p.parent_post_id is null and p.thread_id is null
+    and p.federation_in_reply_to is null)`,
 };
 
 const SQL_REASONS = Object.keys(SQL_RULES) as SqlReason[];
 
+const anyOf = (rules: readonly SQL[]): SQL =>
+  sql.join(
+    rules.map((rule) => sql`(${rule})`),
+    sql` or `,
+  );
+
 /** Any SQL rule holds. */
-export const ANY_SQL_RULE = sql.join(
-  Object.values(SQL_RULES).map((rule) => sql`(${rule})`),
-  sql` or `,
+export const ANY_SQL_RULE = anyOf(Object.values(SQL_RULES));
+
+/**
+ * Any rule that keeps a post for good holds: all but `referenced`, since a remote
+ * reply keeps nobody.
+ */
+export const ANY_PERMANENT_SQL_RULE = anyOf(
+  SQL_REASONS.filter((name) => name !== 'referenced').map((name) => SQL_RULES[name]),
 );
+
+/**
+ * Whether a native post replies to, quotes or reposts `target`, or too many posts
+ * do to tell.
+ */
+export function referredToHere(target: SQL): SQL {
+  const { maxReferrers } = RETENTION_LIMITS.conversation;
+  const provenance = sql`c.federation_actor_uri, c.federation_activity_id`;
+  return anyOf(
+    (['parent_post_id', 'quote_of', 'repost_of'] as const).map(
+      (column) => sql`
+        (select count(*) > ${maxReferrers} or coalesce(bool_or(${isNative(sql`r`)}), false)
+         from (${referrers(column, target, provenance, maxReferrers + 1)}) r)`,
+    ),
+  );
+}
 
 export interface PostFacts {
   id: string;
@@ -121,6 +161,7 @@ export interface PostFacts {
   ownerId: string | null;
   parentPostId: string | null;
   quoteOf: string | null;
+  repostOf: string | null;
   threadId: string | null;
   /** The parent's URI, for a reply whose parent was never linked. */
   inReplyTo: string | null;
@@ -172,7 +213,7 @@ async function loadFactsSlice(ids: readonly string[]): Promise<PostFacts[]> {
   return withStatementTimeout(RETENTION_LIMITS.statementTimeoutMs, async (tx) => {
     const rows = await tx.execute<Record<string, unknown>>(sql`
       select p.id, p.type, p.created_at, p.oxy_user_id, p.community_oxy_user_id,
-        p.written_by_oxy_user_id, p.parent_post_id, p.quote_of, p.thread_id,
+        p.written_by_oxy_user_id, p.parent_post_id, p.quote_of, p.repost_of, p.thread_id,
         p.federation_in_reply_to, p.federation_actor_uri, p.federation_activity_id,
         p.federation_url, p.content_title,
         (p.content_poll_id is not null or p.content_article_id is not null
@@ -196,6 +237,7 @@ async function loadFactsSlice(ids: readonly string[]): Promise<PostFacts[]> {
         ownerId,
         parentPostId: text(row.parent_post_id),
         quoteOf: text(row.quote_of),
+        repostOf: text(row.repost_of),
         threadId: text(row.thread_id),
         inReplyTo: text(row.federation_in_reply_to),
         actorUris: present([row.federation_actor_uri]),
@@ -232,8 +274,8 @@ async function loadFactsSlice(ids: readonly string[]): Promise<PostFacts[]> {
       else fact.actorUris.push(row.value);
     }
 
-    // `engagement_outbox.payload_post_id` has no index and `post_promotions`
-    // indexes only open promotions: one read per batch, not one per post.
+    // `post_promotions` indexes only open promotions, and the outbox is asked
+    // beside it: one read per batch, not one per post.
     const queued = await tx.execute<{ post_id: string; reason: PostKeepReason }>(sql`
       select distinct payload_post_id as post_id, 'pendingDelivery' as reason
         from engagement_outbox where payload_post_id = any(${textArray(open)})

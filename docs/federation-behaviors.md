@@ -1197,24 +1197,75 @@ Deleting is irreversible, so whatever cannot be determined keeps the post.
 
 - **Interaction** is a like or downvote, bookmark, reply, quote, repost,
   mention, authorship, notification, report, label, enforcement, requested
-  translation, interaction-log entry, quality signal, poll, event, article, gate,
-  correction, promotion, import or queued engagement. Anything not public and
-  published is kept too.
-- **Followed** is read from `federated_follows` (pending included, under any of
-  the account's actors) and from Oxy's follower count for the author.
+  translation, interaction-log entry, community note (written, or drawn to be
+  rated), quality signal, poll, event, article, gate, correction, promotion,
+  import or queued engagement. Anything not public and published is kept too, and
+  so is a reply that no longer says what it answers.
+- **Followed** is read from `federated_follows` (pending included, under any URI
+  or handle the account is known by here or in Oxy's identity registry) and from
+  Oxy's follower count for the author. An account with others linked to it counts
+  as followed: Oxy counts only one of the group. Oxy is asked again just before
+  a delete.
 - **Age** counts from the import: the time in the post's id, or the import
   ledger's row, whichever is later. Never from the publication date.
 - **Quality** is the shared judge run once on a post as it passes 30 days
   (broken body, hashtag stuffing, image farm). A stored `keep` verdict wins.
-- **Conversation** is what the post answers (parent, quoted post, thread root,
-  an unlinked parent found by URI) and the threads of those. One too large to read
+- **Conversation** is what the post answers (parent, quoted or reposted post,
+  thread root, an unlinked parent found by URI as every import gate finds it) and
+  what hangs under those, by thread and by parent link. One too large to read
   through is kept.
 - A post is removed only once nothing replies to, quotes, reposts or threads
   under it, so a thread goes from its leaves inward, a layer per pass.
 
+### Holds
+
+`post_retention_holds` keeps what no record on the post shows. A row is a
+reference (post id, activity id, web URL, upstream key, or the parent URI an
+unlinked reply names) and names no account.
+
+| Written                                                      | When                                                                                                            |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| A post with a community note                                 | before the note is sent to CrowdSource                                                                          |
+| A post whose note a person is handed to rate                 | with the draw                                                                                                   |
+| A post in the interaction log, which expires after 90 days   | with the log entry                                                                                              |
+| The parent URI of an unlinked reply somebody here touched    | read from likes, bookmarks, reports and native posts before a live run deletes, and again before every deletion |
+| The same, for a reply the walk finds kept for another reason | as the walk passes it                                                                                           |
+
+`posts.federation_in_reply_to` has no index, so an unlinked reply cannot be
+found from its parent: this is why the hold is written from the reply's side.
+
+### Community notes written before holds were
+
+CrowdSource lists a note's subject to no app (its API answers only for subjects
+or people already named, 50 at a time), so the earlier ones are imported from an
+export. **A live run refuses to delete until that is done**
+(`backfill-required`); a dry run is not affected.
+
+1. After the release that records holds is serving, run on CrowdSource's database,
+   in Mention's tenant context:
+
+   ```sql
+   SELECT DISTINCT external_subject_id FROM community_notes
+   WHERE application_id = 'app_61e5372b942a493c94904a7d697c942b';
+   ```
+
+2. Run the retention workflow with phase `holds`, `dry_run` off,
+   `community_note_subjects_total` set to the number of rows, and
+   `community_note_subjects` the ids. Split a long export into several runs of
+   about 150 ids, each with the same total.
+3. The import is complete when that many distinct ids are in; the run logs
+   `complete: true`. An empty export is a total of `0`.
+
+### The run
+
 The walk reads each deadline's range of `posts.id` (import order, no index of its
 own) with a cursor per deadline in `admin_script_cursors`. The 90-day pass starts
-over when it finishes; the 30-day one only moves forward.
+over when it finishes; the 30-day one only moves forward. A dry run saves no
+cursor and reads twenty runs of posts spread over each deadline's range, so its
+numbers speak for the whole of it.
+
+A night asks Oxy at most 10 000 times (100 accounts a request); a run that
+reaches that stops.
 
 **The nightly run** is a leader job. `FEDERATION_RETENTION_NIGHTLY` is `off`
 (default), `shadow` (a dry run, logged per deadline, writing nothing) or

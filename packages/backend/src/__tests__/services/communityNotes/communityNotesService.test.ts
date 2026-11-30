@@ -36,6 +36,9 @@ const { client, store } = vi.hoisted(() => ({
 
 const enabled = { value: true };
 
+const { holdAnswered } = vi.hoisted(() => ({ holdAnswered: vi.fn() }));
+vi.mock('../../../services/federation/retention/holds', () => ({ holdAnswered }));
+
 vi.mock('../../../services/moderation/crowdSourceClient', () => ({
   getCrowdSourceClient: () => (enabled.value ? client : undefined),
 }));
@@ -85,6 +88,7 @@ beforeEach(() => {
   enabled.value = true;
   store.clear();
   for (const fn of Object.values(client.communityNotes)) fn.mockReset();
+  holdAnswered.mockReset();
 });
 
 describe('shown-note lookup', () => {

@@ -197,6 +197,10 @@ export const POST_KEEP_REASONS = [
   'feature',
   /** Seen in the interaction log, translated on request, or judged by a person. */
   'interacted',
+  /** Recorded in `post_retention_holds` (`./holds.ts`). */
+  'held',
+  /** A reply that no longer says what it answers. */
+  'orphanedReply',
   'pendingDelivery',
   /** Imported too recently, whatever its publication date says. */
   'tooRecent',

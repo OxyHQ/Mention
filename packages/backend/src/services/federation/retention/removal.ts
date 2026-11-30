@@ -2,12 +2,14 @@
  * Delete the posts a batch decided on, keeping any whose standing changed since
  * it was read, and never past the night's cap.
  *
- * Three checks stand between the decision and the row:
+ * Four checks stand between the decision and the row:
  *  1. the deletion preflight (`assertPostsSafeToDelete`), which fails the batch
  *     closed on a reference these rules have not been taught about;
- *  2. in the deleting transaction, after the rows are locked, every database rule
- *     again, the follows again, and the thread again;
- *  3. the same rules once more inside the `DELETE` itself.
+ *  2. Oxy and the follows asked again about every author of a doomed post and of
+ *     its conversation, with nothing remembered;
+ *  3. in the deleting transaction, after the rows are locked, every database rule
+ *     again, the follows again, and the conversation again;
+ *  4. the post's own rules once more inside the `DELETE` itself.
  *
  * The rows are locked first. A statement checks its conditions against the
  * snapshot it started with: a bookmark, like or reply committed while a bare
@@ -22,6 +24,7 @@
  * and repost counts of the posts that stay are moved (`postCounters`).
  */
 
+import { chunk } from '@oxy.so/utils/text';
 import { type SQL, sql } from 'drizzle-orm';
 import { enqueueFederatedMediaDeletionsForPosts } from '../../../db/federation/mediaDeletionRepository';
 import {
@@ -29,14 +32,21 @@ import {
   inPostRemovalTransaction,
   lockCountedTargets,
 } from '../../../db/posts/postCounters';
+import type { Transaction } from '../../../db/postgres';
 import { posts } from '../../../db/schema/posts';
 import {
   assertPostsSafeToDelete,
   type PostReferenceProbeName,
 } from '../../../scripts/lib/adminDeletionPreflight';
 import { POST_REFERENCES_REMOVED_BY_DATABASE } from '../../posts/PostDeletionCascade';
-import { findFollowedHere } from './accounts';
-import { ANY_SQL_RULE, isNative, type PostFacts, referrers, textArray } from './facts';
+import { type AccountReader, findFollowedHere } from './accounts';
+import {
+  ANY_PERMANENT_SQL_RULE,
+  ANY_SQL_RULE,
+  type PostFacts,
+  referredToHere,
+  textArray,
+} from './facts';
 import { RETENTION_LIMITS } from './limits';
 import { addNightDeleted, lockNightDeleted, RETENTION_SCRIPT_NAME } from './night';
 
@@ -75,6 +85,9 @@ const CLOCK_MARGIN_MS = 5 * 60 * 1000;
 
 export interface Removal {
   posts: readonly PostFacts[];
+  /** The conversation read around each post that has one (`./conversation.ts`). */
+  members: ReadonlyMap<string, readonly PostFacts[]>;
+  accounts: AccountReader;
   /** The accounts proven remote while deciding. */
   remote: ReadonlySet<string>;
   /** The database's clock when the batch's facts were read. */
@@ -90,30 +103,31 @@ export interface RemovalResult {
 }
 
 /**
- * Nothing in the thread of a doomed reply has become somebody's here: no native
- * reply, no bookmark, and no like since the facts were read.
+ * The posts among these that somebody here has made theirs: by a rule that keeps
+ * a post for good, a delivery still queued, a like since `since` by an account not
+ * proven remote, or an answer of their own.
  */
-function threadStillClear(since: Date): SQL {
-  const columns = sql`c.id, c.federation_actor_uri, c.federation_activity_id`;
-  const replies = referrers(
-    'thread_id',
-    sql`p.thread_id`,
-    columns,
-    RETENTION_LIMITS.conversation.maxThreadPosts + 1,
-  );
-  return sql`not exists (
-    select 1 from (
-      (select ${columns} from posts c where c.id = p.thread_id)
-      union all
-      (select ${columns} from posts c where c.id = p.parent_post_id)
-      union all
-      (${replies})
-    ) t
-    where ${isNative(sql`t`)}
-      or exists (select 1 from bookmarks b where b.post_id = t.id)
-      or exists (select 1 from likes l where l.post_id = t.id
-        and l.created_at >= ${since.toISOString()}::timestamptz)
-  )`;
+async function findTouched(
+  tx: Transaction,
+  ids: readonly string[],
+  since: Date,
+  remote: SQL,
+): Promise<Set<string>> {
+  const touched = new Set<string>();
+  for (const slice of chunk([...ids], RETENTION_LIMITS.factsPerStatement)) {
+    const rows = await tx.execute<{ id: string }>(sql`
+      select p.id from posts p where p.id = any(${textArray(slice)}) and (
+        ${ANY_PERMANENT_SQL_RULE}
+        or exists (select 1 from engagement_outbox eo where eo.payload_post_id = p.id)
+        or exists (select 1 from likes l where l.post_id = p.id
+          and l.created_at >= ${since.toISOString()}::timestamptz
+          and not (l.user_id = any(${remote})))
+        or ${referredToHere(sql`p.id`)}
+      )
+    `);
+    for (const row of rows) touched.add(row.id);
+  }
+  return touched;
 }
 
 export async function removePosts(removal: Removal): Promise<RemovalResult> {
@@ -126,6 +140,21 @@ export async function removePosts(removal: Removal): Promise<RemovalResult> {
       keptByPolicy: RETENTION_KEPT_REFERENCES,
     },
   );
+  /** A post and its conversation. */
+  const around = (post: PostFacts): readonly PostFacts[] => [
+    post,
+    ...(removal.members.get(post.id) ?? []),
+  ];
+  const everyoneAround = (these: readonly PostFacts[]): PostFacts[] => [
+    ...new Map(these.flatMap(around).map((post) => [post.id, post])).values(),
+  ];
+  const untouched = (these: readonly PostFacts[], kept: ReadonlySet<string>): PostFacts[] =>
+    these.filter((post) => !around(post).some((member) => kept.has(member.id)));
+
+  // Before the transaction: no row stays locked while Oxy answers.
+  const keptNow = await removal.accounts.keptByAuthorsNow(everyoneAround(removal.posts));
+  const standing = untouched(removal.posts, keptNow);
+
   const remote = textArray([...removal.remote]);
   const outside = (column: SQL) => sql`not (${column} = any(${remote}))`;
   // Wrapped, so no index on the column can serve it: offered one, the planner may
@@ -142,7 +171,6 @@ export async function removePosts(removal: Removal): Promise<RemovalResult> {
     and ${isRemote(sql`p.oxy_user_id`)}
     and (p.community_oxy_user_id is null or ${isRemote(sql`p.community_oxy_user_id`)})
     and (p.written_by_oxy_user_id is null or ${isRemote(sql`p.written_by_oxy_user_id`)})
-    and ${threadStillClear(since)}
   `;
 
   // A live delete or unrepost can hold a row this batch counts on while waiting
@@ -154,8 +182,8 @@ export async function removePosts(removal: Removal): Promise<RemovalResult> {
     `);
     // First, so concurrent runs queue here and the cap is exact.
     const room = Math.max(0, removal.maxDeletes - (await lockNightDeleted(tx, removal.night)));
-    const offered = removal.posts.slice(0, room);
-    const overCap = removal.posts.length - offered.length;
+    const offered = standing.slice(0, room);
+    const overCap = standing.length - offered.length;
     if (offered.length === 0) return { deleted: [], overCap };
     const ids = offered.map((post) => post.id);
     const among = sql`${posts.id} = any(${textArray(ids)})`;
@@ -165,10 +193,18 @@ export async function removePosts(removal: Removal): Promise<RemovalResult> {
     await tx.execute(sql`
       select id from posts where id = any(${textArray(ids)}) order by id for update
     `);
-    const followed = await findFollowedHere(offered, tx);
-    const unfollowed = ids.filter((id) => !followed.has(id));
+    const everyone = everyoneAround(offered);
+    const followed = await findFollowedHere(everyone, tx, removal.accounts.identities());
+    const touched = await findTouched(
+      tx,
+      everyone.map((post) => post.id),
+      since,
+      remote,
+    );
+    const clear = untouched(offered, new Set([...followed, ...touched])).map((post) => post.id);
+    if (clear.length === 0) return { deleted: [], overCap };
     const eligible = await tx.execute<{ id: string }>(sql`
-      select p.id from posts p where p.id = any(${textArray(unfollowed)}) and ${mayGo}
+      select p.id from posts p where p.id = any(${textArray(clear)}) and ${mayGo}
     `);
     if (eligible.length === 0) return { deleted: [], overCap };
     const doomed = eligible.map((row) => row.id);

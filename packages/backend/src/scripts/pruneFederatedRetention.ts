@@ -28,6 +28,15 @@
  *   projection points an actor row at a LOCAL person. When Oxy cannot answer,
  *   nothing is deleted.
  *
+ * Two things no record here can show are kept through `post_retention_holds`
+ * (`services/federation/retention/holds.ts`): community notes (CrowdSource has
+ * them) and interaction-log entries (they expire). An unlinked reply somebody
+ * here touched holds the parent it names the same way.
+ *
+ * PHASE `holds` — imports the subjects of the community notes written before
+ * holds were recorded, from an operator's export. A live `posts` run REFUSES to
+ * start until the whole export is in (`docs/federation-behaviors.md`).
+ *
  * PHASE `follow-edges` — drains the unknown-end expiry of
  *   `remote_follow_edges` (`expireUnknownRemoteFollowEdges`, the same statement
  *   the 30-minute sweep runs, 100k edges a run at most) off-peak, with a TTL the
@@ -48,15 +57,20 @@
  *     100 000), counted in the database and shared with the nightly job.
  *   - Small batches over a primary-key range, deleted by primary key, resumable
  *     from a cursor per deadline (`admin_script_cursors`).
+ *   - Before every deletion: what people here did since is read again, and Oxy
+ *     and the follows are asked again about the posts' authors and conversations.
  *   - Load control (`services/federation/retention/gate.ts`): batches run only
  *     inside `RETENTION_WINDOW_UTC` (default 02-07) and never 01:00-02:00 UTC,
  *     rest at least as long as they took, back off when slow or failing, and the
  *     run stops (exit 75) when that does not help.
+ *   - A night's Oxy requests are bounded too; a run that reaches the bound stops.
  *
  * ENV
  *   DRY_RUN=false                       live run (default: dry run)
  *   CONFIRM_ADMIN_MUTATION              must equal `pruneFederatedRetention` for a live run
- *   RETENTION_PHASES                    `posts,follow-edges` (default both)
+ *   RETENTION_PHASES                    `holds`, `posts`, `follow-edges` (default the last two)
+ *   COMMUNITY_NOTE_SUBJECTS             phase `holds`: post ids, separated by commas or spaces
+ *   COMMUNITY_NOTE_SUBJECTS_TOTAL       phase `holds`: how many the whole export holds (may be 0)
  *   RETENTION_POST_MAX_AGE_DAYS         the longer deadline: default and minimum 90
  *   RETENTION_SHORT_AGE_DAYS            the shorter deadline: default and minimum 30
  *   RETENTION_MAX_DELETES               posts deleted per night: default 10000, at most 100000
@@ -86,6 +100,10 @@ import {
   type RetentionGate,
   type RetentionStopReason,
 } from '../services/federation/retention/gate';
+import {
+  importCommunityNoteSubjects,
+  type NoteImport,
+} from '../services/federation/retention/holds';
 import { RETENTION_SCRIPT_NAME } from '../services/federation/retention/night';
 import { RETENTION_LANES } from '../services/federation/retention/policy';
 import {
@@ -107,7 +125,9 @@ const MAX_POST_BATCH_SIZE = 500;
 /** The exit code of a run the gate stopped: work is left, re-run it later. */
 export const EXIT_RETENTION_STOPPED = 75;
 
-export type RetentionPhase = 'posts' | 'follow-edges';
+const PHASES = ['holds', 'posts', 'follow-edges'] as const;
+export type RetentionPhase = (typeof PHASES)[number];
+const DEFAULT_PHASES: readonly RetentionPhase[] = ['posts', 'follow-edges'];
 
 export interface FederatedRetentionOptions
   extends Omit<PrunePostsOptions, 'batchSize' | 'scanLimit' | 'gate'> {
@@ -118,6 +138,8 @@ export interface FederatedRetentionOptions
   edgeUnknownTtlDays?: number;
   edgeBatchSize?: number;
   gate?: RetentionGate;
+  /** Phase `holds`: some of the exported community-note subjects, and how many there are. */
+  communityNotes?: { subjects: readonly string[]; total: number };
 }
 
 export interface EdgeRetentionReport {
@@ -132,6 +154,8 @@ export interface EdgeRetentionReport {
 
 export interface FederatedRetentionReport {
   dryRun: boolean;
+  /** Phase `holds`. A dry run imports nothing. */
+  holds?: { given: number; total: number } & Partial<NoteImport>;
   posts?: PostRetentionReport;
   followEdges?: EdgeRetentionReport;
 }
@@ -203,12 +227,23 @@ function knownNode(node: SQL): SQL {
       and fa.oxy_user_id is not null)`;
 }
 
-/** Both phases. The CALLER owns the connection lifecycle, so a test can run it in-process. */
+/** Every phase asked for. The CALLER owns the connection lifecycle, so a test can run it in-process. */
 export async function pruneFederatedRetention(
   opts: FederatedRetentionOptions,
 ): Promise<FederatedRetentionReport> {
-  const phases = opts.phases ?? ['posts', 'follow-edges'];
+  const phases = opts.phases ?? DEFAULT_PHASES;
   const report: FederatedRetentionReport = { dryRun: opts.dryRun };
+  if (phases.includes('holds')) {
+    if (!opts.communityNotes) {
+      throw new Error(`[${SCRIPT_NAME}] phase holds needs the exported community-note subjects`);
+    }
+    const { subjects, total } = opts.communityNotes;
+    report.holds = {
+      given: subjects.length,
+      total,
+      ...(opts.dryRun ? {} : await importCommunityNoteSubjects(subjects, total)),
+    };
+  }
   if (phases.includes('posts')) {
     const { postBatchSize, limit, gate = openGate, ...options } = opts;
     report.posts = await prunePosts({
@@ -237,21 +272,31 @@ function positiveIntEnv(name: string): number | undefined {
   return value;
 }
 
-function readPhases(): RetentionPhase[] {
+function readPhases(): readonly RetentionPhase[] {
   const raw = process.env.RETENTION_PHASES?.trim();
-  if (!raw) return ['posts', 'follow-edges'];
-  const phases = raw.split(',').map((phase) => phase.trim());
-  for (const phase of phases) {
-    if (phase !== 'posts' && phase !== 'follow-edges') {
-      throw new Error(`RETENTION_PHASES: unknown phase "${phase}"`);
-    }
+  if (!raw) return DEFAULT_PHASES;
+  return raw.split(',').map((name) => {
+    const phase = PHASES.find((known) => known === name.trim());
+    if (!phase) throw new Error(`RETENTION_PHASES: unknown phase "${name.trim()}"`);
+    return phase;
+  });
+}
+
+function readCommunityNotes(): FederatedRetentionOptions['communityNotes'] {
+  const total = process.env.COMMUNITY_NOTE_SUBJECTS_TOTAL?.trim();
+  if (!total) return undefined;
+  if (!/^(0|[1-9][0-9]*)$/.test(total)) {
+    throw new Error(`COMMUNITY_NOTE_SUBJECTS_TOTAL must be a whole number (got "${total}")`);
   }
-  return phases as RetentionPhase[];
+  const subjects = (process.env.COMMUNITY_NOTE_SUBJECTS ?? '').split(/[\s,]+/).filter(Boolean);
+  return { subjects, total: Number(total) };
 }
 
 /** A run stopped by its gate leaves work to resume; a reached cap is a finished run. */
 function exitCode(report: FederatedRetentionReport): number {
   const stopped = report.posts?.stopped ?? report.followEdges?.stopped;
+  // Resuming does not help: the import comes first.
+  if (stopped === 'backfill-required') return 1;
   if (stopped && stopped !== 'night-cap' && stopped !== 'scan-cap') return EXIT_RETENTION_STOPPED;
   const lanes = report.posts ? Object.values(report.posts.lanes) : [];
   if (lanes.some((lane) => lane.preflightBlocked > 0)) return 1;
@@ -270,6 +315,7 @@ async function main(): Promise<number> {
   const options: FederatedRetentionOptions = {
     dryRun,
     phases: readPhases(),
+    communityNotes: readCommunityNotes(),
     standardAgeDays: positiveIntEnv('RETENTION_POST_MAX_AGE_DAYS'),
     shortAgeDays: positiveIntEnv('RETENTION_SHORT_AGE_DAYS'),
     maxDeletes: positiveIntEnv('RETENTION_MAX_DELETES'),
@@ -288,17 +334,9 @@ async function main(): Promise<number> {
   };
 
   await connectPostgres();
-  // Every deleted post reads this queue whole (its cascade has no index): watch it.
-  const [queue] = await getDb().execute<{ estimate: number }>(sql`
-    select greatest(reltuples, 0)::bigint::int as estimate from pg_class
-    where oid = 'engagement_outbox'::regclass
-  `);
-  logger.info(`[${SCRIPT_NAME}] starting`, {
-    dryRun,
-    phases: options.phases,
-    engagementOutboxRows: Number(queue?.estimate ?? 0),
-  });
+  logger.info(`[${SCRIPT_NAME}] starting`, { dryRun, phases: options.phases });
   const report = await pruneFederatedRetention(options);
+  if (report.holds) logger.info(`[${SCRIPT_NAME}] community-note holds`, { ...report.holds });
   if (report.posts) {
     const { lanes, ...totals } = report.posts;
     logger.info(`[${SCRIPT_NAME}] posts`, totals);

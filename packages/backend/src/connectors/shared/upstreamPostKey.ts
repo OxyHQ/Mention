@@ -1,6 +1,6 @@
 import { qualified } from '@oxy.so/db';
 import { eq, inArray, or, sql, type SQL } from 'drizzle-orm';
-import { getDb } from '../../db/postgres';
+import { type DatabaseOrTransaction, getDb } from '../../db/postgres';
 import { postSourceKeys } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
 import { mirrorPostKey } from '../../utils/federation/mirrorTransports';
@@ -106,6 +106,7 @@ export interface FederatedObjectPost {
  */
 export async function findPostsByFederatedObjects(
   objectUris: readonly string[],
+  db: DatabaseOrTransaction = getDb(),
 ): Promise<Map<string, FederatedObjectPost>> {
   const found = new Map<string, FederatedObjectPost>();
   const uris = [...new Set(objectUris.filter((uri) => uri.length > 0))];
@@ -127,13 +128,13 @@ export async function findPostsByFederatedObjects(
     sourceKey: postSourceKeys.sourceKey,
   };
   const [byActivity, byKey] = await Promise.all([
-    getDb()
+    db
       .select(columns)
       .from(posts)
       .leftJoin(postSourceKeys, eq(postSourceKeys.postId, posts.id))
       .where(inArray(posts.federationActivityId, uris)),
     keys.length > 0
-      ? getDb()
+      ? db
           .select(columns)
           .from(postSourceKeys)
           .innerJoin(posts, eq(posts.id, postSourceKeys.postId))

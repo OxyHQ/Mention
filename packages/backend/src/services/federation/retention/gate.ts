@@ -3,6 +3,7 @@
  * batches, and when it gives up.
  */
 
+import { sqlStateOf } from '@oxy.so/db';
 import {
   type BackfillWindow,
   isInsideBackfillWindow,
@@ -22,7 +23,11 @@ export type RetentionStopReason =
   /** The night's deletion cap is reached. */
   | 'night-cap'
   /** This run read as many posts as it was allowed. */
-  | 'scan-cap';
+  | 'scan-cap'
+  /** This night asked Oxy as much as it was allowed. */
+  | 'oxy-budget'
+  /** The community notes written before holds were recorded are not imported yet. */
+  | 'backfill-required';
 
 /** The gate stopped the run: work is left; the cursor is where the next run resumes. */
 export class RetentionStoppedError extends Error {
@@ -30,6 +35,14 @@ export class RetentionStoppedError extends Error {
     super(`[retention] stopped by the batch gate: ${reason}`);
     this.name = 'RetentionStoppedError';
   }
+}
+
+/**
+ * A database error that may pass on its own: connection, rollback, resource, lock
+ * and cancelled-statement classes, and the driver's own connection failures.
+ */
+export function isTransientDatabaseError(error: unknown): boolean {
+  return /^(08|40|53|55|57)|^CONNECT/.test(sqlStateOf(error) ?? '');
 }
 
 export interface RetentionGate {
