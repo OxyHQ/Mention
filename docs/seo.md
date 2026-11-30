@@ -211,7 +211,12 @@ and that a profile renders one `<h1>` and anchors to its posts
   against 10.66M external ones.
 - Do not `Disallow` federated URLs in `robots.txt` yet: a crawler that cannot
   fetch a page cannot see its `noindex`, and keeps it indexed without content.
-  Block them only after Search Console shows them dropped.
+  Block them only after Search Console shows them dropped. The exception is the
+  SEO tools that index nothing for anyone (`SEO_TOOL_AGENTS` in
+  `webShell.routes.ts`, AhrefsBot today): their group disallows `/@*@*` on the
+  web hosts and everything on the API hosts. Each federated profile they render
+  made Mention read that account from its server (2026-11-30: ~350 profile
+  syncs per 20 minutes from one crawler).
 
 - Profiles must resolve through Oxy's public profile endpoint and have public
   Mention profile visibility.
