@@ -4,7 +4,7 @@
 --
 -- LOCKS. Each takes SHARE ROW EXCLUSIVE on `posts` until commit: reads continue,
 -- writes to `posts` wait. Both are added NOT VALID (validated in
--- `0157_validate_quality_store_fks`), so nothing is scanned and it is held for
+-- `0162_validate_quality_store_fks`), so nothing is scanned and it is held for
 -- the commit alone. The risk is waiting for it: behind
 -- a long transaction on `posts` every later write queues, so this file waits one
 -- second, not the migrator's three, before it gives up and is retried. An

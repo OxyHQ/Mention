@@ -4,7 +4,7 @@
 -- (revocable outside judgements). Created empty; nothing is backfilled, and
 -- nothing writes them until `QUALITY_STORE` leaves `off`. `posts` gets no column,
 -- index or trigger, and this file takes no lock on it: the two foreign keys that
--- name `posts` are in `0156_quality_store_fks`.
+-- name `posts` are in `0161_quality_store_fks`.
 CREATE TABLE "account_quality" (
 	"oxy_user_id" text PRIMARY KEY NOT NULL,
 	"sample" smallint NOT NULL,
