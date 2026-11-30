@@ -635,6 +635,7 @@ class FeedController {
         event: POST_ENGAGEMENT_EVENTS.REPLIED,
         postId,
         ...(updatedParent?.oxyUserId ? { authorOxyUserId: updatedParent.oxyUserId } : {}),
+        imported: updatedParent?.imported,
         counts: { replies: updatedParent?.commentsCount },
         actorId: currentUserId,
       });
@@ -834,6 +835,7 @@ class FeedController {
         event: POST_ENGAGEMENT_EVENTS.REPOSTED,
         postId: originalPostId,
         ...(updatedStats?.oxyUserId ? { authorOxyUserId: updatedStats.oxyUserId } : {}),
+        imported: updatedStats?.imported,
         counts: { boosts: updatedStats?.boostsCount },
         actorId: currentUserId,
       });
@@ -907,6 +909,7 @@ class FeedController {
         event: POST_ENGAGEMENT_EVENTS.UNREPOSTED,
         postId: repostOriginalId,
         ...(updatedStats?.oxyUserId ? { authorOxyUserId: updatedStats.oxyUserId } : {}),
+        imported: updatedStats?.imported,
         counts: { boosts: updatedStats?.boostsCount },
         actorId: currentUserId,
       });

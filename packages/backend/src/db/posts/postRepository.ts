@@ -2028,11 +2028,13 @@ const POST_COUNTER_COLUMNS = {
   viewsCount: posts.statsViewsCount,
   sharesCount: posts.statsSharesCount,
   savesCount: posts.statsSavesCount,
+  federationActivityId: posts.federationActivityId,
 } as const;
 
 /**
  * Read a post's counters, with its author on the same round trip: the realtime
- * broadcast needs whose privacy settings apply and what the numbers now are.
+ * broadcast needs whose privacy settings apply, what the numbers now are and
+ * whether the post came from another network.
  *
  * Reading is all a caller does with the reply and repost counts. They are moved
  * by the write that creates or removes the row (`./postCounters`).
@@ -2040,13 +2042,15 @@ const POST_COUNTER_COLUMNS = {
 export async function readPostCounters(
   postId: string,
   db: DatabaseOrTransaction = getDb(),
-): Promise<(PostStats & { oxyUserId: string | null }) | null> {
+): Promise<(PostStats & { oxyUserId: string | null; imported: boolean }) | null> {
   const [row] = await db
     .select(POST_COUNTER_COLUMNS)
     .from(posts)
     .where(eq(posts.id, postId))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { federationActivityId, ...counters } = row;
+  return { ...counters, imported: Boolean(federationActivityId) };
 }
 
 /**

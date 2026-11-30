@@ -902,13 +902,28 @@ carry is kept, and a post the origin no longer returns (Bluesky), or answers 404
 or 410 for (ActivityPub), only raises `miss_count`, to at most 3.
 
 Creating a row follows the locking in `db/posts/originEngagementRepository.ts`:
-legacy mirrored likes are marked first (Oxy says which accounts are remote, before
-the transaction; no answer, no row yet), then the post is locked and the likes
-made here counted. `included_likes` and `included_reposts` are the ActivityPub
-likes and reposts made here by accounts that share to the fediverse, at least a
-minute before the read.
+legacy mirrored likes are marked first, then the post is locked and the likes made
+here counted. Only an unmarked upvote written before 2026-11-29 22:00 UTC (when
+every mirrored like started being marked) can be a mirrored one. Its account is
+counted as made here only if Oxy lists it as not federated or, unlisted (Oxy
+lists no archived or restricted account), it left a signing key or a local follow
+edge; every other one is marked `'origin'`. Oxy is asked before the transaction;
+no complete answer, no row yet.
 
-The view refresh is bounded fleet-wide in Redis, and fails closed without it:
+`included_likes` and `included_reposts` are the likes and reposts made here, by
+accounts that share to the fediverse, at least a minute before the read, that
+Mention actually sends the origin: all of them to an ActivityPub origin, and on a
+Bluesky post stored through Bridgy Fed those of accounts that follow the bridge's
+actor (`https://bsky.brid.gy/bsky.brid.gy`), whose interactions it carries over.
+A native Bluesky post and an X one are sent nothing.
+
+The view refresh is bounded fleet-wide in Redis, and fails closed without it.
+Redis evicts keys with a TTL under memory pressure, so each process also holds the
+same ceilings and host backoffs in memory (`localGuard.ts`, `hostHold.ts`): with the keys lost, a
+host is sent at most this budget once per process, and a process told to wait
+still waits. One budgeted read is one request (the AppView is asked once, a signed
+fetch is not repeated unsigned; an ActivityPub read also costs one Oxy signature).
+`shadow` and `enforce` claim under separate keys.
 
 | Bound                | Value                                                             |
 | -------------------- | ----------------------------------------------------------------- |
@@ -917,10 +932,30 @@ The view refresh is bounded fleet-wide in Redis, and fails closed without it:
 | A post is read again | after 1 h under a day old, 6 h under a week, else a day           |
 | Redis, worst case    | 25,000 claim keys and the host backoffs, under 8 MB, all expiring |
 
-A 429 or 5xx rests that host for every task and gives the claim back, as does a
-request with no answer. A 401, 403, 404, a redirect or a document that is not the
+A 429 or 5xx rests that host for every task (for the `Retry-After` it named, 60 s
+to 6 h) and gives the claim back, as does a request with no answer. A 401, 403, 404, a redirect or a document that is not the
 post keeps that one post's claim and rests nothing. Metrics:
 `federation_origin_totals_total` (per post) and `federation_origin_request_total`.
+
+### Watching it without the metrics (`GET /health/origin-engagement`)
+
+Public, aggregates only: the two switches, the table's size (Postgres' row
+estimate and bytes) and the fleet's counts for the current hour, the previous one
+and the last 24 (`tally.ts`, hourly Redis hashes with a TTL, written every 15 s).
+A key is `<mode>:<import|view|request>:<source>:<result>`. `counts` is `null`
+without Redis. Each process computes the answer at most every 15 s.
+
+| Read                                                                       | Healthy           | Look closer                                                       |
+| -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------- |
+| `enforce:import:*:created`, `updated`; `enforce:view:*:created`, `updated` | rising            | none after an hour of traffic                                     |
+| `enforce:request:*:ok`                                                     | most requests     | `throttled`, `http-4xx`, `http-5xx`, `unreachable` outweighing it |
+| `*:failed`                                                                 | absent            | any sustained count: a write is erroring                          |
+| `deferred`                                                                 | rare              | steady: Oxy is not answering the account lookup                   |
+| `dropped`                                                                  | rare              | steady: imports outrun the one writer per process                 |
+| `table.bytes`                                                              | about 240 B a row | growth far beyond the rows written                                |
+
+`allowance`, `host-rate`, `network-rate` and `backoff` are budgets refusing, not
+errors.
 
 ### Showing them (`FEDERATION_ORIGIN_TOTALS_DISPLAY`)
 
