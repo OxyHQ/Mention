@@ -134,7 +134,8 @@ jobs:
              "CROWDSOURCE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CROWDSOURCE_WEBHOOK_SECRET",
              "META_GRAPH_ACCESS_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_GRAPH_ACCESS_TOKEN",
              "META_IG_BUSINESS_ACCOUNT_ID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_IG_BUSINESS_ACCOUNT_ID",
-             "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN"}
+             "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN",
+             "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY"}
           TASK_ENV_OVERRIDES_JSON: |-
             {"WEB_SHELL_ORIGIN":"https://shell.mention.earth",
              "MENTION_WEB_ORIGIN":"https://mention.org",
