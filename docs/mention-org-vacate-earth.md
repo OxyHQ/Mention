@@ -1,7 +1,7 @@
 # Leaving mention.earth
 
 Owner decision, 2026-11-30: **mention.earth is not renewed and stops working about eight months
-from now.** the Phase 0-3 record (branch `docs/mention-org-domain-move`, not yet on `main`)
+from now.** The Phase 0-3 record (branch `docs/mention-org-domain-move`, not yet on `main`)
 assumed the opposite: that mention.earth keeps answering forever as the federation identity, `api.`,
 `mcp.`, `cloud.` and `shell.`. That assumption is gone. This document replaces it: what depends on
 mention.earth, what was verified in code, the order that is safe, and what has already shipped.
