@@ -3,16 +3,8 @@
 -- the default), `account_quality` (an account's note) and `quality_signals`
 -- (revocable outside judgements). Created empty; nothing is backfilled, and
 -- nothing writes them until `QUALITY_STORE` leaves `off`. `posts` gets no column,
--- index or trigger.
---
--- LOCKS. The tables and their indexes are new. The two foreign keys take SHARE ROW
--- EXCLUSIVE on `posts`: reads continue; writes to `posts` wait while it is held,
--- and it waits for the writes already open. Nothing is scanned (the tables are
--- empty), so it is held for the commit alone, and they are the last statements
--- here for that reason. A wait past the migrator's 3 s lock_timeout rolls this
--- file back and retries it. An ordinary autovacuum of `posts` in the way is
--- cancelled by Postgres; an anti-wraparound vacuum or a CREATE INDEX CONCURRENTLY
--- on `posts` is not, and would exhaust the retries.
+-- index or trigger, and this file takes no lock on it: the two foreign keys that
+-- name `posts` are in `0156_quality_store_fks`.
 CREATE TABLE "account_quality" (
 	"oxy_user_id" text PRIMARY KEY NOT NULL,
 	"sample" smallint NOT NULL,
@@ -64,7 +56,3 @@ CREATE INDEX "quality_signals_post_id_idx" ON "quality_signals" USING btree ("po
 CREATE INDEX "quality_signals_subject_idx" ON "quality_signals" USING btree ("subject_oxy_user_id") WHERE "quality_signals"."subject_oxy_user_id" is not null;
 --> statement-breakpoint
 CREATE INDEX "quality_signals_actor_idx" ON "quality_signals" USING btree ("actor_oxy_user_id") WHERE "quality_signals"."actor_oxy_user_id" is not null;
---> statement-breakpoint
-ALTER TABLE "post_quality" ADD CONSTRAINT "post_quality_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;
---> statement-breakpoint
-ALTER TABLE "quality_signals" ADD CONSTRAINT "quality_signals_post_id_posts_id_fk" FOREIGN KEY ("post_id") REFERENCES "public"."posts"("id") ON DELETE cascade ON UPDATE no action;

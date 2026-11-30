@@ -312,8 +312,8 @@ dropped. Also read `quality_store_writes_total`, `quality_store_dropped_total`,
 `QUALITY_STORE=off` named: a task revision derives from the running one, so
 deleting the line keeps the old value.
 
-**Reverting the code.** Keep migration `0154_quality_store` (its journal entry,
-snapshot and tables) and the schema that declares them
+**Reverting the code.** Keep migrations `0155` to `0157` of the quality store
+(their journal entries, snapshots and tables) and the schema that declares them
 (`db/schema/quality.ts`) in any revert, or the schema and migration parity check
 asks for the tables to be dropped. Without this code nothing erases
 `account_quality` or `quality_signals` when an account is deleted, and nothing

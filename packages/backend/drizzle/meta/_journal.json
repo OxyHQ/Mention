@@ -1090,8 +1090,22 @@
     {
       "idx": 155,
       "version": "7",
-      "when": 1796008673298,
+      "when": 1796017571329,
       "tag": "0155_quality_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796017572339,
+      "tag": "0156_quality_store_fks",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796017599050,
+      "tag": "0157_validate_quality_store_fks",
       "breakpoints": true
     }
   ]

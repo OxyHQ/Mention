@@ -1,5 +1,5 @@
 {
-  "id": "6abbbd8f-3ec4-495b-9fe6-364e8e4ba664",
+  "id": "8fca8436-5bf8-4cf6-a1e8-20c7563dd040",
   "prevId": "c2899521-8a34-486f-b7b9-14b84b94c49d",
   "version": "7",
   "dialect": "postgresql",
@@ -15852,21 +15852,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "post_quality_post_id_posts_id_fk": {
-          "name": "post_quality_post_id_posts_id_fk",
-          "tableFrom": "post_quality",
-          "tableTo": "posts",
-          "columnsFrom": [
-            "post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {
         "post_quality_pkey": {
           "name": "post_quality_pkey",
@@ -16017,21 +16003,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "quality_signals_post_id_posts_id_fk": {
-          "name": "quality_signals_post_id_posts_id_fk",
-          "tableFrom": "quality_signals",
-          "tableTo": "posts",
-          "columnsFrom": [
-            "post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "quality_signals_source_key": {
