@@ -7,6 +7,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, inArray, like } from 'drizzle-orm';
 import { decisionFixture } from '@crowdsource.you/core/testing';
+import { MtnConfig } from '@mention/shared-types';
 import type { Decision } from '@crowdsource.you/contracts';
 
 vi.mock('../services/moderation/ModerationEnforcementService', () => ({
@@ -19,7 +20,8 @@ import { posts } from '../db/schema/posts';
 import { reports } from '../db/schema/moderation';
 import { qualitySignals } from '../db/schema/quality';
 import { applyDecisionOutboxEvent } from '../services/moderation/ModerationDecisionWorker';
-import { JUNK_FINDINGS, juryRulingOf } from '../services/quality/juryRuling';
+import { resetQualityEvidence, ruledPostIds } from '../services/quality/consume/evidence';
+import { isRulingInForce, JUNK_FINDINGS, juryRulingOf } from '../services/quality/juryRuling';
 import { recordJuryDecision } from '../services/quality/store/jurySignals';
 import { qualityExportRecords } from '../services/quality/store/exportRecords';
 import { metrics } from '../utils/metrics';
@@ -27,7 +29,13 @@ import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 const scope = postScope('quality-jury');
 const AUTHOR = scope.user('author');
-const quality = config.quality as unknown as { store: 'off' | 'shadow' | 'enforce' };
+const quality = config.quality as unknown as {
+  store: 'off' | 'shadow' | 'enforce';
+  signals: 'off' | 'enforce';
+};
+const crowdSource = config.crowdSource as unknown as {
+  enforcementMode: 'observe' | 'manual' | 'automatic';
+};
 
 let cases = 0;
 let caseId = '';
@@ -204,6 +212,87 @@ describe('through the decision worker', () => {
     quality.store = 'off';
     await apply(appeal());
     expect((await held())[0].revokedAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('whether a kept ruling is in force', () => {
+  const { provisionalMs, finalMs } = MtnConfig.feed.qualitySignals.juryLapse;
+  const mode = crowdSource.enforcementMode;
+
+  afterEach(() => {
+    crowdSource.enforcementMode = mode;
+    quality.signals = 'off';
+  });
+
+  async function ruledPost(status: 'provisional' | 'final') {
+    const post = await seedPost(scope, { oxyUserId: AUTHOR });
+    await report({ type: 'post', id: post.id });
+    await apply(decision({ status }));
+    return post.id;
+  }
+
+  /** What the consumers would act on now. */
+  async function inForce(postId: string) {
+    quality.signals = 'enforce';
+    resetQualityEvidence();
+    return (await ruledPostIds()).has(postId);
+  }
+
+  /** Age the ruling by moving the record of it back. */
+  const age = (ms: number) =>
+    getDb()
+      .update(qualitySignals)
+      .set({ updatedAt: new Date(Date.now() - ms) })
+      .where(eq(qualitySignals.sourceRef, caseId));
+
+  it('holds a provisional ruling back while moderation only observes', async () => {
+    const postId = await ruledPost('provisional');
+    crowdSource.enforcementMode = 'observe';
+    expect(await inForce(postId)).toBe(false);
+    crowdSource.enforcementMode = 'automatic';
+    expect(await inForce(postId)).toBe(true);
+  });
+
+  it('lets a final ruling act while moderation only observes', async () => {
+    const postId = await ruledPost('final');
+    crowdSource.enforcementMode = 'observe';
+    expect(await inForce(postId)).toBe(true);
+  });
+
+  it('acts on the final revision of a ruling it first held provisionally', async () => {
+    const postId = await ruledPost('provisional');
+    crowdSource.enforcementMode = 'observe';
+    await apply(decision({ revision: 2, status: 'final' }));
+    expect(await inForce(postId)).toBe(true);
+  });
+
+  it('lets a provisional ruling lapse long before a final one', async () => {
+    crowdSource.enforcementMode = 'automatic';
+    const postId = await ruledPost('provisional');
+    await age(provisionalMs - 60_000);
+    expect(await inForce(postId)).toBe(true);
+    await age(provisionalMs + 60_000);
+    expect(await inForce(postId)).toBe(false);
+  });
+
+  it('lets a final ruling lapse too', async () => {
+    const postId = await ruledPost('final');
+    await age(finalMs - 60_000);
+    expect(await inForce(postId)).toBe(true);
+    await age(finalMs + 60_000);
+    expect(await inForce(postId)).toBe(false);
+  });
+
+  it('reads the age and the mode of a ruling alone', () => {
+    const now = Date.now();
+    const ruling = (reason: string, ms: number) => ({
+      reason,
+      updatedAt: new Date(now - ms),
+    });
+    const observe = { now, enforcementMode: 'observe' as const };
+    expect(isRulingInForce(ruling('provisional:integrity.spam', 0), observe)).toBe(false);
+    expect(isRulingInForce(ruling('integrity.spam', provisionalMs + 1), observe)).toBe(true);
+    expect(isRulingInForce(ruling('integrity.spam', finalMs), observe)).toBe(false);
   });
 });
 

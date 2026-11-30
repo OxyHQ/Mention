@@ -90,6 +90,15 @@ already delivered: no new call, scope or credential.
 | anything else: `no_violation` on appeal, a correction, `escalated`, no consensus, a violation of another kind                                                                                          | the case's signal is revoked |
 | older than one already on the case's reports, or delivered as `superseded`                                                                                                                             | nothing                      |
 
+- **Kept is not in force.** A consumer acts on a ruling only while it is:
+  a **provisional** one never while `CROWDSOURCE_ENFORCEMENT_MODE=observe`
+  (moderation itself takes nothing down on it), and for 14 days at most; a
+  **final** one (`final` or `corrected`) in every mode, for 180 days
+  (`MtnConfig.feed.qualitySignals.juryLapse`). Both count from when the ruling
+  was recorded or last changed, so a later revision that says the same does not
+  extend it. CrowdSource sets no deadline for an appeal, and an appeal revokes
+  whenever it lands: the bound limits how long a ruling nobody looks at again
+  keeps weighing. A provisional signal is marked in its `reason`.
 - **Only junk.** A jury judges policy, not quality. Harm findings are
   enforcement's, and no subject or viewpoint becomes a signal.
 - **Post or account.** A ruled post is recorded with its author and goes with

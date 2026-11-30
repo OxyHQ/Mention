@@ -78,14 +78,20 @@ export async function revokeQualitySignal(
 }
 
 /**
- * The standing `junk` rulings of juries, newest first. Few rows next to what
- * people say, and read whole: `quality_signals_source_key` leads with `source`.
+ * The unrevoked `junk` rulings of juries recorded or changed since `since`, newest
+ * first. Few rows next to what people say, and read whole:
+ * `quality_signals_source_key` leads with `source`.
  */
-export function standingJurySignalsQuery(limit: number, executor: DatabaseOrTransaction = getDb()) {
+export function standingJurySignalsQuery(
+  input: { since: Date; limit: number },
+  executor: DatabaseOrTransaction = getDb(),
+) {
   return executor
     .select({
       postId: qualitySignals.postId,
       subjectOxyUserId: qualitySignals.subjectOxyUserId,
+      reason: qualitySignals.reason,
+      updatedAt: qualitySignals.updatedAt,
     })
     .from(qualitySignals)
     .where(
@@ -93,10 +99,11 @@ export function standingJurySignalsQuery(limit: number, executor: DatabaseOrTran
         eq(qualitySignals.source, 'jury'),
         eq(qualitySignals.verdict, 'junk'),
         isNull(qualitySignals.revokedAt),
+        gt(qualitySignals.updatedAt, input.since),
       ),
     )
     .orderBy(desc(qualitySignals.updatedAt))
-    .limit(limit);
+    .limit(input.limit);
 }
 
 /**
