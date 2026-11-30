@@ -1,8 +1,8 @@
 /**
  * Writes Bloom's catalogs, `Resources/Localizable/<lang>.json`, from `locales/*.json`
  * (`lib/bloomCatalog.ts`). bloomc checks `String(localized:)` keys against them (B0840).
- * They are generated: edit `locales/`, then run `bun run bloom-catalogs`.
- * `--check` fails when a catalog is not what `locales/` gives (CI and the test).
+ * They are generated: when a `.bloom` module starts using a new key, run `bun run bloom-catalogs`
+ * (bloomc reports the missing key). `--check` fails when a catalog is not what `locales/` gives.
  */
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

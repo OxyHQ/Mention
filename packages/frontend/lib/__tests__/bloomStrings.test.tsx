@@ -16,7 +16,7 @@ import { bloomString, LoadingLabel } from '@/test-support/bloom/BloomStringsProb
  * while both are in use (the port's transition): every key of every locale, its `{{x}}`
  * placeholders, and its plural forms over counts that reach every CLDR category the locales
  * use (Arabic's `zero`, `two`, `few` and `many`, Russian's `few` and `many`, the Romance
- * languages' `many`). The generated `Resources/Localizable` is what `locales/` gives.
+ * languages' `many`). The generated `Resources/Localizable` holds every key a `.bloom` module localizes.
  */
 
 const LOCALES = join(__dirname, '..', '..', 'locales');
@@ -129,14 +129,43 @@ describe.each(FILES)('%s', (file) => {
   });
 });
 
+/** Every `.bloom` module under the app, skipping dependencies and build output. */
+function bloomModules(dir: string, out: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'dist')
+      continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) bloomModules(path, out);
+    else if (entry.name.endsWith('.bloom')) out.push(path);
+  }
+  return out;
+}
+
 describe('Resources/Localizable', () => {
-  it('is what locales/ gives', () => {
-    const generated = join(__dirname, '..', '..', 'Resources', 'Localizable');
+  // bloomc checks a `.bloom` module's `String(localized:)` keys against these catalogs at compile
+  // time (B0840, B0842); at run time the strings come from i18next's own resources
+  // (`lib/i18n.ts`), held to i18next above. So what must hold is that every key a module
+  // localizes is in `locales/` and in each catalog. A string added to or reworded in
+  // `locales/` that no module uses does not need the catalogs regenerated
+  // (`bun run bloom-catalogs`); a module that starts using one does, and bloomc says so.
+  it('holds every key a .bloom module localizes, as locales/ has it', () => {
+    const root = join(__dirname, '..', '..');
+    const generated = join(root, 'Resources', 'Localizable');
+    const used = new Set<string>();
+    for (const file of bloomModules(root))
+      for (const [, key] of readFileSync(file, 'utf8').matchAll(/String\(localized:\s*"([^"]+)"/g))
+        used.add(key);
+    expect(used.size).toBeGreaterThan(0);
+    const missing: string[] = [];
     for (const file of FILES) {
-      const translation = JSON.parse(readFileSync(join(LOCALES, file), 'utf8'));
-      const want = `${JSON.stringify(toBloomCatalog(translation), null, 2)}\n`;
-      expect(readFileSync(join(generated, file), 'utf8')).toBe(want);
+      const want = toBloomCatalog(JSON.parse(readFileSync(join(LOCALES, file), 'utf8')));
+      const have = JSON.parse(readFileSync(join(generated, file), 'utf8')) as Record<string, unknown>;
+      for (const key of used) {
+        if (file === 'en.json' && !(key in want)) missing.push(`locales/${file}: ${key}`);
+        if (key in want && !(key in have)) missing.push(`Resources/Localizable/${file}: ${key}`);
+      }
     }
+    expect(missing).toEqual([]);
   });
 });
 
