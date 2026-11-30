@@ -178,6 +178,10 @@ const OXY_ACCOUNT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   // Who was shown a promoted post (`post_promotion_impressions`): the viewer
   // half of the impression ledger. An Oxy account id like every other name here.
   'viewer_oxy_user_id',
+  // Whom a quality signal is about, and the person who gave it
+  // (`quality_signals`).
+  'subject_oxy_user_id',
+  'actor_oxy_user_id',
 ]);
 
 /**

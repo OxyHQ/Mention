@@ -68,6 +68,7 @@ vi.mock('../../utils/oxyHelpers', async (importOriginal) => ({
 import * as schema from '../../db/schema';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
+import { accountQuality, postQuality, qualitySignals } from '../../db/schema/quality';
 import { accountErasures } from '../../db/schema/accountErasures';
 import { bookmarks, entityFollows, likes, mutes } from '../../db/schema/engagement';
 import {
@@ -430,6 +431,43 @@ async function seedEverything(): Promise<Seeded> {
     .insert(mentionJobApplicationNotes)
     .values({ applicationId: third.id, authorOxyUserId: ERASED, note: 'strong candidate' });
 
+  // Quality: both accounts' notes, a verdict on ERASED's post, and signals by and
+  // about each of them.
+  const note = { sample: 6, shortCaptionImages: 6, junk: 6, revision: 1, reviewedAt: new Date() };
+  await db.insert(accountQuality).values([
+    { oxyUserId: ERASED, ...note },
+    { oxyUserId: OTHER, ...note },
+  ]);
+  await db.insert(postQuality).values({
+    postId: erasedPublic.id,
+    judge: 'rules',
+    verdict: 'junk',
+    reason: 'image_farm',
+    revision: 1,
+    judgedAt: new Date(),
+  });
+  await db.insert(qualitySignals).values([
+    // ERASED said it wants less of OTHER's post.
+    {
+      source: 'viewer',
+      sourceRef: otherPost.id,
+      verdict: 'junk',
+      postId: otherPost.id,
+      subjectOxyUserId: OTHER,
+      actorOxyUserId: ERASED,
+    },
+    // A decision about ERASED.
+    { source: 'jury', sourceRef: `${PREFIX}case-1`, verdict: 'junk', subjectOxyUserId: ERASED },
+    // A decision about OTHER's post, which stays.
+    {
+      source: 'jury',
+      sourceRef: `${PREFIX}case-2`,
+      verdict: 'junk',
+      postId: otherPost.id,
+      subjectOxyUserId: OTHER,
+    },
+  ]);
+
   // Federation: a remote follower, a queued Create (cancelled) and a queued Delete (kept).
   await db.insert(federatedFollows).values({
     localUserId: ERASED,
@@ -505,6 +543,10 @@ async function cleanup(): Promise<void> {
   await db.delete(bookmarks).where(like(bookmarks.userId, p));
   await db.delete(likes).where(like(likes.userId, p));
   await db.delete(accountErasures).where(like(accountErasures.oxyUserId, p));
+  await db.delete(accountQuality).where(like(accountQuality.oxyUserId, p));
+  await db
+    .delete(qualitySignals)
+    .where(or(like(qualitySignals.sourceRef, p), like(qualitySignals.subjectOxyUserId, p)));
   await clearServiceScope(scope);
 }
 
@@ -583,6 +625,24 @@ describe('eraseOxyUser on real rows', () => {
       expect((await readPost(seeded.otherQuoteOfErased))?.quoteOf).toBeNull();
       // OTHER's post that mentioned the account survives.
       expect(await readPost(seeded.otherMentioning)).toBeDefined();
+
+      // OTHER's note and the decision about OTHER's post survive; the verdict on
+      // ERASED's post went with it.
+      expect(
+        await getDb()
+          .select({ oxyUserId: accountQuality.oxyUserId })
+          .from(accountQuality)
+          .where(like(accountQuality.oxyUserId, `${PREFIX}%`)),
+      ).toEqual([{ oxyUserId: OTHER }]);
+      expect(
+        await getDb()
+          .select({ sourceRef: qualitySignals.sourceRef })
+          .from(qualitySignals)
+          .where(like(qualitySignals.sourceRef, `${PREFIX}%`)),
+      ).toEqual([{ sourceRef: `${PREFIX}case-2` }]);
+      expect(
+        await getDb().select().from(postQuality).where(eq(postQuality.postId, seeded.erasedPublic)),
+      ).toEqual([]);
 
       // Counters on OTHER's posts drop by exactly ERASED's contribution.
       expect(await readPost(seeded.otherPost)).toMatchObject({ likes: 1, saves: 0, comments: 0 });

@@ -222,6 +222,31 @@ const DEFINITIONS = {
     help: 'Feed discovery candidates rejected by the discovery gate',
     labelNames: ['reason', 'source', 'shadow'],
   },
+  quality_store_writes_total: {
+    kind: 'counter',
+    help: 'Rows the quality store wrote or removed, by table',
+    labelNames: ['table', 'op'],
+  },
+  quality_store_dropped_total: {
+    kind: 'counter',
+    help: 'Observations the quality store dropped: past its buffer or its hourly budget, or in a failed write',
+    labelNames: ['table', 'reason'],
+  },
+  quality_account_history_total: {
+    kind: 'counter',
+    help: 'Account histories the judge needed with the quality store on, by whether a stored note answered or the posts were read',
+    labelNames: ['source'],
+  },
+  quality_account_note_drift_total: {
+    kind: 'counter',
+    help: 'New account readings beside a note of the same rules, by whether the note would have judged differently',
+    labelNames: ['farm_changed'],
+  },
+  quality_account_review_total: {
+    kind: 'counter',
+    help: 'Accounts the quiet-hours review read again, or failed to',
+    labelNames: ['outcome'],
+  },
   feed_recommendation_rejected_total: {
     kind: 'counter',
     help: 'Recommendation candidates removed by a quality rule, by rule and feed type',

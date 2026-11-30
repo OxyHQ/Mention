@@ -32,6 +32,7 @@ import {
   PublishAsAccessError,
 } from '../services/accounts/publishAsAccount';
 import { canViewProfileDesign } from '../utils/privacyHelpers';
+import { qualityExportRecords } from '../services/quality/store/exportRecords';
 import { sendErrorResponse, sendSuccessResponse, validateRequired } from '../utils/apiHelpers';
 import { getRequiredOxyUserId as getAuthenticatedUserId } from '@oxy.so/core/server';
 import type { TrackSummary, PodcastSummary } from '@syra.fm/sdk';
@@ -778,9 +779,9 @@ router.delete('/settings/behavior', async (req: AuthRequest, res: Response) => {
  * which spikes memory (and can OOM the task) for large accounts. Nothing is
  * truncated: every matching document is emitted.
  *
- * Line shape: `{"type":"meta"|"post"|"bookmark"|"like"|"settings","data":<doc>}`.
+ * Line shape: `{"type":"meta"|"post"|"bookmark"|"like"|"qualitySignal"|"accountQuality"|"settings","data":<doc>}`.
  * A single `meta` line comes first, then all posts, bookmarks, and likes, then
- * the settings document.
+ * the quality signals and the account's quality note, then the settings document.
  */
 router.post('/export', async (req: AuthRequest, res: Response) => {
   const oxyUserId = getAuthenticatedUserId(req);
@@ -862,6 +863,10 @@ router.post('/export', async (req: AuthRequest, res: Response) => {
       if (page.length < EXPORT_PAGE_SIZE) break;
       const last = page[page.length - 1];
       likeCursor = { createdAt: last.createdAt, id: last.id };
+    }
+
+    for await (const { type, data } of qualityExportRecords(oxyUserId, EXPORT_PAGE_SIZE)) {
+      writeLine(type, data);
     }
 
     const settings = await loadUserSettings(oxyUserId);

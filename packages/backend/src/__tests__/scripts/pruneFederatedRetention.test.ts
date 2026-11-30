@@ -29,6 +29,7 @@ import {
 } from '../../db/schema/federation';
 import { REPORT_CATEGORIES, reports } from '../../db/schema/moderation';
 import { polls } from '../../db/schema/polls';
+import { postQuality, qualitySignals } from '../../db/schema/quality';
 import { posts } from '../../db/schema/posts';
 import { postContentVariants } from '../../db/schema/postContent';
 import { upsertRemoteFollowEdges } from '../../db/federation/remoteGraphRepository';
@@ -252,6 +253,31 @@ describe('which posts go', () => {
 
     expect(report.posts?.deleted).toBe(1);
     expect(await getDb().select().from(postOriginEngagement)).toEqual([]);
+  });
+
+  it('deletes a judged post, and the verdict and signals on it with it', async () => {
+    const post = await federated();
+    await getDb().insert(postQuality).values({
+      postId: post.id,
+      judge: 'rules',
+      verdict: 'junk',
+      reason: 'image_farm',
+      revision: 1,
+      judgedAt: RECENT,
+    });
+    await getDb()
+      .insert(qualitySignals)
+      .values({ source: 'jury', sourceRef: post.id, verdict: 'junk', postId: post.id });
+
+    const report = await run();
+
+    expect(report.posts?.deleted).toBe(1);
+    expect(await getDb().select().from(postQuality).where(eq(postQuality.postId, post.id))).toEqual(
+      [],
+    );
+    expect(
+      await getDb().select().from(qualitySignals).where(eq(qualitySignals.postId, post.id)),
+    ).toEqual([]);
   });
 
   it('keeps what a local user engaged with or depends on', async () => {
