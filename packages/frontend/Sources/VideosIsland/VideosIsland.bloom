@@ -5,9 +5,9 @@
 // the reels as JSON and carries out what the reader does, sent back as `onIntent`
 // (`VideosData.bloom`).
 //
-// Not drawn yet: the follow button, the repost bubble, the scrubber, picture in picture, and the
-// overlay's gradient (Bloom's LinearGradient, its own pull request). The text keeps its shadows
-// over the video meanwhile.
+// The overlay sits on `VideoItem`'s gradient (clear, black at 30% by 0.4, 80% by 0.7, then black),
+// and the author's row has `FollowButton` for a reel by someone else. Not drawn yet: the repost
+// bubble, the scrubber and picture in picture.
 
 import FeedIsland
 
@@ -79,29 +79,43 @@ struct ReelPage: View, Equatable {
           onIntent: { kind in send(kind) },
         )
       }
-      HStack(alignment: .bottom, spacing: .none) {
-        ReelCaption(reel: reel, labels: labels, onProfile: { send("profile") })
-          .grow()
-          .padding(.trailing, .lg)
-        ActionBar {
-          Action(.like, labels.like).count(reel.likes).active(reel.isLiked).tint(.error).onPress { send("like") }
-          if reel.canReply {
-            Action(.reply, labels.reply).count(reel.replies).onPress { send("reply") }
+      ZStack {
+        // `VideoItem`'s shade, under the overlay and as tall as it (React Native's
+        // `GRADIENT_COLORS` at `GRADIENT_LOCATIONS`). It has no press, so taps reach the video.
+        LinearGradient(
+          stops: [
+            Gradient.Stop(color: .clear, location: 0),
+            Gradient.Stop(color: .black.opacity(0.3), location: 0.4),
+            Gradient.Stop(color: .black.opacity(0.8), location: 0.7),
+            Gradient.Stop(color: .black, location: 1),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+        HStack(alignment: .bottom, spacing: .none) {
+          ReelCaption(reel: reel, labels: labels, onProfile: { send("profile") }, onFollow: { send("follow") })
+            .grow()
+            .padding(.trailing, .lg)
+          ActionBar {
+            Action(.like, labels.like).count(reel.likes).active(reel.isLiked).tint(.error).onPress { send("like") }
+            if reel.canReply {
+              Action(.reply, labels.reply).count(reel.replies).onPress { send("reply") }
+            }
+            Action(.repost, labels.repost).count(reel.reposts).active(reel.isReposted).tint(.success).onPress { send("repost") }
+            Action(.sendPlane, labels.send).onPress { send("send") }
+            Action(.bookmark, labels.save).active(reel.isSaved).onPress { send("save") }
+            Action(.share, labels.share).onPress { send("share") }
           }
-          Action(.repost, labels.repost).count(reel.reposts).active(reel.isReposted).tint(.success).onPress { send("repost") }
-          Action(.sendPlane, labels.send).onPress { send("send") }
-          Action(.bookmark, labels.save).active(reel.isSaved).onPress { send("save") }
-          Action(.share, labels.share).onPress { send("share") }
+          .size(.lg)
+          .axis(.vertical)
+          .tint(.onImage)
+          .showZeroCounts()
+          .countFormat(compactCount)
         }
-        .size(.lg)
-        .axis(.vertical)
-        .tint(.onImage)
-        .showZeroCounts()
-        .countFormat(compactCount)
+        .padding(.horizontal, .lg)
+        .padding(.top, .xl)
+        .padding(.bottom, bottomInset + 20.0)
       }
-      .padding(.horizontal, .lg)
-      .padding(.top, .xl)
-      .padding(.bottom, bottomInset + 20.0)
     }
     // The overlay at the page's foot; the video fills the page.
     .alignment(.bottom)
@@ -124,29 +138,48 @@ struct ReelCaption: View {
   let reel: VideoReel
   let labels: VideoLabels
   let onProfile: () -> Void
+  /// The follow button pressed: React Native follows or unfollows the author.
+  let onFollow: () -> Void
 
   @State private var expanded: Bool = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
-      HStack(alignment: .center, spacing: "10") {
-        Avatar(reel.author.avatar ?? "").size(.md)
-        VStack(alignment: .leading, spacing: .none) {
-          HStack(alignment: .center, spacing: .xs) {
-            Text(reel.author.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
-            if reel.author.isVerified {
-              Icon(.verifiedBadgeFill).size("14").foregroundStyle(.info).padding(.leading, .xxs)
+      HStack(alignment: .center, spacing: .md) {
+        HStack(alignment: .center, spacing: "10") {
+          Avatar(reel.author.avatar ?? "").size(.md)
+          VStack(alignment: .leading, spacing: .none) {
+            HStack(alignment: .center, spacing: .xs) {
+              Text(reel.author.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+              if reel.author.isVerified {
+                Icon(.verifiedBadgeFill).size("14").foregroundStyle(.info).padding(.leading, .xxs)
+              }
             }
+            HStack(alignment: .center, spacing: "6") {
+              Icon(.music2).size("13").foregroundStyle(.white)
+              Text("\(labels.originalAudio) · @\(reel.author.handle)").font(.xs).weight(.medium).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+            }
+            .padding(.top, .xxs)
           }
-          HStack(alignment: .center, spacing: "6") {
-            Icon(.music2).size("13").foregroundStyle(.white)
-            Text("\(labels.originalAudio) · @\(reel.author.handle)").font(.xs).weight(.medium).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
-          }
-          .padding(.top, .xxs)
+          .grow()
         }
         .grow()
+        .onPress { onProfile() }
+        // `FollowButton` at `sm`, as `VideoItem` draws Oxy's: it waits while the follow is unknown
+        // or on its way.
+        if reel.showFollow {
+          FollowButton(
+            Binding(get: reel.isFollowing, set: { _ in onFollow() }),
+            {
+              label: labels.follow,
+              followingLabel: labels.following,
+              accessibilityLabel: "\(reel.isFollowing ? labels.following : labels.follow) @\(reel.author.handle)",
+            }
+          )
+          .size(.sm)
+          .loading(reel.followBusy)
+        }
       }
-      .onPress { onProfile() }
       if !reel.caption.isEmpty {
         if expanded {
           Text(reel.caption).font(.sm).leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")

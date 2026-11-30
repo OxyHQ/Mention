@@ -33,7 +33,21 @@ export interface VideoIslandReel {
   isReposted: boolean;
   isSaved: boolean;
   canReply: boolean;
+  showFollow: boolean;
+  isFollowing: boolean;
+  followBusy: boolean;
 }
+
+/** The reel author's follow, as `VideoItem`'s follow button reads it (Oxy's `FollowButton`). */
+export interface VideoIslandFollow {
+  /** The author is someone other than the reader (`showOnVideoFollow`). */
+  show: boolean;
+  isFollowing: boolean;
+  /** Not known yet, or a follow on its way: the button waits, as Oxy's does. */
+  busy: boolean;
+}
+
+const NO_FOLLOW: VideoIslandFollow = { show: false, isFollowing: false, busy: false };
 
 export interface VideoIslandLabels {
   originalAudio: string;
@@ -45,6 +59,8 @@ export interface VideoIslandLabels {
   send: string;
   save: string;
   share: string;
+  follow: string;
+  following: string;
 }
 
 export interface VideosIslandProps {
@@ -59,6 +75,7 @@ export function videoIslandReel(
   item: VideoIslandSource,
   t: TFunction,
   replies?: number,
+  follow: VideoIslandFollow = NO_FOLLOW,
 ): VideoIslandReel {
   const caption = item.content?.text?.trim() || '';
   return {
@@ -80,6 +97,9 @@ export function videoIslandReel(
     isReposted: Boolean(item.viewerState?.isBoosted),
     isSaved: Boolean(item.viewerState?.isSaved),
     canReply: postAcceptsReplies(item),
+    showFollow: follow.show,
+    isFollowing: follow.isFollowing,
+    followBusy: follow.busy,
   };
 }
 
@@ -94,5 +114,7 @@ export function videoIslandLabels(t: TFunction): VideoIslandLabels {
     send: t('videos.sendInAllo'),
     save: t('postActions.save'),
     share: t('videos.share'),
+    follow: t('common.follow'),
+    following: t('common.following'),
   };
 }

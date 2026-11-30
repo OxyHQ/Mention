@@ -5,10 +5,19 @@
  * its chrome (the feed tabs over it); the island reports the page in front (`page`) and what the
  * reader does, and the tab carries it out as `VideoItem` does.
  */
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useScreen } from '@oxy.so/bloom/screen';
+import { toast } from '@oxy.so/bloom/toast';
+import { useEntities } from '@oxy.so/bloom-data';
+import {
+  User as UserRecord,
+  useAuth,
+  useFollow,
+  useFollowErrorMessage,
+} from '@oxy.so/services/ui/client';
+import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 import { benchMark } from '@/lib/bench';
 import { useRouter } from '@/lib/navigation/router';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
@@ -19,6 +28,7 @@ import {
   useIslandTheme,
 } from '@/components/Feed/island/islandHost';
 import {
+  type VideoIslandFollow,
   type VideoIslandSource,
   type VideosIslandProps,
   videoIslandLabels,
@@ -65,10 +75,11 @@ export function VideosIslandList<T extends VideoIslandSource>({
   const bottomInset =
     (screen.bottomInsetHandled ?? screen.contentInsetsHandled) ? 0 : screen.bottomInset;
   const { colorPreset, scheme, colors } = useIslandTheme(key);
+  const follow = useReelFollows(videos);
 
   const json = useMemo(() => {
     const props: VideosIslandProps = {
-      reels: videos.map((item) => videoIslandReel(item, t)),
+      reels: videos.map((item) => videoIslandReel(item, t, undefined, follow.of(item))),
       labels: videoIslandLabels(t),
       videoMuted: muted,
       bottomInset,
@@ -77,7 +88,7 @@ export function VideosIslandList<T extends VideoIslandSource>({
     benchMark('videos-props');
     islands?.setProps(key, text);
     return text;
-  }, [videos, t, muted, bottomInset]);
+  }, [videos, t, muted, bottomInset, follow]);
 
   useIslandIntents(key, (intent) => {
     if (intent.kind === 'more') {
@@ -111,6 +122,9 @@ export function VideosIslandList<T extends VideoIslandSource>({
       case 'mute':
         onMutedChange(!muted);
         return;
+      case 'follow':
+        follow.toggle(item);
+        return;
       case 'profile': {
         // The author's videos tab, as `VideoItem`'s author press does.
         const href = profileHrefForUser(item.user, 'videos');
@@ -133,6 +147,88 @@ export function VideosIslandList<T extends VideoIslandSource>({
       />
     </View>
   );
+}
+
+/**
+ * The reels' authors' follows, as `VideoItem`'s follow button (Oxy's `FollowButton`, through
+ * Mention's) keeps them: shown for someone other than the reader, waiting while unknown or on its
+ * way, resolved in one batch. A follow that lands moves the feed's ranking evidence (Mention's
+ * `FollowButton`); one that fails says why.
+ */
+function useReelFollows<T extends VideoIslandSource>(videos: readonly T[]) {
+  const viewerId = useAuth().user?.id;
+  const ids = useMemo(() => {
+    const unique = new Set<string>();
+    for (const item of videos) {
+      const id = item.user?.id;
+      if (id && id !== viewerId) unique.add(id);
+    }
+    return [...unique];
+  }, [videos, viewerId]);
+  const result = useFollow(ids);
+  const multi = 'followData' in result ? result : undefined;
+  const followData = multi?.followData;
+  const toggleFollowForUser = multi?.toggleFollowForUser;
+  const fetchAllStatuses = multi?.fetchAllStatuses;
+  const clearErrorForUser = multi?.clearErrorForUser;
+  // Known: the store holds the reader's relationship to them (Oxy's `isKnown`).
+  const people = useEntities(UserRecord, ids);
+  const known = useMemo(() => {
+    const set = new Set<string>();
+    ids.forEach((id, index) => {
+      if (typeof people[index]?.relationship?.isFollowing === 'boolean') set.add(id);
+    });
+    return set;
+  }, [ids, people]);
+  useEffect(() => {
+    if (ids.some((id) => !known.has(id))) void fetchAllStatuses?.();
+  }, [ids, known, fetchAllStatuses]);
+
+  const describe = useFollowErrorMessage();
+  const pending = useRef(new Set<string>());
+  useEffect(() => {
+    for (const id of pending.current) {
+      const entry = followData?.[id];
+      if (!entry || entry.isLoading) continue;
+      pending.current.delete(id);
+      if (entry.error) {
+        toast.error(describe(entry.error));
+        clearErrorForUser?.(id);
+      } else if (viewerId) {
+        notifyFeedRankingChanged(viewerId);
+      }
+    }
+  }, [followData, describe, clearErrorForUser, viewerId]);
+
+  const of = useCallback(
+    (item: VideoIslandSource): VideoIslandFollow => {
+      const id = item.user?.id;
+      if (!id || id === viewerId) return { show: false, isFollowing: false, busy: false };
+      const entry = followData?.[id];
+      return {
+        show: true,
+        isFollowing: Boolean(entry?.isFollowing) && known.has(id),
+        busy: !known.has(id) || Boolean(entry?.isLoading),
+      };
+    },
+    [followData, known, viewerId],
+  );
+  const toggle = useCallback(
+    (item: VideoIslandSource) => {
+      const id = item.user?.id;
+      if (!id || !toggleFollowForUser) return;
+      const entry = followData?.[id];
+      // Ignored while unknown or on its way, as Oxy's button is.
+      if (!known.has(id) || entry?.isLoading) return;
+      pending.current.add(id);
+      toggleFollowForUser(id).catch(() => {
+        pending.current.delete(id);
+        toast.error(describe(null));
+      });
+    },
+    [followData, known, toggleFollowForUser, describe],
+  );
+  return useMemo(() => ({ of, toggle }), [of, toggle]);
 }
 
 const styles = StyleSheet.create({

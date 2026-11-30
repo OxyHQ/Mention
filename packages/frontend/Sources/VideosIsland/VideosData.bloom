@@ -4,8 +4,9 @@
 // writes the same shapes.
 //
 // The intents are the feed's (`FeedIntent`), each by the reel's post id: `page` (the reel now in
-// front), `like`, `reply`, `repost`, `save`, `send`, `share`, `profile` (its author), `mute` (the
-// video pressed: sound on or off, React Native's `useVideoMuteStore`), `more` (the list's end).
+// front), `like`, `reply`, `repost`, `save`, `send`, `share`, `profile` (its author), `follow` (its
+// author, followed or unfollowed), `mute` (the video pressed: sound on or off, React Native's
+// `useVideoMuteStore`), `more` (the list's end).
 
 import FeedIsland
 
@@ -31,6 +32,12 @@ public struct VideoReel: Codable, Identifiable, Equatable {
   public var isSaved: Bool = false
   /// Replies are open: the reply action shows.
   public var canReply: Bool = true
+  /// The follow button shows: the author is someone other than the reader (`showOnVideoFollow`).
+  public var showFollow: Bool = false
+  /// The reader follows the author.
+  public var isFollowing: Bool = false
+  /// The follow is not known yet, or a follow or unfollow is on its way: the button waits.
+  public var followBusy: Bool = false
 }
 
 /// The strings the reel draws (`videos.*`), in the reader's language.
@@ -45,4 +52,6 @@ public struct VideoLabels: Codable, Equatable {
   public var send: String = "Send in Allo"
   public var save: String = "Save"
   public var share: String = "Share"
+  public var follow: String = "Follow"
+  public var following: String = "Following"
 }

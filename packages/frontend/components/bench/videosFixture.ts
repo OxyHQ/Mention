@@ -38,6 +38,14 @@ const CAPTIONS = [
   'Sunday',
 ];
 
+/**
+ * The reader's follows of the fixture's authors, known from the start: every other author is
+ * followed, so both follow buttons' states draw (Follow and Following) with no status read.
+ */
+export const BENCH_FOLLOWS: Record<string, boolean> = Object.fromEntries(
+  NAMES.map((_, i) => [`bench-user-${i}`, i % 2 === 0]),
+);
+
 function author(i: number): PostUser {
   const name = NAMES[i % NAMES.length] ?? 'Bench';
   return {
