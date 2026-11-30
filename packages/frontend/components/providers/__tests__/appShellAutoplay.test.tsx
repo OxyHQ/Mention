@@ -11,6 +11,7 @@ import { AppShellProviders } from '../AppShellProviders';
 
 const mockPlaybackProps: Array<{ autoplay?: boolean }> = [];
 jest.mock('@oxy.so/bloom/video-playback', () => ({
+  ...jest.requireActual('@oxy.so/bloom/video-playback'),
   VideoPlaybackProvider: (props: { autoplay?: boolean; children: React.ReactNode }) => {
     mockPlaybackProps.push({ autoplay: props.autoplay });
     return props.children;

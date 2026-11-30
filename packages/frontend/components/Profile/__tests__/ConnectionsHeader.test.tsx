@@ -15,9 +15,11 @@ let mockProfile: {
 const mockPush = jest.fn();
 
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: (props: object) => <header {...props} />,
 }));
 jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
   Tabs: () => null,
   TabsTrigger: () => null,
 }));

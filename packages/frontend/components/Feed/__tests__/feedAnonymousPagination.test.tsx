@@ -40,6 +40,7 @@ jest.mock('react-native-reanimated', () => {
   const React_ = require('react') as typeof import('react');
   const { View: RNView } = require('react-native') as typeof import('react-native');
   return {
+    ...jest.requireActual('react-native-reanimated'),
     __esModule: true,
     default: {
       createAnimatedComponent: (component: unknown) => component,
@@ -109,15 +110,24 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { primary: '#1d9bf0', border: '#e1e8ed', background: '#fff' } }),
 }));
 jest.mock('@oxy.so/bloom/error-boundary', () => ({
+  ...jest.requireActual('@oxy.so/bloom/error-boundary'),
   ErrorBoundary: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
-jest.mock('@oxy.so/bloom/scroll', () => ({ useScrollRestoration: () => undefined }));
-jest.mock('@oxy.so/bloom/layout', () => ({ useHeaderDockInset: () => 0 }));
+jest.mock('@oxy.so/bloom/scroll', () => ({
+  ...jest.requireActual('@oxy.so/bloom/scroll'),
+  useScrollRestoration: () => undefined,
+}));
+jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
+  useHeaderDockInset: () => 0,
+}));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
 }));
@@ -134,6 +144,7 @@ jest.mock('@/utils/feedTelemetry', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/video-playback', () => ({
+  ...jest.requireActual('@oxy.so/bloom/video-playback'),
   VideoViewabilityProvider: ({ children }: { children?: React.ReactNode }) => children ?? null,
   VideoViewabilityScope: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));

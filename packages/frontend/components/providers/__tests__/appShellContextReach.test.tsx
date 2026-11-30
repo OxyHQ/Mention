@@ -41,11 +41,13 @@ import { signOutForTests } from '@/test-support/accountScope';
 // NESTING this test is about — AppShellProviders and the surface host's place
 // in AppProviders — is the real one.
 jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
   initialWindowMetrics: null,
 }));
 
 jest.mock('react-native-gesture-handler', () => ({
+  ...jest.requireActual('react-native-gesture-handler'),
   GestureHandlerRootView: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -73,6 +75,7 @@ jest.mock('@/components/AppSplashScreen', () => ({
 // Reanimated's real entry pulls in the worklets native module, which has no host
 // here; a minimal stub.
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   useSharedValue: (initial: number) => ({ value: initial }),
   useAnimatedReaction: () => {},
   // `TabPagerProvider` settles the bar's highlight onto whatever tab the route
@@ -81,6 +84,7 @@ jest.mock('react-native-reanimated', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   usePathname: () => '/',
   useIsFocused: () => true,
@@ -161,6 +165,7 @@ jest.mock('@/components/providers/CommunityNoteProvider', () => ({
 // from where the navigation is mounted — over a pass-through Bloom provider,
 // which Bloom's own tests cover.
 jest.mock('@oxy.so/bloom/tab-pager/expo-router', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tab-pager/expo-router'),
   TabPagerProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@/hooks/useUnreadCount', () => ({ useUnreadCount: () => 0 }));
@@ -176,6 +181,7 @@ jest.mock('@oxy.so/bloom/surfaces', () => {
   const listeners = new Set<() => void>();
   const surface = { dismiss: () => {}, present: () => Promise.resolve() };
   return {
+    ...jest.requireActual('@oxy.so/bloom/surfaces'),
     present: (render: (surface: unknown) => React.ReactNode) => {
       stack = [...stack, render];
       for (const listener of listeners) listener();

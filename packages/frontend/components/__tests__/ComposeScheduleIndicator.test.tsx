@@ -26,6 +26,7 @@ import PostHeader from '@/components/Post/PostHeader';
 
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -52,6 +53,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -64,14 +66,30 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/hooks', () => ({ useHaptics: () => jest.fn() }));
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
+  useHaptics: () => jest.fn(),
+}));
 jest.mock('@oxy.so/bloom/pressable-scale', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PressableScale: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/pressable-scale'),
+    PressableScale: TouchableOpacity,
+  };
 });
-jest.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: () => null }));
-jest.mock('@oxy.so/bloom/icons', () => ({ RiChat3Fill: () => null, RiMoreFill: () => null }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/avatar-group', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar-group'),
+  AvatarGroup: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiChat3Fill: () => null,
+  RiMoreFill: () => null,
+}));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 // The federated badge drags Bloom's dialog into the module graph and never
 // renders here: `PostHeader` only mounts it for a federated author.
 jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));

@@ -2,7 +2,10 @@ import { act, create } from 'react-test-renderer';
 import { useImageTransition } from '../useImageTransition';
 
 let mockReduced = false;
-jest.mock('@oxy.so/bloom/hooks', () => ({ usePrefersReducedMotion: () => mockReduced }));
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
+  usePrefersReducedMotion: () => mockReduced,
+}));
 
 it('drops the cross-fade for a viewer who asked for less motion', () => {
   let value = -1;

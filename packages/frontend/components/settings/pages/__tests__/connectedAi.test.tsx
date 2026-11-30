@@ -45,6 +45,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/settings-modal'),
   SettingsSection: require('react-native').View,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
@@ -52,6 +53,7 @@ jest.mock('@oxy.so/bloom/button', () => {
   const { Text, TouchableOpacity } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({ children, onPress }: { children: React.ReactNode; onPress?: () => void }) => (
       <TouchableOpacity accessibilityRole="button" onPress={onPress}>
         <Text>{children}</Text>
@@ -61,11 +63,23 @@ jest.mock('@oxy.so/bloom/button', () => {
 });
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Loading: () => <View testID="spinner" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
+    Loading: () => <View testID="spinner" />,
+  };
 });
-jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({ RiSparklingLine: () => null }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/icon-circle', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icon-circle'),
+  IconCircle: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiSparklingLine'),
+  RiSparklingLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn(async () => true) }));
 

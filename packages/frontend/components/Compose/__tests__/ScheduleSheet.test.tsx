@@ -1,6 +1,8 @@
 import type React from 'react';
+import { StyleSheet } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import ScheduleSheet, { parseDateTime } from '../ScheduleSheet';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 
 const mockToast = jest.fn();
 
@@ -12,27 +14,36 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { border: '#333', card: '#fff', error: '#dc2626' } }),
 }));
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 
 /** Bloom's pickers own their popups; the sheet's contract is the values it
  *  hands them and what it does with what they report. */
 jest.mock('@oxy.so/bloom/date-picker', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/date-picker'),
     DatePicker: (props: Record<string, unknown>) => <View {...props} />,
     TimeField: (props: Record<string, unknown>) => <View {...props} />,
   };
 });
 jest.mock('@oxy.so/bloom/field', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Field: ({ children }: { children?: React.ReactNode }) => <View>{children}</View> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/field'),
+    Field: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+  };
 });
 jest.mock('@oxy.so/bloom/button', () => {
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({ children, ...props }: { children?: React.ReactNode } & Record<string, unknown>) => (
       <Pressable {...props}>
         <Text>{children}</Text>
@@ -42,7 +53,10 @@ jest.mock('@oxy.so/bloom/button', () => {
 });
 jest.mock('@oxy.so/bloom/card', () => {
   const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Card: (props: Record<string, unknown>) => <Pressable {...props} /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    Card: (props: Record<string, unknown>) => <Pressable {...props} />,
+  };
 });
 
 const byTestID = (tree: TestRenderer.ReactTestRenderer, testID: string) => {
@@ -51,18 +65,27 @@ const byTestID = (tree: TestRenderer.ReactTestRenderer, testID: string) => {
   return node;
 };
 
+/** The host view a node is laid out in; the language's own components draw no host. */
+const hostParent = (node: TestRenderer.ReactTestInstance) => {
+  let parent = node.parent;
+  while (parent && typeof parent.type !== 'string') parent = parent.parent;
+  return parent;
+};
+
 const renderSheet = (onSelect: (date: Date) => void, scheduledAt: Date | null = null) => {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ScheduleSheet
-        scheduledAt={scheduledAt}
-        options={[]}
-        onSelect={onSelect}
-        onClear={() => {}}
-        onClose={() => {}}
-        formatLabel={(date) => date.toISOString()}
-      />,
+      <BloomThemeProvider fonts={false}>
+        <ScheduleSheet
+          scheduledAt={scheduledAt}
+          options={[]}
+          onSelect={onSelect}
+          onClear={() => {}}
+          onClose={() => {}}
+          formatLabel={(date) => date.toISOString()}
+        />
+      </BloomThemeProvider>,
     );
   });
   if (!tree) throw new Error('ScheduleSheet failed to render');
@@ -151,10 +174,11 @@ describe('ScheduleSheet custom time', () => {
 
   it('puts Close and Schedule in one footer row, as Bloom buttons', () => {
     const tree = renderSheet(jest.fn());
-    const close = byTestID(tree, 'scheduleSheetClose');
-    const apply = byTestID(tree, 'scheduleSheetApply');
-    expect(close.parent).toBe(apply.parent);
-    expect(close.parent?.props.className).toContain('flex-row');
+    const close = hostParent(byTestID(tree, 'scheduleSheetClose'));
+    const apply = hostParent(byTestID(tree, 'scheduleSheetApply'));
+    expect(close).toBe(apply);
+    // The footer is a language row: a host whose style lays its children out in a row.
+    expect(StyleSheet.flatten(close?.props.style)?.flexDirection).toBe('row');
     act(() => tree.unmount());
   });
 });

@@ -16,8 +16,14 @@ import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu';
 let mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { error: '#f00' } }) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { error: '#f00' } }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

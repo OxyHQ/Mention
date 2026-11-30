@@ -114,31 +114,42 @@ jest.mock('@/components/NotificationsList', () => {
   };
 });
 jest.mock('@oxy.so/bloom/error-boundary', () => ({
+  ...jest.requireActual('@oxy.so/bloom/error-boundary'),
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/screen', () => {
   const React = require('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/screen'),
     Screen: ({ children, header }: { children: React.ReactNode; header: React.ReactNode }) =>
       React.createElement(React.Fragment, null, header, children),
   };
 });
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: ({ actions }: { actions: React.ReactNode }) => actions,
 }));
 jest.mock('@oxy.so/bloom/button', () => {
   const React = require('react');
-  return { Button: (props: Record<string, unknown>) => React.createElement('button', props) };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button: (props: Record<string, unknown>) => React.createElement('button', props),
+  };
 });
 jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
   Tabs: ({ children }: { children: React.ReactNode }) => children,
   TabsTrigger: () => null,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { border: '', primary: '', textSecondary: '' } }),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: mockT }) }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/hooks/useUnreadCount', () => ({ useUnreadCount: () => 1 }));

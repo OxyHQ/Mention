@@ -8,7 +8,10 @@ const mockImageResolver = jest.fn((id: string, variant: string) =>
   id ? `https://photo.test/${id}/${variant}` : undefined,
 );
 const mockCapability = jest.fn(() => ({ sharedLiveRendering: true }));
-jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: (props: unknown) => mockAvatar(props) }));
+jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
+  Avatar: (props: unknown) => mockAvatar(props),
+}));
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
@@ -39,12 +42,17 @@ jest.mock('react-native', () => {
   return mock;
 });
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   __esModule: true,
-  default: { View: jest.requireActual('react-native').View },
+  default: {
+    ...jest.requireActual('react-native-reanimated').default,
+    View: jest.requireActual('react-native').View,
+  },
   useAnimatedStyle: () => ({}),
   Extrapolation: { CLAMP: 'clamp' },
 }));
 jest.mock('@oxy.so/bloom/image-resolver', () => ({
+  ...jest.requireActual('@oxy.so/bloom/image-resolver'),
   useImageResolver: () => mockImageResolver,
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({
@@ -54,6 +62,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 jest.mock('@oxy.so/bloom/zoomable-media-gallery', () => {
   const React = jest.requireActual('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/zoomable-media-gallery'),
     ZoomableMediaGallery: React.forwardRef(function MockZoomableGallery(
       _props: unknown,
       ref: unknown,
@@ -123,9 +132,10 @@ it('shows the stored character without clipping or opening a photo, and tolerate
       />,
     );
   });
-  expect(tree.root.findAllByProps({ accessibilityLabel: 'Profile avatar' })[0].props.disabled).toBe(
-    false,
-  );
+  // An enabled press is one with no `disabled` (the language writes none while it is false).
+  expect(
+    Boolean(tree.root.findAllByProps({ accessibilityLabel: 'Profile avatar' })[0].props.disabled),
+  ).toBe(false);
   act(() => tree.unmount());
 });
 
@@ -148,13 +158,15 @@ it('a failed photo disables zoom, while replacement and late old errors keep the
     true,
   );
   act(() => tree.update(<ZoomableAvatar source="https://photo.test/second.jpg" />));
-  expect(tree.root.findAllByProps({ accessibilityLabel: 'Profile avatar' })[0].props.disabled).toBe(
-    false,
-  );
+  // An enabled press is one with no `disabled` (the language writes none while it is false).
+  expect(
+    Boolean(tree.root.findAllByProps({ accessibilityLabel: 'Profile avatar' })[0].props.disabled),
+  ).toBe(false);
   act(() => oldError());
-  expect(tree.root.findAllByProps({ accessibilityLabel: 'Profile avatar' })[0].props.disabled).toBe(
-    false,
-  );
+  // An enabled press is one with no `disabled` (the language writes none while it is false).
+  expect(
+    Boolean(tree.root.findAllByProps({ accessibilityLabel: 'Profile avatar' })[0].props.disabled),
+  ).toBe(false);
   const replacement = mockAvatar.mock.lastCall?.[0] as typeof props;
   if (!replacement) throw new Error('Replacement avatar did not render');
   act(() => replacement.onImageError());

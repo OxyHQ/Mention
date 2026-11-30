@@ -26,8 +26,9 @@ jest.mock('react-native-webview', () => ({
 jest.mock('react-native-reanimated', () => {
   const { View } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('react-native-reanimated'),
     __esModule: true,
-    default: { View },
+    default: { ...jest.requireActual('react-native-reanimated').default, View },
     measure: () => null,
     runOnJS: (fn: unknown) => fn,
     useAnimatedRef: () => ({ current: null }),
@@ -35,9 +36,13 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 
-jest.mock('expo-router', () => ({ useFocusEffect: () => undefined }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useFocusEffect: () => undefined,
+}));
 
 jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 

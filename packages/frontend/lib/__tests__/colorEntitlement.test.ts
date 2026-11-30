@@ -19,6 +19,7 @@ import {
  * viewer clears it.
  */
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   FREE_COLOR_NAMES: ['teal', 'blue', 'red', 'unsupported-free'],
   HANDLE_COLOR_NAMES: ['oxy', 'faircoin'],
   PREMIUM_COLOR_NAMES: ['mono'],

@@ -17,9 +17,18 @@ const mockOpenExternalLink = jest.fn().mockResolvedValue(undefined);
 jest.mock('@/utils/openExternalLink', () => ({
   openExternalLink: (...args: unknown[]) => mockOpenExternalLink(...args),
 }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { text: '#000' } }) }));
-jest.mock('@oxy.so/bloom/icons/RiDownloadLine', () => ({ RiDownloadLine: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiGlobalLine', () => ({ RiGlobalLine: () => null }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { text: '#000' } }),
+}));
+jest.mock('@oxy.so/bloom/icons/RiDownloadLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiDownloadLine'),
+  RiDownloadLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiGlobalLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiGlobalLine'),
+  RiGlobalLine: () => null,
+}));
 let mockPlayStoreUrl = '';
 jest.mock('@/config', () => ({
   ALLO_APP_STORE_URL: '',

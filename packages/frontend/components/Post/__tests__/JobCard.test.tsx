@@ -6,6 +6,7 @@ import type { PostJobContent } from '@mention/shared-types';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: (...args: unknown[]) => mockPush(...args) },
 }));
@@ -26,6 +27,7 @@ jest.mock('@oxy.so/core/logger', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/badge', () => ({
+  ...jest.requireActual('@oxy.so/bloom/badge'),
   Badge: ({ content }: { content: string }) => content,
 }));
 

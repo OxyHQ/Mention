@@ -7,7 +7,10 @@ jest.mock('@/utils/api', () => ({
   authenticatedClient: { get: (...args: unknown[]) => mockGet(...args) },
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { primary: '#000' } }) }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { primary: '#000' } }),
+}));
 
 let latest: InfiniteCatalogSearch<{ id: string }>;
 function Probe({ query, type = 'podcast' }: { query: string; type?: 'song' | 'podcast' }) {

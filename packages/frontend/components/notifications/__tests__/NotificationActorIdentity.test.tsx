@@ -21,6 +21,7 @@ import type { TRawNotification } from '@/types/validation';
 
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -53,7 +54,10 @@ jest.mock('react-i18next', () => ({
     t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
   }),
 }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: jest.fn() }),
+}));
 jest.mock('expo-image', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
   return { Image: () => <RNView /> };
@@ -63,25 +67,40 @@ jest.mock('expo-image', () => {
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
     Avatar: ({ source }: { source?: string | null }) => (
       <RNText testID="strip-avatar">{source ?? ''}</RNText>
     ),
   };
 });
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiCheckboxCircleFill: () => null,
   RiCloseCircleLine: () => null,
 }));
-jest.mock('@oxy.so/bloom/subtle-hover', () => ({ SubtleHover: () => null }));
+jest.mock('@oxy.so/bloom/subtle-hover', () => ({
+  ...jest.requireActual('@oxy.so/bloom/subtle-hover'),
+  SubtleHover: () => null,
+}));
 // The row paints the surface it landed on. Bloom's `styles` subpath ships
 // untranspiled ESM, so it is stubbed here like every other Bloom subpath in
 // this file; the colour only has to be a colour.
-jest.mock('@oxy.so/bloom/styles', () => ({ useSurfaceFill: () => '#ffffff' }));
+jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'),
+  useSurfaceFill: () => '#ffffff',
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666', primary: '#000', border: '#eee' } }),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: (user?: { username?: string | null } | null): string | null => {
     const username = (user?.username ?? '').trim().replace(/^@/, '');

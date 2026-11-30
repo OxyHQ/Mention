@@ -13,9 +13,16 @@ jest.mock('@/services/insightsService', () => ({
 }));
 jest.mock('@/services/commerceService', () => ({ commerceService: { metrics: jest.fn() } }));
 jest.mock('@/stores/postsStore', () => ({ usePostSelector: () => undefined }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: 'PageHeader',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
 jest.mock('@oxy.so/bloom/chart-cards', () => ({
+  ...jest.requireActual('@oxy.so/bloom/chart-cards'),
   BarListCard: 'BarListCard',
   ChartCardSurface: 'ChartCardSurface',
   ChartHeadline: 'ChartHeadline',

@@ -19,6 +19,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   APP_COLOR_PRESETS: { teal: {}, oxy: {} },
   useBloomTheme: () => ({ colorPreset: mockColorPreset, setColorPreset: mockSetColorPreset }),
 }));

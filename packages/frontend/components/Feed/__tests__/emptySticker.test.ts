@@ -11,7 +11,10 @@ import { emptySticker } from '../FeedEmptyState';
 
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'Loading',
+}));
 
 describe('emptySticker', () => {
   it.each<[FeedType, string]>([

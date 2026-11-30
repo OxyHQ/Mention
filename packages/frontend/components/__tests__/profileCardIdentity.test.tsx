@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -39,6 +40,7 @@ jest.mock('@oxy.so/bloom/avatar', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   const ReactActual = jest.requireActual<typeof import('react')>('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
     Avatar: (props: { source?: string | null; account?: unknown; motion?: string }) =>
       ReactActual.createElement(
         ReactActual.Fragment,
@@ -94,15 +96,28 @@ jest.mock('@oxy.so/services/ui/client', () => {
 });
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
-jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: () => null, Group: () => null }));
+jest.mock('@oxy.so/bloom/skeleton', () => ({
+  ...jest.requireActual('@oxy.so/bloom/skeleton'),
+  Box: () => null,
+  Group: () => null,
+}));
 jest.mock('@oxy.so/bloom/pressable-scale', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PressableScale: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/pressable-scale'),
+    PressableScale: TouchableOpacity,
+  };
 });
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: mockPush }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,

@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -96,7 +97,10 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: jest.fn() }),
+}));
 const mockPush = jest.fn();
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
@@ -107,13 +111,17 @@ jest.mock('expo-image', () => {
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <RNView /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <RNView />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity: RNTouchable, Text: RNText } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({
       children,
       onPress,
@@ -140,19 +148,25 @@ jest.mock('@oxy.so/bloom/button', () => {
 });
 
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiCheckboxCircleFill: () => null,
   RiCloseCircleLine: () => null,
 }));
-jest.mock('@oxy.so/bloom/subtle-hover', () => ({ SubtleHover: () => null }));
+jest.mock('@oxy.so/bloom/subtle-hover', () => ({
+  ...jest.requireActual('@oxy.so/bloom/subtle-hover'),
+  SubtleHover: () => null,
+}));
 // The row paints the surface it landed on. Bloom's `styles` subpath ships
 // untranspiled ESM, so it is stubbed here like every other Bloom subpath in
 // this file; the colour only has to be a colour.
 jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'),
   useSurfaceFill: () => '#ffffff',
-  tokens: { hitSlop: { md: 8 } },
+  tokens: { ...jest.requireActual('@oxy.so/bloom/styles').tokens, hitSlop: { md: 8 } },
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       primary: '#1d4ed8',
@@ -167,7 +181,10 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/services', () => ({}));
 
@@ -456,11 +473,15 @@ describe('NotificationItem — collaboration invite', () => {
     const stopPropagation = jest.fn();
     act(() => expand?.props.onPress({ stopPropagation }));
     expect(stopPropagation).toHaveBeenCalledTimes(1);
-    const profile = renderer.root.findAll(
-      (node) =>
-        node.props.className === 'flex-row items-center gap-2' &&
-        typeof node.props.onPress === 'function',
-    )[0];
+    // The first expanded actor's own row: the last press that holds its name.
+    const profile = renderer.root
+      .findAll(
+        (node) =>
+          typeof node.props.onPress === 'function' &&
+          node.findAllByType(Text).some((text) => text.props.children === 'Owner'),
+      )
+      .at(-1);
+    if (!profile) throw new Error('no expanded actor row');
     expect(profile).toBeDefined();
     act(() => profile.props.onPress({ stopPropagation }));
     expect(mockPush).toHaveBeenCalledTimes(1);

@@ -31,6 +31,7 @@ jest.mock('@/services/pollService', () => ({
 
 const mockToastError = jest.fn();
 jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
   toast: { error: (...args: unknown[]) => mockToastError(...args), success: jest.fn() },
 }));
 
@@ -38,15 +39,22 @@ jest.mock('@oxy.so/core/logger', () => ({
   createLogger: () => ({ error: jest.fn(), warn: jest.fn(), debug: jest.fn(), info: jest.fn() }),
 }));
 
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'Loading',
+}));
 jest.mock('@oxy.so/bloom/card', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+  };
 });
 // The option's labelled bar: its label and the share node PollCard hands it.
 jest.mock('@oxy.so/bloom/stat-bar', () => {
   const { Text: RNText, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/stat-bar'),
     StatBar: ({ label, icon }: { label: string; icon?: React.ReactNode }) => (
       <View>
         <RNText>{label}</RNText>

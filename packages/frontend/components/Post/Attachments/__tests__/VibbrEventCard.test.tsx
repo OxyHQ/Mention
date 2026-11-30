@@ -11,7 +11,10 @@ jest.mock('@/lib/references/vibbrEvents', () => {
     ),
   };
 });
-jest.mock('@oxy.so/bloom/video-playback', () => ({ useViewableVisible: () => true }));
+jest.mock('@oxy.so/bloom/video-playback', () => ({
+  ...jest.requireActual('@oxy.so/bloom/video-playback'),
+  useViewableVisible: () => true,
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, options: { defaultValue: string }) => options.defaultValue,

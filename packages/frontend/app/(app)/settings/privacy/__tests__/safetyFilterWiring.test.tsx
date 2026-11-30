@@ -25,6 +25,7 @@ import HiddenWordsScreen from '@/components/settings/pages/privacy/hidden-words'
 const mockInvalidate = jest.fn();
 const mockConfirm = jest.fn();
 jest.mock('@oxy.so/bloom/surfaces', () => ({
+  ...jest.requireActual('@oxy.so/bloom/surfaces'),
   confirm: (...args: unknown[]) => mockConfirm(...args),
 }));
 
@@ -50,6 +51,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     isDark: false,
     colors: {
@@ -66,22 +68,33 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Loading: () => <RNView /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
+    Loading: () => <RNView />,
+  };
 });
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/settings-modal'),
   SettingsSection: require('react-native').View,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity } = jest.requireActual('react-native');
-  return { Button: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button: TouchableOpacity,
+  };
 });
 jest.mock('@oxy.so/bloom/text-field', () => {
   const { TextInput } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/text-field'),
     TextFieldInput: ({ onValueChange, ...props }: { onValueChange: (value: string) => void }) => (
       <TextInput {...props} onChangeText={onValueChange} />
     ),
@@ -93,8 +106,14 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   OxyAuthPrompt: () => null,
 }));
 
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('@oxy.so/bloom/admonition', () => ({ Admonition: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
+jest.mock('@oxy.so/bloom/admonition', () => ({
+  ...jest.requireActual('@oxy.so/bloom/admonition'),
+  Admonition: () => null,
+}));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
 jest.mock('@/context/MentionSettingsContext', () => ({ useSettingsBack: () => jest.fn() }));
 

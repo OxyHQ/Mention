@@ -21,6 +21,7 @@ import TestRenderer, { act } from 'react-test-renderer';
  */
 
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   useSharedValue: (value: unknown) => {
     const shared = {
       value,
@@ -35,8 +36,14 @@ jest.mock('react-native-reanimated', () => ({
   withSequence: (...args: unknown[]) => args[0],
   withTiming: (value: unknown) => value,
 }));
-jest.mock('expo', () => ({ useEventListener: () => {} }));
-jest.mock('expo-video', () => ({ VideoView: () => null }));
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  useEventListener: () => {},
+}));
+jest.mock('expo-video', () => ({
+  ...jest.requireActual('expo-video'),
+  VideoView: () => null,
+}));
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: jest.fn(async () => {}),
   deactivateKeepAwake: jest.fn(async () => {}),

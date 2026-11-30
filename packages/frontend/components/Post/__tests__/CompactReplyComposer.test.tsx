@@ -28,7 +28,10 @@ jest.mock('@/stores/postsStore', () => ({
   usePostsStore: (selector: (state: { createReply: typeof mockCreateReply }) => unknown) =>
     selector({ createReply: mockCreateReply }),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('@oxy.so/bloom/chat-composer', () => ({
   CompactComposer: (props: import('@oxy.so/bloom/chat-composer').CompactComposerProps) => {
     const { TextInput: Input, Pressable } = jest.requireActual('react-native');
@@ -69,6 +72,7 @@ jest.mock('@/components/Compose/AttachmentCarouselItem', () => ({
   default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
   ScrollArea: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 

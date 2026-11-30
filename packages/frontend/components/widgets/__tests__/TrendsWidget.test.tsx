@@ -14,12 +14,22 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('@/utils/api', () => ({ api: { get: jest.fn() } }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { textSecondary: '#777' } }),
 }));
-jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: 'skeleton-box' }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'text' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'button' }));
+jest.mock('@oxy.so/bloom/skeleton', () => ({
+  ...jest.requireActual('@oxy.so/bloom/skeleton'),
+  Box: 'skeleton-box',
+}));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'text',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'button',
+}));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/hooks/useTrendNavigation', () => ({
   useTrendNavigation: () => ({ navigateToTrend: mockNavigateToTrend }),

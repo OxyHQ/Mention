@@ -17,7 +17,10 @@ jest.mock('@gemies/sdk/ask', () => {
     }),
   };
 });
-jest.mock('expo-router', () => ({ usePathname: () => '/@ada' }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  usePathname: () => '/@ada',
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { path?: string }) =>

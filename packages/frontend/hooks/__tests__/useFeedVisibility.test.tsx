@@ -3,7 +3,10 @@ import { useFeedVisibility } from '../useFeedVisibility';
 import type { FeedImpressionTracker } from '@/utils/feedTelemetry';
 
 let mockVisible = true;
-jest.mock('@oxy.so/bloom/screen', () => ({ useScreenVisible: () => mockVisible }));
+jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
+  useScreenVisible: () => mockVisible,
+}));
 
 it('accrues dwell only while the screen is visible, or in a Picture-in-Picture window', () => {
   const setActive = jest.fn();

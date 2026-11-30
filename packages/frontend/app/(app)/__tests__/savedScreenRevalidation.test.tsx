@@ -77,6 +77,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   router: { push: jest.fn() },
   useRouter: () => ({ push: jest.fn() }),
   usePathname: () => '/saved',
@@ -88,11 +89,16 @@ jest.mock('expo-router', () => ({
 
 // The header dock is layout, not the code under test.
 jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
   useBottomEdgeInset: () => 0,
   HeaderDockProvider: ({ children }: { children: React.ReactNode }) => children,
   StickySection: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('expo-router/head', () => ({ __esModule: true, default: () => null }));
+jest.mock('expo-router/head', () => ({
+  ...jest.requireActual('expo-router/head'),
+  __esModule: true,
+  default: () => null,
+}));
 
 const mockAuth = {
   user: { id: 'viewer-1' },
@@ -103,6 +109,7 @@ const mockAuth = {
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     isDark: false,
     colors: {
@@ -114,13 +121,17 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Loading: () => <View testID="spinner" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
+    Loading: () => <View testID="spinner" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { Text, TouchableOpacity } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({ children, onPress }: { children?: React.ReactNode; onPress?: () => void }) => (
       <TouchableOpacity accessibilityRole="button" onPress={onPress}>
         <Text>{children}</Text>
@@ -132,6 +143,7 @@ jest.mock('@oxy.so/bloom/button', () => {
 jest.mock('@oxy.so/bloom/dialog', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/dialog'),
     Dialog: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
     useDialogControl: () => ({ open: jest.fn(), close: jest.fn() }),
   };
@@ -139,36 +151,53 @@ jest.mock('@oxy.so/bloom/dialog', () => {
 
 jest.mock('@oxy.so/bloom/item', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Item: () => <View /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/item'),
+    Item: () => <View />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/search', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Search: () => <View testID="search" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/search'),
+    Search: () => <View testID="search" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/text-field', () => {
   const { TextInput, View } = jest.requireActual<typeof import('react-native')>('react-native');
   const Passthrough = ({ children }: { children?: React.ReactNode }) => <View>{children}</View>;
   return {
+    ...jest.requireActual('@oxy.so/bloom/text-field'),
     TextField: Passthrough,
+    // Bloom's input takes its setter as either prop; the language's binding
+    // hands it `onValueChange`.
     TextFieldInput: ({
       value,
       onChangeText,
+      onValueChange,
     }: {
       value?: string;
       onChangeText?: (text: string) => void;
-    }) => <TextInput testID="text-input" value={value} onChangeText={onChangeText} />,
+      onValueChange?: (text: string) => void;
+    }) => (
+      <TextInput testID="text-input" value={value} onChangeText={onValueChange ?? onChangeText} />
+    ),
   };
 });
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/bloom/tabs', () => {
   const R = jest.requireActual<typeof import('react')>('react');
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
   const Context = R.createContext<(mockValue: string) => void>(() => {});
   return {
+    ...jest.requireActual('@oxy.so/bloom/tabs'),
     Tabs: ({
       children,
       onValueChange,
@@ -189,12 +218,18 @@ jest.mock('@oxy.so/bloom/tabs', () => {
 
 jest.mock('@oxy.so/bloom/fab', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Fab: () => <View testID="fab" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/fab'),
+    Fab: () => <View testID="fab" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/page-header', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PageHeader: ({ title }: { title?: React.ReactNode }) => <Text>{title}</Text> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/page-header'),
+    PageHeader: ({ title }: { title?: React.ReactNode }) => <Text>{title}</Text>,
+  };
 });
 
 // The saved list is virtualized against `window` on web. The rows are not the
@@ -293,6 +328,8 @@ import {
   usePostInteractionsBinding,
   usePostInteractions,
 } from '@/components/Feed/postInteractions';
+// The subject draws language text, whose Painted leaf reads Bloom's theme from the app's provider.
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 
 /** The minimum of a post the save command reads: its id and the viewer's flag. */
 function rowPost(id: string, isSaved: boolean): HydratedPost {
@@ -341,9 +378,13 @@ async function openSavedScreen(client: QueryClient): Promise<TestRenderer.ReactT
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
-      <QueryClientProvider client={client}>
-        <SavedPostsScreen />
-      </QueryClientProvider>,
+      <BloomThemeProvider fonts={false}>
+        {
+          <QueryClientProvider client={client}>
+            <SavedPostsScreen />
+          </QueryClientProvider>
+        }
+      </BloomThemeProvider>,
     );
   });
   await settle(client);
@@ -398,11 +439,15 @@ async function savePostFromFeed(client: QueryClient, postId: string): Promise<vo
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
-      <QueryClientProvider client={client}>
-        <SignedInFeed>
-          <FeedRow />
-        </SignedInFeed>
-      </QueryClientProvider>,
+      <BloomThemeProvider fonts={false}>
+        {
+          <QueryClientProvider client={client}>
+            <SignedInFeed>
+              <FeedRow />
+            </SignedInFeed>
+          </QueryClientProvider>
+        }
+      </BloomThemeProvider>,
     );
   });
 
@@ -501,11 +546,15 @@ describe('saved screen revalidation after a save', () => {
     let feedRenderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       feedRenderer = TestRenderer.create(
-        <QueryClientProvider client={client}>
-          <SignedInFeed>
-            <FeedRow />
-          </SignedInFeed>
-        </QueryClientProvider>,
+        <BloomThemeProvider fonts={false}>
+          {
+            <QueryClientProvider client={client}>
+              <SignedInFeed>
+                <FeedRow />
+              </SignedInFeed>
+            </QueryClientProvider>
+          }
+        </BloomThemeProvider>,
       );
     });
     await act(async () => {

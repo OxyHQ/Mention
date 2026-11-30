@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -14,10 +15,14 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
   useAvatarRendererCapabilities: () => ({ sharedLiveRendering: true }),
 }));
 jest.mock('@oxy.so/bloom/skeleton', () => require('@/test-support/bloomSkeleton'));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: { error: jest.fn() } }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: { error: jest.fn() },
+}));
 jest.mock('@/hooks/useSupervisionState', () => ({
   useSupervisionState: () => ({ ready: true, supervised: false, isError: false }),
 }));
+import { BloomProvider } from '@oxy.so/bloom/provider';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -46,6 +51,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: jest.fn(), setParams: jest.fn() },
   useLocalSearchParams: () => ({ q: 'rust' }),
@@ -104,6 +110,7 @@ jest.mock('@/stores/trendsStore', () => {
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: new Proxy({}, { get: () => '#000' }) }),
 }));
@@ -118,9 +125,11 @@ function mockStub(name: string) {
 }
 
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: ({ accessory }: { accessory?: import('react').ReactNode }) => accessory ?? null,
 }));
 jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
   HeaderDockProvider: ({ children }: { children: import('react').ReactNode }) => children,
   StickySection: ({ children }: { children: import('react').ReactNode }) => children,
 }));
@@ -139,10 +148,14 @@ jest.mock('@oxy.so/bloom/screen', () => ({
     </>
   ),
 }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: mockStub('loading') }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: mockStub('loading'),
+}));
 jest.mock('@oxy.so/bloom/tabs', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/tabs'),
     Tabs: ({
       children,
       onValueChange,
@@ -161,6 +174,7 @@ jest.mock('@oxy.so/bloom/search', () => {
   const React_ = jest.requireActual<typeof import('react')>('react');
   const { TextInput } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/search'),
     Search: React_.forwardRef<unknown, { value: string; onSubmitEditing?: () => void }>(
       (props, ref) => (
         <TextInput
@@ -221,6 +235,7 @@ interface MockListProps {
 jest.mock('@oxy.so/bloom/list', () => {
   const React_ = jest.requireActual<typeof import('react')>('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/list'),
     VirtualList: (props: MockListProps) => (
       <>
         {props.ListHeaderComponent}
@@ -278,9 +293,11 @@ async function renderScreen(): Promise<{ renderer: ReactTestRenderer; client: Qu
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
-      <QueryClientProvider client={client}>
-        <SearchScreen />
-      </QueryClientProvider>,
+      <BloomProvider fonts={false} haptics={false} defaultMode="light">
+        <QueryClientProvider client={client}>
+          <SearchScreen />
+        </QueryClientProvider>
+      </BloomProvider>,
     );
   });
   await settle();
@@ -392,7 +409,9 @@ it('omits the redundant search row while preserving results, history suggestions
   client.clear();
 });
 
-it.each(['onClearText', 'onChangeText'])(
+// The language's Search hands its text binding to Bloom's Search as `onValueChange`, which Bloom
+// calls where `onChangeText` was called (one or the other, never both).
+it.each(['onClearText', 'onValueChange'])(
   'clears the URL query when the input clears through %s',
   async (event) => {
     const { renderer, client } = await renderScreen();

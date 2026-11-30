@@ -34,6 +34,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -110,7 +111,10 @@ jest.mock('@/components/RoomCard', () => {
 // Attachment previews draw Bloom's `Card`, an untranspiled ESM subpath.
 jest.mock('@oxy.so/bloom/card', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Card: RNView };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    Card: RNView,
+  };
 });
 
 const item: ThreadItem = {

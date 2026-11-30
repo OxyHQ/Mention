@@ -24,8 +24,14 @@ jest.mock('@/lib/navigation/router', () => ({
 jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: ({ username }: { username: string }) => username || null,
 }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'Loading',
+}));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: 'PageHeader',
+}));
 jest.mock('@/components/Profile/ProfileUnavailable', () => ({ ProfileUnavailable: 'Unavailable' }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('@/utils/resolveMention', () => ({ resolveMention: (uri: string) => mockResolve(uri) }));

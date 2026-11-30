@@ -25,14 +25,22 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiGlobalLine: () => null, RiLockLine: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiGlobalLine: () => null,
+  RiLockLine: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/pressable-scale', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PressableScale: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/pressable-scale'),
+    PressableScale: TouchableOpacity,
+  };
 });
 
 // Never rendered below (no `postId` is passed), but it drags Bloom's untransformed

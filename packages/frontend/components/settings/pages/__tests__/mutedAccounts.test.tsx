@@ -22,12 +22,20 @@ jest.mock('@oxy.so/services/ui/client', () => ({
     oxyServices: { users: { getMany: mockGetMany } },
   }),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
-jest.mock('@oxy.so/bloom/admonition', () => ({ Admonition: () => null }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
+jest.mock('@oxy.so/bloom/admonition', () => ({
+  ...jest.requireActual('@oxy.so/bloom/admonition'),
+  Admonition: () => null,
+}));
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/settings-modal'),
   SettingsSection: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => ({
+  ...jest.requireActual('@oxy.so/bloom/grouped-section'),
   GroupedSection: ({ children }: { children: React.ReactNode }) => children,
   GroupedSectionItem: ({
     title,
@@ -46,6 +54,7 @@ jest.mock('@oxy.so/bloom/grouped-section', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: ({
     onPress,
     accessibilityLabel,

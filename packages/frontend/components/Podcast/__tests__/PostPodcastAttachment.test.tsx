@@ -14,6 +14,7 @@ jest.mock('@/lib/references/syraPodcastCards', () => {
   };
 });
 jest.mock('@oxy.so/bloom/video-playback', () => ({
+  ...jest.requireActual('@oxy.so/bloom/video-playback'),
   useViewableVisible: () => mockVisible,
 }));
 jest.mock('react-i18next', () => ({
