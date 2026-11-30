@@ -237,16 +237,20 @@ fi
 if [[ -z "$TASK_ENV_OVERRIDES_JSON" ]]; then
   TASK_ENV_OVERRIDES_JSON='{}'
 fi
+# The bound catches a runaway or malformed render, so it sits well above what the
+# workflows send: their fixed variables, the optional ones that are set and every
+# behaviour switch. ECS counts no variables; it caps the whole task definition at
+# 64 KiB. test-task-env-render.mjs renders each backend workflow through here.
 if ! jq -e '
   type == "object" and
-  length <= 20 and
+  length <= 100 and
   all(
     to_entries[];
     (.key | type == "string" and test("^[A-Z][A-Z0-9_]{0,127}$")) and
     (.value | type == "string" and length > 0 and length <= 2048)
   )
 ' <<<"$TASK_ENV_OVERRIDES_JSON" >/dev/null; then
-  echo "::error::TASK_ENV_OVERRIDES_JSON must map environment variable names to non-empty string values."
+  echo "::error::TASK_ENV_OVERRIDES_JSON must map at most 100 environment variable names to non-empty string values."
   exit 1
 fi
 # Environment carries forward exactly like secrets do: every revision is rendered
