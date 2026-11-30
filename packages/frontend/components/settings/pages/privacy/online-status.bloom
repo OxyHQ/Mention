@@ -1,7 +1,8 @@
+import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
 import { logger } from "@oxy.so/core/logger"
-import { OxyAuthPrompt, useAuth } from "@oxy.so/services/ui/client"
+import { useAuth } from "@oxy.so/services/ui/client"
 
 public struct OnlineStatusScreen: View {
   let { canUsePrivateApi, isPrivateApiPending } = useAuth()
@@ -21,7 +22,7 @@ public struct OnlineStatusScreen: View {
       VStack(spacing: .lg) { SettingsSkeleton() }
     } else if !canUsePrivateApi {
       VStack(spacing: .lg) {
-        OxyAuthPrompt(
+        SignInEmptyState(
           label: String(
             localized: "settings.privacy.onlineStatus.signInRequired",
             defaultValue: "Sign in to manage your online status",
