@@ -767,7 +767,9 @@
       "originUnavailable": "تعذّر تحميل الأشخاص من الشبكات الأخرى.",
       "originTruncated": "يظهر بعض الأشخاص فقط.",
       "originNotShared": "القائمة غير متاحة",
-      "openFailed": "تعذّر فتح هذا الملف الشخصي"
+      "openFailed": "تعذّر فتح هذا الملف الشخصي",
+      "originNoneShown": "لا يوجد من يمكن عرضه",
+      "originFiltered": "لا يظهر لك بعض الأشخاص."
     },
     "pinned": "مثبّت",
     "replyingTo": "ردًا على",
@@ -3108,7 +3110,6 @@
     "external": {
       "follow": "متابعة",
       "following": "أتابعه",
-      "requested": "تم إرسال الطلب",
       "followFailed": "تعذّرت متابعة هذا الحساب"
     },
     "error": {

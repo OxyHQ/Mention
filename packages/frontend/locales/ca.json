@@ -731,7 +731,9 @@
       "originUnavailable": "No s'han pogut carregar les persones d'altres xarxes.",
       "originTruncated": "Només es mostren algunes de les persones.",
       "originNotShared": "Llista no disponible",
-      "openFailed": "No s'ha pogut obrir aquest perfil"
+      "openFailed": "No s'ha pogut obrir aquest perfil",
+      "originNoneShown": "No hi ha ningú per mostrar",
+      "originFiltered": "Algunes persones no se't mostren."
     },
     "pinned": "Fixada",
     "replyingTo": "En resposta a",
@@ -3024,7 +3026,6 @@
     "external": {
       "follow": "Segueix",
       "following": "Seguint",
-      "requested": "Sol·licitat",
       "followFailed": "No s'ha pogut seguir aquest compte"
     },
     "error": {

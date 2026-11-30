@@ -731,7 +731,9 @@
       "originUnavailable": "Impossibile caricare le persone di altre reti.",
       "originTruncated": "Sono mostrate solo alcune persone.",
       "originNotShared": "Elenco non disponibile",
-      "openFailed": "Impossibile aprire questo profilo"
+      "openFailed": "Impossibile aprire questo profilo",
+      "originNoneShown": "Nessuno da mostrare",
+      "originFiltered": "Alcune persone non ti vengono mostrate."
     },
     "pinned": "Fissato",
     "replyingTo": "In risposta a",
@@ -3024,7 +3026,6 @@
     "external": {
       "follow": "Segui",
       "following": "Seguito",
-      "requested": "Richiesto",
       "followFailed": "Impossibile seguire questo account"
     },
     "error": {

@@ -3,7 +3,10 @@ import type {
   PostEngagementListKind,
   PostOriginPeopleResponse,
   PostOriginPerson,
+  PostUser,
 } from '@mention/shared-types';
+import { handleKey } from '@mention/shared-types/handle';
+import { getNormalizedUserHandle } from '@oxy.so/core';
 import { logger } from '@oxy.so/core/logger';
 import { feedService } from '@/services/feedService';
 
@@ -23,35 +26,41 @@ export type OriginPeopleStatus =
   | 'unavailable';
 
 export interface OriginPeople {
+  /** Whoever the origin adds to the list: nobody already in it, nobody twice. */
   people: PostOriginPerson[];
   status: OriginPeopleStatus;
   /** The origin lists more people than are read. */
   truncated: boolean;
+  /** Somebody the origin lists is not shown to this reader. */
+  partial: boolean;
   /** The next page, when there is one and none is on its way. */
   loadMore: () => void;
   retry: () => Promise<void>;
 }
 
-interface State {
-  people: PostOriginPerson[];
-  status: OriginPeopleStatus;
-  truncated: boolean;
-}
+type State = Pick<OriginPeople, 'people' | 'status' | 'truncated' | 'partial'>;
 
-const INITIAL: State = { people: [], status: 'idle', truncated: false };
+const INITIAL: State = { people: [], status: 'idle', truncated: false, partial: false };
+
+/** The names one person can be recognised by in a list. */
+function namesOf(handle: string | null | undefined, userId: string | undefined): string[] {
+  return [...(handle ? [`@${handleKey(handle)}`] : []), ...(userId ? [`id:${userId}`] : [])];
+}
 
 /**
  * The people an imported post's own network lists as having liked or reposted it,
- * a page at a time, once `enabled`: the list Mention holds comes first, so this is
- * asked only when that one is complete. A page that adds nobody (everyone on it
- * was already listed) is followed by the next at once; the server bounds how many
- * pages a list has. One list per mount: every caller keys its list by post and
- * kind.
+ * a page at a time, once `enabled`: the list Mention holds (`listed`) comes first,
+ * so this is asked only when that one is complete. A page that adds nobody to what
+ * is shown (it is empty, or everyone on it is already listed) is followed by the
+ * next at once, since a list that did not grow never reaches its end again; the
+ * server bounds how many pages a list has. One list per mount: every caller keys
+ * its list by post and kind.
  */
 export function useOriginPeople(
   postId: string,
   kind: PostEngagementListKind,
   enabled: boolean,
+  listed: readonly PostUser[],
 ): OriginPeople {
   const [state, setState] = useState<State>(INITIAL);
   // An answer that lands after the list closed is dropped.
@@ -61,6 +70,8 @@ export function useOriginPeople(
   const busy = useRef(false);
   const started = useRef(false);
   const status = useRef<OriginPeopleStatus>('idle');
+  // Everybody already drawn, by every name they have.
+  const shown = useRef(new Set<string>());
 
   const load = useCallback(async () => {
     if (busy.current) return;
@@ -86,21 +97,27 @@ export function useOriginPeople(
         break;
       }
       cursor.current = page.nextCursor;
-      const added = page.people.length > 0;
-      status.current = page.nextCursor ? (added ? 'more' : 'loading') : 'done';
-      const next = status.current;
-      setState((previous) => {
-        const known = new Set(previous.people.map((person) => person.key));
-        return {
-          people: [...previous.people, ...page.people.filter((person) => !known.has(person.key))],
-          status: next,
-          truncated: previous.truncated || page.truncated === true,
-        };
+      for (const user of listed) {
+        for (const name of namesOf(getNormalizedUserHandle(user), user.id)) shown.current.add(name);
+      }
+      const added = page.people.filter((person) => {
+        const names = [`key:${person.key}`, ...namesOf(person.handle, person.user?.id)];
+        if (names.some((name) => shown.current.has(name))) return false;
+        for (const name of names) shown.current.add(name);
+        return true;
       });
+      status.current = page.nextCursor ? (added.length > 0 ? 'more' : 'loading') : 'done';
+      const next = status.current;
+      setState((previous) => ({
+        people: [...previous.people, ...added],
+        status: next,
+        truncated: previous.truncated || page.truncated === true,
+        partial: previous.partial || page.partial === true,
+      }));
       if (next !== 'loading') break;
     }
     busy.current = false;
-  }, [postId, kind]);
+  }, [postId, kind, listed]);
 
   useEffect(() => {
     mounted.current = true;

@@ -8,8 +8,10 @@ import EngagementList from '../EngagementList';
 /**
  * The likes and reposts of a post from another network: the accounts Mention
  * holds, then whoever that network lists, as one list with nobody twice. A list
- * the network does not publish says it is incomplete, and nobody is resolved (so
- * no account is created) until the reader opens or follows them.
+ * the network does not publish says it is incomplete, one with nobody it can show
+ * never says nobody did it, and nobody is resolved (so no account is created)
+ * until the reader opens or follows them. Following them is the app's canonical
+ * follow: the Oxy follow edge first, the other network beside it.
  */
 
 jest.mock('@oxy.so/core', () => ({
@@ -35,6 +37,7 @@ const mockGetPostLikes = jest.fn();
 const mockGetPostOriginPeople = jest.fn();
 const mockResolve = jest.fn();
 const mockFollow = jest.fn();
+const mockUnfollow = jest.fn();
 jest.mock('@/services/feedService', () => ({
   feedService: {
     getPostLikes: (...args: unknown[]) => mockGetPostLikes(...args),
@@ -42,15 +45,46 @@ jest.mock('@/services/feedService', () => ({
     getPostOriginPeople: (...args: unknown[]) => mockGetPostOriginPeople(...args),
     resolveExternalActor: (...args: unknown[]) => mockResolve(...args),
     followFederatedActor: (...args: unknown[]) => mockFollow(...args),
+    unfollowFederatedActor: (...args: unknown[]) => mockUnfollow(...args),
   },
 }));
 
-jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ canUsePrivateApi: true }) }));
-jest.mock('@/components/FollowButton', () => ({ FollowButton: () => null }));
-const mockFollowPresses: Array<() => void> = [];
+const mockOxyFollow = jest.fn();
+const mockSetFollowStatus = jest.fn();
+/** The canonical (SDK) follow buttons drawn, by the account they follow. */
+const mockCanonical = new Map<string, (following: boolean) => void>();
+jest.mock('@oxy.so/services/ui/client', () => ({
+  useAuth: () => ({
+    canUsePrivateApi: true,
+    user: { id: 'viewer' },
+    oxyServices: { follows: { follow: (...args: unknown[]) => mockOxyFollow(...args) } },
+  }),
+  useFollow: () => ({ setFollowStatusForUser: mockSetFollowStatus }),
+  FollowButton: ({
+    userId,
+    onFollowChange,
+  }: {
+    userId: string;
+    onFollowChange: (following: boolean) => void;
+  }) => {
+    mockCanonical.set(userId, onFollowChange);
+    return null;
+  },
+}));
+let mockAccount = 'viewer';
+jest.mock('@/lib/accountScope', () => ({ currentAccountId: () => mockAccount }));
+const mockRankingChanged = jest.fn();
+jest.mock('@/stores/feedRankingInvalidation', () => ({
+  notifyFeedRankingChanged: (...args: unknown[]) => mockRankingChanged(...args),
+}));
+interface UnfollowedButton {
+  onFollowChange: () => void;
+  loading: boolean;
+}
+let mockFollowButtons: UnfollowedButton[] = [];
 jest.mock('@oxy.so/bloom/media-header', () => ({
-  FollowButton: ({ onFollowChange }: { onFollowChange: () => void }) => {
-    mockFollowPresses.push(onFollowChange);
+  FollowButton: (props: UnfollowedButton) => {
+    mockFollowButtons.push(props);
     return null;
   },
 }));
@@ -65,6 +99,8 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 let mockEndReached: () => void = () => {};
+let mockRenderItem: (info: { item: unknown }) => React.ReactElement;
+let mockData: unknown[] = [];
 jest.mock('@oxy.so/bloom/list', () => {
   const { Fragment } = jest.requireActual<typeof import('react')>('react');
   return {
@@ -84,6 +120,8 @@ jest.mock('@oxy.so/bloom/list', () => {
       ListFooterComponent: React.ReactNode;
     }) => {
       mockEndReached = onEndReached;
+      mockRenderItem = renderItem as typeof mockRenderItem;
+      mockData = data;
       return (
         <>
           {data.length
@@ -192,8 +230,13 @@ const emptyState = () => mockEmptyState.mock.calls.at(-1)?.[0];
 beforeEach(() => {
   jest.clearAllMocks();
   mockRows = new Map();
-  mockFollowPresses.length = 0;
+  mockFollowButtons = [];
+  mockCanonical.clear();
+  mockAccount = 'viewer';
   mockRetry = undefined;
+  mockFollow.mockResolvedValue({ success: true, pending: false });
+  mockUnfollow.mockResolvedValue({ success: true });
+  mockOxyFollow.mockResolvedValue({});
 });
 
 afterEach(async () => {
@@ -276,6 +319,47 @@ it('reads the next page at the end of the list, and skips past a page that adds 
 
   await act(async () => mockEndReached());
   expect(mockGetPostOriginPeople).toHaveBeenCalledTimes(3);
+});
+
+it('goes on past a page of people it already shows, without waiting to be scrolled', async () => {
+  mockGetPostLikes.mockResolvedValue(local([user('1', 'grace@one.example')], { origin: true }));
+  mockGetPostOriginPeople
+    .mockResolvedValueOnce(
+      ok(
+        [
+          listed('Grace@one.example'),
+          listed('other@one.example', { user: user('1', 'other@one.example') }),
+        ],
+        'p1',
+      ),
+    )
+    .mockResolvedValueOnce(ok([listed('a@x.example')], 'p2'))
+    .mockResolvedValueOnce(ok([listed('a@x.example')], 'p3'))
+    .mockResolvedValueOnce(ok([listed('b@x.example')]));
+
+  const renderer = await open();
+  expect(mockGetPostOriginPeople).toHaveBeenCalledTimes(2);
+
+  // A repeat of an earlier page adds nobody either.
+  await act(async () => mockEndReached());
+  await flush();
+  expect(mockGetPostOriginPeople).toHaveBeenCalledTimes(4);
+  expect(rows(renderer)).toEqual(['grace@one.example', 'a@x.example', 'b@x.example']);
+});
+
+it.each([
+  ['withheld from this reader', { partial: true }, 'post.engagement.originFiltered'],
+  ['beyond what is read', { truncated: true }, 'post.engagement.originTruncated'],
+])('never says "no likes" when everybody listed is %s', async (_, flag, message) => {
+  mockGetPostLikes.mockResolvedValue(local([], { origin: true }));
+  mockGetPostOriginPeople.mockResolvedValue({ ...ok([]), ...flag });
+
+  await open();
+
+  expect(emptyState()).toMatchObject({
+    title: catalogText('post.engagement.originNoneShown'),
+    subtitle: catalogText(message),
+  });
 });
 
 it('says a list its network does not publish is incomplete', async () => {
@@ -393,17 +477,97 @@ describe('opening somebody Oxy has never seen', () => {
     });
   });
 
-  it('resolves them when they are followed, and follows the actor that gave', async () => {
-    mockResolve.mockResolvedValue({ externalId: 'did:plc:new', oxyUserId: '9' });
-    mockFollow.mockResolvedValue({ success: true, pending: false });
+  const account = { externalId: 'did:plc:new', handle: 'new@bsky.social', oxyUserId: '9' };
+  const press = async () => {
+    await act(async () => mockFollowButtons.at(-1)?.onFollowChange());
+    await flush();
+  };
+
+  it('follows them as any account: the Oxy edge, then their network', async () => {
+    mockResolve.mockResolvedValue(account);
     await open();
     expect(mockResolve).not.toHaveBeenCalled();
 
-    await act(async () => mockFollowPresses.at(-1)?.());
-    await flush();
+    await press();
 
     expect(mockResolve).toHaveBeenCalledWith('did:plc:new');
+    expect(mockOxyFollow).toHaveBeenCalledWith('9');
+    expect(mockSetFollowStatus).toHaveBeenCalledWith('9', true);
+    expect(mockRankingChanged).toHaveBeenCalledWith('viewer');
     expect(mockFollow).toHaveBeenCalledWith('did:plc:new');
+    expect(mockOxyFollow.mock.invocationCallOrder[0]).toBeLessThan(
+      mockFollow.mock.invocationCallOrder[0],
+    );
     expect(onClose).not.toHaveBeenCalled();
+
+    // The row now carries the canonical button, whose unfollow reaches both.
+    await act(async () => mockCanonical.get('9')?.(false));
+    expect(mockUnfollow).toHaveBeenCalledWith('did:plc:new');
+  });
+
+  it.each([
+    ['Oxy refuses', () => mockOxyFollow.mockRejectedValue(new Error('refused'))],
+    ['nobody answers to them', () => mockResolve.mockResolvedValue(null)],
+  ])('follows nothing on their network, and says so, when %s', async (_, arrange) => {
+    mockResolve.mockResolvedValue(account);
+    arrange();
+    await open();
+
+    await press();
+
+    expect(mockFollow).not.toHaveBeenCalled();
+    expect(mockCanonical.size).toBe(0);
+    expect(mockToast).toHaveBeenCalledWith(catalogText('search.external.followFailed'), {
+      type: 'error',
+    });
+  });
+
+  it('follows nobody for an account the reader has since switched to', async () => {
+    mockResolve.mockImplementation(async () => {
+      mockAccount = 'another';
+      return account;
+    });
+    await open();
+
+    await press();
+
+    expect(mockOxyFollow).not.toHaveBeenCalled();
+    expect(mockFollow).not.toHaveBeenCalled();
+  });
+});
+
+describe('a recycled row', () => {
+  beforeEach(() => {
+    mockGetPostLikes.mockResolvedValue(local([user('1', 'ada')], { origin: true }));
+    mockGetPostOriginPeople.mockResolvedValue(
+      ok([listed('first@x.example'), listed('second@x.example')]),
+    );
+  });
+
+  it('is keyed by the person it draws, native or listed', async () => {
+    await open();
+
+    const keys = mockData.map((item) => mockRenderItem({ item }).key);
+
+    expect(keys).toEqual(['1', listed('first@x.example').key, listed('second@x.example').key]);
+  });
+
+  it('never carries one person’s follow in flight to the next', async () => {
+    mockResolve.mockReturnValue(new Promise(() => {}));
+    await open();
+    const [, first, second] = mockData;
+    // One cell, handed another item, as a native list recycles it.
+    const cell = (item: unknown) => <>{[mockRenderItem({ item })]}</>;
+    let recycled!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      recycled = TestRenderer.create(cell(first));
+    });
+    mounted.push(recycled);
+    await act(async () => mockFollowButtons.at(-1)?.onFollowChange());
+    expect(mockFollowButtons.at(-1)?.loading).toBe(true);
+
+    await act(async () => recycled.update(cell(second)));
+
+    expect(mockFollowButtons.at(-1)?.loading).toBe(false);
   });
 });

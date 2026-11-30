@@ -10,45 +10,42 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import { Text } from '@oxy.so/bloom/typography';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
-import { feedService } from '@/services/feedService';
+import { type ExternalActorResolution, feedService } from '@/services/feedService';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
 
 import { useRouter } from '@/lib/navigation/router';
 import { EmptyState } from '@/components/common/EmptyState';
 import { logger } from '@oxy.so/core/logger';
-import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser, type ProfileLinkTarget } from '@/components/Profile/profileRoute';
 import { OriginPersonRow } from '@/components/Post/OriginPersonRow';
 import { useOriginPeople } from '@/hooks/useOriginPeople';
 import type { PostOriginPerson, PostUser } from '@mention/shared-types';
-import { handleKey } from '@mention/shared-types/handle';
 
 /** Placeholder rows painted while the first page of engagers loads. */
 const SKELETON_ROW_COUNT = 8;
 
 /** An account Oxy holds, or somebody only the post's own network knows. */
-type EngagerRow = { key: string; user: PostUser } | { key: string; person: PostOriginPerson };
+type EngagerRow =
+  | { key: string; user: PostUser }
+  | { key: string; person: PostOriginPerson; actor?: ExternalActorResolution };
 
 /**
  * The rows of one list: the accounts Mention holds, then whoever the post's own
- * network adds, nobody twice.
+ * network adds (`useOriginPeople` leaves out whoever is already here).
  */
-function engagerRows(users: PostUser[], listed: PostOriginPerson[]): EngagerRow[] {
-  const rows: EngagerRow[] = users.map((user) => ({ key: user.id, user }));
-  const ids = new Set(users.map((user) => user.id));
-  const handles = new Set(users.map((user) => handleKey(getNormalizedUserHandle(user) ?? '')));
-  for (const person of listed) {
-    const handle = handleKey(person.handle);
-    if (handles.has(handle) || (person.user && ids.has(person.user.id))) continue;
-    handles.add(handle);
-    if (person.user) {
-      ids.add(person.user.id);
-      rows.push({ key: person.user.id, user: person.user });
-    } else {
-      rows.push({ key: person.key, person });
-    }
-  }
-  return rows;
+function engagerRows(
+  users: PostUser[],
+  listed: PostOriginPerson[],
+  resolved: ReadonlyMap<string, ExternalActorResolution>,
+): EngagerRow[] {
+  return [
+    ...users.map((user) => ({ key: user.id, user })),
+    ...listed.map((person) =>
+      person.user
+        ? { key: person.user.id, user: person.user }
+        : { key: person.key, person, actor: resolved.get(person.key) },
+    ),
+  ];
 }
 
 interface EngagementListProps {
@@ -69,6 +66,14 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
   const [loadingMore, setLoadingMore] = useState(false);
   // The server says whether the post's own network can add to this list.
   const [hasOrigin, setHasOrigin] = useState(false);
+  // The accounts listed people turned out to be: kept here, because a virtualized
+  // row does not outlive its place on screen.
+  const [resolved, setResolved] = useState<ReadonlyMap<string, ExternalActorResolution>>(
+    () => new Map(),
+  );
+  const remember = useCallback((key: string, actor: ExternalActorResolution) => {
+    setResolved((previous) => new Map(previous).set(key, actor));
+  }, []);
   // A failed first page is an error, not an empty list: "No likes yet" under a
   // counter that says otherwise reads as lost data.
   const [failed, setFailed] = useState(false);
@@ -124,8 +129,11 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
   }, [loadUsers]);
 
   // Asked once the list Mention holds is complete.
-  const origin = useOriginPeople(postId, type, hasOrigin && !loading && !failed && !hasMore);
-  const rows = useMemo(() => engagerRows(users, origin.people), [users, origin.people]);
+  const origin = useOriginPeople(postId, type, hasOrigin && !loading && !failed && !hasMore, users);
+  const rows = useMemo(
+    () => engagerRows(users, origin.people, resolved),
+    [users, origin.people, resolved],
+  );
 
   const handleLoadMore = useCallback(() => {
     if (!hasMore) {
@@ -150,9 +158,13 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
   const renderRow = useCallback(
     ({ item }: { item: EngagerRow }) => {
       if ('person' in item) {
+        const { person } = item;
         return (
           <OriginPersonRow
-            person={item.person}
+            key={person.key}
+            person={person}
+            actor={item.actor}
+            onResolved={(actor) => remember(person.key, actor)}
             onOpen={(actor) => openProfile({ username: actor.handle, isFederated: true })}
           />
         );
@@ -160,6 +172,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
       const { user } = item;
       return (
         <ProfileCard
+          key={user.id}
           profile={{
             id: user.id,
             username: user.username,
@@ -176,7 +189,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
         />
       );
     },
-    [openProfile],
+    [openProfile, remember],
   );
 
   // The local list is complete and the origin's is still being asked for.
@@ -188,6 +201,9 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
   const unavailableMessage = t('post.engagement.originUnavailable', {
     defaultValue: "Couldn't load people from other networks.",
   });
+  const truncatedMessage = t('post.engagement.originTruncated', {
+    defaultValue: 'Only some of the people are shown.',
+  });
 
   const footer = () => {
     if (loadingMore || (rows.length > 0 && awaitingOrigin)) return <ListSkeleton count={2} />;
@@ -198,9 +214,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
         : origin.status === 'unavailable'
           ? unavailableMessage
           : origin.truncated && origin.status === 'done'
-            ? t('post.engagement.originTruncated', {
-                defaultValue: 'Only some of the people are shown.',
-              })
+            ? truncatedMessage
             : undefined;
     if (!note) return undefined;
     return (
@@ -249,6 +263,22 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
         <EmptyState
           title={t('post.engagement.originNotShared', { defaultValue: 'List not available' })}
           subtitle={partialMessage}
+          sticker="postNoEngagement"
+        />
+      );
+    }
+    // The network lists people none of whom can be shown: not nobody either.
+    if (hasOrigin && (origin.truncated || origin.partial)) {
+      return (
+        <EmptyState
+          title={t('post.engagement.originNoneShown', { defaultValue: 'Nobody to show' })}
+          subtitle={
+            origin.partial
+              ? t('post.engagement.originFiltered', {
+                  defaultValue: "Some people aren't shown to you.",
+                })
+              : truncatedMessage
+          }
           sticker="postNoEngagement"
         />
       );

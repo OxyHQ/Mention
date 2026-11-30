@@ -719,7 +719,9 @@
       "originUnavailable": "दूसरे नेटवर्क के लोगों को लोड नहीं किया जा सका।",
       "originTruncated": "केवल कुछ लोग दिखाए गए हैं।",
       "originNotShared": "सूची उपलब्ध नहीं है",
-      "openFailed": "यह प्रोफ़ाइल नहीं खोली जा सकी"
+      "openFailed": "यह प्रोफ़ाइल नहीं खोली जा सकी",
+      "originNoneShown": "दिखाने के लिए कोई नहीं",
+      "originFiltered": "कुछ लोग आपको नहीं दिखाए जाते।"
     },
     "pinned": "पिन किया गया",
     "replyingTo": "जवाब दे रहे हैं",
@@ -2996,7 +2998,6 @@
     "external": {
       "follow": "फ़ॉलो करें",
       "following": "फ़ॉलो कर रहे हैं",
-      "requested": "अनुरोध भेजा",
       "followFailed": "इस खाते को फ़ॉलो नहीं किया जा सका"
     },
     "error": {

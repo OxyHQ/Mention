@@ -719,7 +719,9 @@
       "originUnavailable": "Tidak dapat memuat orang dari jaringan lain.",
       "originTruncated": "Hanya sebagian orang yang ditampilkan.",
       "originNotShared": "Daftar tidak tersedia",
-      "openFailed": "Tidak dapat membuka profil ini"
+      "openFailed": "Tidak dapat membuka profil ini",
+      "originNoneShown": "Tidak ada yang dapat ditampilkan",
+      "originFiltered": "Sebagian orang tidak ditampilkan kepada Anda."
     },
     "pinned": "Disematkan",
     "replyingTo": "Membalas",
@@ -2996,7 +2998,6 @@
     "external": {
       "follow": "Ikuti",
       "following": "Mengikuti",
-      "requested": "Diminta",
       "followFailed": "Tidak bisa mengikuti akun ini"
     },
     "error": {

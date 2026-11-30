@@ -10,6 +10,9 @@ import { type ExternalActorResolution, feedService } from '@/services/feedServic
 
 interface OriginPersonRowProps {
   person: PostOriginPerson;
+  /** The account this person turned out to be, once resolved. The list holds it. */
+  actor?: ExternalActorResolution;
+  onResolved: (actor: ExternalActorResolution) => void;
   /** Open the profile of the account that opening this person gave. */
   onOpen: (actor: ExternalActorResolution) => void;
 }
@@ -18,8 +21,11 @@ interface OriginPersonRowProps {
  * Somebody another network lists on a post and Oxy has never seen: the same row
  * as any person, drawn from what the list said. Their account is created only
  * when the reader opens or follows them, which is when they are resolved.
+ *
+ * The row holds only what is in flight; the list keys it by the person, so a
+ * recycled cell never carries another's state.
  */
-export function OriginPersonRow({ person, onOpen }: OriginPersonRowProps) {
+export function OriginPersonRow({ person, actor, onResolved, onOpen }: OriginPersonRowProps) {
   const { t } = useTranslation();
   const [opening, setOpening] = useState(false);
   const mounted = useRef(true);
@@ -33,17 +39,17 @@ export function OriginPersonRow({ person, onOpen }: OriginPersonRowProps) {
   }, []);
 
   const resolve = useCallback(
-    () => feedService.resolveExternalActor(person.resolve),
-    [person.resolve],
+    async () => actor ?? (await feedService.resolveExternalActor(person.resolve)),
+    [actor, person.resolve],
   );
 
   const open = useCallback(async () => {
     if (inFlight.current) return;
     inFlight.current = true;
     setOpening(true);
-    let actor: ExternalActorResolution | null = null;
+    let found: ExternalActorResolution | null = null;
     try {
-      actor = await resolve();
+      found = await resolve();
     } catch (error) {
       logger.warn('Could not resolve a listed account', { error });
     }
@@ -51,14 +57,15 @@ export function OriginPersonRow({ person, onOpen }: OriginPersonRowProps) {
     // The list was closed while the account was being looked up.
     if (!mounted.current) return;
     setOpening(false);
-    if (actor) {
-      onOpen(actor);
+    if (found) {
+      onResolved(found);
+      onOpen(found);
       return;
     }
     toast(t('post.engagement.openFailed', { defaultValue: "Couldn't open this profile" }), {
       type: 'error',
     });
-  }, [resolve, onOpen, t]);
+  }, [resolve, onResolved, onOpen, t]);
 
   return (
     <ProfileCard
@@ -75,7 +82,7 @@ export function OriginPersonRow({ person, onOpen }: OriginPersonRowProps) {
         opening ? (
           <Loading variant="inline" size="sm" style={{ flex: undefined }} />
         ) : (
-          <ExternalActorFollowButton resolveActor={resolve} />
+          <ExternalActorFollowButton actor={actor} resolveActor={resolve} onResolved={onResolved} />
         )
       }
     />

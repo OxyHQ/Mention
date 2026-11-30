@@ -719,7 +719,9 @@
       "originUnavailable": "无法加载其他网络的用户。",
       "originTruncated": "仅显示部分用户。",
       "originNotShared": "列表不可用",
-      "openFailed": "无法打开此个人资料"
+      "openFailed": "无法打开此个人资料",
+      "originNoneShown": "没有可显示的用户",
+      "originFiltered": "部分用户不会向你显示。"
     },
     "pinned": "已置顶",
     "replyingTo": "回复",
@@ -2996,7 +2998,6 @@
     "external": {
       "follow": "关注",
       "following": "已关注",
-      "requested": "已申请",
       "followFailed": "无法关注此账号"
     },
     "error": {
