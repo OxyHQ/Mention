@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { View } from 'react-native';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { ZoomableAvatar } from '@/components/ZoomableAvatar';
-import { showChannelInfo } from '@/components/Channels/ChannelInfoDialog';
+import { showChannelInfo } from '@/components/Channels/ChannelInfoDialog.bloom';
 import { AccountCategoryLine } from './AccountCategoryLine';
 import { PrivateBadge } from './PrivateBadge';
 import type { ChannelActionsProps, ChannelHeaderProps } from './types';

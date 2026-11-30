@@ -182,12 +182,15 @@ jest.mock('../ScheduledPostsList', () => {
   };
 });
 
-jest.mock('../ServerDraftPreview', () => {
+jest.mock('../ServerDraftPreview.bloom', () => {
+  // `ServerDraftPreview`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
   const react = jest.requireActual('react');
   const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
   return {
     __esModule: true,
-    default: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
+    ServerDraftPreview: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
       react.createElement(
         View,
         null,
@@ -209,6 +212,31 @@ jest.mock('../ServerDraftPreview', () => {
         }),
       ),
   };
+})() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (!(typeof c === 'function' || typeof c === 'string' || (typeof c === 'object' && c !== null && '$$typeof' in c))) return c;
+    const component = typeof c !== 'function' || Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing) given[k] = isNode(v) ? toElement(v) : Array.isArray(v) ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x)) : v;
+      }
+      if (props?.[drawing] !== true) return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string' ? out : toElement(out as never);
+    };
+    return Object.assign(View, { displayName: (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name });
+  };
+  return { ...mod, ServerDraftPreview: asView(mod.ServerDraftPreview) };
 });
 
 jest.mock('../DraftPreview.bloom', () => {
@@ -289,12 +317,15 @@ jest.mock('../DraftPreview.bloom', () => {
   return { ...mod, DraftPreview: asView(mod.DraftPreview) };
 });
 
-jest.mock('../ScheduledPostPreview', () => {
+jest.mock('../ScheduledPostPreview.bloom', () => {
+  // `ScheduledPostPreview`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
   const react = jest.requireActual('react');
   const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
   return {
     __esModule: true,
-    default: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
+    ScheduledPostPreview: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
       react.createElement(
         View,
         null,
@@ -316,6 +347,31 @@ jest.mock('../ScheduledPostPreview', () => {
         }),
       ),
   };
+})() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (!(typeof c === 'function' || typeof c === 'string' || (typeof c === 'object' && c !== null && '$$typeof' in c))) return c;
+    const component = typeof c !== 'function' || Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing) given[k] = isNode(v) ? toElement(v) : Array.isArray(v) ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x)) : v;
+      }
+      if (props?.[drawing] !== true) return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string' ? out : toElement(out as never);
+    };
+    return Object.assign(View, { displayName: (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name });
+  };
+  return { ...mod, ScheduledPostPreview: asView(mod.ScheduledPostPreview) };
 });
 
 function renderSheet(overrides: Partial<React.ComponentProps<typeof UnpublishedSheet>> = {}) {

@@ -31,7 +31,7 @@ jest.mock('@oxy.so/bloom/styles', () => ({
   useSurfaceFill: () => 'rgb(20, 55, 84)',
   tokens: { hitSlop: { sm: 6, md: 8, lg: 12 } },
 }));
-jest.mock('@/components/Channels/ChannelInfoDialog', () => ({
+jest.mock('@/components/Channels/ChannelInfoDialog.bloom', () => ({
   showChannelInfo: () => mockShowChannelInfo(),
 }));
 

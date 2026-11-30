@@ -1,0 +1,92 @@
+import { NoteTipList } from "./NoteTipList"
+import { RiSettings3Line } from "@oxy.so/bloom/icons/RiSettings3Line"
+import { RiTeamLine } from "@oxy.so/bloom/icons/RiTeamLine"
+import { RiThumbUpLine } from "@oxy.so/bloom/icons/RiThumbUpLine"
+
+/// After submitting: what happens to the note next.
+public struct NoteSubmittedSheet: View {
+  let onDone: () -> Unit
+  let onManageNotes: () -> Unit
+
+  var body: some View {
+    VStack {
+      VStack(spacing: .xs) {
+        RawText(
+          String(
+            localized: "communityNotes.submitted.title",
+            defaultValue: "Your community note was submitted",
+          ),
+        )
+        .foreground(.foreground)
+        .textAlign(.center)
+        .font(.xxl)
+        .weight(.bold)
+        RawText(
+          String(
+            localized: "communityNotes.submitted.subtitle",
+            defaultValue: "Here's what happens next",
+          ),
+        )
+        .foreground(.muted)
+        .textAlign(.center)
+        .font("14")
+      }
+      NoteTipList(
+        tips: [
+          {
+            icon: RiThumbUpLine,
+            title: String(
+              localized: "communityNotes.submitted.ratedTitle",
+              defaultValue: "Your note can be rated",
+            ),
+            body: String(
+              localized: "communityNotes.submitted.ratedBody",
+              defaultValue: "Other contributors can see your note and decide if it is helpful.",
+            ),
+          },
+          {
+            icon: RiTeamLine,
+            title: String(
+              localized: "communityNotes.submitted.shownTitle",
+              defaultValue: "Ratings decide if it is shown",
+            ),
+            body: String(
+              localized: "communityNotes.submitted.shownBody",
+              defaultValue: "If people who usually disagree both find it helpful, it's added to the post and you'll get a notification.",
+            ),
+          },
+          {
+            icon: RiSettings3Line,
+            title: String(
+              localized: "communityNotes.submitted.manageTitle",
+              defaultValue: "Manage your notes",
+            ),
+            body: String(
+              localized: "communityNotes.submitted.manageBody",
+              defaultValue: "See or delete the notes you wrote and rate notes from others.",
+            ),
+          },
+        ],
+      )
+      VStack(spacing: .sm) {
+        Button(Text(String(localized: "communityNotes.submitted.done", defaultValue: "Done")))
+        .style(.solid)
+        .tint(.accent)
+        .size(.lg)
+        .onPress(onDone)
+        Button(
+          Text(String(localized: "communityNotes.submitted.manage", defaultValue: "Manage notes")),
+        )
+        .style(.outline)
+        .tint(.neutral)
+        .size(.lg)
+        .onPress(onManageNotes)
+      }
+    }
+    .padding(.horizontal, .xl)
+    .padding(.bottom, .xxl)
+    .padding(.top, .xxl)
+    .background(.background)
+    .spacing(.xxl)
+  }
+}

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { canUseCommunities } from '@mention/shared-types/community';
 import { useAuth } from '@oxy.so/services/ui/client';
-import NotFoundScreen from '@/components/NotFoundScreen';
+import { NotFoundScreen } from '@/components/NotFoundScreen.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * Communities are in a private preview: only the accounts `canUseCommunities`
@@ -15,5 +16,5 @@ export function useCommunitiesPreview(): boolean {
 
 /** A communities page: the page that does not exist for everyone outside the preview. */
 export function CommunitiesPreviewGate({ children }: { children: ReactNode }) {
-  return useCommunitiesPreview() ? <>{children}</> : <NotFoundScreen />;
+  return useCommunitiesPreview() ? <>{children}</> : toElement(NotFoundScreen());
 }

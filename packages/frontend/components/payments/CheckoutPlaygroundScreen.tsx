@@ -6,7 +6,7 @@ import { Text } from '@oxy.so/bloom/typography';
 import { Button } from '@oxy.so/bloom/button';
 import { CheckoutPreviewControls } from '@/components/payments/CheckoutPreviewControls';
 import { CheckoutPreviewBadge } from '@/components/payments/CheckoutPreviewBadge';
-import { MerchantInstallmentSettings } from '@/components/payments/MerchantInstallmentSettings';
+import { MerchantInstallmentSettings } from '@/components/payments/MerchantInstallmentSettings.bloom';
 import { CheckoutFixtureSheet } from '@/components/payments/CheckoutFixtureSheet';
 import {
   isLocalCheckoutPreview,
@@ -18,6 +18,7 @@ import {
   DEFAULT_MERCHANT_INSTALLMENT_PREFERENCES,
   type InstallmentPreviewDecision,
 } from '@/lib/payments/merchantInstallmentPreview';
+import { toElement } from '@oxy.so/bloom-language';
 
 /** Local developer fixtures only. This route is never a customer checkout mode. */
 export default function CheckoutPlayground() {
@@ -49,7 +50,7 @@ export default function CheckoutPlayground() {
             soundEnabled={soundEnabled}
             onSoundEnabled={setSoundEnabled}
           />
-          <MerchantInstallmentSettings value={preferences} onChange={setPreferences} />
+          {toElement(MerchantInstallmentSettings({ value: preferences, onChange: setPreferences }))}
           <Button size="lg" onPress={() => setOpen(true)}>
             Open checkout
           </Button>

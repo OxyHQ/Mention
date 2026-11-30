@@ -1,6 +1,6 @@
 import { Screen } from '@oxy.so/bloom/screen';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader';
+import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader.bloom';
 import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
 import {
   connectionTabFromPathname,
@@ -38,6 +38,7 @@ import { webUrl } from '@/utils/webUrl';
 import { getErrorMessage } from '@/utils/apiError';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchProfileConnections } from '@/services/profileConnectionsService';
+import { toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   mutualTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
@@ -571,7 +572,7 @@ function ConnectionsContent({
       scroll="content"
       colorPreset={color?.colorPreset}
       seed={color?.seed}
-      header={<ConnectionsHeader username={username} profileData={profileData} />}
+      header={toElement(ConnectionsHeader({ username, profileData }))}
     >
       {list}
     </Screen>

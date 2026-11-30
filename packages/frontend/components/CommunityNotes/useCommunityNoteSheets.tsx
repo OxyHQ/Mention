@@ -11,21 +11,22 @@ import { openExternalLink } from '@/utils/openExternalLink';
 import { presentSheet } from '@/utils/sheet';
 import { webUrl } from '@/utils/webUrl';
 import type { CommunityNoteDraft } from './WriteNoteSheet';
+import { toElement } from '@oxy.so/bloom-language';
 
 // Loaded when a sheet first opens, never with the post row: every feed row
 // mounts this hook, and none of them should pay for the forms (the same reason
 // `PostItem` lazy-loads its own sheets).
 const WritingTipsSheet = lazy(() =>
-  import('./WritingTipsSheet').then((m) => ({ default: m.WritingTipsSheet })),
+  import('./WritingTipsSheet.bloom').then((m) => ({ default: (props: object) => toElement(m.WritingTipsSheet(props as never)) })),
 );
 const WriteNoteSheet = lazy(() =>
   import('./WriteNoteSheet').then((m) => ({ default: m.WriteNoteSheet })),
 );
 const NoteSubmittedSheet = lazy(() =>
-  import('./NoteSubmittedSheet').then((m) => ({ default: m.NoteSubmittedSheet })),
+  import('./NoteSubmittedSheet.bloom').then((m) => ({ default: (props: object) => toElement(m.NoteSubmittedSheet(props as never)) })),
 );
 const RateNoteSheet = lazy(() =>
-  import('./RateNoteSheet').then((m) => ({ default: m.RateNoteSheet })),
+  import('./RateNoteSheet.bloom').then((m) => ({ default: (props: object) => toElement(m.RateNoteSheet(props as never)) })),
 );
 const AboutNoteSheet = lazy(() =>
   import('./AboutNoteSheet').then((m) => ({ default: m.AboutNoteSheet })),

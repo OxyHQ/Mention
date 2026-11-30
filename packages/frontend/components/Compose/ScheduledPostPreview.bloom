@@ -1,0 +1,187 @@
+import { default as PostPreviewSurface } from "./PostPreviewSurface"
+import { confirmAndCancel } from "./ScheduledPostsList"
+import { confirmDialog } from "@/utils/alerts"
+import { formatScheduledLabel } from "@/utils/dateUtils"
+import { isPastDue, scheduledDate } from "@/utils/postSchedule"
+import { type HydratedPost } from "@mention/shared-types"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { toast } from "@oxy.so/bloom/toast"
+import { createLogger } from "@oxy.so/core/logger"
+
+private let logger = createLogger("ScheduledPostPreview")
+
+public struct ScheduledPostPreviewProps {
+  let post: HydratedPost
+  let onBack: () -> Unit
+  // Load the previewed post back into the composer.
+  let onEdit: () -> Unit
+  // Publish the previewed post immediately. Rejects when the server refuses.
+  let onPublishNow: (String) -> Promise<Unit>
+  // Cancel the previewed post. Rejects when the server refuses.
+  let onCancel: (String) -> Promise<Unit>
+  // Called after a successful cancel, so the sheet can leave the preview.
+  let onCancelled: () -> Unit
+}
+
+/// How a scheduled post will actually look once it publishes.
+///
+/// It renders through `PostItem` — the SAME component the feed and the post
+/// detail render — deliberately: a preview built from its own markup would start
+/// telling the truth and quietly stop the first time either side changed, and a
+/// preview that lies about the outcome is worse than none. This is possible only
+/// because `GET /posts/scheduled` now serves the hydrated DTO, so media carries
+/// display URLs and the poll/quote/article are already built.
+///
+/// The post is rendered INERT (`pointerEvents="none"`). Two reasons, both real:
+/// `PostItem`'s tap target opens `/p/<id>`, which for an unpublished post is a
+/// 404 by the very ACL that protects it; and liking, boosting or voting on a post
+/// that has not been published yet is not a meaningful action. Scrolling still
+/// works — the ScrollView is outside the inert subtree.
+public struct ScheduledPostPreview: View {
+  let post: HydratedPost
+  let onBack: () -> Unit
+  let onEdit: () -> Unit
+  let onPublishNow: (String) -> Promise<Unit>
+  let onCancel: (String) -> Promise<Unit>
+  let onCancelled: () -> Unit
+  let theme = useTheme()
+  @State private var isCancelling = false
+  @State private var isPublishing = false
+  let busy = isCancelling || isPublishing
+
+  let publishAt = scheduledDate(post)
+  let pastDue = isPastDue(post)
+
+  func handleCancel() async throws {
+    isCancelling = true
+    defer { isCancelling = false }
+    let cancelled = try await confirmAndCancel(post: post, onCancel: onCancel)
+    if cancelled { onCancelled() }
+  }
+
+  // Publishing early is a one-way, PUBLIC action — it federates and notifies —
+  // so it asks first, like cancelling does. The wording says what changes:
+  // the post goes out now instead of at the time that was chosen.
+  func handlePublishNow() async throws {
+    let confirmed = try await confirmDialog(
+      title: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
+      message: String(
+        localized: "compose.scheduled.publishNowConfirm",
+        defaultValue: "This post goes out immediately instead of at its scheduled time.",
+      ),
+      okText: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
+      cancelText: String(localized: "common.cancel"),
+    )
+    if !confirmed { return }
+
+    isPublishing = true
+    defer { isPublishing = false }
+    do {
+      try await onPublishNow(post.id)
+      toast(
+        String(localized: "compose.scheduled.published", defaultValue: "Post published"),
+        type: "success",
+      )
+      onCancelled()
+    } catch {
+      logger.error("Error publishing a scheduled post early", error)
+      toast(
+        String(
+          localized: "compose.scheduled.publishError",
+          defaultValue: "Could not publish the post",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  var body: some View {
+    PostPreviewSurface(
+      post: post,
+      title: String(localized: "compose.scheduled.previewTitle", defaultValue: "Preview"),
+      subtitle: HStack(alignment: .center) {
+        Icon(.calendar).size(.xs).foreground(.muted)
+        RawText(
+          publishAt == none ? String(
+            localized: "compose.scheduled.unknownTime",
+            defaultValue: "Time unavailable",
+          ) : pastDue ? String(
+            localized: "compose.scheduled.publishing",
+            defaultValue: "Publishing now…",
+          ) : String(
+            localized: "compose.scheduled.publishesAt",
+            args: ["time": "\(formatScheduledLabel(publishAt))"],
+            defaultValue: "Publishes {time}",
+          ),
+        )
+        .font(.xs)
+        .leading("16px")
+        .foreground(.muted)
+      }
+        .spacing("6")
+        .margin(.top, .xxs),
+      notice: pastDue ? (VStack {
+        RawText(
+          String(
+            localized: "compose.scheduled.pastDueNotice",
+            defaultValue: "Its time has passed — it may already be live. Reopen this list to refresh.",
+          ),
+        )
+        .font(.xs)
+        .leading("16px")
+        .foregroundStyle(.muted)
+      }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .sm)
+        .background(.mutedFill)
+        .border(.border, .thin, .bottom)) : none,
+      onBack: onBack,
+    ) {
+      VStack {
+        Button {
+          Icon(.sendPlane)
+          Text(String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"))
+        }
+        .size(.lg)
+        .onPress(handlePublishNow)
+        .disabled(busy)
+        .loading(isPublishing)
+        .label(String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"))
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .md)
+      .border(.border, .thin, .top)
+      HStack {
+        Button {
+          Icon(.edit)
+          Text(String(localized: "common.edit", defaultValue: "Edit"))
+        }
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.lg)
+        .onPress(onEdit)
+        .disabled(busy)
+        .label(String(localized: "compose.scheduled.edit", defaultValue: "Edit scheduled post"))
+        .grow()
+        Button {
+          Icon(.deleteBin)
+          Text(String(localized: "common.cancel"))
+        }
+        .style(.solid)
+        .tint(.danger)
+        .size(.lg)
+        .onPress(handleCancel)
+        .disabled(busy)
+        .loading(isCancelling)
+        .label(
+          String(localized: "compose.scheduled.cancelTitle", defaultValue: "Cancel scheduled post"),
+        )
+        .grow()
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .align(.center)
+      .spacing(.sm)
+    }
+  }
+}

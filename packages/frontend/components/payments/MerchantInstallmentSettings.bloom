@@ -1,0 +1,226 @@
+import {
+  INSTALLMENT_CAPABILITY_FIXTURES,
+  validMerchantInstallmentPreferences,
+  type MerchantInstallmentPreferences,
+} from "@/lib/payments/merchantInstallmentPreview"
+import { TextFieldInput } from "@oxy.so/bloom/text-field"
+
+private func toggle<T: Equatable>(_ values: [T], _ value: T, _ enabled: Bool) -> [T] {
+  enabled ? [..values.filter { item in item != value }, value] : values.filter {
+    item in
+    item != value
+  }
+}
+
+private func parseAmount(_ value: String) -> Float {
+  if !(value.firstMatch(of: try! Regex("^\\d+(?:\\.\\d{1,2})?\$")) != none) { return Double.nan }
+  let wholeFractionParts = value.components(separatedBy: ".")
+  let whole = wholeFractionParts.element(at: 0) ?? "0"
+  let fraction = wholeFractionParts.element(at: 1) ?? ""
+  (whole.trimmed().isEmpty ? 0.0 : (Float(whole) ?? Double.nan)) * 100 +
+    ((fraction.utf16.paddingEnd(to: 2, with: "0")).trimmed().isEmpty ? 0.0 : (Float(
+      (fraction.utf16.paddingEnd(to: 2, with: "0")),
+    ) ??
+      Double.nan))
+}
+
+private let ONE_TIME_SUBSCRIPTION = ["one_time", "subscription"]
+
+/// Merchant persona controls only local preferences; provider terms and approval are not editable.
+public struct MerchantInstallmentSettings: View {
+  let value: MerchantInstallmentPreferences
+  let onChange: (MerchantInstallmentPreferences) -> Unit
+  let label = { key: String in String(localized: "plus.merchantInstallments.\(key)") }
+  @State private var open = false
+  @State private var draft = value
+  @State private var minimum = ""
+  @State private var maximum = ""
+  let next = { ..draft, minMinorUnits: parseAmount(minimum), maxMinorUnits: parseAmount(maximum) }
+  let valid = validMerchantInstallmentPreferences(next)
+
+  var body: some View {
+    Group {
+      Button(Text(label("open")))
+      .style(.outline)
+      .onPress {
+        draft = value
+        minimum = (value.minMinorUnits / 100).formatted(fractionDigits: 2)
+        maximum = (value.maxMinorUnits / 100).formatted(fractionDigits: 2)
+        open = true
+      }
+      if open {
+        Dialog(
+          VStack {
+            GroupedSection(
+              GroupedSectionItem(label("enabled")).trailing(
+                Toggle(
+                  Binding(
+                    get: draft.enabled,
+                    set: { enabled in draft = { ..draft, enabled: enabled } },
+                  ),
+                ).label(label("enabled")),
+              ),
+            )
+            .caption(label("providerBoundary"))
+            GroupedSection(
+              INSTALLMENT_CAPABILITY_FIXTURES.map {
+                capability in
+                (GroupedSectionItem(label(capability.family))
+                  .description(capability.available ? none : label("providerUnavailable"))
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: draft.families.contains(capability.family),
+                        set: {
+                          enabled in
+                          draft = {
+                            ..draft,
+                            families: toggle(draft.families, capability.family, enabled),
+                          }
+                        },
+                      ),
+                    )
+                      .label(label("offer.\(capability.family)"))
+                      .disabled(!capability.available),
+                  )
+                  .id(capability.id))
+              },
+            )
+            .title(label("families"))
+            Text(label("limits"))
+            Field(
+              label("minimum"),
+              TextFieldInput(
+                label: label("minimum"),
+                accessibilityLabel: label("minimum"),
+                placeholder: label("minimum"),
+                value: minimum,
+                onChangeText: { next in minimum = next },
+                keyboardType: "decimal-pad",
+              ),
+            )
+            Field(
+              label("maximum"),
+              TextFieldInput(
+                label: label("maximum"),
+                accessibilityLabel: label("maximum"),
+                placeholder: label("maximum"),
+                value: maximum,
+                onChangeText: { next in maximum = next },
+                keyboardType: "decimal-pad",
+              ),
+            )
+            if !valid { Text(label("invalidLimits")).role(.alert) }
+            GroupedSection(
+              ["US", "CA"].map {
+                country in
+                (GroupedSectionItem(label(country))
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: draft.countries.contains(country),
+                        set: {
+                          enabled in
+                          draft = { ..draft, countries: toggle(draft.countries, country, enabled) }
+                        },
+                      ),
+                    ).label(label("allow.\(country)")),
+                  )
+                  .id(country))
+              },
+            )
+            .title(label("countries"))
+            GroupedSection(
+              ["USD", "EUR"].map {
+                currency in
+                (GroupedSectionItem(currency)
+                  .description(currency == "EUR" ? label("providerUnavailable") : none)
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: draft.currencies.contains(currency),
+                        set: {
+                          enabled in
+                          draft = {
+                            ..draft,
+                            currencies: toggle(draft.currencies, currency, enabled),
+                          }
+                        },
+                      ),
+                    )
+                      .label(label("allow.\(currency)"))
+                      .disabled(currency == "EUR"),
+                  )
+                  .id(currency))
+              },
+            )
+            .title(label("currencies"))
+            GroupedSection(
+              ONE_TIME_SUBSCRIPTION.map {
+                kind in
+                (GroupedSectionItem(label(kind))
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: draft.purchaseKinds.contains(kind),
+                        set: {
+                          enabled in
+                          draft = {
+                            ..draft,
+                            purchaseKinds: toggle(draft.purchaseKinds, kind, enabled),
+                          }
+                        },
+                      ),
+                    ).label(label("allow.\(kind)")),
+                  )
+                  .id(kind))
+              },
+            )
+            .title(label("purchaseKinds"))
+            .caption(label("capabilityPerPlan"))
+            Field(
+              label("message"),
+              TextFieldInput(
+                label: label("message"),
+                accessibilityLabel: label("message"),
+                placeholder: label("message"),
+                value: draft.message,
+                maxLength: 160,
+                onChangeText: { message in draft = { ..draft, message: message } },
+              ),
+            )
+            Field(
+              label("terms"),
+              TextFieldInput(
+                label: label("terms"),
+                accessibilityLabel: label("terms"),
+                placeholder: label("terms"),
+                value: draft.terms,
+                maxLength: 2000,
+                multiline: true,
+                onChangeText: { terms in draft = { ..draft, terms: terms } },
+              ),
+            )
+            Text(label("termsBoundary"))
+            Button(Text(label("save")))
+            .size(.lg)
+            .disabled(!valid)
+            .onPress {
+              onChange(next)
+              open = false
+            }
+          }
+            .padding(.horizontal, .xl)
+            .padding(.bottom, .xl)
+            .spacing(.lg),
+        )
+        .presentAt(.bottom)
+        .detached()
+        .padding(.none)
+        .panelFrame(maxWidth: "540")
+        .header({ title: label("title"), showClose: true, largeTitle: false })
+        .presented(Binding(get: true, set: { _ in open = false }))
+      }
+    }
+  }
+}

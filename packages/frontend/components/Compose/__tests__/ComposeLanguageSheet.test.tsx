@@ -2,7 +2,8 @@ import type React from 'react';
 import { Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { RiCheckboxCircleFill } from '@oxy.so/bloom/icons';
-import ComposeLanguageSheet from '../ComposeLanguageSheet';
+import { ComposeLanguageSheet, type ComposeLanguageSheetProps } from '../ComposeLanguageSheet.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The post's languages, now a sheet behind the bottom bar's pill rather than a
@@ -74,7 +75,7 @@ jest.mock('@oxy.so/bloom/icons', () => ({
   RiGlobalLine: () => null,
 }));
 
-function render(props: Partial<React.ComponentProps<typeof ComposeLanguageSheet>> = {}) {
+function render(props: Partial<ComposeLanguageSheetProps> = {}) {
   const handlers = {
     onSelect: jest.fn(),
     onEdit: jest.fn(),
@@ -84,14 +85,7 @@ function render(props: Partial<React.ComponentProps<typeof ComposeLanguageSheet>
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     renderer = TestRenderer.create(
-      <ComposeLanguageSheet
-        primaryTag="en"
-        variantTags={[]}
-        activeTag="en"
-        canAdd
-        {...handlers}
-        {...props}
-      />,
+      toElement(ComposeLanguageSheet({ primaryTag: "en", variantTags: [], activeTag: "en", canAdd: true, ...handlers, ...props })),
     );
   });
   if (!renderer) throw new Error('sheet did not render');

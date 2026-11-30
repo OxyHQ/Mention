@@ -21,7 +21,7 @@ import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
 import Page0 from './pages/account';
 import Page1 from './pages/about';
 import Page2 from './pages/accessibility';
-import Page3 from './pages/appearance';
+import { AppearanceSettingsScreen as Page3 } from './pages/appearance.bloom';
 import Page4 from './pages/connected-ai';
 import { ExternalMediaSettingsScreen as Page5 } from './pages/external-media.bloom';
 import Page6 from './pages/fediverse/index';
@@ -43,7 +43,7 @@ import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/prof
 import Page21 from './pages/privacy/restricted';
 import { TagsMentionsScreen as Page22 } from './pages/privacy/tags-mentions.bloom';
 import Page23 from './pages/privacy';
-import Page24 from './pages/thread-preferences';
+import { ThreadPreferencesScreen as Page24 } from './pages/thread-preferences.bloom';
 import EditProfilePage from './pages/edit-profile';
 import { toElement } from '@oxy.so/bloom-language';
 
@@ -84,7 +84,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     appearance: {
       title: t('settings.appearance.title', 'Appearance'),
-      content: <Page3 />,
+      content: toElement(Page3()),
     },
     'connected-ai': {
       title: t('mcp.connections.title', { defaultValue: 'Connected AI' }),
@@ -182,7 +182,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.threadPreferences.title', {
         defaultValue: 'Thread preferences',
       }),
-      content: <Page24 />,
+      content: toElement(Page24()),
     },
   };
   const groups: SettingsNavGroup[] = [

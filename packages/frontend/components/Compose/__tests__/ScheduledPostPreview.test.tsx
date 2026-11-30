@@ -3,7 +3,8 @@ import { Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { HydratedPost } from '@mention/shared-types';
 import { scheduledPostFixture } from '@/__fixtures__/scheduledPost';
-import ScheduledPostPreview from '../ScheduledPostPreview';
+import { ScheduledPostPreview, type ScheduledPostPreviewProps } from '../ScheduledPostPreview.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The promise this screen makes is that what you see is what will publish, and
@@ -157,19 +158,11 @@ function post(scheduledFor: Date | null = FUTURE_AT): HydratedPost {
   return scheduledPostFixture({ scheduledFor });
 }
 
-function renderPreview(overrides: Partial<React.ComponentProps<typeof ScheduledPostPreview>> = {}) {
+function renderPreview(overrides: Partial<ScheduledPostPreviewProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ScheduledPostPreview
-        post={post()}
-        onBack={() => {}}
-        onEdit={() => {}}
-        onPublishNow={async () => {}}
-        onCancel={async () => {}}
-        onCancelled={() => {}}
-        {...overrides}
-      />,
+      toElement(ScheduledPostPreview({ post: post(), onBack: () => {}, onEdit: () => {}, onPublishNow: async () => {}, onCancel: async () => {}, onCancelled: () => {}, ...overrides })),
     );
   });
   if (!tree) throw new Error('ScheduledPostPreview failed to render');

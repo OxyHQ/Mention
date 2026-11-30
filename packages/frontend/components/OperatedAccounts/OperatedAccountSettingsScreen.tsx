@@ -14,8 +14,9 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { noteIdentityChanged } from '@/lib/actorCache';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { ChannelBylineSettings } from './ChannelBylineSettings';
-import { CommunityModerationSettings } from './CommunityModerationSettings';
+import { CommunityModerationSettings } from './CommunityModerationSettings.bloom';
 import { useOperatedAccountArchive } from './useOperatedAccountArchive';
+import { toElement } from '@oxy.so/bloom-language';
 
 /** The member-operated account kinds (`isMemberOperatedKind`) Mention manages. */
 export type OperatedAccountKind = 'channel' | 'community';
@@ -151,7 +152,7 @@ function OperatedAccountSettings({
           {kind === 'channel' ? (
             <ChannelBylineSettings accountId={accountId} />
           ) : (
-            <CommunityModerationSettings accountId={accountId} />
+            toElement(CommunityModerationSettings({ accountId }))
           )}
         </>
       }

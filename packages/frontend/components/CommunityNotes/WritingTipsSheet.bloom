@@ -1,0 +1,79 @@
+import { NoteSheetHeader } from "./NoteSheetHeader"
+import { NoteTipList } from "./NoteTipList"
+import { RiEditLine } from "@oxy.so/bloom/icons/RiEditLine"
+import { RiEyeOffLine } from "@oxy.so/bloom/icons/RiEyeOffLine"
+import { RiFileTextLine } from "@oxy.so/bloom/icons/RiFileTextLine"
+import { RiLinkM } from "@oxy.so/bloom/icons/RiLinkM"
+
+/// First step of writing a note: what makes one helpful, before the form.
+public struct WritingTipsSheet: View {
+  let onContinue: () -> Unit
+  let onLearnMore: () -> Unit
+  let onClose: () -> Unit
+
+  var body: some View {
+    VStack {
+      NoteSheetHeader(onClose: onClose)
+      VStack {
+        RawText(
+          String(
+            localized: "communityNotes.tips.title",
+            defaultValue: "Write a helpful community note",
+          ),
+        )
+        .foregroundStyle(.foreground)
+        .textAlign(.center)
+        .font(.xxl)
+        .weight(.bold)
+        NoteTipList(
+          tips: [
+            {
+              icon: RiEditLine,
+              body: String(
+                localized: "communityNotes.tips.context",
+                defaultValue: "Add background for posts that might be misleading or confusing.",
+              ),
+            },
+            {
+              icon: RiFileTextLine,
+              body: String(
+                localized: "communityNotes.tips.neutral",
+                defaultValue: "Use language that is neutral, unbiased and easy to understand.",
+              ),
+            },
+            {
+              icon: RiLinkM,
+              body: String(
+                localized: "communityNotes.tips.source",
+                defaultValue: "Back up what you write with a link to a reliable source.",
+              ),
+            },
+            {
+              icon: RiEyeOffLine,
+              body: String(
+                localized: "communityNotes.tips.anonymous",
+                defaultValue: "Community notes are anonymous. Nobody can see who wrote or rated a note.",
+              ),
+            },
+          ],
+        )
+        VStack(spacing: .sm) {
+          Button(Text(String(localized: "communityNotes.tips.continue", defaultValue: "Continue")))
+          .style(.solid)
+          .tint(.accent)
+          .size(.lg)
+          .onPress(onContinue)
+          Button(Text(String(localized: "communityNotes.learnMore", defaultValue: "Learn more")))
+          .style(.outline)
+          .tint(.neutral)
+          .size(.lg)
+          .onPress(onLearnMore)
+        }
+      }
+      .padding(.horizontal, .xl)
+      .spacing(.xxl)
+    }
+    .padding(.bottom, .xxl)
+    .background(.background)
+  }
+}

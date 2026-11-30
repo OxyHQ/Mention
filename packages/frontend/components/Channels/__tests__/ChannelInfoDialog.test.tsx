@@ -97,15 +97,16 @@ jest.mock('@oxy.so/bloom/button', () => {
   };
 });
 
-import { ChannelInfoDialogProvider, showChannelInfo } from '../ChannelInfoDialog';
+import { ChannelInfoDialogProvider, showChannelInfo } from '../ChannelInfoDialog.bloom';
 import enStrings from '@/locales/en.json';
+import { toElement } from '@oxy.so/bloom-language';
 
 const COPY = enStrings.channels.explainer;
 
 function mount(): ReactTestRenderer {
   let renderer!: ReactTestRenderer;
   TestRenderer.act(() => {
-    renderer = TestRenderer.create(<ChannelInfoDialogProvider />);
+    renderer = TestRenderer.create(toElement(ChannelInfoDialogProvider()));
   });
   return renderer;
 }

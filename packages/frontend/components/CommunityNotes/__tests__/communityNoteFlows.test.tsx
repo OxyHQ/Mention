@@ -4,10 +4,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { CommunityNoteSummary, HydratedPostSummary } from '@mention/shared-types';
 import { presentSheet } from '@/utils/sheet';
 import { AboutNoteSheet } from '../AboutNoteSheet';
-import { CommunityNotesScreen } from '../CommunityNotesScreen';
-import { NoteSubmittedSheet } from '../NoteSubmittedSheet';
-import { WritingTipsSheet } from '../WritingTipsSheet';
+import { CommunityNotesScreen } from '../CommunityNotesScreen.bloom';
+import { NoteSubmittedSheet } from '../NoteSubmittedSheet.bloom';
+import { WritingTipsSheet } from '../WritingTipsSheet.bloom';
 import { useCommunityNoteSheets } from '../useCommunityNoteSheets';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The community-note flows around the forms: the explainer sheets, the hub,
@@ -121,7 +122,7 @@ describe('explainer sheets', () => {
     const onContinue = jest.fn();
     const onLearnMore = jest.fn();
     const tree = render(
-      <WritingTipsSheet onContinue={onContinue} onLearnMore={onLearnMore} onClose={() => {}} />,
+      toElement(WritingTipsSheet({ onContinue, onLearnMore, onClose: () => {} })),
     );
     expect(texts(tree)).toContain('Write a helpful community note');
     pressText(tree, 'Continue');
@@ -133,7 +134,7 @@ describe('explainer sheets', () => {
   it('submitted: done and manage notes', () => {
     const onDone = jest.fn();
     const onManageNotes = jest.fn();
-    const tree = render(<NoteSubmittedSheet onDone={onDone} onManageNotes={onManageNotes} />);
+    const tree = render(toElement(NoteSubmittedSheet({ onDone, onManageNotes })));
     pressText(tree, 'Done');
     pressText(tree, 'Manage notes');
     expect(onDone).toHaveBeenCalled();

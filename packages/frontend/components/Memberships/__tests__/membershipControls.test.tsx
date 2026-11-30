@@ -43,8 +43,9 @@ jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: 'Textarea' }));
 jest.mock('@/utils/alerts', () => ({ confirmDestructive: async () => true }));
 import { Linking } from 'react-native';
 import { MembershipComposer } from '../MembershipComposer';
-import { MembershipTierEditor } from '../MembershipTierEditor';
+import { MembershipTierEditor } from '../MembershipTierEditor.bloom';
 import { MembershipContentCard } from '../MembershipContentCard';
+import { toElement } from '@oxy.so/bloom-language';
 
 let tree: TestRenderer.ReactTestRenderer | undefined;
 const changed = jest.fn(async () => {});
@@ -197,7 +198,7 @@ it('uploads selected bytes privately, lets the author discard a draft, and does 
 it('edits tier benefits explicitly and retires a free tier without creating a payment', async () => {
   act(() => {
     tree = TestRenderer.create(
-      <MembershipTierEditor communityId="community" tier={tier} onChange={changed} />,
+      toElement(MembershipTierEditor({ communityId: "community", tier, onChange: changed })),
     );
   });
   input('Tier name', 'Readers');
@@ -216,7 +217,7 @@ it('edits tier benefits explicitly and retires a free tier without creating a pa
 });
 it('creates only a paid draft and exposes an error without inventing an activation path', async () => {
   act(() => {
-    tree = TestRenderer.create(<MembershipTierEditor communityId="community" onChange={changed} />);
+    tree = TestRenderer.create(toElement(MembershipTierEditor({ communityId: "community", onChange: changed })));
   });
   input('Tier name', 'Supporters');
   area('Description', 'Planned');

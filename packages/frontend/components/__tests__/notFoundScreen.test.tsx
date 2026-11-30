@@ -16,8 +16,9 @@ jest.mock('react-i18next', () => ({
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
 
-import NotFoundScreen from '../NotFoundScreen';
+import { NotFoundScreen } from '../NotFoundScreen.bloom';
 import PlusNotFound from '../../app/(app)/+not-found';
+import { toElement } from '@oxy.so/bloom-language';
 
 function emptyStateOf(renderer: TestRenderer.ReactTestRenderer) {
   return renderer.root.findByType('EmptyState' as unknown as React.ElementType);
@@ -28,7 +29,7 @@ beforeEach(() => mockReplace.mockClear());
 it('draws the notFound sticker with the 404 copy, and its one action goes home', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<NotFoundScreen />);
+    renderer = TestRenderer.create(toElement(NotFoundScreen()));
   });
   const empty = emptyStateOf(renderer);
   expect(empty.props).toMatchObject({

@@ -1,0 +1,221 @@
+import { default as JobCurrencyField } from "@/components/Jobs/JobCurrencyField"
+import { default as JobLocationField } from "@/components/Jobs/JobLocationField"
+import { type JobForm } from "@/components/Jobs/jobForm"
+import {
+  type MentionJobEmploymentType,
+  type MentionJobSalaryInterval,
+  type MentionJobWorkplaceType,
+} from "@mention/shared-types"
+import {
+  MENTION_JOB_APPLICATION_MODES,
+  MENTION_JOB_EMPLOYMENT_TYPES,
+  MENTION_JOB_SALARY_INTERVALS,
+  MENTION_JOB_WORKPLACE_TYPES,
+} from "@mention/shared-types/job"
+import { TagField } from "@oxy.so/bloom/tag-field"
+import { TextField as TSTextField, TextFieldInput } from "@oxy.so/bloom/text-field"
+
+// bloom: review: `Record<MentionJobWorkplaceType, string>` is a `[String: String]`: its keys are no longer checked
+private let WORKPLACE_LABELS: [String: String] = [
+  "onsite": "On-site",
+  "hybrid": "Hybrid",
+  "remote": "Remote",
+]
+
+// bloom: review: `Record<MentionJobEmploymentType, string>` is a `[String: String]`: its keys are no longer checked
+private let EMPLOYMENT_LABELS: [String: String] = [
+  "full_time": "Full-time",
+  "part_time": "Part-time",
+  "contract": "Contract",
+  "temporary": "Temporary",
+  "internship": "Internship",
+  "other": "Other",
+]
+
+// bloom: review: `Record<MentionJobSalaryInterval, string>` is a `[String: String]`: its keys are no longer checked
+private let INTERVAL_LABELS: [String: String] = [
+  "hour": "Hour",
+  "day": "Day",
+  "week": "Week",
+  "month": "Month",
+  "year": "Year",
+]
+
+public struct JobFormFields: View {
+  let form: JobForm
+  let title = form.title
+  let setTitle = form.setTitle
+  let description = form.description
+  let setDescription = form.setDescription
+  let location = form.location
+  let setLocation = form.setLocation
+  let workplaceType = form.workplaceType
+  let setWorkplaceType = form.setWorkplaceType
+  let employmentType = form.employmentType
+  let setEmploymentType = form.setEmploymentType
+  let salaryMin = form.salaryMin
+  let setSalaryMin = form.setSalaryMin
+  let salaryMax = form.salaryMax
+  let setSalaryMax = form.setSalaryMax
+  let salaryCurrency = form.salaryCurrency
+  let setSalaryCurrency = form.setSalaryCurrency
+  let salaryInterval = form.salaryInterval
+  let setSalaryInterval = form.setSalaryInterval
+  let skills = form.skills
+  let setSkills = form.setSkills
+  let applicationMode = form.applicationMode
+  let setApplicationMode = form.setApplicationMode
+  let externalApplyUrl = form.externalApplyUrl
+  let setExternalApplyUrl = form.setExternalApplyUrl
+
+  func handleSkillsChange(_ next: [String]) { setSkills([..next]) }
+
+  var body: some View {
+    // bloom: review: `as MentionJobWorkplaceType` dropped: annotate where the value lands if tsc needs it
+    Group {
+      VStack {
+        TextField(
+          Binding(get: title, set: setTitle),
+          String(localized: "jobs.create.jobTitle", defaultValue: "Job title"),
+        )
+        .maxLength(200)
+      }
+      .margin(.top, .lg)
+      VStack {
+        TextEditor(Binding(get: description, set: setDescription))
+        .label(String(localized: "jobs.create.description", defaultValue: "Description"))
+        .placeholder(String(localized: "jobs.create.description", defaultValue: "Description"))
+        .rows(6)
+      }
+      .margin(.top, .md)
+      VStack {
+        // Location — a Clarity place or a country, never free text
+        JobLocationField(value: location, onChange: setLocation)
+      }
+      .margin(.top, .lg)
+      Field(
+        String(localized: "jobs.create.workplaceType", defaultValue: "Workplace type"),
+        Segmented(
+          Binding(
+            get: workplaceType || "unset",
+            set: { value in setWorkplaceType(value == "unset" ? "" : value) },
+          ),
+        ) {
+          Option(
+            "unset",
+            String(localized: "jobs.create.notSpecified", defaultValue: "Not specified"),
+          )
+          for value in MENTION_JOB_WORKPLACE_TYPES { Option(value, WORKPLACE_LABELS[value]!) }
+        }.label(String(localized: "jobs.create.workplaceType", defaultValue: "Workplace type")),
+      )
+      .margin(.top, .lg)
+      Field(
+        // Employment type — a chip row rather than a SegmentedControl: six
+        //          values would cram into an unreadable pill row on a phone width.
+        String(localized: "jobs.create.employmentType", defaultValue: "Employment type"),
+        HStack {
+          for value in MENTION_JOB_EMPLOYMENT_TYPES {
+            Chip(Text(EMPLOYMENT_LABELS[value] ?? ""))
+            .selected(employmentType == value)
+            .onPress { setEmploymentType { prev in (prev == value ? "" : value) } }
+            .id(value)
+          }
+        }
+          .wrap()
+          .spacing(.sm),
+      )
+      .multiple()
+      .margin(.top, .lg)
+      Field(String(localized: "jobs.create.salary", defaultValue: "Salary (optional)")) {
+        HStack(spacing: .sm) {
+          VStack {
+            TextField(
+              Binding(get: salaryMin, set: setSalaryMin),
+              String(localized: "jobs.create.salaryMin", defaultValue: "Min"),
+            )
+            .keyboard(.numeric)
+          }
+          .flex("1")
+          VStack {
+            TextField(
+              Binding(get: salaryMax, set: setSalaryMax),
+              String(localized: "jobs.create.salaryMax", defaultValue: "Max"),
+            )
+            .keyboard(.numeric)
+          }
+          .flex("1")
+        }
+        VStack { JobCurrencyField(value: salaryCurrency, onChange: setSalaryCurrency) }
+        .margin(.top, .sm)
+        VStack {
+          Segmented(Binding(get: salaryInterval, set: setSalaryInterval)) {
+            for value in MENTION_JOB_SALARY_INTERVALS { Option(value, INTERVAL_LABELS[value]!) }
+          }
+          .label(String(localized: "jobs.create.salaryInterval", defaultValue: "Per"))
+          .size(.sm)
+        }
+        .margin(.top, .sm)
+      }
+      .multiple()
+      .margin(.top, .lg)
+      Field(
+        // Skills — Enter or a comma commits a skill; each chip removes itself.
+        String(localized: "jobs.create.skills", defaultValue: "Skills"),
+        TagField(
+          value: skills,
+          onChange: handleSkillsChange,
+          placeholder: String(localized: "jobs.create.addSkill", defaultValue: "Add a skill"),
+        ),
+      )
+      .margin(.top, .lg)
+      VStack {
+        Field(
+          String(localized: "jobs.create.applicationMode", defaultValue: "How do people apply?"),
+          Segmented(Binding(get: applicationMode, set: setApplicationMode)) {
+            for value in MENTION_JOB_APPLICATION_MODES {
+              Option(
+                value,
+                value == "mention" ? String(
+                  localized: "jobs.create.applyViaMention",
+                  defaultValue: "On Mention",
+                ) : String(localized: "jobs.create.applyExternally", defaultValue: "External link"),
+              )
+            }
+          }.label(
+            String(localized: "jobs.create.applicationMode", defaultValue: "How do people apply?"),
+          ),
+        )
+        if applicationMode == "external" {
+          VStack {
+            TSTextField(isInvalid: (externalApplyUrl.trimmed()).isEmpty) {
+              TextFieldInput(
+                label: String(
+                  localized: "jobs.create.externalApplyUrl",
+                  defaultValue: "Application URL",
+                ),
+                value: externalApplyUrl,
+                onChangeText: setExternalApplyUrl,
+                autoCapitalize: "none",
+                autoCorrect: false,
+                keyboardType: "url",
+              )
+            }
+          }
+          .margin(.top, .sm)
+        } else {
+          RawText(
+            String(
+              localized: "jobs.create.applyViaMentionHint",
+              defaultValue: "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+            ),
+          )
+          .foregroundStyle(.muted)
+          .font(.xs)
+          .leading("16px")
+          .margin(.top, .sm)
+        }
+      }
+      .margin(.top, .lg)
+    }
+  }
+}

@@ -3,8 +3,9 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { CommunityNoteSummary } from '@mention/shared-types';
 import { CommunityNoteCard } from '../CommunityNoteCard';
-import { RateNoteSheet } from '../RateNoteSheet';
+import { RateNoteSheet } from '../RateNoteSheet.bloom';
 import { WriteNoteSheet } from '../WriteNoteSheet';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The community-note surfaces a reader touches: the note under a post, the
@@ -158,7 +159,7 @@ describe('RateNoteSheet', () => {
 
   it('needs at least one reason, and submits the ones chosen', () => {
     const onSubmit = jest.fn();
-    const tree = render(<RateNoteSheet rating="helpful" onSubmit={onSubmit} onClose={() => {}} />);
+    const tree = render(toElement(RateNoteSheet({ rating: "helpful", onSubmit, onClose: () => {} })));
     expect(rateButton(tree).props.disabled).toBe(true);
 
     act(() => tree.root.findByProps({ testID: 'reason-Reliable source' }).props.onPress());
@@ -170,7 +171,7 @@ describe('RateNoteSheet', () => {
 
   it('asks why NOT helpful with the not-helpful reasons', () => {
     const tree = render(
-      <RateNoteSheet rating="not_helpful" onSubmit={() => {}} onClose={() => {}} />,
+      toElement(RateNoteSheet({ rating: "not_helpful", onSubmit: () => {}, onClose: () => {} })),
     );
     expect(texts(tree)).toEqual(
       expect.arrayContaining(['Why is the community note not helpful?', 'Incorrect information']),

@@ -1,0 +1,79 @@
+import { useTheme } from "@oxy.so/bloom/theme"
+
+/// The long-form writing surface behind the composer's "article" attachment.
+///
+/// It renders through bloom's `Dialog`, NOT a hand-rolled RN `<Modal>`. That is a
+/// layering decision rather than a styling one: a raw `Modal` gets its own native
+/// window, which sits outside any ordering the design system can apply, so an
+/// overlay opened from inside it — a confirm prompt, a picker — has no way to
+/// paint above it. Everything on bloom's surface stack orders against everything
+/// else; a bare `Modal` orders against nothing.
+///
+/// The Dialog also owns what this component used to hand-roll: the safe-area
+/// insets, the keyboard-avoiding behaviour while a long body is being typed, the
+/// scroll container, and the header with its close affordance. `placement` is the
+/// app's usual dialog-to-sheet pair — a near-full-height sheet on a phone, where
+/// that is the native shape for a writing surface, and a wide centered card on a
+/// desktop, where prose reads better than a 460px drawer.
+///
+/// Every value is controlled by the composer, which owns the draft: this
+/// component holds no copy of the title or body, so opening, typing, closing and
+/// reopening cannot lose them.
+public struct ArticleEditor: View {
+  let visible: Bool
+  let title: String
+  let body: String
+  let onTitleChange: (String) -> Unit
+  let onBodyChange: (String) -> Unit
+  let onSave: () -> Unit
+  let onClose: () -> Unit
+  let theme = useTheme()
+
+  let saveAction = VStack {
+    RawText(String(localized: "common.save"))
+    .font("14")
+    .leading("20px")
+    .weight(.semibold)
+    .foregroundStyle(.card)
+  }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .sm)
+    .background(.primary)
+    .corner(.infinite)
+    .onPress(onSave)
+    .role(.button)
+    .pressFade("85")
+
+  var body: some View {
+    Dialog(
+      VStack {
+        TextField(
+          Binding(get: title, set: onTitleChange),
+          String(localized: "compose.article.titlePlaceholder", defaultValue: "Article title"),
+        )
+        .maxLength(280)
+        TextEditor(Binding(get: body, set: onBodyChange))
+        .label(String(localized: "compose.article.bodyPlaceholder", defaultValue: "Start writing…"))
+        .placeholder(
+          String(localized: "compose.article.bodyPlaceholder", defaultValue: "Start writing…"),
+        )
+        .rows(12)
+        .autoResize(40)
+      }
+        .padding(.bottom, .xxl)
+        .spacing(.lg),
+    )
+    .presentAt(.bottom, { md: "center" })
+    .frame(maxWidth: "720")
+    .maxHeightRatio(0.92)
+    .header(
+      {
+        title: String(localized: "compose.article.editorTitle", defaultValue: "Write article"),
+        largeTitle: false,
+        right: saveAction,
+      },
+    )
+    .testID("articleEditorDialog")
+    .presented(Binding(get: visible, set: { _ in onClose() }))
+  }
+}

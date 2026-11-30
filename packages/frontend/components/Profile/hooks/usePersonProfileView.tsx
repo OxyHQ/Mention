@@ -18,7 +18,7 @@ import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { RiFlowerLine } from '@oxy.so/bloom/icons/RiFlowerLine';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
-import { CommunityPanel } from '@/components/Community/CommunityPanel';
+import { CommunityPanel } from '@/components/Community/CommunityPanel.bloom';
 import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import { RiSendPlaneFill } from '@oxy.so/bloom/icons/RiSendPlaneFill';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
@@ -533,11 +533,7 @@ export function usePersonProfileView({
           {/* A community takes posts from here, hosted here or remote; one hosted
               here also says who moderates it. */}
           {communitiesPreview && profileData.kind === 'community' && profileData.id && (
-            <CommunityPanel
-              communityId={profileData.id}
-              username={profileData.username}
-              hosted={isMentionCommunity(profileData)}
-            />
+            toElement(CommunityPanel({ communityId: profileData.id, username: profileData.username, hosted: isMentionCommunity(profileData) }))
           )}
           {profileData.movedTo && toElement(ProfileMovedNotice({ movedTo: profileData.movedTo }))}
           {/* What a federated account's origin says about it: kept in memory of

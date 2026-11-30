@@ -136,7 +136,7 @@ import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 // Static on purpose: none of these is a sheet (the sheets below are lazy).
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import { ArticleEditor } from '@/components/Compose/ArticleEditor';
+import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
 import { EventEditor } from '@/components/Compose/EventEditor';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
@@ -211,12 +211,13 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
+import { toElement } from '@oxy.so/bloom-language';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
 const AltTextSheet = lazy(() => import('@/components/Compose/AltTextSheet'));
 const LanguagePickerSheet = lazy(() => import('@/components/Compose/LanguagePickerSheet'));
-const ComposeLanguageSheet = lazy(() => import('@/components/Compose/ComposeLanguageSheet'));
+const ComposeLanguageSheet = lazy(() => import('@/components/Compose/ComposeLanguageSheet.bloom').then((m) => ({ default: (props: object) => toElement(m.ComposeLanguageSheet(props as never)) })));
 const LanePickerSheet = lazy(() => import('@/components/Compose/LanePickerSheet'));
 const CommunityPickerSheet = lazy(() => import('@/components/Compose/CommunityPickerSheet'));
 const EmojiPickerSheet = lazy(() => import('@/components/Compose/EmojiPickerSheet'));
@@ -4322,15 +4323,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           </View>
         </KeyboardAvoidingView>
 
-        <ArticleEditor
-          visible={isArticleEditorVisible}
-          title={articleDraftTitle}
-          body={articleDraftBody}
-          onTitleChange={setArticleDraftTitle}
-          onBodyChange={setArticleDraftBody}
-          onClose={closeArticleEditor}
-          onSave={handleArticleSave}
-        />
+        {toElement(ArticleEditor({ visible: isArticleEditorVisible, title: articleDraftTitle, body: articleDraftBody, onTitleChange: setArticleDraftTitle, onBodyChange: setArticleDraftBody, onClose: closeArticleEditor, onSave: handleArticleSave }))}
         {editPostId && editingHasEvent && !editingScheduledPost && !editingServerDraft && (
           <Button onPress={() => router.push(`/events/${encodeURIComponent(editPostId)}`)}>
             {t('events.manage', { defaultValue: 'Manage event details and attendance' })}
@@ -4353,25 +4346,9 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           onClose={closeEventEditor}
           onSave={handleEventSave}
         />
-        <ArticleEditor
-          visible={Boolean(editingThreadArticleId)}
-          title={threadArticleDraftTitle}
-          body={threadArticleDraftBody}
-          onTitleChange={setThreadArticleDraftTitle}
-          onBodyChange={setThreadArticleDraftBody}
-          onClose={closeThreadArticleEditor}
-          onSave={saveThreadArticle}
-        />
+        {toElement(ArticleEditor({ visible: Boolean(editingThreadArticleId), title: threadArticleDraftTitle, body: threadArticleDraftBody, onTitleChange: setThreadArticleDraftTitle, onBodyChange: setThreadArticleDraftBody, onClose: closeThreadArticleEditor, onSave: saveThreadArticle }))}
         {/* The article in a non-primary language: the same article, written again. */}
-        <ArticleEditor
-          visible={Boolean(variantArticleItemId)}
-          title={variantArticleTitle}
-          body={variantArticleBody}
-          onTitleChange={setVariantArticleTitle}
-          onBodyChange={setVariantArticleBody}
-          onClose={closeVariantArticleEditor}
-          onSave={saveVariantArticle}
-        />
+        {toElement(ArticleEditor({ visible: Boolean(variantArticleItemId), title: variantArticleTitle, body: variantArticleBody, onTitleChange: setVariantArticleTitle, onBodyChange: setVariantArticleBody, onClose: closeVariantArticleEditor, onSave: saveVariantArticle }))}
         <EventEditor
           visible={Boolean(editingThreadEventId)}
           name={threadEventDraftName}

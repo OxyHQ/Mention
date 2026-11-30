@@ -1,0 +1,188 @@
+import { CommunityNoteCard } from "./CommunityNoteCard"
+import { useCommunityNoteSheets, type CommunityNoteWriteHandlers } from "./useCommunityNoteSheets"
+import { default as PostItem } from "@/components/Feed/PostItem"
+import { useOpenPostEngagement } from "@/components/Post/postEngagementContext"
+import { EmptyState } from "@/components/common/EmptyState"
+import {
+  type CommunityNoteRating,
+  type CommunityNoteStatus,
+  type CommunityNoteSummary,
+  type HydratedPostSummary,
+} from "@mention/shared-types"
+import { ScreenScrollView } from "@oxy.so/bloom/screen"
+
+/// A note together with the post it is about.
+public struct CommunityNoteEntry {
+  let post: HydratedPostSummary
+  let note: CommunityNoteSummary
+}
+
+private typealias TabId = "rate" | "ratings" | "notes"
+
+/// What became of a note the viewer wrote.
+///
+/// All four of CrowdSource's statuses are named, including the two a reader never
+/// sees. A writer whose note was rated unhelpful is told so plainly: the status
+/// is an outcome of how it was rated, not a judgement of them, and leaving them
+/// to guess from a note that simply never appears would be worse.
+private func statusLabel(_ status: CommunityNoteStatus) -> String {
+  switch status {
+  case "shown":
+    return String(localized: "communityNotes.hub.statusShown", defaultValue: "Shown on the post")
+  case "not_shown":
+    return String(
+      localized: "communityNotes.hub.statusNotShown",
+      defaultValue: "Not shown — raters did not find it helpful",
+    )
+  case "withdrawn":
+    return String(
+      localized: "communityNotes.hub.statusWithdrawn",
+      defaultValue: "You took this note back",
+    )
+  case _:
+    return String(
+      localized: "communityNotes.hub.statusNeedsRatings",
+      defaultValue: "Needs more ratings",
+    )
+  }
+}
+
+// Notes waiting for this reader's rating.
+// Notes this reader rated.
+// Notes this reader wrote.
+
+/// The community-notes hub: rate notes, your ratings, your notes. Data comes from
+/// the caller — CrowdSource owns every list here.
+public struct CommunityNotesScreen: Screen {
+  let toRate: [CommunityNoteEntry]
+  let rated: [CommunityNoteEntry]
+  let written: [CommunityNoteEntry]
+  var handlers: CommunityNoteWriteHandlers? = none
+  let openPostEngagement = useOpenPostEngagement()
+  @State private var tab: TabId = "rate"
+
+  // Ratings made on this screen, so a rated note moves out of the queue at once.
+  @State private var localRatings: [String: CommunityNoteRating] = [:]
+  let sheets = useCommunityNoteSheets(handlers)
+
+  func withLocal(_ entry: CommunityNoteEntry) -> CommunityNoteEntry {
+    (localRatings[entry.note.id] != none) ? {
+      ..entry,
+      note: { ..entry.note, viewerRating: localRatings[entry.note.id] },
+    } : entry
+  }
+
+  let queue = toRate.map(withLocal).filter { entry in !(entry.note.viewerRating != none) }
+  let ratedNow = toRate.map(withLocal).filter { entry in (entry.note.viewerRating != none) }
+  let entries = tab == "rate" ? queue : tab == "ratings" ? [..ratedNow, ..rated] : written
+
+  let intro = {
+    rate: String(
+      localized: "communityNotes.hub.rateIntro",
+      defaultValue: "Decide if the community notes on these posts are helpful. Ratings are anonymous.",
+    ),
+    ratings: String(
+      localized: "communityNotes.hub.ratingsIntro",
+      defaultValue: "Notes you've rated. Ratings can't be changed.",
+    ),
+    notes: String(
+      localized: "communityNotes.hub.notesIntro",
+      defaultValue: "Notes you've written, and whether they are shown yet.",
+    ),
+  }[tab]
+
+  let empty = {
+    rate: String(
+      localized: "communityNotes.hub.rateEmpty",
+      defaultValue: "No notes need your rating right now",
+    ),
+    ratings: String(
+      localized: "communityNotes.hub.ratingsEmpty",
+      defaultValue: "You haven't rated any notes yet",
+    ),
+    notes: String(
+      localized: "communityNotes.hub.notesEmpty",
+      defaultValue: "You haven't written any notes yet",
+    ),
+  }[tab]
+
+  var body: some View {
+    // bloom: review: `as TabId` dropped: annotate where the value lands if tsc needs it
+    ScreenScrollView(
+      contentView: true,
+      contentContainerStyle: { gap: 24, paddingBottom: 40, paddingTop: 16 },
+    ) {
+      RawText(intro)
+      .padding(.horizontal, .lg)
+      .foregroundStyle(.foreground)
+      .font(.md)
+      .leading("20px")
+      if entries.count == 0 {
+        EmptyState(title: empty, sticker: "communityNotes")
+      } else {
+        for item in entries {
+          let { post, note } = item
+          VStack {
+            VStack { PostItem(post: post, isNested: true, openPostEngagement: openPostEngagement) }
+            .padding(.horizontal, .lg)
+            VStack {
+              CommunityNoteCard(
+                note: note,
+                variant: "rate",
+                onRate: tab == "notes" || !sheets.canRate ? none : {
+                  rating in
+                  sheets
+                  .openRateReasons(
+                    note,
+                    rating,
+                    { done in localRatings = (localRatings.setting(note.id, done)) },
+                  )
+                },
+              )
+              if tab == "notes" {
+                RawText(statusLabel(note.status))
+                .foregroundStyle(.muted)
+                .margin(.top, .sm)
+                .font(.sm)
+              }
+            }
+            .padding(.horizontal, .lg)
+          }
+          .padding(.bottom, .xxl)
+          .border(.border, .thin, .bottom)
+          .spacing(.md)
+          .id(note.id)
+        }
+      }
+    }
+    .header(
+      Header(String(localized: "communityNotes.hub.title", defaultValue: "Community notes"))
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .accessory(
+          Tabs(Binding(get: tab, set: { id in tab = id })) {
+            for tab in [
+              {
+                id: "rate",
+                label: String(localized: "communityNotes.hub.tabRate", defaultValue: "Rate notes"),
+              },
+              {
+                id: "ratings",
+                label: String(
+                  localized: "communityNotes.hub.tabRatings",
+                  defaultValue: "Your ratings",
+                ),
+              },
+              {
+                id: "notes",
+                label: String(localized: "communityNotes.hub.tabNotes", defaultValue: "Your notes"),
+              },
+            ] {
+              let tab: { id: String, label: String, count: Float? } = tab
+              TabItem(tab.id, tab.label).count(tab.count)
+            }
+          }.style(.underline),
+        )
+        .inPage(),
+    )
+  }
+}

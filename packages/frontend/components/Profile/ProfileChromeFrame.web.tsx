@@ -6,7 +6,7 @@ import { RouterTabs, type RouterTabItem } from '@oxy.so/bloom/tabs/expo-router';
 
 import { profileTabsOffset } from './ProfilePageHeader';
 import { ProfileShell } from './ProfileShell';
-import { ConnectionsHeader } from './ConnectionsHeader';
+import { ConnectionsHeader } from './ConnectionsHeader.bloom';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { ProfileTabBarRow } from './ProfileTabBarRow';
 import { usePersonProfileView } from './hooks/usePersonProfileView';
@@ -19,6 +19,7 @@ import {
 import { useSupervisionState } from '@/hooks/useSupervisionState';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import type { ProfileChromeFrameProps, ProfileTabDescriptor } from './types';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The `[username]` layout's body — WEB, where it owns the profile chrome.
@@ -167,7 +168,7 @@ export default function ProfileChromeFrame({ children }: ProfileChromeFrameProps
           active={active}
           routeHeader={
             connectionTab && canShowSupervisedHeader ? (
-              <ConnectionsHeader username={routedUsername} profileData={view.accountProfile} />
+              toElement(ConnectionsHeader({ username: routedUsername, profileData: view.accountProfile }))
             ) : pathname?.endsWith('/about') && canShowSupervisedHeader ? (
               <PageHeader
                 title={t('profile.about.title', { defaultValue: 'About' })}

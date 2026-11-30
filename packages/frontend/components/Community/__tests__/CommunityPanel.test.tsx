@@ -15,7 +15,8 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
 }));
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { CommunityPanel } from '../CommunityPanel';
+import { CommunityPanel } from '../CommunityPanel.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * What a community's page offers: posting in it, hosted here or remote; its
@@ -63,7 +64,7 @@ describe('CommunityPanel', () => {
     let hosted!: TestRenderer.ReactTestRenderer;
     act(() => {
       hosted = TestRenderer.create(
-        <CommunityPanel communityId="forum-1" username="forum" hosted />,
+        toElement(CommunityPanel({ communityId: "forum-1", username: "forum", hosted: true })),
       );
     });
     expect(labels(hosted)).toEqual(['Post in this community', 'communities.settings.edit']);
@@ -82,7 +83,7 @@ describe('CommunityPanel', () => {
     let remote!: TestRenderer.ReactTestRenderer;
     act(() => {
       remote = TestRenderer.create(
-        <CommunityPanel communityId="lemmy-1" username="lemmy@lemmy.world" hosted={false} />,
+        toElement(CommunityPanel({ communityId: "lemmy-1", username: "lemmy@lemmy.world", hosted: false })),
       );
     });
     expect(labels(remote)).toEqual(['Post in this community']);

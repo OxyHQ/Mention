@@ -25,7 +25,7 @@ import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
 import { AccountBadge } from '@/components/AccountBadge';
-import CollabAcceptSheet from '@/components/Compose/CollabAcceptSheet';
+import { CollabAcceptSheet } from '@/components/Compose/CollabAcceptSheet.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { getDescriptor } from './notificationDescriptors';
@@ -48,6 +48,7 @@ import { cn } from '@/lib/utils';
 import { createLogger } from '@oxy.so/core/logger';
 import { useStorePost } from '@/hooks/useStorePost';
 import { useImageTransition } from '@/hooks/useImageTransition';
+import { toElement } from '@oxy.so/bloom-language';
 
 const logger = createLogger('NotificationItem');
 
@@ -703,20 +704,15 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
       presentCancelableSheet(
         (surface) => (
           <OwnedSurfaceContent signal={signal}>
-            <CollabAcceptSheet
-              inviter={inviter}
-              onAccept={async () => {
+            {toElement(CollabAcceptSheet({ inviter, onAccept: async () => {
                 if (signal.aborted) return;
                 if (!isCurrentIntent(intent)) return surface.dismiss();
                 if ((await runAccept(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onDecline={async () => {
+              }, onDecline: async () => {
                 if (signal.aborted) return;
                 if (!isCurrentIntent(intent)) return surface.dismiss();
                 if ((await runDecline(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onClose={() => surface.dismiss()}
-            />
+              }, onClose: () => surface.dismiss() }))}
           </OwnedSurfaceContent>
         ),
         { signal, onClosed },

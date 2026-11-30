@@ -4,6 +4,7 @@ import type { ProfileShopProps } from './Commerce/ProfileShop';
 import type { OperatedAccountSettingsScreenProps } from './OperatedAccounts/OperatedAccountSettingsScreen';
 import type { OperatedAccountsScreenProps } from './OperatedAccounts/OperatedAccountsScreen';
 import type { WhoToFollowTabProps } from './WhoToFollowTab';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * Screens that more than one ROUTE renders, each behind its one async boundary.
@@ -35,7 +36,7 @@ const ProfileShop = lazy(() =>
   import('./Commerce/ProfileShop').then((module) => ({ default: module.ProfileShop })),
 );
 const JobFormFields = lazy(() =>
-  import('./Jobs/JobFormFields').then((module) => ({ default: module.JobFormFields })),
+  import('./Jobs/JobFormFields.bloom').then((module) => ({ default: (props: object) => toElement(module.JobFormFields(props as never)) })),
 );
 // One module, so the two tabs are one chunk.
 const loadWhoToFollow = () => import('./WhoToFollowTab');

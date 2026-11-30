@@ -1,7 +1,8 @@
 import type { SettingsPageSection } from '@oxy.so/bloom/settings-modal';
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import AppearanceSettingsContent from '../pages/appearance';
+import { AppearanceSettingsScreen as AppearanceSettingsContent } from '../pages/appearance.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 const mockSave = jest.fn();
 const mockChangeMode = jest.fn();
@@ -56,7 +57,7 @@ it.each([null, new Error('Save unavailable')])(
     if (result instanceof Error) mockSave.mockRejectedValue(result);
     else mockSave.mockResolvedValue(result);
     act(() => {
-      renderer = TestRenderer.create(<AppearanceSettingsContent />);
+      renderer = TestRenderer.create(toElement(AppearanceSettingsContent()));
     });
     await act(async () => control('reading', 'length').onChange('more'));
     expect(mockSave).toHaveBeenCalledWith({
@@ -69,7 +70,7 @@ it.each([null, new Error('Save unavailable')])(
 it('handles rejected theme persistence without an unhandled promise or permanent spinner', async () => {
   mockChangeMode.mockRejectedValue(new Error('Theme unavailable'));
   act(() => {
-    renderer = TestRenderer.create(<AppearanceSettingsContent />);
+    renderer = TestRenderer.create(toElement(AppearanceSettingsContent()));
   });
   await act(async () => control('theme', 'mode').onChange('dark'));
   expect(mockToast).toHaveBeenCalledWith('Theme unavailable');

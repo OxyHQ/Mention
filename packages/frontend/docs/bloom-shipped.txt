@@ -19,3 +19,24 @@ components/settings/pages/external-media.bloom
 components/settings/pages/privacy/hide-counts.bloom
 components/settings/pages/privacy/tags-mentions.bloom
 components/widgets/WhoToFollowWidget.bloom
+
+# Batch 2 (staged; pinned to the first release with Bloom #1150 and #1157): migrated from main's TS (JS codemod 0.8.1, then `bloom migrate` at the corpus's g10c stack).
+components/Channels/ChannelInfoDialog.bloom
+components/Community/CommunityPanel.bloom
+components/CommunityNotes/CommunityNotesScreen.bloom
+components/CommunityNotes/NoteSubmittedSheet.bloom
+components/CommunityNotes/RateNoteSheet.bloom
+components/CommunityNotes/WritingTipsSheet.bloom
+components/Compose/ArticleEditor.bloom
+components/Compose/CollabAcceptSheet.bloom
+components/Compose/ComposeLanguageSheet.bloom
+components/Compose/ScheduledPostPreview.bloom
+components/Compose/ServerDraftPreview.bloom
+components/Jobs/JobFormFields.bloom
+components/Memberships/MembershipTierEditor.bloom
+components/NotFoundScreen.bloom
+components/OperatedAccounts/CommunityModerationSettings.bloom
+components/Profile/ConnectionsHeader.bloom
+components/payments/MerchantInstallmentSettings.bloom
+components/settings/pages/appearance.bloom
+components/settings/pages/thread-preferences.bloom
