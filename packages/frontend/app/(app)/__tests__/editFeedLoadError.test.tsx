@@ -23,7 +23,11 @@ jest.mock('@/components/SupervisedFeatureGate', () => ({
 jest.mock('@/components/loading/ContentSkeleton', () => ({
   FormSkeleton: () => <MockText testID="loading" />,
 }));
-jest.mock('@/components/feeds/LazyFeedBuilder', () => () => <MockText testID="editor" />);
+jest.mock('@/components/feeds/LazyFeedBuilder', () => {
+  return function MockFeedBuilder() {
+    return <MockText testID="editor" />;
+  };
+});
 jest.mock('@/components/common/EmptyState', () => ({
   EmptyState: ({ error }: { error?: { onRetry: () => Promise<void> } }) => (
     <MockText testID={error ? 'load-error' : 'access-denied'} onPress={error?.onRetry} />
