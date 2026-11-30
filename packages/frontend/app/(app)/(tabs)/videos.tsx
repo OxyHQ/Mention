@@ -999,7 +999,6 @@ const VideoItem = memo<VideoItemProps>(
           <View style={styles.rightActions} pointerEvents="box-none">
             <PostActions
               presentation="video"
-              t={t}
               engagement={{
                 ...item.engagement,
                 replies: cachedActivePost?.engagement.replies ?? item.engagement.replies,

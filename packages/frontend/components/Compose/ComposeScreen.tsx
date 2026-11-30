@@ -768,7 +768,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
   // Media picker. The destination is chosen per call: the shared media set, or
   // the media a non-primary language shows instead of it.
-  const { openMediaPicker } = useMediaPicker({ showBottomSheet, t });
+  const { openMediaPicker } = useMediaPicker({ showBottomSheet });
 
   const addSharedMedia = useCallback(
     (media: ComposerMediaItem[]) => {

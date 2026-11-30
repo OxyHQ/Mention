@@ -146,7 +146,6 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
       ) : null}
       <View testID="watch-video-actions">
         <PostActions
-          t={t}
           engagement={{
             likes: engagement.likes,
             replies: engagement.replies,

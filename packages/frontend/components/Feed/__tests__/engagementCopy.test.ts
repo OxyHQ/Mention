@@ -10,7 +10,7 @@
 import i18next, { type TFunction } from 'i18next';
 import en from '@/locales/en.json';
 import ru from '@/locales/ru.json';
-import { emptyCopy } from '../FeedEmptyState';
+import { emptyCopyKeys } from '../FeedEmptyState';
 
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
@@ -30,6 +30,15 @@ beforeAll(async () => {
   t = instance.getFixedT('en');
   tRu = instance.getFixedT('ru');
 });
+
+/** The pair an empty feed shows, drawn by `translate` as the view draws it. */
+function emptyCopy(
+  translate: TFunction,
+  ...args: Parameters<typeof emptyCopyKeys>
+): { title: string; subtitle: string } {
+  const keys = emptyCopyKeys(...args);
+  return { title: translate(keys.title), subtitle: translate(keys.subtitle) };
+}
 
 describe('empty feed copy', () => {
   it('an empty THREAD says one thing, about replies, and invites one', () => {
