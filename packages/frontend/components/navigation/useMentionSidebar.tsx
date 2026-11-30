@@ -15,7 +15,7 @@ import { RiDashboardLine } from '@oxy.so/bloom/icons/RiDashboardLine';
 import { RiHome5Line } from '@oxy.so/bloom/icons/RiHome5Line';
 import { RiLoginBoxLine } from '@oxy.so/bloom/icons/RiLoginBoxLine';
 import { RiUserAddFill } from '@oxy.so/bloom/icons/RiUserAddFill';
-import { MentionNavigationLogo } from './MentionNavigationLogo';
+import { MentionNavigationLogo, useMentionNavigationColors } from './MentionNavigationLogo';
 
 /**
  * Signed-out account actions. ProfileButton only offers Sign in; Create account
@@ -149,8 +149,11 @@ function MentionSidebarFooter({ collapsed }: { collapsed: boolean }) {
 // badges and the compose action are Mention's destinations, which Bloom's app
 // shell draws (`MentionNavigation`); the drawer closes itself on a choice made
 // in its rows or on the logo.
-export function useMentionSidebar(): SidebarProps {
+export function useMentionSidebar(
+  composeAction: NonNullable<SidebarProps['primaryAction']>,
+): SidebarProps {
   const { t } = useTranslation();
+  const colors = useMentionNavigationColors();
   const deckAvailable = useDeckAvailable();
   const deckEnabled = useDeckSettings((state) => state.deckEnabled);
   const { selectDestination } = useTabPager();
@@ -159,6 +162,7 @@ export function useMentionSidebar(): SidebarProps {
     surface: 'plain',
     size: 'md',
     contentAlignment: 'center',
+    primaryAction: { ...composeAction, colors },
     showSearch: false,
     showThemeToggle: false,
     logo: {
