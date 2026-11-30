@@ -23,7 +23,7 @@ export interface ActionMenuAction {
  * menu did by hand at each call site, forgetting it in a handful of them.
  */
 export function buildMenuGroups(
-  groups: ActionMenuAction[][],
+  groups: readonly (readonly ActionMenuAction[])[],
   close: () => void,
   signal?: AbortSignal,
 ): ActionMenuAction[][] {
