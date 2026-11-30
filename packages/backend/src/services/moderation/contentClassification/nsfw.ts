@@ -57,8 +57,8 @@ export const NSFW_HASHTAGS: ReadonlySet<string> = new Set([
  * The whole list keeps posts out of DISCOVERY, where leaving out a bird, a car
  * or a webcam post costs a recommendation. Only these may also COVER a post or
  * withhold it from a reader who chose the page it is on: the rest (`adult`,
- * `sexy`, `sex`, `pornography`, `xxx`, `nude`, `naked`, `r34`, `boobs`, `tits`,
- * `ass`, `fetish`, `cam`, `escort`, `18plus`) have everyday meanings.
+ * `sexy`, `sex`, `nude`, `naked`, `boobs`, `tits`, `ass`, `fetish`, `cam`,
+ * `escort`) have everyday meanings.
  */
 export const EXPLICIT_ADULT_HASHTAGS: ReadonlySet<string> = new Set([
   'nsfw',
@@ -67,17 +67,21 @@ export const EXPLICIT_ADULT_HASHTAGS: ReadonlySet<string> = new Set([
   'erotica',
   'porn',
   'porno',
+  'pornography',
+  'xxx',
   'nudes',
   'nudity',
   'onlyfans',
   'lewd',
   'hentai',
   'rule34',
+  'r34',
   'milf',
   'bdsm',
   'camgirl',
   'nsfwart',
   'nsfwtwitter',
+  '18plus',
 ]);
 
 /**
