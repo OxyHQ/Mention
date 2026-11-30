@@ -655,9 +655,10 @@ const environmentSchema = z
     ),
     /**
      * "Show less like this" (`services/quality/store/viewerSignals.ts`): `off`
-     * (default) offers nothing and reads nothing, `shadow` offers it, keeps what
-     * a reader says and counts what it would change in their recommendations,
-     * `enforce` applies it to theirs. It never changes anybody else's.
+     * (default) offers nothing and reads nothing, `shadow` is not offered by the
+     * app but keeps the taps sent and counts what they would change, `enforce`
+     * offers it and applies it to that reader's recommendations. It never changes
+     * anybody else's.
      */
     QUALITY_FEEDBACK: z.preprocess(
       emptyAsUndefined,
