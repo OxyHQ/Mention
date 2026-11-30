@@ -726,7 +726,12 @@
       "loadError": "Não foi possível carregar a lista",
       "loadErrorMessage": "Verifique a sua conexão e tente novamente.",
       "noReposts": "Ainda não há republicações",
-      "noLikes": "Ainda não há gostos"
+      "noLikes": "Ainda não há gostos",
+      "originPartial": "Esta rede não partilha a lista completa, por isso podem faltar pessoas.",
+      "originUnavailable": "Não foi possível carregar as pessoas de outras redes.",
+      "originTruncated": "Apenas algumas pessoas são mostradas.",
+      "originNotShared": "Lista indisponível",
+      "openFailed": "Não foi possível abrir este perfil"
     },
     "pinned": "Fixada",
     "replyingTo": "Em resposta a",

@@ -726,7 +726,12 @@
       "loadError": "No s'ha pogut carregar la llista",
       "loadErrorMessage": "Comprova la connexió i torna-ho a provar.",
       "noReposts": "Encara no hi ha republicacions",
-      "noLikes": "Encara no hi ha m'agrada"
+      "noLikes": "Encara no hi ha m'agrada",
+      "originPartial": "Aquesta xarxa no comparteix la llista completa, així que hi poden faltar persones.",
+      "originUnavailable": "No s'han pogut carregar les persones d'altres xarxes.",
+      "originTruncated": "Només es mostren algunes de les persones.",
+      "originNotShared": "Llista no disponible",
+      "openFailed": "No s'ha pogut obrir aquest perfil"
     },
     "pinned": "Fixada",
     "replyingTo": "En resposta a",

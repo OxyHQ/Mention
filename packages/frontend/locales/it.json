@@ -726,7 +726,12 @@
       "loadError": "Impossibile caricare l'elenco",
       "loadErrorMessage": "Controlla la connessione e riprova.",
       "noReposts": "Ancora nessuna ripubblicazione",
-      "noLikes": "Ancora nessun Mi piace"
+      "noLikes": "Ancora nessun Mi piace",
+      "originPartial": "Questa rete non condivide l'elenco completo, quindi potrebbero mancare alcune persone.",
+      "originUnavailable": "Impossibile caricare le persone di altre reti.",
+      "originTruncated": "Sono mostrate solo alcune persone.",
+      "originNotShared": "Elenco non disponibile",
+      "openFailed": "Impossibile aprire questo profilo"
     },
     "pinned": "Fissato",
     "replyingTo": "In risposta a",
