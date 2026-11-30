@@ -67,7 +67,6 @@ app/(app)/starter-packs/index.bloom
 app/(auth)/_layout.bloom
 components/Compose/ComposeLanguageSheet.bloom
 components/Compose/ComposeMentionSummary.bloom
-components/Compose/LanguagePickerSheet.bloom
 components/Feed/FeedEmptyState.bloom
 components/Feed/NewPostsPill.bloom
 components/Feed/interstitials/TrendingTopicsInterstitial.bloom

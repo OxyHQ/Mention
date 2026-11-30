@@ -218,20 +218,7 @@ import { toElement } from '@oxy.so/bloom-language/core';
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
 const AltTextSheet = lazy(() => import('@/components/Compose/AltTextSheet'));
-const LanguagePickerSheet = lazy(() =>
-  import('@/components/Compose/LanguagePickerSheet.bloom').then((m) => ({
-    default: (
-      props: Parameters<typeof m.LanguagePickerSheet> extends []
-        ? Record<string, never>
-        : NonNullable<Parameters<typeof m.LanguagePickerSheet>[number]>,
-    ) =>
-      toElement(
-        (m.LanguagePickerSheet as (...args: unknown[]) => ReturnType<typeof m.LanguagePickerSheet>)(
-          props,
-        ),
-      ),
-  })),
-);
+const LanguagePickerSheet = lazy(() => import('@/components/Compose/LanguagePickerSheet'));
 const ComposeLanguageSheet = lazy(() =>
   import('@/components/Compose/ComposeLanguageSheet.bloom').then((m) => ({
     default: (
