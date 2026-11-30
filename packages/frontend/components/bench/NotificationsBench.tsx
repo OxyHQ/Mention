@@ -10,7 +10,8 @@ import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { TabItem, Tabs, Text, VStack, toElement } from '@oxy.so/bloom-language';
+import { Text, VStack, toElement } from '@oxy.so/bloom-language';
+import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { NotificationsList } from '@/components/NotificationsList';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
 import type { NotificationsIslandScreen } from '@/components/notifications/island/NotificationsIslandList';
@@ -156,11 +157,12 @@ export function NotificationsBench() {
     [tabs, activeTab, markRead, remove],
   );
 
-  const header = toElement(
-    Tabs(
-      [activeTab, setActiveTab],
-      tabs.map((tab) => TabItem(tab.id, tab.label).count(tab.count)),
-    ).style('underline'),
+  const header = (
+    <Tabs value={activeTab} onValueChange={setActiveTab} variant="underline">
+      {tabs.map((tab) => (
+        <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
+      ))}
+    </Tabs>
   );
 
   return (

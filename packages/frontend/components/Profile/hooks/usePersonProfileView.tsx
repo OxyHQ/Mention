@@ -75,18 +75,6 @@ import { useJustFollowed } from './useJustFollowed';
 import { useSubscription } from './useSubscription';
 import { schemaOrgEntityType } from '@/lib/profileSchemaOrg';
 
-import {
-  Badge as LBadge,
-  Button as LButton,
-  Embed,
-  Group,
-  HStack,
-  Icon,
-  RawText,
-  VStack,
-  toElement,
-  defineModifier,
-} from '@oxy.so/bloom-language';
 import { useRouter } from '@/lib/navigation/router';
 import { useMutualFollowers } from '@/hooks/useMutualFollowers';
 import { displayNameOrHandle } from '@/utils/displayName';
@@ -105,9 +93,6 @@ import {
 /** The posts tab drawn by the ProfileIsland Compose island (Bloom ADR 0003), natively only. */
 const ISLAND_FEED = Platform.OS !== 'web' && BLOOM_ISLAND_FEED;
 
-/** The profile title's spacing, and the room under its handle line. */
-const PROFILE_NAME = defineModifier((v) => v.margin('top', '10').margin('bottom', 'xs'));
-const PROFILE_HANDLE = defineModifier((v) => v.margin('bottom', 'md'));
 
 /** Feed types cleared from the local store when a profile turns out to be private. */
 const FEED_TYPES: FeedType[] = ['posts', 'replies', 'media', 'likes', 'reposts', 'mentions'];

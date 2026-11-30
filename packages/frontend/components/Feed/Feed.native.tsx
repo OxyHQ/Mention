@@ -185,6 +185,8 @@ function collectRowVideoKeys(item: FeedItem, into: string[]): void {
  */
 const LIST_HEADER_STYLE: ViewStyle = { flexGrow: 0, flexShrink: 0, alignSelf: 'stretch' };
 const FEED_CONTAINER_BASE_STYLE: ViewStyle = { minHeight: 0 };
+/** The island's container fills the screen's room: the island has no content height of its own. */
+const FEED_CONTAINER_FILL_STYLE: ViewStyle = { flexGrow: 1, flexShrink: 1, flexBasis: '0%' };
 
 /**
  * A non-scrolling ScrollView replacement for FlashList.

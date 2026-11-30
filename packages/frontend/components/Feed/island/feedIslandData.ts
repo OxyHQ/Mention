@@ -5,6 +5,7 @@
  * Native row asks for (`feedImageSrc`, `feedVideoPoster`, the avatar's `w96`), so both draw the
  * same pictures from the same cache keys; the time is Mention's own clock's.
  */
+import { BLOOM_FIXTURE_CAROUSEL } from '@/config';
 import type { HydratedPost, HydratedPostSummary, MediaItem, PostUser } from '@mention/shared-types';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types';
 import { oxyServices } from '@/lib/oxyServices';
@@ -402,7 +403,7 @@ export function feedIslandPosts(rows: readonly FeedRow[]): FeedIslandPost[] {
  * `FIXTURE_LINK`), so the carousel's link cell is on screen whatever the feed holds. Never in a
  * release.
  */
-const CAROUSEL_FIXTURE = process.env.EXPO_PUBLIC_BLOOM_FIXTURE_CAROUSEL === '1';
+const CAROUSEL_FIXTURE = BLOOM_FIXTURE_CAROUSEL;
 
 /** The fixture's link when the feed holds none (a signed-out feed's posts often carry no link). */
 const FIXTURE_LINK: FeedIslandLink = {

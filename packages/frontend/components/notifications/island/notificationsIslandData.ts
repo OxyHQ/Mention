@@ -148,7 +148,7 @@ export function notificationsIslandRows(
     if (item.kind === 'header') return { id: item.key, header: item.label.toLocaleUpperCase() };
     const descriptor = getDescriptor(item.type);
     const actors = resolveActors(item);
-    const primary = actors[0] ?? { verified: false, isFederated: false };
+    const primary = actors[0] ?? { isFederated: false };
     const isWelcome = item.type === 'welcome';
     const single = !item.isGroup && !isWelcome;
     const name = isWelcome
@@ -172,7 +172,9 @@ export function notificationsIslandRows(
       type: item.type,
       name,
       handle: single && primary.displayName && primary.handle ? primary.handle : undefined,
-      verified: single && primary.verified,
+      // Main draws Oxy's trust badge (levels 1–4, #2217); the island's mark stands for any level
+      // until the islands draw the badge's levels.
+      verified: single && (primary.trustLevel ?? 0) > 0,
       avatar: feedIslandAvatar(primary.avatar ?? undefined),
       time: relativeTime(new Date(item.createdAt)),
       channel: channelText(item, t),

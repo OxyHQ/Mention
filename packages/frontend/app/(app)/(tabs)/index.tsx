@@ -181,34 +181,34 @@ const HomeScreen: React.FC = () => {
       />
       <Screen reselect={{ refresh: reloadCurrentTab }} scroll="auto" header={<MentionHomeHeader />}>
         {ISLAND_HOME ? null : (
-        <Tabs
-          value={activeTab}
-          onValueChange={setActiveTab}
-          pressOpenTab="reselect"
-          variant="underline"
-          style={{ height: 38 }}
-        >
-          {homeTabs.map((tab) => (
-            <TabsTrigger
-              key={tab.key}
-              value={tab.key}
-              label={tab.label}
-              style={{
-                height: 38,
-                minWidth: 76,
-                paddingLeft: 12,
-                paddingRight: 12,
-                paddingTop: 0,
-                paddingBottom: 0,
-              }}
-              textStyle={{
-                fontSize: 15,
-                lineHeight: 18,
-                fontWeight: activeTab === tab.key ? '700' : '500',
-              }}
-            />
-          ))}
-        </Tabs>
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            pressOpenTab="reselect"
+            variant="underline"
+            style={{ height: 38 }}
+          >
+            {homeTabs.map((tab) => (
+              <TabsTrigger
+                key={tab.key}
+                value={tab.key}
+                label={tab.label}
+                style={{
+                  height: 38,
+                  minWidth: 76,
+                  paddingLeft: 12,
+                  paddingRight: 12,
+                  paddingTop: 0,
+                  paddingBottom: 0,
+                }}
+                textStyle={{
+                  fontSize: 15,
+                  lineHeight: 18,
+                  fontWeight: activeTab === tab.key ? '700' : '500',
+                }}
+              />
+            ))}
+          </Tabs>
         )}
         {mountedTabs.map((tab) => (
           <Activity key={tab.key} mode={tab.key === currentTab.key ? 'visible' : 'hidden'}>

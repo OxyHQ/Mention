@@ -580,7 +580,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
     [post, ancestors],
   );
 
-
   const header = (
     <PageHeader
       title={

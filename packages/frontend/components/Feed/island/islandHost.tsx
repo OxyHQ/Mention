@@ -6,15 +6,19 @@
  * interactions and routes. `FeedIslandList` (the feed) and `PostDetailIslandList` (Post detail)
  * are its hosts.
  */
+import { BLOOM_BENCH } from '@/config';
 import { lazy, Suspense, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { Embed, Menu, toElement } from '@oxy.so/bloom-language';
 import { DeviceEventEmitter, View, type ViewInstance } from 'react-native';
 import { useBloomTheme, useColorTokens, useTheme } from '@oxy.so/bloom/theme';
 import { resolveAvatarTint, type AvatarColor } from '@oxy.so/bloom/avatar';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import type { HydratedPost } from '@mention/shared-types';
-import { describePostMenu, PostMenuActions } from '../PostMenu';
-import { usePostInteractions } from '../postInteractions';
+import { DropdownMenu, DropdownMenuTrigger } from '@oxy.so/bloom/dropdown-menu';
+import type { usePostInteractions } from '../postInteractions';
+
+const PostMenuContent = lazy(() =>
+  import('../PostMenuContent').then((m) => ({ default: m.PostMenuContent })),
+);
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { presentSheet } from '@/utils/sheet';
@@ -44,7 +48,7 @@ export { BloomIsland } from './bloomIslandView';
 
 export { islands };
 
-export const ISLAND_BENCH = process.env.EXPO_PUBLIC_BLOOM_BENCH === '1';
+export const ISLAND_BENCH = BLOOM_BENCH;
 
 /** The intents that write to the account (a bench build drops them). */
 export const ISLAND_WRITES = new Set(['like', 'repost', 'save', 'reply', 'send']);
@@ -111,9 +115,9 @@ export function useIslandIntents(
 }
 
 /**
- * A post's ⋯ menu for a row of an island: the row's own menu (`describePostMenu`,
- * `PostMenuActions`), presented from a trigger laid over the glyph pressed in the island, and open
- * from the start (`.presented`); closed, it unmounts.
+ * A post's ⋯ menu for a row of an island: the row's own menu (`PostMenuContent`, as `PostHeader`
+ * hosts it), in Bloom's `DropdownMenu` from a trigger laid over the glyph pressed in the island,
+ * and open from the start; closed, it unmounts.
  */
 export function IslandPostMenu({
   host,
@@ -132,20 +136,12 @@ export function IslandPostMenu({
   isPostDetail?: boolean;
   onClosed: () => void;
 }) {
-  const menuServices = usePostInteractions().menuServices();
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
+  const [open, setOpen] = useState(true);
   useEffect(() => {
     host.current?.measureInWindow((x, y) => setOrigin({ x, y }));
   }, [host]);
-  if (!menuServices || !origin) return null;
-  const props = {
-    post,
-    isPostDetail,
-    source,
-    onOpenArticle: () => {},
-    onInsights: () => {},
-  };
-  const rows = describePostMenu(props, menuServices);
+  if (!origin) return null;
   const place = {
     position: 'absolute' as const,
     left: anchor.x - origin.x,
@@ -155,12 +151,28 @@ export function IslandPostMenu({
   };
   return (
     <View style={place} pointerEvents="box-none">
-      {toElement(
-        Menu(Embed(<View style={{ width: anchor.width, height: anchor.height }} />), ...rows)
-          .actions(PostMenuActions(props))
-          .presented([true, (open: boolean) => (open ? undefined : onClosed())])
-          .label(label),
-      )}
+      <DropdownMenu
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) onClosed();
+        }}
+      >
+        <DropdownMenuTrigger asChild label={label}>
+          <View style={{ width: anchor.width, height: anchor.height }} />
+        </DropdownMenuTrigger>
+        {open ? (
+          <Suspense fallback={null}>
+            <PostMenuContent
+              post={post}
+              isPostDetail={isPostDetail}
+              source={source}
+              onOpenArticle={() => {}}
+              onInsights={() => {}}
+            />
+          </Suspense>
+        ) : null}
+      </DropdownMenu>
     </View>
   );
 }
@@ -211,7 +223,7 @@ export interface PostIntentContext {
   router: unknown;
   feedDescriptor?: string;
   /** "Likes" and "Reposts", the engagement sheets' titles. */
-  sheetLabel?: (type: 'likes' | 'boosts') => string;
+  sheetLabel?: (type: 'likes' | 'reposts') => string;
 }
 
 /**
@@ -242,7 +254,7 @@ export function carryOutPostIntent(
       if (interactions.requireSession()) void interactions.toggleLike(post, feedDescriptor);
       break;
     case 'repost':
-      if (interactions.requireSession()) void interactions.toggleBoost(post, feedDescriptor);
+      if (interactions.requireSession()) void interactions.toggleRepost(post, feedDescriptor);
       break;
     case 'save':
       if (interactions.requireSession()) void interactions.toggleSave(post, feedDescriptor);
@@ -271,7 +283,7 @@ export function carryOutPostIntent(
       break;
     case 'stat':
       if (intent.href === 'quotes') go(`/p/${post.id}/quotes`);
-      else if (intent.href === 'likes' || intent.href === 'boosts') {
+      else if (intent.href === 'likes' || intent.href === 'reposts') {
         const type = intent.href;
         void presentSheet(
           (surface) => (

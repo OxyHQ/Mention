@@ -1,8 +1,17 @@
 import { MAX_POST_DOCUMENTS } from '@mention/shared-types/post';
 import { extractUrls } from '@/utils/extractUrls';
 import { ownProfileLinkHandle } from '@/utils/ownProfileLinks';
-import React, { useCallback, useEffect, useMemo, useState, lazy, Suspense, Fragment } from 'react';
-import { benchMark } from '@/lib/bench';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  lazy,
+  Suspense,
+  Fragment,
+} from 'react';
+import { benchLog, benchMark } from '@/lib/bench';
 import { StyleSheet, View, Pressable, Text, type GestureResponderEvent } from 'react-native';
 import { Link, useRouter, type Href } from '@/lib/navigation/router';
 import type {

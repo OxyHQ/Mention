@@ -185,6 +185,10 @@ export const BENCH_FIXTURE =
   process.env.EXPO_PUBLIC_BLOOM_FIXTURE === 'videos';
 /** The Videos bench: the app's own routes, opened on the Videos tab, its feed read from the fixture. */
 export const BENCH_VIDEOS = process.env.EXPO_PUBLIC_BLOOM_FIXTURE === 'videos';
+/** Bench marks in the log (`lib/bench`): a build made for Bloom's Android measurements only. */
+export const BLOOM_BENCH = process.env.EXPO_PUBLIC_BLOOM_BENCH === '1';
+/** The feed island's carousel fixture (a measurement build only). */
+export const BLOOM_FIXTURE_CAROUSEL = process.env.EXPO_PUBLIC_BLOOM_FIXTURE_CAROUSEL === '1';
 
 /** The Compose islands (Bloom ADR 0003): the screens drawn natively on Android, in this build. */
 export const BLOOM_ISLAND_FEED = process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';
