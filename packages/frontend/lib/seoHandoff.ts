@@ -54,6 +54,20 @@ export function matchesSEOPath(url: string, pathname: string): boolean {
   }
 }
 
+/**
+ * The server document's own URL on Mention: its `og:url`, or its canonical when
+ * it has none. They differ for a federated copy, whose canonical names its page
+ * on the origin server (`https://mastodon.social/@x`) while `og:url` stays here.
+ * Routes are matched against THIS URL, never an origin's: that page's path
+ * (`/@x`) can name a different Mention route (the local `@x`).
+ */
+function serverPageUrl(document: Document, canonical: HTMLLinkElement): string {
+  return (
+    document.querySelector<HTMLMetaElement>('meta[data-mention-seo="true"][property="og:url"]')
+      ?.content || canonical.href
+  );
+}
+
 export function releaseServerSEOForNavigation(
   document: Document,
   pathname: string,
@@ -63,8 +77,8 @@ export function releaseServerSEOForNavigation(
   const canonical = document.querySelector<HTMLLinkElement>(
     'link[data-mention-seo="true"][rel="canonical"]',
   );
-  const initialUrl = canonical?.href;
-  if (!initialUrl) return;
+  if (!canonical?.href) return;
+  const initialUrl = serverPageUrl(document, canonical);
   const initialPath = initialSEODocumentPath(document);
   if (pathKey(initialPath) !== pathKey(pathname) && !matchesSEOPath(initialUrl, pathname)) {
     const serverTitle = document.querySelector('title[data-mention-seo="true"]');
@@ -82,10 +96,9 @@ export function readServerSEO(document: Document, pathname: string) {
     'link[data-mention-seo="true"][rel="canonical"]',
   );
   const documentPath = initialSEODocumentPath(document);
-  if (
-    !canonical ||
-    (pathKey(documentPath) !== pathKey(pathname) && !matchesSEOPath(canonical.href, pathname))
-  )
+  if (!canonical) return undefined;
+  const pageUrl = serverPageUrl(document, canonical);
+  if (pathKey(documentPath) !== pathKey(pathname) && !matchesSEOPath(pageUrl, pathname))
     return undefined;
   const meta = (selector: string) =>
     document.querySelector<HTMLMetaElement>(`meta[data-mention-seo="true"]${selector}`)?.content;
@@ -99,7 +112,10 @@ export function readServerSEO(document: Document, pathname: string) {
     logger.warn('Invalid server structured metadata; omitted during handoff');
   }
   return {
+    /** The `rel=canonical` target — an origin's page for a federated copy. */
     url: canonical.href,
+    /** This page's own URL on Mention (`og:url`); equals {@link url} unless the copy is federated. */
+    pageUrl,
     documentPath,
     title: document.title,
     description: meta('[name="description"]'),
@@ -123,7 +139,8 @@ export function matchesServerSEOPath(
 ): boolean {
   return Boolean(
     server &&
-      (pathKey(server.documentPath) === pathKey(pathname) || matchesSEOPath(server.url, pathname)),
+      (pathKey(server.documentPath) === pathKey(pathname) ||
+        matchesSEOPath(server.pageUrl, pathname)),
   );
 }
 

@@ -717,7 +717,14 @@ export function usePersonProfileView({
         seoPolicy.server?.image || (seoPolicy.detailsAllowed ? avatarUri || bannerUri : undefined)
       }
       type="profile"
-      url={seoPolicy.server?.url || profileUrl}
+      url={seoPolicy.server?.pageUrl || profileUrl}
+      // A federated profile's server canonical is its page on the origin
+      // server; `og:url` stays on Mention, as the server rendered them.
+      canonical={
+        seoPolicy.server && seoPolicy.server.url !== seoPolicy.server.pageUrl
+          ? seoPolicy.server.url
+          : undefined
+      }
       ready={!loading && canonicalHref === null}
       robots={
         seoPolicy.robots === 'index,follow' && activeKey !== 'posts'

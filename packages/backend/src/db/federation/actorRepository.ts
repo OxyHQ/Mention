@@ -108,6 +108,7 @@ export function assembleActorRecord(row: ActorRow): FederatedActorRecord {
     domain: row.domain,
     acct: row.acct,
     networkAcct: optional(row.networkAcct),
+    url: optional(row.url),
     summary: optional(row.summary),
     avatarUrl: optional(row.avatarUrl),
     headerUrl: optional(row.headerUrl),
@@ -602,6 +603,12 @@ export interface ActorUpsertColumns {
    * rule — must not keep claiming an identity it no longer derives.
    */
   networkAcct?: string;
+  /**
+   * The actor's HTML profile page, already checked to be on its own host
+   * (`actorProfilePageUrl`). Absent is written as NULL: a remote that stopped
+   * publishing one must not keep a page it no longer names.
+   */
+  url?: string;
   summary?: string;
   avatarUrl?: string;
   headerUrl?: string;
@@ -742,6 +749,7 @@ export async function upsertActor(
     domain: columns.domain,
     acct: columns.acct,
     networkAcct: columns.networkAcct ?? null,
+    url: columns.url ?? null,
     summary: columns.summary ?? null,
     avatarUrl: columns.avatarUrl ?? null,
     headerUrl: columns.headerUrl ?? null,

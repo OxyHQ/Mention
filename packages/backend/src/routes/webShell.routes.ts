@@ -48,6 +48,7 @@ import {
   type ProfileSeoFacts,
   canonicalProfilePath,
   injectHeadHtml,
+  federatedProfileOriginPage,
   isFederatedProfile,
   lcpPreloadHtml,
   mapHashtagOg,
@@ -173,13 +174,14 @@ async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
  */
 async function profileSeoFacts(oxyUserId: string | undefined): Promise<ProfileSeoFacts> {
   if (!oxyUserId) return {};
-  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v2:${oxyUserId}`, async () => {
-    const { counts, remote } = await loadPublicProfileFacts(oxyUserId);
+  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v3:${oxyUserId}`, async () => {
+    const { counts, remote, originPageUrl } = await loadPublicProfileFacts(oxyUserId);
     return {
       postsCount: counts.postsCount,
       repostsCount: counts.boostsCount,
       repliesCount: counts.repliesCount,
       ...(remote ? { remote } : {}),
+      ...(originPageUrl ? { originPageUrl } : {}),
     };
   });
   return facts ?? {};
@@ -908,10 +910,15 @@ router.get(
     // A sub-tab repeats the profile, so only the root is indexed. A federated
     // profile repeats its origin's page, so it is not indexed either: listing
     // copies of other servers' accounts spent the crawl on them, not on Mention.
-    const og =
-      mapped && (!isProfileRoot || !policy.indexable || isFederatedProfile(profile))
-        ? withoutIndexing(mapped)
-        : mapped;
+    // Like a federated post, it names its origin's page as the canonical one
+    // when Mention knows that page; `og:url` stays here.
+    const og = !mapped
+      ? mapped
+      : isFederatedProfile(profile)
+        ? federatedCopy(mapped, federatedProfileOriginPage(profile, facts.originPageUrl))
+        : !isProfileRoot || !policy.indexable
+          ? withoutIndexing(mapped)
+          : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.

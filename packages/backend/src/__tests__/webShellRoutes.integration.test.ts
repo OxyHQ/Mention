@@ -515,6 +515,11 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@nate">',
     );
+    // Mention's own profile: self-canonical and indexed, whatever federated
+    // profiles do.
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="index,follow">',
+    );
     expect(res.text).toContain('<div id="root"></div>');
     // The app's own body is untouched; the first frame is a layer ahead of it.
     expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
@@ -607,8 +612,13 @@ describe('webShell routes (integration)', () => {
 
     expect(res.status).toBe(200);
     expect(res.text).toContain('<div id="root"></div>');
+    // An X account, whichever bridge carried it: its page is on x.com, and a
+    // shared link still opens on Mention.
     expect(res.text).toContain(
-      '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@aida_quilcue@x.com">',
+      '<link data-mention-seo="true" rel="canonical" href="https://x.com/aida_quilcue">',
+    );
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" property="og:url" content="https://mention.earth/@aida_quilcue@x.com">',
     );
     expect(res.text).toContain('"@type":"ProfilePage"');
     // A copy of an account on another server: served, never indexed.
@@ -750,6 +760,70 @@ describe('webShell routes (integration)', () => {
     } finally {
       await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
     }
+  });
+
+  describe("a federated profile's canonical", () => {
+    const actorUri = `https://origin.example/users/${AUTHOR}`;
+    const handle = `${AUTHOR}@origin.example`;
+
+    async function serveFederatedProfile(url: string | null) {
+      await getDb().insert(federatedActors).values({
+        protocol: 'activitypub',
+        uri: actorUri,
+        username: AUTHOR,
+        domain: 'origin.example',
+        acct: handle,
+        type: 'Person',
+        oxyUserId: AUTHOR,
+        url,
+        lastFetchedAt: new Date(),
+      });
+      stubFetch({
+        ok: true,
+        body: {
+          data: {
+            id: AUTHOR,
+            username: handle,
+            name: { displayName: 'Origin Person' },
+            type: 'federated',
+            isFederated: true,
+            federation: { actorUri, domain: 'origin.example' },
+          },
+        },
+      });
+      return request(makeApp()).get(`/@${handle}`);
+    }
+
+    afterEach(async () => {
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+    });
+
+    it("names the account's page on its origin, with og:url kept on Mention", async () => {
+      const page = `https://origin.example/@${AUTHOR}`;
+
+      const res = await serveFederatedProfile(page);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${page}">`);
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+      );
+      expect(res.text).toContain(
+        `<meta data-mention-seo="true" property="og:url" content="https://mention.earth/@${handle}">`,
+      );
+    });
+
+    it('stays on Mention when the origin named no page', async () => {
+      const res = await serveFederatedProfile(null);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(
+        `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@${handle}">`,
+      );
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+      );
+    });
   });
 
   it('serves a federated profile that hides from signed-out readers as unavailable', async () => {

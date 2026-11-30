@@ -202,8 +202,18 @@ and that a profile renders one `<h1>` and anchors to its posts
   A federated post's `rel=canonical` names its page on the origin
   (`federation.url`, the note's HTML `url`) when the origin gave one; its
   `og:url` stays on Mention, so a shared link still opens here. A federated
-  profile keeps its own canonical: Mention stores the origin's actor id, not its
-  HTML profile URL, and a canonical must name an HTML page. The boundary is the
+  profile's `rel=canonical` names the account's page on its origin the same
+  way (`federatedProfileOriginPage`), and only a page that exists: an X,
+  Instagram or Bluesky account (identified by Oxy under `x.com`,
+  `instagram.com` or `bsky.social`, whichever bridge or connector carried it)
+  gets the network's page (`x.com/<user>`, `www.instagram.com/<user>/`,
+  `bsky.app/profile/<handle or DID>`), never the bridge's; any other account
+  gets the HTML page its ActivityPub actor names in `url`, stored as
+  `federated_actors.url` only when it is https on the actor's own host. The
+  actor id is a document that only redirects a browser, so it is never the
+  canonical. With no known page the canonical stays on Mention. The app keeps
+  the two apart after it loads: routes match the server document by its
+  `og:url`, never by an origin page's path (`seoHandoff.ts`). The boundary is the
   one nodeinfo counts by: a post is another server's when it carries a
   `federation_activity_id` or a `federation_actor_uri` (a local post's own
   content warning also lives on the federation columns). Measured 2026-11-28:
@@ -299,6 +309,9 @@ URLs return XML with `410 Gone`, never the HTML application shell.
 The production smoke test is `https://mention.earth/@nate`: it must return a
 `200`, a self-canonical URL, `index,follow` and valid `ProfilePage` JSON-LD to
 both a normal browser user agent and Googlebot. A federated profile
-(`/@aida_quilcue@x.com`) returns a `200`, a self-canonical URL, `ProfilePage`
-JSON-LD and `noindex,follow`. Visible identity text comes from the
-application after it loads.
+(`/@aida_quilcue@x.com`) returns a `200`, `<link rel="canonical"
+href="https://x.com/aida_quilcue">` with `og:url` still on
+`https://mention.earth/@aida_quilcue@x.com`, `ProfilePage` JSON-LD and
+`noindex,follow`; a fediverse profile whose actor has not been refreshed since
+`federated_actors.url` existed keeps a self-canonical URL until it is. Visible
+identity text comes from the application after it loads.

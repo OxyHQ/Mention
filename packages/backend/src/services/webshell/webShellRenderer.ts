@@ -14,7 +14,16 @@
  */
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountKind } from '@oxy.so/core';
-import { localActorTypeForAccountKind, type LocalActorType } from '@oxy.so/federation';
+import {
+  blueskyHandleFromUsername,
+  canonicalFederationHost,
+  FEDERATION_NETWORKS,
+  type FederationNetwork,
+  localActorTypeForAccountKind,
+  type LocalActorType,
+  upstreamProfileUrl,
+} from '@oxy.so/federation';
+import { isAtprotoHandle } from '@mention/shared-types/handle';
 import { profileRouteFamily } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
@@ -175,6 +184,72 @@ export function isFederatedProfile(
     // A remote account's handle carries its origin's domain (`user@host`).
     Boolean(profile.username?.includes('@'))
   );
+}
+
+/** X handles: letters, digits and `_`, at most 15. */
+const X_HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
+/** Instagram usernames: letters, digits, `.` and `_`, at most 30. */
+const INSTAGRAM_USERNAME_RE = /^[A-Za-z0-9._]{1,30}$/;
+/** An atproto DID, as an unverified handle's identity stores it (`atprotoIdentityHandle`). */
+const ATPROTO_DID_RE = /^did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]+)$/i;
+
+/**
+ * The page a network account lives at, from the local part of its identity
+ * (`aida_quilcue` of `aida_quilcue@x.com`), or `undefined` when that is not a
+ * handle the network could have issued.
+ */
+function networkProfilePage(network: FederationNetwork, local: string): string | undefined {
+  if (network.id === FEDERATION_NETWORKS.x.id) {
+    return X_HANDLE_RE.test(local) ? upstreamProfileUrl(network, local) : undefined;
+  }
+  if (network.id === FEDERATION_NETWORKS.instagram.id) {
+    // `instagram.com/<u>` answers a redirect to this page; a canonical names the
+    // page itself. The same URL the app's "original profile" link opens
+    // (`federationInfoOf`).
+    return INSTAGRAM_USERNAME_RE.test(local) ? `https://www.instagram.com/${local}/` : undefined;
+  }
+  if (network.id === FEDERATION_NETWORKS.bluesky.id) {
+    // bsky.app serves a profile by DID as well as by handle, and a DID is what
+    // an account whose handle failed verification is identified by.
+    if (ATPROTO_DID_RE.test(local)) return `https://${network.profileHosts[0]}/profile/${local}`;
+    const handle = blueskyHandleFromUsername(local);
+    return isAtprotoHandle(handle) ? upstreamProfileUrl(network, handle) : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * The account's own page on its origin, which a federated profile's page names
+ * as its `rel=canonical`: Mention's page is a copy of it. `undefined` for a
+ * local profile, and whenever no origin page is known — the canonical then stays
+ * on Mention, because a canonical must name a page that exists and is this
+ * profile.
+ *
+ * - An account of a network Mention reaches through bridges or directly (X,
+ *   Instagram, Bluesky) is identified by Oxy under that network's domain
+ *   (`aida_quilcue@x.com`), whichever bridge or connector carried it. Its page
+ *   is the network's (`x.com/aida_quilcue`, `bsky.app/profile/<handle>`), from
+ *   the one table that also parses pasted profile links
+ *   (`FEDERATION_NETWORKS`). A bridge's own page is never the origin.
+ * - Any other account's page is the one its actor named on its own host
+ *   (`federated_actors.url`, {@link ProfileSeoFacts.originPageUrl}): the
+ *   actor URI itself is an ActivityPub document that only redirects a browser.
+ */
+export function federatedProfileOriginPage(
+  profile: Pick<OxyProfileData, 'username' | 'isFederated' | 'type'>,
+  storedPage: string | undefined,
+): string | undefined {
+  if (!isFederatedProfile(profile)) return undefined;
+  const username = profile.username ?? '';
+  const at = username.lastIndexOf('@');
+  if (at > 0) {
+    const domain = canonicalFederationHost(username.slice(at + 1));
+    const network = Object.values(FEDERATION_NETWORKS).find(
+      (candidate) => canonicalFederationHost(candidate.domain) === domain,
+    );
+    if (network) return networkProfilePage(network, username.slice(0, at));
+  }
+  return storedPage;
 }
 
 /**
@@ -381,6 +456,11 @@ export interface ProfileSeoFacts {
   repostsCount?: number;
   repliesCount?: number;
   remote?: RemoteProfileStats;
+  /**
+   * A federated account's HTML profile page on its origin, as its actor named
+   * it (`federated_actors.url`). Read through {@link federatedProfileOriginPage}.
+   */
+  originPageUrl?: string;
 }
 
 /** One step of a page's breadcrumb trail. */

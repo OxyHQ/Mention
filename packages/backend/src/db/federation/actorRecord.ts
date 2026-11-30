@@ -94,6 +94,8 @@ export interface FederatedActorRecord {
    * acct — see the column comment in `schema/federation.ts`.
    */
   networkAcct?: string;
+  /** The account's HTML profile page on its origin — see the column comment. */
+  url?: string;
   summary?: string;
   avatarUrl?: string;
   headerUrl?: string;

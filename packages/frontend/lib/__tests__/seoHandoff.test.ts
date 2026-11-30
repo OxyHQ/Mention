@@ -93,6 +93,10 @@ test('malformed route escapes cannot crash the root handoff effect', () => {
 test('federated encoded handles and trailing slashes retain the matching initial document', () => {
   const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!;
   canonical.href = 'https://mention.earth/@aida_quilcue%40x.com';
+  // The server renders `og:url` beside the canonical, and routes match on it.
+  document
+    .querySelector<HTMLMetaElement>('meta[property="og:url"]')!
+    .setAttribute('content', 'https://mention.earth/@aida_quilcue%40x.com');
   releaseServerSEOForNavigation(document, '/@aida_quilcue@x.com/');
   expect(document.querySelector('link[data-mention-seo]')).not.toBeNull();
   expect(matchesSEOPath('https://mention.earth/@a%2Fb', '/@a/b')).toBe(false);
@@ -110,6 +114,7 @@ test('pending or failed appearance privacy cannot authorize public bio, image or
   const restricted = {
     documentPath: '/@nate',
     url: 'https://mention.earth/@nate',
+    pageUrl: 'https://mention.earth/@nate',
     title: 'Profile',
     robots: 'noindex,nofollow',
     description: undefined,
@@ -199,4 +204,30 @@ test("a federated copy's document describes its own path, though its canonical i
   expect(server?.robots).toBe('noindex,follow');
   expect(server && serverDocumentPathIs(server, '/p/019f-copy')).toBe(true);
   expect(server && serverDocumentPathIs(server, '/p/another')).toBe(false);
+});
+
+test("a federated profile's origin canonical never matches the Mention route with its path", () => {
+  Object.defineProperty(document, 'URL', {
+    configurable: true,
+    value: 'https://mention.earth/@x@mastodon.social',
+  });
+  document.head.innerHTML = `<title data-mention-seo="true">X on Mention</title>
+    <link data-mention-seo="true" rel="canonical" href="https://mastodon.social/@x">
+    <meta data-mention-seo="true" property="og:url" content="https://mention.earth/@x@mastodon.social">
+    <meta data-mention-seo="true" name="robots" content="noindex,follow">`;
+  const server = readServerSEO(document, '/@x@mastodon.social');
+  expect(server?.url).toBe('https://mastodon.social/@x');
+  expect(server?.pageUrl).toBe('https://mention.earth/@x@mastodon.social');
+  expect(matchesServerSEOPath(server, '/@x@mastodon.social')).toBe(true);
+  // `/@x` is the origin page's path, and a LOCAL Mention account's route.
+  expect(matchesServerSEOPath(server, '/@x')).toBe(false);
+  expect(readServerSEO(document, '/@x')).toBeUndefined();
+  releaseServerSEOForNavigation(document, '/@x');
+  expect(document.querySelector('link[data-mention-seo]')).toBeNull();
+});
+
+test('a self-canonical document names the same page as its canonical', () => {
+  const server = readServerSEO(document, '/@nate');
+  expect(server?.url).toBe('https://mention.earth/@nate');
+  expect(server?.pageUrl).toBe(server?.url);
 });

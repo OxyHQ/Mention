@@ -1,0 +1,13 @@
+-- oxy:deploy-phase=pre
+-- `federated_actors.url`: the account's HTML profile page on its origin (the
+-- ActivityPub actor's `url`), which the web shell names as a federated
+-- profile's `rel=canonical`. `federated_actors` is hot, so this is alone in its
+-- file.
+--
+-- A nullable column with no default changes the catalog only and rewrites
+-- nothing: ACCESS EXCLUSIVE on `federated_actors` for the commit alone, and a
+-- wait past the migrator's 3 s lock_timeout rolls this file back and retries it.
+--
+-- Nothing is backfilled. Existing rows stay NULL, which keeps their canonical on
+-- Mention, until the actor's next refresh writes the page it names.
+ALTER TABLE "federated_actors" ADD COLUMN "url" text;

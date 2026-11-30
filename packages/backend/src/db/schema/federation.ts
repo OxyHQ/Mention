@@ -183,6 +183,16 @@ export const federatedActors = pgTable(
      * NOT unique: two transports of one upstream account share a value.
      */
     networkAcct: text(),
+    /**
+     * The account's HTML profile page on its origin: the ActivityPub actor's
+     * `url` (`https://mastodon.social/@x`), where `uri` is the actor document
+     * that only redirects a browser there. Written on every ActivityPub upsert,
+     * and only when it is an https page on the actor's own host
+     * (`actorProfilePageUrl`); NULL otherwise, for every other protocol, and for
+     * rows not refreshed since the column existed. The web shell names it as a
+     * federated profile's `rel=canonical`; a NULL keeps the canonical on Mention.
+     */
+    url: text(),
     summary: text(),
     avatarUrl: text(),
     headerUrl: text(),

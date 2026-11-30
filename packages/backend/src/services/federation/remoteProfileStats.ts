@@ -7,15 +7,23 @@ import {
 } from '../../db/federation/actorRepository';
 import { htmlToInlineLabel } from '../../utils/federation/htmlToPlainText';
 
+/** What Mention holds about a federated account's origin. */
+export interface RemoteProfile {
+  stats: RemoteProfileStats;
+  /**
+   * The account's HTML profile page on its origin, when the actor named one on
+   * its own host (`federated_actors.url`). Absent for every other actor.
+   */
+  pageUrl?: string;
+}
+
 /**
- * The origin figures for the account behind `oxyUserId`, or `undefined` for a
- * local account — one with no cached actor row, which costs one indexed miss.
- * Its metadata table is one more indexed read beside it, and a moved account's
- * new handle another.
+ * The origin figures for the account behind `oxyUserId`, and its origin page,
+ * or `undefined` for a local account — one with no cached actor row, which
+ * costs one indexed miss. Its metadata table is one more indexed read beside
+ * it, and a moved account's new handle another.
  */
-export async function loadRemoteProfileStats(
-  oxyUserId: string,
-): Promise<RemoteProfileStats | undefined> {
+export async function loadRemoteProfile(oxyUserId: string): Promise<RemoteProfile | undefined> {
   const actor = await findActorByOxyUserId(oxyUserId);
   if (!actor) return undefined;
   const [fields, target] = await Promise.all([
@@ -26,7 +34,14 @@ export async function loadRemoteProfileStats(
   ]);
   const stats = remoteProfileStats(actor, fields);
   if (target) stats.movedTo = { handle: target.acct, actorUri: target.uri };
-  return stats;
+  return { stats, ...(actor.url ? { pageUrl: actor.url } : {}) };
+}
+
+/** {@link loadRemoteProfile}'s figures alone. */
+export async function loadRemoteProfileStats(
+  oxyUserId: string,
+): Promise<RemoteProfileStats | undefined> {
+  return (await loadRemoteProfile(oxyUserId))?.stats;
 }
 
 /**

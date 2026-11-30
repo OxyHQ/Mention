@@ -25,6 +25,7 @@ import {
   tombstoneActor,
   upsertActor,
 } from '../../db/federation/actorRepository';
+import { actorProfilePageUrl } from './actorProfilePage';
 import { recordRemoteMove } from './move.service';
 import { FEDERATION_ENABLED, isBlockedDomain } from './constants';
 import { htmlToPlainText } from '../../utils/federation/htmlToPlainText';
@@ -149,6 +150,9 @@ const store: FederatedActorStore<EngineFederatedActorRecord, ObservedOxySource> 
         // one must not fail the refresh it rides on. See `trustedRemoteCreatedAt`.
         remoteCreatedAt: trustedRemoteCreatedAt(columns.remoteCreatedAt),
         networkAcct: resolved.externalIdentity.canonicalAcct,
+        // The HTML profile page, from the same document Oxy verified; NULL
+        // when it names none on the actor's own host.
+        url: actorProfilePageUrl(resolved.sourceDocument, uri),
         summary: resolved.user.bio ?? '',
         avatarUrl: resolveAvatarUrl(resolved.user.avatar),
       },

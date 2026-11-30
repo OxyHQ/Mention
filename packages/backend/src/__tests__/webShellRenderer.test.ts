@@ -8,6 +8,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import {
   escapeHtml,
   buildOgMetaHtml,
+  federatedProfileOriginPage,
   renderShellWithOg,
   mapHomepageOg,
   mapProfileOg,
@@ -767,5 +768,64 @@ describe('homepage social preview', () => {
     expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(cut)).toBe(false);
     expect(cutAtWord('short text', 200)).toBe('short text');
     expect(cutAtWord('one two three four five', 15)).toBe('one two three…');
+  });
+});
+
+/**
+ * The page a federated profile's `rel=canonical` names: the network's own page
+ * for an X, Instagram or Bluesky identity (whichever bridge carried it), the
+ * actor's stated page for any other account, and nothing — so the canonical
+ * stays on Mention — when neither is known.
+ */
+
+const STORED = 'https://mastodon.social/@alice';
+
+describe('federatedProfileOriginPage', () => {
+  it("names a fediverse account's stored page, and nothing without one", () => {
+    expect(federatedProfileOriginPage({ username: 'alice@mastodon.social' }, STORED)).toBe(STORED);
+    expect(federatedProfileOriginPage({ username: 'alice@mastodon.social' }, undefined)).toBe(
+      undefined,
+    );
+    expect(
+      federatedProfileOriginPage({ username: 'remote', isFederated: true }, undefined),
+    ).toBeUndefined();
+  });
+
+  it('names nothing for a local profile, whatever it is handed', () => {
+    expect(federatedProfileOriginPage({ username: 'nate' }, STORED)).toBeUndefined();
+  });
+
+  it("names an X account's x.com page, never a bridge's", () => {
+    expect(
+      federatedProfileOriginPage(
+        { username: 'aida_quilcue@x.com' },
+        'https://bird.makeup/users/aida_quilcue',
+      ),
+    ).toBe('https://x.com/aida_quilcue');
+    expect(federatedProfileOriginPage({ username: 'not a handle@x.com' }, STORED)).toBeUndefined();
+  });
+
+  it("names an Instagram account's page", () => {
+    expect(federatedProfileOriginPage({ username: 'nasa@instagram.com' }, undefined)).toBe(
+      'https://www.instagram.com/nasa/',
+    );
+  });
+
+  it("names a Bluesky account's bsky.app page, by handle or by DID", () => {
+    expect(federatedProfileOriginPage({ username: 'alice@bsky.social' }, undefined)).toBe(
+      'https://bsky.app/profile/alice.bsky.social',
+    );
+    expect(federatedProfileOriginPage({ username: 'nytimes.com@bsky.social' }, undefined)).toBe(
+      'https://bsky.app/profile/nytimes.com',
+    );
+    expect(
+      federatedProfileOriginPage(
+        { username: 'did:plc:abcdefghijklmnopqrstuvwx@bsky.social' },
+        undefined,
+      ),
+    ).toBe('https://bsky.app/profile/did:plc:abcdefghijklmnopqrstuvwx');
+    expect(federatedProfileOriginPage({ username: 'did:plc:short@bsky.social' }, undefined)).toBe(
+      undefined,
+    );
   });
 });

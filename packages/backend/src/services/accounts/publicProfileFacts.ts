@@ -1,6 +1,6 @@
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import { countAuthorPublicPosts, type AuthorPostCounts } from '../../db/posts/authorPostCounts';
-import { loadRemoteProfileStats } from '../federation/remoteProfileStats';
+import { loadRemoteProfile } from '../federation/remoteProfileStats';
 
 /** What Mention itself knows about an account, beyond its Oxy profile. */
 export interface PublicProfileFacts {
@@ -10,6 +10,12 @@ export interface PublicProfileFacts {
    * date, each omitted when unknown. See `remoteProfileStats`.
    */
   remote?: RemoteProfileStats;
+  /**
+   * A federated account's HTML profile page on its origin, when its actor named
+   * one (see `loadRemoteProfile`). Read by the web shell's canonical only; the
+   * profile API does not send it.
+   */
+  originPageUrl?: string;
 }
 
 /**
@@ -22,7 +28,11 @@ export async function loadPublicProfileFacts(oxyUserId: string): Promise<PublicP
   // actor row and gets no `remote` block.
   const [counts, remote] = await Promise.all([
     countAuthorPublicPosts(oxyUserId),
-    loadRemoteProfileStats(oxyUserId),
+    loadRemoteProfile(oxyUserId),
   ]);
-  return { counts, ...(remote ? { remote } : {}) };
+  return {
+    counts,
+    ...(remote ? { remote: remote.stats } : {}),
+    ...(remote?.pageUrl ? { originPageUrl: remote.pageUrl } : {}),
+  };
 }
