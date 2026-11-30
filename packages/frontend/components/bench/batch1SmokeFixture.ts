@@ -221,6 +221,9 @@ export function createSmokeQueryClient(): QueryClient {
     ),
   );
 
+  // TopicPicker asks the catalogue what is related to the chosen topics (#2258): none, offline.
+  for (const entry of TOPICS) client.setQueryData(publicQueryKeys.topicRelated(entry.slug), []);
+
   client.setQueryData(viewerQueryKeys.settings(viewer), SETTINGS);
   return client;
 }
