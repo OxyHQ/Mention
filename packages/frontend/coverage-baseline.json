@@ -193,6 +193,7 @@
     "lib/references/vibbrEvents.ts": {"statements":[1,7],"branches":[0,0],"functions":[0,3],"lines":[1,5]},
     "lib/savedFeedsCopy.ts": {"statements":[12,12],"branches":[6,6],"functions":[6,6],"lines":[10,10]},
     "lib/seoHandoff.ts": {"statements":[48,48],"branches":[41,41],"functions":[11,11],"lines":[45,45]},
+    "lib/shapeCheck.ts": {"statements":[83,83],"branches":[43,45],"functions":[34,34],"lines":[66,66]},
     "lib/shareIntent.native.ts": {"statements":[0,40],"branches":[0,31],"functions":[0,5],"lines":[0,37]},
     "lib/shareIntent.ts": {"statements":[0,1],"branches":[0,0],"functions":[0,1],"lines":[0,1]},
     "lib/signupEntry.ts": {"statements":[15,15],"branches":[12,12],"functions":[4,4],"lines":[13,13]},
