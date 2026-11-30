@@ -5,7 +5,7 @@
  * byte-identical to the hard-coded value it replaced. Each one follows the
  * configuration once it is flipped.
  */
-import { readFileSync } from 'node:fs';
+import { moduleSource } from '@/test-support/moduleSource';
 import path from 'node:path';
 
 import {
@@ -64,7 +64,7 @@ describe('the share-link builders read WEB_BASE_URL, not a literal host', () => 
     'components/settings/pages/fediverse/index.tsx',
   ];
   it.each(files)('%s', (file) => {
-    const source = readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
+    const source = moduleSource(path.join(__dirname, '..', '..', file));
     const code = source
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .split('\n')
