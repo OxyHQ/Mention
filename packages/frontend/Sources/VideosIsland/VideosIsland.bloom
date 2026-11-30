@@ -1,13 +1,13 @@
-// Mention's Videos tab as a Compose island (Bloom ADR 0003, Videos P1): the reels as full-screen
-// pages, one per viewport, the page in front playing (`ActiveVideoSurface`), the rest showing their
-// posters; each with `VideoItem`'s overlay (the author, the music line, the caption) and
-// `PostActions`' video column. React Native hands it the reels as JSON and carries out what the
-// reader does, sent back as `onIntent` (`VideosData.bloom`).
+// Mention's Videos tab as a Compose island (Bloom ADR 0003, Videos P1–P2): the reels as a
+// vertical pager, a reel a page, the page in front playing; each with `VideoItem`'s overlay (the
+// author, the music line, the caption) and `PostActions`' video column, and `useReelChrome`'s
+// gestures (a tap unmutes, then pauses; a double tap likes, with the heart). React Native hands it
+// the reels as JSON and carries out what the reader does, sent back as `onIntent`
+// (`VideosData.bloom`).
 //
-// Not drawn yet: the follow button, the repost bubble, the scrubber, picture in picture; and,
-// waiting on Bloom (lang-2-core19's scope note), the pager (Bloom's VirtualList gains paging and
-// a settled-item callback) and the overlay's gradient (a Bloom gradient primitive). The text keeps
-// its shadows over the video meanwhile.
+// Not drawn yet: the follow button, the repost bubble, the scrubber, picture in picture, and the
+// overlay's gradient (Bloom's LinearGradient, its own pull request). The text keeps its shadows
+// over the video meanwhile.
 
 import FeedIsland
 
@@ -42,10 +42,9 @@ public struct VideosIsland: View {
         onIntent: onIntent,
       )
     })
-    // The pager, once the checker has SwiftUI's two (lang-2-core19): until then the reels scroll as
-    // a list, the first one in front.
-    //   .scrollTargetBehavior(.paging)
-    //   .scrollPosition(id: $current)
+    // A reel a page, one per fling; the page in front is `current` (none until the first settles).
+    .scrollTargetBehavior(.paging)
+    .scrollPosition(id: $current)
     .onChange(of: current) { _, id in
       if let page = id { onIntent(FeedIntent(kind: "page", postId: page)) }
     }
@@ -70,14 +69,15 @@ struct ReelPage: View, Equatable {
   var body: some View {
     ZStack {
       if let url = URL.parse(reel.url) {
-        // Only the page in front plays; a press turns the sound on or off, as the tab's does.
-        Video(url: url, poster: reel.poster.flatMap { URL.parse($0) })
-          .muted(muted)
-          .loops()
-          .autoplay(active)
-          .videoGravity(.fill)
-          .frame(width: .full, height: .full)
-          .onPress { send("mute") }
+        ReelVideo(
+          url: url,
+          poster: reel.poster.flatMap { URL.parse($0) },
+          active: active,
+          muted: muted,
+          liked: reel.isLiked,
+          bottomInset: bottomInset,
+          onIntent: { kind in send(kind) },
+        )
       }
       HStack(alignment: .bottom, spacing: .none) {
         ReelCaption(reel: reel, labels: labels, onProfile: { send("profile") })
@@ -163,6 +163,91 @@ struct ReelCaption: View {
             .onPress { expanded = !expanded }
         }
       }
+    }
+  }
+}
+
+/// The play disc over a paused reel (`reel.space.pauseDisc`), its glyph 44.
+let PLAY_DISC = 88.0
+
+/// The reel's video and the gestures on it, as `useReelChrome` draws them: only the page in front
+/// plays. While the sound is off a tap turns it on; with sound, a tap pauses or resumes once the
+/// double-tap window has passed (the play disc shows while paused), and a double tap likes (never
+/// unlikes) with the heart. The scrubber's track runs along the page's foot, over the tab bar's
+/// room.
+struct ReelVideo: View {
+  let url: URL
+  let poster: URL?
+  let active: Bool
+  let muted: Bool
+  let liked: Bool
+  let bottomInset: Double
+  let onIntent: (String) -> Void
+
+  @State private var player = VideoPlayer(url: url)
+  /// Paused by the reader (a tap), until the next tap or until the page leaves the front.
+  @State private var paused: Bool = false
+  /// The double tap's heart, shown for a moment each time (`hearts` counts them).
+  @State private var hearts: Int = 0
+  @State private var heart: Bool = false
+
+  func sync(front: Bool, held: Bool) {
+    if front && !held { player.play() } else { player.pause() }
+  }
+
+  var body: some View {
+    ZStack {
+      Video(player: player)
+        .poster(poster)
+        .videoGravity(.fill)
+        .frame(width: .full, height: .full)
+        .onPress {
+          if muted {
+            onIntent("mute")
+          } else {
+            let next = !paused
+            paused = next
+            sync(front: active, held: next)
+          }
+        }
+        .onDoubleTap {
+          if !liked { onIntent("like") }
+          heart = true
+          hearts = hearts + 1
+        }
+      // The disc and the heart take no touches (neither has a press), so taps reach the video.
+      if paused {
+        ZStack {
+          Icon(.playFill).size("44").foregroundStyle(.white)
+        }
+        .frame(width: PLAY_DISC, height: PLAY_DISC)
+        .background(.black.opacity(0.55))
+        .corner(.full)
+      }
+      if heart {
+        Icon(.likeFill).size("96").foregroundStyle(.error)
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .onChange(of: active) { _, front in
+      // A page that leaves the front forgets its pause, as the tab's does.
+      paused = false
+      sync(front: front, held: false)
+    }
+    .onChange(of: muted) { _, quiet in
+      player.isMuted = quiet
+    }
+    .task(id: hearts) {
+      if hearts > 0 {
+        try? await sleep(for: .milliseconds(600))
+        heart = false
+      }
+    }
+    .onAppear {
+      player.isMuted = muted
+      player.loops = true
+      sync(front: active, held: paused)
     }
   }
 }
