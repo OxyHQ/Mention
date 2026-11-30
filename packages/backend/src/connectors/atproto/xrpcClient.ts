@@ -1,5 +1,5 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import { readResponseBody, safeFetch } from '@oxy.so/core/server';
+import { readResponseBody, safeFetch, type SafeFetchResult } from '@oxy.so/core/server';
 import { sleep } from '../../utils/sleep';
 import { backoffDelayMs } from '../../utils/backoff';
 
@@ -70,16 +70,26 @@ export const MAX_RETRY_WAIT_MS = 30_000;
 /** Statuses that mean "slow down and try again", never "this request is wrong". */
 const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 503]);
 
+/** The largest error body read for its name. */
+const MAX_ERROR_BYTES = 16 * 1024;
+
 /** A failed atproto GET (non-2xx upstream, transport error, or invalid body). */
 export class XrpcError extends Error {
   readonly status?: number;
   /** The wait a `429`/`503` asked for, when it named one. */
   readonly retryAfterMs?: number;
-  constructor(message: string, status?: number, retryAfterMs?: number) {
+  /** The XRPC error name a `400` carried (`RecordNotFound`). */
+  readonly code?: string;
+  constructor(
+    message: string,
+    status?: number,
+    details: { retryAfterMs?: number; code?: string } = {},
+  ) {
     super(message);
     this.name = 'XrpcError';
     this.status = status;
-    this.retryAfterMs = retryAfterMs;
+    this.retryAfterMs = details.retryAfterMs;
+    this.code = details.code;
   }
 }
 
@@ -191,12 +201,14 @@ async function safeGet(
   for (let attempt = 1; ; attempt++) {
     const pausedFor = (hostGates.get(host)?.pausedUntil ?? 0) - Date.now();
     if (pausedFor > MAX_RETRY_WAIT_MS) {
-      throw new XrpcError(`atproto host ${host} is rate limited; not retrying yet`, 429, pausedFor);
+      throw new XrpcError(`atproto host ${host} is rate limited; not retrying yet`, 429, {
+        retryAfterMs: pausedFor,
+      });
     }
     if (pausedFor > 0) await sleep(pausedFor);
 
     const gate = await acquireSlot(host);
-    let outcome: { body: Buffer } | { status: number; retryAfterMs?: number };
+    let outcome: { body: Buffer } | { status: number; retryAfterMs?: number; code?: string };
     try {
       outcome = await fetchOnce(url, accept, maxBytes);
     } finally {
@@ -204,23 +216,21 @@ async function safeGet(
     }
     if ('body' in outcome) return outcome.body;
 
-    const { status, retryAfterMs } = outcome;
+    const { status, retryAfterMs, code } = outcome;
     if (!RETRYABLE_STATUSES.has(status)) {
-      throw new XrpcError(`atproto GET ${url} returned ${status}`, status);
+      throw new XrpcError(`atproto GET ${url} returned ${status}`, status, { code });
     }
     const delay = retryAfterMs ?? backoffDelayMs(attempt - 1, { baseMs: BASE_BACKOFF_MS });
     if (attempt >= attempts) {
       // A caller that asked once still leaves the pause behind for the others.
       if (attempts < MAX_ATTEMPTS) pauseHost(host, delay);
-      throw new XrpcError(`atproto GET ${url} returned ${status}`, status, retryAfterMs);
+      throw new XrpcError(`atproto GET ${url} returned ${status}`, status, { retryAfterMs });
     }
     pauseHost(host, delay);
     if (delay > MAX_RETRY_WAIT_MS) {
-      throw new XrpcError(
-        `atproto GET ${url} returned ${status}; host paused`,
-        status,
+      throw new XrpcError(`atproto GET ${url} returned ${status}; host paused`, status, {
         retryAfterMs,
-      );
+      });
     }
   }
 }
@@ -230,12 +240,27 @@ function pauseHost(host: string, delayMs: number): void {
   gate.pausedUntil = Math.max(gate.pausedUntil, Date.now() + delayMs);
 }
 
+/** The `error` name of a refused request's body, when it carries a short one. */
+async function errorName(response: SafeFetchResult['response']): Promise<string | undefined> {
+  const result = await readResponseBody(response, {
+    maxBytes: MAX_ERROR_BYTES,
+    timeoutMs: XRPC_TIMEOUT_MS,
+  });
+  if (result.kind !== 'ok') return undefined;
+  try {
+    const name = (JSON.parse(result.body.toString('utf8')) as { error?: unknown }).error;
+    return typeof name === 'string' && name.length <= 64 ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** One GET: the body on a 2xx, or the status (and any wait the host asked for). */
 async function fetchOnce(
   url: string,
   accept: string,
   maxBytes: number,
-): Promise<{ body: Buffer } | { status: number; retryAfterMs?: number }> {
+): Promise<{ body: Buffer } | { status: number; retryAfterMs?: number; code?: string }> {
   const deadline = AbortSignal.timeout(XRPC_TIMEOUT_MS);
   const { response, status, headers } = await safeFetch(url, {
     redirect: 'manual',
@@ -245,8 +270,9 @@ async function fetchOnce(
   });
 
   if (status < 200 || status >= 300) {
+    const code = status === 400 ? await errorName(response) : undefined;
     response.destroy();
-    return { status, retryAfterMs: retryDelayFromHeaders(headers) };
+    return { status, retryAfterMs: retryDelayFromHeaders(headers), code };
   }
 
   const result = await readResponseBody(response, { maxBytes, timeoutMs: XRPC_TIMEOUT_MS });

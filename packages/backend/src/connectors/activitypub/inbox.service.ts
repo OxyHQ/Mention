@@ -158,6 +158,48 @@ function summarizeZodError(error: z.ZodError): string {
   return parts.join('; ');
 }
 
+/** What a removal its origin asked for did. */
+export type DeliveredPostRemoval =
+  | { outcome: 'deleted'; communityOxyUserId: string | null }
+  | { outcome: 'not-found' | 'released' | 'kept' | 'too-large' };
+
+/** What applying an edited object to a held post did. */
+export type NoteEditOutcome =
+  /** The post was rewritten: an `Update` a community here relays. */
+  | 'rewritten'
+  /** One transport's copy was merged into the post. */
+  | 'merged'
+  /** A poll's tallies, and nothing else. */
+  | 'poll'
+  | 'skipped'
+  /** The edit left nothing to store, so the post went. */
+  | 'removed';
+
+/** One held post and the origin's edited object for it. */
+interface NoteEdit {
+  existingPost: PostRecord;
+  object: Record<string, unknown>;
+  objectActivityId: string;
+  activity: Record<string, unknown>;
+  actorUri: string;
+  editActor: Awaited<ReturnType<typeof actorService.getOrFetchActor>>;
+}
+
+/**
+ * The post `actorUri` delivered that holds `objectId`: stamped with the actor, or
+ * merged from a copy it delivered, so a remote server cannot overwrite another
+ * actor's post by replaying its activity id.
+ */
+function findDeliveredPost(objectId: string, actorUri: string): Promise<PostRecord[]> {
+  // At most one row: `federation_activity_id` is UNIQUE, and a bridged Note and
+  // its Graph-imported twin cannot both exist (`post_source_keys` is UNIQUE, and
+  // a Graph import skips a legacy bridge row). No ORDER BY has anything to decide.
+  return findPostRecords(
+    and(postMatchesFederatedObjectSql(objectId), deliveredByActorSql(actorUri)),
+    { orderBy: UNIQUE_MATCH_NO_ORDER, limit: 1 },
+  );
+}
+
 /**
  * The CONTENT handlers for inbound ActivityPub activities (Create / Delete / Like
  * / Announce / Update / Add / Remove, and a non-follow Undo) delivered to a local
@@ -805,6 +847,23 @@ export class InboxProcessingService {
       return;
     }
 
+    const removal = await this.removeDeliveredPost(objectId, actorUri);
+    if (removal.outcome !== 'deleted') return;
+
+    // A community hosted here that relayed the post relays its retraction.
+    const community = await resolveLocalCommunityActor(removal.communityOxyUserId);
+    if (community) {
+      await relayToCommunityFollowers(community, referenceOnlyDelete(activity, actorUri, objectId));
+    }
+  }
+
+  /**
+   * Take back a post its origin removed: an inbound `Delete`, or a removal an
+   * on-demand read saw there (`../originEngagement/postCheck`). Only a post the
+   * actor delivered, never one a person here owns now, and the replies written
+   * here stay. Throws when Oxy cannot say who owns it, so the caller retries.
+   */
+  async removeDeliveredPost(objectId: string, actorUri: string): Promise<DeliveredPostRemoval> {
     // The object id is public and remote-controlled. Authorize directly against
     // the actor URI stamped when the post was ingested, using the actor whose
     // HTTP signature was verified rather than trusting activity.actor or a
@@ -832,12 +891,12 @@ export class InboxProcessingService {
       .from(posts)
       .where(ownedByActor)
       .limit(1);
-    if (!post) return;
+    if (!post) return { outcome: 'not-found' };
 
     // Another transport still asserts this upstream post: only this copy goes.
     if (await releaseTransportCopy(post.id, objectId)) {
       logger.debug('[Federation] released one transport copy of a merged post');
-      return;
+      return { outcome: 'released' };
     }
 
     // A Move or an identity projection re-owns a source's posts to a person here:
@@ -848,7 +907,7 @@ export class InboxProcessingService {
       (await isAccountHere(post.oxyUserId, { stampedBySigner: post.actorUri === actorUri }))
     ) {
       logger.info('[Federation] kept a post a person here owns despite a remote Delete');
-      return;
+      return { outcome: 'kept' };
     }
 
     // `null` claims a row stored with no actor, and only the signer's own one.
@@ -856,14 +915,9 @@ export class InboxProcessingService {
       post.id,
       post.actorUri ?? (post.actorlessOwn ? null : actorUri),
     );
-    if (deleted !== 'deleted') return;
+    if (deleted !== 'deleted') return { outcome: deleted };
     logger.debug('[Federation] deleted federated post');
-
-    // A community hosted here that relayed the post relays its retraction.
-    const community = await resolveLocalCommunityActor(post.communityOxyUserId);
-    if (community) {
-      await relayToCommunityFollowers(community, referenceOnlyDelete(activity, actorUri, objectId));
-    }
+    return { outcome: 'deleted', communityOxyUserId: post.communityOxyUserId };
   }
 
   /**
@@ -1040,6 +1094,262 @@ export class InboxProcessingService {
     }
   }
 
+  /**
+   * An edit an on-demand read saw at the origin (`../originEngagement/postCheck`),
+   * applied exactly as the actor's `Update` would be, to a post that actor
+   * delivered. Nothing is relayed: no activity arrived to relay.
+   *
+   */
+  async applyObservedEdit(
+    object: Record<string, unknown>,
+    actorUri: string,
+  ): Promise<NoteEditOutcome | 'not-found'> {
+    const objectActivityId = object.id;
+    if (typeof objectActivityId !== 'string' || !isStorableUri(objectActivityId)) return 'skipped';
+    if (!parseNote(object).ok || isOversizedApNote(object)) return 'skipped';
+    const [existingPost] = await findDeliveredPost(objectActivityId, actorUri);
+    if (!existingPost) return 'not-found';
+    return this.applyNoteEdit({
+      existingPost,
+      object,
+      objectActivityId,
+      activity: { type: 'Update', actor: actorUri, object, to: object.to, cc: object.cc },
+      actorUri,
+      editActor: await actorService.getOrFetchActor(actorUri),
+    });
+  }
+
+  /** Rewrite the held post `existingPost` from its edited `object`. */
+  private async applyNoteEdit({
+    existingPost,
+    object,
+    objectActivityId,
+    activity,
+    actorUri,
+    editActor,
+  }: NoteEdit): Promise<NoteEditOutcome> {
+    // A poll's tallies and close arrive as an `Update(Question)` that edits
+    // nothing else: it carries no `updated` (Mastodon stamps that only on an
+    // edit). It refreshes the poll and leaves the post as it was.
+    const pollChoices = object.updated === undefined ? extractApPoll(object) : null;
+    if (pollChoices && (await refreshFederatedPostPoll(existingPost.id, pollChoices))) {
+      logger.debug('[Federation] refreshed federated poll');
+      return 'poll';
+    }
+    // A post merged from several transports is the merge of all their copies:
+    // an edit is this copy's new content, merged by the same rules.
+    if ((await loadTransportCopies(existingPost.id)).length > 0) {
+      const editor = requireActorOxyUserId(editActor, actorUri, `Update ${objectActivityId}`);
+      const edited = await buildPostFromNote({
+        note: object,
+        activity,
+        activityId: objectActivityId,
+        author: { ...editActor, uri: actorUri, oxyUserId: editor },
+        importReason: 'inbox_follow',
+        ingestPath: 'inbox',
+        unrequestedMedia: unrequestedEdit(existingPost.content.media),
+        importQuoted: (uri) => outboxSyncService.ensureQuotedNote(uri),
+      });
+      if (edited.skip) {
+        logSkippedNote('Update', edited);
+        return 'skipped';
+      }
+      await absorbNoteCopy(existingPost.id, edited, null, { edited: true });
+      return 'merged';
+    }
+    // Resolved unconditionally, and reused twice: the owner id, and the
+    // re-classification's `actorType` (the RSS/bridge/bot-mirror spam signal —
+    // leaving it undefined would score an edited bot mirror as ordinary prose).
+    const ownerOxyUserId = existingPost?.oxyUserId ?? editActor?.oxyUserId ?? null;
+
+    // Re-resolve the edited Note's @mentions the SAME way as fresh ingest so an
+    // edit's mentions stay correct: each `Mention` tag → federated/local Oxy user
+    // id, the in-content anchors rewritten to `[mention:<id>]` placeholders.
+    const mentionResult = await resolveInboundMentions(object);
+    const noteObject = applyMentionPlaceholders(object, mentionResult.anchorMap);
+
+    // Extract the edited body through the SAME shared logic as fresh ingest —
+    // contentMap fallback, hashtag normalization, media materialization, and
+    // CW/sensitive passthrough — so an edited contentMap-only / CW / all-hashtag
+    // note keeps its body instead of being blanked. Edit semantics differ from
+    // Create: NO empty-note guard here — an Update applies its consistently
+    // extracted fields (set when present, unset when the edit removed them),
+    // never skips/deletes.
+    const built = await buildFederatedNoteContentForEdit(noteObject, ownerOxyUserId, {
+      activityId: objectActivityId,
+      actorUri,
+      identityDomain: identityDomainOfActor(editActor),
+      ingestPath: 'update',
+      unrequested: unrequestedEdit(existingPost.content.media),
+    });
+
+    const derivedType =
+      built.media.length > 0
+        ? built.media.some((m) => m.type === 'video')
+          ? PostType.VIDEO
+          : PostType.IMAGE
+        : PostType.TEXT;
+
+    if (built.customEmojiRemoved && !hasStorableContent(built)) {
+      // The same rule as a Delete: not a post a person here owns now.
+      const stampedBySigner = existingPost.federation?.actorUri === actorUri;
+      if (ownerOxyUserId && (await isAccountHere(ownerOxyUserId, { stampedBySigner }))) {
+        return 'skipped';
+      }
+      const deleted = await deleteFederatedPostSubtree(existingPost.id, actorUri);
+      if (deleted !== 'deleted') return 'skipped';
+      logger.debug('[Federation] deleted custom-emoji-only edited post');
+      return 'removed';
+    }
+
+    // The body and every array the edit carries are REPLACED wholesale, never
+    // merged — which is what the `$set`/`$unset` pair expressed and what
+    // `replacePostContent` does natively (it deletes the child rows and
+    // re-inserts them in one transaction). Three consequences, all intended:
+    // the new body lands, a language the author dropped from the edit
+    // disappears with it, and any machine translation cached against the OLD
+    // body is discarded — a translation of text that no longer exists is worse
+    // than no translation.
+    //
+    // `isEdited` is the top-level column, never a loose `metadata.isEdited`
+    // key; the schema has one edited flag and this is it.
+    // RE-CLASSIFY the edited body, exactly as the native edit path does
+    // (`controllers/posts/updatePost.ts`).
+    //
+    // Without this an Update replaced the content and left the classification
+    // describing the body it replaced — permanently, since nothing else ever
+    // revisits a federated post. A remote author who rewrote an `es` post into
+    // `en` kept `language: 'es'` and `classification_languages: ['es']` forever,
+    // and every language-conditional path downstream believed it: the discovery
+    // predicate would admit that post for a Spanish reader who cannot read a
+    // word of it. The topics, trend terms and spam/quality scores went stale the
+    // same way.
+    //
+    // The declaration handling mirrors the native path for the same reason
+    // stated there: only a REAL declaration is fed back in, so a rewritten body
+    // is re-detected rather than pinned to the language it used to be in. Here
+    // that declaration is the edit's own AP fields — `language` plus every
+    // `contentMap` key — which is what fresh ingest reads too.
+    const editSignals = await baselineContentClassifier.classify({
+      text: built.variants[0]?.text ?? '',
+      hashtags: built.hashtags,
+      language: extractApLanguage(object),
+      languages: extractApLanguages(object),
+      renditions: built.variants,
+      sensitive: built.sensitive,
+      isFederated: true,
+      instanceDomain: getRemoteHost(actorUri),
+      actorType: editActor?.type,
+    });
+    // The origin's declared tag yields to a language the classifier resolved
+    // against it, exactly as on create (`toStoredContent`).
+    const editVariants = applyDetectedPrimaryTag(built.variants, editSignals.languages[0]);
+
+    await updatePostRecord(existingPost.id, {
+      hashtags: built.hashtags,
+      isEdited: true,
+      metadata: { isSensitive: built.sensitive },
+      // Every reset field is NAMED because `updatePostRecord` merges a partial:
+      // an unnamed Stage-B field would keep describing the previous body.
+      postClassification: {
+        status: POST_CLASSIFICATION_PENDING,
+        attempts: 0,
+        topics: editSignals.topics,
+        topicRefs: [],
+        languages: editSignals.languages,
+        region: editSignals.region,
+        hashtagsNorm: editSignals.hashtagsNorm,
+        trendTerms: editSignals.trendTerms,
+        sensitive: editSignals.sensitive,
+        scores: editSignals.scores,
+        version: editSignals.version,
+        sentiment: 'neutral',
+        intent: 'other',
+        confidence: 0,
+        classifiedAt: new Date(editSignals.classifiedAt),
+      },
+    });
+    await getDb()
+      .update(posts)
+      .set({
+        type: derivedType,
+        federationSensitive: built.sensitive,
+        federationSpoilerText: built.summary ?? null,
+        // The AP protocol language field follows the re-derived primary. Left
+        // unset when the edit resolves to no language at all, so an
+        // undetectable body does not erase a language that was correct.
+        ...(editSignals.languages[0] != null ? { language: editSignals.languages[0] } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(posts.id, existingPost.id));
+
+    // The edit's mention allowlist REPLACES the old one wholesale, mirroring the
+    // body: dropping a mention from the text drops it from `mentions` too, so the
+    // stored ids always match the `[mention:<id>]` placeholders now in the body.
+    await replacePostContent(
+      existingPost.id,
+      {
+        ...existingPost.content,
+        variants: editVariants.length > 0 ? editVariants : undefined,
+        title: built.title,
+        linkUrl: built.linkUrl,
+        media: built.media.length > 0 ? built.media : undefined,
+        attachments: built.attachments.length > 0 ? built.attachments : undefined,
+      },
+      mentionResult.ids,
+    );
+    // The edit's cards replace the old ones — an edit that dropped a link, or
+    // its card, takes the card with it.
+    await storeRemoteLinkPreviews(existingPost.id, built.linkPreviews);
+    // An edit can add, change or remove the poll.
+    if (ownerOxyUserId) await syncFederatedPoll(existingPost.id, ownerOxyUserId, built.poll);
+    // An edit can add links the original never had; warm their cards like any
+    // newly-stored body, so the next reader is not the one who asks first.
+    enrichIngestedPosts([
+      {
+        id: existingPost.id,
+        content: {
+          ...existingPost.content,
+          variants: editVariants.length > 0 ? editVariants : undefined,
+        },
+      },
+    ]);
+    // AN EDIT CAN END AN EQUIVALENCE. A Threads post that grows three
+    // paragraphs the Instagram caption never had is no longer the same piece
+    // of writing, and continuing to collapse it because the ORIGINAL versions
+    // matched would hide text the author just wrote. Re-decided against the
+    // stored body, so a split makes the variant visible again rather than
+    // leaving a card nobody can reach.
+    await reevaluateClusterForPost(existingPost.id);
+
+    logger.debug('[Federation] updated federated post');
+    // Its cached public page shows the edit now, not after `s-maxage`. Never throws.
+    if (existingPost.visibility === 'public' && existingPost.status === 'published') {
+      await purgePostPages([existingPost.id], 'edit');
+    }
+
+    // Notify only NEWLY-added local mentions (diff against the post's prior
+    // mentions), so a redelivered/unchanged Update never re-notifies while an
+    // edit that adds a mention still reaches that user. Only meaningful when the
+    // post already exists locally and has a resolved author.
+    if (ownerOxyUserId && mentionResult.localIds.length > 0) {
+      const priorMentionIds = new Set(normalizeMentionIds(existingPost.mentions));
+      const newLocalIds = mentionResult.localIds.filter((id) => !priorMentionIds.has(id));
+      if (newLocalIds.length > 0) {
+        await this.notifyLocalMentionedUsers(
+          newLocalIds,
+          // The EDIT'S full mention set, not the newly-added slice: an edit that
+          // adds one name to a 30-name broadcast leaves it a broadcast.
+          mentionResult.ids.length,
+          ownerOxyUserId,
+          existingPost.id,
+          existingPost.parentPostId ? 'reply' : 'post',
+        );
+      }
+    }
+    return 'rewritten';
+  }
+
   private async handleUpdate(
     activity: Record<string, unknown>,
     actorUri: string,
@@ -1074,26 +1384,14 @@ export class InboxProcessingService {
         return;
       }
 
-      // An Update may only edit a post the SENDING actor delivered: stamped with
-      // its `federation.actorUri`, or merged from a copy it delivered — so a
-      // remote server cannot overwrite another actor's post by replaying its
-      // activityId. The object, or the post holding the upstream post it names
-      // (see handleDelete).
-      const editFilter = and(
-        postMatchesFederatedObjectSql(objectActivityId),
-        deliveredByActorSql(actorUri),
-      );
-
-      // At most one row: `federation_activity_id` is UNIQUE, and a bridged Note
-      // and its Graph-imported twin cannot both exist (`post_source_keys` is
-      // UNIQUE, and a Graph import skips a legacy bridge row). No ORDER BY has
-      // anything to decide.
+      // An Update may only edit a post the SENDING actor delivered
+      // (`findDeliveredPost`).
       // The sender is resolved only for a post held here (`inboundGate`): an
       // unheld one takes the Create path, which resolves it after its own gate.
       // Until that is enforced the two reads run together, as they always have.
       const resolveAfterLookup = config.federation.inboundGate === 'enforce';
       const [[existingPost = null], eagerActor] = await Promise.all([
-        findPostRecords(editFilter, { orderBy: UNIQUE_MATCH_NO_ORDER, limit: 1 }),
+        findDeliveredPost(objectActivityId, actorUri),
         resolveAfterLookup ? null : actorService.getOrFetchActor(actorUri),
       ]);
       await admitInbound('update', async () =>
@@ -1115,203 +1413,15 @@ export class InboxProcessingService {
       const editActor = resolveAfterLookup
         ? await actorService.getOrFetchActor(actorUri)
         : eagerActor;
-      // A poll's tallies and close arrive as an `Update(Question)` that edits
-      // nothing else: it carries no `updated` (Mastodon stamps that only on an
-      // edit). It refreshes the poll and leaves the post as it was.
-      const pollChoices = object.updated === undefined ? extractApPoll(object) : null;
-      if (pollChoices && (await refreshFederatedPostPoll(existingPost.id, pollChoices))) {
-        logger.debug('[Federation] refreshed federated poll');
-        return;
-      }
-      // A post merged from several transports is the merge of all their copies:
-      // an edit is this copy's new content, merged by the same rules.
-      if ((await loadTransportCopies(existingPost.id)).length > 0) {
-        const editor = requireActorOxyUserId(editActor, actorUri, `Update ${objectActivityId}`);
-        const edited = await buildPostFromNote({
-          note: object,
-          activity,
-          activityId: objectActivityId,
-          author: { ...editActor, uri: actorUri, oxyUserId: editor },
-          importReason: 'inbox_follow',
-          ingestPath: 'inbox',
-          unrequestedMedia: unrequestedEdit(existingPost.content.media),
-          importQuoted: (uri) => outboxSyncService.ensureQuotedNote(uri),
-        });
-        if (edited.skip) {
-          logSkippedNote('Update', edited);
-          return;
-        }
-        await absorbNoteCopy(existingPost.id, edited, null, { edited: true });
-        return;
-      }
-      // Resolved unconditionally, and reused twice: the owner id, and the
-      // re-classification's `actorType` (the RSS/bridge/bot-mirror spam signal —
-      // leaving it undefined would score an edited bot mirror as ordinary prose).
-      const ownerOxyUserId = existingPost?.oxyUserId ?? editActor?.oxyUserId ?? null;
-
-      // Re-resolve the edited Note's @mentions the SAME way as fresh ingest so an
-      // edit's mentions stay correct: each `Mention` tag → federated/local Oxy user
-      // id, the in-content anchors rewritten to `[mention:<id>]` placeholders.
-      const mentionResult = await resolveInboundMentions(object);
-      const noteObject = applyMentionPlaceholders(object, mentionResult.anchorMap);
-
-      // Extract the edited body through the SAME shared logic as fresh ingest —
-      // contentMap fallback, hashtag normalization, media materialization, and
-      // CW/sensitive passthrough — so an edited contentMap-only / CW / all-hashtag
-      // note keeps its body instead of being blanked. Edit semantics differ from
-      // Create: NO empty-note guard here — an Update applies its consistently
-      // extracted fields (set when present, unset when the edit removed them),
-      // never skips/deletes.
-      const built = await buildFederatedNoteContentForEdit(noteObject, ownerOxyUserId, {
-        activityId: objectActivityId,
+      const outcome = await this.applyNoteEdit({
+        existingPost,
+        object,
+        objectActivityId,
+        activity,
         actorUri,
-        identityDomain: identityDomainOfActor(editActor),
-        ingestPath: 'update',
-        unrequested: unrequestedEdit(existingPost.content.media),
+        editActor,
       });
-
-      const derivedType =
-        built.media.length > 0
-          ? built.media.some((m) => m.type === 'video')
-            ? PostType.VIDEO
-            : PostType.IMAGE
-          : PostType.TEXT;
-
-      if (built.customEmojiRemoved && !hasStorableContent(built)) {
-        // The same rule as a Delete: not a post a person here owns now.
-        const stampedBySigner = existingPost.federation?.actorUri === actorUri;
-        if (ownerOxyUserId && (await isAccountHere(ownerOxyUserId, { stampedBySigner }))) return;
-        const deleted = await deleteFederatedPostSubtree(existingPost.id, actorUri);
-        if (deleted === 'deleted')
-          logger.debug('[Federation] deleted custom-emoji-only edited post');
-        return;
-      }
-
-      // The body and every array the edit carries are REPLACED wholesale, never
-      // merged — which is what the `$set`/`$unset` pair expressed and what
-      // `replacePostContent` does natively (it deletes the child rows and
-      // re-inserts them in one transaction). Three consequences, all intended:
-      // the new body lands, a language the author dropped from the edit
-      // disappears with it, and any machine translation cached against the OLD
-      // body is discarded — a translation of text that no longer exists is worse
-      // than no translation.
-      //
-      // `isEdited` is the top-level column, never a loose `metadata.isEdited`
-      // key; the schema has one edited flag and this is it.
-      // RE-CLASSIFY the edited body, exactly as the native edit path does
-      // (`controllers/posts/updatePost.ts`).
-      //
-      // Without this an Update replaced the content and left the classification
-      // describing the body it replaced — permanently, since nothing else ever
-      // revisits a federated post. A remote author who rewrote an `es` post into
-      // `en` kept `language: 'es'` and `classification_languages: ['es']` forever,
-      // and every language-conditional path downstream believed it: the discovery
-      // predicate would admit that post for a Spanish reader who cannot read a
-      // word of it. The topics, trend terms and spam/quality scores went stale the
-      // same way.
-      //
-      // The declaration handling mirrors the native path for the same reason
-      // stated there: only a REAL declaration is fed back in, so a rewritten body
-      // is re-detected rather than pinned to the language it used to be in. Here
-      // that declaration is the edit's own AP fields — `language` plus every
-      // `contentMap` key — which is what fresh ingest reads too.
-      const editSignals = await baselineContentClassifier.classify({
-        text: built.variants[0]?.text ?? '',
-        hashtags: built.hashtags,
-        language: extractApLanguage(object),
-        languages: extractApLanguages(object),
-        renditions: built.variants,
-        sensitive: built.sensitive,
-        isFederated: true,
-        instanceDomain: getRemoteHost(actorUri),
-        actorType: editActor?.type,
-      });
-      // The origin's declared tag yields to a language the classifier resolved
-      // against it, exactly as on create (`toStoredContent`).
-      const editVariants = applyDetectedPrimaryTag(built.variants, editSignals.languages[0]);
-
-      await updatePostRecord(existingPost.id, {
-        hashtags: built.hashtags,
-        isEdited: true,
-        metadata: { isSensitive: built.sensitive },
-        // Every reset field is NAMED because `updatePostRecord` merges a partial:
-        // an unnamed Stage-B field would keep describing the previous body.
-        postClassification: {
-          status: POST_CLASSIFICATION_PENDING,
-          attempts: 0,
-          topics: editSignals.topics,
-          topicRefs: [],
-          languages: editSignals.languages,
-          region: editSignals.region,
-          hashtagsNorm: editSignals.hashtagsNorm,
-          trendTerms: editSignals.trendTerms,
-          sensitive: editSignals.sensitive,
-          scores: editSignals.scores,
-          version: editSignals.version,
-          sentiment: 'neutral',
-          intent: 'other',
-          confidence: 0,
-          classifiedAt: new Date(editSignals.classifiedAt),
-        },
-      });
-      await getDb()
-        .update(posts)
-        .set({
-          type: derivedType,
-          federationSensitive: built.sensitive,
-          federationSpoilerText: built.summary ?? null,
-          // The AP protocol language field follows the re-derived primary. Left
-          // unset when the edit resolves to no language at all, so an
-          // undetectable body does not erase a language that was correct.
-          ...(editSignals.languages[0] != null ? { language: editSignals.languages[0] } : {}),
-          updatedAt: new Date(),
-        })
-        .where(eq(posts.id, existingPost.id));
-
-      // The edit's mention allowlist REPLACES the old one wholesale, mirroring the
-      // body: dropping a mention from the text drops it from `mentions` too, so the
-      // stored ids always match the `[mention:<id>]` placeholders now in the body.
-      await replacePostContent(
-        existingPost.id,
-        {
-          ...existingPost.content,
-          variants: editVariants.length > 0 ? editVariants : undefined,
-          title: built.title,
-          linkUrl: built.linkUrl,
-          media: built.media.length > 0 ? built.media : undefined,
-          attachments: built.attachments.length > 0 ? built.attachments : undefined,
-        },
-        mentionResult.ids,
-      );
-      // The edit's cards replace the old ones — an edit that dropped a link, or
-      // its card, takes the card with it.
-      await storeRemoteLinkPreviews(existingPost.id, built.linkPreviews);
-      // An edit can add, change or remove the poll.
-      if (ownerOxyUserId) await syncFederatedPoll(existingPost.id, ownerOxyUserId, built.poll);
-      // An edit can add links the original never had; warm their cards like any
-      // newly-stored body, so the next reader is not the one who asks first.
-      enrichIngestedPosts([
-        {
-          id: existingPost.id,
-          content: {
-            ...existingPost.content,
-            variants: editVariants.length > 0 ? editVariants : undefined,
-          },
-        },
-      ]);
-      // AN EDIT CAN END AN EQUIVALENCE. A Threads post that grows three
-      // paragraphs the Instagram caption never had is no longer the same piece
-      // of writing, and continuing to collapse it because the ORIGINAL versions
-      // matched would hide text the author just wrote. Re-decided against the
-      // stored body, so a split makes the variant visible again rather than
-      // leaving a card nobody can reach.
-      await reevaluateClusterForPost(existingPost.id);
-
-      logger.debug('[Federation] updated federated post');
-      // Its cached public page shows the edit now, not after `s-maxage`. Never throws.
-      if (existingPost.visibility === 'public' && existingPost.status === 'published') {
-        await purgePostPages([existingPost.id], 'edit');
-      }
+      if (outcome !== 'rewritten') return;
 
       // A community hosted here relays its member's edit (`Announce { Update }`),
       // under the same rule as their Create: only an activity that speaks for its
@@ -1321,26 +1431,6 @@ export class InboxProcessingService {
         : await resolveLocalCommunityActor(existingPost.communityOxyUserId);
       if (community && isSelfConsistentActivity(activity, actorUri)) {
         await relayToCommunityFollowers(community, activity);
-      }
-
-      // Notify only NEWLY-added local mentions (diff against the post's prior
-      // mentions), so a redelivered/unchanged Update never re-notifies while an
-      // edit that adds a mention still reaches that user. Only meaningful when the
-      // post already exists locally and has a resolved author.
-      if (existingPost && ownerOxyUserId && mentionResult.localIds.length > 0) {
-        const priorMentionIds = new Set(normalizeMentionIds(existingPost.mentions));
-        const newLocalIds = mentionResult.localIds.filter((id) => !priorMentionIds.has(id));
-        if (newLocalIds.length > 0) {
-          await this.notifyLocalMentionedUsers(
-            newLocalIds,
-            // The EDIT'S full mention set, not the newly-added slice: an edit that
-            // adds one name to a 30-name broadcast leaves it a broadcast.
-            mentionResult.ids.length,
-            ownerOxyUserId,
-            existingPost.id,
-            existingPost.parentPostId ? 'reply' : 'post',
-          );
-        }
       }
     } else if (isApActorType(object.type)) {
       // Profile update — re-fetch the actor to get updated data.

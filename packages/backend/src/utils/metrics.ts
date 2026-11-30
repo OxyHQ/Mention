@@ -195,6 +195,23 @@ const DEFINITIONS = {
     labelNames: ['mode', 'source', 'via', 'post', 'result'],
     maxSeries: 256,
   },
+  /** One count per page of an origin's engager list a reader asked for. */
+  federation_origin_people_total: {
+    kind: 'counter',
+    help: 'Pages of origin likers and reposters asked for, by what answered them',
+    labelNames: ['mode', 'source', 'kind', 'result'],
+    maxSeries: 256,
+  },
+  /**
+   * The post itself, looked at while its lists are read: `check` is what the
+   * origin answered, `delete` and `edit` what was (or in shadow would be) done.
+   */
+  federation_origin_change_total: {
+    kind: 'counter',
+    help: 'Origin deletions and edits seen by on-demand reads, and what was done',
+    labelNames: ['mode', 'source', 'change', 'result'],
+    maxSeries: 128,
+  },
   federation_origin_request_total: {
     kind: 'counter',
     help: 'Remote reads of origin totals for viewed posts, sent, refused by a budget, or counted in shadow',

@@ -88,3 +88,34 @@ describe('xrpcGet rate limiting', () => {
     await expect(Promise.all(calls)).resolves.toHaveLength(MAX_IN_FLIGHT_PER_HOST + 2);
   });
 });
+
+describe('a caller a person is waiting on', () => {
+  it('asks once, learns the wait, and leaves the host paused for everybody', async () => {
+    mocks.safeFetch.mockResolvedValueOnce(answer(429, { 'retry-after': '20' }));
+
+    await expect(
+      xrpcGet('once.example', 'app.bsky.feed.getLikes', {}, { attempts: 1 }),
+    ).rejects.toMatchObject({ status: 429, retryAfterMs: 20_000 });
+    expect(mocks.safeFetch).toHaveBeenCalledTimes(1);
+
+    mocks.safeFetch.mockResolvedValueOnce(answer(200));
+    const next = xrpcGet('once.example', 'app.bsky.feed.getLikes');
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(mocks.safeFetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_100);
+    await expect(next).resolves.toEqual({ ok: true });
+  });
+
+  it('is told the name of a refusal', async () => {
+    mocks.safeFetch.mockResolvedValueOnce(answer(400));
+    mocks.readResponseBody.mockResolvedValueOnce({
+      kind: 'ok',
+      body: Buffer.from('{"error":"RecordNotFound","message":"x"}'),
+    });
+
+    await expect(xrpcGet('pds.example', 'com.atproto.repo.getRecord')).rejects.toMatchObject({
+      status: 400,
+      code: 'RecordNotFound',
+    });
+  });
+});

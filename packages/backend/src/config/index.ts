@@ -573,6 +573,27 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'on']).default('off'),
     ),
+    /**
+     * The people who liked or reposted an imported post, read from its own network
+     * when somebody opens the list (`connectors/originEngagement/people.ts`):
+     * `off` (default) nothing, `shadow` counts which reads a list would cost and
+     * sends no request, `enforce` reads them, within fleet-wide budgets.
+     */
+    FEDERATION_ORIGIN_PEOPLE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Deletions and edits that read observes at the origin
+     * (`connectors/originEngagement/postCheck.ts`). Needs
+     * `FEDERATION_ORIGIN_PEOPLE=enforce`: `off` (default) checks nothing,
+     * `shadow` checks the post and counts what it would remove or rewrite,
+     * `enforce` applies it.
+     */
+    FEDERATION_ORIGIN_CHANGES: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -1253,6 +1274,8 @@ export const config = {
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     originTotals: environment.FEDERATION_ORIGIN_TOTALS,
     originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,
+    originPeople: environment.FEDERATION_ORIGIN_PEOPLE,
+    originChanges: environment.FEDERATION_ORIGIN_CHANGES,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,

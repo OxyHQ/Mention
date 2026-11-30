@@ -20,6 +20,8 @@ import {
   BYTES_PER_POST_KEY,
   CLAIMS_PER_HOUR,
   claimOriginReads,
+  LIST_READS_PER_HOUR,
+  LIST_REQUESTS_PER_MINUTE,
   MAX_CLAIM_TTL_MS,
   MAX_LIVE_POST_KEYS,
   originKeys,
@@ -130,6 +132,55 @@ suite('origin refresh limits on a real Redis', () => {
     expect(await used(originKeys.allowance)).toBe(1);
   });
 
+  it('counts a list on the same pace, with a higher ceiling and its own allowance', async () => {
+    const list = (id: string) =>
+      claimOriginReads({
+        budget: 'list',
+        source: 'activitypub',
+        host: 'a.example',
+        posts: [due(id)],
+      });
+    const view = REQUESTS_PER_MINUTE.activitypub.perHost;
+    const ceiling = LIST_REQUESTS_PER_MINUTE.activitypub.perHost;
+    for (let index = 0; index < view; index += 1) await claim([`v${index}`]);
+    await expect(claim(['v-over'])).resolves.toEqual({ status: 'host-rate' });
+    // A person waiting for a list still has room, up to the list ceiling.
+    for (let index = view; index < ceiling; index += 1) {
+      await expect(list(`l${index}`)).resolves.toMatchObject({ claimed: [0] });
+    }
+    await expect(list('l-over')).resolves.toEqual({ status: 'host-rate' });
+    expect(await used(originKeys.hostRate('a.example'))).toBe(ceiling);
+    expect(await used(originKeys.allowance)).toBe(view);
+    expect(await used(originKeys.listAllowance)).toBe(ceiling - view);
+    expect(await client.exists(originKeys.list(`l${view}`))).toBe(1);
+    expect(await client.exists(originKeys.post(`l${view}`))).toBe(0);
+  });
+
+  it('never reads a list past its hourly allowance, and gives a released claim back', async () => {
+    const list = (id: string, host = 'a.example') =>
+      claimOriginReads({ budget: 'list', source: 'activitypub', host, posts: [due(id)] });
+    await client.set(originKeys.listAllowance, String(LIST_READS_PER_HOUR - 1), { PX: HOUR });
+    const taken = await list('last');
+    if (taken.status !== 'ok') throw new Error('expected a claim');
+    await expect(list('over', 'b.example')).resolves.toEqual({ status: 'allowance' });
+
+    await releaseOriginClaims(['last'], taken.claimedAt, 'list');
+    expect(await client.exists(originKeys.list('last'))).toBe(0);
+    expect(await used(originKeys.listAllowance)).toBe(LIST_READS_PER_HOUR - 1);
+  });
+
+  it('rests a host for lists and refreshes alike', async () => {
+    await backOffOriginHost('a.example', 60);
+    await expect(
+      claimOriginReads({
+        budget: 'list',
+        source: 'activitypub',
+        host: 'a.example',
+        posts: [due('p')],
+      }),
+    ).resolves.toEqual({ status: 'backoff' });
+  });
+
   it('answers unavailable, claiming nothing, without a ready client', async () => {
     state.client = { isReady: false };
     await expect(claim(['p'])).resolves.toEqual({ status: 'unavailable' });
@@ -143,8 +194,14 @@ suite('origin refresh limits on a real Redis', () => {
     const bytes = Number(await client.sendCommand(['MEMORY', 'USAGE', originKeys.post(postId)]));
     console.log(`origin claim key: ${bytes} B by MEMORY USAGE`);
     expect(bytes).toBeLessThanOrEqual(BYTES_PER_POST_KEY);
-    const backoffs = 31 * 60 * 6 * 160;
-    expect(MAX_LIVE_POST_KEYS * BYTES_PER_POST_KEY + backoffs).toBeLessThanOrEqual(
+    const requestsPerMinute = Object.values(LIST_REQUESTS_PER_MINUTE).reduce(
+      (total, limit) => total + limit.perNetwork,
+      0,
+    );
+    expect(requestsPerMinute).toBe(68);
+    const backoffs = requestsPerMinute * 60 * 6 * 160;
+    const lists = LIST_READS_PER_HOUR * (MAX_CLAIM_TTL_MS / HOUR + 1) * 200;
+    expect(MAX_LIVE_POST_KEYS * BYTES_PER_POST_KEY + backoffs + lists).toBeLessThanOrEqual(
       WORST_CASE_BYTES,
     );
   });

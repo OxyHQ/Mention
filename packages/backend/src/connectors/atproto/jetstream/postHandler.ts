@@ -35,7 +35,8 @@ import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './f
 import type { RecentDeletions } from './recentDeletions';
 
 /**
- * Delete the stored posts these record deletes name, through the same cascade
+ * Delete the stored posts these record deletes name (a Jetstream commit, or a
+ * record an origin read found gone), through the same cascade
  * an ActivityPub `Delete` runs (`deleteFederatedPostSubtree`). A post is only
  * deleted when it was stored under the deleting repository's DID, which the
  * AT-URI's authority already guarantees — the check keeps it explicit.
@@ -46,7 +47,7 @@ import type { RecentDeletions } from './recentDeletions';
  * @returns how many posts were deleted.
  */
 export async function deleteStoredAtprotoRecords(
-  commits: readonly JetstreamCommit[],
+  commits: ReadonlyArray<Pick<JetstreamCommit, 'uri' | 'did'>>,
 ): Promise<number> {
   const didByUri = new Map(commits.map((commit) => [commit.uri, commit.did]));
   if (didByUri.size === 0) return 0;

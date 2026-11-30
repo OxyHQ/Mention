@@ -1,5 +1,7 @@
 /**
- * The fleet-wide bounds of the view refresh, and every Redis key it owns.
+ * The fleet-wide bounds of every on-demand origin read, the view refresh of
+ * totals and the lists a person opens (`people.ts`), and every Redis key the
+ * claims own.
  *
  * Totals live in Postgres (`post_origin_engagement`). Redis holds only who is
  * being read and how fast, because the cache Redis is small and serves many
@@ -16,10 +18,21 @@
  * - Worst case: 25,000 post keys of at most {@link BYTES_PER_POST_KEY} each is
  *   5 MB (measured on Redis 7.4: 120 B by `MEMORY USAGE`
  *   (`limits.redis.test.ts`), and 25,000 of them grew `used_memory` by 4.7 MB,
- *   hash tables included). A backoff key needs a request, at most 31 a minute
- *   fleet-wide, and lives at most 6 h: 11,160 keys of at most 160 B is 1.8 MB.
- *   The allowance and rate keys are a few dozen. {@link WORST_CASE_BYTES} rounds
- *   it all up to 8 MB.
+ *   hash tables included). A backoff key needs a request, at most 68 a minute
+ *   fleet-wide, and lives at most 6 h: 24,480 keys of at most 160 B is 3.9 MB.
+ *   A list claim lives at most {@link MAX_CLAIM_TTL_MS} and spends
+ *   {@link LIST_READS_PER_HOUR}: 15,000 keys of at most 200 B is 3 MB. The
+ *   allowance and rate keys are a few dozen. {@link WORST_CASE_BYTES} rounds it
+ *   all up to 12 MB. The cached list pages are bounded in `people.ts`.
+ *
+ * ## Two budgets, one pace
+ *
+ * The view refresh (`view`) and the lists a person opens (`list`) count their
+ * requests on the SAME per-host and per-network counters and obey the same host
+ * backoffs. Only the ceiling differs: a refresh stops at
+ * {@link REQUESTS_PER_MINUTE}, a person waiting for a list at
+ * {@link LIST_REQUESTS_PER_MINUTE}, which is therefore also the most any host is
+ * ever sent in a minute. Each budget has its own hourly allowance.
  *
  * Fail-closed: without Redis, nothing is read.
  */
@@ -43,8 +56,10 @@ const ALLOWANCE_WINDOW_MS = HOUR_MS;
 export const MAX_LIVE_POST_KEYS = CLAIMS_PER_HOUR * (MAX_CLAIM_TTL_MS / ALLOWANCE_WINDOW_MS + 1);
 /** Upper bound of one post key in Redis, name, value and expiry included. */
 export const BYTES_PER_POST_KEY = 200;
-/** Upper bound of everything this feature keeps in Redis. */
-export const WORST_CASE_BYTES = 8 * 1024 * 1024;
+/** Upper bound of everything the claims and backoffs keep in Redis. */
+export const WORST_CASE_BYTES = 12 * 1024 * 1024;
+/** List reads (one page, or one check of a post) started in one allowance window. */
+export const LIST_READS_PER_HOUR = 600;
 
 /** Remote requests per minute, FLEET-WIDE, by the network a host serves. */
 export const REQUESTS_PER_MINUTE: Readonly<
@@ -56,6 +71,12 @@ export const REQUESTS_PER_MINUTE: Readonly<
   x: { perHost: 5, perNetwork: 5 },
   /** Any one server, and all of them together. */
   activitypub: { perHost: 4, perNetwork: 20 },
+};
+/** The ceiling a list a person opened raises the same counters to. */
+export const LIST_REQUESTS_PER_MINUTE: typeof REQUESTS_PER_MINUTE = {
+  atproto: { perHost: 20, perNetwork: 20 },
+  x: { perHost: 8, perNetwork: 8 },
+  activitypub: { perHost: 10, perNetwork: 40 },
 };
 const RATE_WINDOW_MS = MINUTE_MS;
 
@@ -71,7 +92,28 @@ export const originKeys = {
   hostRate: (host: string) => `${PREFIX}:rate:host:${host}`,
   networkRate: (source: PostOriginSource) => `${PREFIX}:rate:network:${source}`,
   allowance: `${PREFIX}:allowance`,
+  /** The claim of one list page, or of one check of a post. */
+  list: (id: string) => `${PREFIX}:list:${id}`,
+  listAllowance: `${PREFIX}:allowance:list`,
 };
+
+/** Who is reading: see "Two budgets, one pace" above. */
+export type OriginBudget = 'view' | 'list';
+
+const BUDGETS = {
+  view: {
+    requestsPerMinute: REQUESTS_PER_MINUTE,
+    perHour: CLAIMS_PER_HOUR,
+    allowanceKey: originKeys.allowance,
+    claimKey: originKeys.post,
+  },
+  list: {
+    requestsPerMinute: LIST_REQUESTS_PER_MINUTE,
+    perHour: LIST_READS_PER_HOUR,
+    allowanceKey: originKeys.listAllowance,
+    claimKey: originKeys.list,
+  },
+} as const;
 
 /** One script on the shared client; `undefined` when Redis cannot answer. */
 async function evaluate(script: string, keys: string[], values: string[]): Promise<unknown> {
@@ -134,25 +176,28 @@ export type OriginClaim =
 export async function claimOriginReads(input: {
   source: PostOriginSource;
   host: string;
+  /** For the `list` budget, `postId` names the page or check being claimed. */
   posts: ReadonlyArray<{ postId: string; intervalMs: number }>;
+  budget?: OriginBudget;
 }): Promise<OriginClaim> {
   const { source, host, posts } = input;
   const now = Date.now();
-  const limits = REQUESTS_PER_MINUTE[source];
+  const budget = BUDGETS[input.budget ?? 'view'];
+  const limits = budget.requestsPerMinute[source];
   const reply = await evaluate(
     CLAIM_SCRIPT,
     [
       originKeys.backoff(host),
       originKeys.hostRate(host),
       originKeys.networkRate(source),
-      originKeys.allowance,
-      ...posts.map((post) => originKeys.post(post.postId)),
+      budget.allowanceKey,
+      ...posts.map((post) => budget.claimKey(post.postId)),
     ],
     [
       now,
       limits.perHost,
       limits.perNetwork,
-      CLAIMS_PER_HOUR,
+      budget.perHour,
       RATE_WINDOW_MS,
       ALLOWANCE_WINDOW_MS,
       ...posts.map((post) => Math.min(post.intervalMs, MAX_CLAIM_TTL_MS)),
@@ -186,10 +231,12 @@ return removed
 export async function releaseOriginClaims(
   postIds: readonly string[],
   claimedAt: number,
+  budget: OriginBudget = 'view',
 ): Promise<void> {
+  const { allowanceKey, claimKey } = BUDGETS[budget];
   await evaluate(
     RELEASE_SCRIPT,
-    [originKeys.allowance, ...postIds.map(originKeys.post)],
+    [allowanceKey, ...postIds.map((postId) => claimKey(postId))],
     [String(claimedAt)],
   );
 }

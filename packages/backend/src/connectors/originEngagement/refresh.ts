@@ -28,7 +28,6 @@ import { readOriginRows, recordOriginMiss } from '../../db/posts/originEngagemen
 import type { PostOriginSource } from '../../db/schema/engagement';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
-import { retryAfterSeconds } from '../activitypub/mastodonPublicStatuses';
 import type { OriginCounts } from './counts';
 import {
   BLUESKY_BATCH,
@@ -37,7 +36,8 @@ import {
   fetchXCounts,
   type FetchFailure,
 } from './fetch';
-import { backOffOriginHost, claimOriginReads, releaseOriginClaims } from './limits';
+import { failureResult, settleOriginFailure } from './failure';
+import { claimOriginReads, releaseOriginClaims } from './limits';
 import { type OriginObservation, recordOriginTotals, refreshIntervalMs } from './record';
 import { isHostHeld } from './hostHold';
 import { reserveProcessRead, resetLocalGuard } from './localGuard';
@@ -58,9 +58,6 @@ const PAUSE_MS = {
   allowance: 60_000,
   unavailable: 30_000,
 } as const;
-
-/** A server error names no wait. */
-const SERVER_ERROR_BACKOFF_SECONDS = 5 * 60;
 
 interface Job {
   postId: string;
@@ -201,39 +198,18 @@ async function miss(job: Job): Promise<void> {
   countPost(job.target.source, 'miss');
 }
 
-/**
- * What a failed request does to the claims it held. Only an answer that speaks
- * for the whole host (429, 5xx) rests it: a refusal or a missing page is about
- * one object, and no answer at all may be our own signing, DNS or network.
- */
+/** A failed request: its host and claims, and a miss for an object that is gone. */
 async function settleFailure(failure: FetchFailure, jobs: Job[], claimedAt: number): Promise<void> {
   const [{ target }] = jobs;
+  countRequest(target.source, failureResult(failure));
+  await settleOriginFailure({
+    failure,
+    host: target.host,
+    claims: jobs.map((job) => job.postId),
+    claimedAt,
+    budget: 'view',
+  });
   const status = failure.kind === 'status' ? failure.status : undefined;
-  const aboutHost = status !== undefined && (status === 429 || status >= 500);
-  const throttled = status === 429 || status === 503;
-  countRequest(
-    target.source,
-    throttled
-      ? 'throttled'
-      : failure.kind === 'status'
-        ? `http-${Math.floor(failure.status / 100)}xx`
-        : failure.kind,
-  );
-  if (aboutHost) {
-    await backOffOriginHost(
-      target.host,
-      throttled
-        ? retryAfterSeconds(failure.kind === 'status' ? failure.retryAfter : undefined)
-        : SERVER_ERROR_BACKOFF_SECONDS,
-    );
-  }
-  if (aboutHost || failure.kind === 'unreachable') {
-    await releaseOriginClaims(
-      jobs.map((job) => job.postId),
-      claimedAt,
-    );
-    return;
-  }
   if (target.source === 'activitypub' && (status === 404 || status === 410)) await miss(jobs[0]);
 }
 

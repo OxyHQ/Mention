@@ -50,6 +50,7 @@ import { config } from '../config';
 import { isRefusedMediaHost } from '../connectors/shared/blockedMediaHost';
 import { isServedFromOriginOnly } from '../connectors/shared/originMedia';
 import { metrics } from '../utils/metrics';
+import { MEDIA_PROXY_UNCACHED } from '../utils/mediaResolver';
 import { verifyGifMediaRequest } from '../services/media/gifLibrary/gifMediaProxy';
 
 const router = express.Router();
@@ -721,6 +722,8 @@ const NOT_SERVED: CacheFront = { served: false, originOnly: false };
  *
  * With `FEDERATION_UNREQUESTED_MEDIA=enforce`, media left at its origin
  * (`isServedFromOriginOnly`, or a component of such a playlist) is never queued.
+ * An `uncached` request (`MEDIA_PROXY_UNCACHED`) is served from a copy that
+ * exists and otherwise writes nothing.
  *
  * Never throws: any cache-layer failure degrades to the remote-stream fallback,
  * preserving the proxy's current behaviour as the safety net.
@@ -729,6 +732,7 @@ async function tryServeFromCache(
   remoteUrl: string,
   variant: string | undefined,
   originComponent: boolean,
+  uncached: boolean,
   res: Response,
 ): Promise<CacheFront> {
   try {
@@ -747,6 +751,8 @@ async function tryServeFromCache(
       res.redirect(HTTP_STATUS.FOUND, oxyUrl);
       return { served: true, originOnly: false };
     }
+
+    if (uncached) return NOT_SERVED;
 
     if (decision.action === 'stream-and-enqueue') {
       if (
@@ -926,6 +932,7 @@ router.get(
         rawUrl,
         hasRange ? undefined : requestedVariant,
         originComponent,
+        req.query[MEDIA_PROXY_UNCACHED.param] === MEDIA_PROXY_UNCACHED.value,
         res,
       );
       if (front.served) return;
