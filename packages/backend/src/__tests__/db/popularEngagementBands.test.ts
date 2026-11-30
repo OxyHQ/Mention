@@ -35,12 +35,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { MediaItem } from '@mention/shared-types';
 import { PostType, PostVisibility } from '@mention/shared-types';
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { TransactionRollbackError, and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import {
   type EngagementRankLane,
   type EngagementRankScan,
+  forgetShortPositiveRuns,
   selectPostIdsByEngagementRank,
   selectPostsByEngagementRank,
   setEngagementRankTableLanesForTests,
@@ -55,6 +56,8 @@ import { topRepliesSource } from '../../mtn/feed/engine/sources/socialSources';
 import type { FeedEngineContext } from '../../mtn/feed/engine/types';
 import { gatherTrendingLane } from '../../mtn/feed/feeds/forYouCandidateSources';
 import { ScoreCursor } from '../../mtn/feed/CursorBuilder';
+import { FeedQueryBuilder } from '../../utils/feedQueryBuilder';
+import { withStatementTimeout } from '../../utils/withStatementTimeout';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 import { sameMillisecondIds } from '../helpers/tiedIds';
 
@@ -82,6 +85,8 @@ interface Counters {
 }
 
 const mine: string[] = [];
+/** The one video post with a positive rank, so the video positive run is short. */
+let positiveVideoId = '';
 const orphanId = '019fb000-0000-7000-8000-00000000beef';
 
 async function create(
@@ -186,7 +191,7 @@ beforeAll(async () => {
     type: PostType.VIDEO,
     content: { variants: [{ source: 'author' as const, text: 'clip' }], media: [PORTRAIT_VIDEO] },
   };
-  await create({ likes: 6 }, at(2), video);
+  positiveVideoId = await create({ likes: 6 }, at(2), video);
   await create({}, at(3), video);
   await create({ likes: -1 }, at(4), video);
   await create({ comments: 3 }, at(2), { type: PostType.IMAGE });
@@ -504,5 +509,116 @@ describe('every source that reads through it: banded equals single', () => {
     const [single, banded] = await bothModes(() => topRepliesSource.gather(ctx, {}, 500));
     expect(single.length).toBeGreaterThan(0);
     expect(banded).toEqual(single);
+  });
+});
+
+describe('the video lane: a positive run that comes back short', () => {
+  /** The video lane's predicate (its default filters), over this file's posts. */
+  const videoScan = (limit: number): EngagementRankScan => ({
+    lane: 'popularVideos',
+    where: scoped(FeedQueryBuilder.buildVideosQuery([])),
+    hasVideo: true,
+    tiebreak: 'createdAt',
+    limit,
+  });
+  const ONE_SNAPSHOT = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
+  /** As `scanPopularVideos` runs it: in a REPEATABLE READ transaction, appending the later runs. */
+  const inOneSnapshot = (scan: EngagementRankScan) =>
+    withStatementTimeout(
+      5_000,
+      (tx) => selectPostsByEngagementRank({ ...scan, db: tx, oneSnapshot: true }),
+      ONE_SNAPSHOT,
+    );
+
+  afterAll(() => forgetShortPositiveRuns());
+
+  it(
+    'in one REPEATABLE READ snapshot, reading only the runs after it: at every limit, every prefilter',
+    async () => {
+      for (const prefilter of PREFILTERS) {
+        for (let limit = 1; limit <= 6; limit += 1) {
+          const scan = {
+            ...videoScan(limit),
+            isReply: prefilter.isReply,
+            languages: prefilter.languages,
+          };
+          const single = await withFlag('off', () => selectPostsByEngagementRank(scan));
+          const banded = await withFlag('on', () => inOneSnapshot(scan));
+          expect(banded.map((row) => row.id)).toEqual(single.map((row) => row.id));
+        }
+      }
+    },
+    WALK_TIMEOUT_MS,
+  );
+
+  it(
+    'in one REPEATABLE READ snapshot: a keyset walk in pages of 1 and 2',
+    async () => {
+      for (const pageSize of [1, 2]) {
+        const walk = async (read: (scan: EngagementRankScan) => Promise<{ id: string }[]>) => {
+          const served: string[] = [];
+          let after: EngagementRankScan['after'];
+          for (let page = 0; page < 50; page += 1) {
+            const rows = (await read({ ...videoScan(pageSize), after })) as Awaited<
+              ReturnType<typeof selectPostsByEngagementRank>
+            >;
+            served.push(...rows.map((row) => row.id));
+            if (rows.length < pageSize) break;
+            const last = rows[rows.length - 1];
+            after = { score: last.engagementScore, createdAt: last.createdAt, id: last.id };
+          }
+          return served;
+        };
+        const single = await withFlag('off', () => walk(selectPostsByEngagementRank));
+        const banded = await withFlag('on', () => walk(inOneSnapshot));
+        expect(single.length).toBeGreaterThan(1);
+        expect(banded).toEqual(single);
+      }
+    },
+    WALK_TIMEOUT_MS,
+  );
+
+  it('remembers a short positive run by costKey and reads that first page with the single query', async () => {
+    forgetShortPositiveRuns();
+    // Inside a transaction that is rolled back, the positive video post loses its
+    // side row, so the banded read (which reads the side table) leaves it out and
+    // the single query (which reads `posts`) keeps it: which one served is visible.
+    const seen: Record<string, boolean> = {};
+    await withFlag('on', () =>
+      getDb()
+        .transaction(async (tx) => {
+          await tx
+            .delete(postEngagementRanks)
+            .where(eq(postEngagementRanks.postId, positiveVideoId));
+          const read = async (label: string, extra: Partial<EngagementRankScan> = {}) => {
+            const rows = await selectPostsByEngagementRank({
+              ...videoScan(5),
+              db: tx,
+              costKey: 'k',
+              ...extra,
+            });
+            seen[label] = rows.some((row) => row.id === positiveVideoId);
+          };
+          await read('first'); // banded; its positive run is short, so 'k' is remembered
+          await read('remembered'); // the single query
+          // A page after a cursor neither consults nor sets the memory.
+          await read('cursor', { after: { score: 1_000, createdAt: new Date(NOW), id: 'zzzz' } });
+          await read('another key', { costKey: 'other' });
+          forgetShortPositiveRuns();
+          await read('forgotten');
+          tx.rollback();
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        }),
+    );
+    expect(seen).toEqual({
+      first: false,
+      remembered: true,
+      cursor: false,
+      'another key': false,
+      forgotten: false,
+    });
+    forgetShortPositiveRuns();
   });
 });

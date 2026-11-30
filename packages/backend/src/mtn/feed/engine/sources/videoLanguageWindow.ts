@@ -77,11 +77,18 @@ export function newestVideoWindowSql(ctx: FeedEngineContext): SQL {
   return sql`${posts.id} = any(array(${newest}))`;
 }
 
+/** A read-only transaction whose statements all see the snapshot of its first. */
+const ONE_SNAPSHOT = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
+
 interface VideoScans<Row> {
   /** The bounded form. */
   window: () => Promise<Row[]>;
-  /** The unbounded statement, run on `db` so it can carry a budget. */
-  exact: (db: DatabaseOrTransaction) => Promise<Row[]>;
+  /**
+   * The unbounded statement, run on `db` so it can carry a budget. `oneSnapshot`
+   * says `db` is a REPEATABLE READ transaction, so separate statements on it see
+   * one snapshot (`EngagementRankScan.oneSnapshot`).
+   */
+  exact: (db: DatabaseOrTransaction, oneSnapshot?: true) => Promise<Row[]>;
 }
 
 /**
@@ -132,7 +139,13 @@ export async function scanPopularVideos<Row>(
     return scans.exact(getDb());
   }
   try {
-    return await withStatementTimeout(VIDEO_LANGUAGE_BUDGET_MS, scans.exact);
+    // REPEATABLE READ: the banded read may then append its later runs instead of
+    // re-reading the first one in a single statement (`EngagementRankScan.oneSnapshot`).
+    return await withStatementTimeout(
+      VIDEO_LANGUAGE_BUDGET_MS,
+      (tx) => scans.exact(tx, true),
+      ONE_SNAPSHOT,
+    );
   } catch (error) {
     if (!isStatementTimeout(error)) throw error;
     const recent = await scans.window();

@@ -35,6 +35,7 @@ import { engagementRankSql } from '../../../../db/schema/posts';
 import {
   type EngagementRankKeyset,
   type EngagementRankLane,
+  type EngagementRankScan,
   type EngagementRankedPost,
   selectPostsByEngagementRank,
 } from '../../../../db/posts/engagementRankScan';
@@ -628,8 +629,11 @@ function selectPopularRows(
   since: Date | undefined,
   after: EngagementRankKeyset | undefined,
   cap: number,
+  /** `EngagementRankScan.oneSnapshot` and `costKey`, for the video lane's exact scan. */
+  hints: Pick<EngagementRankScan, 'oneSnapshot' | 'costKey'> = {},
 ): Promise<EngagementRankedPost[]> {
   return selectPostsByEngagementRank({
+    ...hints,
     lane: scope.lane,
     db,
     where,
@@ -760,9 +764,10 @@ export const popularVideosSource: SourceModule = {
       return gatherPopularByQuery('popularVideos', content, ctx, cap);
     }
 
-    const scan = (db: DatabaseOrTransaction, predicate: SQL) => {
+    const costKey = popularVideoScanKey(ctx);
+    const scan = (db: DatabaseOrTransaction, predicate: SQL, oneSnapshot?: true) => {
       const { where, scope, after } = popularContinuation('popularVideos', predicate, ctx);
-      return selectPopularRows(db, where, scope, undefined, after, cap);
+      return selectPopularRows(db, where, scope, undefined, after, cap, { oneSnapshot, costKey });
     };
     const rows = await scanPopularVideos(
       {
@@ -771,9 +776,9 @@ export const popularVideosSource: SourceModule = {
             getDb(),
             and(newestVideoWindowSql(ctx), FeedQueryBuilder.videoPostConditions()) as SQL,
           ),
-        exact: (db) => scan(db, content),
+        exact: (db, oneSnapshot) => scan(db, content, oneSnapshot),
       },
-      { key: popularVideoScanKey(ctx), continuation: Boolean(ctx.cursor) },
+      { key: costKey, continuation: Boolean(ctx.cursor) },
     );
     return assemblePopular(rows);
   },

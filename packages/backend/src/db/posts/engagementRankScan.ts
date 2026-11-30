@@ -50,7 +50,11 @@
  *    {@link selectBanded}), so a post whose rank changes while the page is read
  *    is seen at one rank by every run, as the single statement saw it. (A
  *    `REPEATABLE READ` transaction around separate statements would do the same
- *    at two extra round trips per page, about 1 ms; that is why it is not one.)
+ *    at two extra round trips per page, about 1 ms; that is why it is not one.
+ *    The exception is a caller already inside such a transaction, which costs it
+ *    no round trip: the video lane's budgeted language scan. It says so with
+ *    `oneSnapshot`, and a short positive run is then followed by the later runs
+ *    alone instead of being read again.)
  *  - THE SIDE TABLE IS THE SET. The triggers write `post_engagement_ranks` in
  *    the transaction that writes `posts`, so in any snapshot it holds exactly
  *    the listed posts with a non-zero rank, at that rank and `created_at`. What
@@ -182,6 +186,39 @@ export interface EngagementRankScan {
    * (`withStatementTimeout`, `videoLanguageWindow.ts`).
    */
   db?: DatabaseOrTransaction;
+  /**
+   * `db` is a REPEATABLE READ transaction, so every statement the scan runs on it
+   * sees the snapshot of the transaction's first. A banded read whose positive run
+   * comes back short then reads only the runs after it, with the rows still
+   * needed as a constant LIMIT, and appends them (see {@link selectBanded}).
+   * Never set it for a READ COMMITTED handle: each statement there takes a new
+   * snapshot, and a post whose rank crossed 0 in between would be missed or
+   * served twice.
+   */
+  oneSnapshot?: true;
+  /**
+   * What makes two scans of this lane cost the same (the video lane passes
+   * `popularVideoScanKey`: languages and media filters). A scan whose positive
+   * run came back short on a first page (no `after`) is remembered under it for
+   * {@link SHORT_POSITIVE_MEMORY_MS}, and the next first page with that key reads
+   * with the single query instead (see {@link selectBanded}).
+   */
+  costKey?: string;
+}
+
+/**
+ * How long a short positive run is remembered. The single query is exact on its
+ * own, so the memory only ever chooses which of two equal answers is cheaper to
+ * read; a stale entry costs time, never a different page.
+ */
+const SHORT_POSITIVE_MEMORY_MS = 60 * 60 * 1000;
+/** Cost keys come from request headers (languages), so what is remembered is capped. */
+const MAX_SHORT_POSITIVE_KEYS = 200;
+const shortPositiveRuns = new Map<string, number>();
+
+/** Test seam: forget every remembered short positive run. */
+export function forgetShortPositiveRuns(): void {
+  shortPositiveRuns.clear();
 }
 
 /** A `posts` row plus the composite it was ordered by. */
@@ -351,8 +388,37 @@ async function selectBanded(
   included.push('negative_run');
 
   if (included[0] === 'positive_run') {
+    // A scan this short is one whose candidates are few in ALL of `posts` (a
+    // rarely posted language with a rare media filter: Finnish square videos).
+    // The single query reads those few once, through the language index, and
+    // ranks them; the banded read would walk the side table's whole positive run
+    // for them and then read the same posts again for the zero run.
+    // First pages only: a later page of a well-populated scan can find the
+    // positive run nearly spent, and that says nothing about its first page.
+    const costKey = scan.after ? undefined : scan.costKey;
+    const remembered = costKey ? shortPositiveRuns.get(costKey) : undefined;
+    if (remembered !== undefined && remembered > Date.now()) {
+      return selectSingleQuery(scan, selection);
+    }
     const rows = await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
     if (rows.length === scan.limit) return rows;
+    if (costKey) {
+      if (shortPositiveRuns.size >= MAX_SHORT_POSITIVE_KEYS) shortPositiveRuns.clear();
+      shortPositiveRuns.set(costKey, Date.now() + SHORT_POSITIVE_MEMORY_MS);
+    }
+    if (scan.oneSnapshot && scan.db) {
+      // The same snapshot as the rows just read, so they ARE the whole positive
+      // run: read only what follows it. Re-reading the positive run in one
+      // statement cost the video lane's rare pages (Finnish and square) its
+      // whole duration again, plus a zero run under a LIMIT the planner could not
+      // see (`greatest(0, n - count(...))`), which it planned as a parallel sort.
+      const rest = await selectRunsTogether(
+        { ...scan, limit: scan.limit - rows.length },
+        selection,
+        included.slice(1),
+      );
+      return [...rows, ...rest];
+    }
   }
   return selectRunsTogether(scan, selection, included);
 }
@@ -435,6 +501,24 @@ function runKeyFields(run: number) {
   };
 }
 
+/**
+ * The caller's predicate, as a side run states it.
+ *
+ * For a `hasVideo` scan it is wrapped in `(…) is true`, which keeps the video
+ * `EXISTS` from being pulled up into a semi-join. `has_video` already means "the
+ * post has a video row", so most candidates pass the `EXISTS`, but the planner
+ * cannot see that correlation across the two tables. It estimated about 1% of
+ * English video rows passing a landscape filter (about 30% do), priced the ordered
+ * walk as thousands of probes, and instead hashed every landscape video row in
+ * each parallel worker: 105-120 ms on the 4.2M-post bench, against 2.6-2.9 ms for
+ * the ordered walk this form gets. `x is true` and a bare `x` reject the same rows
+ * (NULL included), so the result is unchanged. Other lanes keep the bare form,
+ * which is what production measured for them.
+ */
+function sideCallerPredicate(scan: EngagementRankScan): SQL {
+  return scan.hasVideo ? sql`(${scan.where}) is true` : scan.where;
+}
+
 /** A run read from `post_engagement_ranks`, in its index order. */
 function sideRunQuery(
   scan: EngagementRankScan,
@@ -448,7 +532,7 @@ function sideRunQuery(
     ...windowSql(ranks.createdAt, scan.window),
     ...sidePrefilters(scan),
     listedSql(),
-    scan.where,
+    sideCallerPredicate(scan),
   ];
   if (scan.after) {
     // Implied by the keyset; stated so the index scan STARTS at the cursor
