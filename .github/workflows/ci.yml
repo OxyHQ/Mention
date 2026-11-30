@@ -11,6 +11,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # ready_for_review: a draft skips the test suites (below), so marking it
+    # ready runs them.
+    types: [opened, synchronize, reopened, ready_for_review]
   # The escape hatch the comment above is missing. A push that dispatches NO run
   # is indistinguishable from one whose run passed, and the three deploy
   # workflows key on `workflow_run` of this one — so a skipped dispatch is a
@@ -356,11 +359,15 @@ jobs:
   tests:
     name: Test ${{ matrix.package }}
     needs: provenance
-    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' }}
+    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' && github.event.pull_request.draft != true }}
     # The seldon-lane condition, with the class per entry: shared-types and mcp
     # peaked at 1.4 GB on Seldon (2026-11-28) and takes a light 2 GiB VM; the
-    # frontend suite (4.3 GB) takes a heavy one.
-    runs-on: ${{ vars.SELDON_CI_ROUTE == 'seldon-ci' && github.run_attempt == 1 && (github.event_name == 'pull_request' || (github.event_name == 'merge_group' && ((endsWith(github.sha, '0') && contains(vars.SELDON_CI_MERGE_SHARE, '0')) || (endsWith(github.sha, '1') && contains(vars.SELDON_CI_MERGE_SHARE, '1')) || (endsWith(github.sha, '2') && contains(vars.SELDON_CI_MERGE_SHARE, '2')) || (endsWith(github.sha, '3') && contains(vars.SELDON_CI_MERGE_SHARE, '3')) || (endsWith(github.sha, '4') && contains(vars.SELDON_CI_MERGE_SHARE, '4')) || (endsWith(github.sha, '5') && contains(vars.SELDON_CI_MERGE_SHARE, '5')) || (endsWith(github.sha, '6') && contains(vars.SELDON_CI_MERGE_SHARE, '6')) || (endsWith(github.sha, '7') && contains(vars.SELDON_CI_MERGE_SHARE, '7')) || (endsWith(github.sha, '8') && contains(vars.SELDON_CI_MERGE_SHARE, '8')) || (endsWith(github.sha, '9') && contains(vars.SELDON_CI_MERGE_SHARE, '9')) || (endsWith(github.sha, 'a') && contains(vars.SELDON_CI_MERGE_SHARE, 'a')) || (endsWith(github.sha, 'b') && contains(vars.SELDON_CI_MERGE_SHARE, 'b')) || (endsWith(github.sha, 'c') && contains(vars.SELDON_CI_MERGE_SHARE, 'c')) || (endsWith(github.sha, 'd') && contains(vars.SELDON_CI_MERGE_SHARE, 'd')) || (endsWith(github.sha, 'e') && contains(vars.SELDON_CI_MERGE_SHARE, 'e')) || (endsWith(github.sha, 'f') && contains(vars.SELDON_CI_MERGE_SHARE, 'f'))))) && !github.event.pull_request.head.repo.fork && (matrix.light && 'seldon-ci-light' || 'seldon-ci') || 'ubuntu-latest' }}
+    # frontend suite (4.5 GB p50, 5.2 GB max, 2026-11-29/30) asks for
+    # `seldon-ci-heavy` too, a 10 GiB VM, never a 6 GiB medium one, which
+    # registers `seldon-ci` only (oxy-infra runbook 69, "Slot classes and
+    # memory"). quality and backend-test (3.6 and 4.5 GB max) stay on plain
+    # `seldon-ci` and may take a medium VM.
+    runs-on: ${{ vars.SELDON_CI_ROUTE == 'seldon-ci' && github.run_attempt == 1 && (github.event_name == 'pull_request' || (github.event_name == 'merge_group' && ((endsWith(github.sha, '0') && contains(vars.SELDON_CI_MERGE_SHARE, '0')) || (endsWith(github.sha, '1') && contains(vars.SELDON_CI_MERGE_SHARE, '1')) || (endsWith(github.sha, '2') && contains(vars.SELDON_CI_MERGE_SHARE, '2')) || (endsWith(github.sha, '3') && contains(vars.SELDON_CI_MERGE_SHARE, '3')) || (endsWith(github.sha, '4') && contains(vars.SELDON_CI_MERGE_SHARE, '4')) || (endsWith(github.sha, '5') && contains(vars.SELDON_CI_MERGE_SHARE, '5')) || (endsWith(github.sha, '6') && contains(vars.SELDON_CI_MERGE_SHARE, '6')) || (endsWith(github.sha, '7') && contains(vars.SELDON_CI_MERGE_SHARE, '7')) || (endsWith(github.sha, '8') && contains(vars.SELDON_CI_MERGE_SHARE, '8')) || (endsWith(github.sha, '9') && contains(vars.SELDON_CI_MERGE_SHARE, '9')) || (endsWith(github.sha, 'a') && contains(vars.SELDON_CI_MERGE_SHARE, 'a')) || (endsWith(github.sha, 'b') && contains(vars.SELDON_CI_MERGE_SHARE, 'b')) || (endsWith(github.sha, 'c') && contains(vars.SELDON_CI_MERGE_SHARE, 'c')) || (endsWith(github.sha, 'd') && contains(vars.SELDON_CI_MERGE_SHARE, 'd')) || (endsWith(github.sha, 'e') && contains(vars.SELDON_CI_MERGE_SHARE, 'e')) || (endsWith(github.sha, 'f') && contains(vars.SELDON_CI_MERGE_SHARE, 'f'))))) && !github.event.pull_request.head.repo.fork && (matrix.light && 'seldon-ci-light' || fromJSON('["seldon-ci","seldon-ci-heavy"]')) || 'ubuntu-latest' }}
     outputs: *lane-outputs
     permissions: *heavy-permissions
     timeout-minutes: 35
@@ -576,7 +583,7 @@ jobs:
   backend-test:
     name: Test backend (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: provenance
-    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' }}
+    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' && github.event.pull_request.draft != true }}
     runs-on: *seldon-lane
     outputs: *lane-outputs
     permissions: *heavy-permissions
@@ -1186,7 +1193,7 @@ jobs:
   # changed. Superseded by the next push like every pull request job.
   e2e-pr:
     name: Browser gate (informational)
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -1328,6 +1335,15 @@ jobs:
     permissions:
       contents: read
     steps:
+      # A draft pull request skips the test suites and the browser gate, to
+      # spare the shared runners (quality still runs); the gate never passes
+      # it. Marking it ready for review starts a full run, and the merge group
+      # always runs everything.
+      - name: Draft pull requests do not pass
+        if: github.event.pull_request.draft == true
+        run: |
+          echo "::error::Draft pull request: the frontend, backend and browser suites are skipped. Mark it ready for review to run them."
+          exit 1
       # Per heavy family X (quality, tests, backend-test): passed when X
       # passed, rescued when X failed on Seldon and X-rescue passed, skipped
       # when both were skipped, failed otherwise. Reads only `needs`.

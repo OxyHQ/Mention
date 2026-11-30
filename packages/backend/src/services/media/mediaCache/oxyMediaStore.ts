@@ -399,11 +399,27 @@ export function isAbsentFromCacheNamespace(error: unknown): boolean {
  * {@link MediaStoreUnavailableError} when disabled and
  * {@link OxyMediaStoreRequestError} on a non-2xx oxy-api response.
  */
-export async function deleteCachedMedia(oxyFileId: string): Promise<void> {
+export async function deleteCachedMedia(
+  oxyFileId: string,
+  options: { timeoutMs?: number } = {},
+): Promise<void> {
   if (!isMediaCacheEnabled()) {
     throw new MediaStoreUnavailableError('delete');
   }
-  await deleteFromCacheNamespace(oxyFileId);
+  await deleteFromCacheNamespace(oxyFileId, options.timeoutMs);
+}
+
+/**
+ * Of `fileIds`, the ones Oxy still has as a live (`active`) file — the
+ * recorder's check that a cache upload's id was not deleted between the upload
+ * returning it and the record (`cacheFileGuard.ts`). `POST /assets/service/by-ids`
+ * omits unknown and deleted ids. Throws when Oxy cannot answer: FAILURE IS NOT
+ * ABSENCE, and the caller must then not record.
+ */
+export async function findLiveCacheFiles(fileIds: readonly string[]): Promise<Set<string>> {
+  if (fileIds.length === 0) return new Set();
+  const found = await getServiceOxyClient().assets.metadataByIds([...fileIds]);
+  return new Set(found.filter((file) => file.status === 'active').map((file) => file.id));
 }
 
 /**
@@ -431,14 +447,13 @@ export async function deleteRetiredGifCacheFile(
 }
 
 /** Delete calls: one attempt, a delete's own bound; a failure is the caller's to retry. */
-function deleteScope() {
-  return getServiceOxyClient().withCallOptions({ timeout: OXY_DELETE_TIMEOUT_MS, retry: false })
-    .assets;
+function deleteScope(timeoutMs = OXY_DELETE_TIMEOUT_MS) {
+  return getServiceOxyClient().withCallOptions({ timeout: timeoutMs, retry: false }).assets;
 }
 
-async function deleteFromCacheNamespace(oxyFileId: string): Promise<void> {
+async function deleteFromCacheNamespace(oxyFileId: string, timeoutMs?: number): Promise<void> {
   assertWriteBudget('delete');
-  await deleteScope().mediaCache.delete(oxyFileId).catch(rethrowAs('delete'));
+  await deleteScope(timeoutMs).mediaCache.delete(oxyFileId).catch(rethrowAs('delete'));
   logger.debug('[MediaCache] Deleted cached media from Oxy', { oxyFileId });
 }
 

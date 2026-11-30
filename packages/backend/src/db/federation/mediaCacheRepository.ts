@@ -325,12 +325,14 @@ export async function findEvictableMediaCacheEntries(
  * The row is KEPT so a later access re-enqueues it rather than re-discovering
  * the URL. The `state = 'cached'` term is what keeps this safe against an entry
  * that was re-cached between the sweep's read and this write.
+ *
+ * @returns Whether the row was still `cached` (and is now `evicted`).
  */
 export async function markMediaCacheEvicted(
   remoteUrl: string,
   db: DatabaseOrTransaction = getDb(),
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const evicted = await db
     .update(federatedMediaCache)
     .set({
       state: 'evicted',
@@ -341,7 +343,9 @@ export async function markMediaCacheEvicted(
     })
     .where(
       and(eq(federatedMediaCache.remoteUrl, remoteUrl), eq(federatedMediaCache.state, 'cached')),
-    );
+    )
+    .returning({ id: federatedMediaCache.id });
+  return evicted.length > 0;
 }
 
 /** The rows for a batch of URLs, with the file ids the purge script must release. */

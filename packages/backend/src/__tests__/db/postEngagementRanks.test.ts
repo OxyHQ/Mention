@@ -246,7 +246,7 @@ describe('the triggers keep the table in step with posts', () => {
   });
 });
 
-describe("has_video follows the post's video media (0155, 0156)", () => {
+describe("has_video follows the post's video media (0160, 0161)", () => {
   const media = async (postId: string, position: number, type: 'image' | 'video' | 'gif') => {
     const [row] = await getDb()
       .insert(postMedia)

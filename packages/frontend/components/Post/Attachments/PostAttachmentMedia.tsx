@@ -1,4 +1,3 @@
-import { tokens } from '@oxy.so/bloom/styles';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Pressable,
@@ -10,14 +9,12 @@ import {
   type ViewInstance,
 } from 'react-native';
 import { Image, type ImageLoadEventData } from 'expo-image';
-import { BlurView } from 'expo-blur';
-import { useTranslation } from 'react-i18next';
 import { appI18n } from '@/lib/i18n';
 import { isPreloadedLcpImage } from '@/lib/lcpImage';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
 import { MediaInsetBorder } from '@oxy.so/bloom/media-inset-border';
 import VideoPlayer from '@/components/common/VideoPlayer';
+import { SensitiveMediaCover } from '@/components/common/SensitiveMediaCover';
 import {
   MEDIA_CARD_WIDTH,
   MEDIA_CARD_HEIGHT,
@@ -533,46 +530,6 @@ const PostAttachmentImage: React.FC<{
   );
 };
 
-const SENSITIVE_BLUR_INTENSITY = 80;
-
-/**
- * Per-item "Sensitive content — Tap to reveal" cover. Rendered ON TOP of the
- * already-painted media so the hidden state is a real blurred preview, not a
- * flat box: on native expo-blur applies a GPU blur (`experimentalBlurMethod`),
- * on web its BlurView fork applies a CSS `backdrop-filter: blur()` over the
- * media behind it. `tint="dark"` adds the dim layer. The whole cover is one
- * Pressable that reveals ONLY its own cell and, while present, intercepts taps
- * so the media's lightbox/reels press handler cannot fire until revealed.
- */
-const SensitiveMediaCover: React.FC<{ onReveal: () => void }> = ({ onReveal }) => {
-  const { t } = useTranslation();
-  return (
-    <Pressable
-      onPress={onReveal}
-      style={styles.sensitiveCover}
-      accessibilityRole="button"
-      accessibilityLabel={t('post.sensitiveContentTap', { defaultValue: 'Tap to reveal' })}
-      hitSlop={tokens.hitSlop.md}
-    >
-      <BlurView
-        intensity={SENSITIVE_BLUR_INTENSITY}
-        tint="dark"
-        experimentalBlurMethod="dimezisBlurView"
-        style={StyleSheet.absoluteFill}
-      />
-      <View className="items-center gap-1">
-        <RiEyeOffLine size="lg" fill="#fff" />
-        <Text className="text-white text-[15px] font-semibold">
-          {t('post.sensitiveContent', { defaultValue: 'Sensitive content' })}
-        </Text>
-        <Text className="text-white/60 text-[13px]">
-          {t('post.sensitiveContentTap', { defaultValue: 'Tap to reveal' })}
-        </Text>
-      </View>
-    </Pressable>
-  );
-};
-
 const PostAttachmentMedia: React.FC<PostAttachmentMediaProps> = ({
   type,
   src,
@@ -601,7 +558,10 @@ const PostAttachmentMedia: React.FC<PostAttachmentMediaProps> = ({
   // and no wrapper stands between the box and the row it sizes against. Keeping
   // the media mounted under it means revealing does not remount or reload it —
   // the cover simply unmounts.
-  const cover = sensitive && !revealed ? <SensitiveMediaCover onReveal={reveal} /> : null;
+  const cover =
+    sensitive && !revealed ? (
+      <SensitiveMediaCover onReveal={reveal} style={styles.sensitiveCover} />
+    ) : null;
 
   let media: React.ReactNode;
   if (type === 'video') {
@@ -677,19 +637,9 @@ const styles = StyleSheet.create({
     width: FULL_DIMENSION,
     height: FULL_DIMENSION,
   },
-  // Hugs the media's intrinsic size in the horizontal row so the absolute cover
-  // matches the cell exactly.
+  // Tracks the media box's rounding.
   sensitiveCover: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
     borderRadius: MEDIA_CARD_RADIUS,
-    overflow: 'hidden',
   },
 });
 

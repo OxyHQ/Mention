@@ -14,7 +14,7 @@ import { feedService } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { watchVideo, type WatchPost } from './watchVideo';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
-import { isVideoWarned, videoContentWarning } from './videoWarning';
+import { isPostWarned, postContentWarning } from '@/utils/postWarning';
 
 const useActiveVideo = create<{ post?: WatchPost }>(() => ({}));
 
@@ -75,7 +75,7 @@ export function VideoRecommendations({
     const handle = getNormalizedUserHandle(post.user);
     const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
     const title =
-      videoContentWarning(post) ||
+      postContentWarning(post) ||
       videoTitleText(post.content.title) ||
       videoTitleText(post.content.text) ||
       author ||
@@ -109,7 +109,7 @@ export function VideoRecommendations({
           <View
             className={`aspect-video ${columns ? 'w-full' : 'w-[124px]'} items-center justify-center overflow-hidden rounded-lg bg-muted`}
           >
-            {poster && !isVideoWarned(post) ? (
+            {poster && !isPostWarned(post) ? (
               <PosterWithBackdrop uri={poster} boxAspectRatio={16 / 9} aspectRatio={aspectRatio} />
             ) : (
               <RiVideoLine size="md" color="currentColor" />

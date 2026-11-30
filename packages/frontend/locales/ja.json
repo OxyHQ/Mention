@@ -714,7 +714,14 @@
       "loadError": "リストを読み込めませんでした",
       "loadErrorMessage": "接続を確認してもう一度お試しください。",
       "noReposts": "まだリポストはありません",
-      "noLikes": "まだいいねはありません"
+      "noLikes": "まだいいねはありません",
+      "originPartial": "このネットワークはリスト全体を公開していないため、表示されていない人がいる可能性があります。",
+      "originUnavailable": "他のネットワークのユーザーを読み込めませんでした。",
+      "originTruncated": "一部のユーザーのみ表示しています。",
+      "originNotShared": "リストは利用できません",
+      "openFailed": "このプロフィールを開けませんでした",
+      "originNoneShown": "表示できるユーザーがいません",
+      "originFiltered": "一部のユーザーは表示されません。"
     },
     "pinned": "固定済み",
     "replyingTo": "返信先",
@@ -2991,7 +2998,6 @@
     "external": {
       "follow": "フォロー",
       "following": "フォロー中",
-      "requested": "リクエスト済み",
       "followFailed": "このアカウントをフォローできませんでした"
     },
     "error": {

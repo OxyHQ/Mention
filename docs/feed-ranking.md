@@ -283,6 +283,27 @@ them. Three modules, no fourth copy of any predicate:
   WIDER gate (sensitive OR a federated CW) for surfaces that cannot render
   a warning at all — an unfurl, a plain-text notification preview; feeds
   keep the narrower `isSensitivePost` because their client shows a spoiler.
+  `showsSensitivePost` reads a HYDRATED post together with every post it
+  embeds, so a boost or quote of a sensitive post is withheld like the post
+  itself from a viewer who has not opted in. It never withholds the viewer's
+  own post, boost or quote. It judges hydration's `metadata.isSensitive`, which
+  is `isFirmlySensitivePost`: the same signal the app covers on.
+  Timelines outside `/feed/mtn` (custom feeds, hashtag, topic, list, public,
+  nearby and remote-actor posts, the pinned post) apply it through
+  `services/moderation/safety/sensitiveGate.ts`. Post detail, replies, thread
+  continuations, a post's quotes and saved posts (`/posts/saved`) are explicit
+  reads and rely on the app's cover.
+- **Discovery is stricter than covering.** `isSensitivePost` and its SQL form
+  count every tag on `NSFW_HASHTAGS`. `isFirmlySensitivePost` counts only
+  `EXPLICIT_ADULT_HASHTAGS`: tags with an everyday meaning (`cam`, `tits`,
+  `sex`, `escort`…) keep a post out of recommendations but neither cover it nor
+  withhold it, and neither does the classifier verdict those tags alone produce.
+- **A viewer's own posts.** Search and the engine's `safety` filter never drop
+  them. A recommendation source that excludes sensitive posts in its own query
+  (For You, Explore, videos, media, popular, the social and related sources)
+  still excludes the viewer's own, deliberately: those pages recommend what to
+  read next. So does a custom feed built on such a source, or one that composes
+  `excludeSensitive`.
 - **`noContentWarning`** (`engine/filters`) is a RECOMMENDATION rule rather
   than a safety one, which is why it is a separate filter module and NOT a
   widening of `isSensitivePost`: a CW says how to PRESENT a post, not that it

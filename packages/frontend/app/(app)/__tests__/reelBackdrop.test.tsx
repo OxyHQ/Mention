@@ -3,6 +3,7 @@ import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import VideosScreen from '../(tabs)/videos';
+import { resetReaderState } from '@/stores/readerStateStore';
 
 /**
  * What the reel draws around a video whose shape differs from its slide: the
@@ -17,6 +18,11 @@ let mockWindow = { width: 390, height: 844, scale: 1, fontScale: 1 };
 let mockActiveIndex = 0;
 let mockShowPoster = true;
 const mockGetFeed = jest.fn();
+const mockShareLink = jest.fn();
+let mockPipOptions: { items: { id: string }[]; canPlay?: (item: { id: string }) => boolean };
+let mockTrack: { title: string; artwork?: string } | null;
+const mockShareBySlide = new Map<string, () => void>();
+const mockCaptions: string[] = [];
 
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
@@ -64,10 +70,21 @@ jest.mock('@/hooks/useReelChrome', () => ({
   }),
 }));
 jest.mock('@/hooks/useVideoPipSession', () => ({
-  useVideoPipSession: () => ({ ownerId: null, playing: null }),
+  useVideoPipSession: (options: typeof mockPipOptions) => {
+    mockPipOptions = options;
+    return { ownerId: null, playing: null };
+  },
 }));
+jest.mock('@/utils/shareLink', () => ({
+  shareLink: (...args: unknown[]) => mockShareLink(...args),
+}));
+jest.mock('expo-blur', () => ({ BlurView: () => null }));
 jest.mock('@/hooks/useReelImpressions', () => ({ useReelImpressions: jest.fn() }));
-jest.mock('@/hooks/useMediaSessionTransport', () => ({ useMediaSessionTransport: jest.fn() }));
+jest.mock('@/hooks/useMediaSessionTransport', () => ({
+  useMediaSessionTransport: ({ track }: { track: typeof mockTrack }) => {
+    mockTrack = track;
+  },
+}));
 jest.mock('@/hooks/usePipTransportActions', () => ({ usePipTransportActions: jest.fn() }));
 jest.mock('@/stores/videoPlayerRegistry', () => ({
   useVideoPlayerLease: () => ({}),
@@ -121,7 +138,13 @@ jest.mock('@/components/Post/postEngagementContext', () => ({
   useOpenPostEngagement: () => undefined,
   useVideoRepliesPanel: () => undefined,
 }));
-jest.mock('@/components/Post/PostActions', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/Post/PostActions', () => ({
+  __esModule: true,
+  default: ({ onShare, engagement }: { onShare: () => void; engagement: { slide?: string } }) => {
+    mockShareBySlide.set(engagement.slide ?? '', onShare);
+    return null;
+  },
+}));
 jest.mock('@/components/FollowButton', () => ({ FollowButton: () => null }));
 jest.mock('@/components/videos/VideoRepostBubble', () => ({ VideoRepostBubble: () => null }));
 jest.mock('@/components/videos/VideoFeedTabs', () => ({ VideoFeedTabs: () => null }));
@@ -130,7 +153,12 @@ jest.mock('@/components/videos/VideoSuggestions', () => ({
 }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ VideoSkeleton: () => null }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
-jest.mock('@/components/common/LinkifiedText', () => ({ LinkifiedText: () => null }));
+jest.mock('@/components/common/LinkifiedText', () => ({
+  LinkifiedText: ({ text }: { text: string }) => {
+    mockCaptions.push(text);
+    return null;
+  },
+}));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 
 /** The slide a desktop window gives the reel, and the height of a phone's. */
@@ -210,6 +238,11 @@ beforeAll(() => {
 beforeEach(() => {
   mockActiveIndex = 0;
   mockShowPoster = true;
+  mockShareLink.mockClear();
+  mockShareBySlide.clear();
+  mockCaptions.length = 0;
+  jest.mocked(Image.prefetch).mockClear();
+  act(() => resetReaderState());
 });
 
 afterEach(() => {
@@ -330,5 +363,97 @@ describe('the reel on a wide window', () => {
 
     // The list renders the first two rows up front: two slides away, and next.
     expect(backdrops(root)).toEqual(['https://media.example.test/neighbour.jpg']);
+  });
+});
+
+describe('the reel and a warned post', () => {
+  const warned = (id: string, metadata: object) => ({
+    ...post(id, VERTICAL),
+    content: { ...post(id, VERTICAL).content, text: `caption of ${id}` },
+    engagement: { slide: id },
+    metadata: { createdAt: '2024-02-01T12:00:00Z', ...metadata },
+  });
+  const sensitive = warned('sensitive', { isSensitive: true });
+  const spoiler = warned('spoiler', { spoilerText: 'injury' });
+  const open = warned('open', {});
+  const reveal = async (root: ReactTestInstance) => {
+    const button = root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === 'post.sensitiveContentTap' &&
+        typeof node.props.onPress === 'function',
+    )[0];
+    await act(async () => {
+      button.props.onPress();
+    });
+  };
+
+  it.each([
+    ['flagged sensitive', sensitive],
+    ['carrying a content warning', spoiler],
+  ])('mounts no backdrop, image or player on a wide window for a post %s', async (_l, slide) => {
+    const root = await mount(DESKTOP, [slide]);
+
+    expect(backdrops(root)).toHaveLength(0);
+    expect(root.findAllByType(Image)).toHaveLength(0);
+    expect(hosts(root)).toHaveLength(0);
+    expect(Image.prefetch).not.toHaveBeenCalled();
+  });
+
+  it('mounts all three once the reader reveals it', async () => {
+    const root = await mount(DESKTOP, [sensitive]);
+
+    await reveal(root);
+
+    expect(hosts(root)).toHaveLength(1);
+    expect(backdrops(root)).toEqual(['https://media.example.test/sensitive.jpg']);
+    expect(posters(root)).toHaveLength(1);
+    expect(Image.prefetch).toHaveBeenCalledWith('https://media.example.test/sensitive.jpg');
+  });
+
+  it('keeps a content warning’s caption off the slide until it is opened', async () => {
+    const root = await mount(PHONE, [spoiler]);
+    expect(mockCaptions).toEqual([]);
+
+    await reveal(root);
+
+    expect(mockCaptions).toContain('caption of spoiler');
+  });
+
+  it('loads the neighbour at once when the watched slide is covered', async () => {
+    const root = await mount(PHONE, [sensitive, open]);
+
+    // The covered slide builds no player; the one after it already has its own.
+    expect(hosts(root).map((host) => host.props.id)).toEqual(['reel:open']);
+  });
+
+  it('shares no caption of a covered video, and the caption once revealed', async () => {
+    const root = await mount(PHONE, [spoiler]);
+    await act(async () => {
+      mockShareBySlide.get('spoiler')?.();
+    });
+    expect(mockShareLink.mock.calls[0][0].message).not.toContain('caption of spoiler');
+
+    await reveal(root);
+    await act(async () => {
+      mockShareBySlide.get('spoiler')?.();
+    });
+
+    expect(mockShareLink.mock.calls[1][0].message).toContain('caption of spoiler');
+  });
+
+  it('hands the lock screen no artwork, and Picture-in-Picture no turn, while covered', async () => {
+    const root = await mount(PHONE, [spoiler, open]);
+
+    expect(mockTrack).toMatchObject({ title: 'injury', artwork: undefined });
+    expect(mockPipOptions.items.map((item) => item.id)).toEqual(['spoiler', 'open']);
+    expect(mockPipOptions.items.map((item) => mockPipOptions.canPlay?.(item))).toEqual([
+      false,
+      true,
+    ]);
+
+    await reveal(root);
+
+    expect(mockTrack?.artwork).toBe('https://media.example.test/spoiler.jpg');
+    expect(mockPipOptions.canPlay?.(mockPipOptions.items[0])).toBe(true);
   });
 });

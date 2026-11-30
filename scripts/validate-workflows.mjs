@@ -522,13 +522,40 @@ for (const workflowName of workflowNames) {
         failures.push(`${workflowName}: the provenance job must run on push alone`);
       }
       const provenanceCondition = "!cancelled() && needs.provenance.outputs.verified != 'true'";
-      for (const job of ['quality', 'tests', 'backend-test']) {
+      const draftCondition = 'github.event.pull_request.draft != true';
+      if (String(workflow?.jobs?.quality?.if ?? '') !== `\${{ ${provenanceCondition} }}`) {
+        failures.push(
+          `${workflowName}: quality may be skipped only on a queue-verified push; its if: must be exactly the provenance condition`,
+        );
+      }
+      /**
+       * The test suites are also skipped on a draft pull request, to spare the
+       * shared runners. That is only sound while CI complete fails a draft
+       * (it never passes one), marking it ready re-runs the workflow, and the
+       * merge group, which carries no pull request, runs them.
+       */
+      for (const job of ['tests', 'backend-test']) {
         const condition = String(workflow?.jobs?.[job]?.if ?? '');
-        if (condition !== `\${{ ${provenanceCondition} }}`) {
+        if (condition !== `\${{ ${provenanceCondition} && ${draftCondition} }}`) {
           failures.push(
-            `${workflowName}: ${job} may be skipped only on a queue-verified push; its if: must be exactly the provenance condition`,
+            `${workflowName}: ${job} may be skipped only on a queue-verified push or a draft pull request; its if: must be exactly the provenance condition plus ${draftCondition}`,
           );
         }
+      }
+      const firstCompleteStep = workflow?.jobs?.['ci-complete']?.steps?.[0];
+      if (
+        String(firstCompleteStep?.if ?? '') !== 'github.event.pull_request.draft == true' ||
+        !String(firstCompleteStep?.run ?? '').includes('exit 1')
+      ) {
+        failures.push(
+          `${workflowName}: CI complete's first step must fail a draft pull request (if: github.event.pull_request.draft == true, exit 1), whose suites were skipped`,
+        );
+      }
+      const pullRequestTypes = workflow?.on?.pull_request?.types ?? [];
+      if (!pullRequestTypes.includes('ready_for_review')) {
+        failures.push(
+          `${workflowName}: pull_request must include ready_for_review, which runs the suites a draft skipped`,
+        );
       }
       // The browser gate and the bundle budget are left to the merge queue:
       // skipped on pull_request, never on the queue entry that gates main.
@@ -602,8 +629,13 @@ for (const workflowName of workflowNames) {
       // pull_request alone and nothing required waits on it, so it can never
       // block a merge or stand in for the queue's gate.
       if (workflow?.jobs?.['e2e-pr']) {
-        if (String(workflow.jobs['e2e-pr'].if ?? '') !== "github.event_name == 'pull_request'") {
-          failures.push(`${workflowName}: e2e-pr must run on pull_request alone`);
+        if (
+          String(workflow.jobs['e2e-pr'].if ?? '') !==
+          `\${{ github.event_name == 'pull_request' && ${draftCondition} }}`
+        ) {
+          failures.push(
+            `${workflowName}: e2e-pr must run on a pull request that is not a draft, alone`,
+          );
         }
         for (const [name, job] of Object.entries(workflow.jobs)) {
           if ([job?.needs ?? []].flat().includes('e2e-pr')) {

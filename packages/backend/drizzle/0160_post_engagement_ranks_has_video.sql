@@ -6,7 +6,7 @@
 -- each, to keep the few percent that are videos (no language: 10,388 buffers
 -- against 4,074 on `posts_engagement_rank_idx`; Finnish: a sequential scan of the
 -- whole table and 269,201 buffers). With this flag the video lane reads only
--- video candidates, through the partial index of 0157.
+-- video candidates, through the partial index of 0162.
 --
 -- WHAT IT MEANS. `has_video` is true when the post has a `post_media` row of type
 -- `video`. It is a PREFILTER: the lane still states its whole media condition
@@ -19,7 +19,7 @@
 --  - The `posts` triggers compute it only when they INSERT a side row (a post's
 --    first engagement, or its return to the listed set). The UPDATE that every
 --    like runs leaves it alone, so a like pays nothing more.
---  - The `post_media` triggers (0156) recompute it for the post whose video media
+--  - The `post_media` triggers (0161) recompute it for the post whose video media
 --    changed. They first take FOR SHARE on that `posts` row. A post's first
 --    engagement holds that row's lock while its trigger inserts the side row, so
 --    either the media writer waits and then finds the side row, or the first

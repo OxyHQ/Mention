@@ -183,7 +183,7 @@ describe('backfillPostEngagementRanks', () => {
         .values({ postId, position: 0, mediaId: `${scope.name}-${postId}`, type });
     await addMedia(video, 'video');
     await addMedia(image, 'image');
-    // As if the rows predate 0155: the flag is false whatever the media says.
+    // As if the rows predate 0160: the flag is false whatever the media says.
     // And a stale `true` on a post with no video.
     await getDb()
       .update(postEngagementRanks)

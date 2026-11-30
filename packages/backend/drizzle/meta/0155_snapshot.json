@@ -1,5 +1,5 @@
 {
-  "id": "23e0cb69-d3cf-4405-9fe1-da3bc718be86",
+  "id": "625f7188-550c-47d7-bff1-81dd5d6acaf5",
   "prevId": "c2899521-8a34-486f-b7b9-14b84b94c49d",
   "version": "7",
   "dialect": "postgresql",
@@ -4986,6 +4986,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "federated_media_cache_oxy_file_id_idx": {
+          "name": "federated_media_cache_oxy_file_id_idx",
+          "columns": [
+            {
+              "expression": "oxy_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"federated_media_cache\".\"oxy_file_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "federated_media_cache_poster_file_id_idx": {
+          "name": "federated_media_cache_poster_file_id_idx",
+          "columns": [
+            {
+              "expression": "poster_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"federated_media_cache\".\"poster_file_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -13634,13 +13666,6 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true
-        },
-        "has_video": {
-          "name": "has_video",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -13679,46 +13704,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "post_engagement_ranks_video_rank_idx": {
-          "name": "post_engagement_ranks_video_rank_idx",
-          "columns": [
-            {
-              "expression": "engagement_rank",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "post_id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "is_reply",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "languages",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"post_engagement_ranks\".\"has_video\"",
           "concurrently": false,
           "method": "btree",
           "with": {}

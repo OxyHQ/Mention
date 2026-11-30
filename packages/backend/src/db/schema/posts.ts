@@ -1253,7 +1253,7 @@ export const postEngagementRanks = pgTable(
      * accept (it may be true for one it rejects, never false for one it accepts).
      * Kept by the `posts` triggers when a row is inserted (a post's first
      * engagement) and by the `post_media` triggers when a post's media change
-     * (`drizzle/0155`-`0156`). Without it the video lane walked every ranked post
+     * (`drizzle/0160`-`0161`). Without it the video lane walked every ranked post
      * and paid a `posts` and a `post_media` lookup for each to keep the few
      * percent that are videos (#2119, production 2026-11-30).
      */

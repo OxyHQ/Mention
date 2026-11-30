@@ -238,6 +238,27 @@ describe('a pinned post holds the first presentation on native too (#1216)', () 
   });
 });
 
+it('reads on by itself when a page leaves the feed with no rows', () => {
+  jest.useFakeTimers();
+  mockLoadMore.mockClear();
+  mockFeed.isLoading = false;
+  let renderer!: TestRenderer.ReactTestRenderer;
+  function Harness() {
+    useFeedCore({ type: 'for_you' });
+    return null;
+  }
+  act(() => {
+    renderer = TestRenderer.create(<Harness />);
+  });
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
+
+  expect(mockLoadMore).toHaveBeenCalledTimes(1);
+  act(() => renderer.unmount());
+  jest.useRealTimers();
+});
+
 describe('the platform Feeds share one core', () => {
   const read = (file: string) => readFileSync(join(__dirname, '..', file), 'utf8');
 

@@ -29,10 +29,10 @@
  * rank, `created_at`, `is_reply`, languages or `has_video` differ. With
  * `DRY_RUN=false` it repairs each one under a `FOR NO KEY UPDATE` lock on that
  * post's row (only the few mismatched rows), so neither a write to the post nor
- * a video write to its media (0155) can land between the check and the fix. A
+ * a video write to its media (0160) can land between the check and the fix. A
  * verify run that reports zero mismatches is the gate for turning a lane on.
  *
- * `MODE=video` (0155) sets `has_video` on the rows that existed before its
+ * `MODE=video` (0160) sets `has_video` on the rows that existed before its
  * triggers, in the same id ranges: `postsListed` counts the rows it found
  * lacking the flag, `rowsWritten` those it set. It only ever sets `true` (see
  * the loop), then `MODE=verify` proves the flag exact.
@@ -111,7 +111,7 @@ const RANK = sql`post_engagement_rank(p.stats_likes_count, p.stats_reposts_count
 /** The trigger's `languages`: the two arrays concatenated, NULL as empty. */
 const LANGUAGES = sql`coalesce(p.classification_languages, '{}') || coalesce(p.translated_languages, '{}')`;
 
-/** The triggers' `has_video` (0155): the post has a `post_media` row of type video. */
+/** The triggers' `has_video` (0160): the post has a `post_media` row of type video. */
 const HAS_VIDEO = sql`exists (select 1 from post_media m where m.post_id = p.id and m.type = 'video')`;
 
 /** Range bounds `(after, upTo]`; `upTo` null means everything after `after`. */
@@ -153,8 +153,8 @@ async function findMismatches(
  * Make each post's row what its `posts` row says, under a `FOR NO KEY UPDATE`
  * lock on that row: an UPDATE of the post (and so its trigger) waits for this to
  * commit, and so does a `post_media` video write (its trigger takes FOR SHARE on
- * the post, 0155), and this reads the post's newest committed version and media.
- * `FOR SHARE` would not do since 0155: two share locks do not wait for each other.
+ * the post, 0160), and this reads the post's newest committed version and media.
+ * `FOR SHARE` would not do since 0160: two share locks do not wait for each other.
  */
 async function repair(ids: string[]): Promise<number> {
   if (ids.length === 0) return 0;

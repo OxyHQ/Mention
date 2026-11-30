@@ -21,6 +21,7 @@ import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import type { PostCorrectionsResponse } from '@mention/shared-types';
 import { logger } from '../../utils/logger';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../../utils/hydrationOptions';
 import { createScopedOxyClient, callerOxyUser } from '../../utils/oxyHelpers';
 import { queryString } from '../../utils/queryParams';
@@ -55,7 +56,7 @@ export const getPosts = async (req: AuthRequest, res: Response) => {
     });
 
     res.json({
-      posts: hydratedPosts,
+      posts: await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id }),
       hasMore: posts.length === limit,
       page,
       limit,
@@ -223,7 +224,7 @@ export const getPostsByHashtag = async (req: AuthRequest, res: Response) => {
     });
 
     res.json({
-      items: hydratedPosts,
+      items: await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id }),
       hasMore,
       nextCursor,
     });
@@ -277,7 +278,7 @@ export const getPostsByTopic = async (req: AuthRequest, res: Response) => {
     });
 
     res.json({
-      posts: hydratedPosts,
+      posts: await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id }),
       topic: topicName,
       hasMore,
       nextCursor,

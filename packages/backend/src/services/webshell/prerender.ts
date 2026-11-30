@@ -66,9 +66,11 @@ export function avatarUrl(avatar: unknown, variant = AVATAR_VARIANT): string | u
 export function prerenderPost(post: HydratedPost): PrerenderPost {
   const user = post.user;
   const handle = getNormalizedUserHandle(user);
-  const original = post.originalPost?.content;
-  const text = toReaderText(post.content?.text?.trim() || original?.text || '').trim();
-  const media = (post.content?.media?.length ? post.content.media : original?.media) ?? [];
+  // The post's own words and media only. A boost is never prerendered, so an
+  // embedded post here is a quoted one: another author's, never drawn as this
+  // author's.
+  const text = toReaderText(post.content?.text?.trim() || '').trim();
+  const media = post.content?.media ?? [];
   const engagement = post.engagement;
   const count = (value: number | null | undefined) =>
     typeof value === 'number' && value >= 0 ? value : undefined;

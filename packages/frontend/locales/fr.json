@@ -726,7 +726,14 @@
       "loadError": "Impossible de charger la liste",
       "loadErrorMessage": "Vérifiez votre connexion et réessayez.",
       "noReposts": "Aucun repost pour l'instant",
-      "noLikes": "Aucun J'aime pour l'instant"
+      "noLikes": "Aucun J'aime pour l'instant",
+      "originPartial": "Ce réseau ne partage pas la liste complète, certaines personnes peuvent donc manquer.",
+      "originUnavailable": "Impossible de charger les personnes d'autres réseaux.",
+      "originTruncated": "Seules certaines personnes sont affichées.",
+      "originNotShared": "Liste indisponible",
+      "openFailed": "Impossible d'ouvrir ce profil",
+      "originNoneShown": "Personne à afficher",
+      "originFiltered": "Certaines personnes ne vous sont pas affichées."
     },
     "pinned": "Épinglé",
     "replyingTo": "En réponse à",
@@ -3019,7 +3026,6 @@
     "external": {
       "follow": "Suivre",
       "following": "Abonné",
-      "requested": "Demandé",
       "followFailed": "Impossible de suivre ce compte"
     },
     "error": {
