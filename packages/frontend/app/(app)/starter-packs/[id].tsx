@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -35,7 +36,6 @@ const useTextStyles = createTokenStyles((t) => ({
     marginBottom: 12,
     paddingHorizontal: 16,
   },
-  error: { color: t.destructive },
 }));
 
 interface MemberProfile {
@@ -196,18 +196,22 @@ export default function StarterPackDetailScreen() {
       <View className="pt-2 pb-8">
         <Text style={textStyles.membersTitle}>Accounts in this pack</Text>
         {/* The shared user row; its follow button renders nothing on the viewer's own row. */}
-        {members.map((m) => (
-          <ProfileCard
-            key={m.id}
-            profile={{
-              id: m.id,
-              username: m.username,
-              name: { displayName: m.displayName },
-              avatar: m.avatar,
-            }}
-            showFollowButton
-          />
-        ))}
+        {members.length === 0 ? (
+          <EmptyState compact illustration="people" title={t('lists.emptyMembers')} />
+        ) : (
+          members.map((m) => (
+            <ProfileCard
+              key={m.id}
+              profile={{
+                id: m.id,
+                username: m.username,
+                name: { displayName: m.displayName },
+                avatar: m.avatar,
+              }}
+              showFollowButton
+            />
+          ))
+        )}
       </View>
     </>
   ) : null;
@@ -241,9 +245,7 @@ export default function StarterPackDetailScreen() {
       >
         <ScreenScrollView>
           {error ? (
-            <View className="items-center justify-center py-16">
-              <Text style={textStyles.error}>{error}</Text>
-            </View>
+            <EmptyState illustration="unavailable" title={error} />
           ) : loading ? (
             <DetailSkeleton />
           ) : (

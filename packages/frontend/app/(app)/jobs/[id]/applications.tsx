@@ -158,7 +158,7 @@ export default function JobApplicationsScreen() {
     return (
       <EmptyState
         title={t('jobs.applications.emptyTitle', { defaultValue: 'No applications yet' })}
-        sticker="jobApplications"
+        illustration="work"
         containerStyle={{ paddingTop: 40 }}
       />
     );

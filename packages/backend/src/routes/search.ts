@@ -8,6 +8,7 @@ import { QUERY_CANCELED, sqlStateOf } from '@oxy.so/db';
 import { posts } from '../db/schema/posts';
 import { postAuthorships, postMedia, postMentions } from '../db/schema/postContent';
 import { findPostSearchPage } from '../services/search/postSearch';
+import { orderSearchPage } from '../services/quality/consume/search';
 import { collectReadable } from '../services/webshell/readablePage';
 import { logger } from '../utils/logger';
 import { postHydrationService } from '../services/posts/PostHydrationService';
@@ -524,7 +525,14 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       const hasMoreResults = entries.length > limitNum;
       const page = entries.slice(0, limitNum);
       const anchor = hasMoreResults ? page[page.length - 1]?.row : undefined;
-      results.posts = page.map((entry) => entry.item);
+      // After the cursor is chosen: this only reorders the page, never trims it.
+      results.posts = [
+        ...(await orderSearchPage(
+          page.map((entry) => entry.item),
+          operators,
+          { id: currentUserId, oxyClient: scopedOxyClient },
+        )),
+      ];
       results.hasMore = hasMoreResults;
       results.nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
     }

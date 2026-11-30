@@ -6,23 +6,23 @@ import type { StickersClient } from '@oxy.so/stickers';
 import { EmptyStateSticker } from '../EmptyStateSticker';
 import { EMPTY_STATE_STICKERS } from '@/lib/stickers';
 
-const FEED_EMPTY_STICKER_ID = EMPTY_STATE_STICKERS.feedFollowing;
+const CHECKOUT_STICKER_ID = EMPTY_STATE_STICKERS.checkoutSuccess;
 
-const SAD_BEAR = {
-  id: FEED_EMPTY_STICKER_ID,
+const CELEBRATING_BIRD = {
+  id: CHECKOUT_STICKER_ID,
   packId: 'pack',
-  emoji: ['😢'],
-  keywords: ['sad'],
+  emoji: ['🥳'],
+  keywords: ['celebrating'],
   size: 512,
   durationMs: 3000,
   animation: {
-    url: 'https://cloud.oxy.so/content/sad.json',
+    url: 'https://cloud.oxy.so/content/celebrating.json',
     sha256: 'a'.repeat(64),
     mime: 'application/json',
     bytes: 1,
   },
   fallback: {
-    url: 'https://cloud.oxy.so/content/sad.webp',
+    url: 'https://cloud.oxy.so/content/celebrating.webp',
     sha256: 'b'.repeat(64),
     mime: 'image/webp',
     bytes: 1,
@@ -39,7 +39,7 @@ async function renderWith(
     renderer = TestRenderer.create(
       <QueryClientProvider client={queryClient}>
         <StickersProvider client={client}>
-          <EmptyStateSticker name="feedFollowing" />
+          <EmptyStateSticker name="checkoutSuccess" />
         </StickersProvider>
       </QueryClientProvider>,
     );
@@ -57,14 +57,14 @@ function stickers(renderer: TestRenderer.ReactTestRenderer) {
   );
 }
 
-it('draws the sad bear from the catalogue, animated over its still, as decoration', async () => {
-  const getSticker = jest.fn(async () => SAD_BEAR);
+it('draws the checkout sticker from the catalogue, animated over its still, as decoration', async () => {
+  const getSticker = jest.fn(async () => CELEBRATING_BIRD);
   const renderer = await renderWith(getSticker);
-  expect(getSticker).toHaveBeenCalledWith(FEED_EMPTY_STICKER_ID);
+  expect(getSticker).toHaveBeenCalledWith(CHECKOUT_STICKER_ID);
   const [sticker] = stickers(renderer);
   expect(sticker.props).toMatchObject({
-    animation: SAD_BEAR.animation.url,
-    fallback: SAD_BEAR.fallback.url,
+    animation: CELEBRATING_BIRD.animation.url,
+    fallback: CELEBRATING_BIRD.fallback.url,
     size: 120,
     decorative: true,
   });

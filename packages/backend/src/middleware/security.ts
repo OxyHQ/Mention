@@ -606,6 +606,27 @@ export const postViewRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+/**
+ * "Show less like this" and its undo. A tap by hand, so 30 a minute is far above
+ * a person; what it bounds is the rows one account can add.
+ */
+const lessLikeThisStore = new RedisStore({
+  prefix: 'rate-limit:less-like-this:',
+  windowMs: 60 * 1000,
+});
+export const lessLikeThisRateLimiter = rateLimit({
+  store: lessLikeThisStore,
+  windowMs: 60 * 1000,
+  max: 30,
+  keyGenerator: (req: Request) => {
+    const authReq = req as AuthRequest;
+    return authReq.user?.id ? `user:${authReq.user.id}` : hashedIpKey(req);
+  },
+  message: 'Too many requests. Please slow down.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 /** Bound database-backed discovery queries independently from feed scrolling. */
 const searchStore = new RedisStore({
   prefix: 'rate-limit:search:',

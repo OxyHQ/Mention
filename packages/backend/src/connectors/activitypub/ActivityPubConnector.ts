@@ -14,7 +14,7 @@ import { withEngineId, type FederatedActorRecord } from '../../db/federation/act
 import { findActorByUriOrAcct } from '../../db/federation/actorRepository';
 import { isAbsoluteHttpUrl } from '../shared/url';
 import { actorService } from './actor.service';
-import { deliveryService } from './delivery.service';
+import { deliveryService, sendQueuedFollow } from './delivery.service';
 import {
   communityPostObjectId,
   federateCommunityBan,
@@ -359,9 +359,7 @@ class ActivityPubConnector implements NetworkConnector<PostContent> {
         // In the delivery queue before this resolves: a caller that exits right
         // after (a one-shot) cannot lose the Follow to background work.
         const actorUri = await this.followTargetUri(event.targetActorUri);
-        await deliveryService.sendFollow(event.localOxyUserId, event.localUsername, actorUri, {
-          durable: true,
-        });
+        await sendQueuedFollow(event.localOxyUserId, event.localUsername, actorUri);
         return;
       }
       default:

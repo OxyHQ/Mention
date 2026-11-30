@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import { organizationDirectoryQueryKeys } from '@/lib/viewerQueryKeys';
@@ -200,6 +201,14 @@ export function ExperienceEmployerField({
                 </View>
               ) : (
                 <>
+                  {!results.hasNextPage &&
+                  results.data?.pages.every((page) => !page.items.length) ? (
+                    <EmptyState
+                      compact
+                      illustration="search"
+                      title={t('profile.experience.noOrganizations')}
+                    />
+                  ) : null}
                   {results.data?.pages
                     .flatMap((page) => page.items)
                     .map((organization) => (

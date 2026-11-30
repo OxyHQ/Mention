@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "未找到匹配的组织",
       "add": "添加工作经历",
       "edit": "编辑工作经历",
       "editRole": "编辑{{title}}",
@@ -1681,6 +1682,7 @@
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "暂无参与者",
     "title": "直播房间",
     "createRoom": "创建房间",
     "signInRequired": "登录后即可加入直播间",
@@ -2162,6 +2164,11 @@
       "threshold": "阈值",
       "signInRequired": "登录后即可调整“为你推荐”信息流",
       "signInRequiredDesc": "调整哪些质量、互动和内容筛选条件塑造你的发现型信息流。",
+      "lessLikeThis": {
+        "title": "你要求减少显示的帖子",
+        "unavailable": "该帖子已无法查看",
+        "loadFailed": "无法加载"
+      },
       "categories": {
         "quality": "质量",
         "engagement": "互动",
@@ -2224,6 +2231,8 @@
     "thankYou": "感谢你帮助维护社区安全。"
   },
   "widgets": {
+    "emptyTrends": "暂时没有热门话题",
+    "emptyRooms": "暂时没有直播房间",
     "notifications": "通知小组件",
     "savedPosts": "收藏帖子小组件",
     "profileStats": "主页数据小组件",
@@ -2399,6 +2408,12 @@
     "deletePost": "删除帖子",
     "deleteConfirmMessage": "确定要删除这条帖子吗？此操作无法撤销。",
     "cancel": "取消",
+    "lessLikeThis": "减少此类内容",
+    "lessLikeThisDone": "好的，感谢你的反馈。",
+    "lessLikeThisUndo": "撤销",
+    "lessLikeThisUndone": "已撤销。刷新信息流后该帖子会重新出现。",
+    "lessLikeThisFailed": "保存失败，请重试。",
+    "lessLikeThisUndoFailed": "撤销失败，请重试。",
     "reportPost": "举报帖子",
     "copyLink": "复制链接",
     "muteUser": "屏蔽 @{{username}}",
@@ -2704,6 +2719,7 @@
     "moreCollectionProducts": "加载更多 · {{title}}"
   },
   "memberships": {
+    "noReports": "暂无举报",
     "benefitRead": "阅读会员内容",
     "benefitDiscuss": "参与讨论",
     "benefitVote": "参与投票",

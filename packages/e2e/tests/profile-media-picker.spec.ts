@@ -1,5 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 import { APP_ORIGIN, FIXTURE_VIEWER_SETTINGS } from '../environment';
+import { guardSyntheticSession } from '../syntheticSession';
 import { expect, test } from '../fixtures';
 
 const viewer = {
@@ -43,10 +44,7 @@ async function installSession(context: BrowserContext) {
   const unexpected: string[] = [];
   const roomRequests: string[] = [];
   const trendRequests: string[] = [];
-  await context.routeWebSocket(
-    () => true,
-    (socket) => void socket.close(),
-  );
+  await guardSyntheticSession(context);
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());

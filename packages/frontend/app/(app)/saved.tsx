@@ -259,7 +259,7 @@ const SavedPostsScreen: React.FC = () => {
               await refetchSavedPosts();
             },
           }}
-          sticker="offline"
+          illustration="offline"
           containerStyle={{ paddingTop: 60 }}
         />
       );
@@ -287,7 +287,7 @@ const SavedPostsScreen: React.FC = () => {
                 )
               : t('saved.empty.subtitle', 'Posts you save are kept here, private to you.')
         }
-        sticker={debouncedSearch ? 'searchNoResults' : 'saved'}
+        illustration={debouncedSearch ? 'search' : 'collections'}
         containerStyle={{ paddingTop: 60 }}
       />
     );

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { tokens } from '@oxy.so/bloom/styles';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
@@ -184,9 +185,7 @@ export default function JobDetailScreen() {
     return (
       <Screen header={header}>
         <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Text className="text-muted-foreground text-base text-center">
-            {t('jobs.detail.notFound', { defaultValue: 'This job could not be found' })}
-          </Text>
+          <EmptyState illustration="notFound" title={t('jobs.detail.notFound')} />
         </View>
       </Screen>
     );

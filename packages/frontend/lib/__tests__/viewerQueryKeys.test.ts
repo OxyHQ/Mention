@@ -467,3 +467,10 @@ it('isolates public checkout configuration by viewer, session and reviewed offer
     viewerQueryKeys.checkoutConfiguration('b', 'session-a', 'year'),
   );
 });
+
+describe('publicQueryKeys.topicRelated', () => {
+  it('is per topic and public, never viewer-scoped', () => {
+    expect(publicQueryKeys.topicRelated('tech')).not.toEqual(publicQueryKeys.topicRelated('art'));
+    expect(publicQueryKeys.topicRelated('tech')[0]).toBe(publicQueryKeys.all()[0]);
+  });
+});

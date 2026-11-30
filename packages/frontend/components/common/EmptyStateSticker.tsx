@@ -5,18 +5,17 @@ import { useSticker } from '@oxy.so/stickers/react';
 
 import { EMPTY_STATE_STICKERS, type EmptyStateStickerName } from '@/lib/stickers';
 
-/** The sticker's square edge above an empty state. */
+/** The sticker's square edge above a checkout result. */
 const SIZE = 120;
 
 /**
- * The picture above an empty state: a sticker from Oxy's catalogue, animated
+ * The picture above a checkout result: a sticker from Oxy's catalogue, animated
  * where the platform can (Bloom's `Sticker` shows its still under reduced
  * motion, or while the animation loads).
  *
- * Decorative: `EmptyState` already announces the title and subtitle as one
- * accessibility element. Until the sticker resolves the slot keeps its size
+ * Decorative artwork. Until the sticker resolves the slot keeps its size
  * and stays empty rather than shifting the text when it arrives; if Oxy cannot
- * be reached it simply stays empty, which is still a complete empty state.
+ * be reached it simply stays empty, which is still a complete checkout result.
  */
 export const EmptyStateSticker = memo(function EmptyStateSticker({
   name,

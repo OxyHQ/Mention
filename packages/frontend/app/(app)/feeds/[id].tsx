@@ -309,7 +309,7 @@ const FeedInfoContent = React.memo(function FeedInfoContent({
 // Profiles tab
 const ProfilesTab = React.memo(function ProfilesTab({ members }: { members: FeedProfile[] }) {
   if (members.length === 0) {
-    return <EmptyState title="No profiles yet" sticker="feedPageEmpty" />;
+    return <EmptyState title="No profiles yet" illustration="discover" />;
   }
 
   return (
@@ -326,7 +326,7 @@ const TopicsTab = React.memo(function TopicsTab({ keywords }: { keywords: string
   const theme = useTheme();
 
   if (keywords.length === 0) {
-    return <EmptyState title="No topics yet" sticker="feedPageEmpty" />;
+    return <EmptyState title="No topics yet" illustration="discover" />;
   }
 
   return (
@@ -478,7 +478,7 @@ const ReviewsTab = React.memo(function ReviewsTab({ feedId }: { feedId: string }
         <EmptyState
           title="No reviews yet"
           subtitle="Be the first to leave a review"
-          sticker="feedPageEmpty"
+          illustration="discover"
         />
       ) : (
         reviews.map((review) => {
@@ -721,9 +721,15 @@ function CustomFeedTimelineScreen() {
     >
       {hasError ? (
         <View className="flex-1 items-center justify-center">
-          <Text style={{ color: theme.colors.error || theme.colors.textSecondary }}>
-            {t('feeds.loadError')}
-          </Text>
+          <EmptyState
+            illustration={feedId ? 'unavailable' : 'notFound'}
+            title={t('feeds.loadError')}
+            action={
+              feedId
+                ? { label: t('common.retry'), onPress: () => void feedQuery.refetch() }
+                : undefined
+            }
+          />
         </View>
       ) : isLoading ? (
         <DetailSkeleton />

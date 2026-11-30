@@ -1,6 +1,7 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { ProfileSkeleton } from '@/components/Profile/ProfileSkeleton.bloom';
 import { useTranslation } from 'react-i18next';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 
 import ProfileScreen from '@/components/ProfileScreen';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -44,7 +45,8 @@ export default function YouTab() {
 
   if (!isAuthenticated || !user?.username) {
     return (
-      <OxyAuthPrompt
+      <SignInEmptyState
+        illustration="people"
         label={t('profile.signInRequired', { defaultValue: 'Sign in to see your profile' })}
         description={t('profile.signInRequiredDesc', {
           defaultValue: 'Your posts, replies and saved items live here once you sign in.',

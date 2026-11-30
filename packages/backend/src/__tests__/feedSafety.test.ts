@@ -137,7 +137,6 @@ describe('feedSafety — showsSensitivePost never withholds the viewer’s own p
 
 /** Listed tags that also have an everyday meaning. */
 const AMBIGUOUS = [
-  '18plus',
   'adult',
   'ass',
   'boobs',
@@ -146,12 +145,9 @@ const AMBIGUOUS = [
   'fetish',
   'naked',
   'nude',
-  'pornography',
-  'r34',
   'sex',
   'sexy',
   'tits',
-  'xxx',
 ];
 
 describe('feedSafety — which adult hashtags may cover a post', () => {

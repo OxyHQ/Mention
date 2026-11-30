@@ -383,7 +383,7 @@ const ProfileFeeds = memo(function ProfileFeeds({
     return (
       <EmptyState
         title={t('profile.feeds.empty', { defaultValue: 'No feeds yet' })}
-        sticker="profileFeeds"
+        illustration="discover"
         containerStyle={{ minHeight: 200 }}
       />
     );
@@ -494,7 +494,7 @@ const ProfileJobs = memo(function ProfileJobs({
       {jobs.length === 0 ? (
         <EmptyState
           title={t('profile.jobs.empty', { defaultValue: 'No jobs yet' })}
-          sticker="profileJobs"
+          illustration="work"
           containerStyle={{ minHeight: 200 }}
         />
       ) : (
@@ -561,7 +561,7 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
     return (
       <EmptyState
         title={t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' })}
-        sticker="profileStarterPacks"
+        illustration="collections"
         containerStyle={{ minHeight: 200 }}
       />
     );
@@ -636,7 +636,7 @@ const ProfileLists = memo(function ProfileLists({
     return (
       <EmptyState
         title={t('profile.lists.empty', { defaultValue: 'No lists yet' })}
-        sticker="profileLists"
+        illustration="collections"
         containerStyle={{ minHeight: 200 }}
       />
     );

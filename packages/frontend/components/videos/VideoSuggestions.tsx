@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -152,9 +153,13 @@ export function VideoRecommendations({
           {t('common.retry')}
         </Button>
       ) : !feed.isPending && !suggestions.length ? (
-        <Text className="text-sm text-muted-foreground">
-          {t('videos.noSuggestions', { defaultValue: 'No horizontal videos to suggest yet.' })}
-        </Text>
+        <EmptyState
+          compact
+          illustration="media"
+          title={t('videos.noSuggestions', {
+            defaultValue: 'No horizontal videos to suggest yet.',
+          })}
+        />
       ) : null}
       <View className="gap-1">
         {columns

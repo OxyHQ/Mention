@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -19,7 +20,7 @@ import {
 import { useTheme } from '@oxy.so/bloom/theme';
 import type { User } from '@oxy.so/core';
 import { createLogger } from '@oxy.so/core/logger';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -321,7 +322,7 @@ export default function RestrictedUsersScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('settings.privacy.restricted.signInRequired', {
             defaultValue: 'Sign in to manage restricted accounts',
           })}
@@ -407,11 +408,7 @@ export default function RestrictedUsersScreen() {
         )}
 
         {searchQuery.length > 0 && !searching && searchResults.length === 0 && (
-          <View className="py-4 items-center">
-            <Text className="text-sm text-muted-foreground">
-              {t('settings.privacy.noUsersFound')}
-            </Text>
-          </View>
+          <EmptyState compact illustration="search" title={t('settings.privacy.noUsersFound')} />
         )}
 
         <SettingsSection label={t('settings.privacy.restrictedUsers')}>
@@ -422,7 +419,7 @@ export default function RestrictedUsersScreen() {
               <View className="py-4">
                 <EmptyState
                   title={t('settings.privacy.noRestrictedUsers')}
-                  sticker="restrictedAccounts"
+                  illustration="privacy"
                 />
               </View>
             ) : (

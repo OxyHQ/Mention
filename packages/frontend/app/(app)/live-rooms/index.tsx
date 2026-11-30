@@ -119,7 +119,7 @@ const LiveRoomsScreen = () => {
     toElement(RoomsListSkeleton())
   ) : showError ? (
     <EmptyState
-      sticker="offline"
+      illustration="offline"
       error={{
         title: t('agora.loadRoomsFailedTitle', { defaultValue: "Couldn't load rooms" }),
         message: t('agora.loadRoomsFailedMessage', {
@@ -133,7 +133,7 @@ const LiveRoomsScreen = () => {
     <EmptyState
       title="No rooms available"
       subtitle="Create a room to start a live audio conversation or schedule one for later"
-      sticker="liveRooms"
+      illustration="rooms"
       action={{
         label: t('agora.createRoom'),
         onPress: openCreateSheet,

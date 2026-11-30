@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useState, useCallback } from 'react';
@@ -5,7 +6,7 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { ScreenScrollView } from '@oxy.so/bloom/screen';
 import { insightsService } from '@/services/insightsService';
 import { useTranslation } from 'react-i18next';
-import { useAuth, OxyAuthPrompt } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { usePostsStore } from '@/stores/postsStore';
 import type { HydratedPost } from '@mention/shared-types';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
@@ -117,7 +118,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
       {isPrivateApiPending || isLoading ? (
         <InsightsSkeleton />
       ) : !canUsePrivateApi ? (
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="analytics"
           label={t('insights.signInRequired', { defaultValue: 'Sign in to see your insights' })}
           description={t('insights.signInRequiredDesc', {
             defaultValue:
@@ -164,7 +166,9 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
           activeTab={activeTab}
           isFetching={isFetching}
         />
-      ) : null}
+      ) : (
+        <EmptyState illustration="analytics" title={t('insights.weeklyRecap.noDataAvailable')} />
+      )}
     </ScreenScrollView>
   );
 };

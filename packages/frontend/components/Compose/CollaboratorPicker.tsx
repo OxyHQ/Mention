@@ -1,8 +1,8 @@
+import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
+import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { tokens } from '@oxy.so/bloom/styles';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
-import { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, FlatList } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, FlatList } from 'react-native';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import type { AccountKind, AvatarCharacter } from '@oxy.so/contracts';
@@ -12,7 +12,6 @@ import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { MAX_POST_COLLABORATORS, MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { useTranslation } from 'react-i18next';
-import { logger } from '@oxy.so/core/logger';
 import { displayNameOrHandle } from '@/utils/displayName';
 
 export interface CollaboratorUser {
@@ -47,66 +46,51 @@ const CollaboratorPicker: React.FC<CollaboratorPickerProps> = ({
 }) => {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const { oxyServices, user } = useAuth();
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<CollaboratorUser[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const search = async () => {
-      if (!query || query.length < 1) {
-        setResults([]);
-        return;
-      }
-      setLoading(true);
-      try {
-        const { data: searchResults } = await oxyServices.users.search(query, { limit: 10 });
-        const mapped: CollaboratorUser[] = (searchResults || []).flatMap(
-          (profile: {
-            id?: string;
-            _id?: string;
-            username?: string;
-            handle?: string;
-            name?: { displayName?: string };
-            avatar?: string | null;
-            kind?: AccountKind;
-            character?: AvatarCharacter;
-            color?: string | null;
-          }) => {
-            const username = profile.username || profile.handle || '';
-            const id = profile.id || profile._id || '';
-            if (!username || !id) return [];
-            return [
-              {
-                id,
-                username,
-                displayName: profile.name?.displayName,
-                avatar: profile.avatar || undefined,
-                kind: profile.kind,
-                character: profile.character,
-                color: profile.color,
-              },
-            ];
+  const { user } = useAuth();
+  const {
+    search: query,
+    setSearch: setQuery,
+    results,
+    loading,
+    failed,
+    retry,
+  } = useAccountPickerSearch(10);
+  const matches = results
+    .flatMap(
+      (profile: {
+        id?: string;
+        _id?: string;
+        username?: string;
+        handle?: string;
+        name?: { displayName?: string };
+        avatar?: string | null;
+        kind?: AccountKind;
+        character?: AvatarCharacter;
+        color?: string | null;
+      }) => {
+        const username = profile.username || profile.handle || '';
+        const id = profile.id || profile._id || '';
+        if (!username || !id) return [];
+        return [
+          {
+            id,
+            username,
+            displayName: profile.name?.displayName,
+            avatar: profile.avatar || undefined,
+            kind: profile.kind,
+            character: profile.character,
+            color: profile.color,
           },
-        );
-        setResults(mapped.filter((u) => u.id !== user?.id));
-      } catch {
-        logger.error('Collaborator search failed');
-        setResults([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-    const timer = setTimeout(search, 300);
-    return () => clearTimeout(timer);
-  }, [query, oxyServices, user?.id]);
+        ];
+      },
+    )
+    .filter((account) => account.id !== user?.id);
 
   const selectedIds = new Set(selected.map((s) => s.id));
 
   const closeSearch = () => {
     onExpandedChange(false);
     setQuery('');
-    setResults([]);
   };
 
   const addUser = (collaborator: CollaboratorUser) => {
@@ -114,7 +98,6 @@ const CollaboratorPicker: React.FC<CollaboratorPickerProps> = ({
     if (selected.length >= MAX_POST_COLLABORATORS) return;
     onChange([...selected, collaborator]);
     setQuery('');
-    setResults([]);
     // The last slot just filled: the search field it would render into is gone,
     // so leaving `expanded` true would strand the composer in a state the icon
     // has to be pressed twice to leave.
@@ -180,52 +163,45 @@ const CollaboratorPicker: React.FC<CollaboratorPickerProps> = ({
               <RiCloseLine size="md" fill={colors.textSecondary} />
             </TouchableOpacity>
           </View>
-          {loading ? (
-            <View style={styles.loadingRow}>
-              <ListSkeleton count={2} />
-            </View>
-          ) : (
-            <FlatList
-              data={results.filter((r) => !selectedIds.has(r.id))}
-              keyExtractor={(item) => item.id}
-              keyboardShouldPersistTaps="handled"
-              style={{ maxHeight: 200 }}
-              ListEmptyComponent={
-                query.length > 0 ? (
-                  <Text className="text-muted-foreground text-sm p-3 text-center">
-                    {t('collab.noResults', { defaultValue: 'No users found' })}
+
+          <FlatList
+            data={matches.filter((account) => !selectedIds.has(account.id))}
+            keyExtractor={(item) => item.id}
+            keyboardShouldPersistTaps="handled"
+            style={{ maxHeight: 200 }}
+            ListEmptyComponent={
+              <AccountPickerSearchFeedback
+                search={query}
+                loading={loading}
+                failed={failed}
+                retry={retry}
+                emptyTitle={t('collab.noResults', { defaultValue: 'No users found' })}
+              />
+            }
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                className="flex-row items-center px-3 py-2 gap-3"
+                onPress={() => addUser(item)}
+              >
+                <AccountAvatar
+                  account={item}
+                  source={item.avatar}
+                  size={32}
+                  variant={MEDIA_VARIANT_AVATAR}
+                />
+                <View className="flex-1">
+                  <Text className="text-foreground text-[15px] font-medium">
+                    {displayNameOrHandle(item.displayName, item.username)}
                   </Text>
-                ) : undefined
-              }
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  className="flex-row items-center px-3 py-2 gap-3"
-                  onPress={() => addUser(item)}
-                >
-                  <AccountAvatar
-                    account={item}
-                    source={item.avatar}
-                    size={32}
-                    variant={MEDIA_VARIANT_AVATAR}
-                  />
-                  <View className="flex-1">
-                    <Text className="text-foreground text-[15px] font-medium">
-                      {displayNameOrHandle(item.displayName, item.username)}
-                    </Text>
-                    <Text className="text-muted-foreground text-sm">@{item.username}</Text>
-                  </View>
-                </TouchableOpacity>
-              )}
-            />
-          )}
+                  <Text className="text-muted-foreground text-sm">@{item.username}</Text>
+                </View>
+              </TouchableOpacity>
+            )}
+          />
         </View>
       )}
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  loadingRow: { padding: 12, alignItems: 'center' },
-});
 
 export default CollaboratorPicker;

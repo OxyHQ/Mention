@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
@@ -217,17 +218,15 @@ export function AddToStarterPackSheet({
           </TouchableOpacity>
         </View>
       ) : rows.length === 0 ? (
-        <View className="items-center justify-center py-8 gap-3">
-          <RiRocket2Line width={40} height={40} fill={theme.colors.textSecondary} />
-          <Text className="text-muted-foreground text-sm text-center">
-            {t('starterPacks.addTo.empty', { defaultValue: 'You have no starter packs yet' })}
-          </Text>
-          <TouchableOpacity onPress={goCreate} className="bg-primary rounded-full px-5 py-2.5">
-            <Text className="text-primary-foreground text-sm font-semibold">
-              {t('starterPacks.create', { defaultValue: 'Create starter pack' })}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <EmptyState
+          compact
+          illustration="collections"
+          title={t('starterPacks.addTo.empty', { defaultValue: 'You have no starter packs yet' })}
+          action={{
+            label: t('starterPacks.create', { defaultValue: 'Create starter pack' }),
+            onPress: goCreate,
+          }}
+        />
       ) : (
         <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
           {rows.map((row) => (

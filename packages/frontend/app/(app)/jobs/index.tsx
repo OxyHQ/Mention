@@ -456,7 +456,7 @@ export default function JobsDiscoveryScreen() {
           subtitle={t('jobs.discovery.emptySubtitle', {
             defaultValue: 'Try a different search or clear a filter.',
           })}
-          sticker="jobsSearch"
+          illustration="search"
           containerStyle={{ paddingTop: 40 }}
         />
       );

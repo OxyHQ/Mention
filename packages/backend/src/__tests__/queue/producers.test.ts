@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getAccountErasureQueue: vi.fn(),
   inboxGetJob: vi.fn(),
   inboxRemove: vi.fn(),
+  deliveryGetJob: vi.fn(),
 }));
 
 vi.mock('../../queue/queues', () => ({
@@ -55,7 +56,11 @@ beforeEach(() => {
     getJob: mocks.inboxGetJob,
   });
   mocks.inboxGetJob.mockResolvedValue(undefined);
-  mocks.getDeliveryQueue.mockReturnValue({ add: mocks.deliveryAdd });
+  mocks.getDeliveryQueue.mockReturnValue({
+    add: mocks.deliveryAdd,
+    getJob: mocks.deliveryGetJob,
+  });
+  mocks.deliveryGetJob.mockResolvedValue(undefined);
   mocks.inboxAdd.mockResolvedValue(undefined);
   mocks.deliveryAdd.mockResolvedValue(undefined);
   mocks.getAccountErasureQueue.mockReturnValue({ add: mocks.erasureAdd });
@@ -286,6 +291,31 @@ describe('enqueueDelivery', () => {
     const secondJobId = mocks.deliveryAdd.mock.calls[1][2].jobId;
     expect(firstJobId).toBe(secondJobId);
     expectValidBullmqJobId(firstJobId);
+  });
+
+  it.each([
+    ['completed', true, false, 1],
+    ['failed', false, true, 1],
+    ['still waiting', false, false, 0],
+  ])('a Follow sent again over a %s job', async (_state, completed, failed, removals) => {
+    const remove = vi.fn();
+    mocks.deliveryGetJob.mockResolvedValue({
+      isCompleted: async () => completed,
+      isFailed: async () => failed,
+      remove,
+    });
+    const activityJson = { id: 'https://local/users/a/follows/1', type: 'Follow' };
+
+    await expect(
+      enqueueDelivery({
+        activityJson,
+        targetInbox: 'https://remote/inbox',
+        senderOxyUserId: 'oxy_alice',
+      }),
+    ).resolves.toBe(true);
+
+    expect(remove).toHaveBeenCalledTimes(removals);
+    expect(mocks.deliveryAdd).toHaveBeenCalledTimes(1);
   });
 
   it('omits the jobId (every enqueue is distinct) when the activity has no id', async () => {

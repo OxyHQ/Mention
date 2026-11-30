@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -243,9 +244,11 @@ const JobApplicationDetailSheet = ({
               </View>
             ))}
             {(notesQuery.data?.notes ?? []).length === 0 ? (
-              <Text className="text-muted-foreground text-[13px]">
-                {t('jobs.applications.noNotes', { defaultValue: 'No notes yet' })}
-              </Text>
+              <EmptyState
+                compact
+                illustration="writing"
+                title={t('jobs.applications.noNotes', { defaultValue: 'No notes yet' })}
+              />
             ) : null}
           </View>
         )}

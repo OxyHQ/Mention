@@ -228,7 +228,7 @@ export default function PokesScreen() {
               defaultValue:
                 'When someone pokes you, it will show up here. Poke your followers to get started!',
             })}
-            sticker="notificationsPokes"
+            illustration="notifications"
           />
           <SuggestedUsers
             title={t('pokes.peopleToFollow', { defaultValue: 'People you may know' })}

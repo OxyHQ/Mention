@@ -155,7 +155,7 @@ export default function TransparencySettingsPage() {
       ) : (
         <EmptyState
           title={t('transparency.list.empty')}
-          sticker="transparency"
+          illustration="privacy"
           containerStyle={{ paddingTop: 40 }}
         />
       )}

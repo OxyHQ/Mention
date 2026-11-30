@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { ComposeCharacterCount } from './ComposeCharacterCount';
 import { createMediaAttachmentKey } from '@/utils/composeUtils';
 import { consumeReplyComposerHandoff } from '@/utils/replyComposerHandoff';
@@ -33,7 +34,7 @@ import { composeStyles as styles } from './ComposeScreen.styles';
 import { RiBriefcase4Line } from '@oxy.so/bloom/icons/RiBriefcase4Line';
 import { logger } from '@oxy.so/core/logger';
 import { classifyApiError, normalizeApiError, type ApiErrorReason } from '@/utils/apiError';
-import { OxyAuthPrompt, useAuth, useOxy } from '@oxy.so/services/ui/client';
+import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { currentAccountId } from '@/lib/accountScope';
 import { getNormalizedUserHandle, type AccountNode, type FileMetadata } from '@oxy.so/core';
 import * as ExpoLocation from 'expo-location';
@@ -4520,7 +4521,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
  * Session gate for the composer. Creating a post requires a usable private
  * session, so mount the (hook-heavy) composer body only once auth has resolved
  * and a private bearer is available — otherwise show a spinner during the SSO
- * cold boot, or an `OxyAuthPrompt` for a signed-out viewer. Mirrors the
+ * cold boot, or an `SignInEmptyState` for a signed-out viewer. Mirrors the
  * settings-screen pattern (settings/fediverse/index.tsx) and prevents the composer
  * from running its submit path with no session.
  */
@@ -4545,7 +4546,8 @@ const ComposeScreen = ({ presentation = 'pushed' }: ComposeScreenProps) => {
           onBack={presentation === 'pushed' ? () => dismiss() : undefined}
           backLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
         />
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="journal"
           label={t('compose.signInRequired', { defaultValue: 'Sign in to post' })}
           description={t('compose.signInRequiredDesc', {
             defaultValue: 'You need to be signed in to write and publish a post.',

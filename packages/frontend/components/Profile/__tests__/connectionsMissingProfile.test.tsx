@@ -111,18 +111,18 @@ jest.mock('@/components/common/EmptyState', () => {
     View: RNView,
   } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    // Two empty states share this component: the missing profile (sticker
-    // `profileNotFound`) and an empty list, told apart by the sticker.
+    // Two empty states share this component: the missing profile (illustration
+    // `notFound`) and an empty list, told apart by the illustration.
     EmptyState: ({
       title,
       action,
       error,
-      sticker,
+      illustration,
     }: {
       title?: string;
       action?: { label: string; onPress: () => void };
       error?: { message: string; onRetry?: () => Promise<void> };
-      sticker?: string;
+      illustration?: string;
     }) =>
       error ? (
         <Pressable
@@ -133,8 +133,8 @@ jest.mock('@/components/common/EmptyState', () => {
         >
           <RNText>{error.message}</RNText>
         </Pressable>
-      ) : sticker !== 'profileNotFound' ? (
-        <RNView testID="connections-empty" accessibilityHint={sticker}>
+      ) : illustration !== 'notFound' ? (
+        <RNView testID="connections-empty" accessibilityHint={illustration}>
           <RNText>{title}</RNText>
         </RNView>
       ) : (
@@ -333,9 +333,7 @@ describe.each(['followers', 'following'])('the %s route', (tab) => {
     );
     const empty = byTestId(tree, 'connections-empty');
     expect(empty).toHaveLength(1);
-    expect(empty[0].props.accessibilityHint).toBe(
-      tab === 'followers' ? 'connectionsFollowers' : 'connectionsFollowing',
-    );
+    expect(empty[0].props.accessibilityHint).toBe('people');
   });
 });
 

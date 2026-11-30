@@ -14,7 +14,7 @@ jest.mock('@/services/muteService', () => ({
   },
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({
-  OxyAuthPrompt: () => null,
+  OxySignInButton: () => null,
   useAuth: () => ({
     isAuthenticated: true,
     canUsePrivateApi: true,

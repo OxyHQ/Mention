@@ -1,5 +1,6 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { memo, useMemo, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '@oxy.so/bloom/dialog';
 import { Item } from '@oxy.so/bloom/item';
@@ -67,9 +68,11 @@ function CodePickerDialogInner<Code extends string>({
       />
       <ScrollView style={{ maxHeight: 360, marginTop: 8 }} keyboardShouldPersistTaps="handled">
         {filtered.length === 0 ? (
-          <Text className="text-center text-sm text-muted-foreground py-6">
-            {t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
-          </Text>
+          <EmptyState
+            compact
+            illustration="search"
+            title={t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
+          />
         ) : (
           filtered.map((option) => (
             <Item

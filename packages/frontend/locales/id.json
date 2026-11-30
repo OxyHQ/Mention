@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Tidak ada organisasi yang cocok",
       "add": "Tambah pengalaman",
       "edit": "Edit pengalaman",
       "editRole": "Edit {{title}}",
@@ -1681,6 +1682,7 @@
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "Belum ada peserta",
     "title": "Ruang Live",
     "createRoom": "Buat Ruang",
     "signInRequired": "Masuk untuk bergabung ke ruang langsung",
@@ -2162,6 +2164,11 @@
       "threshold": "Ambang batas",
       "signInRequired": "Masuk untuk mengatur feed Untuk Kamu",
       "signInRequiredDesc": "Atur filter kualitas, interaksi, dan konten mana yang membentuk feed penemuanmu.",
+      "lessLikeThis": {
+        "title": "Postingan yang ingin Anda lihat lebih sedikit",
+        "unavailable": "Postingan ini sudah tidak tersedia",
+        "loadFailed": "Tidak dapat memuatnya"
+      },
       "categories": {
         "quality": "Kualitas",
         "engagement": "Interaksi",
@@ -2224,6 +2231,8 @@
     "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
   },
   "widgets": {
+    "emptyTrends": "Belum ada topik yang sedang tren",
+    "emptyRooms": "Belum ada ruang siaran langsung",
     "notifications": "Widget Notifikasi",
     "savedPosts": "Widget Postingan Tersimpan",
     "profileStats": "Widget Statistik Profil",
@@ -2399,6 +2408,12 @@
     "deletePost": "Hapus postingan",
     "deleteConfirmMessage": "Yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan.",
     "cancel": "Batal",
+    "lessLikeThis": "Tampilkan lebih sedikit yang seperti ini",
+    "lessLikeThisDone": "Dimengerti. Terima kasih sudah memberi tahu kami.",
+    "lessLikeThisUndo": "Urungkan",
+    "lessLikeThisUndone": "Diurungkan. Postingan kembali saat feed disegarkan.",
+    "lessLikeThisFailed": "Tidak dapat menyimpan. Coba lagi.",
+    "lessLikeThisUndoFailed": "Tidak dapat mengurungkan. Coba lagi.",
     "reportPost": "Laporkan postingan",
     "copyLink": "Salin tautan",
     "muteUser": "Bisukan @{{username}}",
@@ -2704,6 +2719,7 @@
     "moreCollectionProducts": "Muat lagi · {{title}}"
   },
   "memberships": {
+    "noReports": "Belum ada laporan",
     "benefitRead": "Baca konten anggota",
     "benefitDiscuss": "Ikut berdiskusi",
     "benefitVote": "Berikan suara dalam jajak pendapat",

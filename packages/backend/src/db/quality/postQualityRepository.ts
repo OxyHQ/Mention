@@ -1,6 +1,6 @@
 /**
- * The rules' rows of `post_quality`: the posts the pure judge rejects. Other
- * judges' rows are never touched here.
+ * The rows of `post_quality`. The writes are the rules' alone: the posts the pure
+ * judge rejects. Other judges' rows are only read here, never touched.
  */
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -31,6 +31,18 @@ export async function findRuleVerdicts(
     .from(postQuality)
     .where(byRules(postIds));
   return rows.map((row) => ({ ...row, reason: row.reason ?? '' }));
+}
+
+/** Every judge's rows for these posts: a primary-key lookup, `post_id` first. */
+export async function findPostVerdicts(
+  postIds: readonly string[],
+  executor: DatabaseOrTransaction,
+): Promise<Array<typeof postQuality.$inferSelect>> {
+  if (postIds.length === 0) return [];
+  return executor
+    .select()
+    .from(postQuality)
+    .where(inArray(postQuality.postId, [...postIds]));
 }
 
 /**

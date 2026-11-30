@@ -19,9 +19,15 @@ export interface BatchPost {
   post: QualityPost | undefined;
 }
 
-/** One verdict per post, in order; `undefined` for one that was not read. */
-export function judgeBatch(items: readonly BatchPost[]): Array<QualityVerdict | undefined> {
-  const { sampleSize } = MtnConfig.feed.recommendationQuality.imageFarm;
+/**
+ * One verdict per post, in order; `undefined` for one that was not read. A
+ * `known` history stands in for an author the set shows too few originals of.
+ */
+export function judgeBatch(
+  items: readonly BatchPost[],
+  known?: ReadonlyMap<string, AuthorImageHistory>,
+): Array<QualityVerdict | undefined> {
+  const { sampleSize, minSample } = MtnConfig.feed.recommendationQuality.imageFarm;
   const histories = new Map<string, AuthorImageHistory>();
   for (const { authorKey, isReply, post } of items) {
     if (!post || isReply) continue;
@@ -30,7 +36,11 @@ export function judgeBatch(items: readonly BatchPost[]): Array<QualityVerdict | 
     addToImageHistory(history, post);
     histories.set(authorKey, history);
   }
+  const historyOf = (authorKey: string) => {
+    const seen = histories.get(authorKey);
+    return seen && seen.sample >= minSample ? seen : (known?.get(authorKey) ?? seen);
+  };
   return items.map(
-    ({ authorKey, post }) => post && judgePost(post, { imageHistory: histories.get(authorKey) }),
+    ({ authorKey, post }) => post && judgePost(post, { imageHistory: historyOf(authorKey) }),
   );
 }

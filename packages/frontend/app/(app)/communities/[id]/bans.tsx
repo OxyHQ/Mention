@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback } from 'react';
 import { Text, View } from 'react-native';
@@ -109,9 +110,13 @@ function CommunityBansScreen() {
               })}
             </Text>
           ) : bans.length === 0 ? (
-            <Text className="text-muted-foreground text-[14px] px-4 py-6">
-              {t('communities.noBans', { defaultValue: 'Nobody is banned from this community.' })}
-            </Text>
+            <EmptyState
+              compact
+              illustration="privacy"
+              title={t('communities.noBans', {
+                defaultValue: 'Nobody is banned from this community.',
+              })}
+            />
           ) : (
             bans.map(renderBan)
           )}

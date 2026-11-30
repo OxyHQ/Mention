@@ -26,6 +26,7 @@ import {
   SUBSCRIBER_NOTIFICATION_BACKOFF_BASE_MS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
+  MEDIA_EDGE_PURGE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS,
   POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
   INBOX_REMOVAL_MAX_DELAYED,
@@ -67,6 +68,13 @@ const DELIVERY_DRAIN_BUDGET_BYTES = Math.floor(
   (QUEUE_CAPACITY[FEDERATION_DELIVERY_QUEUE].payload?.budgetBytes ?? 0) *
     DELIVERY_DRAIN_RESERVE_BUDGET_FACTOR,
 );
+/** The BullMQ job name of each kind of edge purge (a label in the queue's UI). */
+const EDGE_PURGE_JOB_NAMES: Record<PostPageEdgePurgeJobData['kind'], string> = {
+  posts: 'post-pages',
+  author: 'author-pages',
+  media: 'media-tags',
+};
+
 /** Room left to a person's own action while sweeps queue page purges. */
 const EDGE_PURGE_SWEEP_MAX_PENDING = QUEUE_CAPACITY[POST_PAGE_EDGE_PURGE_QUEUE].maxPending / 2;
 
@@ -166,6 +174,14 @@ export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
   const jobId = activityId
     ? `delivery-${shortHash(`${data.targetInbox}|${activityId}`)}`
     : undefined;
+
+  // A Follow keeps one activity id for its pair of accounts, and BullMQ ignores
+  // an add for an id it holds: a retained finished job would swallow the Follow
+  // sent again (after a failure, a rejection or an unfollow).
+  if (jobId && data.activityJson.type === 'Follow') {
+    const held = await queue.getJob(jobId);
+    if (held && ((await held.isCompleted()) || (await held.isFailed()))) await held.remove();
+  }
 
   const enforced = queueAdmissionMode() === 'enforce';
   if (enforced && (await isDeliveryOverflowing(queue))) {
@@ -361,11 +377,12 @@ export async function enqueuePostPageEdgePurge(
         : {}),
     },
     () =>
-      queue.add(data.kind === 'posts' ? 'post-pages' : 'author-pages', data, {
+      queue.add(EDGE_PURGE_JOB_NAMES[data.kind], data, {
         ...(jobId ? { jobId } : {}),
         priority: options.priority,
         delay: options.delayMs,
-        attempts: POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
+        attempts:
+          data.kind === 'media' ? MEDIA_EDGE_PURGE_JOB_ATTEMPTS : POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
         backoff: { type: 'exponential', delay: POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS },
       }),
   );

@@ -86,6 +86,25 @@ router.get('/search', async (req: Request, res: Response) => {
 });
 
 /**
+ * GET /api/topics/:slug/related
+ * The topics Oxy's shared catalogue has learned are related to this one, for the
+ * picker that offers more once you choose one. Query: limit (max 50), locale.
+ */
+router.get('/:slug/related', async (req: Request, res: Response) => {
+  try {
+    const limit = resolvePageLimit(req.query.limit, { fallback: 20, max: 50 });
+    const locale = queryString(req.query.locale);
+    const related = await topicService.getRelated(String(req.params.slug), limit, locale);
+    res.json({ related });
+  } catch (error) {
+    if ((error as { status?: unknown } | null)?.status === 404) {
+      return res.status(404).json({ error: 'Topic not found' });
+    }
+    res.status(500).json({ error: 'Failed to fetch related topics' });
+  }
+});
+
+/**
  * GET /api/topics/:slug
  * Get a single topic by slug.
  */

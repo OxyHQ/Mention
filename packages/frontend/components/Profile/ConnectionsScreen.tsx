@@ -22,7 +22,6 @@ import { VirtualList } from '@oxy.so/bloom/list';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { EmptyState } from '@/components/common/EmptyState';
-import type { EmptyStateStickerName } from '@/lib/stickers';
 import { actorWriter } from '@/lib/actorCache';
 import { useAuth, type CacheableUser } from '@oxy.so/services/ui/client';
 import { Error as ErrorComponent } from '@/components/Error';
@@ -52,14 +51,6 @@ interface ConnectionsPage {
   users: ConnectionUser[];
   nextCursor?: string;
 }
-
-/** The catalogue sticker each tab shows when it has nobody to list. */
-const EMPTY_STICKER_BY_TAB: Record<TabType, EmptyStateStickerName> = {
-  followers: 'connectionsFollowers',
-  following: 'connectionsFollowing',
-  'who-may-know': 'connectionsRecommendations',
-  'in-common': 'connectionsInCommon',
-};
 
 /**
  * How long a fetched who-may-know page stays fresh before React Query refetches
@@ -537,7 +528,7 @@ function ConnectionsContent({
       <EmptyState
         title={getEmptyMessage()}
         subtitle={getEmptySubtitle() || undefined}
-        sticker={EMPTY_STICKER_BY_TAB[activeTab]}
+        illustration="people"
         containerStyle={{ paddingTop: 60 }}
       />
     );

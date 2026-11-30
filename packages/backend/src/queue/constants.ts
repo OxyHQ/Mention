@@ -384,6 +384,28 @@ export const POST_PAGE_EDGE_PURGE_PRIORITY_ACTION = 1;
 export const POST_PAGE_EDGE_PURGE_PRIORITY_AUTHOR = 2;
 export const POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP = 5;
 
+/**
+ * Pacing of federated-media tag purges in one zone (`services/media/mediaEdgePurge.ts`).
+ * Tag purges have their own Cloudflare budget, and on Free (mention.earth since
+ * 2026-11-28, oxy-infra runbook 74) it is 5 calls a minute per account with a
+ * bucket of 25, shared by every Free zone of the account. So one request's first
+ * {@link MEDIA_EDGE_PURGE_BURST} calls per zone go at once, and each later one
+ * {@link MEDIA_EDGE_PURGE_SPACING_MS} after the one before it: inside the Free
+ * rate, and leaving most of the bucket to everything else. A 429 is retried
+ * with the queue's backoff anyway.
+ */
+export const MEDIA_EDGE_PURGE_BURST = 10;
+
+/**
+ * Attempts of a media purge job: 1 initial + 14 retries, exponential from 5 s,
+ * about 23 hours in all. A media answer stays at the edge for a day (a poster a
+ * week), not a post page's five minutes, so a purge is worth retrying for as
+ * long as the entry can still be served. Waits for the Free-plan budget
+ * (`freePlanPurgeBudget.ts`) spend no attempt.
+ */
+export const MEDIA_EDGE_PURGE_JOB_ATTEMPTS = 15;
+export const MEDIA_EDGE_PURGE_SPACING_MS = 12 * MS_PER_SECOND;
+
 // --- Queue memory bounds ------------------------------------------------------
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
