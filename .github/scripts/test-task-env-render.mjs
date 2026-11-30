@@ -37,6 +37,8 @@ const OPTIONAL_SAMPLES = {
   FEED_ENGAGEMENT_RANKS: 'on',
   APPLE_TEAM_ID: 'ABCDE12345',
   ANDROID_APP_SIGNING_SHA256: Array(32).fill('AB').join(':'),
+  FEDERATION_RETENTION_NIGHTLY_MAX_DELETES: '100000',
+  FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC: '02-07',
 };
 /** A switch value that is accepted and is not the default, where it is not `off`. */
 const SWITCH_SAMPLES = {

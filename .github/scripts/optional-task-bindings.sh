@@ -110,6 +110,13 @@ validate_env_value() {
     INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT)
       [[ "$value" =~ ^[1-9][0-9]{0,2}$ ]] && (( value <= 200 ))
       ;;
+    FEDERATION_RETENTION_NIGHTLY_MAX_DELETES)
+      [[ "$value" =~ ^[1-9][0-9]{0,5}$ ]] && (( value <= 100000 ))
+      ;;
+    FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC)
+      [[ "$value" =~ ^([01]?[0-9]|2[0-3])-([01]?[0-9]|2[0-4])$ ]] &&
+        (( 10#${value%-*} != 10#${value#*-} ))
+      ;;
     *)
       echo "::error::$name has no validation rule in optional-task-bindings.sh; add one before making it optional." >&2
       return 2
@@ -129,7 +136,9 @@ switch_values() {
       ;;
     FEDERATION_ORIGIN_TOTALS_DISPLAY) echo 'off on' ;;
     FEDERATION_SIGNATURE_POLICY) echo 'report off enforce' ;;
-    FEDERATION_ORIGIN_PEOPLE | FEDERATION_ORIGIN_CHANGES | QUALITY_STORE) echo 'off shadow enforce' ;;
+    FEDERATION_ORIGIN_PEOPLE | FEDERATION_ORIGIN_CHANGES | FEDERATION_RETENTION_NIGHTLY | QUALITY_STORE)
+      echo 'off shadow enforce'
+      ;;
     QUALITY_ACCOUNT_REVIEW) echo 'true false' ;;
     *) return 1 ;;
   esac
