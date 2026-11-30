@@ -1,20 +1,41 @@
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { logger } from '../../utils/logger';
+import { mget } from './userSummaryCache';
 
 /** Longer than this and the profile answers without the figure rather than waiting for it. */
 const READ_DEADLINE_MS = 1500;
 
 /**
- * The account's public reputation total: the figure Oxy serves anyone who is not
- * the subject (`GET /reputation/:userId/balance`, cached by the SDK for two
- * minutes and dropped when an award lands). Mention computes nothing; the stat
- * is Oxy's number, carried on the same response as the post counts so the
- * profile's stats arrive together.
+ * The handle Oxy's profile read is keyed by: the cached identity's when a feed
+ * already resolved this account (ten minutes), otherwise one Oxy user read (the
+ * SDK keeps it five). Oxy serves no profile by id.
+ */
+async function usernameOf(oxyUserId: string): Promise<string | undefined> {
+  const cached = (await mget([oxyUserId])).get(oxyUserId)?.user.username;
+  if (cached) return cached;
+  return (await getServiceOxyClient().users.get(oxyUserId)).username;
+}
+
+async function readTotal(oxyUserId: string): Promise<number | undefined> {
+  const username = await usernameOf(oxyUserId);
+  if (!username) return undefined;
+  // The profile read carries Oxy's public `reputationTotal`, the figure
+  // `GET /reputation/:userId/balance` serves anyone but the subject, under
+  // Mention's service identity (that balance route takes only a person's
+  // session or no credential, and no credential shares one per-IP budget).
+  const profile = await getServiceOxyClient().users.byUsername(username);
+  return profile.reputationTotal;
+}
+
+/**
+ * The account's public reputation total, Oxy's own number: Mention computes
+ * nothing. Carried on the same response as the post counts so the profile's
+ * stats arrive together.
  *
  * `undefined` for "nothing to show": no reputation yet (zero is not a figure),
  * and also a failed or slow read. FAIL-OPEN, since the stat is descriptive and
- * must never turn a profile into an error. Only `total` is read; the balance's
- * tier is never passed on (it doubles as the sanction marker).
+ * must never turn a profile into an error. Only the total is read; the account's
+ * tier (which doubles as the sanction marker) is never passed on.
  */
 export async function loadPublicReputationTotal(oxyUserId: string): Promise<number | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,13 +43,8 @@ export async function loadPublicReputationTotal(oxyUserId: string): Promise<numb
     const deadline = new Promise<null>((resolve) => {
       timer = setTimeout(() => resolve(null), READ_DEADLINE_MS);
     });
-    const balance = await Promise.race([
-      getServiceOxyClient().reputation.balance(oxyUserId),
-      deadline,
-    ]);
-    return balance && Number.isFinite(balance.total) && balance.total > 0
-      ? balance.total
-      : undefined;
+    const total = await Promise.race([readTotal(oxyUserId), deadline]);
+    return typeof total === 'number' && Number.isFinite(total) && total > 0 ? total : undefined;
   } catch (error) {
     logger.warn('[ProfileDesign] Reputation total unavailable', { oxyUserId, error });
     return undefined;
