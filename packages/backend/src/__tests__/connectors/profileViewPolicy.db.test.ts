@@ -354,7 +354,7 @@ describe('an enforced profile view', () => {
 
     expect(await view('remote', SIGNED_OUT)).toBe(false);
     federatedProfileSync.refreshOnProfileView(scope.user('remote'), SIGNED_OUT);
-    await settle();
+    await settle(() => expect(decisions('posts')).toEqual(['signed_out:over_global:2']));
 
     expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
     expect(mocks.refreshActorInBackground).not.toHaveBeenCalled();
@@ -435,7 +435,10 @@ describe('the follow-graph crawl a view starts', () => {
     if (followed) await follow(actor.uri);
 
     crawlGraphForView(actor, work, viewer);
-    await settle(crawls > 0 ? () => expect(mocks.crawl).toHaveBeenCalledTimes(crawls) : undefined);
+    await settle(() => {
+      expect(decisions(work)).not.toEqual([]);
+      expect(mocks.crawl).toHaveBeenCalledTimes(crawls);
+    });
 
     expect(mocks.crawl).toHaveBeenCalledTimes(crawls);
   });
