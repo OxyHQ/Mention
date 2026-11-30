@@ -1,5 +1,5 @@
 import commerceRoutes from './routes/commerce';
-import { postWriteRateLimiter } from './middleware/security';
+import { mediaRateLimiter, postWriteRateLimiter } from './middleware/security';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
@@ -237,7 +237,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
     federationContent: federationContentRoutes,
     media: express
       .Router()
-      .use(postWriteRateLimiter, createOptionalMcpAuth(), optionalAuth, mediaRoutes),
+      .use(mediaRateLimiter, createOptionalMcpAuth(), optionalAuth, mediaRoutes),
     crowdSourceWebhook: createCrowdSourceWebhookRoutes(),
     oxyAccountEvents: createOxyAccountEventsRoutes(),
     oxyFileEvents: createOxyFileEventsRoutes(),

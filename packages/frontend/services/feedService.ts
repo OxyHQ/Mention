@@ -187,7 +187,7 @@ interface PublicReadRequestConfig {
   /**
    * Transport-level retry (`@oxy.so/core`'s linked client). Feed reads pass
    * `false` and keep one policy of their own — see {@link readFeedPage}. Inert
-   * on the anonymous axios path, which has no retry to turn off.
+   * on the anonymous public client (`utils/publicHttp`), which has no retry to turn off.
    */
   retry?: boolean;
 }

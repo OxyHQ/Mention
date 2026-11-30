@@ -62,6 +62,7 @@ vi.mock('../../db/federation/followRepository', () => ({ distinctRemoteActorUris
 import { config } from '../../config';
 import { getBlockedDomainPolicy } from '../../connectors/activitypub/federationBlockPolicy';
 import mediaRoutes from '../../routes/media';
+import { metrics } from '../../utils/metrics';
 
 const app = express();
 app.use('/media', mediaRoutes);
@@ -170,6 +171,18 @@ describe('media left at its origin', () => {
   });
 });
 
+describe('the proxy request budget', () => {
+  it.each([
+    ['off', '240'],
+    ['shadow', '240'],
+    ['enforce', '600'],
+  ])('is, with unrequested media %s, %s requests a minute', async (mode, budget) => {
+    federation.unrequestedMedia = mode;
+
+    expect((await request(app).get('/media/proxy')).headers['ratelimit-limit']).toBe(budget);
+  });
+});
+
 describe('a host federation policy blocks', () => {
   it.each(['/media/proxy', '/media/poster'])('is refused by %s under enforce', async (path) => {
     federation.unrequestedMedia = 'enforce';
@@ -180,6 +193,20 @@ describe('a host federation policy blocks', () => {
     expect(h.safeFetch).not.toHaveBeenCalled();
     expect(h.lookupCacheRow).not.toHaveBeenCalled();
   });
+
+  it.each(['proxy', 'poster'])(
+    'is counted under the %s route that refused it',
+    async (endpoint) => {
+      federation.unrequestedMedia = 'enforce';
+      metrics.reset();
+
+      await request(app).get(`/media/${endpoint}`).query({ url: BLOCKED });
+
+      expect(metrics.getSeries('media_proxy_blocked_host_total').map((s) => s.labels)).toEqual([
+        { endpoint },
+      ]);
+    },
+  );
 
   it('is refused when a redirect lands there', async () => {
     federation.unrequestedMedia = 'enforce';

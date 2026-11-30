@@ -136,24 +136,15 @@ class TopicService {
     });
   }
 
+  // Errors propagate on purpose: an Oxy failure turned into `[]` reads as "no
+  // topics exist" and the picker cannot tell it from an empty catalogue. The
+  // routes answer a throw with a 5xx, which the client shows as a retryable error.
   async getCategories(locale?: string): Promise<TopicData[]> {
-    try {
-      const oxy = getServiceOxyClient();
-      return await oxy.topics.categories(locale);
-    } catch (error) {
-      logger.error('[TopicService] Failed to get categories via Oxy API:', error);
-      return [];
-    }
+    return getServiceOxyClient().topics.categories(locale);
   }
 
   async search(query: string, limit: number = 10): Promise<TopicData[]> {
-    try {
-      const oxy = getServiceOxyClient();
-      return await oxy.topics.search(query, limit);
-    } catch (error) {
-      logger.error('[TopicService] Failed to search topics via Oxy API:', error);
-      return [];
-    }
+    return getServiceOxyClient().topics.search(query, limit);
   }
 
   async list(options: {
@@ -163,28 +154,22 @@ class TopicService {
     offset?: number;
     locale?: string;
   }): Promise<{ topics: TopicData[]; total: number }> {
-    try {
-      const oxy = getServiceOxyClient();
-      return await oxy.topics.list({
-        type: options.type,
-        q: options.query,
-        limit: options.limit,
-        offset: options.offset,
-        locale: options.locale,
-      });
-    } catch (error) {
-      logger.error('[TopicService] Failed to list topics via Oxy API:', error);
-      return { topics: [], total: 0 };
-    }
+    return getServiceOxyClient().topics.list({
+      type: options.type,
+      q: options.query,
+      limit: options.limit,
+      offset: options.offset,
+      locale: options.locale,
+    });
   }
 
+  /** `null` only when Oxy says the topic does not exist; any other failure throws. */
   async getBySlug(slug: string): Promise<TopicData | null> {
     try {
-      const oxy = getServiceOxyClient();
-      return await oxy.topics.get(slug);
+      return await getServiceOxyClient().topics.get(slug);
     } catch (error) {
-      logger.error('[TopicService] Failed to get topic via Oxy API:', error);
-      return null;
+      if ((error as { status?: unknown } | null)?.status === 404) return null;
+      throw error;
     }
   }
 

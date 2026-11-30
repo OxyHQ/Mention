@@ -77,8 +77,6 @@ export interface ProfileCardData {
    */
   kind?: AccountKind;
   character?: AvatarCharacter;
-  isAgent?: boolean;
-  isAutomated?: boolean;
   instance?: string;
   federation?: {
     domain?: string;
@@ -218,8 +216,6 @@ export function ProfileCard({
               verified={resolved.verified}
               isFederated={resolved.isFederated}
               kind={resolved.kind}
-              isAgent={resolved.isAgent}
-              isAutomated={resolved.isAutomated}
               style={IDENTITY_STYLE}
             />
             {meta ? (

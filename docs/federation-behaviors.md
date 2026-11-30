@@ -325,13 +325,18 @@ before anything is resolved, fetched or written, whether an inbound activity get
 that work:
 
 - **A boost** (an `Announce` of an object): the booster is followed here, or the
-  boosted post is a local one. A followed community that boosts by IRI is a
-  followed booster, and a follow of a Bluesky account covers its Bridgy Fed
-  actor. A pending follow is not a follow, as for a `Create`.
+  boosted post is a local one: written here, or federated in and now belonging to
+  an account here (no remote actor row names its author, or the author holds a
+  signing key or a follow edge of a local account; decided from those rows, without
+  asking Oxy). A followed community that boosts by IRI is a followed booster, and a
+  follow of a Bluesky account covers its Bridgy Fed actor. A pending follow is not
+  a follow, as for a `Create`.
 - **A relayed `Create`** (below): the community is followed, or the embedded
   copy's author is, or its object replies to or mentions a local user — the
   `Create`'s own grounds, asked before the activity is verified at its origin.
-  Relayed `Update`, `Delete`, `Like` and `Undo` are not asked: they only act on
+  An embedded copy that does not say who the post is for (no object, or neither
+  `to` nor `cc`) is not judged: the `Create`'s own gate decides on the verified
+  one. Relayed `Update`, `Delete`, `Like` and `Undo` are not asked: they only act on
   what is already held.
 - **An `Update` of a post**: the post is looked up first and the sender resolved
   only when it is held. An unheld one takes the `Create` path, whose gate comes
@@ -632,8 +637,8 @@ already deciding how much to copy).
 The share never writes `pending` or `failed`, so no empty profile starts polling because of it: a
 reopened walk stays `complete`, with its saved cursor saying it is under way, and an unfinished
 one keeps its status until it ends. A build without the share leaves a `complete` row alone and
-resumes any other from its cursor. A Bluesky walk cut short on probation is resumed from its saved
-cursor by `resumeFollowedAtprotoHistories` (import admission below).
+resumes any other from its cursor. A Bluesky walk cut short on probation is started again from the
+newest page by `resumeFollowedAtprotoHistories` (import admission below).
 
 `FEDERATION_DISCOVERY_ADMISSION` is `off` (old behaviour), `shadow` (only logs
 `[FedSync] discovery admission` lines, measured in Logs Insights) or `enforce` (default).
@@ -700,19 +705,23 @@ requested one. **Probation**, for every other account:
 
 - **A cap:** at most `PROBATION_POST_LIMIT` (20) of its posts per read, counting posts
   already held. A Bluesky history walk is one read: it reads one page of 20 and stops,
-  keeping its cursor, and a follow resumes it (`resumeFollowedAtprotoHistories`).
+  keeping its cursor to say it was cut short. A follow, direct or of the account's
+  Bridgy Fed actor, starts it again from the newest page
+  (`resumeFollowedAtprotoHistories`), so a post that page refused is met again.
 - **The quality judge** drops junk, with each author's image history counted from the same
   read. A post it cannot read is kept. The ActivityPub discovery backfill is the exception:
   its notes stay with the screen below (`FEDERATION_DISCOVERY_ADMISSION` and
   `FEDERATION_IMPORT_QUALITY`) and are only counted here.
 - **No new account for a mention.** A mention inside such a post, or inside the context it
-  imports, names an account only when one is already held. Otherwise it stays a link to the
-  source profile (`[@@handle](https://…)`). A later requested read of an ActivityPub post
-  resolves it; a Bluesky post keeps the link.
+  imports, names an account only when one is already held, under its actor URI or a profile
+  URL of it. Otherwise it stays a link to the source profile (`[@@handle](https://…)`). A
+  later requested read of an ActivityPub post resolves it; a Bluesky post keeps the link. A
+  mention a stored body already renders is never turned back into a link.
 
 A post already stored is never judged, dropped or counted. Context only a dropped post
-needed is not imported. A reposted post is context: the repost and its original are written
-as before.
+needed is not imported; a dropped post that something imported needs is kept as its context,
+with its own parent and quote. A reposted post is context: the repost and its original are
+written as before.
 
 **Where the signed-out signal comes from.** A profile view and `GET /federation/actor/posts`
 pass `anonymousViewer`. A caller that reads a profile for a viewer passes it the same way
@@ -736,8 +745,11 @@ filter ispresent(federation_import_admission_total)
 | stats sum(federation_import_admission_total) by mode, road, reason, decision, rule
 ```
 
-**Rolling back** is `FEDERATION_IMPORT_ADMISSION=shadow` (or `off`) and a restart. Posts
-dropped meanwhile are imported by a later read; Bluesky mentions kept as links stay links.
+**Rolling back** is `FEDERATION_IMPORT_ADMISSION=shadow` (or `off`) and a restart. A post
+dropped meanwhile is imported when a later read reaches it: the newest page of an account on
+its next read, older Bluesky history when the walk cut short is reopened by a follow or by
+opening the profile. A post that no read reaches again is not imported. Bluesky mentions
+kept as links stay links.
 
 ## Media of posts nobody asked for (`originMedia.ts`)
 
@@ -750,14 +762,16 @@ at its origin instead, served through `/media/proxy`.
 of an `UnrequestedImport` (an automatic read of an account nobody here follows,
 and the context it imports). So `FEDERATION_IMPORT_ADMISSION=off` also means
 everything is copied. The author is checked once more per item, so an account
-followed here that is quoted or replied to by a stranger is copied.
+followed here that is quoted or replied to by a stranger is copied. A pending
+follow counts here: somebody asked. What a followed member's note on an
+unfollowed community's page replies to or quotes is asked for too.
 
 Even then an item is copied, as before, when:
 
 | Rule                 | Item                                                                      |
 | -------------------- | ------------------------------------------------------------------------- |
 | `requested`          | somebody asked for the post (or it names no author)                       |
-| `followed`           | its author is followed here                                               |
+| `followed`           | its author is followed here, or a follow is pending                       |
 | `follows_unreadable` | the follows could not be read                                             |
 | `expiring_url`       | a signed or time-limited URL, or a Meta, TikTok or Discord media host     |
 | `video_format`       | a video that is not `.mp4`, `.m4v`, `.mov` or `.m3u8`                     |
@@ -773,9 +787,14 @@ duration and alt text. An edit of such a post leaves its media there too, until
 its author is followed.
 
 - **The proxy queues no copy** of a URL every holding post left at the origin,
-  while nobody here follows their authors (`post_media_media_id_idx`), nor of the
-  segments of such a playlist (`origin=1` on the rewritten URIs). Following the
-  author lets the next view cache it, as any remote media.
+  while nobody here follows or has asked to follow their authors
+  (`post_media_media_id_idx`), nor of the segments of such a playlist (`origin=1`
+  on the rewritten URIs). Following the author lets the next view cache it, as any
+  remote media. So does a signed-in person opening the profile, for the posts that
+  read meets again (`releaseOriginMedia`).
+- **Request budgets.** `/media/proxy` takes 600 requests a minute from one address
+  instead of 240, since the CDN no longer serves these files. Posters stay at 60:
+  each one runs ffmpeg.
 - **Blocked hosts.** `/media/proxy` and `/media/poster` answer 403 for a host on
   the published blocklist, redirects included. Matching is the blocklist's exact
   host, so a blocked instance's separate file host needs its own entry.
@@ -796,8 +815,9 @@ its author is followed.
   `not_rehosted`. Browsers may keep a proxied response for a day.
 - A video that declares no duration stays eligible for the Videos lanes however
   short, since an unknown duration qualifies and Oxy never measures it.
-- Nothing copies these later on its own. A transport copy merged from a second
-  network may still be hosted.
+- Nothing copies these later on its own: a copy is queued only by a view after a
+  follow or a signed-in profile read, as above. A transport copy merged from a
+  second network may still be hosted.
 
 A domain purge needs nothing new: it removes the posts and any cache rows for
 their URLs, and there is no Oxy file to delete.
@@ -812,7 +832,8 @@ their URLs, and there is no Oxy file to delete.
   and it leaves out video posters and Oxy's own renditions. `enforce` downloads
   nothing, so it counts items only.
 - `media_proxy_origin_only_total` and `media_proxy_blocked_host_total`
-  (`enforce`): proxy requests streamed without queueing, and refused.
+  (`enforce`): proxy requests streamed without queueing, and refused (the latter
+  by `endpoint`, `proxy` or `poster`).
 
 ```
 filter ispresent(federation_media_hosting_total)
@@ -826,7 +847,8 @@ filter ispresent(federation_media_hosting_bytes_total)
 
 **Rolling back** is `FEDERATION_UNREQUESTED_MEDIA=shadow` (or `off`) and a
 restart: new imports are copied again and the proxy caches on view as before.
-Items stored meanwhile keep their remote URLs; no backfill copies them.
+Items stored meanwhile keep their remote URLs; no backfill copies them, and one
+whose origin has dropped it is gone.
 
 ## What a profile view spends (`connectors/profileViewAdmission.ts`)
 
@@ -902,13 +924,28 @@ carry is kept, and a post the origin no longer returns (Bluesky), or answers 404
 or 410 for (ActivityPub), only raises `miss_count`, to at most 3.
 
 Creating a row follows the locking in `db/posts/originEngagementRepository.ts`:
-legacy mirrored likes are marked first (Oxy says which accounts are remote, before
-the transaction; no answer, no row yet), then the post is locked and the likes
-made here counted. `included_likes` and `included_reposts` are the ActivityPub
-likes and reposts made here by accounts that share to the fediverse, at least a
-minute before the read.
+legacy mirrored likes are marked first, then the post is locked and the likes made
+here counted. Only an unmarked upvote written before 2026-11-29 22:00 UTC (when
+every mirrored like started being marked) can be a mirrored one. Its account is
+counted as made here only if Oxy lists it as not federated or, unlisted (Oxy
+lists no archived or restricted account), it left a signing key or a local follow
+edge; every other one is marked `'origin'`. Oxy is asked before the transaction;
+no complete answer, no row yet.
 
-The view refresh is bounded fleet-wide in Redis, and fails closed without it:
+`included_likes` and `included_reposts` are the likes and reposts made here, by
+accounts that share to the fediverse, at least a minute before the read, that
+Mention actually sends the origin: all of them to an ActivityPub origin, and on a
+Bluesky post stored through Bridgy Fed those of accounts that follow the bridge's
+actor (`https://bsky.brid.gy/bsky.brid.gy`), whose interactions it carries over.
+A native Bluesky post and an X one are sent nothing.
+
+The view refresh is bounded fleet-wide in Redis, and fails closed without it.
+Redis evicts keys with a TTL under memory pressure, so each process also holds the
+same ceilings and host backoffs in memory (`localGuard.ts`, `hostHold.ts`): with the keys lost, a
+host is sent at most this budget once per process, and a process told to wait
+still waits. One budgeted read is one request (the AppView is asked once, a signed
+fetch is not repeated unsigned; an ActivityPub read also costs one Oxy signature).
+`shadow` and `enforce` claim under separate keys.
 
 | Bound                | Value                                                             |
 | -------------------- | ----------------------------------------------------------------- |
@@ -917,8 +954,8 @@ The view refresh is bounded fleet-wide in Redis, and fails closed without it:
 | A post is read again | after 1 h under a day old, 6 h under a week, else a day           |
 | Redis, worst case    | 25,000 claim keys and the host backoffs, under 8 MB, all expiring |
 
-A 429 or 5xx rests that host for every task and gives the claim back, as does a
-request with no answer. A 401, 403, 404, a redirect or a document that is not the
+A 429 or 5xx rests that host for every task (for the `Retry-After` it named, 60 s
+to 6 h) and gives the claim back, as does a request with no answer. A 401, 403, 404, a redirect or a document that is not the
 post keeps that one post's claim and rests nothing. Metrics:
 `federation_origin_totals_total` (per post) and `federation_origin_request_total`.
 

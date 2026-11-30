@@ -16,14 +16,17 @@
     "The composer loads when /compose or /write opens (LazyComposeScreen)": "/packages/frontend/components/Compose/ComposeScreen\\.tsx$",
     "The composer's post builders load with the composer: the native camera page that shares them is a module fork, off web": "/packages/frontend/utils/postBuilder\\.ts$",
     "The feed builder loads only when creating or editing a feed": "/packages/frontend/components/feeds/FeedBuilder\\.tsx$",
+    "A feed's recommendation cards load on web with the first one a feed renders (components/Feed/interstitials/FeedInterstitialSlot.web), never with the page": "/packages/frontend/components/Feed/interstitials/(FeedInterstitial|InterstitialShell|SuggestedUsersInterstitial|SuggestedFeedsInterstitial|SuggestedStarterPacksInterstitial|SimilarAccountsInterstitial|TrendingTopicsInterstitial)\\.tsx$",
     "The profile media picker loads only when editing pinned media": "/packages/frontend/components/Profile/MediaPickerSheet\\.tsx$",
+    "The zoomable media viewer loads on web when the page is idle or on the first open (components/common/LazyZoomableGallery.web), never with the page": "/node_modules/@oxy\\.so/bloom/lib/module/zoomable-media-gallery/(ZoomableMediaGallery\\.web|ZoomableMediaGalleryBase)\\.js$",
     "The video replies panel loads when a video is open (LazyVideoReplies)": "/packages/frontend/components/videos/VideoReplies\\.tsx$",
     "The insights dashboard loads when /insights or /c/<handle>/insights opens (LazyInsightsView)": "/packages/frontend/components/insights/InsightsView\\.tsx$",
     "The settings dialog and its pages load on the first open request": "/packages/frontend/components/settings/(MentionSettingsModal|settingsPages)\\.tsx$",
     "LiveKit and the Syra rooms engine load with the first live-room request (LiveFeatureProviders)": "/node_modules/(livekit-client/|@syra\\.fm/sdk/lib/module/live/)",
     "Bloom's settings dialog loads with Mention's (screens outside it use settings-modal/rows)": "/node_modules/@oxy\\.so/bloom/lib/module/settings-modal/SettingsModalBase\\.js$",
-    "zod loads with the notification validators (lib/notificationValidation), its one way in; @syra.fm/sdk 0.18+ checks responses without it": "^/node_modules/zod/",
+    "The notification validators (types/validation, on lib/shapeCheck since zod left the app) load on first use, behind lib/notificationValidation's one import()": "/packages/frontend/(types/validation|lib/shapeCheck)\\.ts$",
     "Alia's chat sheet loads with the first Ask Alia (@gemies/sdk/ask loads it lazily)": "/node_modules/@gemies/sdk/src/components/GemieChatSheet\\.tsx$",
-    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$"
+    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$",
+    "Every insights surface (post insights sheet, dashboard, weekly recap) is one chunk (components/insights/insightsScreens), with the chart cards only it draws": "/node_modules/@oxy\\.so/bloom/lib/module/chart-cards/(index|RadarChartCard|ContributionsCard|SleepScoreCard|StepsCard|StageBarsCard|HeatmapChartCard)\\.js$"
   }
 }

@@ -1,5 +1,20 @@
-import { isAxiosError } from 'axios';
 import { isRecord } from '@/utils/isRecord';
+
+/**
+ * An HTTP client error carrying a `response`: axios's `AxiosError`, or the
+ * public client's `PublicHttpError` (`utils/publicHttp`) shaped like it. The
+ * same test as axios's own `isAxiosError`, without importing axios.
+ */
+interface HttpClientError {
+  isAxiosError: true;
+  code?: string;
+  message?: string;
+  response?: { status?: number; data?: unknown };
+}
+
+function isAxiosError(value: unknown): value is HttpClientError {
+  return isRecord(value) && value.isAxiosError === true;
+}
 
 /**
  * Normalized, transport-agnostic view of a caught error.

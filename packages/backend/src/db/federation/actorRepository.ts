@@ -44,6 +44,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  like,
   lt,
   lte,
   ne,
@@ -65,6 +66,10 @@ import {
   federatedFollows,
   knownBlueskyActorSql,
 } from '../schema/federation';
+import {
+  BRIDGY_BSKY_ACTOR_PREFIX,
+  didFromBridgyActorUri,
+} from '../../connectors/shared/bridgyActor';
 import type {
   FederatedActorField,
   FederatedActorRecord,
@@ -1773,6 +1778,11 @@ export async function findAtprotoFollowedSyncCandidates(
 const CATCH_UP_SHIFT_MS = 50 * 365 * 24 * 60 * 60 * 1000;
 const CATCH_UP_CEILING = new Date('2000-01-01T00:00:00.000Z');
 
+/** Whether a read stamp is a catch-up request rather than the time of a read. */
+export function isAtprotoCatchUpStamp(stamp: Date | null | undefined): boolean {
+  return stamp != null && stamp < CATCH_UP_CEILING;
+}
+
 /**
  * Put these Bluesky accounts back in the next periodic read: the live stream
  * named a post of theirs that could not be stored. The stamp becomes "long ago",
@@ -1795,6 +1805,25 @@ export async function requestAtprotoCatchUp(
     );
 }
 
+/**
+ * The Bluesky accounts followed through their Bridgy Fed actor: an accepted
+ * ActivityPub follow of `https://bsky.brid.gy/ap/<did>` follows the account, and
+ * {@link followedLocallySql}, which compares the stored URI, does not see it.
+ */
+async function findBridgeFollowedDids(db: DatabaseOrTransaction): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ uri: federatedFollows.remoteActorUri })
+    .from(federatedFollows)
+    .where(
+      and(
+        eq(federatedFollows.direction, 'outbound'),
+        eq(federatedFollows.status, 'accepted'),
+        like(federatedFollows.remoteActorUri, `${BRIDGY_BSKY_ACTOR_PREFIX}%`),
+      ),
+    );
+  return rows.flatMap((row) => didFromBridgyActorUri(row.uri) ?? []);
+}
+
 /** A Bluesky account whose post history the bounded backfill may advance. */
 export interface AtprotoHistoryCandidate extends AtprotoSyncCandidate {
   outboxBackfill: FederatedOutboxBackfillState;
@@ -1802,7 +1831,7 @@ export interface AtprotoHistoryCandidate extends AtprotoSyncCandidate {
 
 /**
  * atproto actors whose post history is unfinished and unlocked: every followed
- * account, and an account someone has opened (its posts were synced once) whose
+ * account (directly, or through its Bridgy Fed actor), and an account someone has opened (its posts were synced once) whose
  * whole history is at most `cheapPostsCount` posts — a page or two, so reading
  * all of it on discovery costs about what the profile view already did.
  *
@@ -1810,7 +1839,7 @@ export interface AtprotoHistoryCandidate extends AtprotoSyncCandidate {
  * requires an `outbox_url`, which an atproto actor never has, so the two never
  * pick each other's actors.
  *
- * ## Why two arms
+ * ## Why separate arms
  *
  * Written as one `followed OR cheap` filter, no index can serve it: the planner
  * read every atproto row (~117k heap pages on production, 2026-11-28, 1.1 s and
@@ -1823,8 +1852,9 @@ export interface AtprotoHistoryCandidate extends AtprotoSyncCandidate {
  *
  * The result is the same set in the same order: `(last_run_at nulls first, id)`
  * is a total order (`id` is unique), and the first `limit` rows of a union are
- * among the first `limit` of either arm. An account that is both followed and
- * cheap appears in both arms and is kept once.
+ * among the first `limit` of one arm. An account in several arms is kept once.
+ * The accounts followed through Bridgy Fed are a third arm, only when there are
+ * any: a short list of URIs under the same unique index.
  */
 export async function findAtprotoHistoryBackfillCandidates(
   now: Date,
@@ -1842,27 +1872,45 @@ export async function findAtprotoHistoryBackfillCandidates(
     asc(federatedActors.id),
   ];
   const followed = and(atprotoHistoryDueSql(federatedActors), unlocked, followedLocallySql());
+  const bridgedDids = await findBridgeFollowedDids(db);
+  const bridged =
+    bridgedDids.length > 0
+      ? and(
+          atprotoHistoryDueSql(federatedActors),
+          unlocked,
+          inArray(federatedActors.uri, bridgedDids),
+        )
+      : undefined;
+  /** The first `limit` ids of each arm, as one filter. */
+  const firstOfEach = (arms: ReadonlyArray<SQL | undefined>): SQL => {
+    const selects = arms.flatMap((arm) =>
+      arm
+        ? [
+            sql`(${db
+              .select({ id: federatedActors.id })
+              .from(federatedActors)
+              .where(arm)
+              .orderBy(...order)
+              .limit(limit)})`,
+          ]
+        : [],
+    );
+    return sql`${federatedActors.id} in (${sql.join(selects, sql` union `)})`;
+  };
   // The cheap arm's bound is the index's literal; any other bound keeps the
   // single filter, which answers the same question without the index.
   const where = options.followedOnly
-    ? followed
+    ? bridged
+      ? firstOfEach([followed, bridged])
+      : followed
     : cheapPostsCount === ATPROTO_CHEAP_HISTORY_POSTS
-      ? sql`${federatedActors.id} in ((${db
-          .select({ id: federatedActors.id })
-          .from(federatedActors)
-          .where(and(atprotoCheapHistorySql(federatedActors), unlocked))
-          .orderBy(...order)
-          .limit(limit)}) union (${db
-          .select({ id: federatedActors.id })
-          .from(federatedActors)
-          .where(followed)
-          .orderBy(...order)
-          .limit(limit)}))`
+      ? firstOfEach([and(atprotoCheapHistorySql(federatedActors), unlocked), followed, bridged])
       : and(
           atprotoHistoryDueSql(federatedActors),
           unlocked,
           or(
             followedLocallySql(),
+            bridgedDids.length > 0 ? inArray(federatedActors.uri, bridgedDids) : undefined,
             and(
               isNotNull(federatedActors.lastOutboxSyncAt),
               gt(federatedActors.postsCount, 0),
@@ -1884,10 +1932,33 @@ export async function findAtprotoHistoryBackfillCandidates(
 }
 
 /**
- * Reopen the history walk of every followed Bluesky account it was cut short for:
- * `complete` with a cursor still saved, which only a walk stopped at its probation
- * leaves (`connectors/atproto/accountSync.ts`). The followed accounts are reached
- * by their URIs, so this costs one index read per follow.
+ * A walk stopped at its probation (`connectors/atproto/accountSync.ts`), which is
+ * the only thing that leaves a `complete` walk with a cursor saved, starts again
+ * from the newest page. Not from the cursor: what the probation page refused
+ * (junk, or a post past the cap, as beside a pinned one) is above it, and a post
+ * already stored costs nothing to meet again.
+ */
+const RESTARTED_ATPROTO_WALK = {
+  outboxBackfillStatus: 'pending',
+  outboxBackfillCompletedAt: null,
+  outboxBackfillCursorUrl: null,
+  outboxBackfillPageCount: 0,
+  outboxBackfillImportedCount: 0,
+} as const;
+
+/** The atproto walks {@link RESTARTED_ATPROTO_WALK} applies to. */
+function cutAtprotoWalkSql(): SQL | undefined {
+  return and(
+    eq(federatedActors.protocol, 'atproto'),
+    eq(federatedActors.outboxBackfillStatus, 'complete'),
+    isNotNull(federatedActors.outboxBackfillCursorUrl),
+  );
+}
+
+/**
+ * Reopen the history walk of every followed Bluesky account it was cut short for,
+ * however it is followed. The followed accounts are reached by their URIs, so
+ * this costs one index read per follow.
  */
 export async function resumeFollowedAtprotoHistories(
   db: DatabaseOrTransaction = getDb(),
@@ -1902,19 +1973,36 @@ export async function resumeFollowedAtprotoHistories(
         eq(federatedFollows.network, 'atproto'),
       ),
     );
-  const resumed = await db
+  const bridgedDids = await findBridgeFollowedDids(db);
+  let resumed = 0;
+  // Two updates rather than one `OR`, so each reads its accounts by URI.
+  for (const accounts of [
+    inArray(federatedActors.uri, followed),
+    bridgedDids.length > 0 ? inArray(federatedActors.uri, bridgedDids) : undefined,
+  ]) {
+    if (!accounts) continue;
+    const rows = await db
+      .update(federatedActors)
+      .set(RESTARTED_ATPROTO_WALK)
+      .where(and(accounts, cutAtprotoWalkSql()))
+      .returning({ id: federatedActors.id });
+    resumed += rows.length;
+  }
+  return resumed;
+}
+
+/**
+ * Reopen one account's walk if it was cut short: for an account nobody follows,
+ * once import admission no longer holds it to a probation.
+ */
+export async function reopenCutAtprotoHistory(
+  actorId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  await db
     .update(federatedActors)
-    .set({ outboxBackfillStatus: 'pending', outboxBackfillCompletedAt: null })
-    .where(
-      and(
-        inArray(federatedActors.uri, followed),
-        eq(federatedActors.protocol, 'atproto'),
-        eq(federatedActors.outboxBackfillStatus, 'complete'),
-        isNotNull(federatedActors.outboxBackfillCursorUrl),
-      ),
-    )
-    .returning({ id: federatedActors.id });
-  return resumed.length;
+    .set(RESTARTED_ATPROTO_WALK)
+    .where(and(eq(federatedActors.id, actorId), cutAtprotoWalkSql()));
 }
 
 /**

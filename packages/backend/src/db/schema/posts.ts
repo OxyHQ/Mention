@@ -927,6 +927,15 @@ export const posts = pgTable(
     index('posts_written_by_oxy_user_id_idx')
       .on(t.writtenByOxyUserId)
       .where(sql`${t.writtenByOxyUserId} is not null`),
+    // Account erasure clears the live-room host an account was on other
+    // people's posts (`erasureSteps` posts.contentRoomHost). Without this the
+    // step was a sequential scan of all 14M posts (10 GB), past the 15 s
+    // statement timeout every time: one erasure retried 82 times in 8 hours
+    // and never finished (production, 2026-11-30). Every row but a live
+    // room's is NULL, so partial.
+    index('posts_content_room_host_idx')
+      .on(t.contentRoomHost)
+      .where(sql`${t.contentRoomHost} is not null`),
     /**
      * One NATIVE boost per account per post — the constraint that makes "have
      * you already boosted this?" answerable.

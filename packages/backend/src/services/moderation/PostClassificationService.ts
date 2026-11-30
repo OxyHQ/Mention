@@ -82,6 +82,7 @@ Use only the primary text field for topics, sentiment, intent, ranking scores an
 
 Fields:
 - topics: up to 5 lowercase, snake_case inferred topics/tags (e.g. "product_feedback", "feed", "machine_learning"). Inferred from content, NOT copied hashtags. Use [] if none.
+- entities: up to 5 specific, named real-world things the post is about: people, organisations, products, places, works or events (e.g. "Mark Zuckerberg", "MacBook Pro", "Real Madrid"). Use the common full name as people write it, in its original script, not snake_case. Only things named or unmistakably referred to in the text; never invent one, and never a generic noun (that is a topic). Use [] if none.
 - sentiment: one of "positive", "neutral", "negative", "mixed". Use "mixed" when the post is both positive and negative (e.g. constructive criticism).
 - intent: one of "question", "announcement", "feedback", "opinion", "complaint", "joke", "news", "personal_update", "other".
 - scores:
@@ -98,16 +99,16 @@ Important: negativity and toxicity are different. Constructive criticism is ofte
 
 Examples:
 Input: { "text": "I love how much faster the Mention feed feels now." }
-Output: { "topics": ["mention", "product_feedback", "feed"], "sentiment": "positive", "intent": "feedback", "scores": { "toxicity": 0, "constructiveness": 0.8, "spam": 0, "quality": 0.75, "controversy": 0, "negativity": 0 }, "confidence": 0.9 }
+Output: { "topics": ["mention", "product_feedback", "feed"], "entities": ["Mention"], "sentiment": "positive", "intent": "feedback", "scores": { "toxicity": 0, "constructiveness": 0.8, "spam": 0, "quality": 0.75, "controversy": 0, "negativity": 0 }, "confidence": 0.9 }
 
 Input: { "text": "The new feed still breaks when refreshing, but the direction is good." }
-Output: { "topics": ["mention", "product_feedback", "bugs", "feed"], "sentiment": "mixed", "intent": "feedback", "scores": { "toxicity": 0, "constructiveness": 0.85, "spam": 0, "quality": 0.8, "controversy": 0.1, "negativity": 0.45 }, "confidence": 0.88 }
+Output: { "topics": ["mention", "product_feedback", "bugs", "feed"], "entities": ["Mention"], "sentiment": "mixed", "intent": "feedback", "scores": { "toxicity": 0, "constructiveness": 0.85, "spam": 0, "quality": 0.8, "controversy": 0.1, "negativity": 0.45 }, "confidence": 0.88 }
 
 Input: { "text": "This is trash and everyone here is stupid." }
-Output: { "topics": ["general_complaint"], "sentiment": "negative", "intent": "complaint", "scores": { "toxicity": 0.85, "constructiveness": 0.05, "spam": 0, "quality": 0.15, "controversy": 0.5, "negativity": 0.95 }, "confidence": 0.9 }
+Output: { "topics": ["general_complaint"], "entities": [], "sentiment": "negative", "intent": "complaint", "scores": { "toxicity": 0.85, "constructiveness": 0.05, "spam": 0, "quality": 0.15, "controversy": 0.5, "negativity": 0.95 }, "confidence": 0.9 }
 
 Return a JSON array where each element is:
-{ "postIndex": <number>, "topics": [...], "sentiment": "...", "intent": "...", "scores": { ... }, "confidence": <number>, "safety": { "classification": "general" | "mature" | "unrated" } }
+{ "postIndex": <number>, "topics": [...], "entities": [...], "sentiment": "...", "intent": "...", "scores": { ... }, "confidence": <number>, "safety": { "classification": "general" | "mature" | "unrated" } }
 
 Return ONLY valid JSON. Include every input post exactly once.`;
 
@@ -131,6 +132,19 @@ const PostClassificationResultSchema = z.object({
         .min(1)
         .max(60)
         .transform((s) => s.toLowerCase().trim()),
+    )
+    .max(5)
+    .default([]),
+  // Named things, stored as the registry's `entity` topics. Whitespace is
+  // collapsed to the form the registry stores, so a model's double space cannot
+  // make a name miss its own topic.
+  entities: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(80)
+        .transform((s) => s.toLowerCase().trim().replace(/\s+/g, ' ')),
     )
     .max(5)
     .default([]),
@@ -495,24 +509,47 @@ export class PostClassificationService {
    *
    * Best-effort: if registry resolution throws (e.g. Oxy unreachable), every
    * topic still yields a `name`-only ref so the canonical list is preserved —
-   * readers that need a `topicId` simply skip those entries. AI topics carry no
-   * relevance/type, so refs hold the slug + (when resolved) `topicId` only.
+   * readers that need a `topicId` simply skip those entries. A topic ref holds the
+   * slug + (when resolved) `topicId`; a named entity is a ref of `type: 'entity'`
+   * after the post's topics.
    */
   private async resolveBatchTopicRefs(
     results: ClassificationResult[],
   ): Promise<Map<number, ClassificationTopicRef[]>> {
     const byIndex = new Map<number, ClassificationTopicRef[]>();
 
-    // Unique slugs across the batch for a single resolution call.
-    const uniqueNames = [...new Set(results.flatMap((r) => r.topics))];
-    if (uniqueNames.length === 0) {
+    // One resolution call for the whole batch: every post's topics, then its
+    // entities. The resolver mirrors its input 1:1 in order, so the answers are
+    // read back by position and a topic and an entity with the same name stay two
+    // refs.
+    const inputs: Array<{ name: string; type?: 'entity' }> = [];
+    const slots = new Map<number, { topics: number[]; entities: number[] }>();
+    const seen = new Map<string, number>();
+    const slotFor = (name: string, type?: 'entity'): number => {
+      const key = `${type ?? 'topic'}:${name}`;
+      const existing = seen.get(key);
+      if (existing !== undefined) return existing;
+      inputs.push(type ? { name, type } : { name });
+      seen.set(key, inputs.length - 1);
+      return inputs.length - 1;
+    };
+    for (const result of results) {
+      const topicNames = new Set(result.topics);
+      slots.set(result.postIndex, {
+        topics: result.topics.map((name) => slotFor(name)),
+        // A name already given as a topic is that topic, not a second one.
+        entities: [...new Set(result.entities)]
+          .filter((name) => !topicNames.has(name))
+          .map((name) => slotFor(name, 'entity')),
+      });
+    }
+    if (inputs.length === 0) {
       return byIndex;
     }
 
-    let refByName = new Map<string, ClassificationTopicRef>();
+    let refs: ClassificationTopicRef[] = [];
     try {
-      const refs = await topicService.resolveTopicRefs(uniqueNames.map((name) => ({ name })));
-      refByName = new Map(refs.map((ref) => [ref.name, ref]));
+      refs = await topicService.resolveTopicRefs(inputs);
     } catch (error) {
       logger.warn(
         '[PostClassification] Topic registry resolution failed; storing name-only topicRefs',
@@ -521,10 +558,13 @@ export class PostClassificationService {
     }
 
     for (const result of results) {
-      byIndex.set(
-        result.postIndex,
-        result.topics.map((name) => refByName.get(name) ?? { name }),
-      );
+      const own = slots.get(result.postIndex);
+      if (!own) continue;
+      const ref = (slot: number): ClassificationTopicRef => {
+        const input = inputs[slot];
+        return refs[slot] ?? { name: input.name, ...(input.type ? { type: input.type } : {}) };
+      };
+      byIndex.set(result.postIndex, [...own.topics.map(ref), ...own.entities.map(ref)]);
     }
     return byIndex;
   }

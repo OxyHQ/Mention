@@ -97,8 +97,6 @@ const FollowRowComponent = React.memo(
       color: profileData.color ?? cachedUser?.color,
       verified: profileData.verified,
       isFederated: profileData.isFederated,
-      isAgent: profileData.isAgent,
-      isAutomated: profileData.isAutomated,
       instance: profileData.instance,
       federation: profileData.federation,
     };

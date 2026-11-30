@@ -42,8 +42,6 @@ export interface ProfileData {
   description?: string;
   verified?: boolean;
   isFederated?: boolean;
-  isAgent?: boolean;
-  isAutomated?: boolean;
   instance?: string;
   federation?: {
     actorUri?: string;
