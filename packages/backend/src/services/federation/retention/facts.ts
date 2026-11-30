@@ -89,7 +89,12 @@ export const SQL_RULES: Readonly<Record<SqlReason, SQL>> = {
     or exists (select 1 from content_labels cl where cl.target_type = 'post' and cl.target_id = p.id)
     or exists (select 1 from moderation_enforcements me
       where me.subject_type in ('post', 'comment') and me.subject_id = p.id))`,
+  // A boost is money behind the post and a payment of somebody's: the pot, each
+  // contribution (paid or not) and each delivery keep it, whatever the balance.
   feature: sql`(exists (select 1 from polls pl where pl.post_id = p.id)
+    or exists (select 1 from post_boost_pots bp where bp.post_id = p.id)
+    or exists (select 1 from post_boost_contributions bc where bc.post_id = p.id)
+    or exists (select 1 from post_boost_impressions bi where bi.post_id = p.id)
     or exists (select 1 from event_attendance ea where ea.post_id = p.id)
     or exists (select 1 from articles a where a.post_id = p.id)
     or exists (select 1 from commerce_post_daily_metrics cm where cm.post_id = p.id)

@@ -193,7 +193,7 @@ export const POST_KEEP_REASONS = [
   'referencesLocal',
   'notified',
   'moderation',
-  /** A poll, event, article, gate, correction, promotion, import or cross-post. */
+  /** A poll, event, article, gate, correction, boost, promotion, import or cross-post. */
   'feature',
   /** Acted on in the interaction log, translated on request, or judged by a person. */
   'interacted',

@@ -14,7 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { DEADLOCK_DETECTED, sqlStateOf } from '@oxy.so/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, inArray, type SQL, sql } from 'drizzle-orm';
-import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
+import { IMPORT_PLATFORMS, MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
 import { config } from '../../config';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
@@ -37,10 +37,24 @@ import { federationPostImports } from '../../db/schema/federationImports';
 import { FEED_INTERACTION_EVENTS, feedInteractions } from '../../db/schema/feeds';
 import { postgates, threadgates } from '../../db/schema/gates';
 import { contentLabels, labelers, REPORT_CATEGORIES, reports } from '../../db/schema/moderation';
+import { commercePostDailyMetrics } from '../../db/schema/commerce';
+import { postImports } from '../../db/schema/imports';
 import { engagementOutbox } from '../../db/schema/outbox';
 import { polls } from '../../db/schema/polls';
-import { postContentVariants, postTransportCopies } from '../../db/schema/postContent';
-import { posts } from '../../db/schema/posts';
+import {
+  postAuthorships,
+  postContentVariants,
+  postCorrections,
+  postMentions,
+  postTransportCopies,
+} from '../../db/schema/postContent';
+import { postEquivalenceClusters, postEquivalenceMembers, posts } from '../../db/schema/posts';
+import {
+  postBoostContributions,
+  postBoostImpressions,
+  postBoostPots,
+  postPromotions,
+} from '../../db/schema/promotions';
 import { postQuality, qualitySignals } from '../../db/schema/quality';
 import { upsertRemoteFollowEdges } from '../../db/federation/remoteGraphRepository';
 import { deletePostRows, inPostRemovalTransaction } from '../../db/posts/postCounters';
@@ -711,7 +725,201 @@ describe('kept for good: native posts and what a person here interacted with', (
             expiresAt: NOW,
           }),
     ],
+    [
+      'a mention of a local account',
+      'localAccount',
+      (post) => getDb().insert(postMentions).values({ postId: post.id, oxyUserId: 'local-u' }),
+    ],
+    [
+      'a local co-author',
+      'localAccount',
+      (post) =>
+        getDb().insert(postAuthorships).values({
+          postId: post.id,
+          oxyUserId: 'local-u',
+          role: 'collaborator',
+          status: 'accepted',
+        }),
+    ],
+    [
+      'a correction',
+      'feature',
+      (post) =>
+        getDb().insert(postCorrections).values({
+          postId: post.id,
+          revision: 1,
+          previousText: 'before',
+          correctedByOxyUserId: 'remote-a',
+        }),
+    ],
+    [
+      'commerce metrics',
+      'feature',
+      (post) =>
+        getDb().insert(commercePostDailyMetrics).values({ postId: post.id, day: '2026-11-01' }),
+    ],
+    [
+      'a cross-post cluster',
+      'feature',
+      async (post) => {
+        const [cluster] = await getDb()
+          .insert(postEquivalenceClusters)
+          .values({ confidence: 'declared' })
+          .returning({ id: postEquivalenceClusters.id });
+        await getDb().insert(postEquivalenceMembers).values({
+          clusterId: cluster.id,
+          postId: post.id,
+          networkDomain: 'retention.test',
+          evidence: 'same words',
+        });
+      },
+    ],
+    [
+      'a user import',
+      'feature',
+      (post) =>
+        getDb().insert(postImports).values({
+          postId: post.id,
+          oxyUserId: 'local-u',
+          platform: IMPORT_PLATFORMS[0],
+          sourceId: post.id,
+          sourceUrl: 'https://archive.test/1',
+          importBatchId: 'batch',
+        }),
+    ],
+    [
+      'a promotion bought before boosts',
+      'feature',
+      (post) =>
+        getDb().insert(postPromotions).values({
+          postId: post.id,
+          authorOxyUserId: 'remote-a',
+          tier: 'small',
+          purchasedImpressions: 100,
+          status: 'completed',
+        }),
+    ],
+    [
+      'a boost pot, even a spent one',
+      'feature',
+      (post) => getDb().insert(postBoostPots).values({ postId: post.id }),
+    ],
+    [
+      'a boost contribution nobody has paid yet',
+      'feature',
+      (post) =>
+        getDb()
+          .insert(postBoostContributions)
+          .values({ postId: post.id, contributorOxyUserId: 'local-u', amountFair: 1 }),
+    ],
+    [
+      'a delivery of its boost',
+      'feature',
+      (post) =>
+        getDb()
+          .insert(postBoostImpressions)
+          .values({ postId: post.id, viewerOxyUserId: 'local-u', day: '2026-11-01' }),
+    ],
+    [
+      'a remote reply under it',
+      'referenced',
+      (post) => federated('r', { parentPostId: post.id, threadId: post.id }),
+    ],
+    [
+      'a remote quote of it',
+      'referenced',
+      (post) => federated('q', { type: PostType.QUOTE, quoteOf: post.id }),
+    ],
+    [
+      'a remote repost of it',
+      'referenced',
+      (post) =>
+        federated('s', { type: PostType.REPOST, boostOf: post.id, content: { variants: [] } }),
+    ],
   ];
+
+  /**
+   * Every column that names a post, and what a row in it means here: the case
+   * above that proves it keeps the post, or why it may go with the post. A new
+   * one fails this until somebody decides.
+   */
+  const GOES_WITH_THE_POST = 'goes';
+  const POST_REFERENCES: Readonly<Record<string, string>> = {
+    'articles.post_id': 'an article',
+    'bookmarks.post_id': 'a bookmark',
+    'commerce_post_daily_metrics.post_id': 'commerce metrics',
+    'engagement_outbox.payload_post_id': 'a delivery still queued for dispatch',
+    'event_attendance.post_id': 'an RSVP',
+    'feed_interactions.post_uri': 'an entry in the interaction log under its source URI',
+    'likes.post_id': 'a local like',
+    'polls.post_id': 'a poll nobody here voted in',
+    'post_authorships.post_id': 'a local co-author',
+    'post_boost_contributions.post_id': 'a boost contribution nobody has paid yet',
+    'post_boost_impressions.post_id': 'a delivery of its boost',
+    'post_boost_pots.post_id': 'a boost pot, even a spent one',
+    'post_corrections.post_id': 'a correction',
+    'post_equivalence_members.post_id': 'a cross-post cluster',
+    'post_imports.post_id': 'a user import',
+    'post_mentions.post_id': 'a mention of a local account',
+    'post_promotions.post_id': 'a promotion bought before boosts',
+    'postgates.post_id': 'a quote gate',
+    'postgates.post_uri': 'a quote gate',
+    'posts.parent_post_id': 'a remote reply under it',
+    'posts.quote_of': 'a remote quote of it',
+    'posts.repost_of': 'a remote repost of it',
+    'posts.thread_id': 'a remote reply under it',
+    'quality_signals.post_id': 'a quality signal',
+    'threadgates.post_id': 'a reply gate named by its source URI',
+    'threadgates.post_uri': 'a reply gate named by its source URI',
+    // What describes the post, is derived from it, or records its import.
+    'federation_post_import_reasons.post_id': GOES_WITH_THE_POST,
+    'federation_post_imports.post_id': GOES_WITH_THE_POST,
+    'post_attachments.post_id': GOES_WITH_THE_POST,
+    'post_classification_topic_refs.post_id': GOES_WITH_THE_POST,
+    'post_content_variants.post_id': GOES_WITH_THE_POST,
+    'post_engagement_ranks.post_id': GOES_WITH_THE_POST,
+    'post_evaluations.post_id': GOES_WITH_THE_POST,
+    'post_hashtags.post_id': GOES_WITH_THE_POST,
+    'post_link_previews.post_id': GOES_WITH_THE_POST,
+    'post_media.post_id': GOES_WITH_THE_POST,
+    // The network's own totals; a `keep` verdict only lengthens the deadline.
+    'post_origin_engagement.post_id': GOES_WITH_THE_POST,
+    'post_quality.post_id': GOES_WITH_THE_POST,
+    'post_recent_repliers.post_id': GOES_WITH_THE_POST,
+    // Only a post that is not public has recipients, and that keeps it.
+    'post_recipients.post_id': GOES_WITH_THE_POST,
+    'post_safety_assessments.post_id': GOES_WITH_THE_POST,
+    'post_source_keys.post_id': GOES_WITH_THE_POST,
+    'post_sources.post_id': GOES_WITH_THE_POST,
+    'post_transport_copies.post_id': GOES_WITH_THE_POST,
+    // An operator's ledger of failed fetches.
+    'repair_fetch_failures.post_id': GOES_WITH_THE_POST,
+    'topic_affinity_posts.post_id': GOES_WITH_THE_POST,
+    'trend_story_posts.post_id': GOES_WITH_THE_POST,
+  };
+
+  it('has decided about every column that names a post', async () => {
+    const columns = await getDb().execute<{ name: string }>(sql`
+      select name from (
+        select c.conrelid::regclass::text || '.' || a.attname as name
+        from pg_constraint c
+        join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
+        where c.contype = 'f' and c.confrelid = 'posts'::regclass
+        union
+        select table_name || '.' || column_name from information_schema.columns
+        where table_schema = 'public' and column_name ~ 'post_(id|ids|uri)$'
+      ) as every
+      order by name
+    `);
+
+    expect(columns.map((column) => column.name).sort()).toEqual(
+      Object.keys(POST_REFERENCES).sort(),
+    );
+    const cases = new Set(interactions.map(([name]) => name));
+    for (const decision of Object.values(POST_REFERENCES)) {
+      if (decision !== GOES_WITH_THE_POST) expect(cases).toContain(decision);
+    }
+  });
 
   it.each(interactions)('keeps a post with %s', async (_name, reason, interact) => {
     const touched = await federated();
@@ -1989,6 +2197,23 @@ describe('dry run and resume', () => {
 
     expect(report.standard).toMatchObject({ scanned: 2, deletable: 1, passCompleted: false });
     expect(report.standard.keptBy.bookmarked).toBe(1);
+  });
+
+  it('measures the unlinked replies, and what keeping them alone saves', async () => {
+    await follow(actorUri('friend'));
+    await unlinked('https://elsewhere.test/only-the-rule', 'u');
+    await unlinked('https://elsewhere.test/followed-too', 'friend');
+    const saved = await unlinked('https://elsewhere.test/saved-too', 'u');
+    await getDb().insert(bookmarks).values({ userId: 'local-u', postId: saved.id });
+    await federated();
+
+    const planned = await run({ dryRun: true });
+    const live = await run();
+
+    expect(planned.standard.unlinked).toEqual({ replies: 3, share: 3 / 4, onlyRule: 1 });
+    expect(planned.standard).toMatchObject({ deletable: 1 });
+    expect(planned.standard.keptBy.followed).toBe(0);
+    expect(live.standard.unlinked).toEqual({ replies: 3, share: 3 / 4 });
   });
 
   it('samples from an import date without touching a cursor', async () => {

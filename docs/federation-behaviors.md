@@ -1199,7 +1199,8 @@ Deleting is irreversible, so whatever cannot be determined keeps the post.
 - **Interaction** is a like or downvote, bookmark, reply, quote, repost,
   mention, authorship, notification, report, label, enforcement, requested
   translation, community note (written, or drawn to be rated), quality signal,
-  poll, event, article, gate, correction, promotion, import or queued
+  poll, event, article, gate, correction, boost (a pot, a contribution paid or
+  not, a delivery), promotion, import or queued
   engagement, and any interaction-log entry but an impression: `click` (opening a
   post, which nothing else records), `like`, `reply`, `boost`, `repost`, `save`
   and `report`. An impression is a post scrolled past: it keeps the post only
@@ -1285,7 +1286,9 @@ The walk reads each deadline's range of `posts.id` (import order, no index of it
 own) with a cursor per deadline in `admin_script_cursors`. The 90-day pass starts
 over when it finishes; the 30-day one only moves forward. A dry run saves no
 cursor and reads twenty runs of posts spread over each deadline's range, so its
-numbers speak for the whole of it.
+numbers speak for the whole of it. Each deadline reports the replies linked to
+nothing (`unlinked.replies`, and `unlinked.share` of the external posts read) and
+a dry run also `unlinked.onlyRule`: how many of them nothing but that rule keeps.
 
 A night asks Oxy at most 10 000 times (100 accounts a request); a run that
 reaches that stops.

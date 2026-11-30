@@ -111,12 +111,19 @@ export class FederatedRetentionNightlyJob {
         this.finished = night;
         return 'done';
       }
+      // The gate's clock starts at the tick's time, so the run and the tick agree
+      // on the hour.
+      const began = Date.now();
       const report = await this.run({
         dryRun,
         now: new Date(now),
         maxDeletes: nightlyMaxDeletes,
         scanLimit,
-        gate: createRetentionGate({ window, signal: controller.signal }),
+        gate: createRetentionGate({
+          window,
+          signal: controller.signal,
+          now: () => now + (Date.now() - began),
+        }),
       });
       record(report);
       const outcome = report.stopped ?? 'completed';

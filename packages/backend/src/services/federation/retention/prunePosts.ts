@@ -123,6 +123,8 @@ export interface LaneReport {
    * each only on posts nothing before it kept.
    */
   keptBy: Record<PostKeepReason, number>;
+  /** What keeping every reply linked to nothing (`unlinkedReply`) amounts to. */
+  unlinked: UnlinkedShare;
   /** Posts the delete's own re-check kept (something changed since the batch was read). */
   keptAtDelete: number;
   /** Batches the preflight refused; nothing in them was deleted. */
@@ -131,6 +133,18 @@ export interface LaneReport {
   /** Posts left behind, kept, because they could not be decided on. */
   skipped: number;
   passCompleted: boolean;
+}
+
+export interface UnlinkedShare {
+  /** External posts read that are replies linked to no parent and no thread. */
+  replies: number;
+  /** `replies` over every external post read. */
+  share: number;
+  /**
+   * Of those, the ones nothing else would keep: what the rule alone saves. A dry
+   * run only, which asks the other rules about them.
+   */
+  onlyRule?: number;
 }
 
 export interface PostRetentionReport {
@@ -276,6 +290,7 @@ async function startWalk(
         PostKeepReason,
         number
       >,
+      unlinked: { replies: 0, share: 0, ...(options.dryRun ? { onlyRule: 0 } : {}) },
       keptAtDelete: 0,
       preflightBlocked: 0,
       failedBatches: 0,
@@ -367,6 +382,10 @@ interface Decision {
   keptBy: PostKeepReason[];
   /** Posts somebody here keeps that answer another: what they answer is held. */
   keptAnswers: string[];
+  /** External posts that are replies linked to nothing. */
+  unlinkedReplies: number;
+  /** Of those, how many nothing else keeps; counted when asked to. */
+  onlyUnlinked: number;
 }
 
 /** Reasons that keep a post only for now. */
@@ -377,30 +396,22 @@ const PASSING: ReadonlySet<PostKeepReason> = new Set([
   'passesQuality',
 ]);
 
-async function decide(
-  facts: readonly PostFacts[],
+/**
+ * The checks past the database and the dates, each only on posts nothing before it
+ * kept. Returns the posts none of them keeps.
+ */
+async function judge(
+  candidates: readonly PostFacts[],
   walk: Walk,
-  now: Date,
   readers: Readers,
-): Promise<Decision> {
-  const keptBy: PostKeepReason[] = [];
-  const keptAnswers: string[] = [];
-  const note = (post: PostFacts, reasons: readonly PostKeepReason[]): void => {
-    keptBy.push(...reasons);
-    const answers = post.parentPostId ?? post.inReplyTo ?? post.quoteOf ?? post.repostOf;
-    if (answers && reasons.some((reason) => !PASSING.has(reason))) keptAnswers.push(post.id);
-  };
-  let open = facts.filter((post) => {
-    const reasons = directReasons(post, walk.report.importedBefore, now);
-    note(post, reasons);
-    return reasons.length === 0;
-  });
-  const external = facts.filter((post) => !post.reasons.includes('local')).length;
+  kept: (post: PostFacts, reasons: readonly PostKeepReason[]) => void,
+) {
+  let open = [...candidates];
   const keep = (reasonOf: (post: PostFacts) => readonly PostKeepReason[] | undefined): void => {
     open = open.filter((post) => {
       const reasons = reasonOf(post);
       if (!reasons?.length) return true;
-      note(post, reasons);
+      kept(post, reasons);
       return false;
     });
   };
@@ -417,13 +428,47 @@ async function decide(
     const reason = conversations.reasons.get(post.id);
     return reason ? [reason] : undefined;
   });
+  return { open, remote: standing.remote, members: conversations.members };
+}
+
+async function decide(
+  facts: readonly PostFacts[],
+  walk: Walk,
+  now: Date,
+  readers: Readers,
+  /** Also ask what the unlinked-reply rule alone keeps (a dry run). */
+  measureUnlinked: boolean,
+): Promise<Decision> {
+  const keptBy: PostKeepReason[] = [];
+  const keptAnswers: string[] = [];
+  const note = (post: PostFacts, reasons: readonly PostKeepReason[]): void => {
+    keptBy.push(...reasons);
+    const answers = post.parentPostId ?? post.inReplyTo ?? post.quoteOf ?? post.repostOf;
+    if (answers && reasons.some((reason) => !PASSING.has(reason))) keptAnswers.push(post.id);
+  };
+  const onlyUnlinked: PostFacts[] = [];
+  const candidates = facts.filter((post) => {
+    const reasons = directReasons(post, walk.report.importedBefore, now);
+    note(post, reasons);
+    if (measureUnlinked && reasons.length === 1 && reasons[0] === 'unlinkedReply') {
+      onlyUnlinked.push(post);
+    }
+    return reasons.length === 0;
+  });
+  const external = facts.filter((post) => !post.reasons.includes('local'));
+  const { open, remote, members } = await judge(candidates, walk, readers, note);
+  // Asked apart and counted nowhere else: these posts are kept either way.
+  const alone =
+    onlyUnlinked.length > 0 ? await judge(onlyUnlinked, walk, readers, () => {}) : undefined;
   return {
     doomed: open,
-    members: conversations.members,
-    remote: standing.remote,
-    external,
+    members,
+    remote,
+    external: external.length,
     keptBy,
     keptAnswers,
+    unlinkedReplies: external.filter((post) => post.reasons.includes('unlinkedReply')).length,
+    onlyUnlinked: alone?.open.length ?? 0,
   };
 }
 
@@ -522,7 +567,7 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
     const [clock] = await withStatementTimeout(RETENTION_LIMITS.statementTimeoutMs, (tx) =>
       tx.execute<{ now: string }>(sql`select clock_timestamp() as now`),
     );
-    const decision = await decide(await loadFacts(ids), walk, now, readers);
+    const decision = await decide(await loadFacts(ids), walk, now, readers, options.dryRun);
     let deleted: string[] = [];
     let blocked = false;
     let overCap = 0;
@@ -562,6 +607,10 @@ export async function prunePosts(options: PrunePostsOptions): Promise<PostRetent
 
     // Counted once the batch is settled, so a retried batch counts once.
     walk.report.external += decision.external;
+    const { unlinked } = walk.report;
+    unlinked.replies += decision.unlinkedReplies;
+    unlinked.share = walk.report.external > 0 ? unlinked.replies / walk.report.external : 0;
+    if (unlinked.onlyRule !== undefined) unlinked.onlyRule += decision.onlyUnlinked;
     walk.report.deletable += decision.doomed.length;
     report.deletable += decision.doomed.length;
     for (const post of decision.doomed) {
