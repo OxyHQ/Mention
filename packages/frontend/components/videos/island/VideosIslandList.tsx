@@ -8,6 +8,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useScreen } from '@oxy.so/bloom/screen';
 import { benchMark } from '@/lib/bench';
 import { useRouter } from '@/lib/navigation/router';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
@@ -30,7 +31,6 @@ export const VIDEOS_ISLAND_KEY = 'videos';
 export interface VideosIslandListProps<T extends VideoIslandSource> {
   videos: readonly T[];
   muted: boolean;
-  bottomInset: number;
   /** The reel now in front (the tab's `selectPost`). */
   onPage: (item: T) => void;
   onLike: (id: string, isLiked: boolean) => void;
@@ -46,7 +46,6 @@ export interface VideosIslandListProps<T extends VideoIslandSource> {
 export function VideosIslandList<T extends VideoIslandSource>({
   videos,
   muted,
-  bottomInset,
   onPage,
   onLike,
   onComment,
@@ -60,6 +59,11 @@ export function VideosIslandList<T extends VideoIslandSource>({
   const { t } = useTranslation();
   const router = useRouter();
   const key = VIDEOS_ISLAND_KEY;
+  // The reel's overlay clears the tab bar by this much, as `VideoItem`'s does: read here, inside the
+  // tab's <Screen> (the screen component itself is outside it).
+  const screen = useScreen();
+  const bottomInset =
+    (screen.bottomInsetHandled ?? screen.contentInsetsHandled) ? 0 : screen.bottomInset;
   const { colorPreset, scheme, colors } = useIslandTheme(key);
 
   const json = useMemo(() => {

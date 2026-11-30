@@ -1179,8 +1179,6 @@ export default function VideosScreen() {
 
   const flatListRef = useRef<FlatList<VideoPost>>(null);
   const globalMuted = useVideoMuteStore((state) => state.isMuted);
-  // The reel's overlay clears the tab bar by this much (`VideoItem`'s own inset), for the island.
-  const videoBottomInset = useVideoContentBottomInset();
   const loadMutedState = useVideoMuteStore((state) => state.loadMutedState);
 
   // The raw/original URL — always playable, used as `fallbackVideoUrl`.
@@ -1992,7 +1990,6 @@ export default function VideosScreen() {
                   <VideosIslandList
                     videos={posts}
                     muted={globalMuted}
-                    bottomInset={videoBottomInset}
                     onPage={selectPost}
                     onLike={handleLike}
                     onComment={handleComment}
