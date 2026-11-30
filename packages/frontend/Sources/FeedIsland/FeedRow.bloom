@@ -78,8 +78,9 @@ public struct NameLine: View, Equatable {
       } else {
         Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
       }
-      if author.isVerified {
-        Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
+      // UserName's badge: Oxy's trust level, at the size nearest the 15 name (sm, 16).
+      if author.trustLevel > 0 {
+        TrustBadge(author.trustLevel).size(.sm).padding(.leading, .xs)
       }
       // The handle and the time at PostItem's `row.leading.tight` (1.25); the name is UserName's,
       // with no line height of its own.

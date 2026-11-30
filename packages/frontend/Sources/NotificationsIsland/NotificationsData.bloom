@@ -37,8 +37,8 @@ public struct NotificationRow: Codable, Identifiable, Equatable {
   public var name: String = ""
   /// The actor's `@handle`, when the byline is one actor with a display name.
   public var handle: String? = none
-  /// The one actor's verified mark (a group's byline has none).
-  public var verified: Bool = false
+  /// The one actor's reputation level, 0 to 4 (`TrustBadge`; a group's byline has none).
+  public var trustLevel: Int = 0
   public var avatar: String? = none
   /// "11m": the relative time (`formatRelativeTime`, short).
   public var time: String = ""
