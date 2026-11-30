@@ -625,6 +625,7 @@ export const topRepliesSource: SourceModule = {
     const windowStart = new Date(Date.now() - MtnConfig.feed.candidateSources.recencyWindowMs);
 
     const ranked = await selectPostIdsByEngagementRank({
+      lane: 'topReplies',
       where: and(
         eq(posts.visibility, PostVisibility.PUBLIC),
         eq(posts.status, 'published'),
