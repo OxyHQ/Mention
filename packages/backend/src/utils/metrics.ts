@@ -165,7 +165,8 @@ const DEFINITIONS = {
   media_proxy_blocked_host_total: {
     kind: 'counter',
     help: 'Media requests refused because the host is blocked by federation policy',
-    labelNames: ['route'],
+    // Not `route`: that label only takes a path (`boundedLabelValue`).
+    labelNames: ['endpoint'],
   },
   post_equivalence_decision_total: {
     kind: 'counter',

@@ -155,7 +155,8 @@ describe('FEDERATION_UNREQUESTED_MEDIA on a custom feed', () => {
 
   it('enforce leaves the context of a stranger’s post at the origin too', async () => {
     federation.unrequestedMedia = 'enforce';
-    const parent = view(did('parent'), 'parent', pictures('parent'));
+    // Its own URI: the admission suite, on the same database, stores `did('parent')`'s.
+    const parent = view(did('originparent'), 'parent', pictures('parent'));
     const reply = view(STRANGER, 'reply', pictures('reply'), {
       reply: { parent: { uri: parent.uri }, root: { uri: parent.uri } },
     });

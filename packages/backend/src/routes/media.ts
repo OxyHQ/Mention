@@ -82,6 +82,13 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 /** Max proxy requests per IP per window. Media-heavy feeds need a high budget. */
 const RATE_LIMIT_MAX = 240;
 /**
+ * The same budget while media nobody asked for is left at its origin
+ * (`FEDERATION_UNREQUESTED_MEDIA=enforce`): those images and videos, which the
+ * CDN would otherwise serve, all come through here, ranged reads included, and
+ * several readers can share one address.
+ */
+const ORIGIN_MEDIA_RATE_LIMIT_MAX = 600;
+/**
  * Max SIGNED playlist-component requests (HLS segments and variant playlists)
  * per IP per window. These are requests only the proxy's own rewritten
  * playlists can produce, so the playlist that led to them already paid for
@@ -268,7 +275,8 @@ const mediaProxyStore = new RedisStore({
 const mediaProxyRateLimiter = rateLimit({
   store: mediaProxyStore,
   windowMs: RATE_LIMIT_WINDOW_MS,
-  max: RATE_LIMIT_MAX,
+  max: () =>
+    config.federation.unrequestedMedia === 'enforce' ? ORIGIN_MEDIA_RATE_LIMIT_MAX : RATE_LIMIT_MAX,
   // This route is unauthenticated, so key strictly by IP. hashedIpKey
   // normalizes the IPv6 subnet before HMAC-hashing so a single client cannot
   // evade the limit by rotating within its prefix, and no raw IP hits Redis.
@@ -781,9 +789,9 @@ async function tryServeFromCache(
  * `FEDERATION_UNREQUESTED_MEDIA=enforce`: media left at its origin exists only
  * through these routes, so a block has to stop them too.
  */
-function refuseBlockedHost(url: string, route: 'proxy' | 'poster', res: Response): boolean {
+function refuseBlockedHost(url: string, endpoint: 'proxy' | 'poster', res: Response): boolean {
   if (!isRefusedMediaHost(url)) return false;
-  metrics.incrementCounter('media_proxy_blocked_host_total', 1, { route });
+  metrics.incrementCounter('media_proxy_blocked_host_total', 1, { endpoint });
   res.setHeader('Cache-Control', 'private, no-store');
   res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
   return true;

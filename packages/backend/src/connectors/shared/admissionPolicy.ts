@@ -21,7 +21,7 @@
  */
 
 import { config } from '../../config';
-import { distinctRemoteActorUris } from '../../db/federation/followRepository';
+import { distinctRemoteActorUris, type FollowStatus } from '../../db/federation/followRepository';
 import type { FederationImportReason } from '../../db/schema/federationImports';
 import { judgeBatch } from '../../services/quality/batch';
 import type { JunkReason, QualityPost } from '../../services/quality/judge';
@@ -110,12 +110,13 @@ function followSpellings(actorUri: string): string[] {
 }
 
 /**
- * The accounts among `actorUris` no local user follows (an accepted outbound
- * follow, under either spelling of a bridged Bluesky account). Throws when the
- * follows cannot be read.
+ * The accounts among `actorUris` no local user follows (an outbound follow in one
+ * of `statuses`, accepted unless the caller says otherwise, under either spelling
+ * of a bridged Bluesky account). Throws when the follows cannot be read.
  */
 export async function findUnfollowedAuthors(
   actorUris: readonly string[],
+  statuses: readonly FollowStatus[] = ['accepted'],
 ): Promise<ReadonlySet<string>> {
   const uris = [...new Set(actorUris)];
   if (uris.length === 0) return NOBODY;
@@ -123,7 +124,7 @@ export async function findUnfollowedAuthors(
     await distinctRemoteActorUris({
       remoteActorUris: uris.flatMap(followSpellings),
       direction: 'outbound',
-      statuses: ['accepted'],
+      statuses,
     }),
   );
   return new Set(uris.filter((uri) => !followSpellings(uri).some((s) => followed.has(s))));

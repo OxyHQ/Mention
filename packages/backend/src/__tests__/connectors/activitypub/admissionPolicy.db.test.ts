@@ -238,6 +238,21 @@ describe('FEDERATION_IMPORT_ADMISSION on a signed-out profile view of a stranger
     expect(stored[0].mentions).toEqual(['oxy_bob']);
   });
 
+  it('enforce names an account held under another spelling of the tag', async () => {
+    federation.importAdmission = 'enforce';
+    await seedActor(scope, {
+      uri: 'https://elsewhere.example/ap/actors/42',
+      username: 'bob',
+      acct: 'bob@elsewhere.example',
+      oxyUserId: 'oxy_bob',
+    });
+
+    const { stored } = await sync({ anonymousViewer: true });
+
+    expect(fetchMention).not.toHaveBeenCalled();
+    expect(stored[0].mentions).toEqual(['oxy_bob']);
+  });
+
   it('off asks and counts nothing', async () => {
     federation.importAdmission = 'off';
 

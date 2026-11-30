@@ -200,6 +200,46 @@ describe('a custom feed', () => {
     expect([...created().keys()]).toEqual([uriOf(STRANGER, 'asked'), uriOf(STRANGER, 'answer')]);
   });
 
+  it.each(['newest first', 'oldest first'])(
+    'enforce keeps what a refused post needed as context needs in turn, offered %s',
+    async (order) => {
+      federation.importAdmission = 'enforce';
+      // Its own URIs: the other suites that share this database use the rest.
+      const elder = view(did('elder'), 'chain-elder', 'What the junk answered.');
+      const replyingTo = (parent: string) => ({
+        reply: { parent: { uri: parent }, root: { uri: uriOf(STRANGER, 'chain-top') } },
+      });
+      // `top` is needed by `middle`, which is junk and needed by the one kept.
+      const top = view(STRANGER, 'chain-top', EMPTY);
+      const middle = view(STRANGER, 'chain-middle', EMPTY, replyingTo(elder.uri as string));
+      const answer = view(
+        STRANGER,
+        'chain-answer',
+        'An answer about the harbour.',
+        replyingTo(middle.uri as string),
+      );
+      const page = [answer, middle, top];
+
+      const uris = await importPostViews(
+        order === 'newest first' ? page : [...page].reverse(),
+        'custom_feed',
+        [elder],
+      );
+
+      expect(uris).toEqual([answer.uri]);
+      const stored = [...created().keys()];
+      expect([...stored].sort()).toEqual(
+        [answer, middle, top, elder].map((post) => post.uri).sort(),
+      );
+      // Each after what it replies to, so the thread links.
+      for (const needed of [top, elder]) {
+        expect(stored.indexOf(needed.uri as string)).toBeLessThan(
+          stored.indexOf(middle.uri as string),
+        );
+      }
+    },
+  );
+
   it('enforce keeps a stranger’s mention of an unknown account as a link', async () => {
     federation.importAdmission = 'enforce';
 

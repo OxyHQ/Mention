@@ -14,12 +14,10 @@
  * `mode`.
  */
 
-import { eq } from 'drizzle-orm';
 import { config } from '../../config';
 import { findActorByUri } from '../../db/federation/actorRepository';
 import { existsFollow, type FollowStatus } from '../../db/federation/followRepository';
-import { getDb } from '../../db/postgres';
-import { posts } from '../../db/schema/posts';
+import { isPostByAccountHere } from '../../db/federation/localAuthorshipRepository';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
 import { didFromBridgyActorUri } from '../shared/bridgyActor';
@@ -101,20 +99,11 @@ async function followedHere(
   return did ? existsFollow({ remoteActorUri: did, direction: 'outbound', statuses }) : false;
 }
 
-/** A post written here: it carries no federation provenance. */
-async function isLocalPost(postId: string): Promise<boolean> {
-  const [row] = await getDb()
-    .select({ actorUri: posts.federationActorUri, activityId: posts.federationActivityId })
-    .from(posts)
-    .where(eq(posts.id, postId))
-    .limit(1);
-  return row !== undefined && row.actorUri === null && row.activityId === null;
-}
-
 /**
  * A boost: kept for a followed booster (a followed community that boosts by IRI
- * is one) or a boost of a local post. `targetPostId` is the stored post the
- * boost names, if any.
+ * is one) or a boost of a local post — one written here, or one that came in by
+ * federation and now belongs to an account here (`isPostByAccountHere`).
+ * `targetPostId` is the stored post the boost names, if any.
  */
 export async function judgeBoost(input: {
   boosterUri: string;
@@ -122,7 +111,7 @@ export async function judgeBoost(input: {
   targetPostId: string | null;
 }): Promise<InboundGateVerdict> {
   if (await followedHere(input.boosterUri)) return { admit: true, reason: 'followed-booster' };
-  if (input.targetPostId && (await isLocalPost(input.targetPostId))) {
+  if (input.targetPostId && (await isPostByAccountHere(input.targetPostId))) {
     return { admit: true, reason: 'local-target' };
   }
   if (extractLocalPostIdFromApUri(input.targetUri)) {
@@ -135,21 +124,24 @@ export async function judgeBoost(input: {
 /**
  * A community's relayed `Create`, asked BEFORE the activity is verified (which
  * may fetch it from its own origin). The same grounds the `Create` itself is
- * kept on, read from the embedded copy; a copy that embeds no object cannot be
- * judged yet and passes to that gate.
+ * kept on, read from the embedded copy. A copy that cannot say who the post is
+ * for (no embedded object, or one with neither `to` nor `cc`) is not judged: it
+ * passes to verification and to the `Create`'s own gate, which reads the whole
+ * post.
  */
 export async function judgeRelayedCreate(input: {
   relayerUri: string;
   authorUri: string | undefined;
-  hasObject: boolean;
+  /** The embedded object states its audience (`to` or `cc`). */
+  statesAudience: boolean;
   addressesLocal: boolean;
 }): Promise<InboundGateVerdict> {
   if (await followedHere(input.relayerUri)) return { admit: true, reason: 'followed-relayer' };
-  if (!input.hasObject) return { admit: true, reason: 'unjudged' };
   if (input.addressesLocal) return { admit: true, reason: 'addresses-local' };
   if (input.authorUri && (await followedHere(input.authorUri))) {
     return { admit: true, reason: 'followed-author' };
   }
+  if (!input.statesAudience) return { admit: true, reason: 'unjudged' };
   return { admit: false, reason: 'relay-not-followed' };
 }
 

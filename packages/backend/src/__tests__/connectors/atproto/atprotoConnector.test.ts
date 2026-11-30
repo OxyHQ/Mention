@@ -135,7 +135,7 @@ describe('AtprotoConnector.fetchPosts', () => {
 
     const result = await atprotoConnector.fetchPosts(DID);
 
-    expect(result).toEqual({ posts: [] });
+    expect(result).toEqual({ posts: [], unread: true });
     expect(mocks.importAuthorFeed).not.toHaveBeenCalled();
   });
 });
