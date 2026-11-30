@@ -306,12 +306,11 @@ leaves out the review's own reads, and sees nothing for a note whose write was
 dropped. Also read `quality_store_writes_total`, `quality_store_dropped_total`,
 `quality_account_history_total{source}` and `quality_account_review_total`.
 
-**Switching on and off** means naming `QUALITY_STORE` in the backend's
-`TASK_ENV_OVERRIDES_JSON` and deploying. To switch off, deploy with
-`QUALITY_STORE=off` named: a task revision derives from the running one, so
-deleting the line keeps the old value.
+**Switching on and off** means setting the repository variable `QUALITY_STORE`
+and redeploying the backend configuration. Deleting the variable and redeploying
+returns it to `off` ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
 
-**Reverting the code.** Keep migrations `0155` to `0157` of the quality store
+**Reverting the code.** Keep migrations `0160` to `0162` of the quality store
 (their journal entries, snapshots and tables) and the schema that declares them
 (`db/schema/quality.ts`) in any revert, or the schema and migration parity check
 asks for the tables to be dropped. Without this code nothing erases
