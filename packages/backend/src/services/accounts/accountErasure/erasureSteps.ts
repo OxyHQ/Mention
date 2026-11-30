@@ -2,6 +2,7 @@ import { membershipReviewAudits } from '../../../db/schema/membershipModeration'
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
 import {
   postBoostContributions,
+  postBoostImpressions,
   postPromotionImpressions,
   postPromotions,
 } from '../../../db/schema/promotions';
@@ -528,6 +529,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     postBoostContributions,
     postBoostContributions.id,
     accountIs(postBoostContributions.contributorOxyUserId),
+  ),
+  'post_boost_impressions.viewerOxyUserId': deleteRows(
+    'account',
+    postBoostImpressions,
+    postBoostImpressions.postId,
+    accountIs(postBoostImpressions.viewerOxyUserId),
   ),
   'membership_communities.ownerOxyUserId': deleteRows(
     'account',

@@ -13,6 +13,8 @@ import {
   confirmContribution,
   createPendingContribution,
   getPotBalance,
+  pauseDelivery,
+  recordBoostImpression,
   spendFromPot,
 } from '../db/promotions/potRepository';
 import { posts } from '../db/schema/posts';
@@ -25,9 +27,11 @@ const RUN = `${process.pid}-${Date.now()}`;
 const config = MtnConfig.promotion as { enabled: boolean };
 let seq = 0;
 
+let lastAuthor = '';
 async function post() {
   seq += 1;
   const oxyUserId = `pot-author-${RUN}-${seq}`;
+  lastAuthor = oxyUserId;
   const record = await insertPostRecord({
     oxyUserId,
     authorship: [{ oxyUserId, role: 'owner', status: 'accepted' }],
@@ -179,5 +183,60 @@ describe('starting a contribution', () => {
       remaining: { currency: 'USD', amount: 12 },
     });
     expect((await boostPotView(postId, 'JPY')).remaining).toBeNull();
+  });
+});
+
+describe('delivery from the pot', () => {
+  const PRICE = 1_000;
+  const fundedPost = async (amountFair: number) => {
+    const postId = await post();
+    const c = await createPendingContribution({
+      postId,
+      contributorOxyUserId: 'payer',
+      amountFair,
+    });
+    await confirmContribution({ id: c.id, paymentRef: `inv-${RUN}-d${seq}` });
+    return postId;
+  };
+  const view = (postId: string, viewer: string, at = new Date()) =>
+    recordBoostImpression({ postId, viewerOxyUserId: viewer, at, priceFair: PRICE });
+
+  it('charges the pot one price per viewer per day, and a repeated report counts once', async () => {
+    const postId = await fundedPost(10 * PRICE);
+    expect(await view(postId, 'v1')).toBe(true);
+    expect(await view(postId, 'v1')).toBe(false);
+    expect(await view(postId, 'v2')).toBe(true);
+    expect((await getPotBalance(postId))?.spentFair).toBe(2 * PRICE);
+  });
+
+  it('counts the same viewer again on another UTC day', async () => {
+    const postId = await fundedPost(10 * PRICE);
+    expect(await view(postId, 'v1', new Date('2026-12-01T10:00:00Z'))).toBe(true);
+    expect(await view(postId, 'v1', new Date('2026-12-02T10:00:00Z'))).toBe(true);
+  });
+
+  it('never counts the author looking at their own post', async () => {
+    const postId = await fundedPost(10 * PRICE);
+    expect(await view(postId, lastAuthor)).toBe(false);
+    expect((await getPotBalance(postId))?.spentFair).toBe(0);
+  });
+
+  it('stops when less than one price is left, and never spends what was not paid in', async () => {
+    const postId = await fundedPost(2 * PRICE + 1);
+    expect(await view(postId, 'v1')).toBe(true);
+    expect(await view(postId, 'v2')).toBe(true);
+    expect(await view(postId, 'v3')).toBe(false);
+    expect((await getPotBalance(postId))?.remainingFair).toBe(1);
+  });
+
+  it('stops while delivery is paused, and keeps the money', async () => {
+    const postId = await fundedPost(10 * PRICE);
+    expect(await pauseDelivery(postId)).toBe(true);
+    expect(await view(postId, 'v1')).toBe(false);
+    expect((await getPotBalance(postId))?.remainingFair).toBe(10 * PRICE);
+  });
+
+  it('counts nothing for a post with no pot', async () => {
+    expect(await view(await post(), 'v1')).toBe(false);
   });
 });

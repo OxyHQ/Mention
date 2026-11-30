@@ -3,6 +3,7 @@ import { accountStorefronts } from '../../../db/schema/commerce';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
 import {
   postBoostContributions,
+  postBoostImpressions,
   postPromotionImpressions,
   postPromotions,
 } from '../../../db/schema/promotions';
@@ -567,6 +568,11 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: postBoostContributions,
     where: accountEq(postBoostContributions.contributorOxyUserId),
+  },
+  'post_boost_impressions.viewerOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostImpressions,
+    where: accountEq(postBoostImpressions.viewerOxyUserId),
   },
   'membership_communities.ownerOxyUserId|channel-account': {
     phase: 'account',

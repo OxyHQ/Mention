@@ -13,6 +13,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   date,
   index,
@@ -132,6 +133,8 @@ export const postBoostPots = pgTable(
     fundedFair: bigint({ mode: 'number' }).notNull().default(0),
     /** Spent by delivery so far. */
     spentFair: bigint({ mode: 'number' }).notNull().default(0),
+    /** A report against the post stops its delivery while it is looked at; the money stays in the pot. */
+    deliveryPaused: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: timestamptz().notNull().defaultNow(),
   },
@@ -185,5 +188,33 @@ export const postBoostContributions = pgTable(
       'post_boost_contributions_paid_check',
       sql`${t.status} <> 'paid' or ${t.paymentRef} is not null`,
     ),
+  ],
+);
+
+/**
+ * One row per viewer, per post, per UTC day on which the post was seen while its pot had money.
+ * It is the delivery ledger (the primary key makes a repeated report count once, so what the pot
+ * pays for stays honest) and the frequency cap (a viewer already counted today is not shown the
+ * post again). Each row cost the pot one impression price (`spentFair`).
+ */
+export const postBoostImpressions = pgTable(
+  'post_boost_impressions',
+  {
+    postId: text()
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    viewerOxyUserId: text().notNull(),
+    day: date({ mode: 'string' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'post_boost_impressions_pk',
+      columns: [t.postId, t.viewerOxyUserId, t.day],
+    }),
+    // "What has this viewer already been shown": the feed's exclusion lookup.
+    index('post_boost_impressions_viewer_idx').on(t.viewerOxyUserId, t.day),
+    // How much a post has delivered today: the pacing read.
+    index('post_boost_impressions_post_day_idx').on(t.postId, t.day),
   ],
 );
