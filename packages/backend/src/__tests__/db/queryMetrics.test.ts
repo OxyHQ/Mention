@@ -18,6 +18,7 @@ import {
   describeStatement,
   instrumentPostgresClient,
   isQueryInstrumentationEnabled,
+  runAsBackgroundScan,
   runWithQueryAccounting,
 } from '../../db/queryMetrics';
 import { posts } from '../../db/schema/posts';
@@ -261,6 +262,30 @@ describe('slow query log', () => {
     expect(counts).toHaveLength(4);
     expect([...counts.slice(0, 3)].sort()).toEqual([0, 1, 2]);
     expect(counts[3]).toBe(0);
+  });
+
+  it('labels an expected-slow background scan at info instead of warning', async () => {
+    const previousThreshold = config.postgres.slowQueryMs;
+    config.postgres.slowQueryMs = 10;
+    try {
+      await runAsBackgroundScan('a test model', async () => {
+        await db.execute(sql`select pg_sleep(0.03)`);
+      });
+      // Outside the scan, the same statement still warns.
+      await db.execute(sql`select pg_sleep(0.03)`);
+    } finally {
+      config.postgres.slowQueryMs = previousThreshold;
+    }
+
+    const warned = vi
+      .mocked(logger.warn)
+      .mock.calls.filter(([message]) => message === 'Slow database query');
+    expect(warned).toHaveLength(1);
+    const labelled = vi
+      .mocked(logger.info)
+      .mock.calls.filter(([message]) => message === 'Background database scan');
+    expect(labelled).toHaveLength(1);
+    expect(labelled[0][1]).toMatchObject({ label: 'a test model', operation: 'select' });
   });
 
   it('stays quiet for a statement under the threshold', async () => {

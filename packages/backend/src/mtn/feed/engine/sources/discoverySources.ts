@@ -37,6 +37,7 @@ import {
   type EngagementRankLane,
   type EngagementRankScan,
   type EngagementRankedPost,
+  readsEngagementRankTable,
   selectPostsByEngagementRank,
 } from '../../../../db/posts/engagementRankScan';
 import { rankingWeight } from '../../../../utils/rankingWeight';
@@ -769,8 +770,12 @@ export const popularVideosSource: SourceModule = {
     const scan = (db: DatabaseOrTransaction, predicate: SQL, oneSnapshot?: true) => {
       const { where, scope, after } = popularContinuation('popularVideos', predicate, ctx);
       // A continuation page near the end of the positive run reads with the
-      // single query (`videoContinuationReadsSingle`).
-      const readSingle = after ? videoContinuationReadsSingle(ctx, after.score, cap) : undefined;
+      // single query (`videoContinuationReadsSingle`). Asked only when the lane
+      // reads the side table at all, so the model is never loaded while it does not.
+      const readSingle =
+        after && readsEngagementRankTable('popularVideos')
+          ? videoContinuationReadsSingle(ctx, after.score, cap)
+          : undefined;
       return selectPopularRows(db, where, scope, undefined, after, cap, {
         oneSnapshot,
         costKey,

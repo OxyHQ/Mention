@@ -32,6 +32,7 @@ import {
 import { discoverySafeSql } from '../../feedSafety';
 import { logger } from '../../../../utils/logger';
 import { isStatementTimeout, withStatementTimeout } from '../../../../utils/withStatementTimeout';
+import { runAsBackgroundScan } from '../../../../db/queryMetrics';
 import type { FeedEngineContext } from '../types';
 
 /** Newest qualifying video media rows the bounded form considers. */
@@ -266,9 +267,11 @@ function tailModelSql(): SQL {
 function refreshTailModel(): void {
   if (tailModelLoading) return;
   tailModelLoading = true;
-  withStatementTimeout(30_000, (tx) =>
-    tx.execute<{ language: string; orientation: string; floor: number; tail: number }>(
-      tailModelSql(),
+  runAsBackgroundScan('popularVideos tail model', () =>
+    withStatementTimeout(30_000, (tx) =>
+      tx.execute<{ language: string; orientation: string; floor: number; tail: number }>(
+        tailModelSql(),
+      ),
     ),
   )
     .then((rows) => {
