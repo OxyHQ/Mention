@@ -367,7 +367,12 @@ SEED_RECOMMENDATIONS = (
     f"qc.setQueryData(keys.recommendations('anon', csv), {RECOMMENDED}); }}")
 # Something for a view that hands back its children to hand back (lang-mention-render-2).
 CHILD = "createElement(Text, null, 'the page')"
+# A signed-in viewer in the communities preview (shared-types' COMMUNITY_PREVIEW_HANDLES).
+PREVIEW_VIEWER = VIEWER.replace("username: 'grace'", "username: 'oxy'")
 SPECIAL = {
+    # The bans page behind CommunitiesPreviewGate: signed out (outside the preview, the not-found
+    # page) and signed in as a preview account (the page itself).
+    'app/(app)/communities/[id]/bans.tsx': {'viewers': ['undefined', PREVIEW_VIEWER]},
     # Each of the file's views, each given children: the providers hand them back, the frame pads
     # them, and the surface, concealed, shows them in place of the video (the feed's video row).
     'components/videos/WatchPlayerSurface.tsx': {
@@ -561,6 +566,8 @@ for f in files:
         extra += f", route: {sp['route']}"
     if 'viewer' in sp:
         extra += f", viewer: {sp['viewer']}"
+    if 'viewers' in sp:
+        extra += f", viewers: [{', '.join(sp['viewers'])}]"
     if 'seed' in sp:
         extra += f", seed: {sp['seed']}"
     line = (f"  {{ file: {json.dumps(f)}, name: {json.dumps(exp)}, bloomName: {json.dumps(fn or exp)}, ts: () => require('./ts/{name}'), "
@@ -884,6 +891,8 @@ interface Case {
   wrap?: (drawn: ReactElement) => ReactElement;
   /** A signed-in viewer for this case's draws (the services mock's useAuth and useOxy). */
   viewer?: object;
+  /** Several viewers, each drawn in both forms (`undefined` is signed out). */
+  viewers?: (object | undefined)[];
   /** Query data the case's reads find loaded, and any store state, set before each draw. */
   seed?: (queryClient: QueryClient) => void;
   /** A route module's export drawn as the route it is (a layout in expo-router's root). */
@@ -961,15 +970,27 @@ __CASES__
 
 describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
   it('draws the same host tree as the TypeScript', async () => {
+    // Each viewer the case is drawn for (`viewers`, else its one `viewer` or none), both forms each;
+    // every drawing must clear the vacuity floor on its own (lang-mention-render-2).
     const viewerHolder = globalThis as { __renderViewer?: object };
-    viewerHolder.__renderViewer = c.viewer;
-    let ts: string[];
-    let bloom: string[];
-    try {
-      ts = await draw(() => element('ts', c), undefined, c.seed);
-      bloom = await draw(() => element('bloom', c), undefined, c.seed);
-    } finally {
-      viewerHolder.__renderViewer = undefined;
+    const ts: string[] = [];
+    const bloom: string[] = [];
+    const viewers = c.viewers ?? [c.viewer];
+    for (const [i, viewer] of viewers.entries()) {
+      viewerHolder.__renderViewer = viewer;
+      try {
+        const a = await draw(() => element('ts', c), undefined, c.seed);
+        const b = await draw(() => element('bloom', c), undefined, c.seed);
+        expect(a.length).toBeGreaterThan((await providersOnly()).length);
+        if (viewers.length > 1) {
+          ts.push(`-- viewer ${i}`);
+          bloom.push(`-- viewer ${i}`);
+        }
+        ts.push(...a);
+        bloom.push(...b);
+      } finally {
+        viewerHolder.__renderViewer = undefined;
+      }
     }
     if (process.env.PROOF_DUMP) console.log(`${c.file}\n${ts.join('\n')}\n=====\n${bloom.join('\n')}`);
     dumpTrees(c.file, ts, bloom);
