@@ -75,8 +75,10 @@ export function VideosIslandList<T extends VideoIslandSource>({
   const screen = useScreen();
   const bottomInset =
     (screen.bottomInsetHandled ?? screen.contentInsetsHandled) ? 0 : screen.bottomInset;
-  // The reels are a dark surface, as React Native's colour scope draws them.
-  const { colorPreset, scheme, colors } = useIslandTheme(key, 'dark');
+  // The app's own scheme, as React Native's reel takes it: the Videos screen sets no colour scope
+  // (its overlay is white over the frame either way). A forced 'dark' here drew the host's light
+  // tokens (the follow button's tint) under a dark scheme for a reader in light mode.
+  const { colorPreset, scheme, colors } = useIslandTheme(key);
   const follow = useReelFollows(videos);
 
   const json = useMemo(() => {
