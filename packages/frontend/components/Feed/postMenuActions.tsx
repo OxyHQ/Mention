@@ -522,18 +522,25 @@ export function buildPostMenuActions(
 
     // Kept by the server first, so a post only leaves the feed once it will stay
     // out. It leaves that one feed: a profile or Following still shows it.
+    // The list in Settings is read again after a tap and after its undo.
+    const listChanged = () =>
+      void queryClient.invalidateQueries({
+        queryKey: viewerQueryKeys.lessLikeThisList(viewerId),
+      });
     const handleLessLikeThis = async (feed: RecommendationFeedSource) => {
       if (!(await lessLikeThisService.say(postId, viewerId))) {
         toast(i18n.t('postActions.lessLikeThisFailed'), { type: 'error' });
         return;
       }
       removePostLocally(postId, feed);
+      listChanged();
       toast(i18n.t('postActions.lessLikeThisDone'), {
         type: 'success',
         action: {
           label: i18n.t('postActions.lessLikeThisUndo'),
           onClick: () => {
             void lessLikeThisService.takeBack(postId, viewerId).then((undone) => {
+              if (undone) listChanged();
               toast(
                 i18n.t(
                   undone ? 'postActions.lessLikeThisUndone' : 'postActions.lessLikeThisUndoFailed',

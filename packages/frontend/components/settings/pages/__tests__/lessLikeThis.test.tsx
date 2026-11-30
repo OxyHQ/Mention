@@ -144,6 +144,22 @@ it('lists each post, one that is gone included, and takes one back', async () =>
   expect(texts()).toEqual(['feed.tuning.lessLikeThis.unavailable']);
 });
 
+it('keeps a warned post covered: its warning stands in for its words', async () => {
+  const warned = (postId: string, name: string, metadata: Record<string, unknown>) => ({
+    ...entry(postId, name),
+    post: { ...entry(postId, name).post, content: { text: `hidden ${name}` }, metadata },
+  });
+  mockList.mockResolvedValue({
+    items: [
+      warned('p1', 'Ana', { spoilerText: 'Spoilers' }),
+      warned('p2', 'Bo', { isSensitive: true }),
+    ],
+  });
+  await render();
+
+  expect(texts()).toEqual(['Ana', 'Spoilers', 'Bo', 'post.sensitiveContent']);
+});
+
 it('keeps the entry when the undo is not kept', async () => {
   mockList.mockResolvedValue({ items: [entry('p1', 'Ana')] });
   mockTakeBack.mockResolvedValue(false);

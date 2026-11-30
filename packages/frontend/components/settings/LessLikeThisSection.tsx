@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { lessLikeThisService, type LessLikeThisEntry } from '@/services/lessLikeThisService';
+import { isPostWarned, postContentWarning } from '@/utils/postWarning';
 
 /** Enough of a post to know it by. */
 const EXCERPT_LENGTH = 100;
@@ -54,6 +55,12 @@ export function LessLikeThisSection() {
   const failed = isError && offered;
   if (!failed && entries.length === 0) return null;
 
+  // A warned post's words stay covered here too: its warning stands in for them.
+  const excerptOf = (post: LessLikeThisEntry['post']) =>
+    isPostWarned(post)
+      ? postContentWarning(post) || t('post.sensitiveContent')
+      : post?.content?.text?.slice(0, EXCERPT_LENGTH) || undefined;
+
   const describe = (entry: LessLikeThisEntry) => {
     const author = entry.post?.user;
     const handle = author ? getNormalizedUserHandle(author) : undefined;
@@ -61,7 +68,7 @@ export function LessLikeThisSection() {
       title:
         author?.name?.displayName ??
         (handle ? `@${handle}` : t('feed.tuning.lessLikeThis.unavailable')),
-      excerpt: entry.post?.content?.text?.slice(0, EXCERPT_LENGTH) || undefined,
+      excerpt: excerptOf(entry.post),
     };
   };
 

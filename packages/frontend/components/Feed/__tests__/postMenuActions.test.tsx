@@ -3,6 +3,7 @@ import type { HydratedPost } from '@mention/shared-types';
 
 import { buildPostMenuActions, type PostMenuDeps, type PostMenuParams } from '../postMenuActions';
 import { presentSheet } from '@/utils/sheet';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 
 /**
  * Which actions the ⋯ menu offers, and for whom. The menu is built on press
@@ -612,6 +613,18 @@ describe('show less like this', () => {
     });
   });
 
+  it('reads the Settings list again after a tap and after its undo', async () => {
+    const list = { queryKey: viewerQueryKeys.lessLikeThisList('viewer-1') };
+    queryClient.invalidateQueries.mockClear();
+    await tap();
+    expect(queryClient.invalidateQueries.mock.calls).toEqual([[list]]);
+
+    (mockToast.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(queryClient.invalidateQueries.mock.calls).toEqual([[list], [list]]);
+  });
+
   it('says when the undo is not kept', async () => {
     mockLessLikeThis.takeBack.mockResolvedValueOnce(false);
     await tap();
@@ -621,6 +634,8 @@ describe('show less like this', () => {
     expect(mockToast).toHaveBeenLastCalledWith('postActions.lessLikeThisUndoFailed', {
       type: 'error',
     });
+    // Only the tap changed the list.
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the feed as it is when it was not kept', async () => {
@@ -628,6 +643,7 @@ describe('show less like this', () => {
     await tap();
 
     expect(mockStore.removePostLocally).not.toHaveBeenCalled();
+    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
     expect(mockToast).toHaveBeenCalledWith('postActions.lessLikeThisFailed', { type: 'error' });
   });
 });
