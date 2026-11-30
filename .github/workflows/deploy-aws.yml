@@ -511,6 +511,28 @@ jobs:
           export TASK_SECRET_OVERRIDES_JSON TASK_ENV_OVERRIDES_JSON TASK_ENV_REMOVALS
           bash .github/scripts/deploy-ecs-image.sh
 
+      # The read-only mention.org ActivityPub identity runs the SAME image
+      # (docs/mention-org-vacate-earth.md; oxy-infra `mention-org-identity`). It
+      # exists only after oxy-infra enables it, so this step is off until the
+      # repository variable MENTION_ORG_IDENTITY_DEPLOY is "true" (set it in the
+      # same change that enables the service). It overrides nothing: no env, no
+      # secrets, no migrations. The service keeps its own FEDERATION_DOMAIN and
+      # the deploy script only swaps the image on its live definition, so it can
+      # never inherit mention.earth's settings from the step above.
+      - name: Deploy the read-only mention.org identity
+        if: steps.current_release.outputs.current == 'true' && vars.MENTION_ORG_IDENTITY_DEPLOY == 'true'
+        env:
+          APP: mention-org-identity
+          CONTAINER_NAME: mention-org-identity
+          IMAGE_URI: ${{ env.ECR_REGISTRY }}/oxy/${{ env.APP }}@${{ steps.build.outputs.digest }}
+          RUN_MIGRATIONS: 'false'
+          # The retired Oxy key pair stays off every revision (the validator
+          # holds each deploy step to it); this service never carried it.
+          TASK_SECRET_REMOVALS: >-
+            OXY_SERVICE_API_KEY
+            OXY_SERVICE_API_SECRET
+        run: bash .github/scripts/deploy-ecs-image.sh
+
   record-deployment:
     # Runs only after a green production rollout, so a failed or rolled back
     # release stays inside the next candidate's scope diff — and only when that
