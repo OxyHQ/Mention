@@ -6,6 +6,7 @@
 
 import { and, asc, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
+import { posts } from '../schema/posts';
 import { qualitySignals } from '../schema/quality';
 
 export type QualitySignalRow = typeof qualitySignals.$inferSelect;
@@ -104,6 +105,55 @@ export function standingJurySignalsQuery(
     )
     .orderBy(desc(qualitySignals.updatedAt))
     .limit(input.limit);
+}
+
+/**
+ * What one reader has said they want less of, newest first, with each post's
+ * primary topic: `quality_signals_actor_idx` by the reader, then one
+ * primary-key probe of `posts` per row.
+ */
+export function viewerSignalsQuery(
+  input: { actorOxyUserId: string; since: Date; limit: number },
+  executor: DatabaseOrTransaction = getDb(),
+) {
+  return executor
+    .select({
+      postId: qualitySignals.postId,
+      subjectOxyUserId: qualitySignals.subjectOxyUserId,
+      topic: sql<string | null>`${posts.classificationTopics}[1]`,
+    })
+    .from(qualitySignals)
+    .innerJoin(posts, eq(posts.id, qualitySignals.postId))
+    .where(
+      and(
+        eq(qualitySignals.actorOxyUserId, input.actorOxyUserId),
+        eq(qualitySignals.source, 'viewer'),
+        isNull(qualitySignals.revokedAt),
+        gt(qualitySignals.updatedAt, input.since),
+      ),
+    )
+    .orderBy(desc(qualitySignals.updatedAt))
+    .limit(input.limit);
+}
+
+/** How many people stand behind `viewer` signals on a post, counted up to `upTo`. */
+export async function countViewerSignalsOnPost(
+  postId: string,
+  upTo: number,
+  executor: DatabaseOrTransaction = getDb(),
+): Promise<number> {
+  const rows = await executor
+    .select({ id: qualitySignals.id })
+    .from(qualitySignals)
+    .where(
+      and(
+        eq(qualitySignals.postId, postId),
+        eq(qualitySignals.source, 'viewer'),
+        isNull(qualitySignals.revokedAt),
+      ),
+    )
+    .limit(upTo);
+  return rows.length;
 }
 
 /**

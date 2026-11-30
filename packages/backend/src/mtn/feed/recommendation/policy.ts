@@ -3,7 +3,12 @@
  * page variety. The engine asks here; the rules themselves live beside it.
  */
 
-import { MtnConfig, parseFeedDescriptor, type FeedDescriptor } from '@mention/shared-types';
+import {
+  isRecommendationFeedSource,
+  MtnConfig,
+  parseFeedDescriptor,
+  type FeedDescriptor,
+} from '@mention/shared-types';
 import { config } from '../../../config';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { getStoryIndex, storyOf } from '../../../services/trending/storyIndex';
@@ -62,22 +67,13 @@ export function varietyUnitOf(
   };
 }
 
-/** Feeds whose anonymous pages the rules shape, so their cache follows the rules. */
-const RECOMMENDATION_FEEDS: ReadonlySet<string> = new Set([
-  'for_you',
-  'explore',
-  'videos',
-  'media',
-  'trending',
-  'friends_popular',
-]);
-
 /**
  * The anonymous-cache namespace of `descriptor`: a recommendation page built
  * under other rules (or with them switched off) is never served under these.
  */
 export function recommendationCacheNamespace(descriptor: FeedDescriptor, base: string): string {
-  if (!RECOMMENDATION_FEEDS.has(parseFeedDescriptor(descriptor).source)) return base;
+  // The rules shape these feeds' anonymous pages, so their cache follows the rules.
+  if (!isRecommendationFeedSource(parseFeedDescriptor(descriptor).source)) return base;
   const { enabled, revision } = MtnConfig.feed.recommendationQuality;
   if (!enabled) return `${base}:reco-off`;
   // A page that consulted the stored evidence is not one that did not.

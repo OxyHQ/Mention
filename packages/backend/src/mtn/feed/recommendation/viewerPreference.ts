@@ -1,0 +1,153 @@
+/**
+ * What a reader's own "show less like this" does to THEIR recommendations, read
+ * from their standing signals on each page, so taking one back undoes it exactly:
+ * nothing is written into what the app learned about them.
+ *
+ *  - The post they said it about leaves their recommendations, and so does a
+ *    repost of it. Following, profiles, threads and links still show it.
+ *  - Its author ranks lower, further after a second post of theirs; a primary
+ *    topic ranks lower once they said it about several of its posts. Neither
+ *    removes anything, and neither touches an account they chose: only what the
+ *    app merely learned gives way to what they say (`explicitChoicePredicate`).
+ *  - It fades: an old signal says nothing.
+ *
+ * Behind `QUALITY_FEEDBACK`: `shadow` reads and counts, `enforce` applies.
+ * FAIL-OPEN: an unreadable preference is no preference.
+ */
+
+import { MtnConfig } from '@mention/shared-types';
+import { config } from '../../../config';
+import { viewerSignalsQuery } from '../../../db/quality/qualitySignalRepository';
+import { QUALITY_CONSUME_LIMITS } from '../../../services/quality/consume/limits';
+import { recordSignalEffects, type SignalEffect } from '../../../services/quality/consume/metrics';
+import { Backoff } from '../../../services/quality/store/writeBehind';
+import { describeQueryError } from '../../../utils/describeQueryError';
+import { logger } from '../../../utils/logger';
+import { metrics } from '../../../utils/metrics';
+import { withStatementTimeout } from '../../../utils/withStatementTimeout';
+import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
+import { screensRecommendations } from './policy';
+import { explicitChoicePredicate, isViewerChoiceUnknown } from './viewerChoice';
+
+export interface ViewerPreference {
+  /** Whether this post leaves the reader's recommendations. */
+  excludes(post: CandidatePost): boolean;
+  /** The rank multiplier of this post for this reader, in (0, 1]. */
+  weight(post: CandidatePost): number;
+}
+
+export const NO_PREFERENCE: ViewerPreference = { excludes: () => false, weight: () => 1 };
+
+export interface ViewerSignal {
+  postId: string | null;
+  subjectOxyUserId: string | null;
+  topic: string | null;
+}
+
+function tally(keys: ReadonlyArray<string | null | undefined>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const key of keys) if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return counts;
+}
+
+/** The preference these standing signals add up to. Pure. */
+export function preferenceFrom(
+  signals: readonly ViewerSignal[],
+  chosen: (post: CandidatePost) => boolean,
+): ViewerPreference {
+  if (signals.length === 0) return NO_PREFERENCE;
+  const { authorWeights, topicRepeats, topicWeight } =
+    MtnConfig.feed.qualitySignals.viewerPreference;
+  const said = new Set(signals.flatMap((signal) => (signal.postId ? [signal.postId] : [])));
+  const authors = tally(signals.map((signal) => signal.subjectOxyUserId));
+  const topics = tally(signals.map((signal) => signal.topic));
+
+  return {
+    excludes: (post) => said.has(post.id) || Boolean(post.boostOf && said.has(post.boostOf)),
+    weight: (post) => {
+      if (chosen(post)) return 1;
+      const times = post.oxyUserId ? (authors.get(post.oxyUserId) ?? 0) : 0;
+      let weight = times > 0 ? authorWeights[Math.min(times, authorWeights.length) - 1] : 1;
+      const topic = post.postClassification?.topics?.[0];
+      if (topic && (topics.get(topic) ?? 0) >= topicRepeats) weight *= topicWeight;
+      return weight;
+    },
+  };
+}
+
+/** `shadow`: counts each post it would remove or lower, once, and does neither. */
+function measuredOnly(preference: ViewerPreference): ViewerPreference {
+  const counted = new Set<string>();
+  const count = (id: string, effect: SignalEffect['effect']) => {
+    if (counted.has(`${effect}:${id}`)) return;
+    counted.add(`${effect}:${id}`);
+    recordSignalEffects('recommendation', 'shadow', [{ effect, source: 'viewer' }]);
+  };
+  return {
+    excludes: (post) => {
+      if (preference.excludes(post)) count(post.id, 'reject');
+      return false;
+    },
+    weight: (post) => {
+      if (!preference.excludes(post) && preference.weight(post) < 1) count(post.id, 'weigh');
+      return 1;
+    },
+  };
+}
+
+const reads = new Backoff();
+/** One read per request: a session page asks again for each window it gathers. */
+const byRequest = new WeakMap<FeedEngineContext, Promise<ViewerPreference>>();
+
+/** Tests only: forget any rest of the read. */
+export function resetViewerPreferenceReads(): void {
+  reads.recovered();
+}
+
+async function read(ctx: FeedEngineContext, viewerId: string): Promise<ViewerPreference> {
+  if (reads.restingForMs() > 0) return NO_PREFERENCE;
+  const { maxSignals, maxAgeMs } = MtnConfig.feed.qualitySignals.viewerPreference;
+  try {
+    const signals = await withStatementTimeout(QUALITY_CONSUME_LIMITS.readTimeoutMs, (tx) =>
+      viewerSignalsQuery(
+        { actorOxyUserId: viewerId, since: new Date(Date.now() - maxAgeMs), limit: maxSignals },
+        tx,
+      ),
+    );
+    reads.recovered();
+    const preference = preferenceFrom(signals, explicitChoicePredicate(ctx));
+    if (preference === NO_PREFERENCE) return preference;
+    return config.quality.feedback === 'enforce' ? preference : measuredOnly(preference);
+  } catch (error) {
+    if (reads.restingForMs() === 0) reads.struggled();
+    metrics.incrementCounter('quality_evidence_unavailable_total', 1, { consumer: 'preference' });
+    logger.warn('[Quality] reader preference unreadable', describeQueryError(error));
+    return NO_PREFERENCE;
+  }
+}
+
+/**
+ * The preference that applies to this request: a signed-in reader's, on a
+ * recommendation surface, with the switch on and their follows known. Never
+ * rejects.
+ */
+export function viewerPreferenceFor(
+  definition: FeedDefinition,
+  ctx: FeedEngineContext,
+): Promise<ViewerPreference> {
+  const viewerId = ctx.currentUserId;
+  if (
+    config.quality.feedback === 'off' ||
+    !viewerId ||
+    !screensRecommendations(definition) ||
+    isViewerChoiceUnknown(ctx)
+  ) {
+    return Promise.resolve(NO_PREFERENCE);
+  }
+  let pending = byRequest.get(ctx);
+  if (!pending) {
+    pending = read(ctx, viewerId);
+    byRequest.set(ctx, pending);
+  }
+  return pending;
+}

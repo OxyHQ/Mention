@@ -52,6 +52,11 @@ import {
 } from '../controllers/posts/engagementLists';
 import { translateDraft, translatePost } from '../controllers/posts/translation';
 import {
+  getLessLikeThisAvailability,
+  sayLessLikeThis,
+  takeBackLessLikeThis,
+} from '../controllers/posts/lessLikeThis';
+import {
   acceptCollabInvite,
   declineCollabInvite,
   stopCollabSharing,
@@ -70,6 +75,7 @@ import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { config } from '../config';
 import {
   laneWriteRateLimiter,
+  lessLikeThisRateLimiter,
   linkPreviewRateLimiter,
   originPeopleRateLimiter,
   postDocumentsRateLimiter,
@@ -107,6 +113,7 @@ const postViewRateLimiters = config.runtime.isProduction ? [postViewRateLimiter]
 const postDocumentsRateLimiters = config.runtime.isProduction ? [postDocumentsRateLimiter] : [];
 const linkPreviewRateLimiters = config.runtime.isProduction ? [linkPreviewRateLimiter] : [];
 const originPeopleRateLimiters = config.runtime.isProduction ? [originPeopleRateLimiter] : [];
+const lessLikeThisRateLimiters = config.runtime.isProduction ? [lessLikeThisRateLimiter] : [];
 
 /**
  * Post reads mounted on the PUBLIC API group with OPTIONAL auth (see appRoutes.ts)
@@ -185,6 +192,7 @@ router.post('/thread', ...postWriteRateLimiters, createThread);
 // The composer's link cards: the app never calls Clarity itself.
 router.post('/link-previews', ...linkPreviewRateLimiters, resolveLinkPreviews);
 router.get('/bookmarks/folders', getBookmarkFolders);
+router.get('/less-like-this/availability', getLessLikeThisAvailability);
 router.post('/bookmarks/folders', createBookmarkFolder);
 router.patch('/bookmarks/by-post/:postId/folder', moveBookmarkToFolderByPostId);
 router.patch('/bookmarks/:id/folder', moveBookmarkToFolder);
@@ -239,6 +247,8 @@ router.post('/:id/publish', publishScheduledPostNow);
 router.delete('/:id', deletePost);
 router.post('/:id/like', likePost);
 router.delete('/:id/like', unlikePost);
+router.post('/:id/less-like-this', ...lessLikeThisRateLimiters, sayLessLikeThis);
+router.delete('/:id/less-like-this', ...lessLikeThisRateLimiters, takeBackLessLikeThis);
 router.post('/:id/save', savePost);
 router.delete('/:id/save', unsavePost);
 router.post('/:id/translate', ...translationRateLimiters, translatePost);

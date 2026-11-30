@@ -793,6 +793,22 @@ export const MtnConfig = {
         provisionalMs: 14 * 24 * 60 * 60 * 1000,
         finalMs: 180 * 24 * 60 * 60 * 1000,
       },
+      /**
+       * What "show less like this" does to the reader's OWN recommendations
+       * (`QUALITY_FEEDBACK`). The post leaves them; its author, and a topic the
+       * reader said it about several times, rank lower. One tap ranks, never
+       * removes, anything but that post, and fades after `maxAgeMs`.
+       */
+      viewerPreference: {
+        /** The newest standing taps read per reader. */
+        maxSignals: 200,
+        maxAgeMs: 90 * 24 * 60 * 60 * 1000,
+        /** An author's weight after one tap, and after two or more. */
+        authorWeights: [0.5, 0.25],
+        /** Taps on posts of one primary topic before the topic ranks lower. */
+        topicRepeats: 3,
+        topicWeight: 0.7,
+      },
     },
 
     /**

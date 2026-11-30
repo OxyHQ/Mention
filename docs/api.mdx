@@ -141,6 +141,8 @@ Authenticated commands and viewer data:
 | DELETE | `/posts/:id` | Delete a post |
 | POST / DELETE | `/posts/:id/like` | Like or unlike |
 | POST / DELETE | `/posts/:id/save` | Save or unsave |
+| POST / DELETE | `/posts/:id/less-like-this` | "Show less like this" on another account's public post, or take it back; shapes only the caller's recommendations ([feed ranking](./feed-ranking.md#show-less-like-this-quality_feedback)) |
+| GET | `/posts/less-like-this/availability` | `{ enabled }`: whether it is offered |
 | POST | `/posts/:id/translate` | Translate a post on an explicit reader action; caches the machine variant under its exact BCP-47 tag |
 
 Post `content.sources` cite HTTP or HTTPS documents, with optional titles and
