@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import type * as TestRendererModule from 'react-test-renderer';
 
 const mockLoadFixtures = jest.fn();
 const mockFixtureScreen = () => null;
@@ -55,19 +56,45 @@ jest.mock('@/components/payments/CheckoutPlaygroundScreen.bloom', () => {
   };
   return { ...mod, CheckoutPlayground: asView(mod.CheckoutPlayground) };
 });
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'Text',
+}));
 
 const initialDevelopment = __DEV__;
 afterEach(() => {
   Object.defineProperty(globalThis, '__DEV__', { configurable: true, value: initialDevelopment });
 });
 
-function loadRoute(development: boolean): ReactElement<{ children?: string }> {
+type LoadedRoute = {
+  view: ReactElement<{ children?: string }>;
+  /** How many of the fixture module's playground views the drawn route holds. */
+  playgrounds: number;
+};
+
+function loadRoute(development: boolean): LoadedRoute {
   Object.defineProperty(globalThis, '__DEV__', { configurable: true, value: development });
-  let result: ReactElement<{ children?: string }> | undefined;
+  let result: LoadedRoute | undefined;
   jest.isolateModules(() => {
     const Route = require('@/app/(app)/checkout-playground').default;
-    result = Route();
+    const view: ReactElement<{ children?: string }> = Route();
+    // The route requires the fixture module when it draws the playground, not
+    // at import: it is drawn, with this module registry's React, to reach it.
+    const TestRenderer = require('react-test-renderer') as typeof TestRendererModule;
+    let tree!: TestRendererModule.ReactTestRenderer;
+    TestRenderer.act(() => {
+      tree = TestRenderer.create(view);
+    });
+    // Read the fixture module only once the route has loaded it, so a
+    // production draw is never the thing that loads it.
+    const playgrounds =
+      mockLoadFixtures.mock.calls.length > 0
+        ? tree.root.findAllByType(
+            require('@/components/payments/CheckoutPlaygroundScreen.bloom').CheckoutPlayground,
+          ).length
+        : 0;
+    TestRenderer.act(() => tree.unmount());
+    result = { view, playgrounds };
   });
   if (!result) throw new Error('Checkout playground route did not return a view');
   return result;
@@ -75,15 +102,16 @@ function loadRoute(development: boolean): ReactElement<{ children?: string }> {
 
 it('does not load fixture code or assets in a production build', () => {
   mockLoadFixtures.mockClear();
-  const view = loadRoute(false);
+  const { view, playgrounds } = loadRoute(false);
   expect(mockLoadFixtures).not.toHaveBeenCalled();
+  expect(playgrounds).toBe(0);
   expect(view.type).toBe('Text');
   expect(view.props.children).toBe('Not available');
 });
 
 it('loads the development fixture screen behind the build-time gate', () => {
   mockLoadFixtures.mockClear();
-  const view = loadRoute(true);
+  const { playgrounds } = loadRoute(true);
   expect(mockLoadFixtures).toHaveBeenCalledTimes(1);
-  expect(view.type).toBe(mockFixtureScreen);
+  expect(playgrounds).toBe(1);
 });

@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { moduleSource } from '@/test-support/moduleSource';
 
 const FRONTEND = join(__dirname, '..', '..', '..');
 
@@ -13,7 +14,8 @@ function walk(dir: string, out: string[] = []): string[] {
     if (SKIPPED_DIRS.has(entry)) continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) walk(full, out);
-    else if (/\.tsx?$/.test(entry)) out.push(full);
+    // A module written in Bloom's language is its `.bloom` file (its `.d.bloom.ts` is generated).
+    else if (/\.(tsx?|bloom)$/.test(entry) && !entry.endsWith('.d.bloom.ts')) out.push(full);
   }
   return out;
 }
@@ -23,8 +25,9 @@ const SOURCE_FILES = walk(join(FRONTEND, 'components')).concat(
   walk(join(FRONTEND, 'hooks')),
 );
 
+/** A module's source; one written in Bloom's language is read from its `.bloom` file. */
 function read(...segments: string[]): string {
-  return readFileSync(join(FRONTEND, ...segments), 'utf8');
+  return moduleSource(join(FRONTEND, ...segments));
 }
 
 /**

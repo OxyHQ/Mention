@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import { ProfileTabBarRow } from '../ProfileTabBarRow';
+import { moduleSource } from '@/test-support/moduleSource';
 
 /**
  * The profile tab row is CHROME: it pins over the scrolling profile feed, so it
@@ -27,15 +28,25 @@ import { ProfileTabBarRow } from '../ProfileTabBarRow';
  */
 const PUBLISHED_FILL = '#0f1e2d';
 
-jest.mock('@oxy.so/bloom/styles', () => ({ useSurfaceFill: () => '#0f1e2d' }));
+jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'),
+  useSurfaceFill: () => '#0f1e2d',
+}));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666666' } }),
 }));
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiGitMergeLine: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiGitMergeLine: () => null,
+}));
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: jest.fn() }),
+}));
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -91,9 +102,9 @@ describe('profile tab row surface', () => {
  * none names the theme background.
  */
 describe('profile avatar ring surface', () => {
-  const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
   const { resolve } = jest.requireActual<typeof import('node:path')>('node:path');
-  const read = (file: string) => readFileSync(resolve(__dirname, '..', file), 'utf8');
+  // A module written in Bloom's language is read from its `.bloom` file.
+  const read = (file: string) => moduleSource(resolve(__dirname, '..', file));
 
   it.each(['ProfileHeader.tsx', 'ChannelHeader.tsx', 'ProfileSkeleton.tsx'])(
     '%s rings the avatar in the surface fill',

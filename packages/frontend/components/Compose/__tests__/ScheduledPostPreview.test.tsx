@@ -55,6 +55,7 @@ jest.mock('@/lib/i18n', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -68,8 +69,12 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiArrowRightSLine: () => null,
   RiCalendarLine: () => null,
   RiDeleteBinLine: () => null,
@@ -84,6 +89,7 @@ jest.mock('@oxy.so/bloom/page-header', () => {
   const react = jest.requireActual('react');
   const { Text: RNText, TouchableOpacity, View: RNView } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/page-header'),
     PageHeader: (props: {
       title: string;
       subtitle?: React.ReactNode;
@@ -108,6 +114,7 @@ jest.mock('@oxy.so/bloom/button', () => {
   const react = jest.requireActual('react');
   const { Text: RNText, TouchableOpacity } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: (props: {
       children?: React.ReactNode;
       onPress?: () => void;
@@ -126,7 +133,10 @@ jest.mock('@oxy.so/bloom/button', () => {
       ),
   };
 });
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('@/utils/alerts', () => ({
   confirmDialog: (...args: unknown[]) => mockConfirm(...args),
 }));

@@ -22,10 +22,12 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#666' } }),
 }));
 jest.mock('@oxy.so/bloom/icons', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: ({ accessory }: { accessory?: React.ReactNode }) => accessory ?? null,
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
@@ -42,11 +44,13 @@ jest.mock('@oxy.so/bloom/button', () => {
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
   const R = jest.requireActual<typeof import('react')>('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({ children, onPress }: { children?: React.ReactNode; onPress?: () => void }) =>
       R.createElement(RN.Pressable, { onPress }, R.createElement(RN.Text, null, children)),
   };
 });
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: mockPush }),
   useIsFocused: () => true,
 }));
@@ -56,6 +60,7 @@ jest.mock('@oxy.so/bloom/tabs', () => {
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
   const Context = R.createContext<(mockValue: string) => void>(() => {});
   return {
+    ...jest.requireActual('@oxy.so/bloom/tabs'),
     Tabs: ({
       children,
       onValueChange,
