@@ -124,8 +124,8 @@ const EmojiPickerSheet: React.FC<EmojiPickerSheetProps> = ({ onClose, onSelectEm
           <TouchableOpacity
             key={cat.id}
             className={cn(
-              'px-2.5 py-2.5 border-b-2 border-transparent',
-              activeCategory === cat.id && 'border-primary',
+              'px-2.5 py-2.5 border-b-2',
+              activeCategory === cat.id ? 'border-primary' : 'border-transparent',
             )}
             onPress={() => handleCategoryPress(cat.id)}
           >
