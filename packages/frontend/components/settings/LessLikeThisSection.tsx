@@ -8,6 +8,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { EmptyState } from '@/components/common/EmptyState';
+import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { lessLikeThisService, type LessLikeThisEntry } from '@/services/lessLikeThisService';
 
@@ -46,8 +47,12 @@ export function LessLikeThisSection() {
     },
   });
 
+  // A failed read is worth saying only where the feature is on. Switched off, or
+  // for an account it is closed to, there is nothing here to miss.
+  const offered = useLessLikeThisAvailable(isError);
   const entries = data?.pages.flatMap((page) => page.items) ?? [];
-  if (!isError && entries.length === 0) return null;
+  const failed = isError && offered;
+  if (!failed && entries.length === 0) return null;
 
   const describe = (entry: LessLikeThisEntry) => {
     const author = entry.post?.user;
@@ -63,7 +68,7 @@ export function LessLikeThisSection() {
   return (
     <SettingsSection label={t('feed.tuning.lessLikeThis.title')}>
       <GroupedSection>
-        {isError && entries.length === 0 ? (
+        {failed && entries.length === 0 ? (
           <View className="py-4">
             <EmptyState
               title={t('feed.tuning.lessLikeThis.loadFailed')}

@@ -15,6 +15,10 @@ jest.mock('@/services/lessLikeThisService', () => ({
     takeBack: (...args: unknown[]) => mockTakeBack(...args),
   },
 }));
+let mockOffered = true;
+jest.mock('@/hooks/useLessLikeThisAvailable', () => ({
+  useLessLikeThisAvailable: (wanted: boolean) => wanted && mockOffered,
+}));
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ canUsePrivateApi: true, user: { id: 'viewer' } }),
 }));
@@ -113,6 +117,7 @@ const entry = (postId: string, name?: string) => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockOffered = true;
 });
 afterEach(() => {
   act(() => tree.unmount());
@@ -165,5 +170,12 @@ it('says when it cannot be read, and reads again', async () => {
   await render();
   expect(texts()).toEqual(['feed.tuning.lessLikeThis.loadFailed']);
   await press('retry');
+  expect(tree.toJSON()).toBeNull();
+});
+
+it('draws no error where it is not offered', async () => {
+  mockOffered = false;
+  mockList.mockRejectedValue(new Error('403'));
+  await render();
   expect(tree.toJSON()).toBeNull();
 });
