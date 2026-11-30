@@ -160,7 +160,7 @@ export function TopicPicker({ query }: { query: string }) {
 }
 
 /** What a chip needs of a topic; a related topic carries no more than this. */
-type ChipTopic = Pick<TopicData, 'slug' | 'displayName'> & { icon?: string };
+type ChipTopic = Pick<TopicData, 'slug' | 'displayName'>;
 
 interface TopicChipProps {
   topic: ChipTopic;
@@ -175,8 +175,6 @@ function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProp
 
   const { targetId, error } = useTopicFollowTarget({
     slug: topic.slug,
-    displayName: topic.displayName,
-    ...(topic.icon ? { icon: topic.icon } : {}),
     ...(seeded ? { seededTargetId: seeded.targetId } : {}),
   });
 
