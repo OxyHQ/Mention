@@ -22,7 +22,8 @@
  * What a view may start depends on who is looking and on whether anybody here
  * follows the account: `profileViewAdmission.ts`. With the policy enforced,
  * `pending` is only ever reported while a read is starting or running, so a
- * refused or finished view serves what is stored.
+ * refused or finished view serves what is stored. A known crawler's view starts
+ * nothing in any mode and is never `pending`.
  */
 
 import { getErrorStatus, type User } from '@oxy.so/core';
@@ -183,6 +184,12 @@ class FederatedProfileSync {
       return false;
     }
 
+    // A crawler gets what is stored: no sync, no Oxy lookup, no poll.
+    if (viewer.crawler) {
+      if (cachedActor) countProfileView('posts', viewer, 'crawler');
+      return false;
+    }
+
     if (cachedActor) {
       // Known federated user with no local posts yet → kick off the background
       // outbox sync + actor refresh and tell the client the feed is being
@@ -232,6 +239,10 @@ class FederatedProfileSync {
     void findActorByOxyUserId(oxyUserId)
       .then((actor) => {
         if (!actor) return;
+        if (viewer.crawler) {
+          countProfileView('posts', viewer, 'crawler');
+          return;
+        }
         if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) {
           this.readRequestedExtras(actor, viewer);
           return;
@@ -248,13 +259,18 @@ class FederatedProfileSync {
    * stored. It keeps the profile view cooldown in every mode: the stamp of the
    * last sync, and one claim per account across the fleet. Under an enforced
    * policy it draws the signed-out budget like a profile view. `read` runs
-   * detached and answers whether the attempt may stamp the cooldown.
+   * detached and answers whether the attempt may stamp the cooldown. A crawler's
+   * request is refused in every mode.
    */
   async readForActorPosts(
     actor: FederatedActorRecord,
     viewer: ProfileViewer,
     read: () => Promise<boolean>,
   ): Promise<ActorPostsRead> {
+    if (viewer.crawler) {
+      countProfileView('posts', viewer, 'crawler');
+      return 'refused';
+    }
     if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) {
       this.readRequestedExtras(actor, viewer);
       return 'cooling';

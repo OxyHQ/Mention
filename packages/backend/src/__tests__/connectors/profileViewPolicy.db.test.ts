@@ -86,6 +86,7 @@ import {
   admitViewRead,
   crawlGraphForView,
   finishViewRead,
+  profileViewerOf,
   profileViewHost,
 } from '../../connectors/profileViewAdmission';
 import { closePostgres, connectPostgres } from '../../db/postgres';
@@ -102,8 +103,10 @@ import { createMemoryRedis } from '../helpers/memoryRedis';
 const scope = federationScope('profile-view-policy');
 const redis = createMemoryRedis();
 const { cooldownMs, runningTtlMs, signedOutBudget } = MtnConfig.federation.profileView;
-const SIGNED_IN = { signedIn: true };
-const SIGNED_OUT = { signedIn: false };
+const SIGNED_IN = { signedIn: true, crawler: false };
+const SIGNED_OUT = { signedIn: false, crawler: false };
+const CRAWLER = { signedIn: false, crawler: true };
+const AHREFS = 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)';
 const DID = 'did:plc:profileviewpolicyaaaaaaa';
 const configured = {
   profileViewPolicy: config.federation.profileViewPolicy,
@@ -133,7 +136,7 @@ const seedBluesky = (options: Record<string, unknown> = {}) =>
 const follow = (uri: string, network: 'activitypub' | 'atproto' = 'activitypub') =>
   seedFollow(scope, { remoteActorUri: uri, direction: 'outbound', network });
 
-const view = (username: string, viewer: { signedIn: boolean }) =>
+const view = (username: string, viewer: { signedIn: boolean; crawler: boolean }) =>
   federatedProfileSync.syncOnProfileView(scope.user(username), viewer);
 
 /** Spend the whole signed-out budget of the current window. */
@@ -589,4 +592,75 @@ describe('GET /federation/actor/posts', () => {
 
     expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
   });
+});
+
+describe("a known crawler's view", () => {
+  it('is a signed-out request named by its User-Agent or the edge header', () => {
+    const req = (headers: Record<string, string>, user?: { id: string }) =>
+      ({ user, headers }) as never;
+
+    expect(profileViewerOf(req({ 'user-agent': AHREFS }))).toEqual(CRAWLER);
+    expect(profileViewerOf(req({ 'x-verified-bot': '1' }))).toEqual(CRAWLER);
+    expect(profileViewerOf(req({ 'user-agent': 'Bun/1.3.4' }))).toEqual(SIGNED_OUT);
+    // A signed-in request is a person's, whatever it says.
+    expect(profileViewerOf(req({ 'user-agent': AHREFS }, { id: 'person' }))).toEqual(SIGNED_IN);
+  });
+
+  it.each(['off', 'shadow', 'enforce'] as const)(
+    'serves what is stored and starts nothing in %s',
+    async (mode) => {
+      config.federation.profileViewPolicy = mode;
+      const actor = await seedRemote();
+      await seedBluesky();
+      mocks.getUser.mockResolvedValue({
+        id: 'new',
+        type: 'federated',
+        username: 'new@elsewhere.example',
+        federation: { actorUri: 'https://elsewhere.example/users/new' },
+      });
+
+      expect(await view('remote', CRAWLER)).toBe(false);
+      expect(await view('sky', CRAWLER)).toBe(false);
+      expect(await view('new', CRAWLER)).toBe(false);
+      federatedProfileSync.refreshOnProfileView(scope.user('remote'), CRAWLER);
+      crawlGraphForView(actor, 'graph_connections', CRAWLER);
+      await settle();
+
+      expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
+      expect(mocks.fetchRemoteActor).not.toHaveBeenCalled();
+      expect(mocks.refreshActorInBackground).not.toHaveBeenCalled();
+      expect(mocks.fetchPosts).not.toHaveBeenCalled();
+      expect(mocks.syncAtprotoProfileGraph).not.toHaveBeenCalled();
+      expect(mocks.crawl).not.toHaveBeenCalled();
+      expect(mocks.getUser).not.toHaveBeenCalled();
+      expect(redis.keys()).toEqual([]);
+      expect(decisions('posts')).toEqual(['crawler:crawler:3']);
+      expect(decisions('graph_connections')).toEqual(['crawler:crawler:1']);
+    },
+  );
+
+  it.each(['off', 'shadow', 'enforce'] as const)(
+    'starts no sync from GET /federation/actor/posts in %s',
+    async (mode) => {
+      config.federation.profileViewPolicy = mode;
+      const actor = await seedRemote();
+      const app = express();
+      app.use('/federation', connectorsRoutes);
+
+      const byAgent = await request(app)
+        .get('/federation/actor/posts')
+        .set('User-Agent', AHREFS)
+        .query({ uri: actor.uri });
+      const byHeader = await request(app)
+        .get('/federation/actor/posts')
+        .set('X-Verified-Bot', 'true')
+        .query({ uri: actor.uri });
+      await settle();
+
+      expect(byAgent.body).toMatchObject({ posts: [], syncing: false });
+      expect(byHeader.body).toMatchObject({ posts: [], syncing: false });
+      expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
+      expect(decisions('posts')).toEqual(['crawler:crawler:2']);
+    },
+  );
 });

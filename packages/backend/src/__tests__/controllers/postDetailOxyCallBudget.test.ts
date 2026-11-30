@@ -27,10 +27,13 @@ vi.mock('../../services/moderation/crowdSourceClient', () => ({
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CachedUserSummary } from '../../services/accounts/userSummaryCache';
 
-const { getUsersByIds, cacheStore } = vi.hoisted(() => ({
+const { getUsersByIds, cacheStore, importRemoteEngagementOnView } = vi.hoisted(() => ({
   getUsersByIds: vi.fn(),
   cacheStore: new Map<string, CachedUserSummary>(),
+  importRemoteEngagementOnView: vi.fn(),
 }));
+
+vi.mock('../../connectors/remoteEngagementImport', () => ({ importRemoteEngagementOnView }));
 
 const oxyClient = {
   privacy: {
@@ -98,6 +101,7 @@ beforeEach(() => {
   oxyClient.privacy.restricted.mockClear();
   oxyClient.follows.following.mockClear();
   oxyClient.follows.followers.mockClear();
+  importRemoteEngagementOnView.mockClear();
 });
 
 afterEach(async () => {
@@ -141,5 +145,37 @@ describe('GET /posts/:id — viewer privacy/graph call budget', () => {
     expect(oxyClient.privacy.restricted).toHaveBeenCalledTimes(1);
     expect(oxyClient.follows.following).toHaveBeenCalledTimes(1);
     expect(oxyClient.follows.followers).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GET /posts/:id — a crawler's view", () => {
+  const signedOut = (postId: string, userAgent: string) =>
+    ({ headers: { 'user-agent': userAgent }, params: { id: postId }, query: {} }) as never;
+
+  it('serves the post and imports no remote engagement', async () => {
+    const post = await seedPost(scope);
+    const res = makeRes();
+
+    await getPostById(
+      signedOut(post.id, 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)'),
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect((res.body as { id?: string } | undefined)?.id).toBe(post.id);
+    expect(importRemoteEngagementOnView).not.toHaveBeenCalled();
+  });
+
+  it("still imports for a signed-out person's view", async () => {
+    const post = await seedPost(scope);
+    const res = makeRes();
+
+    await getPostById(
+      signedOut(post.id, 'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0'),
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(importRemoteEngagementOnView).toHaveBeenCalledOnce();
   });
 });

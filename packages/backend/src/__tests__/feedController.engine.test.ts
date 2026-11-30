@@ -313,7 +313,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
 
     await mtnFeedController.getFeed(req, res as never);
 
-    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true });
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true, crawler: false });
     const body = res.body as { data: { pending?: boolean } };
     expect(body.data.pending).toBe(true);
   });
@@ -329,7 +329,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
 
     await mtnFeedController.getFeed(req, res as never);
 
-    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true });
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true, crawler: false });
   });
 
   it('leaves the page un-pending when the author has nothing left to sync', async () => {
@@ -359,7 +359,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
     await mtnFeedController.getFeed(req, res as never);
 
     expect(syncOnProfileView).not.toHaveBeenCalled();
-    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true });
+    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true, crawler: false });
     const body = res.body as { data: { pending?: boolean } };
     expect(body.data.pending).toBeUndefined();
   });
@@ -425,6 +425,39 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
     // Caching it would pin every anonymous viewer to the "still importing"
     // answer for the whole TTL, long after the posts have landed.
     expect(anonCache.write).not.toHaveBeenCalled();
+  });
+
+  it('tells the sync a crawler is looking, and keeps its empty profile page from people', async () => {
+    engineReturnsEmpty();
+    const req = {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
+      },
+      query: { descriptor: 'author|fed1' },
+      user: undefined,
+    } as never;
+    const res = makeRes();
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: false, crawler: true });
+    // The crawler's view imported nothing: the next signed-out reader builds the
+    // page and starts the import.
+    expect(anonCache.write).not.toHaveBeenCalled();
+  });
+
+  it("keeps a crawler's profile page that has posts", async () => {
+    const req = {
+      headers: { 'x-verified-bot': '1' },
+      query: { descriptor: 'author|fed1' },
+      user: undefined,
+    } as never;
+    const res = makeRes();
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: false, crawler: true });
+    expect(anonCache.write).toHaveBeenCalledOnce();
   });
 });
 
