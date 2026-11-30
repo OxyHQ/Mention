@@ -12,7 +12,7 @@
     "catalog": {
       "@oxy.so/bloom": "23.13.0",
       "@oxy.so/bloom-data": "0.1.2",
-      "@oxy.so/contracts": "7.8.1",
+      "@oxy.so/contracts": "7.9.0",
       "@oxy.so/core": "7.63.0",
       "@oxy.so/mcp": "1.4.3",
       "@oxy.so/services": "15.1.1",

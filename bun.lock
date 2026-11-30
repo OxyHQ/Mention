@@ -354,7 +354,7 @@
     "@gemies/sdk": "10.0.3",
     "@oxy.so/bloom": "23.13.0",
     "@oxy.so/bloom-data": "0.1.2",
-    "@oxy.so/contracts": "7.8.1",
+    "@oxy.so/contracts": "7.9.0",
     "@oxy.so/core": "7.63.0",
     "@oxy.so/mcp": "1.4.3",
     "@oxy.so/protocol": "1.11.1",
@@ -1095,7 +1095,7 @@
 
     "@oxy.so/bloom-language-compiler-win32-x64-msvc": ["@oxy.so/bloom-language-compiler-win32-x64-msvc@1.10.0", "", { "os": "win32", "cpu": "x64" }, "sha512-ywqKJM0kYpbPUCruKlRpbp0XP6lQh3EbyKjkvFSswTWvuq5S2MR1pwFZjJMAnmKp/26C+kAjmpN1Nxv+9ryEOw=="],
 
-    "@oxy.so/contracts": ["@oxy.so/contracts@7.8.1", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-T9bz+OJNcpMdmOn2bwUQjDBQQUGVotKcAbVaOGQHnb4fGQqzCaL4dvU6moW4U3akd1AJ+iM2nTP6mlQDeeW5UA=="],
+    "@oxy.so/contracts": ["@oxy.so/contracts@7.9.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-H1YnShl1FiBBPRSIw+lJ5NBt+AxPKrmVcY7cgbMU6yIaA1BhmFTKEwW3vN2kqwOg8YEmK6KciOUY3x2qO/Q/9Q=="],
 
     "@oxy.so/core": ["@oxy.so/core@7.63.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@oxy.so/contracts": "^7.9.0", "@oxy.so/protocol": "^1.11.1", "@oxy.so/telemetry": "^2.2.0", "@scure/bip39": "^2.4.0", "buffer": "^6.0.3", "express-rate-limit": "^8.6.0", "helmet": "^8.3.0", "invariant": "^2.2.4", "jwt-decode": "^4.0.0", "socket.io-client": "^4.8.4", "tldts": "^7.4.19", "zod": "^4.6.7" }, "peerDependencies": { "@aws-sdk/credential-provider-ini": ">=3.973.16 <4", "@aws-sdk/credential-provider-node": ">=3.972.83 <4", "@react-native-async-storage/async-storage": "<4.0.0", "expo-crypto": "<59.0.0", "expo-secure-store": "<59.0.0", "express": "^4.0.0 || ^5.0.0" }, "optionalPeers": ["@aws-sdk/credential-provider-ini", "@aws-sdk/credential-provider-node", "@react-native-async-storage/async-storage", "expo-crypto", "expo-secure-store", "express"] }, "sha512-/d7nnPOL8ESEORWSP6pKJONiDowRpMUbYTW/m32mLnMcTSyOlR47dOoF+3qnp1JtQe20R2lARM+4vVFDKrfBiQ=="],
 
