@@ -1,4 +1,5 @@
 import { Router, type Response } from 'express';
+import type { User } from '@oxy.so/core';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { extractBearerToken } from '@oxy.so/mcp';
 import { requestAccountLink, selectConnectionAccount } from '../services/mcpConnectionDirectory';
@@ -154,13 +155,20 @@ router.post('/link-token', async (req: AuthRequest, res: Response) => {
   }
 });
 
+/** The account a switch request names, and its profile when the request named it by handle. */
+interface SwitchTarget {
+  userId: string;
+  /** Read to resolve the handle; it already carries the summary the response returns. */
+  profile?: User;
+}
+
 /**
  * Resolve the account a switch request names, by handle or by Oxy id.
  *
  * Returns null once it has answered the request itself (unknown handle, or
  * neither field given).
  */
-async function resolveSwitchTarget(req: AuthRequest, res: Response): Promise<string | null> {
+async function resolveSwitchTarget(req: AuthRequest, res: Response): Promise<SwitchTarget | null> {
   const rawHandle = typeof req.body?.handle === 'string' ? req.body.handle : undefined;
   const rawUserId = typeof req.body?.oxyUserId === 'string' ? req.body.oxyUserId : undefined;
 
@@ -168,7 +176,7 @@ async function resolveSwitchTarget(req: AuthRequest, res: Response): Promise<str
     const username = stripHandlePrefix(rawHandle);
     try {
       const profile = await getServiceOxyClient().users.byUsername(username, { cache: false });
-      return profile.id;
+      return { userId: profile.id, profile };
     } catch {
       res.status(404).json({ message: `User @${username} not found` });
       return null;
@@ -178,7 +186,7 @@ async function resolveSwitchTarget(req: AuthRequest, res: Response): Promise<str
     res.status(400).json({ message: 'handle or oxyUserId is required' });
     return null;
   }
-  return rawUserId;
+  return { userId: rawUserId };
 }
 
 /** POST /mcp/bundles/active — act as another account on this connection. */
@@ -187,13 +195,19 @@ router.post('/active', async (req: AuthRequest, res: Response) => {
     if (!requireMcpConnection(req, res)) return;
     const token = centralAccessToken(req, res);
     if (!token) return;
-    const targetUserId = await resolveSwitchTarget(req, res);
-    if (!targetUserId) return;
+    const target = await resolveSwitchTarget(req, res);
+    if (!target?.userId) return;
     try {
       // Oxy is the authority on membership: it refuses an account that never
       // approved this connection, or whose approval no longer holds.
-      const connection = await selectConnectionAccount(token, targetUserId);
-      const summary = await hydrateUserSummary(connection.activeAccountId);
+      const connection = await selectConnectionAccount(token, target.userId);
+      // A switch by handle already read the profile it names; reading the same
+      // account again by id was a third serial Oxy round trip for the same
+      // answer. Only an account Oxy did not activate as asked is read afresh.
+      const summary =
+        target.profile && target.userId === connection.activeAccountId
+          ? toMcpUserSummary(connection.activeAccountId, target.profile)
+          : await hydrateUserSummary(connection.activeAccountId);
       return res.json({
         message: 'Active account updated',
         activeUserId: connection.activeAccountId,
