@@ -246,14 +246,29 @@ function argValue(name: string): string | undefined {
   return arg?.slice(name.length + 3);
 }
 
+/** `--name=N` as a whole number >= `min`, or `fallback` when absent; anything else is an error, not a default. */
+function wholeNumberArg(name: string, fallback: number, min: number): number {
+  const raw = argValue(name);
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min) {
+    throw new Error(`--${name}=${raw} must be a whole number of at least ${min}`);
+  }
+  return value;
+}
+
 async function main(): Promise<void> {
   const dryRun = process.argv.includes('--dry-run');
   try {
     assertAdminMutationAllowed({ scriptName: 'backfillRepostValues', dryRun });
+    // `--pause-ms` and `--batch-size` slow a run down when the database has little headroom
+    // (smaller batches, longer rests); the defaults are the pace of an idle night.
+    const pauseMs = wholeNumberArg('pause-ms', DEFAULT_PAUSE_MS, 0);
+    const batchSize = wholeNumberArg('batch-size', DEFAULT_BATCH_SIZE, 1);
     // Built before connecting, so a malformed BACKFILL_* value fails before any work.
     const throttle = createBackfillThrottle({
       script: 'backfillRepostValues',
-      pauseMs: DEFAULT_PAUSE_MS,
+      pauseMs,
       dryRun,
     });
     const table = argValue('table');
@@ -265,6 +280,7 @@ async function main(): Promise<void> {
       dryRun,
       shard: shardFromArgs(),
       throttle,
+      batchSize,
       ...(table ? { only: [table] } : {}),
       after: argValue('after'),
     });
