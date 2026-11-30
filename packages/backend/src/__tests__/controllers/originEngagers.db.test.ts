@@ -10,6 +10,11 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Page cursors are signed with a subkey of this root.
+vi.hoisted(() => {
+  process.env.MENTION_PRIVATE_KEY = 'test-federation-private-key';
+});
+
 const state = vi.hoisted(() => ({
   claim: vi.fn(),
   xrpcGet: vi.fn(),
@@ -294,6 +299,8 @@ describe("the origin's likers", () => {
     expect(unknown.avatar).toContain('/media/proxy?url=');
     expect(unknown.avatar).toContain('&cache=none');
     expect(origin.body.nextCursor).toEqual(expect.any(String));
+    // Somebody was withheld, which an empty list would have to say.
+    expect(origin.body.partial).toBe(true);
     expect(state.lookup).toHaveBeenCalledTimes(1);
     expect(state.resolveIdentity).not.toHaveBeenCalled();
     expect(await rowCounts()).toEqual(before);
@@ -308,6 +315,22 @@ describe("the origin's likers", () => {
     expect(state.xrpcGet.mock.calls[1][2]).toMatchObject({ cursor: 'page-two' });
     expect(state.check).toHaveBeenCalledTimes(1);
     expect((await call(getPostOriginLikers, { query: { cursor: 'junk' } })).status).toBe(400);
+  });
+
+  it('say whether somebody listed is withheld, and not for those listed above', async () => {
+    const here = scope.user('here');
+    await getDb().insert(likes).values({ userId: here, postId, value: 1 });
+    oxyAccounts = new Map([[did('a'), { userId: here }]]);
+    state.xrpcGet.mockResolvedValue({ likes: [{ actor: actor('a') }] });
+
+    expect((await call(getPostOriginLikers)).body).toEqual({ status: 'ok', people: [] });
+  });
+
+  it('are asked and counted for the person reading', async () => {
+    state.xrpcGet.mockResolvedValue({ likes: [] });
+    await call(getPostOriginLikers);
+    expect(state.claim).toHaveBeenCalledWith(expect.objectContaining({ person: VIEWER }));
+    expect(state.check).toHaveBeenCalledWith(expect.anything(), expect.anything(), VIEWER);
   });
 
   it('share one read between viewers and still apply each one’s blocks', async () => {

@@ -130,6 +130,12 @@ export async function originListTarget(
   return hidden ? undefined : target;
 }
 
+export interface PresentedOriginPeople {
+  people: PostOriginPerson[];
+  /** Somebody listed is withheld from this viewer; whoever the local list holds aside. */
+  omitted: boolean;
+}
+
 /**
  * `records` as this viewer sees them, or `null` when who they are could not be
  * checked.
@@ -140,12 +146,12 @@ export async function presentOriginPeople(input: {
   records: readonly OriginPersonRecord[];
   /** The accounts the viewer blocked, muted or restricted. */
   excluded: ReadonlySet<string>;
-}): Promise<PostOriginPerson[] | null> {
+}): Promise<PresentedOriginPeople | null> {
   const { postId, kind, excluded } = input;
-  const allowed = [...new Map(input.records.map((record) => [record.key, record])).values()].filter(
-    (record) => !isRefusedOriginPerson(record),
-  );
-  if (allowed.length === 0) return [];
+  const listed = [...new Map(input.records.map((record) => [record.key, record])).values()];
+  const allowed = listed.filter((record) => !isRefusedOriginPerson(record));
+  const refused = listed.length > allowed.length;
+  if (allowed.length === 0) return { people: [], omitted: refused };
 
   let accounts: Map<string, Known>;
   try {
@@ -178,7 +184,7 @@ export async function presentOriginPeople(input: {
   });
 
   const summaries = await resolveUserSummaries([...seen]);
-  return kept.map((record) => {
+  const people = kept.map((record) => {
     const userId = accounts.get(record.key)?.userId;
     // An account Oxy cannot show just now is drawn from the origin's own words.
     const user = userId ? summaries.get(userId)?.user : undefined;
@@ -191,4 +197,5 @@ export async function presentOriginPeople(input: {
       user: user?.username ? user : undefined,
     };
   });
+  return { people, omitted: refused || allowed.length > visible.length };
 }

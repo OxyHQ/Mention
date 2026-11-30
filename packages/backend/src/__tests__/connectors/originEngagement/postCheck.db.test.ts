@@ -1,7 +1,9 @@
 /**
  * Looking at a post while its lists are read, against real rows and the real
- * deletion and edit paths: only an origin that says the post is gone removes it,
- * the replies people here wrote stay, and anything uncertain changes nothing.
+ * deletion and edit paths: only an origin that says the post is gone, while its
+ * author still answers, removes it; an object read is applied only when it can
+ * speak for the whole public post; a post a person here owns is left alone, as it
+ * is by an inbound `Update`; and anything uncertain changes nothing.
  * The network is mocked where it leaves the process, and the claim is a Redis
  * script (`limits.redis.test.ts`).
  */
@@ -15,8 +17,8 @@ const mocks = vi.hoisted(() => ({
   signedFetch: vi.fn(),
   safeFetch: vi.fn(),
   xrpcGet: vi.fn(),
-  didDocument: vi.fn(),
   capture: vi.fn(),
+  backOff: vi.fn(),
   stores: [] as Map<string, unknown>[],
 }));
 
@@ -44,15 +46,11 @@ vi.mock('../../../connectors/atproto/xrpcClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../connectors/atproto/xrpcClient')>()),
   xrpcGet: mocks.xrpcGet,
 }));
-vi.mock('../../../connectors/atproto/identityResolver', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../connectors/atproto/identityResolver')>()),
-  resolveDidDocument: mocks.didDocument,
-}));
 vi.mock('../../../connectors/originEngagement/limits', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../connectors/originEngagement/limits')>()),
   claimOriginReads: mocks.claim,
   releaseOriginClaims: vi.fn(),
-  backOffOriginHost: vi.fn(),
+  backOffOriginHost: mocks.backOff,
 }));
 vi.mock('../../../connectors/originEngagement/capture', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../connectors/originEngagement/capture')>()),
@@ -72,6 +70,7 @@ vi.mock('../../../utils/cache', async (importOriginal) => {
 
 import { eq } from 'drizzle-orm';
 import { config } from '../../../config';
+import { inboxProcessingService } from '../../../connectors/activitypub/inbox.service';
 import { XrpcError } from '../../../connectors/atproto/xrpcClient';
 import {
   checkOriginPost,
@@ -95,6 +94,7 @@ const scope = federationScope('origin-post-check');
 const AUTHOR_URI = `${scope.origin}/users/bob`;
 const AUTHOR = scope.user('bob');
 const LOCAL = scope.user('alice');
+const VIEWER = scope.user('viewer');
 const DID = `did:plc:${'k'.repeat(24)}`;
 const switches = { ...config.federation };
 let sequence = 0;
@@ -188,7 +188,7 @@ async function check(post: PostRecord): Promise<void> {
   if (!record) throw new Error('missing post');
   const target = originTarget(record);
   if (!target) throw new Error('missing target');
-  checkOriginPost(record, target);
+  checkOriginPost(record, target, VIEWER);
   await originPostChecksIdle();
 }
 
@@ -217,8 +217,8 @@ beforeEach(async () => {
     mocks.signedFetch,
     mocks.safeFetch,
     mocks.xrpcGet,
-    mocks.didDocument,
     mocks.capture,
+    mocks.backOff,
   ]) {
     mock.mockReset();
   }
@@ -290,13 +290,10 @@ describe('an ActivityPub post gone at its origin', () => {
     expect(await parentOf(mine.id)).toEqual({ parentPostId: null, isReply: true });
   });
 
-  it.each([
-    ['the author answers', () => reply(200, actorDocument())],
-    ['the author is gone', () => reply(410)],
-  ])('is removed on a Mastodon 404 the public API repeats while %s', async (_, author) => {
+  it('is removed on a Mastodon 404 the public API repeats while the author answers', async () => {
     const post = await remotePost();
     const mine = await localReply(post.id);
-    origin(() => reply(404), author);
+    origin(() => reply(404));
     mastodon(NOT_FOUND);
 
     await check(post);
@@ -305,36 +302,62 @@ describe('an ActivityPub post gone at its origin', () => {
     expect(await parentOf(mine.id)).toMatchObject({ parentPostId: null });
   });
 
-  const kept: Array<[string, { code: number; body: string }, () => Response, string?]> = [
-    [
-      'the public API shows the status',
-      { code: 200, body: '{"id":"1"}' },
-      () => reply(200, actorDocument()),
-    ],
-    [
-      'the public API wants credentials',
-      { code: 401, body: '{"error":"x"}' },
-      () => reply(200, actorDocument()),
-    ],
-    [
-      'the 404 is not the application',
-      { code: 404, body: '<html></html>' },
-      () => reply(200, actorDocument()),
-    ],
-    ['the author is suspended', NOT_FOUND, () => reply(200, actorDocument({ suspended: true }))],
-    ['the author is refused to us', NOT_FOUND, () => reply(403)],
-    ['the author is missing too', NOT_FOUND, () => reply(404)],
-    ['the server is failing', NOT_FOUND, () => reply(500)],
-    ['the server is not Mastodon', NOT_FOUND, () => reply(200, actorDocument()), 'akkoma'],
+  const authors: Array<[string, () => Response]> = [
+    ['is gone too', () => reply(410)],
+    ['is missing', () => reply(404)],
+    ['is refused to us', () => reply(403)],
+    ['cannot be read', () => reply(500)],
+    ['is suspended', () => reply(200, actorDocument({ suspended: true }))],
+    ['is a Tombstone', () => reply(200, actorDocument({ type: 'Tombstone' }))],
+    ['is not an actor document', () => reply(200, { id: AUTHOR_URI })],
+    ['is somebody else', () => reply(200, actorDocument({ id: 'https://x.example/u' }))],
   ];
-  it.each(kept)('keeps a 404 when %s', async (_, status, author, software) => {
+  const goneAnswers: Array<[string, (uri: string) => Response]> = [
+    ['410', () => reply(410)],
+    ['a Tombstone', (uri) => reply(200, { id: uri, type: 'Tombstone' })],
+    ['a confirmed 404', () => reply(404)],
+  ];
+  describe.each(goneAnswers)('an object answering %s', (_, object) => {
+    // A parked or broken domain says "gone" about everything, its authors too.
+    it.each(authors)('is kept when the author %s', async (_name, author) => {
+      const post = await remotePost();
+      origin(() => object(post.federation?.activityId ?? ''), author);
+      mastodon(NOT_FOUND);
+
+      await check(post);
+
+      expect(await stored(post.id)).not.toBeNull();
+      expect(recordedMetricsText()).toContain('result="unconfirmed"');
+    });
+  });
+
+  const kept: Array<[string, { code: number; body: string }, string?]> = [
+    ['the public API shows the status', { code: 200, body: '{"id":"1"}' }],
+    ['the public API wants credentials', { code: 401, body: '{"error":"x"}' }],
+    ['the 404 is not the application', { code: 404, body: '<html></html>' }],
+    ['the server is not Mastodon', NOT_FOUND, 'akkoma'],
+  ];
+  it.each(kept)('keeps a 404 when %s', async (_, status, software) => {
     const post = await remotePost();
-    origin(() => reply(404), author);
+    origin(() => reply(404));
     mastodon(status, software);
 
     await check(post);
 
     expect(await stored(post.id)).not.toBeNull();
+  });
+
+  it('keeps a 410 it cannot afford to confirm', async () => {
+    mocks.claim.mockResolvedValueOnce({ status: 'ok', claimed: [0], claimedAt: 1 });
+    mocks.claim.mockResolvedValueOnce({ status: 'person' });
+    const post = await remotePost();
+    origin(() => reply(410));
+
+    await check(post);
+
+    expect(await stored(post.id)).not.toBeNull();
+    expect(mocks.signedFetch).toHaveBeenCalledTimes(1);
+    expect(mocks.claim).toHaveBeenCalledWith(expect.objectContaining({ person: VIEWER }));
   });
 
   it('keeps a 404 it cannot afford to confirm, or already confirmed this interval', async () => {
@@ -443,6 +466,94 @@ describe('an ActivityPub post edited at its origin', () => {
     expect(await textOf(post.id)).toBe('a post');
   });
 
+  const unapplied: Array<[string, Record<string, unknown>]> = [
+    ['is addressed to followers only', { to: [`${AUTHOR_URI}/followers`] }],
+    ['names no audience', { to: undefined }],
+    ['carries no body at all', { content: undefined }],
+    ['carries an empty body and nothing else', { content: '' }],
+  ];
+  it.each(unapplied)('is not rewritten by an object that %s', async (_, extra) => {
+    const post = await remotePost();
+    const uri = post.federation?.activityId ?? '';
+    origin(() => reply(200, note(uri, { content: '<p>other</p>', updated: tomorrow(), ...extra })));
+
+    await check(post);
+
+    expect(await textOf(post.id)).toBe('a post');
+    expect((await stored(post.id))?.isEdited).toBe(false);
+  });
+
+  it('is not rewritten by a stripped object: id, type, author and date', async () => {
+    const post = await remotePost();
+    const id = post.federation?.activityId ?? '';
+    origin(() => reply(200, { id, type: 'Note', attributedTo: AUTHOR_URI, updated: tomorrow() }));
+
+    await check(post);
+
+    expect(await textOf(post.id)).toBe('a post');
+  });
+
+  it.each([
+    [
+      'media',
+      {
+        content: {
+          variants: [{ source: 'author' as const, text: 'a post', tag: 'en' }],
+          media: [{ id: 'https://files.example/a.png', type: 'image' as const }],
+        },
+      },
+    ],
+    ['a content warning', { metadata: { isSensitive: true } }],
+  ])('keeps a post with %s the object says nothing about', async (_, held) => {
+    const post = await remotePost(held);
+    const uri = post.federation?.activityId ?? '';
+    origin(() => reply(200, note(uri, { content: '<p>other</p>', updated: tomorrow() })));
+
+    await check(post);
+
+    expect(await textOf(post.id)).toBe('a post');
+    expect(recordedMetricsText()).toContain('result="incomplete"');
+  });
+
+  describe('a post a person here owns now', () => {
+    beforeEach(() => {
+      mocks.lookupMany.mockImplementation(async (ids: string[]) => ({
+        found: ids.map((id) => ({ id, type: 'local' })),
+        missing: [],
+        failed: [],
+      }));
+    });
+
+    it('is not rewritten by what is read at its old server', async () => {
+      const post = await remotePost();
+      const uri = post.federation?.activityId ?? '';
+      origin(() => reply(200, note(uri, { content: '<p>taken over</p>', updated: tomorrow() })));
+
+      await check(post);
+
+      expect(await textOf(post.id)).toBe('a post');
+      expect(recordedMetricsText()).toContain('result="kept"');
+    });
+
+    it('is not rewritten by an inbound Update either', async () => {
+      const post = await remotePost();
+      const uri = post.federation?.activityId ?? '';
+
+      await inboxProcessingService.processInboxActivity(
+        {
+          id: `${uri}#updates/1`,
+          type: 'Update',
+          actor: AUTHOR_URI,
+          object: note(uri, { content: '<p>taken over</p>', updated: tomorrow() }),
+        },
+        AUTHOR_URI,
+      );
+
+      expect(await textOf(post.id)).toBe('a post');
+      expect((await stored(post.id))?.isEdited).toBe(false);
+    });
+  });
+
   it('is only counted in shadow', async () => {
     config.federation.originChanges = 'shadow';
     const post = await remotePost();
@@ -459,56 +570,45 @@ describe('a Bluesky post', () => {
     const activityId = `at://${DID}/app.bsky.feed.post/${Date.now()}${nextSequence()}`;
     return seedPost(scope, { oxyUserId: AUTHOR, federation: { activityId, actorUri: DID } });
   };
-  const appView = (listed: boolean, record: () => Promise<unknown>) => {
-    mocks.didDocument.mockResolvedValue({
-      service: [{ id: '#atproto_pds', serviceEndpoint: 'https://pds.example' }],
-    });
+  const appView = (listed: boolean) =>
     mocks.xrpcGet.mockImplementation(
-      async (_host: string, nsid: string, params: { uris?: string[] }) =>
-        nsid === 'app.bsky.feed.getPosts'
-          ? { posts: listed ? [{ uri: params.uris?.[0], likeCount: 1 }] : [] }
-          : record(),
+      async (_host: string, _nsid: string, params: { uris?: string[] }) => ({
+        posts: listed ? [{ uri: params.uris?.[0], likeCount: 1 }] : [],
+      }),
     );
-  };
-  const refusal = (code?: string) => async () => {
-    throw new XrpcError('refused', 400, { code });
-  };
 
-  it('is removed when its own repository no longer holds the record', async () => {
+  it('is read for its totals while the AppView lists it', async () => {
     const post = await blueskyPost();
-    const mine = await localReply(post.id);
-    appView(false, refusal('RecordNotFound'));
-
-    await check(post);
-
-    expect(await stored(post.id)).toBeNull();
-    expect(await parentOf(mine.id)).toEqual({ parentPostId: null, isReply: true });
-    expect(mocks.xrpcGet).toHaveBeenLastCalledWith(
-      'pds.example',
-      'com.atproto.repo.getRecord',
-      expect.objectContaining({ repo: DID }),
-      { attempts: 1 },
-    );
-  });
-
-  it('is kept while the AppView lists it, and no repository is asked', async () => {
-    const post = await blueskyPost();
-    appView(true, refusal('RecordNotFound'));
+    appView(true);
     await check(post);
     expect(await stored(post.id)).not.toBeNull();
-    expect(mocks.didDocument).not.toHaveBeenCalled();
     expect(mocks.capture).toHaveBeenCalled();
   });
 
+  // A reversible takedown looks exactly like a deletion from here.
+  it.each(['enforce', 'shadow'] as const)(
+    'omitted by the AppView is only counted, never removed, under %s',
+    async (mode) => {
+      config.federation.originChanges = mode;
+      const post = await blueskyPost();
+      appView(false);
+
+      await check(post);
+
+      expect(await stored(post.id)).not.toBeNull();
+      expect(recordedMetricsText()).toContain('result="unproven"');
+      // One read of the AppView; no repository is asked.
+      expect(mocks.xrpcGet).toHaveBeenCalledTimes(1);
+      expect(mocks.signedFetch).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
-    ['still holds the record', async () => ({ uri: 'x' })],
-    ['cannot find the repository', refusal('InvalidRequest')],
-    ['says the account is taken down', refusal('RepoTakendown')],
-    ['does not answer', async () => Promise.reject(new XrpcError('timeout'))],
-  ])('hidden by the AppView is kept when its repository %s', async (_, record) => {
-    const post = await blueskyPost();
-    appView(false, record);
-    await check(post);
-    expect(await stored(post.id)).not.toBeNull();
+    [500, false],
+    [503, true],
+  ])('rests the AppView on a %s only when it speaks for the whole of it', async (code, rested) => {
+    mocks.xrpcGet.mockRejectedValue(new XrpcError('failed', code));
+    await check(await blueskyPost());
+    expect(mocks.backOff.mock.calls.length > 0).toBe(rested);
   });
 });

@@ -556,6 +556,14 @@ function readWholeBody(response: IncomingMessage, maxBytes: number): Promise<Buf
   });
 }
 
+/** What a playlist's own request says about each component it names. */
+interface ComponentMarks {
+  /** Served from its origin only ({@link HLS_ORIGIN_ONLY_PARAM}). */
+  originOnly: boolean;
+  /** Asked for with `MEDIA_PROXY_UNCACHED`: nothing of it is queued either. */
+  uncached: boolean;
+}
+
 /**
  * Build the url a client should fetch in place of one URI found in a playlist:
  * this proxy, plus a signature marking the target as a component of a playlist
@@ -563,11 +571,12 @@ function readWholeBody(response: IncomingMessage, maxBytes: number): Promise<Buf
  * `application/octet-stream` segments object stores serve, without relaxing the
  * content-type policy for any other caller.
  */
-function buildSignedProxyUrl(absoluteUrl: string, originOnly: boolean): string {
+function buildSignedProxyUrl(absoluteUrl: string, marks: ComponentMarks): string {
   const params = new URLSearchParams({ url: absoluteUrl });
   const signature = signHlsComponentUrl(absoluteUrl);
   if (signature) params.set(HLS_SIGNATURE_PARAM, signature);
-  if (originOnly) params.set(HLS_ORIGIN_ONLY_PARAM, '1');
+  if (marks.originOnly) params.set(HLS_ORIGIN_ONLY_PARAM, '1');
+  if (marks.uncached) params.set(MEDIA_PROXY_UNCACHED.param, MEDIA_PROXY_UNCACHED.value);
   return `${MEDIA_PROXY_PATH}?${params.toString()}`;
 }
 
@@ -586,7 +595,7 @@ async function serveRewrittenHlsManifest(
   upstream: SafeFetchResult,
   deadline: RequestDeadline,
   res: Response,
-  originOnly: boolean,
+  marks: ComponentMarks,
 ): Promise<void> {
   let source = upstream;
 
@@ -649,7 +658,7 @@ async function serveRewrittenHlsManifest(
   // Relative URIs resolve against the url the playlist was actually fetched
   // from, so the base must be the post-redirect `finalUrl`, not the requested one.
   const rewritten = rewriteHlsManifest(manifest, source.finalUrl, (component) =>
-    buildSignedProxyUrl(component, originOnly),
+    buildSignedProxyUrl(component, marks),
   );
 
   res.setHeader(
@@ -752,7 +761,7 @@ async function tryServeFromCache(
       return { served: true, originOnly: false };
     }
 
-    if (uncached) return NOT_SERVED;
+    if (uncached) return { served: false, originOnly: true };
 
     if (decision.action === 'stream-and-enqueue') {
       if (
@@ -925,18 +934,19 @@ router.get(
     const originComponent =
       req.query[HLS_ORIGIN_ONLY_PARAM] === '1' &&
       isSignedHlsComponent(rawUrl, req.query[HLS_SIGNATURE_PARAM]);
-    let originOnly = false;
+    const uncached = req.query[MEDIA_PROXY_UNCACHED.param] === MEDIA_PROXY_UNCACHED.value;
+    let originOnly = uncached;
     if (isMediaCacheEnabled()) {
       // Byte offsets refer to the original, never an image rendition.
       const front = await tryServeFromCache(
         rawUrl,
         hasRange ? undefined : requestedVariant,
         originComponent,
-        req.query[MEDIA_PROXY_UNCACHED.param] === MEDIA_PROXY_UNCACHED.value,
+        uncached,
         res,
       );
       if (front.served) return;
-      originOnly = front.originOnly;
+      originOnly ||= front.originOnly;
     }
 
     // --- Negative cache short-circuit ---
@@ -1058,7 +1068,7 @@ router.get(
     // it. See `utils/hlsManifest.ts` for why a playlist can never be passed
     // through verbatim.
     if (isHlsManifestType(family)) {
-      await serveRewrittenHlsManifest(rawUrl, upstream, deadline, res, originOnly);
+      await serveRewrittenHlsManifest(rawUrl, upstream, deadline, res, { originOnly, uncached });
       return;
     }
 

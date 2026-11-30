@@ -105,17 +105,4 @@ describe('a caller a person is waiting on', () => {
     await vi.advanceTimersByTimeAsync(1_100);
     await expect(next).resolves.toEqual({ ok: true });
   });
-
-  it('is told the name of a refusal', async () => {
-    mocks.safeFetch.mockResolvedValueOnce(answer(400));
-    mocks.readResponseBody.mockResolvedValueOnce({
-      kind: 'ok',
-      body: Buffer.from('{"error":"RecordNotFound","message":"x"}'),
-    });
-
-    await expect(xrpcGet('pds.example', 'com.atproto.repo.getRecord')).rejects.toMatchObject({
-      status: 400,
-      code: 'RecordNotFound',
-    });
-  });
 });

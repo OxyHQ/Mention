@@ -19,6 +19,15 @@ function isHostFailure(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
+/**
+ * The statuses of Bluesky's AppView that speak for the whole of it. Its `500` is
+ * about one post (a list of a post it does not hold answers it), and resting the
+ * one host every Bluesky read uses on that would stop them all.
+ */
+export function isAppViewHostFailure(status: number): boolean {
+  return status === 429 || status === 502 || status === 503 || status === 504;
+}
+
 /** The metric label of a failure. */
 export function failureResult(failure: FetchFailure): string {
   if (failure.kind !== 'status') return failure.kind;
@@ -34,10 +43,12 @@ export async function settleOriginFailure(input: {
   claims: readonly string[];
   claimedAt: number;
   budget: OriginBudget;
+  /** Who the claim was counted against. */
+  person?: string;
   /** Which statuses are about the host; 429 and 5xx unless an endpoint differs. */
   aboutHost?: (status: number) => boolean;
 }): Promise<void> {
-  const { failure, host, claims, claimedAt, budget, aboutHost = isHostFailure } = input;
+  const { failure, host, claims, claimedAt, budget, person, aboutHost = isHostFailure } = input;
   const status = failure.kind === 'status' ? failure.status : undefined;
   const hostFailed = status !== undefined && aboutHost(status);
   if (hostFailed) {
@@ -49,6 +60,6 @@ export async function settleOriginFailure(input: {
     );
   }
   if (hostFailed || failure.kind === 'unreachable') {
-    await releaseOriginClaims(claims, claimedAt, budget);
+    await releaseOriginClaims(claims, claimedAt, budget, ...(person ? [{ person }] : []));
   }
 }

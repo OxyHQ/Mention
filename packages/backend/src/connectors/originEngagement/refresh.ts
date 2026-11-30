@@ -57,6 +57,8 @@ const PAUSE_MS = {
   'network-rate': 15_000,
   allowance: 60_000,
   unavailable: 30_000,
+  /** Only a list read is counted against a person: a view never hears this. */
+  person: 0,
 } as const;
 
 interface Job {
@@ -158,6 +160,7 @@ function pauseKeys({ source, host }: OriginTarget) {
     'network-rate': `network:${source}`,
     allowance: 'all',
     unavailable: 'all',
+    person: 'all',
   } as const;
 }
 

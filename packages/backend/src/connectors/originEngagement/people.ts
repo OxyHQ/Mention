@@ -7,10 +7,14 @@
  *   for {@link PEOPLE_TTL_SECONDS} for everybody; what one viewer may see of it
  *   is decided after (`services/engagement/originPeople`). Concurrent readers in
  *   one process share one read, and the claim keeps the other processes out.
- * - **Budgets** are `limits.ts`'s `list` budget: the per-host and per-network
- *   counters and backoffs of every origin read, a higher ceiling because a person
- *   waits, and 600 reads (`LIST_READS_PER_HOUR`) an hour fleet-wide. A refused
- *   claim answers `unavailable`; without Redis nothing is read.
+ * - **Budgets** are `limits.ts`'s `list` budget: its own per-host and
+ *   per-network counters (the view refresh keeps all of its own), the host
+ *   backoffs every origin read obeys, 600 reads an hour fleet-wide
+ *   (`LIST_READS_PER_HOUR`) and 60 of them for one person
+ *   (`LIST_READS_PER_PERSON_PER_HOUR`). A refused claim answers `unavailable`;
+ *   without Redis nothing is read.
+ * - **A page cursor is ours.** It is signed with the post, the list and its page
+ *   number, so only a page the origin led to can be asked for.
  * - **Bounded.** {@link MAX_PEOPLE_PAGES} pages a list. A cached page is at most
  *   {@link MAX_CACHED_PAGE_BYTES} (pictures are left out of one that is larger,
  *   and one still larger is not kept), and the list rate ceilings (68 requests a
@@ -19,19 +23,20 @@
  * - **A server that publishes no list** (`closed`) is remembered for
  *   {@link CLOSED_HOST_TTL_SECONDS}, and costs no further budget.
  *
- * In `shadow` the claim is taken, so the budget is measured as it would be spent,
- * and nothing is sent or cached.
+ * In `shadow` the claim is taken on a budget of its own, so the demand is measured
+ * as it would be spent without spending anything a real read needs, and nothing is
+ * sent or cached.
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { PostEngagementListKind } from '@mention/shared-types';
-import { config } from '../../config';
+import { config, getMediaHmacRoot } from '../../config';
 import { createCache } from '../../utils/cache';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
 import { knownMastodonApiSupport } from '../activitypub/mastodonPublicStatuses';
-import { failureResult, settleOriginFailure } from './failure';
-import { claimOriginReads } from './limits';
+import { failureResult, isAppViewHostFailure, settleOriginFailure } from './failure';
+import { claimOriginReads, releaseOriginClaims } from './limits';
 import {
   fetchOriginPeople,
   isOriginCursor,
@@ -47,8 +52,9 @@ export const MAX_CACHED_PAGE_BYTES = 40 * 1024;
 export const CLOSED_HOST_TTL_SECONDS = 6 * 60 * 60;
 /** How long one page's claim keeps other processes from reading it. */
 export const PAGE_CLAIM_MS = 30_000;
-/** Statuses of Bluesky's AppView that are about the host; its 500 is about one post. */
-const APPVIEW_HOST_STATUSES: ReadonlySet<number> = new Set([429, 502, 503, 504]);
+/** Domain separation for the cursor's subkey of the media HMAC root. */
+const CURSOR_KEY_LABEL = 'mention:origin-people-cursor:v1';
+const CURSOR_SIGNATURE_BYTES = 16;
 
 /** Which page of a list: its number from 0, and the origin's own cursor for it. */
 export interface OriginPageRef {
@@ -57,7 +63,14 @@ export interface OriginPageRef {
 }
 
 export type OriginPeoplePage =
-  | { status: 'ok'; people: OriginPersonRecord[]; next?: OriginPageRef; truncated?: boolean }
+  | {
+      status: 'ok';
+      people: OriginPersonRecord[];
+      next?: OriginPageRef;
+      truncated?: boolean;
+      /** The origin listed somebody who is left out. */
+      omitted?: boolean;
+    }
   | { status: 'not-exposed' }
   | { status: 'unavailable' };
 
@@ -66,7 +79,12 @@ export interface OriginPeopleRequest {
   target: OriginTarget;
   kind: PostEngagementListKind;
   page: OriginPageRef;
+  /** The person the page is read for, whose hourly bound a read counts against. */
+  viewerId: string;
 }
+
+/** This reader's own bound refused the read: the next reader may still make it. */
+const PERSON_REFUSED: OriginPeoplePage = { status: 'unavailable' };
 
 const pageCache = createCache({ name: 'OriginPeoplePages', ttlSeconds: PEOPLE_TTL_SECONDS });
 const closedCache = createCache({
@@ -75,22 +93,51 @@ const closedCache = createCache({
 });
 const inFlight = new Map<string, Promise<OriginPeoplePage>>();
 
-/** The opaque cursor a client sends back for `ref`. */
-export function encodeOriginCursor({ page, cursor = '' }: OriginPageRef): string {
-  return `${page}.${Buffer.from(cursor).toString('base64url')}`;
+type ListRef = Pick<OriginPeopleRequest, 'postId' | 'kind'>;
+
+function cursorSignature(
+  { postId, kind }: ListRef,
+  { page, cursor = '' }: OriginPageRef,
+): Buffer | undefined {
+  const root = getMediaHmacRoot();
+  if (!root) return undefined;
+  const key = createHmac('sha256', root).update(CURSOR_KEY_LABEL).digest();
+  return createHmac('sha256', key)
+    .update(JSON.stringify([postId, kind, page, cursor]))
+    .digest()
+    .subarray(0, CURSOR_SIGNATURE_BYTES);
 }
 
-/** The page a client's cursor names (the first without one), or `null` for junk. */
+/**
+ * The opaque cursor a client sends back for `ref`, or `undefined` where nothing
+ * can sign one: the list then ends at this page.
+ */
+export function encodeOriginCursor(list: ListRef, ref: OriginPageRef): string | undefined {
+  const signature = cursorSignature(list, ref);
+  if (!signature) return undefined;
+  const cursor = Buffer.from(ref.cursor ?? '').toString('base64url');
+  return `${ref.page}.${cursor}.${signature.toString('base64url')}`;
+}
+
+/**
+ * The page a client's cursor names (the first without one), or `null` for one
+ * this server did not hand out for this list.
+ */
 export function decodeOriginCursor(
+  list: ListRef,
   source: OriginTarget['source'],
   value: string | undefined,
 ): OriginPageRef | null {
   if (!value) return { page: 0 };
-  const [, number, encoded] = /^(\d)\.([A-Za-z0-9_-]{1,700})$/.exec(value) ?? [];
+  const [, number, encoded, signature] =
+    /^(\d)\.([A-Za-z0-9_-]{1,700})\.([A-Za-z0-9_-]{22})$/.exec(value) ?? [];
   const page = Number(number);
   if (!encoded || page < 1 || page >= MAX_PEOPLE_PAGES) return null;
-  const cursor = Buffer.from(encoded, 'base64url').toString('utf8');
-  return isOriginCursor(source, cursor) ? { page, cursor } : null;
+  const ref = { page, cursor: Buffer.from(encoded, 'base64url').toString('utf8') };
+  const expected = cursorSignature(list, ref);
+  const provided = Buffer.from(signature, 'base64url');
+  if (!expected || provided.length !== expected.length) return null;
+  return timingSafeEqual(provided, expected) && isOriginCursor(source, ref.cursor) ? ref : null;
 }
 
 /** A page's name in the claim and the cache. */
@@ -117,15 +164,23 @@ function count(request: OriginPeopleRequest, result: string): void {
   });
 }
 
-/** Whether the list is known to be unpublished without asking anybody. */
-async function knownClosed({ target, kind }: OriginPeopleRequest): Promise<boolean> {
-  if (!publishesList(target, kind)) return true;
-  if (target.source !== 'activitypub') return false;
+/**
+ * The answer already known without asking anybody and without a claim: a list the
+ * origin does not publish, or a server that lately would not say what it runs.
+ */
+async function knownAnswer({
+  target,
+  kind,
+}: OriginPeopleRequest): Promise<OriginPeoplePage | undefined> {
+  const notExposed: OriginPeoplePage = { status: 'not-exposed' };
+  if (!publishesList(target, kind)) return notExposed;
+  if (target.source !== 'activitypub') return undefined;
   const origin = mastodonStatusRef(target.uri)?.origin;
-  if (!origin) return true;
+  if (!origin) return notExposed;
   const support = await knownMastodonApiSupport(origin);
-  if (support && !support.statuses) return true;
-  return closedCache.has(originPeopleKeys.closed(origin, kind));
+  if (support === null) return { status: 'unavailable' };
+  if (support && !support.statuses) return notExposed;
+  return (await closedCache.has(originPeopleKeys.closed(origin, kind))) ? notExposed : undefined;
 }
 
 async function remember(pageId: string, page: OriginPeoplePage): Promise<void> {
@@ -140,10 +195,12 @@ async function remember(pageId: string, page: OriginPeoplePage): Promise<void> {
 }
 
 async function read(request: OriginPeopleRequest, pageId: string): Promise<OriginPeoplePage> {
-  const { target, kind, page } = request;
+  const { target, kind, page, viewerId: person } = request;
   const enforce = config.federation.originPeople === 'enforce';
+  const budget = enforce ? 'list' : 'list-shadow';
   const claim = await claimOriginReads({
-    budget: 'list',
+    budget,
+    person,
     source: target.source,
     host: target.host,
     // In shadow nothing is cached, so the claim stands for the cached page.
@@ -151,7 +208,7 @@ async function read(request: OriginPeopleRequest, pageId: string): Promise<Origi
   });
   if (claim.status !== 'ok' || claim.claimed.length === 0) {
     count(request, claim.status === 'ok' ? 'busy' : claim.status);
-    return { status: 'unavailable' };
+    return claim.status === 'person' ? PERSON_REFUSED : { status: 'unavailable' };
   }
   if (!enforce) {
     count(request, 'would_send');
@@ -159,6 +216,15 @@ async function read(request: OriginPeopleRequest, pageId: string): Promise<Origi
   }
 
   const answer = await fetchOriginPeople(target, kind, page.cursor);
+  if (answer.kind === 'unknown-server') {
+    count(request, answer.kind);
+    // Nothing was asked of the list: the claim and the request are given back.
+    await releaseOriginClaims([pageId], claim.claimedAt, budget, {
+      person,
+      unsent: { source: target.source, host: target.host },
+    });
+    return { status: 'unavailable' };
+  }
   if (answer.kind === 'closed') {
     count(request, 'closed');
     const origin =
@@ -173,9 +239,9 @@ async function read(request: OriginPeopleRequest, pageId: string): Promise<Origi
       host: target.host,
       claims: [pageId],
       claimedAt: claim.claimedAt,
-      budget: 'list',
-      aboutHost:
-        target.source === 'atproto' ? (status) => APPVIEW_HOST_STATUSES.has(status) : undefined,
+      budget,
+      person,
+      aboutHost: target.source === 'atproto' ? isAppViewHostFailure : undefined,
     });
     return { status: 'unavailable' };
   }
@@ -188,6 +254,7 @@ async function read(request: OriginPeopleRequest, pageId: string): Promise<Origi
     people: answer.people,
     next: more && !last ? { page: page.page + 1, cursor: answer.next } : undefined,
     truncated: more && last ? true : undefined,
+    omitted: answer.omitted,
   };
   await remember(pageId, result);
   return result;
@@ -201,20 +268,24 @@ export async function readOriginPeople(request: OriginPeopleRequest): Promise<Or
   if (config.federation.originPeople === 'off') return { status: 'unavailable' };
   const pageId = originPageId(request);
   try {
-    if (await knownClosed(request)) {
-      count(request, 'not-exposed');
-      return { status: 'not-exposed' };
+    const known = await knownAnswer(request);
+    if (known) {
+      count(request, known.status === 'not-exposed' ? known.status : 'unknown-server');
+      return known;
     }
     const cached = await pageCache.get<OriginPeoplePage>(originPeopleKeys.page(pageId));
     if (cached) {
       count(request, 'cached');
       return cached;
     }
-    let pending = inFlight.get(pageId);
-    if (!pending) {
-      pending = read(request, pageId).finally(() => inFlight.delete(pageId));
-      inFlight.set(pageId, pending);
+    const shared = inFlight.get(pageId);
+    if (shared) {
+      const answer = await shared;
+      // Somebody else's spent bound is no answer for this reader.
+      if (answer !== PERSON_REFUSED) return answer;
     }
+    const pending = read(request, pageId).finally(() => inFlight.delete(pageId));
+    inFlight.set(pageId, pending);
     return await pending;
   } catch (error) {
     logger.warn('[OriginEngagement] could not read a list', {

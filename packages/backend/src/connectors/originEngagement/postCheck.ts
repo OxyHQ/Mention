@@ -3,26 +3,39 @@
  * rewriting what its origin took back or rewrote (`FEDERATION_ORIGIN_CHANGES`,
  * only under `FEDERATION_ORIGIN_PEOPLE=enforce`). In the background: nobody
  * waits for it. At most once per post per `refreshIntervalMs`, on the `list`
- * budget of `limits.ts`.
+ * budget of `limits.ts`, counted against the reader who opened the list.
  *
- * A removal is irreversible, so only an origin that SAYS the post is gone counts:
+ * A removal is irreversible, so it takes the origin saying the post is gone AND
+ * the author still answering, from the same server, with their own live actor
+ * document (not suspended, not a `Tombstone`). A parked or broken domain answers
+ * `410` or `404` for everything; it does not answer with the author.
  *
- * | Origin       | Gone                                                                                   |
- * | ------------ | -------------------------------------------------------------------------------------- |
- * | ActivityPub  | `410`, or a `Tombstone` with the object's id                                             |
- * | Mastodon     | also: the object answers `404`, AND so does the public REST API, as the application, to a request that names nobody, AND the author still answers (or is `410`) and is not suspended |
- * | Bluesky      | the AppView omits the post AND the author's own repository answers `RecordNotFound`      |
- * | X            | never: FxTwitter answers `404` for live posts                                           |
+ * | Origin       | The post is gone                                                          |
+ * | ------------ | ------------------------------------------------------------------------- |
+ * | ActivityPub  | `410`, or a `Tombstone` with the object's id                              |
+ * | Mastodon     | also: the object answers `404`, and so does the public REST API, as the application, to a request that names nobody |
+ * | Bluesky      | never removed here, only counted (below)                                  |
+ * | X            | never checked: FxTwitter answers `404` for live posts                     |
  *
- * Everything else (a refusal, a 5xx, a timeout, a redirect, an unreadable body)
- * changes nothing. A removal and an edit go through the paths an inbound
- * `Delete` and `Update` take (`removeDeliveredPost`, `applyObservedEdit`,
- * `deleteStoredAtprotoRecords`), so the replies people here wrote stay and a post
- * a person here owns is not removed. Only the post's author, on the server that
+ * Everything else (a refusal, a 5xx, a timeout, a redirect, an unreadable body,
+ * an author who is gone too) changes nothing: a deleted ACCOUNT is its `Delete`'s
+ * and `purgeGoneActorContent`'s to apply.
+ *
+ * **Bluesky.** The AppView omits hidden and taken-down posts, and the author's
+ * PDS answers `RecordNotFound` for a record under a reversible takedown just as it
+ * does for a deleted one. Telling them apart takes the repository's signed tree,
+ * which Mention does not read, so a missing post is counted (`unproven`) and
+ * kept. Deletions arrive through Jetstream.
+ *
+ * A removal goes through the path an inbound `Delete` takes
+ * (`removeDeliveredPost`), so the replies people here wrote stay and a post a
+ * person here owns is not removed. Only the post's author, on the server that
  * holds the post, speaks for it: a bridged copy is the bridge's to remove.
  *
- * An edit is applied when the object's `updated` is later than the stored body,
- * which its primary rendition's id dates. Bluesky has no edits.
+ * An edit is applied (`applyObservedEdit`) when the object is publicly addressed,
+ * carries the post it replaces, and its `updated` is later than the stored body,
+ * which its primary rendition's id dates. A post a person here owns is not
+ * rewritten. Bluesky has no edits.
  *
  * In `shadow` the post is read and what would be removed or rewritten is counted.
  */
@@ -35,17 +48,14 @@ import { postContentVariants } from '../../db/schema/postContent';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
 import { idTimestampMs } from '../../utils/idTimestamp';
+import { isApActorType } from '@oxy.so/federation';
 import { isApPostObjectType, primaryApType } from '../activitypub/apSchemas';
 import { asRecord, extractActorUri, sameOrigin } from '../activitypub/helpers';
 import { inboxProcessingService } from '../activitypub/inbox.service';
 import { getMastodonJson, mastodonApiSupport } from '../activitypub/mastodonPublicStatuses';
-import { POST_COLLECTION } from '../atproto/constants';
-import { pdsEndpointFromDidDocument, resolveDidDocument } from '../atproto/identityResolver';
-import { deleteStoredAtprotoRecords } from '../atproto/jetstream/postHandler';
-import { XrpcError, xrpcGet } from '../atproto/xrpcClient';
 import { captureOriginTotals } from './capture';
 import { activityPubCounts } from './counts';
-import { failureResult, settleOriginFailure } from './failure';
+import { failureResult, isAppViewHostFailure, settleOriginFailure } from './failure';
 import { fetchActivityPubDocument, fetchBlueskyCounts } from './fetch';
 import { claimOriginReads } from './limits';
 import { mastodonStatusRef } from './peopleFetch';
@@ -63,6 +73,8 @@ interface Check {
   /** The post's own object id and author. */
   uri: string;
   actorUri: string;
+  /** Who opened the list this check follows. */
+  viewerId: string;
   claimedAt: number;
 }
 
@@ -91,6 +103,7 @@ async function claim(
 ): Promise<number | undefined> {
   const answer = await claimOriginReads({
     budget: 'list',
+    person: check.viewerId,
     source: check.target.source,
     host: check.target.host,
     posts: [
@@ -122,13 +135,7 @@ async function remove(check: Check, evidence: string): Promise<void> {
     count(check, 'delete', 'would_delete');
     return;
   }
-  const { uri, actorUri, target } = check;
-  const outcome =
-    target.source === 'atproto'
-      ? (await deleteStoredAtprotoRecords([{ uri, did: actorUri }])) > 0
-        ? 'deleted'
-        : 'kept'
-      : (await inboxProcessingService.removeDeliveredPost(uri, actorUri)).outcome;
+  const { outcome } = await inboxProcessingService.removeDeliveredPost(check.uri, check.actorUri);
   count(check, 'delete', outcome);
   logger.info('[OriginEngagement] applied an origin deletion', { evidence, outcome });
 }
@@ -160,20 +167,16 @@ async function applyEdit(check: Check, object: Record<string, unknown>): Promise
 }
 
 /**
- * Whether a Mastodon server's `404` for the object means the post is gone, and not
- * that this server may not see it: see the table above.
+ * Whether the author still answers with their own live actor document: what every
+ * removal needs beside the origin's word that the post is gone.
  */
-async function mastodonConfirmsGone(check: Check): Promise<boolean> {
-  const status = mastodonStatusRef(check.uri);
-  if (!status || !(await mastodonApiSupport(status.origin))?.statuses) return false;
-  if ((await claim(check, 'confirm')) === undefined) return false;
-
-  const listed = await getMastodonJson(`${status.origin}/api/v1/statuses/${status.id}`);
-  if (listed.kind !== 'http' || listed.status !== 404 || !saysError(listed.body)) return false;
-
+async function authorIsLive(check: Check): Promise<boolean> {
   const author = await fetchActivityPubDocument(check.actorUri);
-  if (author.kind === 'ok') return author.document.suspended !== true;
-  return author.kind === 'status' && author.status === 410;
+  return (
+    author.kind === 'ok' &&
+    isApActorType(author.document.type) &&
+    author.document.suspended !== true
+  );
 }
 
 /** Mastodon's own refusal (`{"error": "…"}`), not a proxy's page. */
@@ -186,19 +189,49 @@ function saysError(body: Buffer | undefined): boolean {
   }
 }
 
+/**
+ * Whether a Mastodon server's `404` for the object means the post is gone, and not
+ * that this server may not see it: its public API, naming nobody, says so too.
+ */
+async function publicApiLacks(status: { origin: string; id: string }): Promise<boolean> {
+  const listed = await getMastodonJson(`${status.origin}/api/v1/statuses/${status.id}`);
+  return listed.kind === 'http' && listed.status === 404 && saysError(listed.body);
+}
+
+/** The object answered that it is gone (`410`, a `Tombstone`): the author confirms. */
+async function removeIfAuthorLive(check: Check, evidence: string): Promise<void> {
+  if ((await claim(check, 'confirm')) !== undefined && (await authorIsLive(check))) {
+    return remove(check, evidence);
+  }
+  count(check, 'check', 'unconfirmed');
+}
+
+async function removeIfMastodonConfirms(check: Check): Promise<void> {
+  const status = mastodonStatusRef(check.uri);
+  if (
+    status &&
+    (await mastodonApiSupport(status.origin))?.statuses &&
+    (await claim(check, 'confirm')) !== undefined &&
+    (await publicApiLacks(status)) &&
+    (await authorIsLive(check))
+  ) {
+    return remove(check, 'mastodon-404');
+  }
+  count(check, 'check', 'unconfirmed');
+}
+
 async function checkActivityPub(check: Check): Promise<void> {
   const answer = await fetchActivityPubDocument(check.uri);
   if (answer.kind !== 'ok') {
-    if (answer.kind === 'status' && answer.status === 410) return remove(check, '410');
-    if (answer.kind === 'status' && answer.status === 404) {
-      if (await mastodonConfirmsGone(check)) return remove(check, 'mastodon-404');
-      return count(check, 'check', 'unconfirmed');
+    if (answer.kind === 'status' && answer.status === 410) {
+      return removeIfAuthorLive(check, '410');
     }
+    if (answer.kind === 'status' && answer.status === 404) return removeIfMastodonConfirms(check);
     count(check, 'check', failureResult(answer));
     return settle(check, answer);
   }
   const object = answer.document;
-  if (primaryApType(object.type) === 'Tombstone') return remove(check, 'tombstone');
+  if (primaryApType(object.type) === 'Tombstone') return removeIfAuthorLive(check, 'tombstone');
   if (!isApPostObjectType(object.type) || extractActorUri(object.attributedTo) !== check.actorUri) {
     return count(check, 'check', 'unusable');
   }
@@ -216,9 +249,12 @@ function settle(check: Check, failure: Parameters<typeof failureResult>[0]): Pro
     claims: [claimId('check', check.post.id)],
     claimedAt: check.claimedAt,
     budget: 'list',
+    person: check.viewerId,
+    aboutHost: check.target.source === 'atproto' ? isAppViewHostFailure : undefined,
   });
 }
 
+/** Reads the totals, and counts a post the AppView omits: see the table above. */
 async function checkBluesky(check: Check): Promise<void> {
   const answer = await fetchBlueskyCounts([check.uri], { attempts: 1 });
   if (answer.kind !== 'ok') {
@@ -226,43 +262,15 @@ async function checkBluesky(check: Check): Promise<void> {
     return settle(check, answer);
   }
   const counts = answer.counts.get(check.uri);
-  if (counts) {
-    count(check, 'check', 'present');
-    captureOriginTotals('atproto', [{ objectUri: check.uri, counts, post: 'stored' }]);
-    return;
-  }
-  // The AppView omits hidden and taken-down posts too. Only the author's own
-  // repository can say the record no longer exists.
-  if (await repositoryLacksRecord(check)) return remove(check, 'record-not-found');
-  count(check, 'check', 'unconfirmed');
+  if (!counts) return count(check, 'delete', 'unproven');
+  count(check, 'check', 'present');
+  captureOriginTotals('atproto', [{ objectUri: check.uri, counts, post: 'stored' }]);
 }
 
-async function repositoryLacksRecord(check: Check): Promise<boolean> {
-  const rkey = check.uri.slice(`at://${check.actorUri}/${POST_COLLECTION}/`.length);
-  if (!rkey || rkey.includes('/')) return false;
-  if ((await claim(check, 'confirm')) === undefined) return false;
-  const document = await resolveDidDocument(check.actorUri);
-  const endpoint = document && pdsEndpointFromDidDocument(document);
-  if (!endpoint || !URL.canParse(endpoint)) return false;
-  const pds = new URL(endpoint);
-  if (pds.protocol !== 'https:') return false;
-  try {
-    await xrpcGet(
-      pds.host,
-      'com.atproto.repo.getRecord',
-      { repo: check.actorUri, collection: POST_COLLECTION, rkey },
-      { attempts: 1 },
-    );
-    return false;
-  } catch (err) {
-    return err instanceof XrpcError && err.code === 'RecordNotFound';
-  }
-}
-
-async function run(post: PostRecord, target: CheckableTarget): Promise<void> {
+async function run(post: PostRecord, target: CheckableTarget, viewerId: string): Promise<void> {
   const author = originAuthor(post, target);
   if (!author) return;
-  const unclaimed = { post, target, ...author };
+  const unclaimed = { post, target, viewerId, ...author };
   const claimedAt = await claim(unclaimed, 'check');
   if (claimedAt === undefined) return;
   const check = { ...unclaimed, claimedAt };
@@ -273,10 +281,10 @@ async function run(post: PostRecord, target: CheckableTarget): Promise<void> {
  * Check `post` at its origin, in the background. Never throws and does no work
  * unless both switches ask for it.
  */
-export function checkOriginPost(post: PostRecord, target: OriginTarget): void {
+export function checkOriginPost(post: PostRecord, target: OriginTarget, viewerId: string): void {
   const { originPeople, originChanges } = config.federation;
   if (originPeople !== 'enforce' || originChanges === 'off' || target.source === 'x') return;
-  const check = run(post, target)
+  const check = run(post, target, viewerId)
     .catch((error: unknown) => {
       logger.warn('[OriginEngagement] post check failed', {
         source: target.source,

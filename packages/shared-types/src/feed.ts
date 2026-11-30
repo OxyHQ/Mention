@@ -373,4 +373,6 @@ export interface PostOriginPeopleResponse {
   nextCursor?: string;
   /** The origin lists more people than are read here. */
   truncated?: boolean;
+  /** Somebody the origin listed on this page is not shown to this reader. */
+  partial?: boolean;
 }

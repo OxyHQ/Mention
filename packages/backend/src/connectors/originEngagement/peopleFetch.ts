@@ -44,6 +44,11 @@ const MAX_HANDLE_LENGTH = 320;
 const MAX_NAME_LENGTH = 80;
 const MAX_AVATAR_URL_LENGTH = 300;
 
+/** Marks and overrides that reorder the text around them. */
+const BIDI_CONTROLS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
+/** What no account handle holds: controls, zero-width characters and the above. */
+const HIDDEN_CHARACTERS = /[\p{Cc}\p{Cf}]/u;
+
 const FXTWITTER_API = 'https://api.fxtwitter.com/2/status';
 const X_DOMAIN = 'x.com';
 const X_SCREEN_NAME = /^[A-Za-z0-9_]{1,30}$/;
@@ -81,9 +86,17 @@ export interface OriginPersonRecord {
 }
 
 export type OriginPeopleAnswer =
-  | { kind: 'ok'; people: OriginPersonRecord[]; next?: string }
+  | {
+      kind: 'ok';
+      people: OriginPersonRecord[];
+      next?: string;
+      /** The origin listed somebody who is left out. */
+      omitted?: boolean;
+    }
   /** The origin publishes no such list to us. */
   | { kind: 'closed' }
+  /** The server would not say what it runs, so its list was never asked for. */
+  | { kind: 'unknown-server' }
   | FetchFailure;
 
 /** The server and status id of a Mastodon object id, or undefined for any other shape. */
@@ -106,9 +119,11 @@ export function isOriginCursor(source: OriginTarget['source'], cursor: string): 
   return source === 'activitypub' ? /^\d{1,30}$/.test(cursor) : /^[\x21-\x7e]{1,512}$/.test(cursor);
 }
 
+/** A one-line display name that cannot reorder what is drawn around it. */
 function nameOf(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const name = Array.from(normalizeInlineText(value)).slice(0, MAX_NAME_LENGTH).join('').trim();
+  const visible = normalizeInlineText(value.replace(BIDI_CONTROLS, ''));
+  const name = Array.from(visible).slice(0, MAX_NAME_LENGTH).join('').trim();
   return name || undefined;
 }
 
@@ -120,11 +135,24 @@ function avatarOf(value: unknown): string | undefined {
     : undefined;
 }
 
-/** A record, unless its ids are too long to be an account's. */
+/** A record, unless its ids could not be an account's. */
 function personOf(person: OriginPersonRecord): OriginPersonRecord[] {
-  return person.key.length <= MAX_KEY_LENGTH && person.handle.length <= MAX_HANDLE_LENGTH
+  return person.key.length <= MAX_KEY_LENGTH &&
+    person.handle.length <= MAX_HANDLE_LENGTH &&
+    !HIDDEN_CHARACTERS.test(person.handle) &&
+    !HIDDEN_CHARACTERS.test(person.key)
     ? [person]
     : [];
+}
+
+/** The page of `entries`, saying whether any of them is left out of it. */
+function pageOf(
+  entries: readonly unknown[],
+  read: (entry: unknown) => OriginPersonRecord[],
+  next: string | undefined,
+): OriginPeopleAnswer {
+  const people = entries.slice(0, MAX_PEOPLE_PER_PAGE).flatMap(read);
+  return { kind: 'ok', people, next, omitted: people.length < entries.length || undefined };
 }
 
 function blueskyPerson(actor: unknown): OriginPersonRecord[] {
@@ -169,15 +197,12 @@ async function blueskyPeople(
   }
   const entries = kind === 'likes' ? response?.likes : response?.repostedBy;
   if (!Array.isArray(entries)) return { kind: 'unusable' };
-  const people = entries
-    .slice(0, MAX_PEOPLE_PER_PAGE)
-    .flatMap((entry) => blueskyPerson(kind === 'likes' ? asRecord(entry)?.actor : entry));
   const next = response?.cursor;
-  return {
-    kind: 'ok',
-    people,
-    next: entries.length > 0 && typeof next === 'string' && next ? next : undefined,
-  };
+  return pageOf(
+    entries,
+    (entry) => blueskyPerson(kind === 'likes' ? asRecord(entry)?.actor : entry),
+    entries.length > 0 && typeof next === 'string' && next ? next : undefined,
+  );
 }
 
 /** A Mastodon display name without the custom emoji shortcodes it carries. */
@@ -223,7 +248,7 @@ async function mastodonPeople(
   const status = mastodonStatusRef(uri);
   if (!status) return { kind: 'closed' };
   const support = await mastodonApiSupport(status.origin);
-  if (support === null) return { kind: 'unreachable' };
+  if (support === null) return { kind: 'unknown-server' };
   if (!support.statuses) return { kind: 'closed' };
 
   const query = new URLSearchParams({ limit: String(ORIGIN_PAGE_SIZE.activitypub) });
@@ -239,13 +264,11 @@ async function mastodonPeople(
   }
   if (!Array.isArray(answer.body)) return { kind: 'unusable' };
   const host = new URL(status.origin).hostname;
-  return {
-    kind: 'ok',
-    people: answer.body
-      .slice(0, MAX_PEOPLE_PER_PAGE)
-      .flatMap((account) => mastodonPerson(account, host)),
-    next: answer.body.length > 0 ? NEXT_MAX_ID.exec(answer.link ?? '')?.[1] : undefined,
-  };
+  return pageOf(
+    answer.body,
+    (account) => mastodonPerson(account, host),
+    answer.body.length > 0 ? NEXT_MAX_ID.exec(answer.link ?? '')?.[1] : undefined,
+  );
 }
 
 function xPerson(raw: unknown): OriginPersonRecord[] {
@@ -281,11 +304,11 @@ async function xReposters(
   const results = body?.results;
   if (!Array.isArray(results)) return { kind: 'unusable' };
   const next = asRecord(body?.cursor)?.bottom;
-  return {
-    kind: 'ok',
-    people: results.slice(0, MAX_PEOPLE_PER_PAGE).flatMap(xPerson),
-    next: results.length > 0 && typeof next === 'string' && next ? next : undefined,
-  };
+  return pageOf(
+    results,
+    xPerson,
+    results.length > 0 && typeof next === 'string' && next ? next : undefined,
+  );
 }
 
 /** One page of one list. The caller has taken the claim that pays for it. */

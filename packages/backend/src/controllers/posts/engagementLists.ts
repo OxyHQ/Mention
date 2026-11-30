@@ -140,7 +140,7 @@ export const getPostLikes = async (req: AuthRequest, res: Response) => {
       hasMore,
       nextCursor,
       totalCount: likesToReturn.length,
-      ...(await originHint(audience.post, 'likes', !cursor)),
+      ...(await originHint(audience.post, 'likes', !cursor, req.user?.id)),
     });
   } catch (error) {
     logger.error('Error fetching post likes', error);
@@ -157,11 +157,14 @@ async function originHint(
   post: PostRecord,
   kind: PostEngagementListKind,
   firstPage: boolean,
+  viewerId: string | undefined,
 ): Promise<{ origin?: true }> {
   const target = await originListTarget(post, kind);
   if (!target) return {};
   if (config.federation.originPeople === 'enforce') return { origin: true };
-  if (firstPage) void readOriginPeople({ postId: post.id, target, kind, page: { page: 0 } });
+  if (firstPage && viewerId) {
+    void readOriginPeople({ postId: post.id, target, kind, page: { page: 0 }, viewerId });
+  }
   return {};
 }
 
@@ -172,6 +175,8 @@ async function originHint(
 const originList = (kind: PostEngagementListKind) => async (req: AuthRequest, res: Response) => {
   const answer = (body: PostOriginPeopleResponse) => res.json(body);
   try {
+    const viewerId = req.user?.id;
+    if (!viewerId) return res.status(401).json({ message: 'Unauthorized' });
     const id = String(req.params.id ?? '');
     const audience = await engagementAudience(req, id);
     if (!audience) return res.status(404).json({ message: 'Post not found' });
@@ -180,26 +185,27 @@ const originList = (kind: PostEngagementListKind) => async (req: AuthRequest, re
         ? await originListTarget(audience.post, kind)
         : undefined;
     if (!target) return answer({ status: 'none', people: [] });
-    const page = decodeOriginCursor(target.source, queryString(req.query.cursor));
+    const list = { postId: audience.post.id, kind };
+    const page = decodeOriginCursor(list, target.source, queryString(req.query.cursor));
     if (!page) return res.status(400).json({ message: 'Invalid cursor' });
 
-    const read = await readOriginPeople({ postId: audience.post.id, target, kind, page });
+    const read = await readOriginPeople({ ...list, target, page, viewerId });
     // After the list, which a person is waiting for, has taken its budget.
-    if (page.page === 0) checkOriginPost(audience.post, target);
+    if (page.page === 0) checkOriginPost(audience.post, target, viewerId);
     if (read.status !== 'ok') return answer({ status: read.status, people: [] });
 
-    const people = await presentOriginPeople({
-      postId: audience.post.id,
-      kind,
+    const presented = await presentOriginPeople({
+      ...list,
       records: read.people,
       excluded: audience.excluded,
     });
-    if (!people) return answer({ status: 'unavailable', people: [] });
+    if (!presented) return answer({ status: 'unavailable', people: [] });
     return answer({
       status: 'ok',
-      people,
-      nextCursor: read.next && encodeOriginCursor(read.next),
+      people: presented.people,
+      nextCursor: read.next && encodeOriginCursor(list, read.next),
       truncated: read.truncated,
+      partial: read.omitted || presented.omitted || undefined,
     });
   } catch (error) {
     logger.error('Error reading a post list from its origin', error);
@@ -382,7 +388,7 @@ export const getPostReposts = async (req: AuthRequest, res: Response) => {
       hasMore,
       nextCursor,
       totalCount: repostsToReturn.length,
-      ...(await originHint(audience.post, 'reposts', !cursor)),
+      ...(await originHint(audience.post, 'reposts', !cursor, req.user?.id)),
     });
   } catch (error) {
     logger.error('Error fetching post boosts', error);

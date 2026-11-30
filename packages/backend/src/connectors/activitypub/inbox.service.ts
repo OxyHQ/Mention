@@ -59,6 +59,7 @@ import {
   extractAnnouncedObjectUri,
   extractInReplyToUri,
   apAddressees,
+  isApPublicAddressee,
   resolvePostIdFromObjectUri,
 } from './helpers';
 import {
@@ -173,7 +174,9 @@ export type NoteEditOutcome =
   | 'poll'
   | 'skipped'
   /** The edit left nothing to store, so the post went. */
-  | 'removed';
+  | 'removed'
+  /** A person here owns the post now: its old server no longer writes it. */
+  | 'kept';
 
 /** One held post and the origin's edited object for it. */
 interface NoteEdit {
@@ -183,6 +186,34 @@ interface NoteEdit {
   activity: Record<string, unknown>;
   actorUri: string;
   editActor: Awaited<ReturnType<typeof actorService.getOrFetchActor>>;
+  /**
+   * The object was read, not delivered: it never removes the post, and one that
+   * would leave it without content is not applied.
+   */
+  observed?: boolean;
+}
+
+/** Why an edited object that was only read is not applied. */
+export type ObservedEditRefusal =
+  | 'not-found'
+  /** Not publicly addressed: it may not speak for a public post. */
+  | 'not-public'
+  /** Part of the post it would replace is missing from it. */
+  | 'incomplete';
+
+/**
+ * Whether `object` represents the whole of `post`: for everything the post holds,
+ * the property that would carry it is there, so what is gone was taken out and
+ * not merely left out of a reduced representation.
+ */
+function representsPost(object: Record<string, unknown>, post: PostRecord): boolean {
+  const states = (...keys: string[]) => keys.some((key) => object[key] !== undefined);
+  return (
+    states('content', 'contentMap') &&
+    (!post.content.media?.length || states('attachment')) &&
+    (!post.content.pollId || states('oneOf', 'anyOf')) &&
+    (!(post.metadata.isSensitive || post.federation?.sensitive) || states('sensitive', 'summary'))
+  );
 }
 
 /**
@@ -1103,12 +1134,14 @@ export class InboxProcessingService {
   async applyObservedEdit(
     object: Record<string, unknown>,
     actorUri: string,
-  ): Promise<NoteEditOutcome | 'not-found'> {
+  ): Promise<NoteEditOutcome | ObservedEditRefusal> {
     const objectActivityId = object.id;
     if (typeof objectActivityId !== 'string' || !isStorableUri(objectActivityId)) return 'skipped';
     if (!parseNote(object).ok || isOversizedApNote(object)) return 'skipped';
+    if (!apAddressees(object.to, object.cc).some(isApPublicAddressee)) return 'not-public';
     const [existingPost] = await findDeliveredPost(objectActivityId, actorUri);
     if (!existingPost) return 'not-found';
+    if (!representsPost(object, existingPost)) return 'incomplete';
     return this.applyNoteEdit({
       existingPost,
       object,
@@ -1116,10 +1149,15 @@ export class InboxProcessingService {
       activity: { type: 'Update', actor: actorUri, object, to: object.to, cc: object.cc },
       actorUri,
       editActor: await actorService.getOrFetchActor(actorUri),
+      observed: true,
     });
   }
 
-  /** Rewrite the held post `existingPost` from its edited `object`. */
+  /**
+   * Rewrite the held post `existingPost` from its edited `object`, unless a person
+   * here owns it now. Throws when Oxy cannot say who owns it, so an inbound
+   * activity is retried.
+   */
   private async applyNoteEdit({
     existingPost,
     object,
@@ -1127,7 +1165,19 @@ export class InboxProcessingService {
     activity,
     actorUri,
     editActor,
+    observed,
   }: NoteEdit): Promise<NoteEditOutcome> {
+    // Resolved unconditionally, and reused: the owner id here, and the
+    // re-classification's `actorType` below.
+    const ownerOxyUserId = existingPost.oxyUserId ?? editActor?.oxyUserId ?? null;
+    // The rule of a `Delete` (`removeDeliveredPost`): a Move or an identity
+    // projection re-owns a source's posts to a person here, whose old server may
+    // no longer change them, in any way.
+    const stampedBySigner = existingPost.federation?.actorUri === actorUri;
+    if (ownerOxyUserId && (await isAccountHere(ownerOxyUserId, { stampedBySigner }))) {
+      logger.info('[Federation] kept a post a person here owns despite a remote edit');
+      return 'kept';
+    }
     // A poll's tallies and close arrive as an `Update(Question)` that edits
     // nothing else: it carries no `updated` (Mastodon stamps that only on an
     // edit). It refreshes the poll and leaves the post as it was.
@@ -1157,11 +1207,6 @@ export class InboxProcessingService {
       await absorbNoteCopy(existingPost.id, edited, null, { edited: true });
       return 'merged';
     }
-    // Resolved unconditionally, and reused twice: the owner id, and the
-    // re-classification's `actorType` (the RSS/bridge/bot-mirror spam signal —
-    // leaving it undefined would score an edited bot mirror as ordinary prose).
-    const ownerOxyUserId = existingPost?.oxyUserId ?? editActor?.oxyUserId ?? null;
-
     // Re-resolve the edited Note's @mentions the SAME way as fresh ingest so an
     // edit's mentions stay correct: each `Mention` tag → federated/local Oxy user
     // id, the in-content anchors rewritten to `[mention:<id>]` placeholders.
@@ -1190,12 +1235,17 @@ export class InboxProcessingService {
           : PostType.IMAGE
         : PostType.TEXT;
 
+    // A read is not an instruction: without content of its own it changes nothing.
+    if (
+      observed &&
+      !built.variants.some((variant) => variant.text.trim().length > 0) &&
+      built.media.length === 0 &&
+      built.attachments.length === 0
+    ) {
+      return 'skipped';
+    }
+
     if (built.customEmojiRemoved && !hasStorableContent(built)) {
-      // The same rule as a Delete: not a post a person here owns now.
-      const stampedBySigner = existingPost.federation?.actorUri === actorUri;
-      if (ownerOxyUserId && (await isAccountHere(ownerOxyUserId, { stampedBySigner }))) {
-        return 'skipped';
-      }
       const deleted = await deleteFederatedPostSubtree(existingPost.id, actorUri);
       if (deleted !== 'deleted') return 'skipped';
       logger.debug('[Federation] deleted custom-emoji-only edited post');
@@ -1239,6 +1289,8 @@ export class InboxProcessingService {
       sensitive: built.sensitive,
       isFederated: true,
       instanceDomain: getRemoteHost(actorUri),
+      // The RSS/bridge/bot-mirror spam signal: leaving it undefined would score
+      // an edited bot mirror as ordinary prose.
       actorType: editActor?.type,
     });
     // The origin's declared tag yields to a language the classifier resolved

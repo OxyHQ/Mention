@@ -26,6 +26,7 @@ import {
   releaseTransportCopy,
 } from '../../../db/posts/postTransportCopyRepository';
 import { deleteFederatedPostSubtree } from '../../../services/federation/FederatedPostDeletionService';
+import { isAccountHere } from '../../../services/federation/remoteAccountClassifier';
 import { logger } from '../../../utils/logger';
 import { POST_COLLECTION } from '../constants';
 import { importPostsByUri } from '../post.mapper';
@@ -35,11 +36,12 @@ import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './f
 import type { RecentDeletions } from './recentDeletions';
 
 /**
- * Delete the stored posts these record deletes name (a Jetstream commit, or a
- * record an origin read found gone), through the same cascade
+ * Delete the stored posts these record deletes name, through the same cascade
  * an ActivityPub `Delete` runs (`deleteFederatedPostSubtree`). A post is only
  * deleted when it was stored under the deleting repository's DID, which the
- * AT-URI's authority already guarantees — the check keeps it explicit.
+ * AT-URI's authority already guarantees — the check keeps it explicit — and, as
+ * for a `Delete`, never when a person here owns it now (`isAccountHere`). Where
+ * Oxy cannot say who owns one, this throws and the batch is delivered again.
  *
  * Collection-agnostic: a repost (stored as a boost under its own AT-URI) is
  * deleted the same way, so a repost handler can call it as it is.
@@ -47,14 +49,30 @@ import type { RecentDeletions } from './recentDeletions';
  * @returns how many posts were deleted.
  */
 export async function deleteStoredAtprotoRecords(
-  commits: ReadonlyArray<Pick<JetstreamCommit, 'uri' | 'did'>>,
+  commits: readonly JetstreamCommit[],
 ): Promise<number> {
   const didByUri = new Map(commits.map((commit) => [commit.uri, commit.did]));
   if (didByUri.size === 0) return 0;
   const stored = await getDb()
-    .select({ id: posts.id, uri: posts.federationActivityId, actorUri: posts.federationActorUri })
+    .select({
+      id: posts.id,
+      uri: posts.federationActivityId,
+      actorUri: posts.federationActorUri,
+      oxyUserId: posts.oxyUserId,
+    })
     .from(posts)
     .where(inArray(posts.federationActivityId, [...didByUri.keys()]));
+
+  // Asked once an owner: a batch often removes several posts of one account.
+  const owners = new Map<string, Promise<boolean>>();
+  const ownedHere = (oxyUserId: string): Promise<boolean> => {
+    let answer = owners.get(oxyUserId);
+    if (!answer) {
+      answer = isAccountHere(oxyUserId, { stampedBySigner: true });
+      owners.set(oxyUserId, answer);
+    }
+    return answer;
+  };
 
   let deleted = 0;
   for (const post of stored) {
@@ -62,6 +80,10 @@ export async function deleteStoredAtprotoRecords(
     if (!did || !post.uri || post.actorUri !== did) continue;
     // A post another transport (Bridgy Fed) still asserts keeps; only this copy goes.
     if (await releaseTransportCopy(post.id, post.uri)) continue;
+    if (post.oxyUserId && (await ownedHere(post.oxyUserId))) {
+      logger.info('[jetstream] kept a post a person here owns despite a record delete');
+      continue;
+    }
     if ((await deleteFederatedPostSubtree(post.id, did)) === 'deleted') deleted += 1;
   }
   // The native copy merged into a post Bridgy Fed stored first.

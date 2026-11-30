@@ -167,9 +167,10 @@ Instagram deletion, the federated cleanup scripts) goes through
   actor at a host's root). The object id selects the row through its index and the
   path only filters it. A delivered transport copy does not make such a row the
   signer's.
-- **A post a person here owns now stays.** A Move or an identity projection
-  re-owns a source's posts; an inbound ActivityPub `Delete` (or an edit that
-  leaves nothing to store) then removes nothing. Oxy is asked first who owns the
+- **A post a person here owns now stays as it is.** A Move or an identity
+  projection re-owns a source's posts; an inbound ActivityPub `Delete` or a
+  Jetstream record delete then removes nothing, and an inbound `Update` rewrites
+  nothing. Oxy is asked first who owns the
   post (`isAccountHere`, 3 s), because the rows here miss a person with no
   signing key and no follow edge yet: a listed non-federated account, or an
   unlisted one with a signing key or follow edges of its own here, is a person
@@ -976,7 +977,8 @@ the origin lists (below).
 
 The lists show the people Mention holds first and then the people the post's own
 network lists. `FEDERATION_ORIGIN_PEOPLE`: `off` (default) does nothing; `shadow`
-takes the claim the first page of an opened list would cost and sends nothing;
+takes, on a budget of its own, the claim the first page of an opened list would
+cost, and sends nothing;
 `enforce` marks such a list `origin: true`, and the app asks
 `GET /posts/:id/likes/origin` (or `/reposts/origin`) once it has shown its own
 rows.
@@ -1013,18 +1015,20 @@ A post or an author hiding its like counts hides the origin's likers, and one
 hiding share counts hides its reposters.
 
 **Cost.** Nothing is written to Postgres, and list pictures go through
-`/media/proxy?cache=none`, which queues no copy.
+`/media/proxy?cache=none`, which queues no copy of them or of anything a playlist
+names.
 
-| Bound             | Value                                                                                          |
-| ----------------- | ---------------------------------------------------------------------------------------------- |
-| Pages a list      | 5                                                                                              |
-| Cached page       | 5 min, shared by every viewer, at most 40 KB; under 17 MB at the rate ceilings                 |
-| Reads started     | 600 an hour fleet-wide (a page, a post check or a deletion confirmation)                       |
-| Requests a minute | the view refresh's counters, raised to: Bluesky 20, FxTwitter 8, one server 10, all of them 40 |
-| One person        | 30 origin list requests a minute                                                               |
-| Backoff           | 429/503 for `Retry-After`, other 5xx 5 min, per host, for refreshes and lists alike            |
+| Bound             | Value                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Pages a list      | 5; a page cursor is signed with the post, the list and its number                                                |
+| Cached page       | 5 min, shared by every viewer, at most 40 KB; under 17 MB at the rate ceilings                                   |
+| Reads started     | 600 an hour fleet-wide (a page, a post check or a deletion confirmation), 60 of them for one person              |
+| Requests a minute | their own, beside the view refresh's: Bluesky 14, FxTwitter 3, one server 6, all of them 20                      |
+| One person        | also 30 origin list requests a minute                                                                            |
+| Backoff           | 429/503 for `Retry-After`, other 5xx 5 min, per host, obeyed by refreshes and lists; a Bluesky 500 rests nothing |
 
-A server's NodeInfo and robots.txt are read once a day, outside these counts.
+A server's NodeInfo and robots.txt are read once a day, outside these counts; a
+server that will not say what it runs costs nothing and is left for an hour.
 Metric: `federation_origin_people_total`.
 
 ### Deletions and edits that read sees (`postCheck.ts`)
@@ -1035,15 +1039,23 @@ Metric: `federation_origin_people_total`.
 post is read in the background, at most once an interval (1 h, 6 h, a day, by its
 age) and on the same budget.
 
-A post is removed only when its origin says it is gone: ActivityPub `410` or a
-`Tombstone`; a Mastodon `404` repeated by the public REST API to an anonymous
-request while the author still answers (or is `410`) and is not suspended; or, on
-Bluesky, a post the AppView omits whose own repository answers `RecordNotFound`.
-X is never checked. The removal is the one above ("A post deleted at its
-origin"): local replies stay, and a post a person here owns stays. An ActivityPub
-object whose `updated` is later than the stored body is applied as an inbound
-`Update` would be. Nothing is relayed to a community's followers, since no
-activity arrived. Metric: `federation_origin_change_total`.
+A post is removed only when its origin says it is gone **and** its author still
+answers from that server with a live actor document: ActivityPub `410` or a
+`Tombstone`, or a Mastodon `404` repeated by the public REST API to an anonymous
+request. A parked or broken domain says "gone" about its authors too, so it
+removes nothing; a deleted account is left to its `Delete` and the purge below.
+**Nothing is removed on Bluesky**: the AppView omits hidden and taken-down posts,
+and a PDS answers `RecordNotFound` for a reversibly taken-down record as for a
+deleted one, so a missing post is only counted (`unproven`); deletions arrive
+through Jetstream. X is never checked. The removal is the one above ("A post
+deleted at its origin"): local replies stay, and a post a person here owns stays.
+
+An ActivityPub object is applied as an edit when it is publicly addressed, its
+`updated` is later than the stored body, and it carries what the post holds (a
+body; `attachment`, poll options and `sensitive`/`summary` where the post has
+them) and some content of its own. It never removes the post. Nothing is relayed
+to a community's followers, since no activity arrived. Metric:
+`federation_origin_change_total`.
 
 ## What the periodic jobs spend on followed accounts
 

@@ -7,6 +7,11 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// Page cursors are signed with a subkey of this root.
+vi.hoisted(() => {
+  process.env.MENTION_PRIVATE_KEY = 'test-federation-private-key';
+});
+
 const state = vi.hoisted(() => ({
   claim: vi.fn(),
   release: vi.fn(),
@@ -75,6 +80,7 @@ const request = (overrides: Partial<OriginPeopleRequest> = {}): OriginPeopleRequ
   target: BLUESKY,
   kind: 'likes',
   page: { page: 0 },
+  viewerId: 'viewer-1',
   ...overrides,
 });
 
@@ -97,11 +103,12 @@ describe('the switch', () => {
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
-  it('takes the claim in shadow, for as long as a page would be cached, and sends nothing', async () => {
+  it('claims on the shadow budget alone, for as long as a page would be cached, and sends nothing', async () => {
     config.federation.originPeople = 'shadow';
     await expect(readOriginPeople(request())).resolves.toEqual({ status: 'unavailable' });
     expect(state.claim).toHaveBeenCalledWith({
-      budget: 'list',
+      budget: 'list-shadow',
+      person: 'viewer-1',
       source: 'atproto',
       host: 'bluesky',
       posts: [{ postId: 'post-1:likes:0', intervalMs: PEOPLE_TTL_SECONDS * 1000 }],
@@ -190,6 +197,23 @@ describe('one page', () => {
   });
 });
 
+describe("one reader's own bound", () => {
+  it('is not the answer for the next reader of the same page', async () => {
+    state.claim.mockImplementation(async ({ person }: { person: string }) =>
+      person === 'spent' ? { status: 'person' } : { status: 'ok', claimed: [0], claimedAt: 5 },
+    );
+
+    const [mine, theirs] = await Promise.all([
+      readOriginPeople(request({ viewerId: 'spent' })),
+      readOriginPeople(request({ viewerId: 'fresh' })),
+    ]);
+
+    expect(mine).toEqual({ status: 'unavailable' });
+    expect(theirs).toMatchObject({ status: 'ok' });
+    expect(state.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('a list the origin does not publish', () => {
   it('is answered without a claim or a request', async () => {
     await expect(readOriginPeople(request({ target: X }))).resolves.toEqual({
@@ -236,7 +260,9 @@ describe('a failed read', () => {
       status: 'unavailable',
     });
     expect(state.backOff).toHaveBeenCalledWith(target.host, seconds);
-    expect(state.release).toHaveBeenCalledWith([expect.any(String)], 5, 'list');
+    expect(state.release).toHaveBeenCalledWith([expect.any(String)], 5, 'list', {
+      person: 'viewer-1',
+    });
     expect(cachedPages().size).toBe(0);
   });
 
@@ -256,6 +282,28 @@ describe('a failed read', () => {
     expect(state.release).toHaveBeenCalledTimes(1);
   });
 
+  it('gives the request back too when the server would not say what it runs', async () => {
+    state.fetch.mockResolvedValue({ kind: 'unknown-server' });
+    await expect(readOriginPeople(request({ target: MASTODON }))).resolves.toEqual({
+      status: 'unavailable',
+    });
+    expect(state.release).toHaveBeenCalledWith([expect.any(String)], 5, 'list', {
+      person: 'viewer-1',
+      unsent: { source: 'activitypub', host: 'one.example' },
+    });
+    expect(state.backOff).not.toHaveBeenCalled();
+  });
+
+  it('claims nothing for a server already known not to answer', async () => {
+    state.stores
+      .get('FedMastodonApiServer')
+      ?.set('fedsync:mastodon-api-server:v2:https://one.example', null);
+    await expect(readOriginPeople(request({ target: MASTODON }))).resolves.toEqual({
+      status: 'unavailable',
+    });
+    expect(state.claim).not.toHaveBeenCalled();
+  });
+
   it('never throws', async () => {
     state.fetch.mockRejectedValue(new Error('boom'));
     await expect(readOriginPeople(request())).resolves.toEqual({ status: 'unavailable' });
@@ -263,19 +311,44 @@ describe('a failed read', () => {
 });
 
 describe('the page cursor', () => {
+  const list = { postId: 'post-1', kind: 'likes' as const };
+  const ref = { page: 2, cursor: 'HBa+/=' };
+  const signed = () => encodeOriginCursor(list, ref) ?? '';
+
   it('round-trips', () => {
-    const ref = { page: 2, cursor: 'HBa+/=' };
-    expect(decodeOriginCursor('x', encodeOriginCursor(ref))).toEqual(ref);
-    expect(decodeOriginCursor('x', undefined)).toEqual({ page: 0 });
+    expect(decodeOriginCursor(list, 'x', signed())).toEqual(ref);
+    expect(decodeOriginCursor(list, 'x', undefined)).toEqual({ page: 0 });
   });
 
   it.each([
-    'junk',
-    '0.YWJj',
-    `${MAX_PEOPLE_PAGES}.YWJj`,
-    '1.',
-    encodeOriginCursor({ page: 1, cursor: '12&limit=80' }),
-  ])('refuses %s', (value) => {
-    expect(decodeOriginCursor('activitypub', value)).toBeNull();
+    ['another post', { postId: 'post-2', kind: 'likes' as const }],
+    ['the other list', { postId: 'post-1', kind: 'reposts' as const }],
+  ])('names nothing for %s', (_, other) => {
+    expect(decodeOriginCursor(other, 'x', signed())).toBeNull();
+  });
+
+  it('cannot be invented: neither the page nor the origin cursor may change', () => {
+    const [, cursor, signature] = signed().split('.');
+    const invented = Buffer.from('invented').toString('base64url');
+    for (const value of [
+      `3.${cursor}.${signature}`,
+      `2.${invented}.${signature}`,
+      `2.${cursor}.${'A'.repeat(22)}`,
+      `2.${cursor}`,
+      `1.${invented}`,
+      'junk',
+    ]) {
+      expect(decodeOriginCursor(list, 'x', value)).toBeNull();
+    }
+  });
+
+  it('is refused for a page past the last, or a cursor its network never writes', () => {
+    for (const [source, forged] of [
+      ['x', { page: MAX_PEOPLE_PAGES, cursor: 'a' }],
+      ['x', { page: 0, cursor: 'a' }],
+      ['activitypub', { page: 1, cursor: '12&limit=80' }],
+    ] as const) {
+      expect(decodeOriginCursor(list, source, encodeOriginCursor(list, forged))).toBeNull();
+    }
   });
 });

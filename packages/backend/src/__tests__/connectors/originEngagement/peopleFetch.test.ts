@@ -197,7 +197,7 @@ describe('Bluesky', () => {
   });
 
   it('passes on the wait a throttled AppView asked for', async () => {
-    mocks.xrpcGet.mockRejectedValue(new XrpcError('limited', 429, { retryAfterMs: 90_000 }));
+    mocks.xrpcGet.mockRejectedValue(new XrpcError('limited', 429, 90_000));
     await expect(fetchOriginPeople(BLUESKY, 'likes')).resolves.toEqual({
       kind: 'status',
       status: 429,
@@ -240,6 +240,8 @@ describe('Mastodon', () => {
     expect(result).toEqual({
       kind: 'ok',
       next: '77',
+      // The suspended account was listed and is not shown.
+      omitted: true,
       people: [
         {
           key: 'https://two.example/users/ada',
@@ -302,6 +304,46 @@ describe('Mastodon', () => {
   });
 });
 
+describe('what an origin may put in a name', () => {
+  const RLO = '\u202E';
+
+  it('cannot reorder the text around it, on any network', async () => {
+    mocks.xrpcGet.mockResolvedValue({
+      likes: [
+        {
+          actor: profile('a', 'ada.bsky.social', {
+            displayName: `\u2067Ada${RLO} \u200FL\u2069`,
+          }),
+        },
+      ],
+    });
+    await expect(fetchOriginPeople(BLUESKY, 'likes')).resolves.toMatchObject({
+      people: [{ displayName: 'Ada L' }],
+    });
+
+    server(() => answer(200, [account('eve@two.example', { display_name: `${RLO}evE` })]));
+    await expect(fetchOriginPeople(status('names.example'), 'likes')).resolves.toMatchObject({
+      people: [{ displayName: 'evE' }],
+    });
+  });
+
+  it('leaves out a handle that hides characters', async () => {
+    server(() => answer(200, [account(`eve${RLO}@two.example`), account('ok@two.example')]));
+    await expect(fetchOriginPeople(status('handles.example'), 'likes')).resolves.toMatchObject({
+      people: [{ handle: 'ok@two.example' }],
+      omitted: true,
+    });
+  });
+
+  it('asks no list of a server that will not say what it runs', async () => {
+    mocks.safeFetch.mockImplementation(async () => answer(500, {}));
+    await expect(fetchOriginPeople(status('silent.example'), 'likes')).resolves.toEqual({
+      kind: 'unknown-server',
+    });
+    expect(requested()).toEqual([]);
+  });
+});
+
 describe('X, through FxTwitter', () => {
   const user = (screenName: string, extra: Record<string, unknown> = {}) => ({
     type: 'profile',
@@ -324,6 +366,7 @@ describe('X, through FxTwitter', () => {
     await expect(fetchOriginPeople(X, 'reposts')).resolves.toEqual({
       kind: 'ok',
       next: 'b+/=',
+      omitted: true,
       people: [
         {
           key: 'ada@x.com',
