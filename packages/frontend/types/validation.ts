@@ -1,5 +1,6 @@
 import { ACCOUNT_KINDS } from '@oxy.so/contracts/client';
-import { z } from 'zod';
+import * as z from '@/lib/shapeCheck';
+import type { Infer, RefinementContext } from '@/lib/shapeCheck';
 import { logger } from '@oxy.so/core/logger';
 
 /**
@@ -12,12 +13,15 @@ import { logger } from '@oxy.so/core/logger';
  * resurrected `handle` or `isLiked` would ride along and be read downstream.
  */
 const refuseLegacyFields =
-  (kind: string, fields: readonly string[]): ((value: object, context: z.RefinementCtx) => void) =>
+  (
+    kind: string,
+    fields: readonly string[],
+  ): ((value: object, context: RefinementContext) => void) =>
   (value, context) => {
     for (const field of fields) {
       if (field in value) {
         context.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: 'custom',
           message: `Legacy ${kind} field "${field}" is not allowed`,
           path: [field],
         });
@@ -33,7 +37,7 @@ const LEGACY_VIEWER_FIELDS = ['isLiked', 'isDownvoted', 'isBoosted', 'isSaved'] 
 
 // Actor/profile coming from actorId_populated
 export const ZActor = z.object({
-  kind: z.enum(ACCOUNT_KINDS).optional(),
+  kind: z.enumOf(ACCOUNT_KINDS).optional(),
   character: z.unknown().optional(),
   color: z.string().nullable().optional(),
   _id: z.string().optional(),
@@ -68,8 +72,8 @@ export const ZEmbeddedUser = z
 const ZEmbeddedAuthor = z
   .looseObject({
     ...embeddedUserShape,
-    role: z.enum(['owner', 'collaborator']),
-    status: z.enum(['pending', 'accepted', 'declined', 'stopped']),
+    role: z.enumOf(['owner', 'collaborator']),
+    status: z.enumOf(['pending', 'accepted', 'declined', 'stopped']),
   })
   .superRefine(refuseLegacyFields('identity', LEGACY_IDENTITY_FIELDS));
 
@@ -111,7 +115,7 @@ export const ZEmbeddedPost = z
       isBoosted: z.boolean().optional(),
       isSaved: z.boolean(),
       collabInvitePending: z.boolean().optional(),
-      viewerRole: z.enum(['owner', 'collaborator']).optional(),
+      viewerRole: z.enumOf(['owner', 'collaborator']).optional(),
     }),
     permissions: z.looseObject({
       canReply: z.boolean(),
@@ -140,7 +144,7 @@ export const ZRawNotification = z.looseObject({
   type: z.string(),
   entityId: z.string(),
   entityType: z.string(),
-  read: z.boolean().default(false),
+  read: z.boolean().withDefault(false),
   createdAt: z.string(),
   updatedAt: z.string().optional(),
   preview: z.string().optional(),
@@ -159,8 +163,8 @@ export const ZRawNotification = z.looseObject({
   recipientId_populated: ZActor.optional(),
 });
 
-export type TEmbeddedPost = z.infer<typeof ZEmbeddedPost>;
-export type TRawNotification = z.infer<typeof ZRawNotification>;
+export type TEmbeddedPost = Infer<typeof ZEmbeddedPost>;
+export type TRawNotification = Infer<typeof ZRawNotification>;
 
 export const validateNotifications = (items: unknown): TRawNotification[] => {
   if (!Array.isArray(items)) return [];

@@ -317,6 +317,13 @@ straight back into `__common` — fails `analyze-bundle --ci` instead of costing
 `@oxy.so/contracts/node_modules/zod/`, which that pattern deliberately does not
 match; it is counted under `@oxy.so/contracts`.)
 
+Since 2026-11-30 the validators are on `lib/shapeCheck` (zod's semantics for
+the schemas they use, held to the zod original by
+`types/__tests__/validationParity.test.ts`), because the lazy chunk kept zod out
+of web startup but not out of the Android bundle, where Metro inlines every
+`import()`: zod was 457 KB of it. zod is now in the app as types only, and the
+`deferredSources` entry guards the validators module instead.
+
 ### Layout chunk preloads (2026-10-15)
 
 `asyncRoutes` splits every route file into its own chunk, the eight `_layout`
