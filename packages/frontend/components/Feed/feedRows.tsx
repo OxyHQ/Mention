@@ -15,7 +15,7 @@ import type {
 } from '@mention/shared-types';
 import PostItem from './PostItem';
 import { PostErrorBoundary } from './PostErrorBoundary';
-import FeedInterstitial from './interstitials/FeedInterstitial';
+import FeedInterstitial from './interstitials/FeedInterstitialSlot';
 import { enterThreadHover, leaveThreadHover } from '@/stores/threadHoverStore';
 import { ThreadHoverOverlay } from './ThreadHoverOverlay';
 import { createLogger } from '@oxy.so/core/logger';

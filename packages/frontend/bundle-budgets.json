@@ -16,6 +16,7 @@
     "The composer loads when /compose or /write opens (LazyComposeScreen)": "/packages/frontend/components/Compose/ComposeScreen\\.tsx$",
     "The composer's post builders load with the composer: the native camera page that shares them is a module fork, off web": "/packages/frontend/utils/postBuilder\\.ts$",
     "The feed builder loads only when creating or editing a feed": "/packages/frontend/components/feeds/FeedBuilder\\.tsx$",
+    "A feed's recommendation cards load on web with the first one a feed renders (components/Feed/interstitials/FeedInterstitialSlot.web), never with the page": "/packages/frontend/components/Feed/interstitials/(FeedInterstitial|InterstitialShell|SuggestedUsersInterstitial|SuggestedFeedsInterstitial|SuggestedStarterPacksInterstitial|SimilarAccountsInterstitial|TrendingTopicsInterstitial)\\.tsx$",
     "The profile media picker loads only when editing pinned media": "/packages/frontend/components/Profile/MediaPickerSheet\\.tsx$",
     "The zoomable media viewer loads on web when the page is idle or on the first open (components/common/LazyZoomableGallery.web), never with the page": "/node_modules/@oxy\\.so/bloom/lib/module/zoomable-media-gallery/(ZoomableMediaGallery\\.web|ZoomableMediaGalleryBase)\\.js$",
     "The video replies panel loads when a video is open (LazyVideoReplies)": "/packages/frontend/components/videos/VideoReplies\\.tsx$",
