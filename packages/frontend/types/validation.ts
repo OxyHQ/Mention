@@ -61,7 +61,10 @@ const embeddedUserShape = {
   avatar: z.string().nullable().optional(),
   verified: z.boolean().optional(),
   // 0..4; a value outside that is dropped, never a reason to refuse the whole post.
-  trustLevel: z.number().int().min(0).max(4).optional().catch(undefined),
+  trustLevel: z
+    .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
+    .optional()
+    .catch(undefined),
   isFederated: z.boolean().optional(),
   instance: z.string().optional(),
   federation: z.looseObject({ domain: z.string().optional() }).optional(),
