@@ -8,6 +8,7 @@
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { connectPostgres, getDb } from '../../db/postgres';
+import { trending } from '../../db/schema/discovery';
 import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { updateUserSettings } from '../../db/userProfile/userSettingsRepository';
@@ -21,6 +22,7 @@ import {
   TREND_PEOPLE_MIN_MENTIONERS,
   type EligibilityReader,
 } from '../../services/trending/trendPeople';
+import { removePersonFromTrends } from '../../services/trending/trendPeopleRemoval';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 
 const scope = postScope('trendPeople');
@@ -45,6 +47,7 @@ beforeAll(async () => {
 });
 afterEach(async () => {
   await clearPostScope(scope);
+  await getDb().delete(trending).where(sql`${trending.name} like 'oxy-trendPeople-%'`);
   await getDb().delete(userSettings).where(sql`${userSettings.oxyUserId} like 'oxy-trendPeople-%'`);
 });
 
@@ -180,5 +183,35 @@ describe('PeopleServingGate', () => {
     await updateUserSettings(id, { set: { 'privacy.showInTrends': false } });
     const gate = new PeopleServingGate(everyone);
     expect(await gate.admit([id])).toEqual(new Set());
+  });
+});
+
+describe('removePersonFromTrends', () => {
+  it('deletes the person row and nothing that is only a term', async () => {
+    const id = scope.user('leaving');
+    const at = new Date();
+    const row = {
+      score: 1,
+      rank: 1,
+      volume: 9,
+      calculatedAt: at,
+      displayName: '',
+      category: 'other' as const,
+    };
+    await getDb()
+      .insert(trending)
+      .values([
+        { ...row, type: 'person', name: id },
+        // A term that happens to carry the same text is not a person.
+        { ...row, type: 'entity', name: id },
+      ]);
+
+    await removePersonFromTrends(id);
+
+    const left = await getDb()
+      .select({ type: trending.type })
+      .from(trending)
+      .where(sql`${trending.name} = ${id}`);
+    expect(left).toEqual([{ type: 'entity' }]);
   });
 });

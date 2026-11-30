@@ -635,22 +635,6 @@ export class TrendingService {
   }
 
   /**
-   * Take a person out of the trends, now.
-   *
-   * What a person does when they switch off "Appear in trends" and what an
-   * account erasure does: their rows go, the cached responses that could still
-   * name them go, and what the serving gate knew about them is forgotten, so the
-   * very next read cannot show them.
-   */
-  public async removePerson(accountId: string): Promise<void> {
-    await getDb()
-      .delete(trending)
-      .where(and(eq(trending.type, 'person'), eq(trending.name, accountId)));
-    this.peopleGate.forget(accountId);
-    await this.invalidateCache();
-  }
-
-  /**
    * Invalidate Redis cache.
    */
   private async invalidateCache(): Promise<void> {

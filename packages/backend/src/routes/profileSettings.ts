@@ -45,7 +45,7 @@ import { syraClient } from '../utils/syraPodcast';
 import { federateAsResolvedActor } from '../connectors/outboundFederation';
 import { operatedAccountSettingsRateLimiter } from '../middleware/security';
 import { logger } from '../utils/logger';
-import { trendingService } from '../services/trending/TrendingService';
+import { removePersonFromTrends } from '../services/trending/trendPeopleRemoval';
 import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
 const router = Router();
@@ -701,7 +701,7 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
     // person's rows and the cached responses that could name them go before this
     // returns. Turning it on needs nothing: the next batch can include them.
     if (update['privacy.showInTrends'] === false) {
-      await trendingService.removePerson(oxyUserId);
+      await removePersonFromTrends(oxyUserId);
     }
 
     // Profile banners are public-facing media: an anonymous <img> on a profile
