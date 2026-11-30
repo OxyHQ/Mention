@@ -288,7 +288,23 @@ export default function ExploreTrendingScreen() {
     return <ListSkeleton />;
   }
 
-  const empty = <EmptyState illustration="discovery" title="No trending topics available" />;
+  const empty = historyQuery.isError ? (
+    <EmptyState
+      error={{
+        title: t('emptyStates.trending.failed'),
+        message: t('emptyStates.tryAgain'),
+        onRetry: async () => {
+          await historyQuery.refetch();
+        },
+      }}
+    />
+  ) : (
+    <EmptyState
+      illustration="discovery"
+      title={t('emptyStates.trending.title')}
+      subtitle={t('emptyStates.trending.body')}
+    />
+  );
 
   // WEB: the screen scroller is the document, so the rows render in normal flow
   // and paginate from the window's end. NATIVE: a virtualized list bound to the

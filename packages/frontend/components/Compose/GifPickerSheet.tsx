@@ -187,7 +187,12 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
           action={{ label: t('common.retry'), onPress: () => void search.refetch() }}
         />
       ) : gifs.length === 0 ? (
-        <EmptyState compact illustration="media" title={t('compose.gif.empty')} />
+        <EmptyState
+          compact
+          illustration={searchQuery.trim() ? 'search' : 'media'}
+          title={t('compose.gif.empty')}
+          subtitle={t('emptyStates.gifSearch')}
+        />
       ) : (
         <FlatList
           data={gifs}

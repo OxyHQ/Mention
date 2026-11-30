@@ -98,6 +98,7 @@ export default function MutedAccountsScreen() {
             <View className="py-4">
               <EmptyState
                 title={t('settings.privacy.mutedAccounts.empty')}
+                subtitle={t('emptyStates.noMuted')}
                 illustration="privacy"
               />
             </View>

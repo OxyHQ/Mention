@@ -308,8 +308,15 @@ const FeedInfoContent = React.memo(function FeedInfoContent({
 
 // Profiles tab
 const ProfilesTab = React.memo(function ProfilesTab({ members }: { members: FeedProfile[] }) {
+  const { t } = useTranslation();
   if (members.length === 0) {
-    return <EmptyState title="No profiles yet" illustration="discover" />;
+    return (
+      <EmptyState
+        title={t('emptyStates.feedProfiles.title')}
+        subtitle={t('emptyStates.feedProfiles.body')}
+        illustration="people"
+      />
+    );
   }
 
   return (
@@ -324,9 +331,16 @@ const ProfilesTab = React.memo(function ProfilesTab({ members }: { members: Feed
 // Topics tab
 const TopicsTab = React.memo(function TopicsTab({ keywords }: { keywords: string[] }) {
   const theme = useTheme();
+  const { t } = useTranslation();
 
   if (keywords.length === 0) {
-    return <EmptyState title="No topics yet" illustration="discover" />;
+    return (
+      <EmptyState
+        title={t('emptyStates.feedTopics.title')}
+        subtitle={t('emptyStates.feedTopics.body')}
+        illustration="discover"
+      />
+    );
   }
 
   return (
@@ -406,6 +420,7 @@ const WriteReviewDialog = React.memo(function WriteReviewDialog({
 
 // Reviews tab
 const ReviewsTab = React.memo(function ReviewsTab({ feedId }: { feedId: string }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const queryClient = useQueryClient();
   const reviewDialog = useDialogControl();
@@ -471,14 +486,24 @@ const ReviewsTab = React.memo(function ReviewsTab({ feedId }: { feedId: string }
         leadingIcon={RiEditBoxLine}
         onPress={() => reviewDialog.open()}
       >
-        Write a Review
+        {t('emptyStates.feedReviews.write')}
       </Button>
 
-      {reviews.length === 0 ? (
+      {reviewsQuery.isError && reviews.length === 0 ? (
         <EmptyState
-          title="No reviews yet"
-          subtitle="Be the first to leave a review"
-          illustration="discover"
+          error={{
+            title: t('emptyStates.feedReviews.failed'),
+            message: t('emptyStates.tryAgain'),
+            onRetry: async () => {
+              await reviewsQuery.refetch();
+            },
+          }}
+        />
+      ) : reviews.length === 0 ? (
+        <EmptyState
+          title={t('emptyStates.feedReviews.title')}
+          subtitle={t('emptyStates.feedReviews.body')}
+          illustration="writing"
         />
       ) : (
         reviews.map((review) => {

@@ -273,7 +273,11 @@ export function ProfileShop({
         else
           append(
             `featured-${collection.ref.id}-empty`,
-            <EmptyState illustration="commerce" title={t('commerce.empty')} />,
+            <EmptyState
+              illustration="commerce"
+              title={t('commerce.empty')}
+              subtitle={t('emptyStates.shopShelf')}
+            />,
           );
         if (shelf.hasNextPage)
           append(
@@ -303,7 +307,14 @@ export function ProfileShop({
         <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
       );
     else if (!productRefs.length)
-      append('products-empty', <EmptyState illustration="commerce" title={t('commerce.empty')} />);
+      append(
+        'products-empty',
+        <EmptyState
+          illustration={showCuration ? 'commerce' : 'search'}
+          title={t('commerce.empty')}
+          subtitle={t(showCuration ? 'emptyStates.shopProducts' : 'emptyStates.shopSearch')}
+        />,
+      );
     else appendCards(productRefs);
     if (products.hasNextPage)
       append(
@@ -336,7 +347,11 @@ export function ProfileShop({
       else if (!collectionRefs.length)
         append(
           'collections-empty',
-          <EmptyState illustration="commerce" title={t('commerce.empty')} />,
+          <EmptyState
+            illustration="collections"
+            title={t('commerce.empty')}
+            subtitle={t('emptyStates.shopCollections')}
+          />,
         );
       else appendCards(collectionRefs);
       if (collections.hasNextPage)

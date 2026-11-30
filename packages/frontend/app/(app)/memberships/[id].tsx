@@ -513,7 +513,12 @@ function MembershipManagement({
           </Text>
         ) : reports.isSuccess && !reports.isFetching ? (
           reports.data.length === 0 ? (
-            <EmptyState compact illustration="privacy" title={t('memberships.noReports')} />
+            <EmptyState
+              compact
+              illustration="privacy"
+              title={t('memberships.noReports')}
+              subtitle={t('emptyStates.noReports')}
+            />
           ) : (
             reports.data.map((report) => (
               <View key={report.id} className="gap-2">

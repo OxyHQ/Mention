@@ -76,7 +76,6 @@ const PodcastPickerSheet = memo(function PodcastPickerSheet({
   onClose,
 }: PodcastPickerSheetProps) {
   const { t } = useTranslation();
-  const { colors } = useTheme();
 
   const [query, setQuery] = useState('');
 
@@ -110,11 +109,21 @@ const PodcastPickerSheet = memo(function PodcastPickerSheet({
         {search.isLoading ? (
           <ListSkeleton />
         ) : search.isError ? (
-          <EmptyState compact illustration="unavailable" title={t('compose.podcast.searchError')} />
+          <EmptyState
+            compact
+            illustration="unavailable"
+            title={t('compose.podcast.searchError')}
+            subtitle={t('emptyStates.tryAgain')}
+          />
         ) : !search.hasQuery ? (
           <EmptyState compact illustration="media" title={t('compose.podcast.searchHint')} />
         ) : search.results.length === 0 ? (
-          <EmptyState compact illustration="media" title={t('compose.podcast.empty')} />
+          <EmptyState
+            compact
+            illustration="search"
+            title={t('compose.podcast.empty')}
+            subtitle={t('emptyStates.podcastSearch')}
+          />
         ) : (
           <FlatList
             data={search.results}

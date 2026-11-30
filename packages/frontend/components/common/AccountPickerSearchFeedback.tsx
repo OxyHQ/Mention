@@ -25,6 +25,7 @@ export function AccountPickerSearchFeedback({
         compact
         illustration="unavailable"
         title={t('search.error.title')}
+        subtitle={t('emptyStates.tryAgain')}
         action={{ label: t('common.retry'), onPress: retry }}
       />
     );
@@ -35,6 +36,7 @@ export function AccountPickerSearchFeedback({
       compact
       illustration="search"
       title={emptyTitle ?? t('settings.privacy.noUsersFound')}
+      subtitle={t('emptyStates.accountsSearch')}
     />
   );
 }

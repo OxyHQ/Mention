@@ -144,7 +144,25 @@ export function CommunityNotesScreen({
       >
         <Text className="text-foreground px-4 text-[15px] leading-5">{intro}</Text>
         {entries.length === 0 ? (
-          <EmptyState title={empty} illustration="writing" />
+          <EmptyState
+            title={empty}
+            subtitle={t(
+              tab === 'rate'
+                ? 'emptyStates.notesToRate'
+                : tab === 'ratings'
+                  ? 'emptyStates.notesRated'
+                  : 'emptyStates.notesWritten',
+            )}
+            illustration={tab === 'ratings' ? 'activity' : 'writing'}
+            action={
+              tab === 'ratings'
+                ? {
+                    label: t('communityNotes.hub.tabRate', { defaultValue: 'Rate notes' }),
+                    onPress: () => setTab('rate'),
+                  }
+                : undefined
+            }
+          />
         ) : (
           entries.map(({ post, note }) => (
             <View key={note.id} className="border-border gap-3 border-b pb-6">
