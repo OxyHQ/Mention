@@ -88,6 +88,11 @@ validate_env_value() {
     INSTAGRAM_GRAPH_ENABLED | FEDERATED_MEDIA_DELETE_ENABLED | EDGE_CACHE_PURGE_ENABLED)
       [[ "$value" == "true" || "$value" == "false" ]]
       ;;
+    FEED_ENGAGEMENT_RANKS)
+      # The readers' switch for post_engagement_ranks (#2119); feedToggle in
+      # the config schema. Only on|off here, so the variable reads one way.
+      [[ "$value" == "on" || "$value" == "off" ]]
+      ;;
     META_GRAPH_API_VERSION)
       [[ "$value" =~ ^v[0-9]{1,3}\.[0-9]{1,3}$ ]]
       ;;
