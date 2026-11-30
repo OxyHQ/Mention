@@ -64,6 +64,7 @@ vi.mock('../utils/cache', () => ({
 }));
 
 import webShellRoutes from '../routes/webShell.routes';
+import { config } from '../config';
 import { eq } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, posts, userSettings } from '../db/schema';
@@ -401,6 +402,86 @@ describe('SEO sitemaps', () => {
     expect(postShard.text).not.toContain(warned.id);
     const profileShard = await request(app).get(`/sitemaps/profiles-${bucketOf(AUTHOR)}-0.xml`);
     expect(profileShard.text).toContain('https://mention.earth/@sitemapauthor');
+  });
+
+  describe('IndexNow', () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const indexNow = config.indexNow as { key?: string };
+    const configured = indexNow.key;
+    let submitted: string[][];
+
+    beforeEach(() => {
+      submitted = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+        expect(String(url)).toBe('https://api.indexnow.org/indexnow');
+        const body = JSON.parse(String(init?.body)) as { key: string; urlList: string[] };
+        expect(body.key).toBe(KEY);
+        submitted.push(body.urlList);
+        return new Response(null, { status: 202 });
+      });
+    });
+
+    afterEach(() => {
+      indexNow.key = configured;
+      vi.mocked(globalThis.fetch).mockRestore();
+    });
+
+    it('sends every listed URL once, then only what changed, and nothing without a key', async () => {
+      indexNow.key = undefined;
+      await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      });
+      expect((await buildAllSitemaps()).indexNow).toBeUndefined();
+      expect(submitted).toEqual([]);
+
+      // The first build with a key: everything listed, including what was
+      // listed before IndexNow existed.
+      indexNow.key = KEY;
+      const baseline = await buildAllSitemaps();
+      expect(baseline.indexNow).toMatchObject({ baseline: true, failed: 0 });
+      expect(submitted.flat()).toContain('https://mention.earth/@sitemapauthor');
+
+      // Nothing of ours changed: none of it is sent again. (The database is
+      // shared with suites running beside this one, so only our URLs are read.)
+      submitted = [];
+      const idle = await buildAllSitemaps();
+      expect(idle.indexNow).toMatchObject({ baseline: false });
+      expect(submitted.flat()).not.toContain('https://mention.earth/@sitemapauthor');
+
+      // A new post: its page, and its author's profile, whose lastmod moved.
+      const fresh = await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+        createdAt: new Date(Date.now() + 60_000),
+      });
+      submitted = [];
+      const next = await buildAllSitemaps();
+      expect(next.indexNow).toMatchObject({ baseline: false, failed: 0 });
+      expect(submitted.flat()).toEqual(
+        expect.arrayContaining([
+          `https://mention.earth/p/${fresh.id}`,
+          'https://mention.earth/@sitemapauthor',
+        ]),
+      );
+    });
+
+    it('never fails the build when IndexNow is down', async () => {
+      indexNow.key = KEY;
+      vi.mocked(globalThis.fetch).mockImplementation(async () => {
+        throw new Error('connection refused');
+      });
+      await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      });
+
+      const report = await buildAllSitemaps();
+
+      expect(report.indexNow?.submitted).toBe(0);
+      expect(report.indexNow?.failed).toBeGreaterThan(0);
+      expect((await request(makeApp()).get('/sitemap.xml')).status).toBe(200);
+    }, 60_000);
   });
 
   it('keeps the previous sitemaps when a build fails', async () => {
