@@ -595,6 +595,26 @@ const environmentSchema = z
      */
     FEDERATION_MEDIA_CACHE_WRITE_ENABLED: booleanFromEnv(true),
     /**
+     * The eviction job alone (`services/media/mediaCache/evictionJob.ts`), ON by
+     * default: `false` stops it deleting idle cache files from Oxy while the rest
+     * of the cache keeps working. Its pace is the three values below. Oxy allows
+     * 240 cache deletes a minute per application; the default spends half of it,
+     * leaving the rest to the GIF library move and the worker's own cleanups.
+     */
+    FEDERATION_MEDIA_CACHE_EVICTION_ENABLED: booleanFromEnv(true),
+    /** Idle entries one eviction run selects (one indexed read) and evicts at most. */
+    FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE: integerFromEnv(500, { minimum: 1, maximum: 5_000 }),
+    /** How often the eviction job runs; a run also stops at 80 % of this. */
+    FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS: integerFromEnv(10 * 60_000, {
+      minimum: 60_000,
+      maximum: 86_400_000,
+    }),
+    /** The eviction job's delete pace; never above Oxy's 240 a minute. */
+    FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE: integerFromEnv(120, {
+      minimum: 1,
+      maximum: 240,
+    }),
+    /**
      * The media of a post nobody asked for: `off` copies every remote file into
      * Oxy at import, `shadow` (default) does the same and counts what `enforce`
      * would leave at the origin, `enforce` leaves it there, served through the
@@ -1259,6 +1279,12 @@ export const config = {
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,
     crosspostRecheckBatchSize: environment.CROSSPOST_RECHECK_BATCH_SIZE,
     mediaCacheWriteEnabled: environment.FEDERATION_MEDIA_CACHE_WRITE_ENABLED,
+    mediaCacheEviction: {
+      enabled: environment.FEDERATION_MEDIA_CACHE_EVICTION_ENABLED,
+      batchSize: environment.FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE,
+      intervalMs: environment.FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS,
+      deletesPerMinute: environment.FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE,
+    },
     unrequestedMedia: environment.FEDERATION_UNREQUESTED_MEDIA,
   },
   mcp: {

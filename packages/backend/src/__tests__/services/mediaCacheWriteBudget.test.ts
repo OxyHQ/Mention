@@ -51,9 +51,17 @@ const { ThrottledError, AbsentError, mocks } = vi.hoisted(() => {
       scheduleMediaCacheRetry: vi.fn(),
       findEvictableMediaCacheEntries: vi.fn(),
       markMediaCacheEvicted: vi.fn(),
+      findHeldCacheFileIds: vi.fn(),
     },
   };
 });
+
+// Nothing else holds these entries' files, and the pace never really waits.
+vi.mock('../../db/federation/mediaCacheHolders', () => ({
+  findHeldCacheFileIds: mocks.findHeldCacheFileIds,
+}));
+vi.mock('../../db/postgres', () => ({ getDb: () => ({}) }));
+vi.mock('../../utils/sleep', () => ({ sleep: async () => undefined }));
 
 vi.mock('@oxy.so/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@oxy.so/core/server')>()),
@@ -106,6 +114,7 @@ function imageResponse(bytes: Buffer) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.findHeldCacheFileIds.mockResolvedValue(new Set());
   mocks.incrementMediaCacheFailCount.mockResolvedValue(1);
   mocks.safeFetch.mockImplementation(async () =>
     imageResponse(Buffer.from('\x89PNG\r\n\x1a\nfake-png-bytes')),
@@ -244,5 +253,35 @@ describe('the eviction sweep and a spent write budget', () => {
     await runEvictionOnce();
 
     expect(mocks.markMediaCacheEvicted).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the cache worker's cleanup of an upload it could not record", () => {
+  const url = 'https://remote.example/one.png';
+
+  beforeEach(() => {
+    mocks.findDueMediaCacheEntries.mockResolvedValue([url]);
+    mocks.uploadCachedMedia.mockResolvedValue({
+      oxyFileId: 'oxy_shared',
+      contentType: 'image/png',
+    });
+    mocks.markMediaCacheCached.mockRejectedValue(new Error('connection reset'));
+  });
+
+  it('deletes the upload when nothing else holds its file', async () => {
+    await runCacheWorkerOnce();
+
+    expect(mocks.findHeldCacheFileIds).toHaveBeenCalledWith(expect.anything(), ['oxy_shared'], {
+      excludeRemoteUrls: [url],
+    });
+    expect(mocks.deleteCachedMedia).toHaveBeenCalledWith('oxy_shared');
+  });
+
+  it('keeps it when Oxy handed back a file another record already holds', async () => {
+    mocks.findHeldCacheFileIds.mockResolvedValue(new Set(['oxy_shared']));
+
+    await runCacheWorkerOnce();
+
+    expect(mocks.deleteCachedMedia).not.toHaveBeenCalled();
   });
 });
