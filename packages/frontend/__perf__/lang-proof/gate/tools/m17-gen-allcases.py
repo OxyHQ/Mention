@@ -1296,9 +1296,33 @@ function sizing(style: unknown): Record<string, unknown> {
   const flat = (StyleSheet.flatten(style as never) ?? {}) as Record<string, unknown>;
   return Object.fromEntries(SIZING.filter((k) => flat[k] !== undefined).map((k) => [k, flat[k]]));
 }
-/** The sizing of a list's scroll host and of each host above it that sizes itself. */
+/**
+ * A list's className as the device gets it: NativeWind's style for each class, resolved by the
+ * app's own pipeline (support/resolve-class.mjs: Tailwind over global.css, then react-native-css's
+ * compiler) in a child process, since Jest does not apply NativeWind (lang-mention-26's ruling (1)).
+ * A conditional class fails the case: no static style stands for it.
+ */
+const resolvedClasses = new Map<string, Record<string, unknown>>();
+function classStyle(className: string): Record<string, unknown> {
+  const hit = resolvedClasses.get(className);
+  if (hit) return hit;
+  const { execFileSync } = require('child_process') as typeof import('child_process');
+  const path = require('path') as typeof import('path');
+  const frontend = path.resolve(__dirname, '../../..');
+  const out = JSON.parse(execFileSync('node', [path.join(__dirname, 'support/resolve-class.mjs'), frontend, className], { encoding: 'utf8' })) as Record<string, Record<string, unknown> | null>;
+  let style: Record<string, unknown> = {};
+  for (const [name, rule] of Object.entries(out)) {
+    if (rule === null) throw new Error(`className ${name}: a conditional rule, no static style`);
+    style = { ...style, ...rule };
+  }
+  resolvedClasses.set(className, style);
+  return style;
+}
+/** The sizing of a list's scroll host (its className resolved onto it) and of each host above it that sizes itself. */
 function boxOf(list: Inst): string {
-  const parts = [`scroll ${plain(sizing(scrollHostOf(list).props.style))}`];
+  const className = typeof list.props.className === 'string' ? list.props.className : '';
+  const own = { ...sizing(scrollHostOf(list).props.style), ...(className ? sizing(classStyle(className)) : {}) };
+  const parts = [`scroll ${plain(own)}`];
   let at: Inst | null = list.parent;
   for (let depth = 0; at && depth < 40; depth++, at = at.parent) {
     if (typeof at.type !== 'string') continue;
@@ -1306,7 +1330,6 @@ function boxOf(list: Inst): string {
     if (Object.keys(own).length > 0) parts.push(`${at.type} ${plain(own)}`);
     if (parts.length >= 4) break;
   }
-  if (typeof list.props.className === 'string') parts.push(`className ${list.props.className}`);
   return parts.join(' < ');
 }
 /** Each list's scroll offset, as the case last scrolled it (a list starts at 0). */
@@ -1623,6 +1646,8 @@ jest.mock('@/services/commerceService', () => {
 });
 '''
 if list_cases:
+    os.makedirs(f'{OUT}/support', exist_ok=True)
+    open(f'{OUT}/support/resolve-class.mjs', 'w').write(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'resolve-class.mjs')).read())
     prelude = HARNESS.split('const CASES: Case[] = [')[0].replace('/*__MOCKS__*/', LIST_MOCKS.strip() + '\n/*__MOCKS__*/')
     open(f'{OUT}/alllists.test.tsx', 'w').write(unmarked(prelude + LIST_PART.replace('__CASES__', '\n'.join(list_cases))))
 
