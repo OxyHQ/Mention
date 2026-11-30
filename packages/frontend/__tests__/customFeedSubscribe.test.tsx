@@ -2,7 +2,10 @@ jest.mock('@oxy.so/bloom/skeleton', () => require('@/test-support/bloomSkeleton'
 jest.mock('@/hooks/useSupervisionState', () => ({
   useSupervisionState: () => ({ ready: true, supervised: false, isError: false }),
 }));
-jest.mock('@oxy.so/bloom/layout', () => ({ useBottomEdgeInset: () => 0 }));
+jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
+  useBottomEdgeInset: () => 0,
+}));
 import type React from 'react';
 import { Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
@@ -76,6 +79,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: jest.fn() },
   useLocalSearchParams: () => ({ id: 'feed-1' }),
@@ -115,6 +119,7 @@ jest.mock('@/services/entityFollowService', () => ({
 
 const mockToast = jest.fn();
 jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
   toast: (...args: unknown[]) => mockToast(...args),
 }));
 
@@ -134,6 +139,7 @@ jest.mock('@oxy.so/core', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       primary: '#1d4ed8',
@@ -149,27 +155,48 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { SpinnerIcon: () => <RNView testID="spinner" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
+    SpinnerIcon: () => <RNView testID="spinner" />,
+  };
 });
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiStarFill: () => null, RiStarLine: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiStarFill: () => null,
+  RiStarLine: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <RNView testID="avatar" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <RNView testID="avatar" />,
+  };
 });
 
 /** The info and review dialogs are closed until opened, so they contribute no controls. */
 jest.mock('@oxy.so/bloom/dialog', () => ({
+  ...jest.requireActual('@oxy.so/bloom/dialog'),
   Dialog: () => null,
   useDialogControl: () => ({ open: () => undefined, close: () => undefined }),
 }));
 jest.mock('@/components/ProfileCard', () => ({ ProfileCard: () => null }));
 
 /** Bloom's rating / textarea / divider ship ESM sources; the flows here never draw them. */
-jest.mock('@oxy.so/bloom/rating', () => ({ Rating: () => null, RatingInput: () => null }));
-jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: () => null }));
-jest.mock('@oxy.so/bloom/divider', () => ({ Divider: () => null }));
+jest.mock('@oxy.so/bloom/rating', () => ({
+  ...jest.requireActual('@oxy.so/bloom/rating'),
+  Rating: () => null,
+  RatingInput: () => null,
+}));
+jest.mock('@oxy.so/bloom/textarea', () => ({
+  ...jest.requireActual('@oxy.so/bloom/textarea'),
+  Textarea: () => null,
+}));
+jest.mock('@oxy.so/bloom/divider', () => ({
+  ...jest.requireActual('@oxy.so/bloom/divider'),
+  Divider: () => null,
+}));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
 
 jest.mock('@/components/Feed/Feed', () => {
@@ -182,6 +209,7 @@ jest.mock('@oxy.so/bloom/tabs', () => {
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
   const Context = R.createContext<(mockValue: string) => void>(() => {});
   return {
+    ...jest.requireActual('@oxy.so/bloom/tabs'),
     Tabs: ({
       children,
       onValueChange,
@@ -203,6 +231,7 @@ jest.mock('@oxy.so/bloom/tabs', () => {
 jest.mock('@oxy.so/bloom/page-header', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/page-header'),
     PageHeader: ({ title, actions }: { title?: React.ReactNode; actions?: React.ReactNode }) => (
       <RNView>
         {title}
@@ -214,13 +243,17 @@ jest.mock('@oxy.so/bloom/page-header', () => {
 
 jest.mock('@oxy.so/bloom/fab', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Fab: () => <RNView testID="fab" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/fab'),
+    Fab: () => <RNView testID="fab" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/media-header', () => {
   const { TouchableOpacity: RNTouchable, Text: RNText } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/media-header'),
     FollowButton: ({
       following,
       onFollowChange,
@@ -250,6 +283,7 @@ jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity: RNTouchable } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({
       onPress,
       accessibilityLabel,
@@ -261,6 +295,7 @@ jest.mock('@oxy.so/bloom/button', () => {
 });
 
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiAddLine: () => null,
   RiArrowLeftLine: () => null,
   RiCheckLine: () => null,
@@ -276,7 +311,10 @@ jest.mock('@oxy.so/bloom/icons', () => ({
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text: RNText };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text: RNText,
+  };
 });
 
 jest.mock('@/hooks/useFeedPreferences', () => ({

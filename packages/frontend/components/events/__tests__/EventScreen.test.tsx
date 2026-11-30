@@ -21,7 +21,10 @@ const mockAttendees = jest.fn(
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ user: { id: mockUser }, signIn: jest.fn() }),
 }));
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ id: 'event-one' }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useLocalSearchParams: () => ({ id: 'event-one' }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, options: { defaultValue: string }) => options.defaultValue,
@@ -30,11 +33,15 @@ jest.mock('react-i18next', () => ({
 jest.mock('@oxy.so/bloom/button', () => {
   const React = require('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: (props: { children: ReactNode; onPress(): void; disabled?: boolean }) =>
       React.createElement('button', props, props.children),
   };
 });
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@/components/Compose/EventEditor', () => ({ EventEditor: () => null }));
 jest.mock('@/services/eventsService', () => ({
   eventsService: {

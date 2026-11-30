@@ -13,6 +13,7 @@ let mockAuth: { user: { id: string } | null; isAuthResolved: boolean } = {
 jest.mock('../useDeckAvailable', () => ({ useDeckAvailable: () => mockAvailable }));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   usePathname: () => mockPathname,
   Redirect: ({ href }: { href: string }) => {
     const { Text } = require('react-native');

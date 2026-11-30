@@ -44,7 +44,10 @@ jest.mock('@/utils/api', () => ({
 }));
 
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, vars?: { defaultValue?: string }) => vars?.defaultValue ?? _key,

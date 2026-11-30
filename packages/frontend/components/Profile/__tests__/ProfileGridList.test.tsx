@@ -4,10 +4,12 @@ import { ProfileGridList, type ProfileGridEntry } from '../ProfileGridList';
 
 const mockListRender = jest.fn();
 jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
   useContainerWidth: () => ({ width: null, onLayout: () => undefined }),
 }));
 
 jest.mock('@oxy.so/bloom/list', () => ({
+  ...jest.requireActual('@oxy.so/bloom/list'),
   VirtualList: (props: Record<string, unknown>) => {
     mockListRender(props);
     return null;

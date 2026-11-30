@@ -9,6 +9,7 @@ jest.mock('@/utils/sheet', () => ({
   presentCancelableSheet: (...args: unknown[]) => mockPresentCancelableSheet(...args),
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => ({
+  ...jest.requireActual('@oxy.so/bloom/grouped-section'),
   GroupedSection: () => null,
   GroupedSectionItem: () => null,
 }));

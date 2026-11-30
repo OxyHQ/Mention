@@ -13,12 +13,22 @@ const mockAuth = {
   signIn: () => mockSignIn(),
 };
 
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { text: '#000' } }) }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { text: '#000' } }),
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
 jest.mock('@oxy.so/bloom/tab-pager', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tab-pager'),
   useTabPager: () => ({ selectDestination: mockSelectDestination }),
 }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ navigate: jest.fn() }),
+}));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/services/ui/client', () => ({
   ProfileButton: () => null,
@@ -27,6 +37,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 jest.mock('@/assets/logo', () => ({ LogoIcon: () => null }));
 jest.mock('@oxy.so/bloom/app-shell', () => ({
+  ...jest.requireActual('@oxy.so/bloom/app-shell'),
   useAppShell: () => ({ closeDrawer: mockCloseDrawer }),
 }));
 

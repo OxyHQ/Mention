@@ -31,23 +31,30 @@ jest.mock('@oxy.so/core', () => ({
     user?.username ?? null,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: {} }),
 }));
-jest.mock('@oxy.so/bloom/hooks', () => ({ useImagePreload: () => undefined }));
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
+  useImagePreload: () => undefined,
+}));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiChat3Fill: () => null,
   RiCornerDownRightLine: () => null,
   RiLinkM: () => null,
   RiMoreFill: () => null,
 }));
 jest.mock('@oxy.so/bloom/subtle-hover', () => ({
+  ...jest.requireActual('@oxy.so/bloom/subtle-hover'),
   SubtleHover: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
 jest.mock('@/components/ProfileHoverCard', () => ({
   ProfileHoverCard: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: jest.fn() }),
   usePathname: () => '/',
 }));

@@ -20,6 +20,7 @@ jest.mock('@tanstack/react-query', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   FREE_COLOR_NAMES: ['blue'],
   HANDLE_COLOR_NAMES: ['oxy'],
   PREMIUM_COLOR_NAMES: ['mono'],

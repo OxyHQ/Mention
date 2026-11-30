@@ -6,6 +6,7 @@ import VariantEditor from '../VariantEditor';
 
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -29,13 +30,16 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { border: '#333', primary: '#70f', textSecondary: '#777' } }),
 }));
 
 jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
   Avatar: jest.requireActual<typeof import('react-native')>('react-native').View,
 }));
 jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
   Loading: jest.requireActual<typeof import('react-native')>('react-native').View,
 }));
 jest.mock('@/components/Compose/VideoPreview', () => ({

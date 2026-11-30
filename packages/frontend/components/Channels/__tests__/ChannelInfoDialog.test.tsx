@@ -1,4 +1,5 @@
 import type React from 'react';
+import { StyleSheet } from 'react-native';
 import TestRenderer, { type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
 /**
@@ -28,6 +29,7 @@ const mockTranslate = jest.fn((key: string) => {
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#666', primary: '#7c3aed' } }),
 }));
 jest.mock('react-i18next', () => ({
@@ -55,6 +57,7 @@ jest.mock('@oxy.so/bloom/dialog', () => {
   const closers = new Map<MockDialogControl, () => void>();
 
   return {
+    ...jest.requireActual('@oxy.so/bloom/dialog'),
     __esModule: true,
     useDialogControl: (): MockDialogControl =>
       ReactActual.useMemo<MockDialogControl>(() => {
@@ -88,10 +91,19 @@ jest.mock('@oxy.so/bloom/button', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react');
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    Button: ({ children, onPress }: { children: MockNode; onPress: () => void }) =>
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button: ({
+      children,
+      onPress,
+      style,
+    }: {
+      children: MockNode;
+      onPress: () => void;
+      style?: import('react-native').StyleProp<import('react-native').ViewStyle>;
+    }) =>
       ReactActual.createElement(
         Pressable,
-        { onPress, accessibilityRole: 'button' },
+        { onPress, accessibilityRole: 'button', style },
         ReactActual.createElement(Text, null, children),
       ),
   };
@@ -101,6 +113,9 @@ import { ChannelInfoDialogProvider, showChannelInfo } from '../ChannelInfoDialog
 import enStrings from '@/locales/en.json';
 
 const COPY = enStrings.channels.explainer;
+
+/** React Native's host `View` (the test renderer types a host's name as an element type). */
+const isHostView = (node: ReactTestInstance) => (node.type as unknown) === 'View';
 
 function mount(): ReactTestRenderer {
   let renderer!: ReactTestRenderer;
@@ -241,9 +256,9 @@ describe('the explainer opens, steps and closes', () => {
    *
    * Stacked, the card grows tall enough on a phone to push the copy it is
    * explaining off the top of the sheet, and the second button lands under the
-   * thumb that just pressed the first. The row's className and each Bloom
-   * button's style are what is asserted because they are what decides this: no
-   * renderer test computes a width. The width behaviour they produce is verified
+   * thumb that just pressed the first. The layout is what is asserted because
+   * it is what decides this: the row's `flexDirection` and each button's
+   * `flex: 1`, as the language hands them to the hosts. No renderer test computes a width. The width behaviour they produce is verified
    * in a real browser instead, at the narrowest supported viewport and in the
    * language with the longest labels.
    */
@@ -252,11 +267,12 @@ describe('the explainer opens, steps and closes', () => {
     TestRenderer.act(() => {
       showChannelInfo();
     });
+    const styleOf = (node: ReactTestInstance) => StyleSheet.flatten(node.props?.style) ?? {};
 
     const rows = renderer.root.findAll(
       (node) =>
-        typeof node.props?.className === 'string' &&
-        node.props.className.includes('flex-row') &&
+        isHostView(node) &&
+        styleOf(node).flexDirection === 'row' &&
         textIn(node).includes(COPY.next) &&
         textIn(node).includes(COPY.cancel),
       { deep: true },
@@ -266,7 +282,7 @@ describe('the explainer opens, steps and closes', () => {
     // Each half, so the split cannot move when the labels do (they change on
     // every card and in every language).
     const halves = renderer.root.findAll(
-      (node) => typeof node.props?.onPress === 'function' && node.props.style?.flex === 1,
+      (node) => typeof node.props?.onPress === 'function' && styleOf(node).flex === 1,
       { deep: true },
     );
     const labelled = new Set(halves.map((node) => textIn(node)).filter(Boolean));

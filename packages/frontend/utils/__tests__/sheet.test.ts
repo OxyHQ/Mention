@@ -3,6 +3,7 @@ import { present, presentCancelable } from '@oxy.so/bloom/surfaces';
 import { presentCancelableSheet, presentSheet } from '../sheet';
 
 jest.mock('@oxy.so/bloom/surfaces', () => ({
+  ...jest.requireActual('@oxy.so/bloom/surfaces'),
   present: jest.fn(() => Promise.resolve('done')),
   presentCancelable: jest.fn(() => Promise.resolve(undefined)),
 }));

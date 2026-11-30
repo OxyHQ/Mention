@@ -5,6 +5,7 @@ let mockPathname = '/';
 let mockNeedsWelcome = false;
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   Redirect: (props: { href: unknown }) => mockRedirect(props),
   usePathname: () => mockPathname,
 }));

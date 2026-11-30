@@ -2,6 +2,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { useAttachmentOrder } from '../useAttachmentOrder';
 
 jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
   moveItem: <T,>(items: T[], from: number, to: number): T[] => {
     const next = [...items];
     const [item] = next.splice(from, 1);

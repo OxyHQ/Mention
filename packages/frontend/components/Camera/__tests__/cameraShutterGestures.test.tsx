@@ -27,8 +27,13 @@ jest.mock('expo-camera', () => {
   };
 });
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   __esModule: true,
-  default: { createAnimatedComponent: (component: unknown) => component, View: 'Animated.View' },
+  default: {
+    ...jest.requireActual('react-native-reanimated').default,
+    createAnimatedComponent: (component: unknown) => component,
+    View: 'Animated.View',
+  },
   useAnimatedProps: () => ({}),
   useSharedValue: (initial: unknown) => ({ value: initial }),
   withTiming: (value: unknown) => value,
@@ -40,11 +45,19 @@ jest.mock('react-i18next', () => ({
     t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
   }),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: { error: jest.fn() } }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: { error: jest.fn() },
+}));
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text', fontFamilyStyle: () => ({}) }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'Text',
+  fontFamilyStyle: () => ({}),
+}));
 
 import { CameraCapture } from '../CameraCapture';
 

@@ -39,9 +39,16 @@ jest.mock('@/components/Post/JobCard', () => ({ __esModule: true, default: captu
 jest.mock('@/lib/oxyServices', () => ({
   oxyServices: { assets: { renderUrl: (id: string) => `https://cdn/${id}` } },
 }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock('@oxy.so/bloom/zoomable-media-gallery', () => ({ ZoomableMediaGallery: () => null }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: jest.fn() }),
+}));
+jest.mock('@oxy.so/bloom/zoomable-media-gallery', () => ({
+  ...jest.requireActual('@oxy.so/bloom/zoomable-media-gallery'),
+  ZoomableMediaGallery: () => null,
+}));
 jest.mock('@oxy.so/bloom/media-flight', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-flight'),
   useMediaFlight: () => ({ registerAnchor: jest.fn(), measureAnchor: jest.fn(), flyTo: jest.fn() }),
 }));
 jest.mock('@/stores/videoPlayerRegistry', () => ({

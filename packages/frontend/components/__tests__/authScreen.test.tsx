@@ -10,8 +10,12 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/assets/logo', () => ({ LogoIcon: () => null }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { primary: 'blue' } }) }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { primary: 'blue' } }),
+}));
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: ({ children, onPress }: { children: string; onPress: () => void }) => {
     const { Pressable, Text } = require('react-native');
     return (

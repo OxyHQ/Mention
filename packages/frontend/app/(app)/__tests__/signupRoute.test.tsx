@@ -6,10 +6,22 @@ const mockAuth = { isAuthenticated: false, isAuthResolved: true };
 let mockParams: Record<string, string | string[] | undefined> = {};
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@oxy.so/bloom/screen', () => ({ useScreenBack: () => jest.fn() }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
+jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
+  useScreenBack: () => jest.fn(),
+}));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: 'PageHeader',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'Text',
+}));
 jest.mock('@/components/SEO', () => ({ SEO: 'SEO' }));
 jest.mock('@/components/auth/useAccountEntry', () => ({
   useAccountEntry: () => ({

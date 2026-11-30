@@ -40,7 +40,10 @@ const mockConfirm = jest.fn(async () => true);
 jest.mock('@/utils/alerts', () => ({ confirmDialog: () => mockConfirm() }));
 
 const mockToast = jest.fn();
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 
 const mockLessLikeThis = {
   say: jest.fn(async () => true),

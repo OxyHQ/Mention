@@ -20,9 +20,13 @@ jest.mock('@/hooks/usePublisherLanes', () => ({
 }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 const mockToast = jest.fn();
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/dropdown-menu', () => ({
+  ...jest.requireActual('@oxy.so/bloom/dropdown-menu'),
   DropdownMenuItem: 'DropdownMenuItem',
   DropdownMenuRadioGroup: 'DropdownMenuRadioGroup',
   DropdownMenuRadioItem: 'DropdownMenuRadioItem',

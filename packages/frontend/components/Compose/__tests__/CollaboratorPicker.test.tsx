@@ -16,6 +16,7 @@ import CollaboratorPicker, { type CollaboratorUser } from '../CollaboratorPicker
 
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -38,14 +39,22 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
-jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
+jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
+  Avatar: () => null,
+}));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiCloseCircleLine: () => null,
   RiCloseLine: () => null,
   RiSearchLine: () => null,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
 jest.mock('@oxy.so/core/logger', () => ({ logger: { error: jest.fn() } }));

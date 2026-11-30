@@ -119,6 +119,7 @@ jest.mock('@/stores/appearanceStore', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   APP_COLOR_PRESETS: { blue: {} },
   HEX_TO_APP_COLOR: {},
 }));

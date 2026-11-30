@@ -12,6 +12,7 @@ type Listener = (payload: Record<string, unknown>) => void;
 const mockListeners = new Map<string, Listener>();
 
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   // One object per mount, like the real hook — a new one per render would
   // reset the playhead the test is reading back.
   useSharedValue: (value: unknown) => {
@@ -34,11 +35,15 @@ jest.mock('react-native-reanimated', () => ({
   withTiming: (value: unknown) => value,
 }));
 jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
   useEventListener: (_player: unknown, event: string, listener: Listener) => {
     mockListeners.set(event, listener);
   },
 }));
-jest.mock('expo-video', () => ({ VideoView: () => null }));
+jest.mock('expo-video', () => ({
+  ...jest.requireActual('expo-video'),
+  VideoView: () => null,
+}));
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: jest.fn(async () => {}),
   deactivateKeepAwake: jest.fn(async () => {}),

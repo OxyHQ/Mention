@@ -2,8 +2,14 @@ import { toast } from '@oxy.so/bloom/toast';
 import { shareUrl } from '@oxy.so/bloom/hooks';
 import { shareLink } from '../shareLink';
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@oxy.so/bloom/hooks', () => ({ shareUrl: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
+  shareUrl: jest.fn(),
+}));
 jest.mock('@oxy.so/core/logger', () => ({ createLogger: () => ({ warn: jest.fn() }) }));
 
 const OPTIONS = {

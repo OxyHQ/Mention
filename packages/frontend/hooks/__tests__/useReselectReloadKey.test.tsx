@@ -5,6 +5,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 // feed's key that the reload moves.
 let mockHandler: ScreenReselectHandler = {};
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   useScreenReselectHandler: (handler: ScreenReselectHandler) => {
     mockHandler = handler;
   },

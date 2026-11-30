@@ -14,15 +14,20 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => {
     ),
   );
   return {
+    ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
     parseAvatarCharacter: character.parseAvatarCharacter,
     avatarCharacterInColor: character.avatarCharacterInColor,
     useAvatarRendererCapabilities: () => mockCapability(),
   };
 });
 jest.mock('@oxy.so/bloom/avatar-group', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar-group'),
   AvatarGroup: (props: unknown) => mockGroup(props),
 }));
-jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: (props: unknown) => mockAvatar(props) }));
+jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
+  Avatar: (props: unknown) => mockAvatar(props),
+}));
 
 afterEach(() => {
   mockShared = false;

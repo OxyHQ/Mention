@@ -72,6 +72,7 @@ function mockTranslate(
 
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -93,6 +94,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   router: { push: jest.fn() },
   useRouter: () => ({ push: jest.fn() }),
   Link: () => null,
@@ -136,7 +138,10 @@ jest.mock('@oxy.so/core', () => ({
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <View testID="avatar" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <View testID="avatar" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/skeleton', () => {
@@ -144,10 +149,19 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
   const Box = ({ children }: { children?: React.ReactNode }) => (
     <View testID="skeleton">{children}</View>
   );
-  return { Row: Box, Col: Box, Text: Box, Circle: Box, Pill: Box, Box };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/skeleton'),
+    Row: Box,
+    Col: Box,
+    Text: Box,
+    Circle: Box,
+    Pill: Box,
+    Box,
+  };
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({
     colors: {
@@ -163,13 +177,22 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiEditLine: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiEditLine: () => null,
+}));
 
 // Reached through ProfileCard → UserName (its copyable handle).
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { Text, TouchableOpacity } =
@@ -187,7 +210,11 @@ jest.mock('@oxy.so/bloom/button', () => {
       <Text>{label ?? children}</Text>
     </TouchableOpacity>
   );
-  return { Button, ButtonText: Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button,
+    ButtonText: Text,
+  };
 });
 
 // Reached through ProfileCard → RemoteActorBadge → FediverseInfoDialog.
@@ -195,6 +222,7 @@ jest.mock('@oxy.so/bloom/dialog', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   const Passthrough = ({ children }: { children?: React.ReactNode }) => <View>{children}</View>;
   return {
+    ...jest.requireActual('@oxy.so/bloom/dialog'),
     Dialog: Passthrough,
     DialogContent: Passthrough,
     DialogHeader: Passthrough,

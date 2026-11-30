@@ -25,19 +25,25 @@ const mockScrollToContent = jest.fn();
 let mockView: Record<string, unknown>;
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: (href: string) => mockPush(href) }),
   usePathname: () => mockPathname,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/tabs/expo-router', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs/expo-router'),
   RouterTabs: (props: object) => {
     mockTabs(props);
     return null;
   },
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('../ConnectionsHeader', () => ({ ConnectionsHeader: () => null }));
 jest.mock('../ProfileShell', () => ({
   ProfileShell: (props: { children?: React.ReactNode; tabBar?: React.ReactNode }) => {

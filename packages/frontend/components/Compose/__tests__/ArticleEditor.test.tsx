@@ -29,6 +29,7 @@ jest.mock('react-i18next', () => ({
 jest.mock('@oxy.so/bloom/dialog', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/dialog'),
     Dialog: (props: Record<string, unknown> & { children?: React.ReactNode }) => {
       mockDialogProps.push(props);
       return <View testID="bloomDialog">{props.children}</View>;
@@ -40,15 +41,22 @@ jest.mock('@oxy.so/bloom/dialog', () => {
 jest.mock('@oxy.so/bloom/text-field', () => {
   const { TextInput: RNTextInput } =
     jest.requireActual<typeof import('react-native')>('react-native');
-  return { TextFieldInput: (props: Record<string, unknown>) => <RNTextInput {...props} /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/text-field'),
+    TextFieldInput: (props: Record<string, unknown>) => <RNTextInput {...props} />,
+  };
 });
 jest.mock('@oxy.so/bloom/textarea', () => {
   const { TextInput: RNTextInput } =
     jest.requireActual<typeof import('react-native')>('react-native');
-  return { Textarea: (props: Record<string, unknown>) => <RNTextInput multiline {...props} /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/textarea'),
+    Textarea: (props: Record<string, unknown>) => <RNTextInput multiline {...props} />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',

@@ -4,6 +4,7 @@ import { ProfileGridList, type ProfileGridEntry } from '../ProfileGridList.web';
 
 const mockVirtualList = jest.fn();
 jest.mock('@oxy.so/bloom/list', () => ({
+  ...jest.requireActual('@oxy.so/bloom/list'),
   VirtualList: <T,>(props: {
     data: T[];
     renderItem: (info: { item: T; index: number }) => React.ReactElement;

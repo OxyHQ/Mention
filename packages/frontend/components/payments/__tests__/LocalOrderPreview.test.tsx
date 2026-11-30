@@ -11,7 +11,10 @@ jest.mock('@peable.to/sdk/checkout/ui', () => ({
   availableOrderReward: (...args: unknown[]) => mockEligible(...args),
   matchingRewardOffers: (reward: { offers: unknown[] }) => reward.offers,
 }));
-jest.mock('@oxy.so/bloom/shapes', () => ({ Image: () => null }));
+jest.mock('@oxy.so/bloom/shapes', () => ({
+  ...jest.requireActual('@oxy.so/bloom/shapes'),
+  Image: () => null,
+}));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ i18n: { language: 'en' } }) }));
 beforeEach(() => mockEligible.mockReset().mockReturnValue(true));
 it('keeps quoted paid/remaining and requires an explicit idempotent local claim', () => {

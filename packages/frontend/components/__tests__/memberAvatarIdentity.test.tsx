@@ -11,19 +11,42 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => {
     ),
   );
   return {
+    ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
     parseAvatarCharacter: character.parseAvatarCharacter,
     avatarCharacterInColor: character.avatarCharacterInColor,
     useAvatarRendererCapabilities: () => ({ sharedLiveRendering: true }),
   };
 });
-jest.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: 'AvatarGroup' }));
-jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: 'Avatar' }));
-jest.mock('@oxy.so/bloom/card', () => ({ Card: 'Card' }));
-jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: 'IconCircle' }));
-jest.mock('@oxy.so/bloom/pressable-scale', () => ({ PressableScale: 'PressableScale' }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
-jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: 'SkeletonBox' }));
+jest.mock('@oxy.so/bloom/avatar-group', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar-group'),
+  AvatarGroup: 'AvatarGroup',
+}));
+jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
+  Avatar: 'Avatar',
+}));
+jest.mock('@oxy.so/bloom/card', () => ({
+  ...jest.requireActual('@oxy.so/bloom/card'),
+  Card: 'Card',
+}));
+jest.mock('@oxy.so/bloom/icon-circle', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icon-circle'),
+  IconCircle: 'IconCircle',
+}));
+jest.mock('@oxy.so/bloom/pressable-scale', () => ({
+  ...jest.requireActual('@oxy.so/bloom/pressable-scale'),
+  PressableScale: 'PressableScale',
+}));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'Text',
+}));
+jest.mock('@oxy.so/bloom/skeleton', () => ({
+  ...jest.requireActual('@oxy.so/bloom/skeleton'),
+  Box: 'SkeletonBox',
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { card: '#fff' } }),
 }));

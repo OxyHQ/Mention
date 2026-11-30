@@ -40,6 +40,7 @@ let mockPathname = '/@nate';
 jest.mock('expo-router', () => {
   const React2 = jest.requireActual<typeof import('react')>('react');
   return {
+    ...jest.requireActual('expo-router'),
     Slot: () => React2.createElement('MockSlot'),
     useLocalSearchParams: () => ({ username: mockUsername }),
     usePathname: () => mockPathname,

@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -50,6 +51,7 @@ jest.mock('react-i18next', () =>
 // and render nothing.
 const mockAvatarGroupProps: Record<string, unknown>[] = [];
 jest.mock('@oxy.so/bloom/avatar-group', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar-group'),
   AvatarGroup: (props: Record<string, unknown>) => {
     mockAvatarGroupProps.push(props);
     return null;

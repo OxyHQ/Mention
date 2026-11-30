@@ -23,6 +23,7 @@ jest.mock('@/stores/postsStore', () => ({
   },
 }));
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => false }),
 }));
 jest.mock('@tanstack/react-query', () => ({
@@ -40,11 +41,15 @@ jest.mock('@/lib/i18n', () => ({
   default: { t: (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key },
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#888', error: '#f00' } }),
 }));
 let mockAuth: Record<string, unknown> = {};
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: (u: { username?: string } | null) => u?.username ?? null,
 }));

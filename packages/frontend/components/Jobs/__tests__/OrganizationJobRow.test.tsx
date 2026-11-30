@@ -8,23 +8,34 @@ import type { MentionJobPosting } from '@mention/shared-types';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: (...args: unknown[]) => mockPush(...args) },
 }));
 
 jest.mock('@oxy.so/bloom/badge', () => ({
+  ...jest.requireActual('@oxy.so/bloom/badge'),
   Badge: ({ content }: { content: string }) => content,
 }));
 // Bloom's surface, rule and type ramp, as plain React Native: the Card keeps its
 // press and label so the card-level handlers stay reachable.
 jest.mock('@oxy.so/bloom/card', () => {
   const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Card: (props: Record<string, unknown>) => <Pressable {...props} /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    Card: (props: Record<string, unknown>) => <Pressable {...props} />,
+  };
 });
-jest.mock('@oxy.so/bloom/divider', () => ({ Divider: () => null }));
+jest.mock('@oxy.so/bloom/divider', () => ({
+  ...jest.requireActual('@oxy.so/bloom/divider'),
+  Divider: () => null,
+}));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
 jest.mock('react-i18next', () => ({

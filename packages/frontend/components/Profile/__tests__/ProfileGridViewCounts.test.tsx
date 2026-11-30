@@ -1,4 +1,5 @@
 import type React from 'react';
+import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { PostVisibility } from '@mention/shared-types/post';
 import type { FeedItem } from '@/db';
@@ -154,10 +155,19 @@ async function mount(element: React.ReactElement) {
 
 /** The strings the cell paints as labels, as `VideoPosterCell.test.tsx` reads them. */
 function labels(renderer: TestRenderer.ReactTestRenderer): string[] {
-  return renderer.root
-    .findAll((node) => String(node.type) === 'Text', { deep: true })
-    .filter((node) => typeof (node.props as { className?: unknown }).className === 'string')
-    .flatMap((node) => node.children.filter((child): child is string => typeof child === 'string'));
+  return (
+    renderer.root
+      .findAll((node) => String(node.type) === 'Text', { deep: true })
+      // A label carries the poster's text shadow (its style, as the language writes it).
+      .filter(
+        (node) =>
+          StyleSheet.flatten((node.props as { style?: StyleProp<TextStyle> }).style)
+            ?.textShadowColor !== undefined,
+      )
+      .flatMap((node) =>
+        node.children.filter((child): child is string => typeof child === 'string'),
+      )
+  );
 }
 
 beforeAll(() => {

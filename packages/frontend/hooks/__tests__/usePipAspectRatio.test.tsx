@@ -41,6 +41,7 @@ jest.mock('@/modules/pip-transport', () => ({
  * keeps the listener so a test can fire a track change.
  */
 jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
   useEventListener: (
     player: FakePlayer,
     event: string,

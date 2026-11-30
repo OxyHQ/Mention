@@ -16,6 +16,7 @@ const mockMounts = jest.fn();
 jest.mock('@oxy.so/bloom/zoomable-media-gallery', () => {
   const { forwardRef: fwd, useImperativeHandle: useHandle, useEffect } = require('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/zoomable-media-gallery'),
     ZoomableMediaGallery: fwd((_props: object, ref: React.Ref<ZoomableMediaGalleryHandle>) => {
       useEffect(() => mockMounts(), []);
       useHandle(ref, () => ({ open: (...args: unknown[]) => mockOpen(...args) }), []);

@@ -17,19 +17,25 @@ jest.mock('@/components/common/VideoPlayer', () => {
 });
 
 jest.mock('@oxy.so/bloom/image-aspect-ratio-cache', () => ({
+  ...jest.requireActual('@oxy.so/bloom/image-aspect-ratio-cache'),
   getAspectRatio: () => undefined,
   hasAspectRatio: () => false,
   setAspectRatio: jest.fn(),
   DEFAULT_ASPECT_RATIO: 1,
 }));
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiEyeOffLine: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiEyeOffLine: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/media-inset-border', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-inset-border'),
   MediaInsetBorder: () => null,
 }));
 
 jest.mock('@oxy.so/bloom/media-flight', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-flight'),
   useMediaFlight: () => ({ registerAnchor: jest.fn(), measureAnchor: jest.fn(), flyTo: jest.fn() }),
 }));
 
@@ -39,6 +45,7 @@ jest.mock('@/stores/videoPlayerRegistry', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { backgroundSecondary: '#eee' } }),
 }));
 

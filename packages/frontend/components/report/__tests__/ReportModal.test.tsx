@@ -7,11 +7,26 @@ jest.mock('react-i18next', () => ({
     t: (key: string, options?: { defaultValue: string }) => options?.defaultValue ?? key,
   }),
 }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {} }) }));
-jest.mock('@oxy.so/bloom/divider', () => ({ Divider: () => null }));
-jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: () => null }));
-jest.mock('@oxy.so/bloom/checkbox', () => ({ Checkbox: () => null }));
-jest.mock('@oxy.so/bloom/field', () => ({ Field: () => null }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: {} }),
+}));
+jest.mock('@oxy.so/bloom/divider', () => ({
+  ...jest.requireActual('@oxy.so/bloom/divider'),
+  Divider: () => null,
+}));
+jest.mock('@oxy.so/bloom/textarea', () => ({
+  ...jest.requireActual('@oxy.so/bloom/textarea'),
+  Textarea: () => null,
+}));
+jest.mock('@oxy.so/bloom/checkbox', () => ({
+  ...jest.requireActual('@oxy.so/bloom/checkbox'),
+  Checkbox: () => null,
+}));
+jest.mock('@oxy.so/bloom/field', () => ({
+  ...jest.requireActual('@oxy.so/bloom/field'),
+  Field: () => null,
+}));
 jest.mock('@/services/reportService', () => ({
   REPORT_CATEGORIES: [{ id: 'spam', label: 'Spam' }],
 }));

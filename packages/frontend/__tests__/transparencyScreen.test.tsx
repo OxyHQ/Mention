@@ -72,12 +72,18 @@ jest.mock('@/utils/api', () => ({
 
 jest.mock('@oxy.so/bloom/page-header', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PageHeader: () => <RNView testID="header" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/page-header'),
+    PageHeader: () => <RNView testID="header" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Loading: () => <RNView testID="loading" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
+    Loading: () => <RNView testID="loading" />,
+  };
 });
 
 // ── Fixtures ────────────────────────────────────────────────────────────────

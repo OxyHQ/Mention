@@ -1,6 +1,11 @@
 jest.mock('@oxy.so/bloom/typography', () => {
   const text = ({ children }: { children: React.ReactNode }) => <span>{children}</span>;
-  return { Text: text, Title: text, Subtitle: text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text: text,
+    Title: text,
+    Subtitle: text,
+  };
 });
 jest.mock('@/hooks/useCheckoutConfiguration', () => ({
   useCheckoutConfiguration: () => undefined,
@@ -26,7 +31,10 @@ jest.mock('@peable.to/sdk/checkout', () => ({
   },
 }));
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 jest.mock('@/lib/navigation/router', () => ({
   useLocalSearchParams: () => ({}),
   useRouter: () => ({ setParams: jest.fn() }),
@@ -66,6 +74,7 @@ jest.mock('@/hooks/usePlusOffer', () => ({
 }));
 let mockCadenceProps: { value: string; onValueChange(value: string): void };
 jest.mock('@oxy.so/bloom/segmented-control', () => ({
+  ...jest.requireActual('@oxy.so/bloom/segmented-control'),
   SegmentedControl: (props: typeof mockCadenceProps & { children: React.ReactNode }) => {
     if ('label' in props && props.label === 'plus.payment.cadenceLabel') mockCadenceProps = props;
     return <>{props.children}</>;
@@ -78,6 +87,7 @@ let mockPrimary: { children: string; disabled: boolean; onPress(): void };
 let mockPrice: SubscriptionPriceValue | undefined;
 let mockGroupTitles: string[] = [];
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: (props: typeof mockPrimary) => {
     if (props.children !== 'plus.exploreOxyOne') mockPrimary = props;
     return (
@@ -88,6 +98,7 @@ jest.mock('@oxy.so/bloom/button', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => ({
+  ...jest.requireActual('@oxy.so/bloom/grouped-section'),
   GroupedSection: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
   GroupedSectionItem: ({ title, description }: { title: string; description?: string }) => {
     mockGroupTitles.push(title);
@@ -114,13 +125,20 @@ jest.mock('@/components/payments/PlusPaymentSheet', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/subscription-plans', () => ({
+  ...jest.requireActual('@oxy.so/bloom/subscription-plans'),
   SubscriptionPrice: (props: SubscriptionPriceValue) => {
     mockPrice = props;
     return <span>{props.amount}</span>;
   },
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { primary: '#000' } }) }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { primary: '#000' } }),
+}));
 
 /** /plus opens checkout without inventing or substituting a commercial price. */
 it('preserves production coming-soon gating before payment activation', () => {

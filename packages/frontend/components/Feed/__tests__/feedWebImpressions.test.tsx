@@ -7,14 +7,19 @@ const mockRows = [
   { kind: 'recommendation', id: 'card-1' },
 ];
 const mockTracker = { current: { setVisible: jest.fn(), setHidden: jest.fn() } };
-jest.mock('@oxy.so/bloom/app-shell/hooks', () => ({ usePanelScrollContainer: () => null }));
+jest.mock('@oxy.so/bloom/app-shell/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/app-shell/hooks'),
+  usePanelScrollContainer: () => null,
+}));
 jest.mock('@oxy.so/bloom/list', () => ({
+  ...jest.requireActual('@oxy.so/bloom/list'),
   VirtualList: (props: {
     data: unknown[];
     renderItem: (info: { item: unknown; index: number }) => React.ReactElement | null;
   }) => <>{props.data.map((item, index) => props.renderItem({ item, index }))}</>,
 }));
 jest.mock('@oxy.so/bloom/scroll', () => ({
+  ...jest.requireActual('@oxy.so/bloom/scroll'),
   useScrollRestoration: () => ({ restorePending: false }),
 }));
 jest.mock('@/hooks/useRevealOwnNewPost', () => ({ useRevealOwnNewPost: () => {} }));
@@ -25,7 +30,10 @@ jest.mock('../feedRows', () => ({
   renderFeedRow: () => null,
 }));
 jest.mock('../NewPostsPill', () => ({ NewPostsPill: () => null }));
-jest.mock('@oxy.so/bloom/layout', () => ({ useHeaderDockInset: () => 0 }));
+jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
+  useHeaderDockInset: () => 0,
+}));
 jest.mock('../useFeedCore', () => ({
   FeedErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
   areFeedPropsEqual: () => false,

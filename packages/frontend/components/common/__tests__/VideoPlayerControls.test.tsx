@@ -25,6 +25,7 @@ const mockPlayer = {
 };
 
 jest.mock('expo-video', () => ({
+  ...jest.requireActual('expo-video'),
   useVideoPlayer: () => mockPlayer,
 }));
 jest.mock('expo', () => {
@@ -40,6 +41,7 @@ jest.mock('expo', () => {
     }, [player, event]);
   };
   return {
+    ...jest.requireActual('expo'),
     useEventListener,
     useEvent: (player: typeof mockPlayer, event: string, initial: { isPlaying: boolean }) => {
       const [state, setState] = React.useState(initial);
@@ -50,10 +52,20 @@ jest.mock('expo', () => {
     },
   };
 });
-jest.mock('@oxy.so/bloom/styles', () => ({ tokens: { hitSlop: { md: 8 } } }));
-jest.mock('@oxy.so/bloom/media-controls', () => ({ PlayButton: () => null }));
-jest.mock('@oxy.so/bloom/media-flight', () => ({ MediaFlightHost: () => null }));
+jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'),
+  tokens: { ...jest.requireActual('@oxy.so/bloom/styles').tokens, hitSlop: { md: 8 } },
+}));
+jest.mock('@oxy.so/bloom/media-controls', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-controls'),
+  PlayButton: () => null,
+}));
+jest.mock('@oxy.so/bloom/media-flight', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-flight'),
+  MediaFlightHost: () => null,
+}));
 jest.mock('@oxy.so/bloom/video-playback', () => ({
+  ...jest.requireActual('@oxy.so/bloom/video-playback'),
   useVideoPlayback: () => {
     mockPlaybackReads();
     return { shouldPlay: true, claimActive: jest.fn() };
@@ -61,6 +73,7 @@ jest.mock('@oxy.so/bloom/video-playback', () => ({
   useVideoPlaybackControl: () => true,
 }));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiExpandDiagonalSLine: () => null,
   RiReplay10Line: () => null,
   RiForward10Line: () => null,

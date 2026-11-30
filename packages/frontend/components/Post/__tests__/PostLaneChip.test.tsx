@@ -19,6 +19,7 @@ import PostLaneChip from '../PostLaneChip';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: (...args: unknown[]) => mockPush(...args) }),
 }));
 

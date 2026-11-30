@@ -3,6 +3,7 @@ import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice';
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/admonition', () => ({
+  ...jest.requireActual('@oxy.so/bloom/admonition'),
   Admonition: ({ children }: { children: string }) => {
     const { Text } = require('react-native');
     return <Text>{children}</Text>;

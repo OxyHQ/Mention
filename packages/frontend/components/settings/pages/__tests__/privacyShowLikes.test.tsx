@@ -48,17 +48,31 @@ jest.mock('@/lib/recommendationFilters', () => ({
   saveRecommendationFilters: jest.fn(async () => undefined),
 }));
 jest.mock('@/stores/safetyInvalidation', () => ({ invalidateSafetyFilters: jest.fn() }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiEarthLine', () => ({ RiEarthLine: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiRefreshLine', () => ({ RiRefreshLine: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({ RiSparklingLine: () => null }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiEarthLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiEarthLine'),
+  RiEarthLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiRefreshLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiRefreshLine'),
+  RiRefreshLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiSparklingLine'),
+  RiSparklingLine: () => null,
+}));
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/settings-modal'),
   SettingsSection: require('react-native').View,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
 jest.mock('@oxy.so/bloom/switch', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/switch'),
     Switch: ({
       checked,
       onCheckedChange,

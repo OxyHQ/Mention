@@ -13,6 +13,7 @@ import TestRenderer, { act } from 'react-test-renderer';
  */
 
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   useSharedValue: (value: unknown) => {
     const shared = {
       value,
@@ -30,6 +31,7 @@ jest.mock('react-native-reanimated', () => ({
 // The real subscription contract, reduced to one listener per event: the test
 // emits `playingChange` the way expo-video's web player does on play/pause.
 jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
   useEventListener: (
     player: { listeners?: Map<string, (payload: unknown) => void> },
     event: string,
@@ -38,7 +40,10 @@ jest.mock('expo', () => ({
     player.listeners?.set(event, listener);
   },
 }));
-jest.mock('expo-video', () => ({ VideoView: () => null }));
+jest.mock('expo-video', () => ({
+  ...jest.requireActual('expo-video'),
+  VideoView: () => null,
+}));
 jest.mock('expo-keep-awake', () => ({
   activateKeepAwakeAsync: jest.fn(async () => {}),
   deactivateKeepAwake: jest.fn(async () => {}),

@@ -12,6 +12,7 @@ let mockFocusCleanup: (() => void) | undefined;
 jest.mock('expo-router', () => {
   const { useEffect } = jest.requireActual('react');
   return {
+    ...jest.requireActual('expo-router'),
     // Focus on mount, blur on the cleanup the effect hands back — which is what
     // the test drives explicitly.
     useFocusEffect: (effect: () => undefined | (() => void)) => {

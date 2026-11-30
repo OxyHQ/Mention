@@ -4,6 +4,7 @@ import { NO_POST_SEARCH_FILTERS } from '@/utils/postSearchFilters';
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/chip', () => ({
+  ...jest.requireActual('@oxy.so/bloom/chip'),
   ChipRow: ({ children }: { children: React.ReactNode }) => children,
   Chip: ({
     children,

@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -43,6 +44,7 @@ jest.mock('react-i18next', () => ({
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: (...args: unknown[]) => mockPush(...args) },
 }));
@@ -56,6 +58,7 @@ interface AvatarProbeProps {
 const mockAvatarRenders = new Map<string, number>();
 const mockAvatarProps = new Map<string, AvatarProbeProps>();
 jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
   Avatar: (props: AvatarProbeProps) => {
     const id = props.testID ?? '?';
     mockAvatarRenders.set(id, (mockAvatarRenders.get(id) ?? 0) + 1);

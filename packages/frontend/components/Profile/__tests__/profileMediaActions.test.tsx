@@ -12,8 +12,14 @@ jest.mock('@/stores/appearanceStore', () => ({
     select({ mySettings: { profileMedia: mockMedia } }),
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { primary: '#000' } }) }));
-jest.mock('@oxy.so/bloom/icons/RiAddLine', () => ({ RiAddLine: () => null }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { primary: '#000' } }),
+}));
+jest.mock('@oxy.so/bloom/icons/RiAddLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiAddLine'),
+  RiAddLine: () => null,
+}));
 jest.mock('../ProfileSong', () => ({
   ProfileSong: ({ onEdit }: { onEdit: () => void }) => {
     const React = jest.requireActual<typeof import('react')>('react');
