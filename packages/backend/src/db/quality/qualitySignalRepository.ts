@@ -4,7 +4,7 @@
  * saying it again reinstates it.
  */
 
-import { and, asc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { qualitySignals } from '../schema/quality';
 
@@ -75,6 +75,28 @@ export async function revokeQualitySignal(
     )
     .returning({ id: qualitySignals.id });
   return revoked.length > 0;
+}
+
+/**
+ * The standing `junk` rulings of juries, newest first. Few rows next to what
+ * people say, and read whole: `quality_signals_source_key` leads with `source`.
+ */
+export function standingJurySignalsQuery(limit: number, executor: DatabaseOrTransaction = getDb()) {
+  return executor
+    .select({
+      postId: qualitySignals.postId,
+      subjectOxyUserId: qualitySignals.subjectOxyUserId,
+    })
+    .from(qualitySignals)
+    .where(
+      and(
+        eq(qualitySignals.source, 'jury'),
+        eq(qualitySignals.verdict, 'junk'),
+        isNull(qualitySignals.revokedAt),
+      ),
+    )
+    .orderBy(desc(qualitySignals.updatedAt))
+    .limit(limit);
 }
 
 /**

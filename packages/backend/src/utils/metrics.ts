@@ -257,6 +257,16 @@ const DEFINITIONS = {
     help: 'Accounts the quiet-hours review read again, or failed to',
     labelNames: ['outcome'],
   },
+  quality_signals_effect_total: {
+    kind: 'counter',
+    help: 'What consulting stored notes and signals changed, or in shadow would change, by consumer',
+    labelNames: ['consumer', 'mode', 'effect', 'source'],
+  },
+  quality_evidence_unavailable_total: {
+    kind: 'counter',
+    help: 'Reads of stored quality evidence that failed or rested, leaving the decision as without it',
+    labelNames: ['consumer'],
+  },
   feed_recommendation_rejected_total: {
     kind: 'counter',
     help: 'Recommendation candidates removed by a quality rule, by rule and feed type',

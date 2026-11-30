@@ -759,6 +759,32 @@ export const MtnConfig = {
     },
 
     /**
+     * How stored judge notes and outside signals are weighed when
+     * `QUALITY_SIGNALS` asks (`services/quality/consume/`). A weight only moves a
+     * stranger's post down; it never removes it, and never touches an account the
+     * reader chose. Its own block: `recommendationQuality` binds ranked sessions.
+     */
+    qualitySignals: {
+      /** Bump when consulting changes which posts a page can hold. */
+      revision: 1,
+      /** A stored verdict older than this says nothing. */
+      storedVerdictMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
+      /** The revision of a model judge's rows that count (`post_quality.judge`). */
+      visionRevision: 1,
+      /**
+       * An account whose posts other than short-captioned pictures are more than
+       * `fromShare` junk has its posts rank lower, linearly down to
+       * `weightAtAllJunk` when all of those are junk. Pictures never count.
+       */
+      accountNote: { fromShare: 0.5, weightAtAllJunk: 0.6 },
+      /**
+       * An account a jury ruled against as a whole, or on at least `minPosts` of
+       * its posts, ranks lower. One ruled post alone only removes that post.
+       */
+      accountJury: { minPosts: 2, weight: 0.5 },
+    },
+
+    /**
      * DISCOVERY LANGUAGE FILTER for For You — a HARD language predicate applied,
      * in SQL, to the non-trusted (discovery) lanes and to the popular fallback.
      *

@@ -37,6 +37,13 @@ export interface ThreadSlicingOptions {
   enableBoostedReplyContext: boolean;
   maxSliceSize: number; // max posts per slice (default 3)
   viewerId?: string;
+  /**
+   * Posts this reader must not be given as thread context: a recommendation
+   * feed's own exclusions (`mtn/feed/recommendation/exclusions.ts`), which the
+   * posts fetched here would otherwise walk past. The posts passed in were
+   * already judged and are not asked about.
+   */
+  excludeFetched?: (post: PostRecord) => boolean;
 }
 
 interface RawPost {
@@ -106,13 +113,13 @@ class ThreadSlicingService {
     // Gather thread children and parent posts in parallel
     const [threadChildrenMap, parentPostMap, repostedReplyParents] = await Promise.all([
       opts.enableThreadGrouping
-        ? this.fetchThreadChildren(posts, opts.maxSliceSize)
+        ? this.fetchThreadChildren(posts, opts.maxSliceSize, opts.excludeFetched)
         : Promise.resolve(new Map<string, RawPost[]>()),
       opts.enableReplyContext
-        ? this.fetchParentPosts(posts, postById)
+        ? this.fetchParentPosts(posts, postById, opts.excludeFetched)
         : Promise.resolve(new Map<string, RawPost>()),
       opts.enableBoostedReplyContext
-        ? this.fetchRepostedReplyParents(posts, postById)
+        ? this.fetchRepostedReplyParents(posts, postById, opts.excludeFetched)
         : Promise.resolve(new Map<string, RawPost>()),
     ]);
 
@@ -238,6 +245,7 @@ class ThreadSlicingService {
   private async fetchThreadChildren(
     posts: RawPost[],
     maxSliceSize: number,
+    exclude: ThreadSlicingOptions['excludeFetched'],
   ): Promise<Map<string, RawPost[]>> {
     const result = new Map<string, RawPost[]>();
 
@@ -281,7 +289,7 @@ class ThreadSlicingService {
       // Group children by threadId
       for (const child of children) {
         const tid = child.threadId;
-        if (!tid) continue;
+        if (!tid || exclude?.(child)) continue;
         let arr = result.get(tid);
         if (!arr) {
           arr = [];
@@ -306,6 +314,7 @@ class ThreadSlicingService {
   private async fetchParentPosts(
     posts: RawPost[],
     postById: Map<string, RawPost>,
+    exclude: ThreadSlicingOptions['excludeFetched'],
   ): Promise<Map<string, RawPost>> {
     const result = new Map<string, RawPost>();
 
@@ -340,6 +349,7 @@ class ThreadSlicingService {
       );
 
       for (const parent of parents) {
+        if (exclude?.(parent)) continue;
         const raw = toRawPost(parent);
         result.set(raw.id, raw);
       }
@@ -359,6 +369,7 @@ class ThreadSlicingService {
   private async fetchRepostedReplyParents(
     posts: RawPost[],
     postById: Map<string, RawPost>,
+    exclude: ThreadSlicingOptions['excludeFetched'],
   ): Promise<Map<string, RawPost>> {
     const result = new Map<string, RawPost>();
     const reposts = posts.filter(isRepost);
@@ -382,7 +393,7 @@ class ThreadSlicingService {
 
       const replies = [...originals.values()].filter((original) => original.parentPostId);
       if (replies.length === 0) return result;
-      const parents = await this.fetchParentPosts(replies, postById);
+      const parents = await this.fetchParentPosts(replies, postById, exclude);
 
       for (const repost of reposts) {
         const parentId = originals.get(repost.boostOf)?.parentPostId;

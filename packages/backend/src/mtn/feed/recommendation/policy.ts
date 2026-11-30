@@ -4,6 +4,7 @@
  */
 
 import { MtnConfig, parseFeedDescriptor, type FeedDescriptor } from '@mention/shared-types';
+import { config } from '../../../config';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { getStoryIndex, storyOf } from '../../../services/trending/storyIndex';
 import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
@@ -78,7 +79,13 @@ const RECOMMENDATION_FEEDS: ReadonlySet<string> = new Set([
 export function recommendationCacheNamespace(descriptor: FeedDescriptor, base: string): string {
   if (!RECOMMENDATION_FEEDS.has(parseFeedDescriptor(descriptor).source)) return base;
   const { enabled, revision } = MtnConfig.feed.recommendationQuality;
-  return `${base}:reco-${enabled ? `v${revision}` : 'off'}`;
+  if (!enabled) return `${base}:reco-off`;
+  // A page that consulted the stored evidence is not one that did not.
+  const signals =
+    config.quality.signals === 'enforce'
+      ? `:signals-v${MtnConfig.feed.qualitySignals.revision}`
+      : '';
+  return `${base}:reco-v${revision}${signals}`;
 }
 
 /**
@@ -94,6 +101,8 @@ export function previousRecommendationCacheNamespace(
 ): string | undefined {
   if (parseFeedDescriptor(descriptor).source !== 'explore') return undefined;
   const { enabled, revision } = MtnConfig.feed.recommendationQuality;
+  // Switching the evidence on is a rule change: the page without it stands in.
+  if (enabled && config.quality.signals === 'enforce') return `${base}:reco-v${revision}`;
   const previous = enabled ? revision - 1 : revision;
   return previous > 0 ? `${base}:reco-v${previous}` : base;
 }
