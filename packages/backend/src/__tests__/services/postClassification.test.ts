@@ -101,7 +101,8 @@ vi.mock('../../utils/inference', () => ({
 // registry linkage; individual tests override it to assert the fallbacks.
 vi.mock('../../services/topics/TopicService', () => ({
   topicService: {
-    resolveTopicRefs: (topics: Array<{ name: string }>) => resolveTopicRefs(topics),
+    resolveTopicRefs: (topics: Array<{ name: string; type?: 'topic' | 'entity' }>) =>
+      resolveTopicRefs(topics),
   },
 }));
 
@@ -286,8 +287,14 @@ beforeEach(async () => {
   await clearServiceScope(scope);
   seedClock = 0;
   resolveTopicRefs.mockImplementation(
-    async (topics: Array<{ name: string }>): Promise<ClassificationTopicRef[]> =>
-      topics.map((topic) => ({ name: topic.name, topicId: `topic:${topic.name}` })),
+    async (
+      topics: Array<{ name: string; type?: 'topic' | 'entity' }>,
+    ): Promise<ClassificationTopicRef[]> =>
+      topics.map((topic) => ({
+        name: topic.name,
+        topicId: `${topic.type ?? 'topic'}:${topic.name}`,
+        ...(topic.type ? { type: topic.type } : {}),
+      })),
   );
 });
 
@@ -784,6 +791,52 @@ describe('PostClassificationService — canonical topicRefs resolution', () => {
     expect(classification.topicRefs).toEqual([
       { name: 'basketball', topicId: 'topic:basketball' },
       { name: 'lakers', topicId: 'topic:lakers' },
+    ]);
+  });
+
+  it('resolves named entities as entity topics, after the topics, and never twice', async () => {
+    const post = await seedSubject('Zuckerberg showed the MacBook Pro in a talk about tech.');
+    await padBatch(1);
+    respondWith([
+      {
+        postIndex: 0,
+        topics: ['tech', 'lakers'],
+        // The model double-spaces one name and repeats another as a topic.
+        entities: ['Mark  Zuckerberg', 'MacBook Pro', 'lakers', 'mark zuckerberg'],
+        sentiment: 'neutral',
+        intent: 'news',
+        scores: {
+          toxicity: 0,
+          constructiveness: 0.4,
+          spam: 0,
+          quality: 0.6,
+          controversy: 0,
+          negativity: 0,
+        },
+        confidence: 0.8,
+      },
+    ]);
+
+    await postClassificationService.processQueue();
+    expectBatchWasOurs();
+
+    expect(resolveTopicRefs).toHaveBeenCalledTimes(1);
+    expect(resolveTopicRefs.mock.calls[0][0]).toEqual([
+      { name: 'tech' },
+      { name: 'lakers' },
+      { name: 'mark zuckerberg', type: 'entity' },
+      { name: 'macbook pro', type: 'entity' },
+    ]);
+    const classification = await classificationOf(post.id);
+    // `topics` stays the canonical generic list; entities live only in the refs.
+    expect(classification.topics).toEqual(['tech', 'lakers']);
+    // The table keeps no position, so the read-back order is the repository's
+    // (relevance, then name); the test pins the SET.
+    expect(classification.topicRefs).toEqual([
+      { name: 'lakers', topicId: 'topic:lakers' },
+      { name: 'macbook pro', topicId: 'entity:macbook pro', type: 'entity' },
+      { name: 'mark zuckerberg', topicId: 'entity:mark zuckerberg', type: 'entity' },
+      { name: 'tech', topicId: 'topic:tech' },
     ]);
   });
 
