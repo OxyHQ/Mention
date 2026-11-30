@@ -1,17 +1,17 @@
 /**
- * The notifications bench (Bloom ADR 0003, P4): a build with `EXPO_PUBLIC_BLOOM_FIXTURE=1` draws
- * Notifications from a seeded file (`components/bench/NotificationsBench`), with no sign-in and no
- * network, under its own app id (`m1/bin/fixture-build.sh`). Inlined at bundle time: every other
- * build drops all of it.
+ * The bench builds (Bloom ADR 0003, P4): `EXPO_PUBLIC_BLOOM_FIXTURE=1` draws Notifications from a
+ * seeded file (`components/bench/NotificationsBench`), and `=videos` opens the app's Videos tab on
+ * seeded reels (`components/bench/videosFixture`), with no sign-in and no network, under their own
+ * app id (`m1/bin/fixture-build.sh`). Inlined at bundle time: every other build drops all of it.
  *
  * In that build, JS reaches no network at all: `fetch`, `XMLHttpRequest` and `WebSocket` refuse
  * every request, and each refusal is logged once per host as `BLOOM_BENCH net-blocked <host>`, so
  * a run can show it stayed offline. Imported first by the root layout, before anything that reads
  * at module scope (the home feed's boot read).
  */
-import { BENCH_FIXTURE } from '@/config';
+import { BENCH_FIXTURE, BENCH_VIDEOS } from '@/config';
 
-export { BENCH_FIXTURE };
+export { BENCH_FIXTURE, BENCH_VIDEOS };
 
 function hostOf(url: unknown): string {
   const text = String(url ?? '');

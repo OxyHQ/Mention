@@ -54,7 +54,8 @@ import {
 } from '@/components/Post/postEngagementContext';
 import type { ReplyDraft } from '@/components/Post/replyDraft';
 import { VideoViewabilityProvider } from '@oxy.so/bloom/video-playback';
-import { BLOOM_ISLAND_FEED } from '@/config';
+import { BENCH_VIDEOS, BLOOM_ISLAND_FEED } from '@/config';
+import { benchVideoPage } from '@/components/bench/videosFixture';
 import { VideosIslandList } from '@/components/videos/island/VideosIslandList';
 import { CAPTION_EXPAND_MIN_CHARS } from '@/components/videos/island/videosIslandData';
 import { useVideoPipSession } from '@/hooks/useVideoPipSession';
@@ -1222,6 +1223,8 @@ export default function VideosScreen() {
   // falls back to the placeholder, so this never yields a broken image.
   const resolvePosterUrl = useCallback(
     (ref: MediaRef): string | undefined => {
+      // The Videos bench has no pictures: nothing to fetch.
+      if (BENCH_VIDEOS) return undefined;
       if (ref?.posterUrl) return ref.posterUrl;
       if (ref?.thumbUrl) return ref.thumbUrl;
       const raw = ref?.id || ref?.url || '';
@@ -1327,7 +1330,10 @@ export default function VideosScreen() {
       return toVideoPost(post, mediaIndex);
     },
     readPage: async (type, cursor) => {
-      const response = await feedService.getFeed({ type, cursor, limit: FEED_PAGE_LIMIT });
+      // The Videos bench reads its seeded reels (`components/bench/videosFixture`), never the network.
+      const response = BENCH_VIDEOS
+        ? benchVideoPage(cursor)
+        : await feedService.getFeed({ type, cursor, limit: FEED_PAGE_LIMIT });
       return { ...response, items: filterVideoPosts(response.items ?? []) };
     },
     cachePosts,

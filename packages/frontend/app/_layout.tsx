@@ -1,5 +1,5 @@
 // The notifications bench's network block, before any module can read (P4; inlined away elsewhere).
-import { BENCH_FIXTURE } from '@/lib/benchFixture';
+import { BENCH_FIXTURE, BENCH_VIDEOS } from '@/lib/benchFixture';
 // Import Reanimated early so it initializes before other modules.
 import 'react-native-reanimated';
 import { enableFreeze } from 'react-native-screens';
@@ -53,6 +53,7 @@ import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
 import '../global.css';
 import { FeedIslandRoot } from '@/components/Feed/island/FeedIslandList';
 import { NotificationsBench } from '@/components/bench/NotificationsBench';
+import { VideosBenchEntry } from '@/components/bench/VideosBenchEntry';
 
 /** The feed as a Compose island (Bloom ADR 0003, M1): the home feed's island mounts at the root. */
 const ISLAND_FEED = process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';
@@ -220,8 +221,10 @@ export default function RootLayout() {
                       the outlet below. */}
                 <MentionAskProvider askRef={aliaRef}>
                   <OverlayInertBoundary>
-                    {/* The notifications bench draws its seeded list in place of the app's routes. */}
-                    {BENCH_FIXTURE ? <NotificationsBench /> : <AuthRouter />}
+                    {/* The notifications bench draws its seeded list in place of the app's routes;
+                        the Videos bench keeps the routes and opens on the Videos tab. */}
+                    {BENCH_FIXTURE && !BENCH_VIDEOS ? <NotificationsBench /> : <AuthRouter />}
+                    {BENCH_VIDEOS ? <VideosBenchEntry /> : null}
                   </OverlayInertBoundary>
                 </MentionAskProvider>
                 <PortalOutlet />
