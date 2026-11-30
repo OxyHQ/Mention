@@ -754,6 +754,22 @@ router.get('/robots.txt', (_req, res) => {
   res.send(ROBOTS_TXT);
 });
 
+/**
+ * The IndexNow key file, `/<key>.txt`: the key itself, which IndexNow fetches to
+ * check a submission names this host (`services/webshell/indexNow.ts`). The key
+ * is public by design. Only that one path answers; any other `.txt` falls
+ * through to the app's routes (a 404). Without a key nothing is served.
+ */
+router.get(/^\/[A-Za-z0-9-]{8,128}\.txt$/, (req, res, next) => {
+  const key = config.indexNow.key;
+  if (!key || req.path !== `/${key}.txt`) {
+    next();
+    return;
+  }
+  res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(key);
+});
+
 router.get('/sitemap.xml', async (_req, res) => {
   try {
     const { xml, builtAt } = await sitemapIndex();

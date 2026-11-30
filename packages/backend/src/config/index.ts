@@ -665,6 +665,20 @@ const environmentSchema = z
      * behaviour before this existed. The token is scoped to Zone > Cache Purge on
      * mention.earth only (oxy-infra runbook 73).
      */
+    /**
+     * The IndexNow key (`services/webshell/indexNow.ts`): public by design, served
+     * at `<web origin>/<key>.txt` so IndexNow can check the submissions are ours.
+     * Unset (local, CI) means IndexNow is off. Production reads it from SSM
+     * (`/oxy/mention/INDEXNOW_KEY`); 8 to 128 of `[A-Za-z0-9-]`, IndexNow's rule.
+     */
+    INDEXNOW_KEY: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{8,128}$/, 'INDEXNOW_KEY must be 8-128 characters of [A-Za-z0-9-]')
+        .optional(),
+    ),
     EDGE_CACHE_PURGE_ENABLED: booleanFromEnv(process.env.NODE_ENV === 'production'),
     CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
     /** The mention.earth zone (oxy-infra runbook 72). An id, not a secret. */
@@ -1285,6 +1299,10 @@ export const config = {
   },
   federatedMediaDeletion: {
     enabled: environment.FEDERATED_MEDIA_DELETE_ENABLED,
+  },
+  indexNow: {
+    /** Public by design (served as `/<key>.txt`); absent turns IndexNow off. */
+    key: environment.INDEXNOW_KEY,
   },
   edgePurge: {
     /**

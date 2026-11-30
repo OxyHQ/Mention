@@ -281,6 +281,49 @@ describe('webShell routes (integration)', () => {
     expect(res.text).not.toMatch(/Disallow: \/@\*@/);
   });
 
+  describe('the IndexNow key file', () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const indexNow = config.indexNow as { key?: string };
+    const configured = indexNow.key;
+
+    afterEach(() => {
+      indexNow.key = configured;
+    });
+
+    it('serves exactly the key at /<key>.txt, and nothing at any other guess', async () => {
+      indexNow.key = KEY;
+      const app = makeApp();
+
+      const res = await request(app).get(`/${KEY}.txt`);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/plain');
+      expect(res.text).toBe(KEY);
+
+      for (const guess of [
+        `/${KEY.slice(1)}0.txt`,
+        '/abcdefgh.txt',
+        `/${KEY}.txt/`,
+        `/x/${KEY}.txt`,
+      ]) {
+        expect((await request(app).get(guess)).status).toBe(404);
+      }
+    });
+
+    it('serves nothing without a key, and robots.txt never blocks the file', async () => {
+      indexNow.key = undefined;
+      expect((await request(makeApp()).get(`/${KEY}.txt`)).status).toBe(404);
+
+      const robots = await request(makeApp()).get('/robots.txt');
+      const star = robots.text.split('\n\n')[0];
+      const blocking = star
+        .split('\n')
+        .filter((line) => line.startsWith('Disallow: '))
+        .map((line) => line.slice('Disallow: '.length))
+        .filter((rule) => `/${KEY}.txt`.startsWith(rule.replace(/\*.*$/, '')) && rule !== '');
+      expect(blocking).toEqual([]);
+    });
+  });
+
   it('sends a page with click-tracking parameters to the same URL without them', async () => {
     stubPublicAuthor();
     const host = new URL(config.web.origin).hostname;

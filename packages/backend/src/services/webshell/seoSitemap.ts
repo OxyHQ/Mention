@@ -40,6 +40,14 @@ import { config } from '../../config';
 import { createCache } from '../../utils/cache';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { resolveMediaRef } from '../../utils/mediaResolver';
+import { logger } from '../../utils/logger';
+import {
+  INDEXNOW_BASELINE_KEY,
+  type ListedUrls,
+  changedUrls,
+  parseUrlSet,
+  submitToIndexNow,
+} from './indexNow';
 import { canonicalProfilePath, isFederatedProfile } from './webShellRenderer';
 
 /** Safely below Google's 50,000-URL and 50 MB limits. */
@@ -84,6 +92,11 @@ const sitemapCache = createCache({
   ttlSeconds: SITEMAP_TTL_SECONDS,
   staleAfterMs: SITEMAP_REFRESH_MS,
 });
+/**
+ * IndexNow's one piece of state, the baseline marker: kept for a year rather
+ * than the sitemaps' week, so it does not lapse and resubmit every URL.
+ */
+const indexNowState = createCache({ name: 'seoIndexNowState', ttlSeconds: 400 * 24 * 60 * 60 });
 const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
 
@@ -427,8 +440,16 @@ interface CompressedBucket {
   pages: CompressedPage[];
 }
 
-/** Render and compress one bucket's URLs as as many pages as it needs. */
-async function compressBucket(bucket: number, urls: SitemapUrl[]): Promise<CompressedBucket> {
+/**
+ * Render and compress one bucket's URLs as as many pages as it needs, noting
+ * each URL and its `<lastmod>` in `listed` (what IndexNow compares).
+ */
+async function compressBucket(
+  bucket: number,
+  urls: SitemapUrl[],
+  listed: Map<string, string | undefined>,
+): Promise<CompressedBucket> {
+  for (const url of urls) listed.set(url.loc, isoDate(url.lastModified));
   const pages: CompressedPage[] = [];
   for (let page = 0; page * SITEMAP_URL_LIMIT < urls.length; page += 1) {
     const slice = urls.slice(page * SITEMAP_URL_LIMIT, (page + 1) * SITEMAP_URL_LIMIT);
@@ -464,7 +485,7 @@ interface ProfileRow {
  * the pages written and the authors Oxy resolved as publicly listable, which is
  * exactly the author set the post sitemaps may list.
  */
-async function buildProfileSitemaps(): Promise<{
+async function buildProfileSitemaps(listed: Map<string, string | undefined>): Promise<{
   pages: SitemapCatalogShard[];
   listable: Set<string>;
   authors: number;
@@ -509,7 +530,7 @@ async function buildProfileSitemaps(): Promise<{
 
   const buckets: CompressedBucket[] = [];
   for (const bucketId of [...urlsByBucket.keys()].sort((a, b) => a - b)) {
-    buckets.push(await compressBucket(bucketId, urlsByBucket.get(bucketId) ?? []));
+    buckets.push(await compressBucket(bucketId, urlsByBucket.get(bucketId) ?? [], listed));
   }
   const pages = await writeBuckets('profiles', buckets);
   return { pages, listable: new Set(userById.keys()), authors: ids.length };
@@ -546,6 +567,7 @@ function sitemapImageUrls(refs: readonly string[] | null): string[] | undefined 
  */
 async function buildPostSitemaps(
   listable: Set<string>,
+  listed: Map<string, string | undefined>,
 ): Promise<{ pages: SitemapCatalogShard[]; rows: number }> {
   const bucket = stableBucket(posts.id);
   const query = getDb()
@@ -581,7 +603,7 @@ async function buildPostSitemaps(
 
   const flush = async (): Promise<void> => {
     if (currentBucket !== null && urls.length > 0) {
-      buckets.push(await compressBucket(currentBucket, urls));
+      buckets.push(await compressBucket(currentBucket, urls, listed));
     }
     urls = [];
   };
@@ -638,6 +660,60 @@ export interface SitemapBuildReport {
   authors: number;
   postRows: number;
   durationMs: number;
+  /** What IndexNow was sent, when a key is configured (`indexNow.ts`). */
+  indexNow?: IndexNowBuildReport;
+}
+
+export interface IndexNowBuildReport {
+  /** URLs new or changed since the sitemaps this build replaced (all of them on the baseline). */
+  changed: number;
+  baseline: boolean;
+  submitted: number;
+  failed: number;
+  batches: number;
+  statuses: number[];
+}
+
+/**
+ * Every URL the published sitemaps list, with its `<lastmod>`: what this build
+ * replaces, and what IndexNow compares it with. Empty before the first build.
+ */
+export async function readListedUrls(): Promise<Map<string, string | undefined>> {
+  const listed = new Map<string, string | undefined>();
+  const catalog = await readSitemapCatalog();
+  if (!catalog) return listed;
+  for (const kind of ['profiles', 'posts'] as const) {
+    for (const shard of catalog[kind]) {
+      const lookup = await sitemapShard(kind, shard);
+      if (lookup.status === 'ok') parseUrlSet(lookup.xml, listed);
+    }
+  }
+  return listed;
+}
+
+/**
+ * Submit what changed to IndexNow. Never throws and never fails the build: the
+ * catalog is already written, and a failure is only logged.
+ */
+async function submitChangedUrls(
+  key: string,
+  previous: ListedUrls,
+  current: ListedUrls,
+): Promise<IndexNowBuildReport | undefined> {
+  try {
+    const baseline = !(await indexNowState.get<boolean>(INDEXNOW_BASELINE_KEY));
+    const urls = baseline ? [...current.keys()] : changedUrls(previous, current);
+    const result = await submitToIndexNow(urls, { key, origin: config.web.origin });
+    if (baseline && result.failed === 0 && urls.length > 0) {
+      await indexNowState.set(INDEXNOW_BASELINE_KEY, true);
+    }
+    return { changed: urls.length, baseline, ...result };
+  } catch (error) {
+    logger.warn('[seoSitemap] IndexNow submission failed', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return undefined;
+  }
 }
 
 /**
@@ -647,20 +723,36 @@ export interface SitemapBuildReport {
  */
 export async function buildAllSitemaps(): Promise<SitemapBuildReport> {
   const startedAt = Date.now();
-  const profiles = await buildProfileSitemaps();
-  const postSitemaps = await buildPostSitemaps(profiles.listable);
+  const indexNowKey = config.indexNow.key;
+  // Read BEFORE the build overwrites the shards: what changed is measured
+  // against the sitemaps the engines last saw. A failed read skips IndexNow
+  // for this build rather than submitting everything as new.
+  const previous = indexNowKey
+    ? await readListedUrls().catch((error: unknown) => {
+        logger.warn('[seoSitemap] could not read the published sitemaps for IndexNow', {
+          reason: error instanceof Error ? error.message : 'unknown',
+        });
+        return undefined;
+      })
+    : undefined;
+  const listed = new Map<string, string | undefined>();
+  const profiles = await buildProfileSitemaps(listed);
+  const postSitemaps = await buildPostSitemaps(profiles.listable, listed);
   const catalog: SitemapCatalog = {
     profiles: profiles.pages,
     posts: postSitemaps.pages,
     builtAt: new Date().toISOString(),
   };
   await sitemapCache.set(CATALOG_KEY, catalog);
+  const indexNow =
+    indexNowKey && previous ? await submitChangedUrls(indexNowKey, previous, listed) : undefined;
   return {
     profilePages: profiles.pages.length,
     postPages: postSitemaps.pages.length,
     authors: profiles.authors,
     postRows: postSitemaps.rows,
     durationMs: Date.now() - startedAt,
+    ...(indexNow ? { indexNow } : {}),
   };
 }
 
