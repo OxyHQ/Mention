@@ -41,11 +41,29 @@ vi.mock('../../db/federation/mediaCacheRepository', () => ({
   markMediaCacheEvicted: mocks.markMediaCacheEvicted,
 }));
 
-vi.mock('../../db/federation/mediaCacheHolders', () => ({
-  findHeldCacheFileIds: mocks.findHeldCacheFileIds,
+/**
+ * The guard (`cacheFileGuard.ts`, exercised against real Postgres in
+ * `mediaCacheFileGuard.test.ts`) reduced to its decisions, so this file pins
+ * the job's pace and outcomes: files another record holds are kept, the rest
+ * deleted, a failure rolls back (no claim), a success commits the claim.
+ */
+vi.mock('../../services/media/mediaCache/cacheFileGuard', () => ({
+  isCacheFileLockBusy: (error: unknown) => (error as { code?: string })?.code === '55P03',
+  releaseCacheFiles: async (
+    fileIds: string[],
+    options: { excludeRemoteUrls?: string[]; claim?: (tx: unknown) => Promise<boolean> } = {},
+  ) => {
+    const held: Set<string> = await mocks.findHeldCacheFileIds({}, fileIds, {
+      excludeRemoteUrls: options.excludeRemoteUrls,
+    });
+    const toDelete = fileIds.filter((id) => !held.has(id));
+    const results = await Promise.allSettled(toDelete.map((id) => mocks.deleteCachedMedia(id)));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+    if (failed) return { outcome: 'failed', reason: failed.reason };
+    await options.claim?.({});
+    return { outcome: 'released', deleted: toDelete, kept: fileIds.filter((id) => held.has(id)) };
+  },
 }));
-
-vi.mock('../../db/postgres', () => ({ getDb: () => ({}) }));
 
 import { runEvictionOnce } from '../../services/media/mediaCache/evictionJob';
 
@@ -131,7 +149,7 @@ describe('the eviction job', () => {
 
     await runEvictionOnce(fakeClock());
 
-    // The group's own rows are excluded from the holder check.
+    // Only the entry's own row is excluded from the holder check.
     expect(mocks.findHeldCacheFileIds).toHaveBeenCalledWith(
       expect.anything(),
       [entry.oxyFileId, entry.posterFileId],
@@ -139,7 +157,19 @@ describe('the eviction job', () => {
     );
     expect(mocks.deleteCachedMedia).toHaveBeenCalledTimes(1);
     expect(mocks.deleteCachedMedia).toHaveBeenCalledWith(entry.posterFileId);
-    expect(mocks.markMediaCacheEvicted).toHaveBeenCalledWith(entry.remoteUrl);
+    expect(mocks.markMediaCacheEvicted).toHaveBeenCalledWith(entry.remoteUrl, {});
+  });
+
+  it('defers an entry whose file is locked by another writer, and carries on', async () => {
+    mocks.findEvictableMediaCacheEntries.mockResolvedValue([candidate(0), candidate(1)]);
+    mocks.findHeldCacheFileIds.mockRejectedValueOnce(
+      Object.assign(new Error('canceling statement due to lock timeout'), { code: '55P03' }),
+    );
+
+    await runEvictionOnce(fakeClock());
+
+    expect(mocks.markMediaCacheEvicted).toHaveBeenCalledTimes(1);
+    expect(mocks.markMediaCacheEvicted).toHaveBeenCalledWith(candidate(1).remoteUrl, {});
   });
 
   it('deletes nothing, and evicts nothing, when the holder check cannot answer', async () => {

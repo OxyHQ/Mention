@@ -125,12 +125,18 @@ own: cache idleness is Mention's (`last_accessed_at` and the eviction job).
 
 "Held" is `db/federation/mediaCacheHolders.ts`: a `federated_media_cache` row
 that is not `evicted` (its `oxy_file_id` or `poster_file_id`), plus every entity
-type above (`filesInUse`). The eviction job and the worker's cleanup ask the same
-question, minus their own rows, before deleting a cache file, because Oxy keeps
-one cache file per content hash and two entries (or an entry and a GIF) can share
-one. An evicted entry therefore always releases its file: deleted, or left with
-the other record that holds it; a delete that failed after the row was cleared
-leaves an orphan nothing holds, which Oxy collects.
+type above (`filesInUse`). Oxy keeps one cache file per content hash, so two
+entries (or an entry and a GIF) can share one; every cache delete therefore goes
+through `services/media/mediaCache/cacheFileGuard.ts`. The deleter (eviction,
+the worker's cleanup, the blocked-domain purge) runs one transaction per entry:
+the per-file advisory lock (`federated-media:<id>`, the lock the post insert and
+the banner write already take), the holders lookup minus its own rows, the Oxy
+delete while the lock is held, its own row change, commit. The recorder takes
+the same lock, checks that Oxy still has the file (`metadataByIds`), and only
+then marks the entry `cached`. So no record can start holding a file between the
+lookup and its delete, and an evicted entry always releases its file: deleted,
+or left with the other record that holds it. A row left `evicted` while its file
+survives is an orphan nothing holds, which Oxy collects.
 
 The eviction job's pace is configured (`FEDERATION_MEDIA_CACHE_EVICTION_*` in
 `config/index.ts`: 500 entries a run, every 10 minutes, 120 deletes a minute,
