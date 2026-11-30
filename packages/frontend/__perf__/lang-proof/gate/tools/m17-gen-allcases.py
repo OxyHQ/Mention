@@ -6,8 +6,12 @@
 import json, os, re, subprocess, sys, posixpath
 
 L = '/home/nate/.local/share/bloom-lang/m17'
-FE = '/home/nate/Oxy/Mention/.worktrees/bloom-lang-postitem/packages/frontend'
-OUT = f'{L}/allcases/__perf__/lang-proof/all'
+# HARNESS: the Mention worktree the cases are drawn in (as the round scripts take it); RENDER_DIR:
+# where the overlay (allcases/) and allcases-skipped.json are written (lang-mention-render-2).
+HARNESS = os.environ.get('HARNESS', '/home/nate/Oxy/Mention/.worktrees/bloom-lang-postitem')
+R = os.environ.get('RENDER_DIR', L)
+FE = f'{HARNESS}/packages/frontend'
+OUT = f'{R}/allcases/__perf__/lang-proof/all'
 _v = json.load(open(sys.argv[1])); files = _v['untested'] + _v.get('by_render', [])
 
 
@@ -225,8 +229,10 @@ def props_of(src, fn, path=None):
         # SourcesSheet, JobApplicationDetailSheet, PostPreviewSurface).
         fc = re.search(r'const\s+%s\s*:\s*(?:React\.)?(?:FC|FunctionComponent)<\s*([A-Z]\w*)\s*>\s*=\s*\(' % fn, src)
         m = fc or re.search(r'const\s+%s\s*=\s*(?:memo\(|React\.memo\()?\s*\(\s*(\{.*?\}\s*:\s*[A-Z]\w*)\s*\)\s*(?::[^=]*)?=>' % fn, src, re.S)
-        # `const X: React.FC = () =>`: no props.
+        # `const X: React.FC = () =>`, and `const X = () =>` (lang-mention-render-2: LiveRoomsScreen): no props.
         if not m and re.search(r'const\s+%s\s*:\s*(?:React\.)?(?:FC|FunctionComponent)\s*=\s*\(\s*\)' % fn, src):
+            return {}, []
+        if not m and re.search(r'const\s+%s\s*=\s*(?:memo\(|React\.memo\()?\s*\(\s*\)\s*(?::[^=]*)?=>' % fn, src):
             return {}, []
         if not m:
             if re.search(r'const\s+%s\s*[:=]' % fn, src):
@@ -500,8 +506,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 /** The app's root gives a safe area (sheets and settings pages read its insets). */
 const SAFE_AREA = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
 
-import { toBloomCatalog } from '@/lib/bloomCatalog';
-import { preferBloomLocale, registerBloomCatalog } from '@/lib/bloomLocalization.bloom';
+/*__CATALOG_IMPORTS__*/
 import { appI18n, initializeI18n } from '@/lib/i18n';
 import en from '@/locales/en.json';
 import { MentionSettingsContext } from '@/context/MentionSettingsContext';
@@ -777,6 +782,12 @@ async function draw(element: () => ReactElement, interact?: (renderer: TestRende
   queryClient.clear();
   return drawn;
 }
+/** What the harness draws around nothing: its providers' host views (drawn once). */
+let providersTree: string[] | undefined;
+async function providersOnly(): Promise<string[]> {
+  providersTree ??= await draw(() => createElement(Fragment));
+  return providersTree;
+}
 interface Case {
   file: string;
   name: string;
@@ -851,8 +862,7 @@ function dumpTrees(name: string, ts: string[], bloom: string[]): void {
 beforeAll(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   await initializeI18n();
-  registerBloomCatalog('en', toBloomCatalog(en));
-  preferBloomLocale('en-US');
+  /*__CATALOG_REGISTER__*/
 });
 jest.setTimeout(60_000);
 
@@ -866,8 +876,9 @@ describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
     const bloom = await draw(() => element('bloom', c));
     if (process.env.PROOF_DUMP) console.log(`${c.file}\n${ts.join('\n')}\n=====\n${bloom.join('\n')}`);
     dumpTrees(c.file, ts, bloom);
-    // Vacuity floor: the root, the providers' host view and something the file drew.
-    expect(ts.length).toBeGreaterThan(2);
+    // Vacuity floor: something the file drew, past the harness's own providers. lang-mention-render-2:
+    // the providers draw 3 lines, so the old floor (more than 2) passed a case that drew nothing.
+    expect(ts.length).toBeGreaterThan((await providersOnly()).length);
     if (ts.join('\n') !== bloom.join('\n')) throw new Error(firstDifference(ts, bloom));
   });
 });
@@ -961,8 +972,7 @@ async function result(mod: Record<string, unknown>, key: string, how: Call, call
 beforeAll(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   await initializeI18n();
-  registerBloomCatalog('en', toBloomCatalog(en));
-  preferBloomLocale('en-US');
+  /*__CATALOG_REGISTER__*/
 });
 jest.setTimeout(60_000);
 
@@ -990,7 +1000,20 @@ describe.each(VALUE_CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => 
   });
 });
 '''
+# Bloom's strings as the app registers them at boot (lib/i18n.ts through lib/bloomLocalization.bloom):
+# a harness whose app has no such registration registers none, so a `.bloom` form shows what the
+# app would show (lang-mention-render-2).
+APP_REGISTERS_CATALOGS = bool(head('lib/bloomLocalization.bloom')) and bool(head('lib/bloomCatalog.ts'))
+CATALOG_IMPORTS = ("import { toBloomCatalog } from '@/lib/bloomCatalog';\n"
+                   "import { preferBloomLocale, registerBloomCatalog } from '@/lib/bloomLocalization.bloom';"
+                   if APP_REGISTERS_CATALOGS else
+                   "// The app registers no Bloom catalogs (no lib/bloomLocalization.bloom): none are registered here.")
+CATALOG_REGISTER = ("registerBloomCatalog('en', toBloomCatalog(en));\n  preferBloomLocale('en-US');"
+                    if APP_REGISTERS_CATALOGS else "void en;")
+
+
 def unmarked(body):
+    body = body.replace('/*__CATALOG_IMPORTS__*/', CATALOG_IMPORTS).replace('/*__CATALOG_REGISTER__*/', CATALOG_REGISTER)
     return (body.replace('    /*__SERVICES__*/\n', '').replace('/*__MOCKS__*/\n', '')
             .replace('/*__EXPO_ROUTER__*/', '').replace('/*__EXPO_ROUTER_END__*/', '')
             .replace('/*__TAB_PAGER__*/', '').replace('/*__TAB_PAGER_END__*/', ''))
@@ -1023,6 +1046,31 @@ for i in range(0, len(cases), 8):
 # draws whole (lang-render-1): Gemie's SDK ships TS source (MentionHomeHeader), and `lazy(() =>
 # import(…))` runs in Jest's VM through the dynamic-import transform the unit config gives a few
 # files (LazyInsightsView). Both forms load the same modules through it.
+# The Jest stand-ins the harness was written against (the gate harness's test-support): one the
+# harness's own unit config does not map is mapped to a copy in the overlay (lang-mention-render-2).
+STANDIN_REF = os.environ.get('STANDIN_REF', 'origin/feat/bloom-lang-postitem')
+STANDINS = {
+    '^@oxy.so/bloom/app-shell$': 'bloomAppShell.js',
+    '^@oxy.so/bloom/bottom-bar$': 'bloomBottomBar.js',
+    '^@oxy.so/bloom/dialog$': 'bloomDialog.js',
+    '^@oxy.so/bloom/engagement-bar$': 'bloomEngagementBar.js',
+    '^@oxy.so/bloom/fab$': 'bloomFab.js',
+    '^@oxy.so/bloom/tab-pager$': 'bloomTabPager.js',
+    '^@oxy.so/bloom/tab-pager/expo-router$': 'bloomTabPagerRouter.js',
+}
+_mapped = json.loads(head('package.json'))['jest']['moduleNameMapper']
+standin_map = {}
+# STANDIN_REF=none: the harness's own unit config as it is (its real Bloom families).
+# STANDIN_SKIP: stand-ins left out (comma-separated file names): the real family instead.
+STANDIN_SKIP = set(filter(None, os.environ.get('STANDIN_SKIP', '').split(',')))
+for key, name in ({} if STANDIN_REF == 'none' else STANDINS).items():
+    if key in _mapped or name in STANDIN_SKIP:
+        continue
+    text = subprocess.run(['git', 'show', f'{STANDIN_REF}:packages/frontend/test-support/{name}'], cwd=FE,
+                          capture_output=True, text=True, check=True).stdout
+    os.makedirs(f'{OUT}/support', exist_ok=True)
+    open(f'{OUT}/support/{name}', 'w').write(f'// DEV ONLY: {STANDIN_REF}\'s test-support/{name} (render harness, lang-mention-render-2).\n' + text)
+    standin_map[key] = f'<rootDir>/__perf__/lang-proof/all/support/{name}'
 open(f'{OUT}/jest.render.config.js', 'w').write(r'''const path = require('path');
 const root = path.resolve(__dirname, '../../..');
 const base = require(path.join(root, 'package.json')).jest;
@@ -1037,6 +1085,8 @@ module.exports = {
   // (the SDK's useDisplayPrice formats with it; lang-mention-render-2).
   moduleNameMapper: {
     '^@peable\\.to/sdk/display$': '<rootDir>/../../node_modules/@oxy.so/services/node_modules/@peable.to/sdk/dist/cjs/display.js',
+    // The stand-ins this harness's unit config lacks, from the overlay's support/.
+    ...__STANDINS__,
     ...base.moduleNameMapper,
   },
   transformIgnorePatterns: [
@@ -1045,5 +1095,7 @@ module.exports = {
   ],
 };
 ''')
-json.dump(skipped, open(f'{L}/allcases-skipped.json', 'w'), indent=1)
+_config = open(f'{OUT}/jest.render.config.js').read()
+open(f'{OUT}/jest.render.config.js', 'w').write(_config.replace('__STANDINS__', json.dumps(standin_map)))
+json.dump(skipped, open(f'{R}/allcases-skipped.json', 'w'), indent=1)
 print(f'cases {len(cases) + len(own)} ({len(own)} in files of their own), values {len(value_cases)}, skipped {len(skipped)}')
