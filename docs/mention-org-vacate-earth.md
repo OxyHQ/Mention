@@ -20,7 +20,7 @@ Verified in `origin/main` on 2026-11-30:
   with the first one's key. **Two full identities on one data set is not safe, so we do not do it.**
 - **Signing keys are per (username, domain).** `federation_key_pairs.key_id` embeds the domain, so a
   mention.org actor gets its own key. This part is already right.
-- **The handle collision.** Phase 3 moved every account's *handle* to `@user@mention.org` while the
+- **The handle collision.** Phase 3 moved every account's _handle_ to `@user@mention.org` while the
   actor id stayed on mention.earth. A new actor on mention.org would carry the same
   `user@mention.org`. Remote servers key a remote account by `user@domain`, so the old and the new
   actor would claim one handle. A real `Move` needs two distinct handles
@@ -32,18 +32,18 @@ Verified in `origin/main` on 2026-11-30:
 
 ## What depends on mention.earth
 
-| Area | Today | Needed before it lapses |
-| --- | --- | --- |
-| ActivityPub actors, keys, object ids, inboxes | all `https://mention.earth/ap/...` | `Move` every account to mention.org (below) |
-| Fediverse handles | `@user@mention.org` (Phase 3), actor on .earth | handle on mention.earth first, then Move (below) |
-| `api.mention.earth` | still the primary API default; old native builds call it | `api.mention.org` is already a second host; make it primary, force-update old builds |
-| `cloud.mention.earth` | media CDN; **URLs are stored in the database** | rewrite stored URLs, or serve cloud.mention.org; inventory first |
-| `mcp.mention.earth` | the one registered MCP resource | register mcp.mention.org in Oxy (multi-resource), then reconnect connectors |
-| `shell.mention.earth` | internal Worker, key-gated | move to a mention.org host (internal, no user impact) |
-| Oxy application row | `mention.earth` authorises federation signing keys | add the new domain (done for web origins); remove only after the Move settles |
-| Webhook `api.mention.earth/webhooks/oxy/account-events` | registered with a secret | changing it rotates the secret: do it deliberately |
-| Peable wallet domain, Search Console, Clarity site, Apple/Google app links | registered per domain | per `mention-org-domain-move.md` "Third parties" table |
-| Email | mention.earth sends none | nothing |
+| Area                                                                       | Today                                                    | Needed before it lapses                                                              |
+| -------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| ActivityPub actors, keys, object ids, inboxes                              | all `https://mention.earth/ap/...`                       | `Move` every account to mention.org (below)                                          |
+| Fediverse handles                                                          | `@user@mention.org` (Phase 3), actor on .earth           | handle on mention.earth first, then Move (below)                                     |
+| `api.mention.earth`                                                        | still the primary API default; old native builds call it | `api.mention.org` is already a second host; make it primary, force-update old builds |
+| `cloud.mention.earth`                                                      | media CDN; **URLs are stored in the database**           | rewrite stored URLs, or serve cloud.mention.org; inventory first                     |
+| `mcp.mention.earth`                                                        | the one registered MCP resource                          | register mcp.mention.org in Oxy (multi-resource), then reconnect connectors          |
+| `shell.mention.earth`                                                      | internal Worker, key-gated                               | move to a mention.org host (internal, no user impact)                                |
+| Oxy application row                                                        | `mention.earth` authorises federation signing keys       | add the new domain (done for web origins); remove only after the Move settles        |
+| Webhook `api.mention.earth/webhooks/oxy/account-events`                    | registered with a secret                                 | changing it rotates the secret: do it deliberately                                   |
+| Peable wallet domain, Search Console, Clarity site, Apple/Google app links | registered per domain                                    | per `mention-org-domain-move.md` "Third parties" table                               |
+| Email                                                                      | mention.earth sends none                                 | nothing                                                                              |
 
 ## Federation: the order
 
