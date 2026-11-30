@@ -285,8 +285,14 @@ them. Three modules, no fourth copy of any predicate:
   keep the narrower `isSensitivePost` because their client shows a spoiler.
   `showsSensitivePost` reads a HYDRATED post together with every post it
   embeds, so a boost or quote of a sensitive post is withheld like the post
-  itself from a viewer who has not opted in: feed slices and flat feed pages,
-  search results and notification embeds.
+  itself from a viewer who has not opted in. It never withholds the viewer's
+  own post, boost or quote. Hydration's `metadata.isSensitive` is the
+  `isSensitivePost` verdict, so this gate and the app's covers judge one signal.
+  Timelines outside `/feed/mtn` (custom feeds, hashtag, topic, list, public,
+  nearby and remote-actor posts, a post's quotes, the pinned post) apply it
+  through `services/moderation/safety/sensitiveGate.ts`; post detail, replies,
+  thread continuations and saved posts (`/posts/saved`) are explicit reads and
+  rely on the app's cover.
 - **`noContentWarning`** (`engine/filters`) is a RECOMMENDATION rule rather
   than a safety one, which is why it is a separate filter module and NOT a
   widening of `isSensitivePost`: a CW says how to PRESENT a post, not that it
