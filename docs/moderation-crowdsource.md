@@ -76,6 +76,33 @@ claimed before acting and released if the effect throws. `revision` is in
 the key so an appeal's `restore` can supersede an earlier removal rather
 than being treated as a duplicate of it.
 
+## Jury decisions as quality signals
+
+The decision worker also keeps what a decision says about quality, last, after
+the reports and enforcement
+(`packages/backend/src/services/quality/store/jurySignals.ts`): one
+`quality_signals` row per case, source `jury`. It uses the signed decision
+already delivered: no new call, scope or credential.
+
+| The applied revision                                                                                                                                                                                   | Signal                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `violation` with a finding about the author of `integrity.spam`, `integrity.scam`, `integrity.fraud`, `integrity.coordinated_manipulation` or `platform_abuse.automation_abuse` (provisional or final) | recorded, or reinstated      |
+| anything else: `no_violation` on appeal, a correction, `escalated`, no consensus, a violation of another kind                                                                                          | the case's signal is revoked |
+| older than one already on the case's reports, or delivered as `superseded`                                                                                                                             | nothing                      |
+
+- **Only junk.** A jury judges policy, not quality. Harm findings are
+  enforcement's, and no subject or viewpoint becomes a signal.
+- **Post or account.** A ruled post is recorded with its author and goes with
+  the post. A ruled `user` names the account, only while it has a public post, so
+  a decision landing after an erasure names nobody. Other subjects are skipped.
+- **Independent of enforcement.** `CROWDSOURCE_ENFORCEMENT_MODE` governs what
+  happens to the content. Whether a signal affects anything is
+  [`QUALITY_SIGNALS`](./feed-ranking.md#consulting-the-evidence-quality_signals).
+- **Switches.** `QUALITY_STORE=off` records no ruling; a revocation is written
+  whatever it says. Decisions applied while it was off are not replayed.
+- **Failure** retries the outbox event: a lost revocation would be an appeal not
+  honoured. Metric: `quality_jury_signal_total{outcome}`.
+
 ## Child safety is referred, not judged
 
 A reporter can pick `child_safety`. CrowdSource routes that allegation to its
