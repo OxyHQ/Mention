@@ -14,6 +14,7 @@ import {
   cancelPendingContribution,
   createPendingContribution,
   getPotBalance,
+  pauseDelivery,
 } from '../../../db/promotions/potRepository';
 import { accountsWithClosedAudience } from '../../../db/userProfile/profileAudience';
 import { type BoostIneligibility, boostIneligibility } from './eligibility';
@@ -95,4 +96,9 @@ export async function startContribution(input: {
 /** Abandon an unpaid contribution of one's own. */
 export function cancelContribution(contributorOxyUserId: string, id: string): Promise<boolean> {
   return cancelPendingContribution({ id, contributorOxyUserId });
+}
+
+/** A report against a boosted post stops its delivery while the report is looked at; the money stays in the pot. */
+export async function pauseBoostForReportedPost(postId: string): Promise<void> {
+  await pauseDelivery(postId);
 }

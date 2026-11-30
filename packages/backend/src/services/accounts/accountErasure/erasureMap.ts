@@ -134,6 +134,13 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'A contribution names the person who paid; it goes with the account. The pot keeps its balance (a contribution is never refunded) and Peable owns the fiscal record.',
   },
   {
+    table: 'post_boost_impressions',
+    column: 'viewerOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "A viewer's row in the delivery ledger is about that person and goes with the account; the pot keeps what it spent.",
+  },
+  {
     table: 'membership_communities',
     column: 'ownerOxyUserId',
     disposition: 'delete-row',

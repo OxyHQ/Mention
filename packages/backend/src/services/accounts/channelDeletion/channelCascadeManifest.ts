@@ -1221,6 +1221,20 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'The pot of a destroyed post ends with it, unrefunded. `ON DELETE CASCADE` on `posts.id`.',
   },
   {
+    table: 'post_boost_impressions',
+    column: 'viewerOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "A viewer's row in the delivery ledger is about that person.",
+  },
+  {
+    table: 'post_boost_impressions',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'The ledger of a destroyed post. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
     table: 'membership_billing_receipts',
     column: 'payerOxyUserId',
     scope: 'channel-account',
