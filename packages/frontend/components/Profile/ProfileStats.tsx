@@ -9,6 +9,8 @@ import type { ProfileStatsProps } from './types';
  * Profile statistics component
  * Displays following, followers, posts, boosts, and replies counts with navigation.
  * A follow-graph count that is `undefined` is unknown and its stat is omitted.
+ * The reputation stat is drawn only for a positive total: zero, private, federated
+ * and loading are all "nothing to show", never a placeholder that reads as bad standing.
  */
 export const ProfileStats = memo(function ProfileStats({
   followingCount,
@@ -99,10 +101,10 @@ export const ProfileStats = memo(function ProfileStats({
         </TouchableOpacity>
       )}
 
-      {reputationTotal !== undefined && (
+      {reputationTotal !== undefined && reputationTotal > 0 && (
         <View className="gap-1" style={styles.statItem}>
           <Text className="text-foreground" style={styles.statNumber}>
-            {reputationTotal === null ? '--' : formatCompactNumber(reputationTotal)}
+            {formatCompactNumber(reputationTotal)}
           </Text>
           <Text className="text-muted-foreground" style={styles.statLabel}>
             {t('profile.stats.reputation')}

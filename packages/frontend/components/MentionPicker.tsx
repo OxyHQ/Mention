@@ -19,7 +19,7 @@ interface MentionPickerProps {
 
 /**
  * The `@` picker: Bloom's `SuggestionList` for people, fed by the composer's
- * mention search. Bloom owns the rows, the verified marker, the searching and
+ * mention search. Bloom owns the rows, the searching and
  * nothing-found lines, and the listbox semantics; this only maps accounts to
  * suggestions.
  */
@@ -39,7 +39,6 @@ const MentionPicker: React.FC<MentionPickerProps> = ({
         label: user.displayName || `@${user.username}`,
         handle: user.displayName ? `@${user.username}` : undefined,
         avatar: user.avatar,
-        verified: user.verified,
       })),
     [users],
   );

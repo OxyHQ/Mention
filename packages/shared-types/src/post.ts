@@ -7,7 +7,7 @@ import type { VibbrEventReference } from './vibbr';
 
 import type { ImageVariantName } from '@oxy.so/utils/image';
 import type { CommunityNoteSummary } from './communityNotes';
-import type { AccountKind, AvatarCharacter, UserNameResponse } from '@oxy.so/contracts';
+import type { AccountKind, AvatarCharacter, TrustLevel, UserNameResponse } from '@oxy.so/contracts';
 import type { Document as ClarityDocument } from '@clarity.surf/sdk' with {
   'resolution-mode': 'import',
 };
@@ -1056,6 +1056,12 @@ export interface PostUser {
   /** Bare Oxy file id (resolved by Bloom's ImageResolver) OR an absolute remote URL. */
   avatar?: string | null;
   verified?: boolean;
+  /**
+   * The account's reputation level (0..4), derived by Oxy from reputation alone.
+   * 0 draws no badge, 1..4 draw Bloom's `TrustBadge`. Absent when Oxy did not send
+   * a valid level; read it as "unknown", never as 0 or as bad standing.
+   */
+  trustLevel?: TrustLevel;
   /**
    * What the account IS — `personal`, `organization`, `project`, `bot`,
    * `channel`. Oxy's user DTO already carries it (verified live: a profile read

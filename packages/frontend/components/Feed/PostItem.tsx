@@ -1156,7 +1156,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             user={{
               displayName: author.name?.displayName,
               handle: authorHandle || '',
-              verified: author.verified,
+              trustLevel: author.trustLevel,
               isFederated: author.isFederated,
               kind: author.kind,
               character: author.character,
@@ -1426,6 +1426,7 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.user?.kind === next?.user?.kind &&
     prev?.user?.character === next?.user?.character &&
     prev?.user?.color === next?.user?.color &&
+    prev?.user?.trustLevel === next?.user?.trustLevel &&
     // Hydration and access changes can add/remove an embedded post without
     // editing the quoting parent. Never retain a missing or revoked quote.
     prev?.quotedPost === next?.quotedPost &&

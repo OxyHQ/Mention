@@ -21,6 +21,7 @@ import { isNotFoundError } from '@/utils/apiError';
 import { bootstrapProfileFor } from '@/lib/documentBootstrap';
 import { useSupervisionState } from './useSupervisionState';
 import { authenticatedClient } from '@/utils/api';
+import type { TrustLevel } from '@oxy.so/contracts';
 
 const PROFILE_STALE_TIME = 5 * 60 * 1000; // 5 minutes
 const PROFILE_GC_TIME = 30 * 60 * 1000; // 30 minutes
@@ -57,7 +58,7 @@ export interface ProfileData {
   accountCategories?: AccountCategoryId[];
   name: User['name'];
   bio?: string;
-  verified?: boolean;
+  trustLevel?: TrustLevel;
   avatar?: string;
   color?: string;
   createdAt?: string;
