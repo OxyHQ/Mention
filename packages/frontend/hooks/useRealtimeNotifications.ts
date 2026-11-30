@@ -5,6 +5,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { io, type Socket } from 'socket.io-client';
 import { API_URL, API_URL_SOCKET } from '../config';
 import { createMentionSocketSession } from '@/lib/mentionSocketSession';
+import { socketReconnectOptions } from '@/lib/socketReconnect';
 import {
   loadNotificationValidation,
   type NotificationValidation,
@@ -69,6 +70,7 @@ export const useRealtimeNotifications = () => {
         autoConnect: false,
         transports: ['websocket', 'polling'],
         path: '/socket.io',
+        ...socketReconnectOptions(),
       });
       socket = current;
       socketSession.bind(() => {

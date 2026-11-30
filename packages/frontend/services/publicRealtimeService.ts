@@ -1,6 +1,7 @@
 import { API_URL_SOCKET } from '@/config';
 import { PUBLIC_REALTIME_EVENTS, PUBLIC_REALTIME_NAMESPACE } from '@mention/shared-types/realtime';
 import { io, type Socket } from 'socket.io-client';
+import { socketReconnectOptions } from '@/lib/socketReconnect';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { createLogger } from '@oxy.so/core/logger';
 
@@ -62,10 +63,7 @@ class PublicRealtimeService {
     this.socket = io(`${API_URL_SOCKET}${PUBLIC_REALTIME_NAMESPACE}`, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
-      reconnection: true,
-      reconnectionAttempts: Number.POSITIVE_INFINITY,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 30000,
+      ...socketReconnectOptions(),
     });
 
     this.socket.on('connect_error', (error) => {

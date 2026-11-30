@@ -3,6 +3,7 @@ import { toFeedItem } from '@/db/feedItem';
 import { API_URL, API_URL_SOCKET } from '@/config';
 import type { OxyServices } from '@oxy.so/core';
 import { createMentionSocketSession } from '@/lib/mentionSocketSession';
+import { socketReconnectOptions } from '@/lib/socketReconnect';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   FeedType,
@@ -126,7 +127,6 @@ class SocketService {
   private isConnected = false;
   private reconnectAttempts = 0;
   private readonly maxReconnectAttempts = Number.POSITIVE_INFINITY;
-  private readonly baseReconnectDelay = 1000;
   private currentUserId?: string;
   private currentOxy?: OxyServices;
   private currentSessionEpoch?: number;
@@ -289,10 +289,7 @@ class SocketService {
         transports: ['websocket', 'polling'],
         auth: this.socketSession.auth,
         autoConnect: false,
-        reconnection: true,
-        reconnectionAttempts: this.maxReconnectAttempts,
-        reconnectionDelay: this.baseReconnectDelay,
-        reconnectionDelayMax: 30000,
+        ...socketReconnectOptions(),
       });
 
       this.setupSocketEventListeners();
