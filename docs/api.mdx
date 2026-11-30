@@ -133,6 +133,7 @@ Authenticated commands and viewer data:
 | POST | `/posts/translate-draft` | Translate draft content |
 | GET | `/posts/:id/edit-source` | Fetch the owner's canonical raw edit source |
 | GET | `/posts/:id/likes` | List likes |
+| GET | `/posts/:id/likes/origin`, `/posts/:id/reposts/origin` | The people an imported post's own network lists, after the list above (offered by its `origin: true`) |
 | GET | `/posts/:id/boosts` | List boosts |
 | PUT | `/posts/:id` | Edit a post |
 | PATCH | `/posts/:id/settings` | Change post settings |

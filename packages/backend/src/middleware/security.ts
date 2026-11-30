@@ -515,6 +515,16 @@ export const linkPreviewRateLimiter = rateLimit({
   ...complianceOptions(60, 'Too many link preview requests. Please slow down.'),
 });
 
+/**
+ * `GET /posts/:id/likes/origin` and `.../reposts/origin`. A page nobody has asked
+ * for yet costs another network a request, from budgets everybody shares, so one
+ * person cannot spend them.
+ */
+export const originPeopleRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:origin-people:', windowMs: 60 * 1000 }),
+  ...complianceOptions(30, 'Too many list requests. Please slow down.'),
+});
+
 /** Public profile/post HTML resolution, which performs DB and Oxy privacy reads. */
 export const webShellRateLimiter = rateLimit({
   store: new RedisStore({ prefix: 'rate-limit:web-shell:', windowMs: 60 * 1000 }),

@@ -337,3 +337,42 @@ export interface SlicedFeedResponse {
    */
   interstitials?: FeedInterstitialSlot[];
 }
+
+/** Which engagement list of a post: who liked it, or who reposted it. */
+export type PostEngagementListKind = 'likes' | 'reposts';
+
+/**
+ * One person an imported post's own network lists as having liked or reposted it
+ * (`GET /posts/:id/likes/origin`, `.../reposts/origin`). Somebody who appears
+ * here need not have an Oxy account: none is created until a reader opens them.
+ */
+export interface PostOriginPerson {
+  /** Their id on their network (a DID, an actor URI or `user@domain`): the list key. */
+  key: string;
+  /** `user@domain`, as the account is named here. */
+  handle: string;
+  /** What `GET /federation/resolve` and `POST /federation/follow` take for them. */
+  resolve: string;
+  displayName?: string;
+  /** A ready-to-render URL. */
+  avatar?: string;
+  /** Present when Oxy already holds the account: drawn and opened like any other. */
+  user?: PostUser;
+}
+
+export interface PostOriginPeopleResponse {
+  /**
+   * `ok`: `people` is what the origin listed on this page.
+   * `not-exposed`: the network or server does not publish this list, so the one
+   * shown here is incomplete. `unavailable`: it could not be read just now.
+   * `none`: there is nothing to add.
+   */
+  status: 'ok' | 'not-exposed' | 'unavailable' | 'none';
+  people: PostOriginPerson[];
+  /** Pass back as `cursor` for the next page. */
+  nextCursor?: string;
+  /** The origin lists more people than are read here. */
+  truncated?: boolean;
+  /** Somebody the origin listed on this page is not shown to this reader. */
+  partial?: boolean;
+}
