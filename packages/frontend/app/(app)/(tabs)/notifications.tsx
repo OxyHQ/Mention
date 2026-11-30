@@ -780,20 +780,20 @@ const NotificationsScreen: React.FC = () => {
         </TouchableOpacity>
       ) : null;
 
-    return (
-      <NotificationsList
-        restorationKey={JSON.stringify([...viewerQueryKeys.notifications(user?.id), activeTab])}
-        items={sectionedItems}
-        renderRow={renderNotification}
-        header={pokesHeader}
-        emptyState={renderEmptyState()}
-        tabKey={activeTab}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        onEndReached={handleLoadMore}
-        hasMore={!!hasNextPage}
-        isFetchingMore={isFetchingNextPage}
-      />
+    return toElement(
+      NotificationsList({
+        restorationKey: JSON.stringify([...viewerQueryKeys.notifications(user?.id), activeTab]),
+        items: sectionedItems,
+        renderRow: renderNotification,
+        header: pokesHeader,
+        emptyState: renderEmptyState(),
+        tabKey: activeTab,
+        refreshing,
+        onRefresh: handleRefresh,
+        onEndReached: handleLoadMore,
+        hasMore: !!hasNextPage,
+        isFetchingMore: isFetchingNextPage,
+      }),
     );
   };
 

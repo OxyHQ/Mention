@@ -19,10 +19,11 @@ import type { MentionJobPosting, MentionJobStatus } from '@mention/shared-types'
 import { confirmDestructive } from '@/utils/alerts';
 import { formatTimeAgo } from '@/utils/dateUtils';
 import { displayNameOrHandle } from '@/utils/displayName';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { jobsService, getJobErrorMessage } from '@/services/jobsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { EmptyState } from '@/components/common/EmptyState';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type JobAction = 'publish' | 'pause' | 'close' | 'duplicate';
 
@@ -165,12 +166,14 @@ export default function MyJobsScreen() {
   if (!canUsePrivateApi) {
     return (
       <Screen header={header}>
-        <SignInRequired
-          label={t('jobs.signInRequired', { defaultValue: 'Sign in to publish jobs' })}
-          description={t('jobs.signInRequiredDesc', {
-            defaultValue: 'Jobs are published by an organization or project account you operate.',
-          })}
-        />
+        {toElement(
+          SignInRequired({
+            label: t('jobs.signInRequired', { defaultValue: 'Sign in to publish jobs' }),
+            description: t('jobs.signInRequiredDesc', {
+              defaultValue: 'Jobs are published by an organization or project account you operate.',
+            }),
+          }),
+        )}
       </Screen>
     );
   }

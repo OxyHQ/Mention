@@ -21,12 +21,13 @@ import { resolveFeedDescriptor, useFeedImpressionTracker } from '@/utils/feedTel
 import { classifyFeedFailure, logFeedFailure } from '@/utils/feedRetry';
 import { FeedHeader } from './FeedHeader';
 import { FeedFooter } from './FeedFooter';
-import { FeedEmptyState } from './FeedEmptyState';
+import { FeedEmptyState } from './FeedEmptyState.bloom';
 import { useAdvancePastEmptyPages } from '@/hooks/useAdvancePastEmptyPages';
 import { useHoldForLeading } from './holdForLeading';
 import { type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * EVERYTHING A FEED IS, except how it scrolls.
@@ -319,18 +320,19 @@ export function useFeedCore(props: FeedProps) {
 
   const isThread = type === 'replies' && Boolean(filters?.parentPostId || filters?.postId);
   const emptyState = useMemo(
-    () => (
-      <FeedEmptyState
-        isLoading={feedState.isLoading || holdForLeading}
-        error={feedState.error}
-        errorKind={feedState.errorKind}
-        hasItems={Boolean(merged.listLeadingComponent) && !holdForLeading}
-        type={type}
-        onRetry={handleRetry}
-        pending={feedState.pending}
-        isThread={isThread}
-      />
-    ),
+    () =>
+      toElement(
+        FeedEmptyState({
+          isLoading: feedState.isLoading || holdForLeading,
+          error: feedState.error,
+          errorKind: feedState.errorKind,
+          hasItems: Boolean(merged.listLeadingComponent) && !holdForLeading,
+          type,
+          onRetry: handleRetry,
+          pending: feedState.pending,
+          isThread,
+        }),
+      ),
     [
       feedState.isLoading,
       holdForLeading,

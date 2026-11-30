@@ -1,0 +1,27 @@
+import { SEO } from "@/components/SEO"
+import { default as LazyInsightsView } from "@/components/insights/LazyInsightsView"
+import { Screen } from "@oxy.so/bloom/screen"
+
+/// The VIEWER's own insights.
+///
+/// The dashboard itself lives in `InsightsView`, loaded on demand through
+/// `LazyInsightsView`, which a channel's operators render too at
+/// `/c/<handle>/insights`. This route is the difference between the two: it
+/// names no subject, so every read is about the signed-in account.
+public struct InsightsScreen: View {
+  var body: some View {
+    Group {
+      SEO(
+        title: String(localized: "seo.insights.title"),
+        description: String(localized: "seo.insights.description"),
+      )
+      Screen(
+        scroll: "auto",
+        header: Header(String(localized: "insights.title"))
+          .presentation(.floating)
+          .backLabel(String(localized: "common.back", defaultValue: "Back"))
+          .inPage(),
+      ) { LazyInsightsView() }
+    }
+  }
+}

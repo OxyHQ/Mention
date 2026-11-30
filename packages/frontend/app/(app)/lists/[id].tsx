@@ -34,8 +34,9 @@ import { formatCompactNumber } from '@/utils/formatNumber';
 import { shareLink } from '@/utils/shareLink';
 import { webUrl } from '@/utils/webUrl';
 import { EmptyState } from '@/components/common/EmptyState';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { trustLevelOf } from '@/utils/trustLevel';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface ListOwner {
   _id?: string;
@@ -556,12 +557,14 @@ function ListDetailAccess() {
           />
         }
       >
-        <SignInRequired
-          label={t('lists.signInRequired', { defaultValue: 'Sign in to use lists' })}
-          description={t('lists.signInRequiredDesc', {
-            defaultValue: 'Sign in to view and manage lists.',
-          })}
-        />
+        {toElement(
+          SignInRequired({
+            label: t('lists.signInRequired', { defaultValue: 'Sign in to use lists' }),
+            description: t('lists.signInRequiredDesc', {
+              defaultValue: 'Sign in to view and manage lists.',
+            }),
+          }),
+        )}
       </Screen>
     );
   }

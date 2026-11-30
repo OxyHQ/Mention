@@ -10,7 +10,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { toast } from '@oxy.so/bloom/toast';
 import { useTranslation } from 'react-i18next';
 
-import { BaseWidget } from './BaseWidget';
+import { BaseWidget } from './BaseWidget.bloom';
 import { WidgetItemMenu, type WidgetItemMenuActions } from './WidgetItemMenu';
 import { useTheme } from '@oxy.so/bloom/theme';
 import type { Room } from '@/lib/syraApi';
@@ -20,6 +20,7 @@ import { shareLink } from '@/utils/shareLink';
 import { WEB_BASE_URL } from '@/config';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { LIVE_INDICATOR_COLOR } from '@/styles/colors';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const MAX_ROOMS_DISPLAYED = 3;
 const LIVE_ROOMS_ROUTE = '/live-rooms';
@@ -133,13 +134,9 @@ export function LiveRoomsWidget({ divider }: { divider?: boolean }) {
 
   if (!isAuthenticated) return null;
 
-  return (
-    <BaseWidget
-      title="Live Rooms"
-      icon={<RiBroadcastLine size="sm" fill={theme.colors.text} />}
-      divider={divider}
-    >
-      {!hasSettled ? (
+  return toElement(
+    BaseWidget({
+      children: !hasSettled ? (
         <View className="gap-2.5 py-1">
           {Array.from({ length: 3 }).map((_, i) => (
             <Skeleton.Row key={i} style={{ alignItems: 'center', gap: 8 }}>
@@ -184,7 +181,10 @@ export function LiveRoomsWidget({ divider }: { divider?: boolean }) {
             {t('common.showMore')}
           </Button>
         </View>
-      )}
-    </BaseWidget>
+      ),
+      title: 'Live Rooms',
+      icon: Embed(<RiBroadcastLine size="sm" fill={theme.colors.text} />),
+      divider,
+    }),
   );
 }

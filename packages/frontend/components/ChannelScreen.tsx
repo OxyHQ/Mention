@@ -56,6 +56,7 @@ import {
 } from './Profile';
 import { SuggestedUsers } from './suggestions/SuggestedUsers';
 import { trustLevelOf } from '@/utils/trustLevel';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface ChannelProfileProps {
   username: string;
@@ -319,30 +320,34 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
     if (!profileData) return null;
     return (
       <>
-        <ChannelHeader
-          galleryShareUrl={
-            galleryProfilePermalink(profileData.username, profileRouteFamily(profileData)) ?? null
-          }
-          displayName={profileData.design.displayName}
-          username={profileData.username}
-          avatarUri={profileData.design.avatar}
-          trustLevel={trustLevelOf(profileData)}
-          isPrivate={isPrivate}
-          privacySettings={profileData.privacy}
-          accountCategories={profileData.accountCategories}
-          UserNameComponent={UserName}
-        />
+        {toElement(
+          ChannelHeader({
+            galleryShareUrl:
+              galleryProfilePermalink(profileData.username, profileRouteFamily(profileData)) ??
+              null,
+            displayName: profileData.design.displayName,
+            username: profileData.username,
+            avatarUri: profileData.design.avatar,
+            trustLevel: trustLevelOf(profileData),
+            isPrivate,
+            privacySettings: profileData.privacy,
+            accountCategories: profileData.accountCategories,
+            UserNameComponent: UserName,
+          }),
+        )}
         {/* The last element of the centred masthead, and the boundary
                     the left-aligned body starts after — so it gets an equal
                     gap on both sides rather than the tighter `mb` a control
                     tucked under a left-aligned name row wanted. */}
         <View className="mt-4 mb-4">
-          <ChannelActions
-            profileId={profileData.id}
-            isFollowing={profileData.isFollowing}
-            username={profileData.username}
-            FollowButtonComponent={OxyFollowButton}
-          />
+          {toElement(
+            ChannelActions({
+              profileId: profileData.id,
+              isFollowing: profileData.isFollowing,
+              username: profileData.username,
+              FollowButtonComponent: OxyFollowButton,
+            }),
+          )}
         </View>
       </>
     );

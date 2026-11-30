@@ -15,7 +15,8 @@ import { SEO } from '@/components/SEO';
 import { ListCard as ListCardComponent, type ListCardData } from '@/components/ListCard';
 import { EmptyState } from '@/components/common/EmptyState';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const FOLLOWED_LIST_PAGE_SIZE = 50;
 
@@ -169,20 +170,23 @@ function ListsScreen() {
           />
         }
       >
-        <SignInRequired
-          label={t('lists.signInRequired', { defaultValue: 'Sign in to use lists' })}
-          description={t('lists.signInRequiredDesc', {
-            defaultValue:
-              'Lists group the accounts you want to read together. The ones you create or follow appear here.',
-          })}
-        >
-          <ScreenScrollView
-            contentView
-            contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10 }}
-          >
-            {content}
-          </ScreenScrollView>
-        </SignInRequired>
+        {toElement(
+          SignInRequired({
+            children: Embed(
+              <ScreenScrollView
+                contentView
+                contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10 }}
+              >
+                {content}
+              </ScreenScrollView>,
+            ),
+            label: t('lists.signInRequired', { defaultValue: 'Sign in to use lists' }),
+            description: t('lists.signInRequiredDesc', {
+              defaultValue:
+                'Lists group the accounts you want to read together. The ones you create or follow appear here.',
+            }),
+          }),
+        )}
       </Screen>
     </>
   );

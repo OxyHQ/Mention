@@ -1,0 +1,81 @@
+import { SEO } from "@/components/SEO"
+import { useAccountEntry } from "@/components/auth/useAccountEntry"
+import { Redirect, useGlobalSearchParams } from "@/lib/navigation/router"
+import { homeHrefPreservingEntry, signupPublicUrl, type EntryParams } from "@/lib/signupEntry"
+import { Button } from "@oxy.so/bloom/button"
+import { useScreenBack } from "@oxy.so/bloom/screen"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+/// `/signup` — the shareable create-account URL for ads and landing links.
+///
+/// The Oxy account dialog does not write the address bar, so a campaign has to
+/// land on a real route. This screen opens that dialog on signup and leaves the
+/// URL alone: Oxy records `utm_*` (and `fbclid` / `lang`) from the document that
+/// loaded. Replacing the URL here would drop those params before that read.
+/// A reader who already has a session is sent home with the same entry query.
+public struct SignupRoute: Screen {
+  let { isAuthenticated, isAuthResolved } = useAuth()
+  let { createAccount, signInAccount } = useAccountEntry()
+  let params = useGlobalSearchParams()
+  let back = useScreenBack()
+  @State private var opened = Ref(false)
+
+  var body: some View {
+    Group {
+      if isAuthResolved {
+        if isAuthenticated {
+          // bloom: review: `as EntryParams` dropped: annotate where the value lands if tsc needs it
+          Redirect(href: homeHrefPreservingEntry(params))
+        } else {
+          VStack {
+            SEO(
+              title: String(localized: "auth.gate.title"),
+              description: String(localized: "auth.banner.subtitle"),
+              url: signupPublicUrl(),
+            )
+            Header(String(localized: "auth.banner.createAccount"))
+            .onBack(back)
+            .backLabel(String(localized: "common.back"))
+            .inPage()
+            VStack {
+              Text(String(localized: "auth.gate.title"))
+              .textAlign(.center)
+              .font(.title2)
+              .weight(.bold)
+              Text(String(localized: "auth.banner.subtitle")).textAlign(.center).font(.body)
+              Button(
+                testID: "signup-create-account",
+                appearance: "solid",
+                tone: "accent",
+                size: "lg",
+                fullWidth: true,
+                onPress: createAccount,
+              ) { String(localized: "auth.banner.createAccount") }
+              Button(
+                testID: "signup-sign-in",
+                appearance: "plain",
+                tone: "neutral",
+                size: "lg",
+                fullWidth: true,
+                onPress: signInAccount,
+              ) { String(localized: "auth.banner.signIn") }
+            }
+            .padding(.horizontal, .xxl)
+            .frame(maxWidth: "420", width: .full)
+            .flex("1")
+            .justify(.center)
+            .spacing(.lg)
+            .alignSelf(.center)
+          }
+          .flex("1")
+        }
+      }
+    }
+    .ownScreen()
+    .task(id: (isAuthResolved, isAuthenticated, createAccount)) {
+      if (!isAuthResolved || isAuthenticated) || opened.value { return }
+      opened.value = true
+      createAccount()
+    }
+  }
+}

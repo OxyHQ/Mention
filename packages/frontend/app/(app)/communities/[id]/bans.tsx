@@ -19,8 +19,9 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { communityService } from '@/services/communityService';
 import { displayNameOrHandle } from '@/utils/displayName';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { CommunitiesPreviewGate } from '@/hooks/useCommunitiesPreview';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * Who a community's moderators banned from posting in it, and the way to lift a
@@ -93,35 +94,38 @@ function CommunityBansScreen() {
         />
       }
     >
-      <SignInRequired
-        label={t('communities.signInRequired', {
-          defaultValue: 'Sign in to manage your communities',
-        })}
-      >
-        <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 40 }}>
-          {isLoading ? (
-            <View className="py-8">
-              <ListSkeleton />
-            </View>
-          ) : isError ? (
-            <Text className="text-muted-foreground text-[14px] px-4 py-6">
-              {t('communities.bansUnavailable', {
-                defaultValue: 'Only the moderators of this community can see who is banned.',
-              })}
-            </Text>
-          ) : bans.length === 0 ? (
-            <EmptyState
-              compact
-              illustration="privacy"
-              title={t('communities.noBans', {
-                defaultValue: 'Nobody is banned from this community.',
-              })}
-            />
-          ) : (
-            bans.map(renderBan)
-          )}
-        </ScreenScrollView>
-      </SignInRequired>
+      {toElement(
+        SignInRequired({
+          children: Embed(
+            <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 40 }}>
+              {isLoading ? (
+                <View className="py-8">
+                  <ListSkeleton />
+                </View>
+              ) : isError ? (
+                <Text className="text-muted-foreground text-[14px] px-4 py-6">
+                  {t('communities.bansUnavailable', {
+                    defaultValue: 'Only the moderators of this community can see who is banned.',
+                  })}
+                </Text>
+              ) : bans.length === 0 ? (
+                <EmptyState
+                  compact
+                  illustration="privacy"
+                  title={t('communities.noBans', {
+                    defaultValue: 'Nobody is banned from this community.',
+                  })}
+                />
+              ) : (
+                bans.map(renderBan)
+              )}
+            </ScreenScrollView>,
+          ),
+          label: t('communities.signInRequired', {
+            defaultValue: 'Sign in to manage your communities',
+          }),
+        }),
+      )}
     </Screen>
   );
 }

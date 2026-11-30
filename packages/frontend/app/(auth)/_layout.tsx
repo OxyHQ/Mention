@@ -1,12 +1,3 @@
-import { Slot } from '@/lib/navigation/router';
-import { View } from 'react-native';
-import { BootMilestone } from '@/components/BootMilestone';
-
-export default function AuthLayout() {
-  return (
-    <View className="flex-1 bg-background">
-      <Slot />
-      <BootMilestone name="route-mounted" />
-    </View>
-  );
-}
+// The `(auth)` layout: it is `_layout.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './_layout.bloom';

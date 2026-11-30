@@ -11,9 +11,10 @@ import { Button } from '@oxy.so/bloom/button';
 import { TextField, TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { useRouter } from '@/lib/navigation/router';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { membershipsService } from '@/services/membershipsService';
 import { getErrorMessage } from '@/utils/apiError';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function CreateMembershipScreen() {
   const { user, oxyServices, canUsePrivateApi } = useAuth();
@@ -48,13 +49,15 @@ export default function CreateMembershipScreen() {
   if (!canUsePrivateApi)
     return (
       <Screen header={header}>
-        <SignInRequired
-          label={t('memberships.signIn', 'Sign in to join a community')}
-          description={t(
-            'memberships.privateHelp',
-            'Only authorized members can read community posts and files.',
-          )}
-        />
+        {toElement(
+          SignInRequired({
+            label: t('memberships.signIn', 'Sign in to join a community'),
+            description: t(
+              'memberships.privateHelp',
+              'Only authorized members can read community posts and files.',
+            ),
+          }),
+        )}
       </Screen>
     );
   return (
