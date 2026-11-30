@@ -304,6 +304,11 @@ jobs:
           # services/webshell/postPageEdgePurge.ts). Scoped to Zone > Cache Purge
           # on mention.earth only, with an expiry; created, stored and rotated per
           # oxy-infra runbook 73. The parameter was written before this line was.
+          #
+          # INDEXNOW_KEY: the key the sitemap build signs IndexNow submissions with
+          # (Bing, Yandex, Naver, Seznam), served at https://mention.org/<key>.txt.
+          # Public by design once served; kept in SSM like the rest. Written
+          # 2026-11-30 (32 hex chars) before this line was. Unset, IndexNow is off.
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",
@@ -311,7 +316,8 @@ jobs:
              "CROWDSOURCE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CROWDSOURCE_WEBHOOK_SECRET",
              "META_GRAPH_ACCESS_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_GRAPH_ACCESS_TOKEN",
              "META_IG_BUSINESS_ACCOUNT_ID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_IG_BUSINESS_ACCOUNT_ID",
-             "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN"}
+             "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN",
+             "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY"}
           # Provider credentials never enter this task, and neither does a
           # routing input: Mention asks Kaana for the `instant` power level, a
           # code constant (utils/inference.ts), and Oxy's grant decides the rest.
