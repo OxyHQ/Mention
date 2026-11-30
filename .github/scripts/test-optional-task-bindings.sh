@@ -82,6 +82,17 @@ expect 'edge-purge-unset' '.environmentRemovals == ["ATPROTO_ENABLED","EDGE_CACH
   OPTIONAL_TASK_ENV=EDGE_CACHE_PURGE_ENABLED
 expect_refusal 'edge-purge-not-boolean' OPTIONAL_TASK_ENV=EDGE_CACHE_PURGE_ENABLED OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED=off
 
+# The popular-feed readers' switch (#2119) takes on|off only; unset withdraws
+# it, so the code default (off) applies.
+expect 'engagement-ranks-on' '.environment.FEED_ENGAGEMENT_RANKS == "on"' \
+  OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=on
+expect 'engagement-ranks-off' '.environment.FEED_ENGAGEMENT_RANKS == "off"' \
+  OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=off
+expect 'engagement-ranks-unset' '.environmentRemovals == ["ATPROTO_ENABLED","FEED_ENGAGEMENT_RANKS"]' \
+  OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS
+expect_refusal 'engagement-ranks-boolean' OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=true
+expect_refusal 'engagement-ranks-case' OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=ON
+
 # App link identities reach the running task through the same optional path.
 fingerprint='AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB'
 expect 'app-identities-set' '.environment.APPLE_TEAM_ID == "ABCDE12345" and (.environment.ANDROID_APP_SIGNING_SHA256 | contains(","))' \
