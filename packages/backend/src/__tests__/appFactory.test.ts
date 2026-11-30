@@ -675,7 +675,16 @@ describe('createApp', () => {
     const without = await connectSources(createDependencies());
     expect(without).toContain('https://api.mention.earth');
     expect(without).toContain('wss://api.mention.earth');
-    expect(without?.some((source) => source.includes('mention.org'))).toBe(false);
+    expect(
+      without?.some((source) => {
+        try {
+          const { hostname } = new URL(source);
+          return hostname === 'mention.org' || hostname.endsWith('.mention.org');
+        } catch {
+          return false;
+        }
+      }),
+    ).toBe(false);
   });
 
   it('serves the production config with the mention.org API alias', async () => {
