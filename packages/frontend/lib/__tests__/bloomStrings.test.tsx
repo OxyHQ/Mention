@@ -154,7 +154,8 @@ describe('Resources/Localizable', () => {
     const used = new Set<string>();
     for (const file of bloomModules(root))
       for (const [, key] of readFileSync(file, 'utf8').matchAll(/String\(localized:\s*"([^"]+)"/g))
-        used.add(key);
+        // A key built at run time (`"deck.sources.\\(value)"`) is not a catalog key to look up here.
+        if (!key.includes('\\(')) used.add(key);
     expect(used.size).toBeGreaterThan(0);
     const missing: string[] = [];
     for (const file of FILES) {
