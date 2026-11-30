@@ -72,7 +72,12 @@ function avatarTints(theme: Parameters<typeof resolveAvatarTint>[0]): Record<str
  * ambient colour), with the avatar tints and `backing` (the surface the island sits on, what a
  * lens in it samples). Sent to the key's island from this render, not the commit after it.
  */
-export function useIslandTheme(key: string) {
+/**
+ * The island's theme as React Native's at the host: its preset, scheme and colours, handed to the
+ * island. `scheme` overrides the scheme for an island that is always drawn on a dark surface (the
+ * reels, which React Native draws in a dark colour scope).
+ */
+export function useIslandTheme(key: string, scheme?: 'light' | 'dark') {
   const { colorPreset } = useBloomTheme();
   const theme = useTheme();
   const tokens = useColorTokens();
@@ -81,12 +86,12 @@ export function useIslandTheme(key: string) {
     () => JSON.stringify({ ...tokens, ...avatarTints(theme), backing }),
     [tokens, theme, backing],
   );
-  const scheme = theme.isDark ? 'dark' : 'light';
+  const drawn = scheme ?? (theme.isDark ? 'dark' : 'light');
   useMemo(
-    () => islands?.setTheme(key, colorPreset ?? null, scheme, colors),
-    [key, colorPreset, scheme, colors],
+    () => islands?.setTheme(key, colorPreset ?? null, drawn, colors),
+    [key, colorPreset, drawn, colors],
   );
-  return { colorPreset, scheme, colors };
+  return { colorPreset, scheme: drawn, colors };
 }
 
 /** The key's island intents (`onIntent`), read through a ref: the listener is added once per key. */
