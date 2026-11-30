@@ -68,7 +68,10 @@ struct ReelPage: View, Equatable {
 
   var body: some View {
     ZStack {
-      if let url = URL.parse(reel.url) {
+      if reel.concealed {
+        // `ReelMediaGate`: while the reel is behind its warning nothing of its video is mounted.
+        ReelCover(warning: reel.warning, labels: labels, onReveal: { send("reveal") })
+      } else if let url = URL.parse(reel.url) {
         ReelVideo(
           url: url,
           poster: reel.poster.flatMap { URL.parse($0) },
@@ -129,6 +132,29 @@ struct ReelPage: View, Equatable {
 
   static func == (a: Self, b: Self) -> Bool {
     a.reel == b.reel && a.active == b.active && a.muted == b.muted && a.bottomInset == b.bottomInset
+  }
+}
+
+/// A reel behind its warning, as `SensitiveMediaCover` draws it on Android (opaque: no blur there):
+/// the eye, the warning (or "Sensitive content") and "Tap to reveal" on #191919, the whole page one
+/// press that reveals it. The author's row and the actions stay over it, as React Native's do.
+struct ReelCover: View {
+  let warning: String
+  let labels: VideoLabels
+  let onReveal: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .xs) {
+      Icon(.eyeOff).size(.lg).foregroundStyle(.white)
+      Text(warning.isEmpty ? labels.sensitive : warning).font(.md).weight(.semibold).foregroundStyle(.white).textAlign(.center)
+      Text(labels.tapToReveal).font(.sm).foregroundStyle(.white.opacity(0.6))
+    }
+    .padding(.horizontal, .xxl)
+    .frame(width: .full, height: .full)
+    // #191919 over the page's black: white at 0x19 / 0xff.
+    .background(.white.opacity(0.098))
+    .onPress { onReveal() }
+    .label(labels.tapToReveal)
   }
 }
 
