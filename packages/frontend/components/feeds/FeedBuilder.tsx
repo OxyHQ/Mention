@@ -26,8 +26,6 @@ import type {
   ModuleParamProperty,
 } from '@mention/shared-types';
 
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
-import { Textarea } from '@oxy.so/bloom/textarea';
 import { TagField, commitTag } from '@oxy.so/bloom/tag-field';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -44,6 +42,8 @@ import { GroupedSection as LGroupedSection, GroupedSectionItem as LGroupedSectio
 import { Field as LField, Search as LSearch, Toggle } from '@oxy.so/bloom-language/inputs';
 import { screen } from '@oxy.so/bloom-language/router';
 import { Slider as LSlider } from '@oxy.so/bloom-language/slider';
+
+import { TextEditor, TextField } from '@oxy.so/bloom-language/inputs';
 
 type MinimalUser = Pick<User, 'id' | 'username' | 'name' | 'avatar'>;
 type ModuleState = { enabled: boolean; params: Record<string, unknown> };
@@ -395,25 +395,14 @@ const SchemaParamField = ({
   }
 
   if (prop.type === 'number') {
-    return toElement(LField(label, Embed(<TextFieldInput
-      label={label}
-      placeholder={null}
-      keyboardType="numeric"
-      value={value == null ? '' : String(value)}
-      onValueChange={(txt) => {
-        if (txt.trim() === '') return onChange(undefined);
-        const n = Number(txt);
-        onChange(Number.isNaN(n) ? undefined : n);
-      }}
-    />)));
+    return toElement(LField(label, Embed(toElement(TextField([value == null ? '' : String(value), (txt) => {
+      if (txt.trim() === '') return onChange(undefined);
+      const n = Number(txt);
+      onChange(Number.isNaN(n) ? undefined : n);
+    }], label).placeholder(null).keyboard('numeric')))));
   }
 
-  return toElement(LField(label, Embed(<TextFieldInput
-    label={label}
-    placeholder={null}
-    value={typeof value === 'string' ? value : ''}
-    onValueChange={(txt) => onChange(txt)}
-  />)));
+  return toElement(LField(label, Embed(toElement(TextField([typeof value === 'string' ? value : '', (txt) => onChange(txt)], label).placeholder(null)))));
 };
 
 // One module: an enable toggle + (when enabled) its param editors.
@@ -797,21 +786,7 @@ export const FeedBuilder = screen(function FeedBuilder(
       />)))
     ) : (
       <ChipDraftContext.Provider value={chipDraftStore}>
-        {toElement(ScrollView(/* Details */ VStack(LField(t('feeds.builder.titleLabel'), Embed(<TextFieldInput
-          label={t('feeds.builder.titleLabel')}
-          value={title}
-          onValueChange={setTitle}
-          placeholder={t('feeds.builder.titlePlaceholder')}
-          maxLength={100}
-        />)), LDivider().spacing('md'), LField(t('feeds.builder.descriptionLabel'), Embed(<Textarea
-          value={description}
-          onValueChange={setDescription}
-          placeholder={t('feeds.builder.descriptionPlaceholder')}
-          maxLength={500}
-          autoResize
-          rows={2}
-          maxRows={6}
-        />))).padding('all', 'lg').background('mutedFill').corner('lg'), /* Visibility */ LGroupedSection(LGroupedSectionItem(t('feeds.builder.public')).chevron(false).trailing(Toggle([isPublic, handlePublicChange]).label(t('feeds.builder.public')))).title(t('feeds.builder.visibility')).caption(t('feeds.builder.publicDescription')), /* Mode */ LGroupedSection(LGroupedSectionItem(t('feeds.builder.ranked')).onPress(() => setMode('ranked')).chevron(false).trailing(Embed(<ModeCheck active={mode === 'ranked'} />)), LGroupedSectionItem(t('feeds.builder.chronological')).onPress(() => setMode('chronological')).chevron(false).trailing(Embed(<ModeCheck active={mode === 'chronological'} />))).title(t('feeds.builder.mode')).caption(t('feeds.builder.modeDescription')), /* Sources */ RawText(t('feeds.builder.sources')).font('md').weight('bold').foreground('foreground').margin('top', 'lg').margin('bottom', 'xs'), RawText(t('feeds.builder.sourcesDescription')).font('sm').foreground('muted').margin('bottom', 'sm'), Embed(<CategorizedModules
+        {toElement(ScrollView(/* Details */ VStack(LField(t('feeds.builder.titleLabel'), Embed(toElement(TextField([title, setTitle], t('feeds.builder.titleLabel')).placeholder(t('feeds.builder.titlePlaceholder')).maxLength(100)))), LDivider().spacing('md'), LField(t('feeds.builder.descriptionLabel'), Embed(toElement(TextEditor([description, setDescription]).placeholder(t('feeds.builder.descriptionPlaceholder')).maxLength(500).autoResize(6).rows(2))))).padding('all', 'lg').background('mutedFill').corner('lg'), /* Visibility */ LGroupedSection(LGroupedSectionItem(t('feeds.builder.public')).chevron(false).trailing(Toggle([isPublic, handlePublicChange]).label(t('feeds.builder.public')))).title(t('feeds.builder.visibility')).caption(t('feeds.builder.publicDescription')), /* Mode */ LGroupedSection(LGroupedSectionItem(t('feeds.builder.ranked')).onPress(() => setMode('ranked')).chevron(false).trailing(Embed(<ModeCheck active={mode === 'ranked'} />)), LGroupedSectionItem(t('feeds.builder.chronological')).onPress(() => setMode('chronological')).chevron(false).trailing(Embed(<ModeCheck active={mode === 'chronological'} />))).title(t('feeds.builder.mode')).caption(t('feeds.builder.modeDescription')), /* Sources */ RawText(t('feeds.builder.sources')).font('md').weight('bold').foreground('foreground').margin('top', 'lg').margin('bottom', 'xs'), RawText(t('feeds.builder.sourcesDescription')).font('sm').foreground('muted').margin('bottom', 'sm'), Embed(<CategorizedModules
           kind="sources"
           entries={catalog.sources}
           states={sourceStates}

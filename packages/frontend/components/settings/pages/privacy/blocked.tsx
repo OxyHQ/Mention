@@ -5,7 +5,6 @@ import { actorWriter } from '@/lib/actorCache';
 import { refreshPrivacyLists } from '@/services/privacyService';
 import { searchService } from '@/services/searchService';
 import { setPrivacyListMembership } from '@/hooks/usePrivacyControls';
-import { Button } from '@oxy.so/bloom/button';
 import { RiAddCircleLine } from '@oxy.so/bloom/icons/RiAddCircleLine';
 import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
 import {
@@ -276,20 +275,11 @@ export default function BlockedUsersScreen() {
     if (!userId || !user.name?.displayName) return null;
 
     return toElement(LGroupedSectionItem(user.name.displayName).wrapControl().description(`@${handle}`).trailing(Embed(<>
-      <Button
-        size="sm"
-        appearance="subtle"
-        tone="neutral"
-        onPress={() => !isBlocking && handleBlock(user)}
-        disabled={isBlocking}
-        accessibilityLabel={user.name.displayName}
-      >
-        {isBlocking ? (
-          toElement(LLoading().style('inline').size('sm'))
-        ) : (
-          toElement(Icon(RiAddCircleLine).size('22').foreground('primary'))
-        )}
-      </Button>
+      {toElement(LButton(Text(isBlocking ? (
+        toElement(LLoading().style('inline').size('sm'))
+      ) : (
+        toElement(Icon(RiAddCircleLine).size('22').foreground('primary'))
+      ))).size('sm').style('subtle').tint('neutral').onPress(() => !isBlocking && handleBlock(user)).disabled(isBlocking).label(user.name.displayName))}
     </>)), userId);
   })))) : null, Embed(searchQuery.length > 0 && !searching && searchResults.length === 0 && (
     <EmptyState compact illustration="search" title={t('settings.privacy.noUsersFound')} />

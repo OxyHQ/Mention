@@ -6,7 +6,6 @@ import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
 import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { accountNameMaxLength, getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountNode } from '@oxy.so/core';
@@ -138,14 +137,7 @@ export const OperatedAccountsScreen = screen(
     return Embed(<SignInRequired label={copy.signInRequired} description={copy.signInRequiredDesc}>
       {toElement(ScrollView(VStack(RawText(copy.createTitle).foreground('foreground').font('18').leading('28px').weight('bold'), RawText(copy.createSubtitle).foreground('muted').font('sm').margin('top', 'xs')).padding('horizontal', 'lg').padding('top', 'lg').padding('bottom', 'sm'), VStack(LField(undefined, Embed(<InputGroup>
         <InputGroupAddon>@</InputGroupAddon>
-        <TextFieldInput
-          label={copy.handleLabel}
-          placeholder={t('channels.handlePlaceholder', { defaultValue: 'handle' })}
-          value={handle}
-          onChangeText={setHandle}
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+        {toElement(TextField([handle, setHandle], copy.handleLabel).placeholder(t('channels.handlePlaceholder', { defaultValue: 'handle' })).autocapitalize('none').autocorrect(false))}
       </InputGroup>)).error(handleError
         ? t('channels.handleInvalid', {
             defaultValue: '3–30 characters: letters, numbers, _ or -',

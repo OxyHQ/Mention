@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 import { Chip } from '@oxy.so/bloom/chip';
 import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
 import { useScreenBack } from '@oxy.so/bloom/screen';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { logger } from '@oxy.so/core/logger';
@@ -183,16 +182,7 @@ export default Lscreen(function JobApplyScreen() {
     defaultValue: 'Cover note (optional)',
   })).placeholder(t('jobs.apply.coverNote', { defaultValue: 'Cover note (optional)' })).rows(5)).margin('top', 'md'), /* Not a TagField: a link needs the URL keyboard and no auto-capitalisation,
               which TagField's caret does not take, and a comma is legal in a URL. */ VStack(LField(t('jobs.apply.portfolio', { defaultValue: 'Portfolio links (optional)' }), Embed(<InputGroup>
-    <TextFieldInput
-      label={t('jobs.apply.addLink', { defaultValue: 'Add a link' })}
-      value={portfolioLinkDraft}
-      onChangeText={setPortfolioLinkDraft}
-      onSubmitEditing={addPortfolioLink}
-      autoCapitalize="none"
-      autoCorrect={false}
-      keyboardType="url"
-      returnKeyType="done"
-    />
+    {toElement(LTextField([portfolioLinkDraft, setPortfolioLinkDraft], t('jobs.apply.addLink', { defaultValue: 'Add a link' })).onSubmit(addPortfolioLink).autocapitalize('none').autocorrect(false).keyboard('url').submitLabel('done'))}
     <InputGroupAddon divider noPadding>
       {toElement(LButton(LText(t('common.add', { defaultValue: 'Add' }))).style('plain').tint('neutral').size('sm').onPress(addPortfolioLink).disabled(!portfolioLinkDraft.trim()))}
     </InputGroupAddon>

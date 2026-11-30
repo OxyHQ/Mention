@@ -69,12 +69,9 @@ export function VideoPreviewCard({
             </Text>
           )}
         </View>
-        <View className="min-w-0 flex-row gap-2 px-0.5">
-          {!clip && (
-            toElement(LAvatar(post.user.avatar ?? undefined, { variant: MEDIA_VARIANT_AVATAR }).size('md'))
-          )}
-          {toElement(VStack(RawText(title).font(!clip ? '16' : '14').leading(!clip ? 'normal' : '20px').weight('semibold').foreground('foreground').lines(2), author && author !== title && !clip ? RawText(author).font('14').leading('20px').foreground('muted').lines(1) : null, metadata ? RawText(metadata).font('xs').leading('16px').foreground('muted').lines(1) : null).frame({ minWidth: 'none' }).flex('1').spacing('xs'))}
-        </View>
+        {toElement(HStack(Embed(!clip && (
+          toElement(LAvatar(post.user.avatar ?? undefined, { variant: MEDIA_VARIANT_AVATAR }).size('md'))
+        )), VStack(RawText(title).font(!clip ? '16' : '14').leading(!clip ? 'normal' : '20px').weight('semibold').foreground('foreground').lines(2), author && author !== title && !clip ? RawText(author).font('14').leading('20px').foreground('muted').lines(1) : null, metadata ? RawText(metadata).font('xs').leading('16px').foreground('muted').lines(1) : null).frame({ minWidth: 'none' }).flex('1').spacing('xs')).padding('horizontal', '2xs').frame({ minWidth: 'none' }).spacing('sm'))}
       </Pressable>
     </Link>
   );

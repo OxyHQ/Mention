@@ -12,13 +12,10 @@ import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiCheckLine } from '@oxy.so/bloom/icons/RiCheckLine';
 import { RiCloseCircleLine } from '@oxy.so/bloom/icons/RiCloseCircleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
-import { Search } from '@oxy.so/bloom/search';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import {
   STARTER_PACK_MAX_DESCRIPTION_LENGTH,
   STARTER_PACK_MAX_NAME_LENGTH,
 } from '@mention/shared-types/list';
-import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -35,6 +32,8 @@ import { Card as LCard, Row } from '@oxy.so/bloom-language/containers';
 import { Field as LField } from '@oxy.so/bloom-language/inputs';
 import { screen } from '@oxy.so/bloom-language/router';
 import { SpinnerIcon as LSpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+
+import { Search as LSearch, TextEditor, TextField } from '@oxy.so/bloom-language/inputs';
 
 interface MemberProfile {
   id: string;
@@ -229,27 +228,9 @@ export default screen(function EditStarterPackScreen() {
     return ScrollView(Icon(RiCloseCircleLine).size('3xl').foreground('muted'), RawText(error).foreground('muted').font('16').leading('normal').textAlign('center'), VStack(RawText('Try again').foreground('primary').font('14').leading('20px').weight('semibold')).onPress(load).pressFade()).contentView((v) => v.padding('horizontal', '3xl').align('center').justify('center').spacing('md').grow()).header(Embed(header));
   }
 
-  return ScrollView(VStack(LField('Name', Embed(<TextFieldInput
-    label="Name"
-    value={name}
-    onChangeText={setName}
-    maxLength={STARTER_PACK_MAX_NAME_LENGTH}
-    placeholder="e.g. Tech people to follow"
-  />)), LField('Description', Embed(<Textarea
-    value={description}
-    onChangeText={setDescription}
-    maxLength={STARTER_PACK_MAX_DESCRIPTION_LENGTH}
-    placeholder="What is this starter pack about?"
-    rows={3}
-  />)), /* Add accounts: themed Bloom search field + result rows. The
+  return ScrollView(VStack(LField('Name', Embed(toElement(TextField([name, setName], 'Name').maxLength(STARTER_PACK_MAX_NAME_LENGTH).placeholder('e.g. Tech people to follow')))), LField('Description', Embed(toElement(TextEditor([description, setDescription]).maxLength(STARTER_PACK_MAX_DESCRIPTION_LENGTH).placeholder('What is this starter pack about?').rows(3)))), /* Add accounts: themed Bloom search field + result rows. The
                 description carries the member count; at capacity the error
-                replaces it and says why the field no longer accepts input. */ LField('Add accounts', Embed(<Search
-    label="Search people"
-    value={search}
-    onChangeText={setSearch}
-    onClearText={() => setSearch('')}
-    editable={!atCapacity}
-  />)).description(`${members.length}/${MAX_MEMBERS}`).error(atCapacity ? 'This starter pack is full. Remove an account to add another.' : null)).spacing('md').margin('bottom', 'md'), Embed(results.length > 0 ? (
+                replaces it and says why the field no longer accepts input. */ LField('Add accounts', Embed(toElement(LSearch([search, setSearch]).label('Search people').onClearText(() => setSearch('')).editable(!atCapacity)))).description(`${members.length}/${MAX_MEMBERS}`).error(atCapacity ? 'This starter pack is full. Remove an account to add another.' : null)).spacing('md').margin('bottom', 'md'), Embed(results.length > 0 ? (
     toElement(LCard(Embed(results.map((u, index) => {
       const already = memberIdSet.has(u.id);
       const busy = pendingIds.has(u.id);

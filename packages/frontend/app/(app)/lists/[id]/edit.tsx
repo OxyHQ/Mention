@@ -6,7 +6,6 @@ import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocalSearchParams } from '@/lib/navigation/router';
-import { Search } from '@oxy.so/bloom/search';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -15,18 +14,19 @@ import { RiCheckboxCircleFill } from '@oxy.so/bloom/icons/RiCheckboxCircleFill';
 import { RiIndeterminateCircleFill } from '@oxy.so/bloom/icons/RiIndeterminateCircleFill';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
-
 import { listsService } from '@/services/listsService';
+
 import { logger } from '@oxy.so/core/logger';
 import { actorWriter } from '@/lib/actorCache';
 import type { User } from '@oxy.so/core';
 import { displayNameOrHandle } from '@/utils/displayName';
-
 import { Avatar as LAvatar, Divider as LDivider, Embed, HStack, Header, Icon, RawText, ScrollView, VStack, toElement } from '@oxy.so/bloom-language';
+
 import { Card as LCard } from '@oxy.so/bloom-language/containers';
 import { Field as LField } from '@oxy.so/bloom-language/inputs';
 import { screen } from '@oxy.so/bloom-language/router';
 import { SpinnerIcon as LSpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
+import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
 
 interface MemberProfile {
   id: string;
@@ -190,12 +190,7 @@ const EditListMembersScreen = screen(function EditListMembersScreen() {
     return ScrollView(Icon(RiAlertLine).size('3xl').foreground('muted'), RawText(error).foreground('muted').font('16').leading('normal').textAlign('center'), VStack(RawText(t('common.retry', { defaultValue: 'Try again' })).foreground('primary').font('14').leading('20px').weight('semibold')).onPress(load).pressFade()).contentView((v) => v.padding('horizontal', '3xl').align('center').justify('center').spacing('md').grow()).header(Embed(header));
   }
 
-  return ScrollView(LField(t('lists.edit.addMembers', { defaultValue: 'Add members' }), Embed(<Search
-    label={t('lists.create.searchUsersPlaceholder', { defaultValue: 'Search users' })}
-    value={search}
-    onChangeText={setSearch}
-    onClearText={() => setSearch('')}
-  />)).margin('bottom', '10'), Embed(results.length > 0 ? (
+  return ScrollView(LField(t('lists.edit.addMembers', { defaultValue: 'Add members' }), Embed(toElement(LSearch([search, setSearch]).label(t('lists.create.searchUsersPlaceholder', { defaultValue: 'Search users' })).onClearText(() => setSearch(''))))).margin('bottom', '10'), Embed(results.length > 0 ? (
     toElement(LCard(Embed(results.map((u, index) => {
       const already = memberIdSet.has(u.id);
       const busy = pendingIds.has(u.id);

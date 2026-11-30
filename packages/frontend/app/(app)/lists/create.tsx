@@ -3,13 +3,10 @@ import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import React, { useCallback, useState } from 'react';
 import { TouchableOpacity } from 'react-native';
-import { Search } from '@oxy.so/bloom/search';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import {
   ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH,
   ACCOUNT_LIST_MAX_TITLE_LENGTH,
 } from '@mention/shared-types/list';
-import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
 import { listsService } from '@/services/listsService';
 import { useRouter } from '@/lib/navigation/router';
@@ -23,6 +20,8 @@ import { Divider as LDivider, Embed, HStack, Header, RawText, ScrollView, VStack
 import { Card as LCard } from '@oxy.so/bloom-language/containers';
 import { Field as LField, Toggle } from '@oxy.so/bloom-language/inputs';
 import { screen } from '@oxy.so/bloom-language/router';
+
+import { Search as LSearch, TextEditor, TextField } from '@oxy.so/bloom-language/inputs';
 
 type MinimalUser = Pick<User, 'id' | 'username' | 'name' | 'avatar'>;
 
@@ -75,24 +74,7 @@ const CreateListScreen = screen(function CreateListScreen() {
         'Lists group the accounts you want to read together. The ones you create or follow appear here.',
     })}
   >
-    {toElement(ScrollView(VStack(LField(t('lists.create.titleLabel'), Embed(<TextFieldInput
-      label={t('lists.create.titleLabel')}
-      value={title}
-      onChangeText={setTitle}
-      maxLength={ACCOUNT_LIST_MAX_TITLE_LENGTH}
-      placeholder={t('lists.create.titlePlaceholder')}
-    />)), LField(t('lists.create.descriptionLabel'), Embed(<Textarea
-      value={description}
-      onChangeText={setDescription}
-      maxLength={ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH}
-      placeholder={t('lists.create.descriptionPlaceholder')}
-      rows={3}
-    />)), HStack(RawText(t('lists.create.publicLabel')).font('14').leading('20px').foreground('muted'), Toggle([isPublic, setIsPublic]).label(t('lists.create.publicLabel'))).align('center').justify('between'), LField(t('lists.create.addMembers'), Embed(<Search
-      label={t('lists.create.searchUsersPlaceholder')}
-      value={search}
-      onChangeText={setSearch}
-      onClearText={() => setSearch('')}
-    />)).margin('top', 'md')).spacing('md').margin('bottom', '10'), Embed(results.length > 0 ? (
+    {toElement(ScrollView(VStack(LField(t('lists.create.titleLabel'), Embed(toElement(TextField([title, setTitle], t('lists.create.titleLabel')).maxLength(ACCOUNT_LIST_MAX_TITLE_LENGTH).placeholder(t('lists.create.titlePlaceholder'))))), LField(t('lists.create.descriptionLabel'), Embed(toElement(TextEditor([description, setDescription]).maxLength(ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH).placeholder(t('lists.create.descriptionPlaceholder')).rows(3)))), HStack(RawText(t('lists.create.publicLabel')).font('14').leading('20px').foreground('muted'), Toggle([isPublic, setIsPublic]).label(t('lists.create.publicLabel'))).align('center').justify('between'), LField(t('lists.create.addMembers'), Embed(toElement(LSearch([search, setSearch]).label(t('lists.create.searchUsersPlaceholder')).onClearText(() => setSearch(''))))).margin('top', 'md')).spacing('md').margin('bottom', '10'), Embed(results.length > 0 ? (
       toElement(LCard(Embed(results.map((u, index) => (
         <React.Fragment key={u.id}>
           {index > 0 && toElement(LDivider())}

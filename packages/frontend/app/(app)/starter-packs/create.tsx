@@ -2,13 +2,10 @@ import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSe
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import React, { useCallback, useState } from 'react';
 import { TouchableOpacity } from 'react-native';
-import { Search } from '@oxy.so/bloom/search';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import {
   STARTER_PACK_MAX_DESCRIPTION_LENGTH,
   STARTER_PACK_MAX_NAME_LENGTH,
 } from '@mention/shared-types/list';
-import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useQueryClient } from '@tanstack/react-query';
@@ -25,6 +22,8 @@ import { Divider as LDivider, Embed, HStack, Header, RawText, ScrollView, VStack
 import { Card as LCard } from '@oxy.so/bloom-language/containers';
 import { Field as LField } from '@oxy.so/bloom-language/inputs';
 import { screen } from '@oxy.so/bloom-language/router';
+
+import { Search as LSearch, TextEditor, TextField } from '@oxy.so/bloom-language/inputs';
 
 type MinimalUser = Pick<User, 'id' | 'username' | 'name' | 'avatar'>;
 
@@ -84,24 +83,7 @@ export default screen(function CreateStarterPackScreen() {
       defaultValue: 'A starter pack is a set of accounts you recommend following together.',
     })}
   >
-    {toElement(ScrollView(VStack(LField('Name', Embed(<TextFieldInput
-      label="Name"
-      value={name}
-      onChangeText={setName}
-      maxLength={STARTER_PACK_MAX_NAME_LENGTH}
-      placeholder="e.g. Tech people to follow"
-    />)), LField('Description', Embed(<Textarea
-      value={description}
-      onChangeText={setDescription}
-      maxLength={STARTER_PACK_MAX_DESCRIPTION_LENGTH}
-      placeholder={t('starterPacks.descriptionPlaceholder')}
-      rows={3}
-    />)), LField(`Add accounts (${members.length}/150)`, Embed(<Search
-      label={t('starterPacks.searchUsersPlaceholder')}
-      value={search}
-      onChangeText={setSearch}
-      onClearText={() => setSearch('')}
-    />)).margin('top', 'md')).spacing('md').margin('bottom', '10'), Embed(results.length > 0 ? (
+    {toElement(ScrollView(VStack(LField('Name', Embed(toElement(TextField([name, setName], 'Name').maxLength(STARTER_PACK_MAX_NAME_LENGTH).placeholder('e.g. Tech people to follow')))), LField('Description', Embed(toElement(TextEditor([description, setDescription]).maxLength(STARTER_PACK_MAX_DESCRIPTION_LENGTH).placeholder(t('starterPacks.descriptionPlaceholder')).rows(3)))), LField(`Add accounts (${members.length}/150)`, Embed(toElement(LSearch([search, setSearch]).label(t('starterPacks.searchUsersPlaceholder')).onClearText(() => setSearch(''))))).margin('top', 'md')).spacing('md').margin('bottom', '10'), Embed(results.length > 0 ? (
       toElement(LCard(Embed(results.map((u, index) => (
         <React.Fragment key={u.id}>
           {index > 0 && toElement(LDivider())}
