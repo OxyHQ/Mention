@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { usePostsStore, useUserFeedSelector } from '@/stores/postsStore';
 import type { FeedItem } from '@/db';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { useAdvancePastEmptyPages } from '@/hooks/useAdvancePastEmptyPages';
 
 const PROFILE_MEDIA_FEED_LIMIT = 50;
 const PROFILE_POSTS_FEED_LIMIT = 60;
+/** One empty list, so a grid with nothing to show keeps one `items` identity. */
+const NO_ITEMS: FeedItem[] = [];
 
 interface ProfileMediaFeedArgs {
   userId?: string;
@@ -57,7 +60,9 @@ export function useProfileMediaFeed({
     if (!userId || (isPrivate && !isOwnProfile)) return;
 
     const isLoaded = !!primaryFeed && !primaryFeed.isLoading;
-    const isEmpty = (primaryFeed?.items?.length || 0) === 0;
+    // Empty AND at its end: an empty page that continues is read past first.
+    const isEmpty =
+      (primaryFeed?.items?.length || 0) === 0 && !(primaryFeed?.hasMore && primaryFeed.nextCursor);
     const postsLoaded = !!postsFeed;
 
     if (isLoaded && isEmpty && !postsLoaded) {
@@ -69,22 +74,29 @@ export function useProfileMediaFeed({
     primaryFeed,
     primaryFeed?.isLoading,
     primaryFeed?.items?.length,
+    primaryFeed?.hasMore,
+    primaryFeed?.nextCursor,
     postsFeed,
     fetchUserFeed,
     isPrivate,
     isOwnProfile,
   ]);
 
-  const items = useMemo<FeedItem[]>(
-    () => (primaryFeed?.items?.length ? primaryFeed.items : postsFeed?.items || []),
-    [primaryFeed?.items, postsFeed?.items],
-  );
+  const items: FeedItem[] = primaryFeed?.items?.length
+    ? primaryFeed.items
+    : (postsFeed?.items ?? NO_ITEMS);
+
+  // The feed the next page comes from: the filtered one while it holds rows or
+  // continues, the fallback once it has ended empty.
+  const usingPrimaryFeed =
+    (primaryFeed?.items?.length ?? 0) > 0 ||
+    Boolean(primaryFeed?.hasMore && primaryFeed.nextCursor) ||
+    !postsFeed;
+  const activeFeed = usingPrimaryFeed ? primaryFeed : postsFeed;
 
   const loadMore = useCallback(() => {
     if (!userId || (isPrivate && !isOwnProfile)) return;
 
-    const usingPrimaryFeed = (primaryFeed?.items?.length ?? 0) > 0 || !postsFeed;
-    const activeFeed = usingPrimaryFeed ? primaryFeed : postsFeed;
     const type = usingPrimaryFeed ? filter : 'posts';
     if (!activeFeed || activeFeed.isLoading || !activeFeed.hasMore || !activeFeed.nextCursor)
       return;
@@ -94,13 +106,23 @@ export function useProfileMediaFeed({
       cursor: activeFeed.nextCursor,
       limit: type === 'posts' ? PROFILE_POSTS_FEED_LIMIT : PROFILE_MEDIA_FEED_LIMIT,
     });
-  }, [fetchUserFeed, filter, isOwnProfile, isPrivate, primaryFeed, postsFeed, userId]);
+  }, [fetchUserFeed, filter, isOwnProfile, isPrivate, activeFeed, usingPrimaryFeed, userId]);
+
+  const restorationKey = JSON.stringify(viewerQueryKeys.feed(viewerId, filter, userId));
+  useAdvancePastEmptyPages({
+    feedKey: restorationKey,
+    empty: items.length === 0,
+    hasMore: Boolean(activeFeed?.hasMore && activeFeed.nextCursor),
+    isLoading: Boolean(primaryFeed?.isLoading || postsFeed?.isLoading),
+    failed: Boolean(activeFeed?.error),
+    loadMore,
+  });
 
   return {
     primaryFeed,
     postsFeed,
     items,
     loadMore,
-    restorationKey: JSON.stringify(viewerQueryKeys.feed(viewerId, filter, userId)),
+    restorationKey,
   };
 }

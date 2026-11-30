@@ -397,6 +397,43 @@ describe('GET /notifications sensitive-content gating', () => {
     expect(JSON.stringify(body)).not.toContain(SENSITIVE_TEXT);
   });
 
+  it.each([
+    ['the classifier', { postClassification: { sensitive: true } }],
+    ['an adult hashtag', { hashtags: ['nsfw'] }],
+    [
+      'its origin',
+      { federation: { activityId: `https://remote.test/${scope.name}/quoted`, sensitive: true } },
+    ],
+  ] as Array<[string, Partial<PostRecordInput>]>)(
+    'drops the embed of a quote whose quoted post only %s flagged',
+    async (_label, flag) => {
+      const viewer = viewerId();
+      const quotedId = await seedReferencedPost(SENSITIVE_TEXT, flag);
+      const quoteId = await seedReferencedPost('look at this', { quoteOf: quotedId });
+      await seedNotification(viewer, 'post', quoteId);
+
+      const body = await fetchPage(viewer);
+
+      expect(body.notifications[0].post).toBeUndefined();
+      expect(JSON.stringify(body)).not.toContain(SENSITIVE_TEXT);
+    },
+  );
+
+  it('keeps the preview when somebody quotes the viewer’s own sensitive post', async () => {
+    const viewer = viewerId();
+    const mine = await seedReferencedPost(SENSITIVE_TEXT, {
+      oxyUserId: viewer,
+      metadata: { isSensitive: true },
+    });
+    const quoteId = await seedReferencedPost('quoting you', { quoteOf: mine });
+    await seedNotification(viewer, 'post', quoteId);
+
+    const body = await fetchPage(viewer);
+
+    expect(body.notifications[0].preview).toBe('quoting you');
+    expect(body.notifications[0].post).toMatchObject({ id: quoteId });
+  });
+
   it('embeds the hydrated post of an UNGATED `post` notification', async () => {
     // The vacuity floor for the case above: the embed has to be reachable at
     // all, or "no embed" proves nothing about the gate.

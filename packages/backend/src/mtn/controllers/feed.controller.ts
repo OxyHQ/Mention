@@ -300,12 +300,12 @@ function firstAuthorPageOf(
 async function resolveAuthorFeedPending(
   descriptor: FeedDescriptor,
   cursor: string | undefined,
-  response: SlicedFeedResponse,
+  foundPosts: number,
   viewer: ProfileViewer,
 ): Promise<boolean> {
   const authorId = firstAuthorPageOf(descriptor, cursor);
   if (!authorId) return false;
-  if (response.items.length > 0) {
+  if (foundPosts > 0) {
     // A profile that already has posts is refreshed in the background, so an
     // account nobody follows does not stay frozen at its first import.
     federatedProfileSync.refreshOnProfileView(authorId, viewer);
@@ -663,6 +663,9 @@ class MtnFeedController {
       } else {
         response = await runFeed();
       }
+      // What the sources found, before this viewer's own rules narrow the page:
+      // a page those rules empty is not an author nobody has imported yet.
+      const foundPosts = response.items.length;
 
       // Filter out posts from blocked/muted users
       if (privacyState && privacyState.excludedUserIds.size > 0) {
@@ -678,7 +681,9 @@ class MtnFeedController {
       // A flat page (saved, likes, feedgen, the popular fallback) has no slices
       // for the tuners to see, so its gate is applied to the items themselves.
       if (hideSensitive && response.slices.length === 0) {
-        response.items = response.items.filter((post) => !showsSensitivePost(post));
+        response.items = response.items.filter(
+          (post) => !showsSensitivePost(post, { viewerId: currentUserId }),
+        );
         response.totalCount = response.items.length;
       }
 
@@ -706,7 +711,7 @@ class MtnFeedController {
       // report `pending` so the client polls rather than showing an empty
       // profile. No-op for every other descriptor and for pages that have items.
       const viewer = profileViewerOf(req);
-      const pending = await resolveAuthorFeedPending(descriptor, cursor, response, viewer);
+      const pending = await resolveAuthorFeedPending(descriptor, cursor, foundPosts, viewer);
       if (pending) {
         response.pending = true;
       }
@@ -714,7 +719,7 @@ class MtnFeedController {
       // kept for people: the next signed-out reader builds one and starts the import.
       const crawlerEmptyProfile =
         viewer.crawler &&
-        response.items.length === 0 &&
+        foundPosts === 0 &&
         firstAuthorPageOf(descriptor, cursor) !== undefined;
 
       // Plan this page's recommendation-card placements. Pure, synchronous, and

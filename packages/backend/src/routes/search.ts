@@ -499,7 +499,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
           (post) =>
             // The query above reads each row's own flags; a quote's or a boost's
             // embedded post is only known once hydrated.
-            (showSensitiveContent || !showsSensitivePost(post)) &&
+            (showSensitiveContent || !showsSensitivePost(post, { viewerId: currentUserId })) &&
             !isMutedSubject(
               compiledMuteWords,
               {

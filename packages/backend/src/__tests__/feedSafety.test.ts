@@ -92,3 +92,47 @@ describe('feedSafety — showsSensitivePost (hydrated posts)', () => {
     expect(showsSensitivePost({ ...clean, repost: { originalPost: quote } })).toBe(true);
   });
 });
+
+describe('feedSafety — showsSensitivePost never withholds the viewer’s own post', () => {
+  const theirs = { id: 'x', user: { id: 'author' }, metadata: { isSensitive: true } };
+  const mine = { user: { id: 'me' }, metadata: { isSensitive: false } };
+  const me = { viewerId: 'me' };
+
+  it('keeps their own flagged post, however ownership shows', () => {
+    expect(showsSensitivePost({ ...theirs, user: { id: 'me' } }, me)).toBe(false);
+    expect(showsSensitivePost({ ...theirs, viewerState: { isOwner: true } }, me)).toBe(false);
+    expect(showsSensitivePost({ ...theirs, viewerState: { isCollaborator: true } }, me)).toBe(
+      false,
+    );
+    expect(
+      showsSensitivePost(theirs, { viewerId: 'me', operatedAccountIds: new Set(['author']) }),
+    ).toBe(false);
+  });
+
+  it('keeps their own boost or quote of someone else’s flagged post', () => {
+    expect(showsSensitivePost({ ...mine, repost: { originalPost: theirs } }, me)).toBe(false);
+    expect(showsSensitivePost({ ...mine, quotedPost: theirs }, me)).toBe(false);
+  });
+
+  it('keeps someone else’s quote of their flagged post', () => {
+    const quote = {
+      user: { id: 'other' },
+      metadata: {},
+      quotedPost: { ...theirs, user: { id: 'me' } },
+    };
+    expect(showsSensitivePost(quote, me)).toBe(false);
+    expect(showsSensitivePost(quote, { viewerId: 'third' })).toBe(true);
+  });
+
+  it('exempts nothing for a viewer who is signed out', () => {
+    expect(showsSensitivePost({ ...theirs, viewerState: { isOwner: true } })).toBe(true);
+  });
+
+  it('does not judge the post the viewer opened where another embeds it', () => {
+    const quote = { user: { id: 'other' }, metadata: {}, quotedPost: theirs };
+    expect(showsSensitivePost(quote, { openedPostId: 'x' })).toBe(false);
+    expect(
+      showsSensitivePost({ ...quote, metadata: { isSensitive: true } }, { openedPostId: 'x' }),
+    ).toBe(true);
+  });
+});

@@ -38,6 +38,7 @@ import {
 } from '../services/feed/UserPreferenceService';
 import { affinityEventService } from '../services/feed/AffinityEventService';
 import { postHydrationService } from '../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { loadUserSettings } from '../db/userProfile/userSettingsRepository';
@@ -1178,7 +1179,12 @@ class FeedController {
         publicReferencesOnly: true,
         includeLinkMetadata: true,
       });
-      const items = hydrated.filter((post) => post?.id && post.user?.id);
+      // The quoted post is the one the reader opened: a sensitive subject does
+      // not empty its own quotes page.
+      const items = await withholdSensitivePosts(
+        hydrated.filter((post) => post?.id && post.user?.id),
+        { viewerId: currentUserId, openedPostId: postId },
+      );
       const anchor = hasMore ? slicedPosts[slicedPosts.length - 1] : undefined;
       const nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
 
@@ -1376,7 +1382,10 @@ class FeedController {
         maxDepth: 1,
         includeLinkMetadata: true,
       });
-      return res.json({ item: hydrated || null });
+      const [shown] = await withholdSensitivePosts(hydrated ? [hydrated] : [], {
+        viewerId: currentUserId,
+      });
+      return res.json({ item: shown ?? null });
     } catch (error) {
       logger.error('Error fetching pinned post', error);
       res.status(500).json({ error: 'Failed to fetch pinned post' });

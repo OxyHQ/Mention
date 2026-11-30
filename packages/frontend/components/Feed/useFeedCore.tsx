@@ -22,6 +22,7 @@ import { classifyFeedFailure, logFeedFailure } from '@/utils/feedRetry';
 import { FeedHeader } from './FeedHeader';
 import { FeedFooter } from './FeedFooter';
 import { FeedEmptyState } from './FeedEmptyState';
+import { useAdvancePastEmptyPages } from '@/hooks/useAdvancePastEmptyPages';
 import { useHoldForLeading } from './holdForLeading';
 import { type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
@@ -182,6 +183,15 @@ export function useFeedCore(props: FeedProps) {
     () => boundFeedRows(allFeedRows, previewLimit),
     [allFeedRows, previewLimit],
   );
+
+  useAdvancePastEmptyPages({
+    feedKey: feedState.feedScrollKey,
+    empty: allFeedRows.length === 0,
+    hasMore: previewLimit === undefined && feedState.hasMore,
+    isLoading: feedState.isLoading,
+    failed: Boolean(feedState.error),
+    loadMore: feedLoadMore,
+  });
 
   const holdForLeading = useHoldForLeading(
     merged.leadingPending,

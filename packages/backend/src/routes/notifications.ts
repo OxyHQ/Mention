@@ -411,7 +411,11 @@ const listNotificationsHandler = async (req: AuthRequest, res: Response) => {
         if (
           !isOwnPost &&
           !showSensitiveContent &&
-          (gatedPostIds.has(post.id) || showsSensitivePost(post))
+          (gatedPostIds.has(post.id) ||
+            showsSensitivePost(post, {
+              viewerId: userId,
+              operatedAccountIds: operatedChannelIds,
+            }))
         ) {
           continue;
         }

@@ -310,14 +310,18 @@ function authorAccountAgeMs(post: CandidatePost, ctx: FeedEngineContext): number
 }
 
 /**
- * `safety`: the single sensitive/NSFW gate (wraps {@link feedSafety}). Always
- * drops sensitive posts — no viewer opt-in bypass.
+ * `safety`: the single sensitive/NSFW gate (wraps {@link feedSafety}). Drops
+ * sensitive posts; where the definition honours the viewer's preference
+ * (`allowViewerPreference`), an opted-in viewer keeps them, and every viewer
+ * keeps their own.
  */
 export const safetyFilter: FilterModule = {
   id: 'safety',
   kind: 'filter',
   keep: (post, ctx, params) =>
-    (params.allowViewerPreference === true && ctx.showSensitiveContent === true) ||
+    (params.allowViewerPreference === true &&
+      (ctx.showSensitiveContent === true ||
+        (Boolean(ctx.currentUserId) && post.oxyUserId === ctx.currentUserId))) ||
     !isSensitivePost(post),
 };
 

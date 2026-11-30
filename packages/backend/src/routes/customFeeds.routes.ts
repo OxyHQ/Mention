@@ -28,6 +28,7 @@ import { buildCustomFeedDefinition } from '../mtn/feed/definitions/customFeedDef
 import { loadViewerFeedContext } from '../mtn/feed/feedContext';
 import { languageLadder, requestLanguageCandidates } from '../utils/viewerLanguage';
 import { feedEngine } from '../mtn/feed/engine/FeedEngine';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { resolveUserSummaries, degradedActorSummary } from '../services/posts/PostHydrationService';
 import { createScopedOxyClient, getServiceOxyClient } from '../utils/oxyHelpers';
 import { safetyRequesterFor } from '../utils/safetyRequester';
@@ -926,12 +927,14 @@ router.get('/:id/timeline', validateObjectId('id'), async (req: AuthRequest, res
     context.safetyRequester = safetyRequesterFor(req);
     const response = await feedEngine.run(definition, context, { cursor, limit });
 
+    const items = await withholdSensitivePosts(response.items, { viewerId: userId });
+
     // The frontend Feed component expects `items` to be posts directly.
     res.json({
-      items: response.items,
+      items,
       hasMore: response.hasMore,
       nextCursor: response.nextCursor,
-      totalCount: response.totalCount,
+      totalCount: items.length,
     });
   } catch (error) {
     // The engine's typed answers (503 a source is down, 410 the cursor expired)

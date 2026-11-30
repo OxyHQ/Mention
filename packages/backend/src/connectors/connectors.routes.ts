@@ -49,6 +49,7 @@ import { stripAtprotoHandlePrefix } from '@mention/shared-types/handle';
 import { classifyQuery } from './resolve';
 import { DeliveryAuthorizationDeniedError } from '@oxy.so/federation/node';
 import { postHydrationService } from '../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
@@ -857,7 +858,12 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
       includeLinkMetadata: false,
     });
 
-    return res.json({ posts: hydrated, hasMore, nextCursor, syncing: false });
+    return res.json({
+      posts: await withholdSensitivePosts(hydrated, { viewerId: req.user?.id }),
+      hasMore,
+      nextCursor,
+      syncing: false,
+    });
   } catch (err) {
     logger.error('Federation actor posts error:', err);
     return res.status(500).json({ error: 'Failed to fetch posts' });

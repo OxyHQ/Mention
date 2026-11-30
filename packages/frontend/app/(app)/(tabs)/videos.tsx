@@ -1406,7 +1406,11 @@ export default function VideosScreen() {
     armedIndexRef.current = index;
     setArmedIndex(index);
   }, []);
-  const activeRadius = armedIndex === currentVisibleIndex ? ACTIVE_WINDOW_RADIUS : 0;
+  // A covered slide builds no player, so it never reports a buffer and there is
+  // no playback for a neighbour to starve: the neighbours load at once.
+  const activeCovered = concealedIds.has(posts[currentVisibleIndex]?.id ?? '');
+  const activeRadius =
+    activeCovered || armedIndex === currentVisibleIndex ? ACTIVE_WINDOW_RADIUS : 0;
 
   // The reel plays edge to edge, under the app's bottom bar; its controls clear it.
 
@@ -1478,28 +1482,24 @@ export default function VideosScreen() {
   // list is dropped instead of applied. The length is mirrored into a ref (as
   // the pagination state above is) because the surface that reports the end is
   // unmounting, and its callback closes over the render BEFORE the rebuild.
-  // The session walks only the videos the reader may already see, so "next"
-  // inside the OS window never plays one that is still behind its warning.
-  const sessionPosts = useMemo(
-    () => (concealedIds.size === 0 ? posts : posts.filter((post) => !concealedIds.has(post.id))),
-    [posts, concealedIds],
-  );
-  const sessionListRef = useRef({ posts, sessionPosts });
+  const postsLengthRef = useRef(posts.length);
   useEffect(() => {
-    sessionListRef.current = { posts, sessionPosts };
-  }, [posts, sessionPosts]);
+    postsLengthRef.current = posts.length;
+  }, [posts.length]);
 
   const handleSessionEnded = useCallback(
-    (cursor: number) => {
-      const lists = sessionListRef.current;
-      const endedOn = lists.sessionPosts[cursor];
-      if (!endedOn) return;
-      const index = lists.posts.indexOf(endedOn);
-      if (index < 0) return;
+    (index: number) => {
+      if (index >= postsLengthRef.current) return;
       setCurrentVisibleIndex(index);
       goToIndex(index, false);
     },
     [goToIndex, setCurrentVisibleIndex],
+  );
+
+  // "Next" inside the OS window never plays a video still behind its warning.
+  const canPlayInSession = useCallback(
+    (post: VideoPost) => !concealedIds.has(post.id),
+    [concealedIds],
   );
 
   const {
@@ -1510,7 +1510,8 @@ export default function VideosScreen() {
     goToNext: pipGoToNext,
     goToPrevious: pipGoToPrevious,
   } = useVideoPipSession({
-    items: sessionPosts,
+    items: posts,
+    canPlay: canPlayInSession,
     onEnded: handleSessionEnded,
     loadMore: handleLoadMore,
     hasMore,
@@ -1699,7 +1700,8 @@ export default function VideosScreen() {
     async (post: VideoPost) => {
       try {
         const postUrl = postPermalink(post.id);
-        const contentText = post?.content?.text || '';
+        // The caption of a video the reader has not opened is not passed on.
+        const contentText = concealedIds.has(post.id) ? '' : post?.content?.text || '';
         const user = post?.user;
         const name = user?.name?.displayName ?? t('common.someone');
         const handle = getNormalizedUserHandle(user) || '';
@@ -1720,7 +1722,7 @@ export default function VideosScreen() {
         toast(t('videos.share_failed'), { type: 'error' });
       }
     },
-    [t],
+    [t, concealedIds],
   );
 
   const handleMuteChange = useCallback((muted: boolean) => {

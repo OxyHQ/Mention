@@ -63,3 +63,13 @@ describe('filterSensitiveContent', () => {
     ).toEqual([['reply']]);
   });
 });
+
+describe('filterSensitiveContent — the viewer’s own posts', () => {
+  it('keeps them for their author and drops them for anybody else', () => {
+    const own = slice([{ id: 'mine', sensitive: true }]);
+    Object.assign(own.items[0].post, { user: { id: 'me' } });
+
+    expect(ids(filterSensitiveContent([own], { ...hide, viewerId: 'me' }))).toEqual([['mine']]);
+    expect(ids(filterSensitiveContent([own], { ...hide, viewerId: 'other' }))).toEqual([]);
+  });
+});

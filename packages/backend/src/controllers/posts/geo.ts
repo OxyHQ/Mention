@@ -15,6 +15,7 @@ import { CHRONO_DESC, findPostRecords } from '../../db/posts/postRepository';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { logger } from '../../utils/logger';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../../utils/hydrationOptions';
 import { config } from '../../config';
 import { queryString } from '../../utils/queryParams';
@@ -93,12 +94,13 @@ export const getNearbyPosts = async (req: AuthRequest, res: Response) => {
       includeLinkMetadata: false,
     });
 
+    const shown = await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id });
     res.json({
-      posts: hydratedPosts,
+      posts: shown,
       center: { latitude, longitude },
       radius: radiusMeters,
       locationType,
-      count: hydratedPosts.length,
+      count: shown.length,
     });
   } catch (error) {
     logger.error('Error fetching nearby posts', error);
@@ -161,11 +163,12 @@ export const getPostsInArea = async (req: AuthRequest, res: Response) => {
       includeLinkMetadata: false,
     });
 
+    const shown = await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id });
     res.json({
-      posts: hydratedPosts,
+      posts: shown,
       boundingBox: { north: northLat, south: southLat, east: eastLng, west: westLng },
       locationType,
-      count: hydratedPosts.length,
+      count: shown.length,
     });
   } catch (error) {
     logger.error('Error fetching posts in area', error);
@@ -213,12 +216,13 @@ export const getNearbyPostsBothLocations = async (req: AuthRequest, res: Respons
       includeLinkMetadata: true,
     });
 
+    const shown = await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id });
     res.json({
-      posts: hydratedPosts,
+      posts: shown,
       center: { latitude, longitude },
       radius: radiusMeters,
       locationType: 'both',
-      count: hydratedPosts.length,
+      count: shown.length,
     });
   } catch (error) {
     logger.error('Error fetching nearby posts (both locations)', error);

@@ -138,29 +138,61 @@ export function isSensitivePost(post: FeedSafetyPostShape | null | undefined): b
 }
 
 /**
- * The part of a HYDRATED post {@link showsSensitivePost} reads: its own flag and
- * every post embedded in it.
+ * The part of a HYDRATED post {@link showsSensitivePost} reads: its own flag, who
+ * wrote it, and every post embedded in it. `metadata.isSensitive` is hydration's
+ * effective verdict ({@link isSensitivePost} over the stored record).
  */
 export interface RenderedPostSafetyShape {
+  id?: string;
   metadata?: { isSensitive?: boolean | null };
+  user?: { id?: string };
+  viewerState?: { isOwner?: boolean; isCollaborator?: boolean };
   originalPost?: RenderedPostSafetyShape | null;
   quotedPost?: RenderedPostSafetyShape | null;
   repost?: { originalPost?: RenderedPostSafetyShape | null } | null;
 }
 
+/** Whose request a hydrated page answers. */
+export interface SensitiveViewer {
+  viewerId?: string;
+  /** Accounts the viewer operates (a channel's posts are theirs to read). */
+  operatedAccountIds?: ReadonlySet<string>;
+  /**
+   * A post the viewer opened themselves, whose own list this page is (a post's
+   * quotes): embedding it is no reason to withhold anything.
+   */
+  openedPostId?: string;
+}
+
+/** Whether the viewer wrote this post: as author, collaborator or account operator. */
+function isViewersOwnPost(post: RenderedPostSafetyShape, viewer: SensitiveViewer): boolean {
+  if (!viewer.viewerId) return false;
+  if (post.viewerState?.isOwner === true || post.viewerState?.isCollaborator === true) return true;
+  const authorId = post.user?.id;
+  if (!authorId) return false;
+  return authorId === viewer.viewerId || viewer.operatedAccountIds?.has(authorId) === true;
+}
+
 /**
- * Whether a hydrated post puts a post flagged sensitive in front of its reader:
- * itself, or one it embeds. A boost has no body of its own and a quote carries
- * its subject, so neither one's own flag answers for what it renders. The gate
- * for a response that is withheld from a viewer who has not opted in.
+ * Whether a hydrated post puts someone else's sensitive post in front of this
+ * viewer: itself, or one it embeds. A boost has no body of its own and a quote
+ * carries its subject, so neither one's own flag answers for what it renders.
+ *
+ * The viewer's own post is never withheld from them, nor is anything inside it:
+ * their own boost or quote is a post they chose to publish, and their own post
+ * embedded in somebody else's quote is no surprise to them.
  */
-export function showsSensitivePost(post: RenderedPostSafetyShape | null | undefined): boolean {
-  if (!post) return false;
+export function showsSensitivePost(
+  post: RenderedPostSafetyShape | null | undefined,
+  viewer: SensitiveViewer = {},
+): boolean {
+  if (!post || isViewersOwnPost(post, viewer)) return false;
+  if (viewer.openedPostId !== undefined && post.id === viewer.openedPostId) return false;
   return (
     post.metadata?.isSensitive === true ||
-    showsSensitivePost(post.originalPost) ||
-    showsSensitivePost(post.quotedPost) ||
-    showsSensitivePost(post.repost?.originalPost)
+    showsSensitivePost(post.originalPost, viewer) ||
+    showsSensitivePost(post.quotedPost, viewer) ||
+    showsSensitivePost(post.repost?.originalPost, viewer)
   );
 }
 
