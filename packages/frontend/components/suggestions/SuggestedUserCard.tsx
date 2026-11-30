@@ -16,8 +16,6 @@ interface SuggestedUserData {
   bio?: string;
   verified?: boolean;
   isFederated?: boolean;
-  isAgent?: boolean;
-  isAutomated?: boolean;
   instance?: string;
 }
 
@@ -52,8 +50,6 @@ export const SuggestedUserCard = memo(function SuggestedUserCard({
     verified: user.verified,
     description: user.bio,
     isFederated: user.isFederated,
-    isAgent: user.isAgent,
-    isAutomated: user.isAutomated,
     instance: user.instance,
   };
 

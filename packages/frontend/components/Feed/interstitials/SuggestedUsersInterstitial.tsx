@@ -97,8 +97,6 @@ function toCardData(profile: ProfileData): ProfileCardData {
     verified: profile.verified,
     description: profile.description ?? profile.bio,
     isFederated: profile.isFederated,
-    isAgent: profile.isAgent,
-    isAutomated: profile.isAutomated,
     instance: profile.instance,
     federation: profile.federation,
   };

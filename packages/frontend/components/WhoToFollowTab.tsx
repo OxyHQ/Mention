@@ -274,8 +274,6 @@ const FollowRow = React.memo(function FollowRow({
     verified: item.verified,
     description: item.bio,
     isFederated: item.isFederated,
-    isAgent: item.isAgent,
-    isAutomated: item.isAutomated,
     instance: item.instance,
     federation: item.federation,
   };
