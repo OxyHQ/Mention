@@ -1111,8 +1111,8 @@
       "usernameChanges": "Änderungen des Nutzernamens",
       "website": "Website",
       "trust": "Vertrauen",
-      "trustLevel": "Vertrauensstufe",
-      "trustLevelValue": "Stufe {{level}} von 4"
+      "trustScore": "Vertrauensanteil",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Kennst du vielleicht"
@@ -3619,12 +3619,12 @@
   "trust": {
     "explainer": {
       "title": "Vertrauensabzeichen",
-      "thisAccount": "Dieses Konto hat Stufe {{level}} von 4.",
+      "thisAccount": "Dieses Konto hat {{score}} % Vertrauen verdient.",
       "meaning": "Das Abzeichen zeigt Reputation, die sich ein Konto verdient hat: durch Empfehlungen vertrauenswürdiger Personen, als verifizierte echte Person und durch Hilfe bei der Moderation.",
-      "levels": "Die Stufen 1 bis 4 sind Farbtöne desselben Abzeichens, von Grau bis Blau. Je blauer, desto mehr Reputation hat das Konto verdient.",
+      "scale": "Das Abzeichen zeigt einen Prozentwert von 1 % bis 100 %, der durch Reputation verdient wird. Je höher er ist, desto blauer das Abzeichen.",
       "notForSale": "Niemand kann dieses Abzeichen kaufen oder geschenkt bekommen. Es steht nicht zum Verkauf und das Team kann es nicht vergeben. Es zeigt nur verdiente Reputation.",
       "noBadge": "Kein Abzeichen bedeutet: noch keine Reputation. Es ist kein Zeichen für einen schlechten Ruf.",
-      "yourLevel": "Deine eigene Stufe siehst du am Abzeichen neben deinem Namen im Profil oder unter Vertrauen im Bereich Info. Sie steigt, wenn du Reputation verdienst.",
+      "yourScore": "Deinen eigenen Wert siehst du am Abzeichen neben deinem Namen im Profil oder unter Vertrauen im Bereich Info. Er steigt, wenn du Reputation verdienst.",
       "earnTitle": "Was Reputation bringt",
       "done": "Verstanden"
     }

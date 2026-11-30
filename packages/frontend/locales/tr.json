@@ -1111,8 +1111,8 @@
       "usernameChanges": "Kullanıcı adı değişiklikleri",
       "website": "Web sitesi",
       "trust": "Güven",
-      "trustLevel": "Güven seviyesi",
-      "trustLevelValue": "4 üzerinden {{level}}. seviye"
+      "trustScore": "Güven yüzdesi",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Tanıyor olabileceğin kişiler"
@@ -3619,12 +3619,12 @@
   "trust": {
     "explainer": {
       "title": "Güven rozeti",
-      "thisAccount": "Bu hesap 4 üzerinden {{level}}. seviyede.",
+      "thisAccount": "Bu hesap %{{score}} güven kazandı.",
       "meaning": "Rozet, bir hesabın kazandığı itibarı gösterir: güvenilen kişilerce onaylanarak, doğrulanmış gerçek bir kişi olarak ve moderasyona yardım ederek.",
-      "levels": "1 ile 4 arasındaki seviyeler aynı rozetin tonlarıdır, griden maviye. Ne kadar maviyse hesap o kadar çok itibar kazanmıştır.",
+      "scale": "Rozet, itibarla kazanılan %1 ile %100 arasında bir yüzde gösterir. Ne kadar yüksekse rozet o kadar mavidir.",
       "notForSale": "Bu rozeti kimse satın alamaz ya da hediye olarak alamaz. Satılık değildir ve ekip tarafından verilemez. Yalnızca kazanılmış itibarı yansıtır.",
       "noBadge": "Rozet olmaması henüz itibar olmadığı anlamına gelir. Kötü bir durumun işareti değildir.",
-      "yourLevel": "Kendi seviyeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. İtibar kazandıkça yükselir.",
+      "yourScore": "Kendi yüzdeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. İtibar kazandıkça yükselir.",
       "earnTitle": "İtibar kazandıranlar",
       "done": "Anladım"
     }

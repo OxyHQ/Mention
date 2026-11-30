@@ -22,7 +22,7 @@ import {
 import { useInterstitialReporter, type InterstitialCardProps } from './interstitialTelemetry';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { dismissInterstitialItem, useDismissedInterstitialItems } from '@/stores/readerStateStore';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 
 /**
  * "Accounts similar to the one whose feed you are reading" — the profile-feed
@@ -157,7 +157,7 @@ function toCardData(account: User): ProfileCardData {
     name: account.name,
     avatar: account.avatar,
     color: account.color,
-    trustLevel: trustLevelOf(account),
+    trustScore: trustScoreOf(account),
     description: account.bio,
     isFederated: account.isFederated,
     kind: account.kind,

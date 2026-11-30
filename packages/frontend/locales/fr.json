@@ -1131,8 +1131,8 @@
       "usernameChanges": "Changements de nom d'utilisateur",
       "website": "Site web",
       "trust": "Confiance",
-      "trustLevel": "Niveau de confiance",
-      "trustLevelValue": "Niveau {{level}} sur 4"
+      "trustScore": "Pourcentage de confiance",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Tu connais peut-être"
@@ -3653,12 +3653,12 @@
   "trust": {
     "explainer": {
       "title": "Badge de confiance",
-      "thisAccount": "Ce compte est au niveau {{level}} sur 4.",
+      "thisAccount": "Ce compte a gagné {{score}} % de confiance.",
       "meaning": "Le badge montre la réputation qu'un compte a gagnée : en étant recommandé par des personnes de confiance, en étant une personne réelle vérifiée et en aidant à modérer.",
-      "levels": "Les niveaux 1 à 4 sont des nuances du même badge, du gris au bleu. Plus il est bleu, plus le compte a gagné de réputation.",
+      "scale": "Le badge affiche un pourcentage de 1 % à 100 %, gagné grâce à la réputation. Plus il est élevé, plus le badge est bleu.",
       "notForSale": "Personne ne peut acheter ce badge ni se le voir offrir. Il n'est pas à vendre et l'équipe ne peut pas l'attribuer. Il reflète uniquement la réputation gagnée.",
       "noBadge": "Pas de badge signifie pas encore de réputation. Ce n'est pas le signe d'une mauvaise situation.",
-      "yourLevel": "Pour connaître votre niveau, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
+      "yourScore": "Pour connaître votre pourcentage, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
       "earnTitle": "Ce qui fait gagner de la réputation",
       "done": "Compris"
     }

@@ -21,7 +21,7 @@ import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import { RiFediverseLine } from '@oxy.so/bloom/icons/RiFediverseLine';
 import { TrustBadge } from '@oxy.so/bloom/trust-badge';
 import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { BLUESKY_NETWORK_DOMAIN, federationInfoOf } from '@/utils/federationInfo';
@@ -148,7 +148,7 @@ function AccountInfoContent({
     });
   }, [profileData?.createdAt]);
 
-  const trustLevel = trustLevelOf(profileData);
+  const trustScore = trustScoreOf(profileData);
 
   // Every category the account carries that this build can name, in the
   // account's OWN order — the first is its primary. Filtered, never sorted:
@@ -234,7 +234,7 @@ function AccountInfoContent({
         <UserName
           name={profileData.design.displayName ?? profileData.name?.displayName}
           handle={profileData.username}
-          trustLevel={trustLevel}
+          trustScore={trustScore}
           isFederated={profileData.isFederated}
           kind={profileData.kind}
           // Deliberately NOT opted in: this screen already carries an explicit
@@ -347,20 +347,20 @@ function AccountInfoContent({
         </GroupedSection>
       )}
 
-      {/* Trust — the account's reputation level, the same badge as beside its
-            name. Absent at level 0: no reputation yet is not a fact to list. The
+      {/* Trust — the account's reputation percentage, the same badge as beside its
+            name. Absent at 0: no reputation yet is not a fact to list. The
             row opens the explainer, the one door to it on this screen (the badge
             beside the name stays inert here, like the fediverse marker). */}
-      {trustLevel ? (
+      {trustScore ? (
         <GroupedSection title={t('profile.about.trust', { defaultValue: 'Trust' })}>
           <GroupedSectionItem
-            icon={<TrustBadge level={trustLevel} size="md" />}
-            title={t('profile.about.trustLevel', { defaultValue: 'Trust level' })}
-            value={t('profile.about.trustLevelValue', {
-              level: trustLevel,
-              defaultValue: 'Level {{level}} of 4',
+            icon={<TrustBadge score={trustScore} size="md" />}
+            title={t('profile.about.trustScore', { defaultValue: 'Trust score' })}
+            value={t('profile.about.trustScoreValue', {
+              score: trustScore,
+              defaultValue: '{{score}}%',
             })}
-            onPress={() => showTrustInfo({ level: trustLevel })}
+            onPress={() => showTrustInfo({ score: trustScore })}
           />
         </GroupedSection>
       ) : null}
