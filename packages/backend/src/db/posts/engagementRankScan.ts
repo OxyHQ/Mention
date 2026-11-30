@@ -16,7 +16,16 @@
  * non-HOT update of all 34 of its indexes (`post_engagement_ranks` in
  * `db/schema/posts.ts`).
  *
- * ## The banded read (`FEED_ENGAGEMENT_RANKS=on`)
+ * ## The banded read (`FEED_ENGAGEMENT_RANKS=on`, for the lanes it is on for)
+ *
+ * The switch is per LANE (`EngagementRankScan.lane`): with the flag on, only the
+ * lanes in {@link ENGAGEMENT_RANK_TABLE_LANES} read the side table, and every
+ * other lane keeps the single query. Measured on production (2026-11-30, #2119):
+ * `popular` and `popularMedia` returned identical pages and got much faster
+ * (per page p50 108 -> 20 ms and 180 -> 20 ms); `popularVideos` was identical
+ * but slower on some pages, and the trending lane and `topReplies` were not
+ * measured there, so they stay on the single query until each is shown to be no
+ * slower. Adding a lane is a reviewed code change, not a deploy variable.
  *
  * The order is `(rank desc, created_at desc, id desc)` (or `(rank desc, id
  * desc)` for `topReplies`), a total order because `id` is unique. Split the
@@ -83,6 +92,41 @@ import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../schema/posts';
 import { readableInLanguagesSql } from '../../mtn/feed/feedLanguage';
 
+/** The callers of the engagement scan; the switch is per lane. */
+export type EngagementRankLane =
+  | 'popular'
+  | 'popularMedia'
+  | 'popularVideos'
+  | 'trending'
+  | 'topReplies';
+
+/**
+ * The lanes that read `post_engagement_ranks` when `FEED_ENGAGEMENT_RANKS` is on.
+ * Every other lane keeps the single query, whatever the flag says.
+ */
+export const ENGAGEMENT_RANK_TABLE_LANES: ReadonlySet<EngagementRankLane> =
+  new Set<EngagementRankLane>(['popular', 'popularMedia']);
+
+let laneOverride: ReadonlySet<EngagementRankLane> | null = null;
+
+/**
+ * Test seam: run the banded read for these lanes instead of
+ * {@link ENGAGEMENT_RANK_TABLE_LANES} (null restores it), so the equivalence
+ * suites keep proving the banded read for every lane, including those not yet on.
+ */
+export function setEngagementRankTableLanesForTests(
+  lanes: Iterable<EngagementRankLane> | null,
+): void {
+  laneOverride = lanes === null ? null : new Set(lanes);
+}
+
+/** Whether `lane` reads the side table right now: the flag is on AND the lane is one it is on for. */
+export function readsEngagementRankTable(lane: EngagementRankLane): boolean {
+  return (
+    isEngagementRankTableReadEnabled() && (laneOverride ?? ENGAGEMENT_RANK_TABLE_LANES).has(lane)
+  );
+}
+
 /** A position in the `(rank desc, created_at desc, id desc)` order. */
 export interface EngagementRankKeyset {
   score: number;
@@ -97,6 +141,8 @@ export interface EngagementRankWindow {
 }
 
 export interface EngagementRankScan {
+  /** Which caller this is; the side table is read only for the lanes it is on for. */
+  lane: EngagementRankLane;
   /**
    * The caller's predicate over `posts`, WITHOUT the three conditions below
    * (pass those as {@link EngagementRankScan.window}, `isReply` and `languages`,
@@ -233,7 +279,7 @@ async function selectByEngagementRank(
     throw new Error('An engagement keyset needs the created_at tiebreak');
   }
   if (scan.limit <= 0) return [];
-  if (!isEngagementRankTableReadEnabled()) return selectSingleQuery(scan, selection);
+  if (!readsEngagementRankTable(scan.lane)) return selectSingleQuery(scan, selection);
   return selectBanded(scan, selection);
 }
 

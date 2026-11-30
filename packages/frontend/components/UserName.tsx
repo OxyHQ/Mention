@@ -6,15 +6,15 @@ import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiRobot2Line } from '@oxy.so/bloom/icons/RiRobot2Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
-import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
-import { VERIFIED_BADGE_COLOR } from '@/styles/colors';
+import { TrustBadge } from '@oxy.so/bloom/trust-badge';
+import type { BloomSize } from '@oxy.so/bloom/appearance';
 import { AccountBadge } from '@/components/AccountBadge';
 import type { UserNameProps } from '@/components/Profile/types';
 
 const UserName: React.FC<UserNameProps> = ({
   name,
   handle,
-  verified,
+  trustLevel,
   isFederated,
   kind,
   isAgent,
@@ -24,6 +24,7 @@ const UserName: React.FC<UserNameProps> = ({
   asHeading,
   onExplainNetwork,
   onExplainChannel,
+  onExplainTrust,
   copyableHandle,
   variant = 'default',
   align = 'start',
@@ -57,6 +58,9 @@ const UserName: React.FC<UserNameProps> = ({
   const effectiveFontSize = passedFontSize ?? (variant === 'small' ? 14 : 15);
   // Use the same size as the font so badge matches text size (profile header requirement)
   const iconSize = Math.round(effectiveFontSize);
+  // Bloom's badge comes in four sizes (14/16/18/22); take the one nearest the text.
+  const badgeSize: BloomSize =
+    iconSize <= 14 ? 'xs' : iconSize <= 16 ? 'sm' : iconSize <= 19 ? 'md' : 'lg';
   // Small positive translateY to nudge the icon downward to align with text baseline.
   // Use a slightly larger nudge for larger fonts (e.g., header titles) to improve visual alignment.
   const baselineNudge = Math.round(
@@ -179,20 +183,19 @@ const UserName: React.FC<UserNameProps> = ({
     <>
       <View className={nameRowClassName} style={styles.nameRow}>
         {primaryText != null && nameText}
-        {/* The badge is always VERIFIED_BADGE_COLOR, never a theme role. It used to take
-                    `text-primary`, which a profile scopes to the PROFILE OWNER's
-                    colour preset — so the same seal was a different colour on
-                    every profile, and the compact scroll header opted out into
-                    `text-foreground` on top of that, drawing it black/white a
-                    few pixels above the very same badge in the identity line. */}
-        {verified && (
-          <RiVerifiedBadgeFill
-            width={iconSize}
-            height={iconSize}
-            fill={VERIFIED_BADGE_COLOR}
+        {/* The trust badge: Bloom draws it from the account's reputation level
+                    (grey at 1 up to the verified blue at 4) and nothing at level 0.
+                    INERT here, like the fediverse marker: a row's tap is never
+                    swallowed by it. Only the account's own profile page opens the
+                    explainer, by passing `onExplainTrust`. */}
+        {trustLevel ? (
+          <TrustBadge
+            level={trustLevel}
+            size={badgeSize}
+            onPress={onExplainTrust}
             style={{ transform: [{ translateY: baselineNudge }] }}
           />
-        )}
+        ) : null}
         {/* One marker for the account's whole identity state — remote or
                     channel, never both, and nothing at all for an ordinary local
                     account. Inert unless the caller passed the handler for the

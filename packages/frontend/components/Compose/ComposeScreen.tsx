@@ -3899,7 +3899,6 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                       hasArticle={hasArticleContent}
                       account={user ?? undefined}
                       userAvatar={user?.avatar ?? undefined}
-                      userVerified={Boolean(user?.verified)}
                       isFocused={focusedItemId === MAIN_ITEM_ID || threadItems.length === 0}
                       isPosting={isPosting}
                       isTranslating={translatingItemId === MAIN_ITEM_ID}
@@ -3978,7 +3977,6 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         hasArticle={articleHasContent(item.article)}
                         account={user ?? undefined}
                         userAvatar={user?.avatar ?? undefined}
-                        userVerified={Boolean(user?.verified)}
                         isFocused={focusedItemId === item.id}
                         isPosting={isPosting}
                         isTranslating={translatingItemId === item.id}
@@ -4079,7 +4077,6 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         source={user?.avatar}
                         size={40}
                         variant={MEDIA_VARIANT_AVATAR}
-                        verified={Boolean(user?.verified)}
                         style={avatarMarginStyle}
                       />
                     </TouchableOpacity>

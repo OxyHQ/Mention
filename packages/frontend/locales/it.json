@@ -726,7 +726,14 @@
       "loadError": "Impossibile caricare l'elenco",
       "loadErrorMessage": "Controlla la connessione e riprova.",
       "noReposts": "Ancora nessuna ripubblicazione",
-      "noLikes": "Ancora nessun Mi piace"
+      "noLikes": "Ancora nessun Mi piace",
+      "originPartial": "Questa rete non condivide l'elenco completo, quindi potrebbero mancare alcune persone.",
+      "originUnavailable": "Impossibile caricare le persone di altre reti.",
+      "originTruncated": "Sono mostrate solo alcune persone.",
+      "originNotShared": "Elenco non disponibile",
+      "openFailed": "Impossibile aprire questo profilo",
+      "originNoneShown": "Nessuno da mostrare",
+      "originFiltered": "Alcune persone non ti vengono mostrate."
     },
     "pinned": "Fissato",
     "replyingTo": "In risposta a",
@@ -966,9 +973,6 @@
     "communityLabel": "Community",
     "memorial": "In memoria",
     "locked": "Approva i follower",
-    "fields": {
-      "verified": "Verificato"
-    },
     "activity": "Attività",
     "followedBy": {
       "one": "Seguito da {{name1}}",
@@ -1123,11 +1127,11 @@
       "details": "Dettagli dell'account",
       "connectedVia": "Connesso tramite",
       "dateJoined": "Data di iscrizione",
-      "since": "Dal {{date}}",
       "usernameChanges": "Modifiche del nome utente",
-      "verification": "Verifica",
-      "verifiedAccount": "Account verificato",
-      "website": "Sito web"
+      "website": "Sito web",
+      "trust": "Fiducia",
+      "trustLevel": "Livello di fiducia",
+      "trustLevelValue": "Livello {{level}} su 4"
     },
     "connections": {
       "whoMayKnow": "Persone che potresti conoscere"
@@ -3022,7 +3026,6 @@
     "external": {
       "follow": "Segui",
       "following": "Seguito",
-      "requested": "Richiesto",
       "followFailed": "Impossibile seguire questo account"
     },
     "error": {
@@ -3626,6 +3629,19 @@
     "empty": {
       "title": "Ancora nessuna menzione privata",
       "subtitle": "Qui compariranno i post che solo tu e le persone menzionate potete vedere. Iniziane uno dall'editor scegliendo \"Menzione privata\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Badge di fiducia",
+      "thisAccount": "Questo account è al livello {{level}} su 4.",
+      "meaning": "Il badge mostra la reputazione che un account si è guadagnato: grazie al sostegno di persone fidate, essendo una persona reale verificata e aiutando a moderare.",
+      "levels": "I livelli da 1 a 4 sono sfumature dello stesso badge, dal grigio al blu. Più è blu, più reputazione si è guadagnato l'account.",
+      "notForSale": "Nessuno può comprare questo badge né riceverlo in regalo. Non è in vendita e lo staff non può assegnarlo. Riflette solo la reputazione guadagnata.",
+      "noBadge": "Nessun badge significa che non c'è ancora reputazione. Non è un segno di cattiva reputazione.",
+      "yourLevel": "Per vedere il tuo livello, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni reputazione.",
+      "earnTitle": "Cosa fa guadagnare reputazione",
+      "done": "Ho capito"
     }
   }
 }

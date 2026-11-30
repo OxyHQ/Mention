@@ -324,15 +324,13 @@ export const MEDIA_METADATA_ENRICH_WORKER_CONCURRENCY = 4;
 // --- Account-erasure worker tunables ----------------------------------------
 
 /**
- * Attempts per enqueue. An erasure is a long, idempotent walk; a failure is
- * usually a transient database or Oxy error, so a few spaced retries converge.
- * When they are exhausted the ledger row is `failed` and the reconciliation sweep
- * enqueues a fresh job (a new job id per attempt generation).
+ * ONE attempt per job: the ledger owns the retries. A failed attempt records its
+ * backoff in `account_erasures` and the reconciliation sweep enqueues the next
+ * attempt (a new job id per attempt generation) once it has passed, until the
+ * retry ceiling (`services/accounts/accountErasure/erasureRetry.ts`). BullMQ's own
+ * retries ran five attempts per generation on top of that, with no ceiling.
  */
-export const ACCOUNT_ERASURE_JOB_ATTEMPTS = 5;
-
-/** Base delay for the account-erasure exponential backoff (ms). */
-export const ACCOUNT_ERASURE_BACKOFF_BASE_MS = MS_PER_MINUTE;
+export const ACCOUNT_ERASURE_JOB_ATTEMPTS = 1;
 
 /**
  * One erasure at a time per process. Each walks a whole account; running several

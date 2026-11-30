@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { Image } from 'expo-image';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -9,12 +8,13 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { Button } from '@oxy.so/bloom/button';
 import { formatDuration } from '@/utils/formatDuration';
+import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
 import { Link } from '@/lib/navigation/router';
 import { feedService } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { watchVideo, type WatchPost } from './watchVideo';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
-import { isVideoWarned, videoContentWarning } from './videoWarning';
+import { isPostWarned, postContentWarning } from '@/utils/postWarning';
 
 const useActiveVideo = create<{ post?: WatchPost }>(() => ({}));
 
@@ -71,11 +71,11 @@ export function VideoRecommendations({
     })
     .sort((a, b) => b.relatedness - a.relatedness);
 
-  const cards = suggestions.map(({ post, mediaIndex, poster, duration }) => {
+  const cards = suggestions.map(({ post, mediaIndex, poster, duration, aspectRatio }) => {
     const handle = getNormalizedUserHandle(post.user);
     const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
     const title =
-      videoContentWarning(post) ||
+      postContentWarning(post) ||
       videoTitleText(post.content.title) ||
       videoTitleText(post.content.text) ||
       author ||
@@ -109,8 +109,8 @@ export function VideoRecommendations({
           <View
             className={`aspect-video ${columns ? 'w-full' : 'w-[124px]'} items-center justify-center overflow-hidden rounded-lg bg-muted`}
           >
-            {poster && !isVideoWarned(post) ? (
-              <Image source={poster} contentFit="cover" style={{ width: '100%', height: '100%' }} />
+            {poster && !isPostWarned(post) ? (
+              <PosterWithBackdrop uri={poster} boxAspectRatio={16 / 9} aspectRatio={aspectRatio} />
             ) : (
               <RiVideoLine size="md" color="currentColor" />
             )}

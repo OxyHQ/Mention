@@ -44,6 +44,7 @@ jest.mock('@/hooks/useAccountCategoryLabel', () => ({
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: 'UserName' }));
 jest.mock('@/components/settings/RowIcon', () => ({ RowIcon: 'RowIcon' }));
 jest.mock('@/components/Fediverse/FediverseInfoDialog', () => ({ showFediverseInfo: jest.fn() }));
+jest.mock('@/components/Trust/TrustInfoDialog', () => ({ showTrustInfo: jest.fn() }));
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
 jest.mock('@/components/Profile/ProfileUnavailable', () => ({
   ProfileUnavailable: 'ProfileUnavailable',

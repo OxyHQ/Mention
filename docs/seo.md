@@ -211,7 +211,12 @@ and that a profile renders one `<h1>` and anchors to its posts
   against 10.66M external ones.
 - Do not `Disallow` federated URLs in `robots.txt` yet: a crawler that cannot
   fetch a page cannot see its `noindex`, and keeps it indexed without content.
-  Block them only after Search Console shows them dropped.
+  Block them only after Search Console shows them dropped. The exception is the
+  SEO tools that index nothing for anyone (`SEO_TOOL_AGENTS` in
+  `webShell.routes.ts`, AhrefsBot today): their group disallows `/@*@*` on the
+  web hosts and everything on the API hosts. Each federated profile they render
+  made Mention read that account from its server (2026-11-30: ~350 profile
+  syncs per 20 minutes from one crawler).
 
 - Profiles must resolve through Oxy's public profile endpoint and have public
   Mention profile visibility.
@@ -291,6 +296,20 @@ crawler gets a `304`, and may be cached for an hour (six at the CDN).
 The post read's shards are compressed while its cursor streams and written to
 Redis only after its transaction ends, so the read's connection and snapshot are
 never held across Redis I/O.
+
+IndexNow (`services/webshell/indexNow.ts`) tells Bing, Yandex, Naver, Seznam
+and the other IndexNow engines what changed, through
+`https://api.indexnow.org/indexnow`. Each sitemap build reads the sitemaps it is
+about to replace, then submits the URLs that are new or whose `<lastmod>` moved,
+in POSTs of at most 10,000 for the web origin's host. The first build with a key
+submits every listed URL once (a Redis marker, `seo:indexnow:v1:baseline`). It
+runs after the catalog is written and never fails the build: each batch is
+tried at most three times (429, 5xx and network failures only, honouring
+`Retry-After`), the whole submission has a five-minute deadline, and the counts
+are in the build's log line (`indexNow`). A submission that failed is not
+retried by the next build; the engines still have the sitemaps. The key
+(`INDEXNOW_KEY`, SSM `/oxy/mention/INDEXNOW_KEY`) is public by design and served
+at `/<key>.txt`; unset, IndexNow is off.
 
 Submit only the root sitemap in Google Search Console and monitor Page Indexing,
 ProfilePage markup, crawl failures, and sitemap URL counts. Retired numeric shard

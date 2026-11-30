@@ -118,6 +118,7 @@ const OXY_ACCOUNT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   'oxy_account_id',
   'member_oxy_user_id',
   'payer_oxy_user_id',
+  'contributor_oxy_user_id',
   'voter_oxy_user_id',
   'reporter_oxy_user_id',
   // Oxy resolves the human behind a foreground application-role session.

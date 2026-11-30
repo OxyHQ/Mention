@@ -726,7 +726,14 @@
       "loadError": "Impossible de charger la liste",
       "loadErrorMessage": "Vérifiez votre connexion et réessayez.",
       "noReposts": "Aucun repost pour l'instant",
-      "noLikes": "Aucun J'aime pour l'instant"
+      "noLikes": "Aucun J'aime pour l'instant",
+      "originPartial": "Ce réseau ne partage pas la liste complète, certaines personnes peuvent donc manquer.",
+      "originUnavailable": "Impossible de charger les personnes d'autres réseaux.",
+      "originTruncated": "Seules certaines personnes sont affichées.",
+      "originNotShared": "Liste indisponible",
+      "openFailed": "Impossible d'ouvrir ce profil",
+      "originNoneShown": "Personne à afficher",
+      "originFiltered": "Certaines personnes ne vous sont pas affichées."
     },
     "pinned": "Épinglé",
     "replyingTo": "En réponse à",
@@ -966,9 +973,6 @@
     "communityLabel": "Communauté",
     "memorial": "En mémoire",
     "locked": "Approuve les abonnés",
-    "fields": {
-      "verified": "Vérifié"
-    },
     "activity": "Activité",
     "followedBy": {
       "one": "Suivi par {{name1}}",
@@ -1123,11 +1127,11 @@
       "details": "Détails du compte",
       "connectedVia": "Connecté via",
       "dateJoined": "Date d'inscription",
-      "since": "Depuis {{date}}",
       "usernameChanges": "Changements de nom d'utilisateur",
-      "verification": "Vérification",
-      "verifiedAccount": "Compte vérifié",
-      "website": "Site web"
+      "website": "Site web",
+      "trust": "Confiance",
+      "trustLevel": "Niveau de confiance",
+      "trustLevelValue": "Niveau {{level}} sur 4"
     },
     "connections": {
       "whoMayKnow": "Tu connais peut-être"
@@ -3022,7 +3026,6 @@
     "external": {
       "follow": "Suivre",
       "following": "Abonné",
-      "requested": "Demandé",
       "followFailed": "Impossible de suivre ce compte"
     },
     "error": {
@@ -3626,6 +3629,19 @@
     "empty": {
       "title": "Aucune mention privée pour l'instant",
       "subtitle": "Les publications que seuls vous et les personnes mentionnées pouvez voir apparaîtront ici. Commencez-en une depuis l'éditeur en choisissant « Mention privée »."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Badge de confiance",
+      "thisAccount": "Ce compte est au niveau {{level}} sur 4.",
+      "meaning": "Le badge montre la réputation qu'un compte a gagnée : en étant recommandé par des personnes de confiance, en étant une personne réelle vérifiée et en aidant à modérer.",
+      "levels": "Les niveaux 1 à 4 sont des nuances du même badge, du gris au bleu. Plus il est bleu, plus le compte a gagné de réputation.",
+      "notForSale": "Personne ne peut acheter ce badge ni se le voir offrir. Il n'est pas à vendre et l'équipe ne peut pas l'attribuer. Il reflète uniquement la réputation gagnée.",
+      "noBadge": "Pas de badge signifie pas encore de réputation. Ce n'est pas le signe d'une mauvaise situation.",
+      "yourLevel": "Pour connaître votre niveau, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
+      "earnTitle": "Ce qui fait gagner de la réputation",
+      "done": "Compris"
     }
   }
 }

@@ -145,6 +145,9 @@ jest.mock('@/components/Fediverse/FediverseInfoDialog', () => ({
 jest.mock('@/components/Channels/ChannelInfoDialog', () => ({
   ChannelInfoDialogProvider: () => null,
 }));
+jest.mock('@/components/Trust/TrustInfoDialog', () => ({
+  TrustInfoDialogProvider: () => null,
+}));
 jest.mock('@/components/providers/LiveFeatureProviders', () => ({ LiveFeatureHost: () => null }));
 jest.mock('@/components/providers/LivePresencePoller', () => ({ LivePresencePoller: () => null }));
 /**

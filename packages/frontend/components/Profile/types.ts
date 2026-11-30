@@ -1,6 +1,7 @@
 import type { ViewStyle, TextStyle, StyleProp } from 'react-native';
 import type { Href } from '@/lib/navigation/router';
 import type { AccountKind } from '@oxy.so/core';
+import type { TrustLevel } from '@oxy.so/contracts';
 import type { ProfileData } from '@/hooks/useProfileData';
 
 /**
@@ -360,7 +361,12 @@ export type FollowButtonComponent = React.ComponentType<
 export interface UserNameProps {
   name?: string | null;
   handle?: string | null;
-  verified?: boolean;
+  /**
+   * The account's reputation level (0..4). 0 or absent draws no badge; 1..4 draw
+   * Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * `verified` flag no longer decides anything here.
+   */
+  trustLevel?: TrustLevel;
   isFederated?: boolean;
   /**
    * The account's Oxy kind. Passed alongside `isFederated` so the identity
@@ -412,6 +418,11 @@ export interface UserNameProps {
    */
   onExplainChannel?: () => void;
   /**
+   * Opt IN to making the trust badge open the trust explainer. Absent (the
+   * default) leaves the badge inert. Only an account's own profile page passes it.
+   */
+  onExplainTrust?: () => void;
+  /**
    * Opt-in tap-to-copy for the `@handle`. Default off so the handle stays plain
    * text inside navigable parents (e.g. who-to-follow cards), letting the parent
    * receive the tap and navigate. Only the profile header enables it.
@@ -441,7 +452,7 @@ export interface ProfileHeaderBaseProps {
  */
 export interface ChannelHeaderProps extends ProfileHeaderBaseProps {
   displayName?: string;
-  verified?: boolean;
+  trustLevel?: TrustLevel;
   UserNameComponent: UserNameComponent;
   isPrivate: boolean;
   privacySettings?: ProfileData['privacy'];
@@ -491,8 +502,8 @@ export interface ProfileStatsProps {
   postsCount: number;
   boostsCount: number;
   repliesCount: number;
-  /** Public Oxy Trust total. `null` renders the stat's unavailable state. */
-  reputationTotal?: number | null;
+  /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
+  reputationTotal?: number;
   /**
    * Whether the replies stat is shown. Follows the SAME rule as the replies TAB
    * — an account that can never author a reply has no honest replies count to
@@ -599,8 +610,8 @@ export interface ProfileContentProps {
   /** `undefined` hides the stat — see {@link ProfileStatsProps.followingCount}. */
   followingCount: number | undefined;
   followerCount: number | undefined;
-  /** Present for people; channels do not carry an Oxy Trust balance. */
-  reputationTotal?: number | null;
+  /** Present for people with earned reputation; channels do not carry an Oxy Trust balance. */
+  reputationTotal?: number;
   /** The canonical handle, for surfaces that address the account by name. */
   profileHandle: string;
   /**

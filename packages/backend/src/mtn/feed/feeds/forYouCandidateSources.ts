@@ -585,6 +585,7 @@ export async function gatherTrendingLane(
     // `withDiscoveryGuards` split in two: the sensitive filter stays a
     // predicate, the reader's languages go to the scan as an option.
     const rows = await selectPostsByEngagementRank({
+      lane: 'trending',
       where: and(
         ...buildBaseConditionsOutsideScan(params.seenPostIds),
         sensitiveExcludeSql(),

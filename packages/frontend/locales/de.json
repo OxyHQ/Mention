@@ -714,7 +714,14 @@
       "loadError": "Liste konnte nicht geladen werden",
       "loadErrorMessage": "Prüfe deine Verbindung und versuche es erneut.",
       "noReposts": "Noch keine Reposts",
-      "noLikes": "Noch keine Likes"
+      "noLikes": "Noch keine Likes",
+      "originPartial": "Dieses Netzwerk gibt nicht die vollständige Liste preis, daher fehlen möglicherweise Personen.",
+      "originUnavailable": "Personen aus anderen Netzwerken konnten nicht geladen werden.",
+      "originTruncated": "Es werden nur einige der Personen angezeigt.",
+      "originNotShared": "Liste nicht verfügbar",
+      "openFailed": "Dieses Profil konnte nicht geöffnet werden",
+      "originNoneShown": "Niemand zum Anzeigen",
+      "originFiltered": "Einige Personen werden dir nicht angezeigt."
     },
     "pinned": "Angeheftet",
     "replyingTo": "Antwort an",
@@ -949,9 +956,6 @@
     "communityLabel": "Community",
     "memorial": "In Erinnerung",
     "locked": "Bestätigt Follower",
-    "fields": {
-      "verified": "Verifiziert"
-    },
     "activity": "Aktivität",
     "followedBy": {
       "one": "Gefolgt von {{name1}}",
@@ -1103,11 +1107,11 @@
       "details": "Kontodetails",
       "connectedVia": "Verbunden über",
       "dateJoined": "Beitrittsdatum",
-      "since": "Seit {{date}}",
       "usernameChanges": "Änderungen des Nutzernamens",
-      "verification": "Verifizierung",
-      "verifiedAccount": "Verifiziertes Konto",
-      "website": "Website"
+      "website": "Website",
+      "trust": "Vertrauen",
+      "trustLevel": "Vertrauensstufe",
+      "trustLevelValue": "Stufe {{level}} von 4"
     },
     "connections": {
       "whoMayKnow": "Kennst du vielleicht"
@@ -2994,7 +2998,6 @@
     "external": {
       "follow": "Folgen",
       "following": "Folgt",
-      "requested": "Angefragt",
       "followFailed": "Diesem Konto konnte nicht gefolgt werden"
     },
     "error": {
@@ -3592,6 +3595,19 @@
     "empty": {
       "title": "Noch keine privaten Erwähnungen",
       "subtitle": "Beiträge, die nur du und die erwähnten Personen sehen können, erscheinen hier. Starte einen im Editor mit „Private Erwähnung“."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Vertrauensabzeichen",
+      "thisAccount": "Dieses Konto hat Stufe {{level}} von 4.",
+      "meaning": "Das Abzeichen zeigt Reputation, die sich ein Konto verdient hat: durch Empfehlungen vertrauenswürdiger Personen, als verifizierte echte Person und durch Hilfe bei der Moderation.",
+      "levels": "Die Stufen 1 bis 4 sind Farbtöne desselben Abzeichens, von Grau bis Blau. Je blauer, desto mehr Reputation hat das Konto verdient.",
+      "notForSale": "Niemand kann dieses Abzeichen kaufen oder geschenkt bekommen. Es steht nicht zum Verkauf und das Team kann es nicht vergeben. Es zeigt nur verdiente Reputation.",
+      "noBadge": "Kein Abzeichen bedeutet: noch keine Reputation. Es ist kein Zeichen für einen schlechten Ruf.",
+      "yourLevel": "Deine eigene Stufe siehst du am Abzeichen neben deinem Namen im Profil oder unter Vertrauen im Bereich Info. Sie steigt, wenn du Reputation verdienst.",
+      "earnTitle": "Was Reputation bringt",
+      "done": "Verstanden"
     }
   }
 }

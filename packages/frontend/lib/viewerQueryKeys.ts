@@ -48,6 +48,8 @@ export const publicQueryKeys = {
   profileLinkMentions: (urls: readonly string[]) =>
     [...PUBLIC_ROOT, 'profile-link-mentions', [...urls].sort().join('\n')] as const,
   marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
+  /** What earns reputation: Oxy's public `GET /reputation/rules`, the same for everyone. */
+  reputationRules: () => [...PUBLIC_ROOT, 'reputation-rules'] as const,
   /**
    * One post's correction trail. Public because the endpoint is: a publication's
    * corrections are addressed to whoever read the post, so the answer does not

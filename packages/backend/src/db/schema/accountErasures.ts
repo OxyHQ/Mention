@@ -51,7 +51,11 @@ export type AccountErasureSource = (typeof ACCOUNT_ERASURE_SOURCES)[number];
 /**
  * `pending`: recorded, not yet run. `running`: a task holds the lease.
  * `completed`: every step converged. `failed`: the last attempt threw; the
- * reconciliation sweep retries it.
+ * reconciliation sweep retries it once its backoff (`lease_until`) has passed.
+ * A `failed` row with `attempts` at the retry ceiling is not retried on its own:
+ * it waits for an operator (`services/accounts/accountErasure/erasureRetry.ts`).
+ * That is a condition, not a status of its own, so the check constraint and the
+ * code that reads the status stay as they were.
  */
 export const ACCOUNT_ERASURE_STATUSES = ['pending', 'running', 'completed', 'failed'] as const;
 export type AccountErasureStatus = (typeof ACCOUNT_ERASURE_STATUSES)[number];
@@ -89,7 +93,11 @@ export const accountErasures = pgTable(
     username: text(),
     status: text({ enum: ACCOUNT_ERASURE_STATUSES }).notNull().default('pending'),
     attempts: integer().notNull().default(0),
-    /** Held while a task is running the erasure. A lapsed lease can be reclaimed. */
+    /**
+     * No task may claim the row before this. While `running`, the task's lease (a
+     * lapsed one can be reclaimed); while `failed`, the retry backoff; null when
+     * nothing holds it, including a failed row at the retry ceiling.
+     */
     leaseUntil: timestamptz(),
     startedAt: timestamptz(),
     completedAt: timestamptz(),
@@ -99,7 +107,10 @@ export const accountErasures = pgTable(
      * per category would be a migration for every new table the map covers.
      */
     counts: jsonb().$type<Record<string, number>>(),
-    /** The last failure's message. Never content: step names and error text only. */
+    /**
+     * The last failure: the step, the Postgres SQLSTATE and message, the
+     * statement without its bound parameters. Never content, never the account id.
+     */
     lastError: text(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

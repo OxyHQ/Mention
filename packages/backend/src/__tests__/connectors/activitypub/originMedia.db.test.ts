@@ -35,6 +35,15 @@ vi.mock('@oxy.so/core/server', async (importOriginal) => ({
   safeFetch: mocks.safeFetch,
   assertSafePublicUrl: async () => ({ ok: true, ip: '93.184.216.34', family: 4 }),
 }));
+// Who owns a post a removal or an edit names (`isAccountHere`).
+vi.mock('../../../utils/oxyUserLookup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/oxyUserLookup')>()),
+  lookupOxyUsers: async (ids: string[]) => ({
+    found: ids.map((id) => ({ id, type: 'federated' })),
+    missing: [],
+    failed: [],
+  }),
+}));
 vi.mock('../../../services/media/mediaCache/cacheWorker', () => ({
   persistRemoteMediaForFederatedOwnerDetailed: mocks.persist,
 }));

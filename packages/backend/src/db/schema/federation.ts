@@ -746,6 +746,15 @@ export const federatedMediaCache = pgTable(
     index('federated_media_cache_state_accessed_idx').on(t.state, t.lastAccessedAt),
     // The worker claim: pending entries that are due.
     index('federated_media_cache_state_next_attempt_idx').on(t.state, t.nextAttemptAt),
+    // Who holds a cache file (`db/federation/mediaCacheHolders.ts`): Oxy's holders
+    // query and the eviction job's shared-file check look rows up BY file id.
+    // Partial: only a `cached` row has ids, so the index is the size of the cache.
+    index('federated_media_cache_oxy_file_id_idx')
+      .on(t.oxyFileId)
+      .where(sql`${t.oxyFileId} is not null`),
+    index('federated_media_cache_poster_file_id_idx')
+      .on(t.posterFileId)
+      .where(sql`${t.posterFileId} is not null`),
   ],
 );
 

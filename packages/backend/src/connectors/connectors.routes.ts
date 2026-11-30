@@ -37,6 +37,7 @@ import { resolveOxyIdentity } from './oxyIdentity';
 import { isAbsoluteHttpUrl } from './shared/url';
 import { connectorRegistry } from './index';
 import { federatedProfileSync } from './federatedProfileSync';
+import { profileViewerOf } from './profileViewAdmission';
 import { readAtprotoAccountOnView } from './atproto/viewRead';
 import {
   backfillFollowedTransport,
@@ -48,6 +49,7 @@ import { stripAtprotoHandlePrefix } from '@mention/shared-types/handle';
 import { classifyQuery } from './resolve';
 import { DeliveryAuthorizationDeniedError } from '@oxy.so/federation/node';
 import { postHydrationService } from '../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
@@ -753,7 +755,7 @@ export function buildActorPostsScopeSql(actor: { uri: string; oxyUserId?: string
  * Get posts from a federated actor stored locally (any network). The empty-state
  * background sync dispatches by the actor's protocol, behind the profile view
  * cooldown and policy (`federatedProfileSync.readForActorPosts`); `syncing` is
- * only reported for a sync that is starting or running.
+ * only reported for a sync that is starting or running, and a crawler starts none.
  */
 router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
   if (!requireAnyConnector(res)) return;
@@ -779,7 +781,7 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
     // If no local posts and no cursor (first page), trigger an async backfill
     // dispatched by the actor's network.
     if (posts.length === 0 && !parsed.data.cursor) {
-      const viewer = { signedIn: Boolean(req.user?.id) };
+      const viewer = profileViewerOf(req);
       // An Instagram identity — a kilogram bridge actor, whose outbox is always an
       // empty collection, or an `instagram-graph` actor — reads its posts from
       // the Graph API instead. `syncing` only while a first sync has never
@@ -856,7 +858,12 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
       includeLinkMetadata: false,
     });
 
-    return res.json({ posts: hydrated, hasMore, nextCursor, syncing: false });
+    return res.json({
+      posts: await withholdSensitivePosts(hydrated, { viewerId: req.user?.id }),
+      hasMore,
+      nextCursor,
+      syncing: false,
+    });
   } catch (err) {
     logger.error('Federation actor posts error:', err);
     return res.status(500).json({ error: 'Failed to fetch posts' });

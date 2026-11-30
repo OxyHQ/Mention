@@ -1,6 +1,11 @@
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
-import { postPromotionImpressions, postPromotions } from '../../../db/schema/promotions';
+import {
+  postBoostContributions,
+  postBoostImpressions,
+  postPromotionImpressions,
+  postPromotions,
+} from '../../../db/schema/promotions';
 import {
   membershipCommunities,
   communityMemberships,
@@ -29,11 +34,23 @@ import { eventAttendance } from '../../../db/schema/events';
  *
  * Each step has two halves: `count` (the dry run, strictly read-only) and
  * `apply` (the live write). Both return a row count.
+ *
+ * BACKGROUND BUDGET. An erasure is background work, but the queue worker runs in
+ * the serving process, whose pool cancels any statement after 15 s
+ * (`config.postgres.statementTimeoutMs`). A step whose statement legitimately
+ * reads more than a request ever does (one that sweeps a large table for the
+ * account) was cancelled there on every attempt. The write statements here run
+ * one per transaction under {@link ERASURE_STATEMENT_TIMEOUT_MS}
+ * (`withStatementTimeout`), the budget the other leader jobs use. One statement
+ * per transaction on purpose: the batched deletes never become one long
+ * transaction holding every row it touched.
  */
 
 import { and, count, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { getDb } from '../../../db/postgres';
+import { config } from '../../../config';
+import { getDb, type Transaction } from '../../../db/postgres';
+import { withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { articles } from '../../../db/schema/articles';
 import { blocklistProposals } from '../../../db/schema/blocklist';
 import { laneMutes, lanes } from '../../../db/schema/channels';
@@ -121,6 +138,14 @@ export interface ErasureStep {
   readonly apply: (ctx: ErasureContext) => Promise<number>;
 }
 
+/** Per-statement cap for the erasure's writes. See the module comment. */
+export const ERASURE_STATEMENT_TIMEOUT_MS = config.postgres.backgroundStatementTimeoutMs;
+
+/** One erasure statement, in its own transaction, under the background budget. */
+function bounded<T>(work: (db: Transaction) => Promise<T>): Promise<T> {
+  return withStatementTimeout(ERASURE_STATEMENT_TIMEOUT_MS, work);
+}
+
 async function countRows(table: PgTable, where: SQL): Promise<number> {
   const [row] = await getDb().select({ n: count() }).from(table).where(where);
   return row.n;
@@ -132,14 +157,14 @@ async function countRows(table: PgTable, where: SQL): Promise<number> {
  * rows match. Converges: it loops until a batch comes back short.
  */
 export async function deleteInBatches(table: PgTable, pk: PgColumn, where: SQL): Promise<number> {
-  const db = getDb();
   let total = 0;
   for (;;) {
-    const batch = db.select({ pk }).from(table).where(where).limit(ERASURE_DELETE_BATCH);
-    const removed = await db
-      .delete(table)
-      .where(inArray(pk, batch))
-      .returning({ one: sql<number>`1` });
+    const removed = await bounded((db) =>
+      db
+        .delete(table)
+        .where(inArray(pk, db.select({ pk }).from(table).where(where).limit(ERASURE_DELETE_BATCH)))
+        .returning({ one: sql<number>`1` }),
+    );
     total += removed.length;
     if (removed.length < ERASURE_DELETE_BATCH) return total;
   }
@@ -181,11 +206,13 @@ function pullFromArray(table: PgTable, column: PgColumn, pk: PgColumn): ErasureS
     phase: 'account',
     count: (ctx) => countRows(table, where(ctx)),
     apply: async (ctx) => {
-      const changed = await getDb()
-        .update(table)
-        .set({ [columnKey(table, column)]: sql`array_remove(${column}, ${ctx.oxyUserId})` })
-        .where(where(ctx))
-        .returning({ pk });
+      const changed = await bounded((db) =>
+        db
+          .update(table)
+          .set({ [columnKey(table, column)]: sql`array_remove(${column}, ${ctx.oxyUserId})` })
+          .where(where(ctx))
+          .returning({ pk }),
+      );
       return changed.length;
     },
   };
@@ -205,11 +232,13 @@ function replaceAccount(
     phase: 'account',
     count: (ctx) => countRows(table, where(ctx)),
     apply: async (ctx) => {
-      const changed = await getDb()
-        .update(table)
-        .set({ [columnKey(table, column)]: value })
-        .where(where(ctx))
-        .returning({ pk });
+      const changed = await bounded((db) =>
+        db
+          .update(table)
+          .set({ [columnKey(table, column)]: value })
+          .where(where(ctx))
+          .returning({ pk }),
+      );
       return changed.length;
     },
   };
@@ -235,11 +264,13 @@ async function eraseRecentRepliers(oxyUserId: string): Promise<number> {
   const db = getDb();
   let total = 0;
   for (;;) {
-    const rows = await db
-      .select({ id: postRecentRepliers.id, postId: postRecentRepliers.postId })
-      .from(postRecentRepliers)
-      .where(eq(postRecentRepliers.oxyUserId, oxyUserId))
-      .limit(ERASURE_DELETE_BATCH);
+    const rows = await bounded((tx) =>
+      tx
+        .select({ id: postRecentRepliers.id, postId: postRecentRepliers.postId })
+        .from(postRecentRepliers)
+        .where(eq(postRecentRepliers.oxyUserId, oxyUserId))
+        .limit(ERASURE_DELETE_BATCH),
+    );
     if (rows.length === 0) return total;
     const postIds = [...new Set(rows.map((row) => row.postId))];
     await db.transaction(async (tx) => {
@@ -511,6 +542,18 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     postPromotionImpressions,
     postPromotionImpressions.promotionId,
     accountIs(postPromotionImpressions.viewerOxyUserId),
+  ),
+  'post_boost_contributions.contributorOxyUserId': deleteRows(
+    'account',
+    postBoostContributions,
+    postBoostContributions.id,
+    accountIs(postBoostContributions.contributorOxyUserId),
+  ),
+  'post_boost_impressions.viewerOxyUserId': deleteRows(
+    'account',
+    postBoostImpressions,
+    postBoostImpressions.postId,
+    accountIs(postBoostImpressions.viewerOxyUserId),
   ),
   'membership_communities.ownerOxyUserId': deleteRows(
     'account',

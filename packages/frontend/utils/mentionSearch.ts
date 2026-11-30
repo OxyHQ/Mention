@@ -12,7 +12,6 @@ export interface MentionUser {
   username: string;
   displayName?: string;
   avatar?: string;
-  verified?: boolean;
 }
 
 interface OxyProfileResult {
@@ -23,7 +22,6 @@ interface OxyProfileResult {
   name?: { displayName?: string };
   avatar?: string | null;
   profilePicture?: string;
-  verified?: boolean;
 }
 
 /** Map an Oxy profile search response to picker rows, dropping unusable ones. */
@@ -40,7 +38,6 @@ export function toMentionUsers(
         username,
         displayName: profile.name?.displayName,
         avatar: profile.avatar || profile.profilePicture || undefined,
-        verified: profile.verified || false,
       },
     ];
   });

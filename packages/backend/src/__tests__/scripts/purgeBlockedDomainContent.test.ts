@@ -30,6 +30,9 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../../services/media/mediaCache/oxyMediaStore', () => ({
   isMediaCacheEnabled: () => h.mediaCacheEnabled.value,
+  isAbsentFromCacheNamespace: () => false,
+  isMediaStoreThrottled: () => false,
+  findLiveCacheFiles: async (ids: readonly string[]) => new Set(ids),
   deleteCachedMedia: async (oxyFileId: string) => {
     if (h.deleteShouldFail.value) throw new Error('media store refused the delete');
     h.deletedFileIds.push(oxyFileId);
@@ -101,6 +104,8 @@ const BLOCKED_MEDIA_URL = `https://${BLOCKED}/media/1.jpg`;
  */
 const THIRD_PARTY_MEDIA_URL = 'https://cdn.example.org/embedded.jpg';
 const ALLOWED_MEDIA_URL = `https://${ALLOWED}/media/2.jpg`;
+/** A non-blocked entry Oxy deduplicated onto the blocked entry's file (same bytes). */
+const SHARED_BYTES_URL = `https://${ALLOWED}/media/same-bytes.jpg`;
 const BLOCKED_POST_ACTIVITY_ID = `https://${BLOCKED}/notes/1`;
 
 /** Every account id this file writes, so its teardown can name them all. */
@@ -178,6 +183,7 @@ async function clearFixtures(): Promise<void> {
         BLOCKED_MEDIA_URL,
         THIRD_PARTY_MEDIA_URL,
         ALLOWED_MEDIA_URL,
+        SHARED_BYTES_URL,
       ]),
     );
   await db.delete(federatedFollows).where(inArray(federatedFollows.localUserId, ACCOUNTS));
@@ -783,6 +789,22 @@ describe('purgeBlockedDomainContent — what it removes', () => {
     // is the only route.
     expect(h.deletedFileIds).toContain('file-embedded');
     expect(h.deletedFileIds).not.toContain('file-allowed');
+  });
+
+  it('keeps a cached file another record still holds, and still purges the blocked entry', async () => {
+    await seed();
+    // Oxy keeps one cache file per content hash: a non-blocked URL serving the
+    // same bytes names the same file.
+    await getDb()
+      .insert(federatedMediaCache)
+      .values({ remoteUrl: SHARED_BYTES_URL, state: 'cached', oxyFileId: 'file-blocked' });
+
+    const report = await run();
+
+    expect(h.deletedFileIds).not.toContain('file-blocked');
+    expect(await mediaCacheRows(BLOCKED_MEDIA_URL)).toBe(0);
+    expect(await mediaCacheRows(SHARED_BYTES_URL)).toBe(1);
+    expect(report.issues.mediaObjectDeleteFailed).toBe(0);
   });
 
   it('keeps the row when the object store cannot delete, and fails the run', async () => {

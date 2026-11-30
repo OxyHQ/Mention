@@ -609,6 +609,44 @@ describe('local_likes while likes move beside a row being created', () => {
     ROUNDS_TIMEOUT_MS,
   );
 
+  it('waits for a deletion holding the post before it locks any like', async () => {
+    const postId = await seedImported();
+    await legacyLike(postId, REMOTE);
+    let creating: Promise<unknown> | undefined;
+    // A deletion's first lock: the post, `for update`. Rolled back, so the post stays.
+    await getDb()
+      .transaction(async (tx) => {
+        await tx.select({ id: posts.id }).from(posts).where(eq(posts.id, postId)).for('update');
+        const [holder] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        creating = record(observe(postId, { likes: 40 }));
+        let waiter = 0;
+        await vi.waitFor(
+          async () => {
+            const [row] = await getDb().execute<{ pid: number | null }>(sql`
+              select min(pid) as pid from pg_stat_activity
+              where ${Number(holder?.pid)} = any(pg_blocking_pids(pid))
+            `);
+            waiter = Number(row?.pid);
+            expect(waiter).toBeGreaterThan(0);
+          },
+          { timeout: 10_000, interval: 10 },
+        );
+        // It is queued on the post holding nothing of `likes`, so the deletion's
+        // cascade into `likes` cannot be waiting on it: no deadlock to detect.
+        const [held] = await getDb().execute<{ count: number }>(sql`
+          select count(*)::int as count from pg_locks
+          where pid = ${waiter} and relation = 'likes'::regclass and granted
+        `);
+        expect(Number(held?.count)).toBe(0);
+        tx.rollback();
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Error) || !/rollback/i.test(error.message)) throw error;
+      });
+    await expect(creating).resolves.toBe('created');
+    expect(await likeOf(postId, REMOTE)).toEqual({ provenance: 'origin', updatedAt: new Date(0) });
+  });
+
   it(
     'survives the post being deleted beside it',
     async () => {

@@ -178,7 +178,7 @@ const RepostScreen: React.FC = () => {
                 <UserName
                   name={originalPost.user.name?.displayName}
                   handle={getNormalizedUserHandle(originalPost.user) ?? undefined}
-                  verified={originalPost.user.verified}
+                  trustLevel={originalPost.user.trustLevel}
                   variant="small"
                   style={{ handle: { fontSize: 13 } }}
                 />

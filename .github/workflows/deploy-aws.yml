@@ -304,6 +304,11 @@ jobs:
           # services/webshell/postPageEdgePurge.ts). Scoped to Zone > Cache Purge
           # on mention.earth only, with an expiry; created, stored and rotated per
           # oxy-infra runbook 73. The parameter was written before this line was.
+          #
+          # INDEXNOW_KEY: the key the sitemap build signs IndexNow submissions with
+          # (Bing, Yandex, Naver, Seznam), served at https://mention.org/<key>.txt.
+          # Public by design once served; kept in SSM like the rest. Written
+          # 2026-11-30 (32 hex chars) before this line was. Unset, IndexNow is off.
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",
@@ -311,7 +316,8 @@ jobs:
              "CROWDSOURCE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CROWDSOURCE_WEBHOOK_SECRET",
              "META_GRAPH_ACCESS_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_GRAPH_ACCESS_TOKEN",
              "META_IG_BUSINESS_ACCOUNT_ID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_IG_BUSINESS_ACCOUNT_ID",
-             "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN"}
+             "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN",
+             "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY"}
           # Provider credentials never enter this task, and neither does a
           # routing input: Mention asks Kaana for the `instant` power level, a
           # code constant (utils/inference.ts), and Oxy's grant decides the rest.
@@ -341,8 +347,6 @@ jobs:
              "MENTION_WEB_ALIAS_ORIGINS":"https://mention.earth",
              "FEDERATION_DOMAIN":"mention.earth",
              "ACTOR_DOMAIN":"mention.earth",
-             "FEDERATION_HANDLE_DOMAIN":"mention.org",
-             "FEDERATION_HANDLE_DOMAIN_ACCOUNTS":"all",
              "CLOUDFLARE_ZONE_ID":"ddc06f6e288850f424a6c06d24fbd605",
              "MOVE_APPLICATION_ID":"4bac8f1baed68fd02d65d592",
              "MENTION_OXY_FOREGROUND_CATALOG_BINDING":"{\"registrationId\":\"01a16014-f77e-7013-b414-50deb9b61c60\",\"version\":\"1.1.0\",\"digest\":\"8cb3806c6caaade2f2b7b11d7a057907eb9a0d957f75334b8cb55f5d2c7bb658\"}"}
@@ -352,7 +356,8 @@ jobs:
           # Set: validated against the backend's config schema and rendered.
           # Unset: REMOVED from the revision, so the code default applies —
           # Instagram off, Graph v23.0, backfill 50, federated media deletion
-          # ON, post-page edge purge ON. The Instagram connector additionally
+          # ON, post-page edge purge ON, popular feeds on the expression index
+          # (FEED_ENGAGEMENT_RANKS off, #2119). The Instagram connector additionally
           # stays inert until both credentials are present, and the edge purge
           # until CLOUDFLARE_PURGE_TOKEN is.
           OPTIONAL_TASK_ENV: >-
@@ -361,6 +366,7 @@ jobs:
             INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT
             FEDERATED_MEDIA_DELETE_ENABLED
             EDGE_CACHE_PURGE_ENABLED
+            FEED_ENGAGEMENT_RANKS
             APPLE_TEAM_ID
             ANDROID_APP_SIGNING_SHA256
           OPTIONAL_ENV_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
@@ -369,6 +375,7 @@ jobs:
           OPTIONAL_ENV_META_GRAPH_API_VERSION: ${{ vars.META_GRAPH_API_VERSION }}
           OPTIONAL_ENV_INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT: ${{ vars.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT }}
           OPTIONAL_ENV_FEDERATED_MEDIA_DELETE_ENABLED: ${{ vars.FEDERATED_MEDIA_DELETE_ENABLED }}
+          OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS: ${{ vars.FEED_ENGAGEMENT_RANKS }}
           OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED: ${{ vars.EDGE_CACHE_PURGE_ENABLED }}
           # BEHAVIOUR SWITCHES, each from the repository variable of the same
           # name and ALWAYS rendered: validated when set, the code default when
@@ -477,6 +484,8 @@ jobs:
             OXY_INFERENCE_ROUTING_PROFILE_ID
             OXY_FILE_REFERENCES_ENABLED
             OXY_FILE_REFERENCE_RECONCILE_MODE
+            FEDERATION_HANDLE_DOMAIN
+            FEDERATION_HANDLE_DOMAIN_ACCOUNTS
           # DELIBERATELY UNSET, and it must stay that way — this is the variable
           # that used to run `reconcile-engagement-projections.js` after every
           # rollout. `deploy-ecs-image.sh` still supports it; nothing here needs
@@ -548,6 +557,28 @@ jobs:
           TASK_ENV_REMOVALS="$(jq -r '.environmentRemovals | join(" ")' <<<"$bindings")"
           export TASK_SECRET_OVERRIDES_JSON TASK_ENV_OVERRIDES_JSON TASK_ENV_REMOVALS
           bash .github/scripts/deploy-ecs-image.sh
+
+      # The read-only mention.org ActivityPub identity runs the SAME image
+      # (docs/mention-org-vacate-earth.md; oxy-infra `mention-org-identity`). It
+      # exists only after oxy-infra enables it, so this step is off until the
+      # repository variable MENTION_ORG_IDENTITY_DEPLOY is "true" (set it in the
+      # same change that enables the service). It overrides nothing: no env, no
+      # secrets, no migrations. The service keeps its own FEDERATION_DOMAIN and
+      # the deploy script only swaps the image on its live definition, so it can
+      # never inherit mention.earth's settings from the step above.
+      - name: Deploy the read-only mention.org identity
+        if: steps.current_release.outputs.current == 'true' && vars.MENTION_ORG_IDENTITY_DEPLOY == 'true'
+        env:
+          APP: mention-org-identity
+          CONTAINER_NAME: mention-org-identity
+          IMAGE_URI: ${{ env.ECR_REGISTRY }}/oxy/${{ env.APP }}@${{ steps.build.outputs.digest }}
+          RUN_MIGRATIONS: 'false'
+          # The retired Oxy key pair stays off every revision (the validator
+          # holds each deploy step to it); this service never carried it.
+          TASK_SECRET_REMOVALS: >-
+            OXY_SERVICE_API_KEY
+            OXY_SERVICE_API_SECRET
+        run: bash .github/scripts/deploy-ecs-image.sh
 
   record-deployment:
     # Runs only after a green production rollout, so a failed or rolled back

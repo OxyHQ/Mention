@@ -19,8 +19,9 @@ import { RiMapPinLine } from '@oxy.so/bloom/icons/RiMapPinLine';
 import { RiCalendar2Line } from '@oxy.so/bloom/icons/RiCalendar2Line';
 import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import { RiFediverseLine } from '@oxy.so/bloom/icons/RiFediverseLine';
-import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
-import { VERIFIED_BADGE_COLOR } from '@/styles/colors';
+import { TrustBadge } from '@oxy.so/bloom/trust-badge';
+import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
+import { trustLevelOf } from '@/utils/trustLevel';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { BLUESKY_NETWORK_DOMAIN, federationInfoOf } from '@/utils/federationInfo';
@@ -147,17 +148,7 @@ function AccountInfoContent({
     });
   }, [profileData?.createdAt]);
 
-  // Format verified date if available (using createdAt as fallback)
-  const verifiedDate = useMemo(() => {
-    if (!profileData?.verified) return null;
-    // If we have a verifiedAt date, use it, otherwise use createdAt
-    const dateToUse = profileData.verifiedAt || profileData.createdAt;
-    if (!dateToUse) return null;
-    return new Date(dateToUse).toLocaleDateString('en-US', {
-      month: 'long',
-      year: 'numeric',
-    });
-  }, [profileData?.verified, profileData?.verifiedAt, profileData?.createdAt]);
+  const trustLevel = trustLevelOf(profileData);
 
   // Every category the account carries that this build can name, in the
   // account's OWN order — the first is its primary. Filtered, never sorted:
@@ -223,7 +214,7 @@ function AccountInfoContent({
             centered on top, then the display name, then the muted @handle, all
             horizontally centered (via `items-center` + UserName's `align="center"`).
             Keeps the profile's typographic scale (24px display name, 15px muted
-            @handle) and inline verified / federated / agent badges via the shared
+            @handle) and inline trust / federated / agent badges via the shared
             UserName, so it reads as the same identity surface as the profile. */}
       <View className="px-4 pt-4 pb-5 items-center">
         <ZoomableAvatar
@@ -243,7 +234,7 @@ function AccountInfoContent({
         <UserName
           name={profileData.design.displayName ?? profileData.name?.displayName}
           handle={profileData.username}
-          verified={profileData.verified}
+          trustLevel={trustLevel}
           isFederated={profileData.isFederated}
           kind={profileData.kind}
           // Deliberately NOT opted in: this screen already carries an explicit
@@ -356,24 +347,23 @@ function AccountInfoContent({
         </GroupedSection>
       )}
 
-      {/* Verification — its own section, matching the profile's emphasis on the
-            verified badge */}
-      {profileData.verified && (
-        <GroupedSection title={t('profile.about.verification', { defaultValue: 'Verification' })}>
+      {/* Trust — the account's reputation level, the same badge as beside its
+            name. Absent at level 0: no reputation yet is not a fact to list. The
+            row opens the explainer, the one door to it on this screen (the badge
+            beside the name stays inert here, like the fediverse marker). */}
+      {trustLevel ? (
+        <GroupedSection title={t('profile.about.trust', { defaultValue: 'Trust' })}>
           <GroupedSectionItem
-            icon={<RiVerifiedBadgeFill width={20} height={20} fill={VERIFIED_BADGE_COLOR} />}
-            title={t('profile.fields.verified', { defaultValue: 'Verified' })}
-            value={
-              verifiedDate
-                ? t('profile.about.since', {
-                    date: verifiedDate,
-                    defaultValue: `Since ${verifiedDate}`,
-                  })
-                : t('profile.about.verifiedAccount', { defaultValue: 'Verified account' })
-            }
+            icon={<TrustBadge level={trustLevel} size="md" />}
+            title={t('profile.about.trustLevel', { defaultValue: 'Trust level' })}
+            value={t('profile.about.trustLevelValue', {
+              level: trustLevel,
+              defaultValue: 'Level {{level}} of 4',
+            })}
+            onPress={() => showTrustInfo({ level: trustLevel })}
           />
         </GroupedSection>
-      )}
+      ) : null}
 
       {/* Fediverse — every non-Oxy account, whichever network it lives on,
             under the same title and icon as the marker beside its name (no

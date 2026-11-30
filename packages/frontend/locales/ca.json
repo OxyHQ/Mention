@@ -726,7 +726,14 @@
       "loadError": "No s'ha pogut carregar la llista",
       "loadErrorMessage": "Comprova la connexió i torna-ho a provar.",
       "noReposts": "Encara no hi ha republicacions",
-      "noLikes": "Encara no hi ha m'agrada"
+      "noLikes": "Encara no hi ha m'agrada",
+      "originPartial": "Aquesta xarxa no comparteix la llista completa, així que hi poden faltar persones.",
+      "originUnavailable": "No s'han pogut carregar les persones d'altres xarxes.",
+      "originTruncated": "Només es mostren algunes de les persones.",
+      "originNotShared": "Llista no disponible",
+      "openFailed": "No s'ha pogut obrir aquest perfil",
+      "originNoneShown": "No hi ha ningú per mostrar",
+      "originFiltered": "Algunes persones no se't mostren."
     },
     "pinned": "Fixada",
     "replyingTo": "En resposta a",
@@ -966,9 +973,6 @@
     "communityLabel": "Comunitat",
     "memorial": "In memoriam",
     "locked": "Aprova seguidors",
-    "fields": {
-      "verified": "Verificat"
-    },
     "activity": "Activitat",
     "followedBy": {
       "one": "Seguit per {{name1}}",
@@ -1123,11 +1127,11 @@
       "details": "Detalls del compte",
       "connectedVia": "Connectat mitjançant",
       "dateJoined": "Data d'incorporació",
-      "since": "Des del {{date}}",
       "usernameChanges": "Canvis de nom d'usuari",
-      "verification": "Verificació",
-      "verifiedAccount": "Compte verificat",
-      "website": "Lloc web"
+      "website": "Lloc web",
+      "trust": "Confiança",
+      "trustLevel": "Nivell de confiança",
+      "trustLevelValue": "Nivell {{level}} de 4"
     },
     "connections": {
       "whoMayKnow": "Qui potser coneixes"
@@ -3022,7 +3026,6 @@
     "external": {
       "follow": "Segueix",
       "following": "Seguint",
-      "requested": "Sol·licitat",
       "followFailed": "No s'ha pogut seguir aquest compte"
     },
     "error": {
@@ -3626,6 +3629,19 @@
     "empty": {
       "title": "Encara no hi ha mencions privades",
       "subtitle": "Aquí apareixeran les publicacions que només tu i les persones mencionades podeu veure. Comença'n una des de l'editor triant \"Menció privada\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Insígnia de confiança",
+      "thisAccount": "Aquest compte és al nivell {{level}} de 4.",
+      "meaning": "La insígnia mostra la reputació que un compte s'ha guanyat: pel suport de persones de confiança, per ser una persona real verificada i per ajudar a moderar.",
+      "levels": "Els nivells 1 a 4 són tons de la mateixa insígnia, del gris al blau. Com més blava, més reputació s'ha guanyat el compte.",
+      "notForSale": "Ningú pot comprar aquesta insígnia ni rebre-la com a regal. No està a la venda i el personal no la pot concedir. Només reflecteix la reputació guanyada.",
+      "noBadge": "Sense insígnia vol dir que encara no hi ha reputació. No és senyal de mala reputació.",
+      "yourLevel": "Per veure el teu nivell, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes reputació.",
+      "earnTitle": "Què dona reputació",
+      "done": "Entesos"
     }
   }
 }

@@ -31,13 +31,16 @@
  * origin ({@link MIRRORED_LIKES_MARKED_SINCE}). A creator marks those `'origin'`
  * before counting; otherwise they are counted twice, and a later remote
  * retraction takes one off here. It marks every one whose account is not provably
- * here, BEFORE locking the post: every writer of `likes` locks its row first and the
+ * here, BEFORE the `no key update` lock on the post: every writer of `likes` locks its row first and the
  * post second, so the other order can deadlock with one. Which accounts are
  * remote is asked of Oxy before the transaction opens.
  *
- * A post deletion locks the post first and reaches `likes` through the foreign
- * key, so it can deadlock with the marking: both sides run in a transaction that
- * is retried.
+ * A post deletion locks the post first (`for update`) and reaches `likes` through
+ * the foreign key. So before marking, a creator takes `for key share` on the post:
+ * it waits for a deletion that got there first and holds off one that comes
+ * later, and it conflicts with nothing a writer of `likes` takes. Without it the
+ * marking and a deletion deadlocked, and each one cost `deadlock_timeout` (1 s)
+ * before the retry. Both sides still run in a transaction that is retried.
  */
 
 import { type AnyColumn, and, eq, inArray, isNull, lt, lte, notInArray, sql } from 'drizzle-orm';
@@ -337,6 +340,19 @@ export async function createOriginRow(
   mirroredUserIds: readonly string[],
 ): Promise<'created' | 'updated' | 'gone'> {
   return inDeadlockRetriedTransaction(async (tx) => {
+    // Hold the post against a deletion before touching its likes. A deletion
+    // locks the post and then reaches `likes` through the foreign key, so
+    // marking first could hold a like it needs while waiting for the post: a
+    // deadlock, paid for with `deadlock_timeout` (1 s) before the retry. KEY
+    // SHARE conflicts only with that deletion (and a key update), never with a
+    // writer of `likes`, whose counter update takes NO KEY UPDATE.
+    const [held] = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.id, write.postId))
+      .for('key share');
+    if (!held) return 'gone';
+
     const marked =
       mirroredUserIds.length === 0
         ? []

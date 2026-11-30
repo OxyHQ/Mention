@@ -126,7 +126,8 @@ export function appendFeedItems(
   posts: FeedItem[],
   meta: Partial<FeedMetaData>,
 ): FeedItem[] | null {
-  if (!feedKey || !posts || posts.length === 0) return [];
+  // An EMPTY page still moves the feed on: its cursor and `hasMore` are written.
+  if (!feedKey || !posts) return [];
 
   if (!isDbAvailable()) {
     notifyPostsStored(posts);

@@ -195,6 +195,23 @@ const DEFINITIONS = {
     labelNames: ['mode', 'source', 'via', 'post', 'result'],
     maxSeries: 256,
   },
+  /** One count per page of an origin's engager list a reader asked for. */
+  federation_origin_people_total: {
+    kind: 'counter',
+    help: 'Pages of origin likers and reposters asked for, by what answered them',
+    labelNames: ['mode', 'source', 'kind', 'result'],
+    maxSeries: 256,
+  },
+  /**
+   * The post itself, looked at while its lists are read: `check` is what the
+   * origin answered, `delete` and `edit` what was (or in shadow would be) done.
+   */
+  federation_origin_change_total: {
+    kind: 'counter',
+    help: 'Origin deletions and edits seen by on-demand reads, and what was done',
+    labelNames: ['mode', 'source', 'change', 'result'],
+    maxSeries: 128,
+  },
   federation_origin_request_total: {
     kind: 'counter',
     help: 'Remote reads of origin totals for viewed posts, sent, refused by a budget, or counted in shadow',
@@ -322,8 +339,18 @@ const DEFINITIONS = {
   },
   account_erasure_failed_total: {
     kind: 'counter',
-    help: 'Oxy account erasure attempts that failed and will be retried, by source',
+    help: 'Oxy account erasure attempts that failed, by source (retried with a backoff up to the retry ceiling)',
     labelNames: ['source'],
+  },
+  account_erasure_stuck_total: {
+    kind: 'counter',
+    help: 'Oxy account erasure attempts that failed at the retry ceiling, so the erasure waits for an operator, by source',
+    labelNames: ['source'],
+  },
+  account_erasure_stuck: {
+    kind: 'gauge',
+    help: 'Oxy account erasures at the retry ceiling that wait for an operator (measured by the reconciliation sweep)',
+    labelNames: [],
   },
   account_event_refused_total: {
     kind: 'counter',

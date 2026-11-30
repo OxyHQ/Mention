@@ -27,6 +27,7 @@
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
 import {
+  countStuckAccountErasures,
   findAccountErasure,
   findRetryableAccountErasures,
   readAccountEventCursor,
@@ -36,6 +37,7 @@ import {
 import { ERASURE_USERNAME_RETENTION_DAYS } from '../../../db/schema/accountErasures';
 import { isAccountEventRefusal, listAccountEvents, verifyAccountEvent } from './oxyAccountEvents';
 import { acceptAccountEvent, scheduleAccountErasure } from './accountEventIntake';
+import { ERASURE_MAX_ATTEMPTS } from './erasureRetry';
 
 const LOG_PREFIX = '[AccountErasure]';
 
@@ -53,6 +55,8 @@ export const RECONCILIATION_RETRY_LIMIT = 10;
 export const RECONCILIATION_QUIET_MS = 10 * 60 * 1000;
 
 export const ACCOUNT_EVENT_REFUSED_METRIC = 'account_event_refused_total';
+/** Erasures at the retry ceiling that wait for an operator, as of the last sweep. */
+export const ACCOUNT_ERASURE_STUCK_METRIC = 'account_erasure_stuck';
 
 export interface PullResult {
   pages: number;
@@ -107,11 +111,15 @@ export async function pullAccountEvents(): Promise<PullResult> {
   return result;
 }
 
-/** Re-schedule erasures that were recorded but never finished. */
+/**
+ * Re-schedule erasures that were recorded but never finished, once a failed
+ * one's backoff has passed, and never one at the retry ceiling (`erasureRetry.ts`).
+ */
 export async function retryUnfinishedErasures(): Promise<number> {
   const eventIds = await findRetryableAccountErasures(
     RECONCILIATION_RETRY_LIMIT,
     RECONCILIATION_QUIET_MS,
+    ERASURE_MAX_ATTEMPTS,
   );
   for (const eventId of eventIds) {
     const row = await findAccountErasure(eventId);
@@ -120,7 +128,24 @@ export async function retryUnfinishedErasures(): Promise<number> {
   return eventIds.length;
 }
 
-/** One pass: pull, retry, scrub. Each part is isolated so one failure does not stop the others. */
+/**
+ * Publish how many erasures wait for an operator. A gauge, re-measured every
+ * pass, so the alarm on it clears once an operator has resumed them; the
+ * attempt that reached the ceiling already logged it at `error`.
+ */
+export async function measureStuckErasures(): Promise<number> {
+  const stuck = await countStuckAccountErasures(ERASURE_MAX_ATTEMPTS);
+  metrics.setGauge(ACCOUNT_ERASURE_STUCK_METRIC, stuck);
+  if (stuck > 0) {
+    logger.warn(`${LOG_PREFIX} erasures are waiting for an operator at the retry ceiling`, {
+      stuck,
+      maxAttempts: ERASURE_MAX_ATTEMPTS,
+    });
+  }
+  return stuck;
+}
+
+/** One pass: pull, retry, measure, scrub. Each part is isolated so one failure does not stop the others. */
 export async function reconcileAccountEvents(): Promise<void> {
   try {
     const pulled = await pullAccountEvents();
@@ -135,6 +160,13 @@ export async function reconcileAccountEvents(): Promise<void> {
     if (retried > 0) logger.info(`${LOG_PREFIX} re-scheduled unfinished erasures`, { retried });
   } catch (error) {
     logger.warn(`${LOG_PREFIX} retry scan failed`, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  try {
+    await measureStuckErasures();
+  } catch (error) {
+    logger.warn(`${LOG_PREFIX} stuck-erasure count failed`, {
       error: error instanceof Error ? error.message : String(error),
     });
   }

@@ -1,5 +1,5 @@
 {
-  "id": "8fca8436-5bf8-4cf6-a1e8-20c7563dd040",
+  "id": "625f7188-550c-47d7-bff1-81dd5d6acaf5",
   "prevId": "c2899521-8a34-486f-b7b9-14b84b94c49d",
   "version": "7",
   "dialect": "postgresql",
@@ -4986,6 +4986,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "federated_media_cache_oxy_file_id_idx": {
+          "name": "federated_media_cache_oxy_file_id_idx",
+          "columns": [
+            {
+              "expression": "oxy_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"federated_media_cache\".\"oxy_file_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "federated_media_cache_poster_file_id_idx": {
+          "name": "federated_media_cache_poster_file_id_idx",
+          "columns": [
+            {
+              "expression": "poster_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"federated_media_cache\".\"poster_file_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15720,319 +15752,6 @@
         "post_promotions_active_paid_check": {
           "name": "post_promotions_active_paid_check",
           "value": "\"post_promotions\".\"status\" <> 'active' or (\"post_promotions\".\"starts_at\" is not null and \"post_promotions\".\"ends_at\" is not null and \"post_promotions\".\"payment_ref\" is not null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.account_quality": {
-      "name": "account_quality",
-      "schema": "",
-      "columns": {
-        "oxy_user_id": {
-          "name": "oxy_user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "sample": {
-          "name": "sample",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "short_caption_images": {
-          "name": "short_caption_images",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "junk": {
-          "name": "junk",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revision": {
-          "name": "revision",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reviewed_at": {
-          "name": "reviewed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "account_quality_reviewed_at_idx": {
-          "name": "account_quality_reviewed_at_idx",
-          "columns": [
-            {
-              "expression": "reviewed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "account_quality_review_due_idx": {
-          "name": "account_quality_review_due_idx",
-          "columns": [
-            {
-              "expression": "reviewed_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"account_quality\".\"junk\" > 0",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "account_quality_counts_check": {
-          "name": "account_quality_counts_check",
-          "value": "\"account_quality\".\"sample\" >= 0 and \"account_quality\".\"short_caption_images\" between 0 and \"account_quality\".\"sample\" and \"account_quality\".\"junk\" between 0 and \"account_quality\".\"sample\""
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.post_quality": {
-      "name": "post_quality",
-      "schema": "",
-      "columns": {
-        "post_id": {
-          "name": "post_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "judge": {
-          "name": "judge",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revision": {
-          "name": "revision",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "judged_at": {
-          "name": "judged_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "post_quality_pkey": {
-          "name": "post_quality_pkey",
-          "columns": [
-            "post_id",
-            "judge"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "post_quality_judge_check": {
-          "name": "post_quality_judge_check",
-          "value": "\"post_quality\".\"judge\" in ('rules', 'vision')"
-        },
-        "post_quality_verdict_check": {
-          "name": "post_quality_verdict_check",
-          "value": "\"post_quality\".\"verdict\" in ('junk', 'keep')"
-        },
-        "post_quality_rules_exception_check": {
-          "name": "post_quality_rules_exception_check",
-          "value": "\"post_quality\".\"judge\" <> 'rules' or \"post_quality\".\"verdict\" = 'junk'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.quality_signals": {
-      "name": "quality_signals",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source_ref": {
-          "name": "source_ref",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "post_id": {
-          "name": "post_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "subject_oxy_user_id": {
-          "name": "subject_oxy_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "actor_oxy_user_id": {
-          "name": "actor_oxy_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "date_trunc('milliseconds', now())"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "date_trunc('milliseconds', now())"
-        }
-      },
-      "indexes": {
-        "quality_signals_post_id_idx": {
-          "name": "quality_signals_post_id_idx",
-          "columns": [
-            {
-              "expression": "post_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"quality_signals\".\"post_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "quality_signals_subject_idx": {
-          "name": "quality_signals_subject_idx",
-          "columns": [
-            {
-              "expression": "subject_oxy_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"quality_signals\".\"subject_oxy_user_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "quality_signals_actor_idx": {
-          "name": "quality_signals_actor_idx",
-          "columns": [
-            {
-              "expression": "actor_oxy_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"quality_signals\".\"actor_oxy_user_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "quality_signals_source_key": {
-          "name": "quality_signals_source_key",
-          "nullsNotDistinct": true,
-          "columns": [
-            "source",
-            "source_ref",
-            "actor_oxy_user_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "quality_signals_source_check": {
-          "name": "quality_signals_source_check",
-          "value": "\"quality_signals\".\"source\" in ('jury', 'viewer')"
-        },
-        "quality_signals_verdict_check": {
-          "name": "quality_signals_verdict_check",
-          "value": "\"quality_signals\".\"verdict\" in ('junk', 'keep')"
-        },
-        "quality_signals_subject_check": {
-          "name": "quality_signals_subject_check",
-          "value": "\"quality_signals\".\"post_id\" is not null or \"quality_signals\".\"subject_oxy_user_id\" is not null"
-        },
-        "quality_signals_actor_check": {
-          "name": "quality_signals_actor_check",
-          "value": "(\"quality_signals\".\"source\" = 'viewer') = (\"quality_signals\".\"actor_oxy_user_id\" is not null)"
         }
       },
       "isRLSEnabled": false

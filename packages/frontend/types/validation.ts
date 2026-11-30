@@ -60,6 +60,9 @@ const embeddedUserShape = {
   name: z.looseObject({ displayName: z.string().optional() }),
   avatar: z.string().nullable().optional(),
   verified: z.boolean().optional(),
+  // Opaque on purpose: junk must never refuse a whole post. The one reader,
+  // `asTrustLevel` (utils/trustLevel), keeps 0..4 and drops the rest.
+  trustLevel: z.unknown(),
   isFederated: z.boolean().optional(),
   instance: z.string().optional(),
   federation: z.looseObject({ domain: z.string().optional() }).optional(),

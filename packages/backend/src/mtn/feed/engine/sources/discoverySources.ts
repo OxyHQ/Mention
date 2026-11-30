@@ -34,6 +34,7 @@ import {
 import { engagementRankSql } from '../../../../db/schema/posts';
 import {
   type EngagementRankKeyset,
+  type EngagementRankLane,
   type EngagementRankedPost,
   selectPostsByEngagementRank,
 } from '../../../../db/posts/engagementRankScan';
@@ -554,6 +555,7 @@ export const popularSource: SourceModule = {
     // language list, roots-only and the `created_at` window go to the scan as
     // options rather than predicates, so it can apply them inside its index.
     const scope: PopularScope = {
+      lane: 'popular',
       isReply: false,
       languages: viewerLanguageFilter(ctx.viewerBaseLanguages),
       until: ctx.paginationSession && ctx.rankingAsOf ? new Date(ctx.rankingAsOf) : undefined,
@@ -596,6 +598,8 @@ export const popularSource: SourceModule = {
  * rather than inside its predicate (see `EngagementRankScan`).
  */
 interface PopularScope {
+  /** Which popular lane this is (`EngagementRankScan.lane`). */
+  lane: EngagementRankLane;
   isReply?: boolean;
   languages?: string[];
   /** The frozen ceiling of a pagination session. */
@@ -624,6 +628,7 @@ function selectPopularRows(
   cap: number,
 ): Promise<EngagementRankedPost[]> {
   return selectPostsByEngagementRank({
+    lane: scope.lane,
     db,
     where,
     window: { since, until: scope.until },
@@ -692,6 +697,7 @@ function popularKeyset(parsed?: ScoreCursorData): EngagementRankKeyset | undefin
  * the language list and the session ceiling go to the scan as options.
  */
 function popularContinuation(
+  lane: EngagementRankLane,
   contentPredicate: SQL,
   ctx: FeedEngineContext,
 ): { where: SQL; scope: PopularScope; after: EngagementRankKeyset | undefined } {
@@ -702,6 +708,7 @@ function popularContinuation(
   return {
     where: and(...conditions) as SQL,
     scope: {
+      lane,
       languages: viewerLanguageFilter(ctx.viewerBaseLanguages),
       until: ctx.paginationSession && ctx.rankingAsOf ? new Date(ctx.rankingAsOf) : undefined,
     },
@@ -711,11 +718,12 @@ function popularContinuation(
 
 /** Shared engagement-sorted popular scan for the media/video fallbacks. */
 async function gatherPopularByQuery(
+  lane: EngagementRankLane,
   contentPredicate: SQL,
   ctx: FeedEngineContext,
   cap: number,
 ): Promise<CandidatePost[]> {
-  const { where, scope, after } = popularContinuation(contentPredicate, ctx);
+  const { where, scope, after } = popularContinuation(lane, contentPredicate, ctx);
   return runPopular(where, scope, undefined, after, cap);
 }
 
@@ -743,11 +751,11 @@ export const popularVideosSource: SourceModule = {
       minDurationSec: ctx.videoFilters?.minDurationSec,
     });
     if (!viewerLanguageSql(ctx.viewerBaseLanguages)) {
-      return gatherPopularByQuery(content, ctx, cap);
+      return gatherPopularByQuery('popularVideos', content, ctx, cap);
     }
 
     const scan = (db: DatabaseOrTransaction, predicate: SQL) => {
-      const { where, scope, after } = popularContinuation(predicate, ctx);
+      const { where, scope, after } = popularContinuation('popularVideos', predicate, ctx);
       return selectPopularRows(db, where, scope, undefined, after, cap);
     };
     const rows = await scanPopularVideos(
@@ -772,7 +780,12 @@ export const popularMediaSource: SourceModule = {
   kind: 'source',
   userComposable: false,
   gather: async (ctx, _params, cap) =>
-    gatherPopularByQuery(FeedQueryBuilder.buildMediaFeedQuery(ctx.seenPostIds ?? []), ctx, cap),
+    gatherPopularByQuery(
+      'popularMedia',
+      FeedQueryBuilder.buildMediaFeedQuery(ctx.seenPostIds ?? []),
+      ctx,
+      cap,
+    ),
 };
 
 export const discoverySourceModules: SourceModule[] = [

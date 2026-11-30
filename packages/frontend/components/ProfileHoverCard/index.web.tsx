@@ -13,12 +13,14 @@ import { MEDIA_VARIANT_AVATAR_LG } from '@mention/shared-types/post';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { useFederatedFollowSync } from '@/components/Profile/hooks/useFederatedFollowSync';
 import { AccountBadge } from '@/components/AccountBadge';
+import { TrustBadge } from '@oxy.so/bloom/trust-badge';
 import { useProfileData } from '@/hooks/useProfileData';
 import { resolveProfileColor } from '@oxy.so/bloom/color-presets';
 import { usePostActivity } from '@/hooks/usePostActivity';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { formatDateInput } from '@/utils/dateUtils';
 import type { ProfileHoverCardProps } from './types';
+import { trustLevelOf } from '@/utils/trustLevel';
 
 /**
  * A profile preview on hover. Bloom owns WHEN and WHERE it appears (`HoverCard`:
@@ -106,10 +108,13 @@ function ProfilePreview({ username, onNavigate }: { username: string; onNavigate
           variant={MEDIA_VARIANT_AVATAR_LG}
           displayName={profile?.design.displayName?.trim() || username}
           username={profile?.username || username}
-          verified={profile?.verified}
           badge={
             profile ? (
-              <AccountBadge isFederated={profile.isFederated} kind={profile.kind} size={13} />
+              <>
+                {/* Inert, like the fediverse marker: the card's own tap goes to the profile. */}
+                <TrustBadge level={trustLevelOf(profile) ?? 0} size="xs" />
+                <AccountBadge isFederated={profile.isFederated} kind={profile.kind} size={13} />
+              </>
             ) : undefined
           }
           bio={profile?.bio || undefined}

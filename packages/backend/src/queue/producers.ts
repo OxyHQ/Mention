@@ -25,7 +25,6 @@ import {
   SUBSCRIBER_NOTIFICATION_JOB_ATTEMPTS,
   SUBSCRIBER_NOTIFICATION_BACKOFF_BASE_MS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
-  ACCOUNT_ERASURE_BACKOFF_BASE_MS,
   POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS,
   POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
@@ -282,7 +281,10 @@ export async function enqueueAccountErasure(
     queue.add('account-erasure', data, {
       jobId,
       attempts: ACCOUNT_ERASURE_JOB_ATTEMPTS,
-      backoff: { type: 'exponential', delay: ACCOUNT_ERASURE_BACKOFF_BASE_MS },
+      // A job that ends without running (`busy`, `deferred`) must not keep its id:
+      // a kept id would swallow the sweep's enqueue of the same generation. The
+      // ledger row records every completion.
+      removeOnComplete: true,
     }),
   );
   if (refused) throw new QueueFullError(queue.name, refused);

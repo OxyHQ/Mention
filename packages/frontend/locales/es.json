@@ -726,7 +726,14 @@
       "loadError": "No se pudo cargar la lista",
       "loadErrorMessage": "Comprueba tu conexión e inténtalo de nuevo.",
       "noReposts": "Aún no hay republicaciones",
-      "noLikes": "Aún no hay me gusta"
+      "noLikes": "Aún no hay me gusta",
+      "originPartial": "Esta red no comparte la lista completa, así que pueden faltar personas.",
+      "originUnavailable": "No se pudieron cargar las personas de otras redes.",
+      "originTruncated": "Solo se muestran algunas de las personas.",
+      "originNotShared": "Lista no disponible",
+      "openFailed": "No se pudo abrir este perfil",
+      "originNoneShown": "No hay nadie que mostrar",
+      "originFiltered": "Algunas personas no se te muestran."
     },
     "pinned": "Fijada",
     "replyingTo": "En respuesta a",
@@ -966,9 +973,6 @@
     "communityLabel": "Comunidad",
     "memorial": "En memoria",
     "locked": "Aprueba seguidores",
-    "fields": {
-      "verified": "Verificado"
-    },
     "activity": "Actividad",
     "followedBy": {
       "one": "Seguido por {{name1}}",
@@ -1123,11 +1127,11 @@
       "details": "Detalles de la cuenta",
       "connectedVia": "Conectado mediante",
       "dateJoined": "Fecha de registro",
-      "since": "Desde {{date}}",
       "usernameChanges": "Cambios de nombre de usuario",
-      "verification": "Verificación",
-      "verifiedAccount": "Cuenta verificada",
-      "website": "Sitio web"
+      "website": "Sitio web",
+      "trust": "Confianza",
+      "trustLevel": "Nivel de confianza",
+      "trustLevelValue": "Nivel {{level}} de 4"
     },
     "connections": {
       "whoMayKnow": "Quizás conozcas"
@@ -3022,7 +3026,6 @@
     "external": {
       "follow": "Seguir",
       "following": "Siguiendo",
-      "requested": "Solicitado",
       "followFailed": "No se pudo seguir esta cuenta"
     },
     "error": {
@@ -3626,6 +3629,19 @@
     "empty": {
       "title": "Aún no hay menciones privadas",
       "subtitle": "Aquí aparecerán las publicaciones que solo tú y las personas mencionadas podéis ver. Empieza una desde el editor eligiendo \"Mención privada\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Insignia de confianza",
+      "thisAccount": "Esta cuenta está en el nivel {{level}} de 4.",
+      "meaning": "La insignia muestra la reputación que una cuenta se ha ganado: por recibir el aval de personas de confianza, por ser una persona real verificada y por ayudar a moderar.",
+      "levels": "Los niveles 1 a 4 son tonos de la misma insignia, del gris al azul. Cuanto más azul, más reputación se ha ganado la cuenta.",
+      "notForSale": "Nadie puede comprar esta insignia ni recibirla como regalo. No está a la venta y el personal no puede concederla. Solo refleja la reputación ganada.",
+      "noBadge": "Sin insignia significa que aún no hay reputación. No es señal de mala reputación.",
+      "yourLevel": "Para ver tu propio nivel, mira la insignia junto a tu nombre en tu perfil o abre Confianza en Acerca de. Sube a medida que ganas reputación.",
+      "earnTitle": "Qué da reputación",
+      "done": "Entendido"
     }
   }
 }

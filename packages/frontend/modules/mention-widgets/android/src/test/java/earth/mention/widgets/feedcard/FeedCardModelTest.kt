@@ -362,6 +362,29 @@ class FeedCardModelTest {
         assertEquals(0, nextRotationIndex(-3, 0))
     }
 
+    // ── Warned posts ────────────────────────────────────────────────────────────────
+
+    private fun warnedPost(metadata: String) = parseFeedResponse(
+        body(MEDIA_POST.replaceFirst("{", """{ "metadata": $metadata,""")),
+    ).single()
+
+    @Test
+    fun `a sensitive posts card draws no picture and keeps its words`() {
+        val post = warnedPost("""{ "isSensitive": true }""")
+
+        assertNull(post.imageUrl)
+        assertNull(post.imageAlt)
+        assertEquals("Look at this", post.text)
+    }
+
+    @Test
+    fun `a content warning replaces the words and the picture`() {
+        val post = warnedPost("""{ "spoilerText": "injury" }""")
+
+        assertNull(post.imageUrl)
+        assertEquals("injury", post.text)
+    }
+
     // ── Which posts make it into the rotation ───────────────────────────────────────
 
     private fun post(id: String, image: String?) = WidgetPost(

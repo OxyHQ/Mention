@@ -1508,11 +1508,11 @@ export const MtnConfig = {
   },
 
   /**
-   * PROMOTION — the paid "Boost": a person buys views for their own post.
+   * PROMOTION — the paid "Boost": people pay to give a post more reach.
    *
-   * A purchase is a tier of impressions spent over a window, delivered through
-   * the ordinary ranked feed (docs/boost.md). Prices are NOT here: they come
-   * from the payment catalogue, and a client never sends one.
+   * Anyone can add to the pot of a post and delivery spends it, through the
+   * ordinary ranked feed (docs/boost.md). Prices are NOT here: they come from the
+   * payment catalogue, and a client never sends one.
    */
   promotion: {
     /**
@@ -1521,12 +1521,17 @@ export const MtnConfig = {
      * are approved.
      */
     enabled: false,
-    /** What can be bought. `impressions` are views spent over `durationHours` at most. */
-    tiers: [
-      { id: 'day', impressions: 2_000, durationHours: 24 },
-      { id: 'three-days', impressions: 7_000, durationHours: 72 },
-      { id: 'week', impressions: 20_000, durationHours: 168 },
-    ] as readonly MtnPromotionTier[],
+    /**
+     * The least one contribution to a post's pot may be, as a fiat amount: it is converted to FAIR
+     * (Oxy's base currency) at the rate of the moment, never stored as a fixed FAIR number.
+     */
+    minimumContribution: { currency: 'EUR', amount: 5 } as MtnPromotionMinimum,
+    /**
+     * A pot is meant to last at least this many days: each UTC day a post may spend about
+     * `(what is left + what it spent today) / drainDays`, so a large contribution is spread
+     * over days instead of being delivered in an afternoon.
+     */
+    drainDays: 3,
     /**
      * The most a promotion can multiply a post's rank score by, at the moment it
      * is furthest behind its schedule. A ceiling, not a target: a promoted post
@@ -1541,15 +1546,15 @@ export const MtnConfig = {
      */
     maxCandidates: 20,
     /**
-     * A promotion's schedule is `purchased * elapsed share of its window`. Below
-     * this share of the purchase the schedule is read as this much, so a
-     * promotion that has only just started is not "on pace" at zero.
+     * Within a UTC day a post's schedule is `daily budget * elapsed share of the
+     * day`. Below this share of the daily budget the schedule is read as this
+     * much, so a post at the start of the day is not "on pace" at zero.
      */
     pacingFloorShare: 0.05,
     /**
-     * A promotion this far ahead of its schedule (as a share of the purchase)
+     * A post this far ahead of its schedule (as a share of its daily budget)
      * leaves the candidate pool until the schedule catches up, which is what
-     * spreads the purchase over the window instead of spending it in an hour.
+     * spreads the day's budget over the day instead of spending it in an hour.
      */
     aheadSlackShare: 0.1,
   },
@@ -1656,10 +1661,9 @@ export interface MtnTrendNameFragmentConfig {
   ambiguityRatio: number;
 }
 
-export interface MtnPromotionTier {
-  id: string;
-  impressions: number;
-  durationHours: number;
+export interface MtnPromotionMinimum {
+  currency: string;
+  amount: number;
 }
 
 export interface MtnTrendSynchronyConfig {

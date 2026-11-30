@@ -14,14 +14,14 @@ import { closePostgres, connectPostgres, type Database } from '../db/postgres';
 import { insertPostRecord } from '../db/posts/postRepository';
 import type { PostRecordInput } from '../db/posts/postRecord';
 import {
-  activatePromotion,
-  createPendingPromotion,
-  promotionTier,
-  recordPromotionImpression,
-} from '../db/promotions/promotionRepository';
+  confirmContribution,
+  createPendingContribution,
+  recordBoostImpression,
+} from '../db/promotions/potRepository';
 import { posts } from '../db/schema/posts';
-import { postPromotions } from '../db/schema/promotions';
+import { postBoostPots } from '../db/schema/promotions';
 import { userSettings } from '../db/schema/userProfile';
+import { setImpressionPriceSource } from '../services/monetization/promotion/impressionPrice';
 import { promotionSource } from '../mtn/feed/engine/sources/promotionSource';
 import type { FeedEngineContext } from '../mtn/feed/engine/types';
 
@@ -29,16 +29,16 @@ let db: Database;
 const created: string[] = [];
 const RUN = `${process.pid}-${Date.now()}`;
 const VIEWER = `promo-viewer-${RUN}`;
-const tier = promotionTier('day');
-if (!tier) throw new Error('the day tier must exist');
+const PRICE = 100;
+const FUNDED = 100_000;
 const promotionConfig = MtnConfig.promotion as { enabled: boolean };
 let seq = 0;
 
 async function promoted(options: {
   overrides?: Partial<PostRecordInput>;
   author?: string;
-  activate?: boolean;
-}): Promise<{ postId: string; promotionId: string; author: string }> {
+  fund?: boolean;
+}): Promise<{ postId: string; author: string }> {
   seq += 1;
   const author = options.author ?? `promo-author-${RUN}-${seq}`;
   const record = await insertPostRecord({
@@ -47,26 +47,19 @@ async function promoted(options: {
     type: PostType.TEXT,
     visibility: PostVisibility.PUBLIC,
     status: 'published',
-    content: { variants: [{ source: 'author', text: 'a promoted post' }] },
+    content: { variants: [{ source: 'author', text: 'a boosted post' }] },
     ...options.overrides,
   });
   created.push(record.id);
-  const promotion = await createPendingPromotion({
-    postId: record.id,
-    authorOxyUserId: author,
-    tier,
-  });
-  if (!promotion) throw new Error('the fixture promotion must be created');
-  if (options.activate !== false) {
-    // Started an hour ago, so it is inside its window and on a schedule.
-    await activatePromotion({
-      id: promotion.id,
-      paymentRef: `inv-${seq}`,
-      now: new Date(Date.now() - 3_600_000),
-      durationHours: 24,
+  if (options.fund !== false) {
+    const contribution = await createPendingContribution({
+      postId: record.id,
+      contributorOxyUserId: `promo-payer-${RUN}`,
+      amountFair: FUNDED,
     });
+    await confirmContribution({ id: contribution.id, paymentRef: `inv-${RUN}-${seq}` });
   }
-  return { postId: record.id, promotionId: promotion.id, author };
+  return { postId: record.id, author };
 }
 
 function context(overrides: Partial<FeedEngineContext> = {}): FeedEngineContext {
@@ -84,10 +77,12 @@ beforeAll(async () => {
 
 beforeEach(() => {
   promotionConfig.enabled = true;
+  setImpressionPriceSource({ priceFair: () => PRICE });
 });
 
 afterEach(async () => {
   promotionConfig.enabled = false;
+  setImpressionPriceSource(null);
   if (created.length > 0) {
     // Promotions and their ledger cascade from the post.
     await db.delete(posts).where(inArray(posts.id, created));
@@ -100,26 +95,35 @@ afterAll(async () => {
 });
 
 describe('promotion source', () => {
-  it("puts a running promotion's post in the pool, lifted because nothing is delivered yet", async () => {
+  it('puts a funded post in the pool, lifted because nothing is spent yet', async () => {
     const { postId } = await promoted({});
     const found = await promotionSource.gather(context(), {}, 200);
     const mine = found.find((candidate) => candidate.id === postId);
 
-    expect(mine?.promotionBoost).toBe(MtnConfig.promotion.maxMultiplier);
+    expect(mine?.promotionBoost).toBeGreaterThan(1);
+    expect(mine?.promotionBoost).toBeLessThanOrEqual(MtnConfig.promotion.maxMultiplier);
   });
 
-  it('returns nothing when switched off, signed out, unpaid, or past its window', async () => {
-    const running = await promoted({});
-    const unpaid = await promoted({ activate: false });
-    const expired = await promoted({});
+  it('returns nothing when switched off, signed out, unfunded, paused, spent, or without a price', async () => {
+    const funded = await promoted({});
+    const unfunded = await promoted({ fund: false });
+    const paused = await promoted({});
+    const spent = await promoted({});
     await db
-      .update(postPromotions)
-      .set({ endsAt: new Date(Date.now() - 1000), startsAt: new Date(Date.now() - 86_400_000) })
-      .where(eq(postPromotions.id, expired.promotionId));
+      .update(postBoostPots)
+      .set({ deliveryPaused: true })
+      .where(eq(postBoostPots.postId, paused.postId));
+    await db
+      .update(postBoostPots)
+      .set({ spentFair: FUNDED - PRICE + 1 })
+      .where(eq(postBoostPots.postId, spent.postId));
 
-    expect(await idsFor(context())).toEqual([running.postId]);
-    expect(await idsFor(context())).not.toContain(unpaid.postId);
+    expect(await idsFor(context())).toEqual([funded.postId]);
+    expect(await idsFor(context())).not.toContain(unfunded.postId);
     expect(await idsFor(context({ currentUserId: undefined }))).toEqual([]);
+    setImpressionPriceSource(null);
+    expect(await idsFor(context())).toEqual([]);
+    setImpressionPriceSource({ priceFair: () => PRICE });
     promotionConfig.enabled = false;
     expect(await idsFor(context())).toEqual([]);
   });
@@ -147,10 +151,11 @@ describe('promotion source', () => {
     const seen = await promoted({});
     const counted = await promoted({});
     const fresh = await promoted({});
-    await recordPromotionImpression({
-      promotionId: counted.promotionId,
+    await recordBoostImpression({
+      postId: counted.postId,
       viewerOxyUserId: VIEWER,
       at: new Date(),
+      priceFair: PRICE,
     });
 
     const ids = await idsFor(
@@ -163,13 +168,18 @@ describe('promotion source', () => {
     expect(ids).toEqual([fresh.postId]);
   });
 
-  it('sits out a promotion that is well ahead of its schedule', async () => {
+  it('sits out a post that has spent well past its day budget', async () => {
     const ahead = await promoted({});
     const onPace = await promoted({});
-    await db
-      .update(postPromotions)
-      .set({ deliveredImpressions: Math.floor(tier.impressions * 0.9) })
-      .where(eq(postPromotions.id, ahead.promotionId));
+    // Many distinct viewers today: each counted view costs the pot one price.
+    for (let i = 0; i < 400; i += 1) {
+      await recordBoostImpression({
+        postId: ahead.postId,
+        viewerOxyUserId: `promo-viewer-${RUN}-${i}`,
+        at: new Date(),
+        priceFair: PRICE,
+      });
+    }
 
     expect(await idsFor(context())).toEqual([onPace.postId]);
   });

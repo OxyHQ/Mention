@@ -22,6 +22,15 @@ vi.mock('../../../connectors/atproto/xrpcClient', async (importOriginal) => ({
 vi.mock('../../../connectors/atproto/profile.mapper', () => ({
   fetchAndUpsertAtprotoProfile: vi.fn(async () => null),
 }));
+// Who owns a post a removal or an edit names (`isAccountHere`).
+vi.mock('../../../utils/oxyUserLookup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/oxyUserLookup')>()),
+  lookupOxyUsers: async (ids: string[]) => ({
+    found: ids.map((id) => ({ id, type: 'federated' })),
+    missing: [],
+    failed: [],
+  }),
+}));
 vi.mock('../../../services/serviceRegistry', () => ({
   getPostCreator: () => ({ create: mocks.create }),
   registerPostCreator: vi.fn(),

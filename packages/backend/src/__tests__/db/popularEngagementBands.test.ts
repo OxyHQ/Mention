@@ -39,9 +39,11 @@ import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import {
+  type EngagementRankLane,
   type EngagementRankScan,
   selectPostIdsByEngagementRank,
   selectPostsByEngagementRank,
+  setEngagementRankTableLanesForTests,
 } from '../../db/posts/engagementRankScan';
 import { postEngagementRanks, posts } from '../../db/schema/posts';
 import {
@@ -106,12 +108,23 @@ async function setCounters(id: string, counters: Counters): Promise<void> {
     .where(eq(posts.id, id));
 }
 
+/** Every lane, so 'on' proves the banded read for lanes production has not switched on yet. */
+const ALL_LANES: EngagementRankLane[] = [
+  'popular',
+  'popularMedia',
+  'popularVideos',
+  'trending',
+  'topReplies',
+];
+
 async function withFlag<T>(value: 'on' | 'off', run: () => Promise<T>): Promise<T> {
   const previous = process.env[FLAG];
   process.env[FLAG] = value;
+  setEngagementRankTableLanesForTests(ALL_LANES);
   try {
     return await run();
   } finally {
+    setEngagementRankTableLanesForTests(null);
     if (previous === undefined) delete process.env[FLAG];
     else process.env[FLAG] = previous;
   }
@@ -281,6 +294,7 @@ describe('selectPostsByEngagementRank: banded equals single', () => {
             const total = mine.length + 2;
             for (let limit = 1; limit <= total; limit += 1) {
               const scan: EngagementRankScan = {
+                lane: 'popular',
                 where: scoped(),
                 window,
                 tiebreak,
@@ -299,6 +313,7 @@ describe('selectPostsByEngagementRank: banded equals single', () => {
 
     it(`${name}: the score each row carries is the same`, async () => {
       const scan: EngagementRankScan = {
+        lane: 'popular',
         where: scoped(),
         window,
         tiebreak: 'createdAt',
@@ -320,6 +335,7 @@ describe('selectPostsByEngagementRank: banded equals single', () => {
             let after: EngagementRankScan['after'];
             for (let page = 0; page < 200; page += 1) {
               const rows = await selectPostsByEngagementRank({
+                lane: 'popular',
                 where: scoped(),
                 window,
                 tiebreak: 'createdAt',
@@ -338,6 +354,7 @@ describe('selectPostsByEngagementRank: banded equals single', () => {
           // And the walk is the one-shot order: nothing skipped, nothing repeated.
           const [whole] = await bothModes(() =>
             selectPostsByEngagementRank({
+              lane: 'popular',
               where: scoped(),
               window,
               tiebreak: 'createdAt',
@@ -353,7 +370,12 @@ describe('selectPostsByEngagementRank: banded equals single', () => {
 
   it('reads every run: positive, zero and negative ranks all appear, in that order', async () => {
     const rows = await withFlag('on', () =>
-      selectPostsByEngagementRank({ where: scoped(), tiebreak: 'createdAt', limit: 500 }),
+      selectPostsByEngagementRank({
+        lane: 'popular',
+        where: scoped(),
+        tiebreak: 'createdAt',
+        limit: 500,
+      }),
     );
     const signs = rows.map((row) => Math.sign(row.engagementScore));
     expect(signs).toContain(1);
@@ -372,6 +394,7 @@ describe('selectPostsByEngagementRank: banded equals single', () => {
     expect(stale).toBe(2);
     const ids = await withFlag('on', () =>
       selectPostIdsByEngagementRank({
+        lane: 'popular',
         where: and(eq(posts.visibility, 'public'), eq(posts.status, 'published')) as SQL,
         window: { since: at(2) },
         tiebreak: 'createdAt',

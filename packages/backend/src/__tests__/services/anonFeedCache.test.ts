@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   redisGet: vi.fn(),
-  /** The stale mark (`anonfeed:v3:stale-before`); every other key reads `redisGet`. */
+  /** The stale mark (`anonfeed:v4:stale-before`); every other key reads `redisGet`. */
   markerGet: vi.fn(),
   revalidate: vi.fn(async (entry) => entry.page),
   redisSetEx: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock('../../utils/redis', () => ({
     mGet: (keys: string[]) =>
       Promise.all(
         keys.map((key) =>
-          key === 'anonfeed:v3:stale-before' ? mocks.markerGet(key) : mocks.redisGet(key),
+          key === 'anonfeed:v4:stale-before' ? mocks.markerGet(key) : mocks.redisGet(key),
         ),
       ),
     setEx: mocks.redisSetEx,
@@ -80,7 +80,7 @@ describe('anonFeedCache.buildKey', () => {
   it('uses a stable "none" fingerprint when there are no filters', () => {
     const key = anonFeedCache.buildKey({ type: 'mixed', limit: 20 });
     expect(key).toContain(':none');
-    expect(key.startsWith('anonfeed:v3:mixed:default:20:first:')).toBe(true);
+    expect(key.startsWith('anonfeed:v4:mixed:default:20:first:')).toBe(true);
   });
 
   it('isolates keyspaces by namespace so overlapping type names never collide', () => {
@@ -88,8 +88,8 @@ describe('anonFeedCache.buildKey', () => {
     const mtn = anonFeedCache.buildKey({ namespace: 'mtn', type: 'for_you', limit: 20 });
 
     expect(legacy).not.toBe(mtn);
-    expect(legacy.startsWith('anonfeed:v3:for_you:')).toBe(true);
-    expect(mtn.startsWith('anonfeed:v3:mtn:for_you:')).toBe(true);
+    expect(legacy.startsWith('anonfeed:v4:for_you:')).toBe(true);
+    expect(mtn.startsWith('anonfeed:v4:mtn:for_you:')).toBe(true);
   });
 });
 
@@ -232,7 +232,7 @@ describe('markAnonymousFeedsStale', () => {
     await markAnonymousFeedsStale();
 
     const [key, ttl, body] = mocks.redisSetEx.mock.calls[0];
-    expect(key).toBe('anonfeed:v3:stale-before');
+    expect(key).toBe('anonfeed:v4:stale-before');
     expect(ttl).toBeGreaterThanOrEqual(5 * 60);
     expect(Math.abs(JSON.parse(body) - Date.now())).toBeLessThan(5_000);
   });

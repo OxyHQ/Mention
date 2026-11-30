@@ -167,9 +167,10 @@ Instagram deletion, the federated cleanup scripts) goes through
   actor at a host's root). The object id selects the row through its index and the
   path only filters it. A delivered transport copy does not make such a row the
   signer's.
-- **A post a person here owns now stays.** A Move or an identity projection
-  re-owns a source's posts; an inbound ActivityPub `Delete` (or an edit that
-  leaves nothing to store) then removes nothing. Oxy is asked first who owns the
+- **A post a person here owns now stays as it is.** A Move or an identity
+  projection re-owns a source's posts; an inbound ActivityPub `Delete` or a
+  Jetstream record delete then removes nothing, and an inbound `Update` rewrites
+  nothing. Oxy is asked first who owns the
   post (`isAccountHere`, 3 s), because the rows here miss a person with no
   signing key and no follow edge yet: a listed non-federated account, or an
   unlisted one with a signing key or follow edges of its own here, is a person
@@ -875,13 +876,20 @@ Thresholds: `MtnConfig.federation.profileView`.
 - **`GET /federation/actor/posts`** keeps the cooldown in every mode: the sync stamp, which its
   sync now writes, and the claim. `syncing` is true only for a sync starting or running. The
   signed-out budget applies under `enforce`.
+- **A known crawler** (`utils/crawlerRequest.ts`), in every mode: a signed-out request whose
+  User-Agent names a search, SEO, AI crawler or link unfurler, or that carries
+  `CRAWLER_SIGNAL_HEADER` (default `x-verified-bot`, set by a Cloudflare Transform Rule on
+  `cf.client.bot`) as `1` or `true`. It gets the stored profile and posts and starts none of the
+  work above, nor a Bluesky post's engagement import; it is never `pending` or `syncing`, and its
+  empty profile page is not kept in the anonymous feed cache. A spoofed match only costs its
+  sender freshness.
 - Unchanged: the inbox's crawl of an account that interacts with local content, the periodic
   sweep and syncs of followed accounts, and the discovery backfill.
 
 **Measuring.** `federation_profile_view_total` (CloudWatch EMF) counts each question with `mode`,
-`work` (`posts`, `graph_profile`, `graph_connections`, `starter_feeds`, `history`), `viewer` and
-`decision` (`run`, `running`, `cooling`, `over_global`, `over_host`, `unavailable`,
-`not_requested`). In `shadow` a refused view still reads and stamps the account, so refusals are
+`work` (`posts`, `graph_profile`, `graph_connections`, `starter_feeds`, `history`), `viewer`
+(`signed_in`, `signed_out`, `crawler`) and `decision` (`run`, `running`, `cooling`, `over_global`,
+`over_host`, `unavailable`, `not_requested`, `crawler`). In `shadow` a refused view still reads and stamps the account, so refusals are
 counted once where `enforce` would count every later view of it.
 
 ```
@@ -947,12 +955,12 @@ still waits. One budgeted read is one request (the AppView is asked once, a sign
 fetch is not repeated unsigned; an ActivityPub read also costs one Oxy signature).
 `shadow` and `enforce` claim under separate keys.
 
-| Bound                | Value                                                             |
-| -------------------- | ----------------------------------------------------------------- |
-| Reads started        | 1,000 an hour (a post counts once per read)                       |
-| Requests a minute    | Bluesky 6, FxTwitter 5, one ActivityPub server 4, all of them 20  |
-| A post is read again | after 1 h under a day old, 6 h under a week, else a day           |
-| Redis, worst case    | 25,000 claim keys and the host backoffs, under 8 MB, all expiring |
+| Bound                | Value                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| Reads started        | 1,000 an hour (a post counts once per read)                                         |
+| Requests a minute    | Bluesky 6, FxTwitter 5, one ActivityPub server 4, all of them 20                    |
+| A post is read again | after 1 h under a day old, 6 h under a week, else a day                             |
+| Redis, worst case    | 25,000 claim keys, the list claims and the host backoffs, under 12 MB, all expiring |
 
 A 429 or 5xx rests that host for every task (for the `Retry-After` it named, 60 s
 to 6 h) and gives the claim back, as does a request with no answer. A 401, 403, 404, a redirect or a document that is not the
@@ -968,8 +976,93 @@ DTOs, the vote response and the live post room:
 two for replies and quotes. Every reader gets the same number, a reader's own
 like or unlike moves it by exactly one, and the author's count hiding applies
 after composing. Ranking, floors, search filters, popular ordering, insights and
-`posts.stats_*` never see these totals. The likers list still names only the
-accounts Mention holds a like of.
+`posts.stats_*` never see these totals. The likers list names the accounts
+Mention holds a like of, and then, under `FEDERATION_ORIGIN_PEOPLE`, the people
+the origin lists (below).
+
+## Who liked or reposted an imported post (`connectors/originEngagement/people.ts`)
+
+The lists show the people Mention holds first and then the people the post's own
+network lists. `FEDERATION_ORIGIN_PEOPLE`: `off` (default) does nothing; `shadow`
+takes, on a budget of its own, the claim the first page of an opened list would
+cost, and sends nothing;
+`enforce` marks such a list `origin: true`, and the app asks
+`GET /posts/:id/likes/origin` (or `/reposts/origin`) once it has shown its own
+rows.
+
+| Origin                                  | Who liked                                       | Who reposted                      |
+| --------------------------------------- | ----------------------------------------------- | --------------------------------- |
+| Bluesky (native, or through Bridgy Fed) | `app.bsky.feed.getLikes`, 30 a page             | `app.bsky.feed.getRepostedBy`     |
+| Mastodon, Hometown, Fedibird            | `/api/v1/statuses/:id/favourited_by`, 40 a page | `.../reblogged_by`                |
+| X (through bird.makeup)                 | not published                                   | FxTwitter `/2/status/:id/reposts` |
+| Any other ActivityPub server            | not read: its objects publish totals at most    | not read                          |
+| Instagram and other mirrors             | not read: the post has no origin here           | not read                          |
+
+A Mastodon-compatible server is asked only when its NodeInfo names that software,
+its robots.txt leaves `/api/v1/statuses/` open and it answers without
+credentials; a 401, 403 or 422 marks that list of that server unpublished for 6 h.
+Pleroma and Akkoma, GoToSocial and Pixelfed want credentials or use ids the API
+does not share with the object; Misskey and PeerTube publish lists that are not
+read yet. A list that is not published says so ("this list is incomplete"), and
+nothing is invented for it.
+
+**Who is shown** (`services/engagement/originPeople.ts`, per viewer): nobody on a
+blocked domain, none of our own users (their likes federate back and are in the
+local list), nobody the viewer blocked, muted or restricted, and nobody the local
+list already holds. Which Oxy account a listed person has, if any, is a
+read-only `POST /federation/identities/lookup` of their id and handle (one call a
+page, two for the largest); it creates nothing, and without its answer the page
+is not shown. A person Oxy holds is drawn like any
+account. Anybody else is the handle, name and picture the list gave; the account
+is created when a reader opens or follows them (`/federation/resolve`,
+`/federation/follow`). Bluesky accounts labelled `!hide` or `!takedown` are left
+out and adult-labelled pictures are not shown; protected X accounts are left out.
+
+A post or an author hiding its like counts hides the origin's likers, and one
+hiding share counts hides its reposters.
+
+**Cost.** Nothing is written to Postgres, and list pictures go through
+`/media/proxy?cache=none`, which queues no copy of them or of anything a playlist
+names.
+
+| Bound             | Value                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Pages a list      | 5; a page cursor is signed with the post, the list and its number                                                |
+| Cached page       | 5 min, shared by every viewer, at most 40 KB; under 17 MB at the rate ceilings                                   |
+| Reads started     | 600 an hour fleet-wide (a page, a post check or a deletion confirmation), 60 of them for one person              |
+| Requests a minute | their own, beside the view refresh's: Bluesky 14, FxTwitter 3, one server 6, all of them 20                      |
+| One person        | also 30 origin list requests a minute                                                                            |
+| Backoff           | 429/503 for `Retry-After`, other 5xx 5 min, per host, obeyed by refreshes and lists; a Bluesky 500 rests nothing |
+
+A server's NodeInfo and robots.txt are read once a day, outside these counts; a
+server that will not say what it runs costs nothing and is left for an hour.
+Metric: `federation_origin_people_total`.
+
+### Deletions and edits that read sees (`postCheck.ts`)
+
+`FEDERATION_ORIGIN_CHANGES`: `off` (default), `shadow` (reads the post and counts
+`would_delete` / `would_edit`), `enforce`. Only under
+`FEDERATION_ORIGIN_PEOPLE=enforce`. When the first page of a list is asked, the
+post is read in the background, at most once an interval (1 h, 6 h, a day, by its
+age) and on the same budget.
+
+A post is removed only when its origin says it is gone **and** its author still
+answers from that server with a live actor document: ActivityPub `410` or a
+`Tombstone`, or a Mastodon `404` repeated by the public REST API to an anonymous
+request. A parked or broken domain says "gone" about its authors too, so it
+removes nothing; a deleted account is left to its `Delete` and the purge below.
+**Nothing is removed on Bluesky**: the AppView omits hidden and taken-down posts,
+and a PDS answers `RecordNotFound` for a reversibly taken-down record as for a
+deleted one, so a missing post is only counted (`unproven`); deletions arrive
+through Jetstream. X is never checked. The removal is the one above ("A post
+deleted at its origin"): local replies stay, and a post a person here owns stays.
+
+An ActivityPub object is applied as an edit when it is publicly addressed, its
+`updated` is later than the stored body, and it carries what the post holds (a
+body; `attachment`, poll options and `sensitive`/`summary` where the post has
+them) and some content of its own. It never removes the post. Nothing is relayed
+to a community's followers, since no activity arrived. Metric:
+`federation_origin_change_total`.
 
 ## What the periodic jobs spend on followed accounts
 

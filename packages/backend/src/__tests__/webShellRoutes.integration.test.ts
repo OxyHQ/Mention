@@ -216,6 +216,29 @@ afterAll(async () => {
   await closePostgres();
 });
 
+/**
+ * The rules of the robots.txt group that names `agent` (RFC 9309: a group is
+ * its `User-agent` lines and the rules after them, up to the next group).
+ */
+function robotsGroup(text: string, agent: string): string | undefined {
+  const groups: Array<{ agents: string[]; rules: string[] }> = [];
+  let current: { agents: string[]; rules: string[] } | undefined;
+  for (const line of text.split('\n')) {
+    const agentMatch = /^User-agent:\s*(.+)$/i.exec(line);
+    if (agentMatch) {
+      if (!current || current.rules.length > 0) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(agentMatch[1].trim());
+    } else if (current && /^(Allow|Disallow):/i.test(line)) {
+      current.rules.push(line);
+    }
+  }
+  const group = groups.find((candidate) => candidate.agents.includes(agent));
+  return group ? `${group.rules.join('\n')}\n` : undefined;
+}
+
 describe('webShell routes (integration)', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
@@ -277,8 +300,80 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Disallow: /search\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
     expect(res.text).toContain('Disallow: /p/*/quotes\n');
-    // Federated copies stay crawlable until their `noindex` has been seen.
-    expect(res.text).not.toMatch(/Disallow: \/@\*@/);
+    // Federated copies stay crawlable for search engines until their
+    // `noindex` has been seen.
+    const everyone = robotsGroup(res.text, '*');
+    expect(everyone).not.toMatch(/Disallow: \/@\*@/);
+    expect(robotsGroup(res.text, 'Googlebot')).toBeUndefined();
+  });
+
+  it('keeps the SEO tools off federated profiles, with every rule of the `*` group', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.origin).hostname);
+
+    const everyone = robotsGroup(res.text, '*') ?? '';
+    const ahrefs = robotsGroup(res.text, 'AhrefsBot') ?? '';
+    expect(ahrefs).toContain('Disallow: /@*@*\n');
+    expect(ahrefs).not.toMatch(/^Disallow: \/$/m);
+    // A crawler obeys only the group naming it, so nothing of `*` may be lost.
+    for (const rule of everyone.split('\n').filter((line) => line.startsWith('Disallow: '))) {
+      expect(ahrefs.split('\n')).toContain(rule);
+    }
+  });
+
+  it('keeps the SEO tools off the API host and nobody else', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+
+    expect(robotsGroup(res.text, 'AhrefsBot')).toMatch(/^Disallow: \/$/m);
+    expect(robotsGroup(res.text, 'AhrefsBot')).not.toMatch(/^Allow: /m);
+    expect(robotsGroup(res.text, '*')).not.toMatch(/^Disallow: \/$/m);
+    expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
+  });
+
+  describe('the IndexNow key file', () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const indexNow = config.indexNow as { key?: string };
+    const configured = indexNow.key;
+
+    afterEach(() => {
+      indexNow.key = configured;
+    });
+
+    it('serves exactly the key at /<key>.txt, and nothing at any other guess', async () => {
+      indexNow.key = KEY;
+      const app = makeApp();
+
+      const res = await request(app).get(`/${KEY}.txt`);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/plain');
+      expect(res.text).toBe(KEY);
+
+      for (const guess of [
+        `/${KEY.slice(1)}0.txt`,
+        '/abcdefgh.txt',
+        `/${KEY}.txt/`,
+        `/x/${KEY}.txt`,
+      ]) {
+        expect((await request(app).get(guess)).status).toBe(404);
+      }
+    });
+
+    it('serves nothing without a key, and robots.txt never blocks the file', async () => {
+      indexNow.key = undefined;
+      expect((await request(makeApp()).get(`/${KEY}.txt`)).status).toBe(404);
+
+      const robots = await request(makeApp()).get('/robots.txt');
+      const star = robots.text.split('\n\n')[0];
+      const blocking = star
+        .split('\n')
+        .filter((line) => line.startsWith('Disallow: '))
+        .map((line) => line.slice('Disallow: '.length))
+        .filter((rule) => `/${KEY}.txt`.startsWith(rule.replace(/\*.*$/, '')) && rule !== '');
+      expect(blocking).toEqual([]);
+    });
   });
 
   it('sends a page with click-tracking parameters to the same URL without them', async () => {
