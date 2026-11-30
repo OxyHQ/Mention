@@ -22,7 +22,9 @@
  * counts what each changed pair is still owed: after 24 hours of enforce,
  * `--since watermark` shows no pending action beyond the listed skip reasons.
  *
- * It writes nothing: no row, no cursor, nothing sent. Only counts are logged. It
+ * It writes nothing: no row, no cursor, nothing sent. Only counts and reasons are
+ * logged. Every question it asks Oxy, the followers' included, goes through one
+ * pace, and one Oxy refuses or fails is asked again. It
  * has to run as Mention's backend task, the only identity Oxy's feed answers
  * (`.github/workflows/run-follow-divergence-report.yml`).
  *
@@ -40,7 +42,8 @@ import { readAccountEventCursor } from '../db/accountErasures/accountErasureRepo
 import { findOutboundFollowsOfTarget } from '../db/federation/followRepository';
 import { connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, federatedFollows } from '../db/schema/federation';
-import { planFollowPairs } from '../services/federation/followSync/converge';
+import { createFollowerReader, planFollowPairs } from '../services/federation/followSync/converge';
+import { followSyncReasonCounts, type ReasonCount } from '../services/federation/followSync/errors';
 import {
   followCursorTime,
   followPairKey,
@@ -60,7 +63,7 @@ const SCRIPT_NAME = 'reportFollowDivergence';
 /** Rows read per page. */
 const ROW_PAGE = 500;
 /**
- * The gap between two feed reads: Oxy allows 600 a minute for the whole
+ * The gap between two questions to Oxy: it allows 600 a minute for the whole
  * application, which the running job shares.
  */
 const REQUEST_GAP_MS = 250;
@@ -110,14 +113,18 @@ export interface FollowDivergenceReport {
     /** `would_follow` plus `would_unfollow`. */
     pending: number;
     pairErrors: number;
+    /** Why, commonest first. */
+    pairErrorReasons: ReasonCount[];
   };
 }
 
 export interface ReportOptions {
   /** A feed cursor, or `watermark` for W. */
   since?: string;
-  /** The gap between feed reads. */
+  /** The gap between two questions to Oxy. */
   requestGapMs?: number;
+  /** The wait before one Oxy refused or failed is asked again. */
+  requestRetryMs?: number;
 }
 
 const emptyClass = (): DivergenceClass => ({
@@ -137,21 +144,26 @@ function ageBucket(at: Date, now: number): string {
   return AGE_BUCKETS.find(([, under]) => days < under)?.[0] ?? '90d_or_more';
 }
 
-/** One feed read at a time, spaced out, and tried again when Oxy refuses or fails. */
-function pacedReader(gapMs: number) {
+/**
+ * Every question to Oxy, spaced out however many callers ask at once, and asked
+ * again when Oxy refuses or fails.
+ */
+function pacedReader(gapMs: number, retryMs: number) {
   let next = 0;
   return async <T>(read: () => Promise<T>): Promise<T> => {
     for (let attempt = 1; ; attempt += 1) {
-      const wait = next - Date.now();
+      // The slot is taken before waiting, so two callers never share one.
+      const at = Math.max(Date.now(), next);
+      next = at + gapMs;
+      const wait = at - Date.now();
       if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-      next = Date.now() + gapMs;
       try {
         return await read();
       } catch (error) {
         const status = getErrorStatus(error);
         const transient = status === 429 || (status !== undefined && status >= 500);
         if (!transient || attempt >= REQUEST_ATTEMPTS) throw error;
-        next = Date.now() + REQUEST_RETRY_MS;
+        next = Math.max(next, Date.now() + retryMs);
       }
     }
   };
@@ -327,15 +339,23 @@ async function comparePending(
     decisions: {} as Counts,
     pending: 0,
     pairErrors: 0,
+    pairErrorReasons: [] as ReasonCount[],
   };
+  const followers = createFollowerReader(paced);
+  const failures: unknown[] = [];
   for (let from = 0; from < pairs.length; from += FEDERATION_FOLLOW_STATES_MAX_PAIRS) {
     const states = await pacedStates(
       paced,
       pairs.slice(from, from + FEDERATION_FOLLOW_STATES_MAX_PAIRS),
     );
     // A follow still unanswered is not owed again by a re-read.
-    const { plans, failed } = await planFollowPairs(states, { resendStalePending: false });
+    const { plans, failed } = await planFollowPairs(
+      states,
+      { resendStalePending: false, readOnly: true },
+      followers,
+    );
     result.pairErrors += failed.size;
+    failures.push(...failed.values());
     for (const plan of plans) {
       bump(result.decisions, plan.decision);
       if (plan.decision === 'would_follow' || plan.decision === 'would_unfollow') {
@@ -343,13 +363,17 @@ async function comparePending(
       }
     }
   }
+  result.pairErrorReasons = followSyncReasonCounts(failures);
   return result;
 }
 
 export async function reportFollowDivergence(
   options: ReportOptions = {},
 ): Promise<FollowDivergenceReport> {
-  const paced = pacedReader(options.requestGapMs ?? REQUEST_GAP_MS);
+  const paced = pacedReader(
+    options.requestGapMs ?? REQUEST_GAP_MS,
+    options.requestRetryMs ?? REQUEST_RETRY_MS,
+  );
   const watermark = await readAccountEventCursor(FOLLOW_CHANGES_WATERMARK);
   const since = options.since === 'watermark' ? watermark : options.since;
   if (options.since !== undefined && !since) {

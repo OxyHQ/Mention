@@ -175,6 +175,35 @@ const commaSeparatedDomains = (fallback: readonly string[] = []) =>
 /** The value of `FEDERATION_HANDLE_DOMAIN_ACCOUNTS` that switches every local account. */
 export const ALL_HANDLE_DOMAIN_ACCOUNTS = 'all';
 
+/** The most rows, and the most Follows, one follow sync override may name. */
+export const FOLLOW_SYNC_OVERRIDE_CEILING = 20_000;
+
+/** One held tick the follow sync's breaker may let through, and how much of it. */
+export interface FollowSyncOverride {
+  /** The instant the held feed cursor names, as the breaker's log gives it. */
+  heldAtMs: number;
+  maxRemovals: number;
+  maxFollows: number;
+}
+
+/** `FEDERATION_FOLLOW_SYNC_OVERRIDE`: `<held cursor ms>-<removals>-<follows>`. */
+const followSyncOverride = z.preprocess(
+  emptyAsUndefined,
+  z
+    .string()
+    .regex(/^[0-9]{13}-[0-9]{1,5}-[0-9]{1,5}$/, 'must be <cursor ms>-<removals>-<follows>')
+    .transform((value): FollowSyncOverride => {
+      const [heldAtMs, maxRemovals, maxFollows] = value.split('-').map(Number);
+      return { heldAtMs, maxRemovals, maxFollows };
+    })
+    .refine(
+      ({ maxRemovals, maxFollows }) =>
+        Math.max(maxRemovals, maxFollows) <= FOLLOW_SYNC_OVERRIDE_CEILING,
+      `may name at most ${FOLLOW_SYNC_OVERRIDE_CEILING}`,
+    )
+    .optional(),
+);
+
 /** A local username as a rollout list names it: lowercase, no `@`, no separators. */
 const handleRolloutUsername = z
   .string()
@@ -629,6 +658,12 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('off'),
     ),
+    /**
+     * Lets ONE tick the follow sync's breaker holds through, named by the held
+     * cursor and bounded (`services/federation/followSync/budget.ts`). Inert once
+     * that cursor has moved.
+     */
+    FEDERATION_FOLLOW_SYNC_OVERRIDE: followSyncOverride,
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -1416,6 +1451,7 @@ export const config = {
     originPeople: environment.FEDERATION_ORIGIN_PEOPLE,
     originChanges: environment.FEDERATION_ORIGIN_CHANGES,
     followSync: environment.FEDERATION_FOLLOW_SYNC,
+    followSyncOverride: environment.FEDERATION_FOLLOW_SYNC_OVERRIDE,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,

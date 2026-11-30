@@ -69,7 +69,7 @@ import {
 import { invalidateWebfingerCache } from './activitypub/webfingerCache';
 import { enqueueSharingCleanup } from '../queue/producers';
 import { runSharingCleanup } from './activitypub/sharingCleanup.service';
-import { isEarlySessionUnfollow } from '../services/federation/followSync/legacyGuard';
+import { judgeSessionUnfollow } from '../services/federation/followSync/legacyGuard';
 
 /**
  * Cross-network connector API (mounted at `/federation`, URL kept stable for the
@@ -524,7 +524,8 @@ router.post('/follow', async (req: AuthRequest, res: Response) => {
  * POST /federation/unfollow
  * Unfollow a remote actor (ActivityPub or atproto), dispatched by protocol.
  * While the follow sync enforces, a session unfollow of an account Oxy still
- * follows sends nothing (`isEarlySessionUnfollow`).
+ * follows, or one that cannot be judged yet, sends nothing
+ * (`judgeSessionUnfollow`).
  */
 router.post('/unfollow', async (req: AuthRequest, res: Response) => {
   if (await handleLocalFollow(req, res, 'unfollow')) return;
@@ -547,8 +548,12 @@ router.post('/unfollow', async (req: AuthRequest, res: Response) => {
     if (!connector) return res.status(404).json({ error: 'Unsupported or unknown actor' });
 
     // The app's own unfollow overtaking its Oxy write: the follow feed applies it.
-    if (await isEarlySessionUnfollow(req, userId, parsed.data.actorUri)) {
+    const verdict = await judgeSessionUnfollow(req, userId, parsed.data.actorUri);
+    if (verdict === 'ignore') {
       return res.json({ success: true, actorUri: parsed.data.actorUri });
+    }
+    if (verdict === 'unavailable') {
+      return res.status(503).json({ error: 'Could not unfollow right now; try again' });
     }
 
     const user = await getServiceOxyClient().users.get(userId);

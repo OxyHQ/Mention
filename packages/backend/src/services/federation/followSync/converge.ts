@@ -9,11 +9,12 @@
  * ## Plan, then apply
  *
  * {@link planFollowPair} only reads. Shadow mode and the divergence report stop
- * there, and the leader counts planned removals before any is applied (its
- * circuit breaker). {@link settleFollowPlans} applies plans and then reads the
- * acted pairs again, repeating while Oxy answers differently: that is what ends
- * a race with another writer (an Undo that removed the row of a follow made
- * again in between, a legacy route) in the state Oxy holds.
+ * there, and the leader weighs what a tick would do before any of it is applied
+ * (its circuit breaker, `budget.ts`). {@link settleFollowPlans} spends that
+ * budget for each round, applies the plans and then reads the acted pairs again,
+ * repeating while Oxy answers differently: that is what ends a race with another
+ * writer (an Undo that removed the row of a follow made again in between, a
+ * legacy route) in the state Oxy holds.
  *
  * ## What each state is owed
  *
@@ -28,7 +29,9 @@
  *    account's other transports, unless blocked, the follower is not a live local
  *    account, or one of the other reasons in {@link FollowSkipReason}.
  *
- * A removal with fediverse sharing off deletes the row and sends nothing.
+ * A pair whose follows all stand asks Oxy nothing more about the follower: there
+ * is nothing it could change. A removal with fediverse sharing off deletes the
+ * row and sends nothing.
  */
 
 import type { PostContent } from '@mention/shared-types';
@@ -57,7 +60,15 @@ import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 import { isAccountErased } from '../../accounts/accountErasure/erasedAccounts';
 import { authorsMayFederate } from '../../posts/access/postPublicationPolicy';
 import { isFediverseSharingEnabledFromUser } from '../fediverseSharing';
+import {
+  type FollowDemand,
+  FOLLOW_SYNC_BUDGET_WAIT_MS,
+  isFollowBreakerLatched,
+  reserveFollowBudget,
+} from './budget';
+import { FollowSyncDeferredError } from './errors';
 import { followPairKey, readFollowStates } from './feed';
+import { clearFollowSending, markFollowSending, unconfirmedFollowSend } from './sendMarkers';
 
 const LOG_PREFIX = '[FollowSync]';
 
@@ -95,6 +106,8 @@ export type FollowDecision =
 export interface PlannedFollow {
   actorUri: string;
   connector: NetworkConnector<PostContent>;
+  /** A `pending` row an earlier send of this Follow wrote and never saw queued. */
+  unsent?: { rowId: string; since: Date };
 }
 
 export interface PlannedRemoval {
@@ -118,42 +131,48 @@ export interface FollowPlanOptions {
    * re-read: see `ensureTransportFollow`.
    */
   resendStalePending: boolean;
+  /**
+   * Only counting (the divergence report): a Follow another process may still be
+   * sending counts as standing instead of failing the pair.
+   */
+  readOnly?: boolean;
 }
 
-/** What Mention has to know about a local follower. */
+/** What Oxy says about a local follower. */
 interface FollowerFacts {
-  erased: boolean;
   /** `null` when Oxy answers no such account. */
   username: string | null;
   sharing: boolean;
 }
 
-interface FollowerReader {
+export interface FollowerReader {
+  erased(followerId: string): Promise<boolean>;
   facts(followerId: string): Promise<FollowerFacts>;
   mayFederate(followerId: string): Promise<boolean>;
 }
 
+/** How a follower reader asks Oxy: the divergence report paces and retries. */
+type OxyCall = <T>(read: () => Promise<T>) => Promise<T>;
+
 /** One answer per follower for one planning pass: a list follow names one follower many times. */
-function createFollowerReader(): FollowerReader {
+export function createFollowerReader(call: OxyCall = (read) => read()): FollowerReader {
+  const erasures = new Map<string, Promise<boolean>>();
   const facts = new Map<string, Promise<FollowerFacts>>();
   const policies = new Map<string, Promise<boolean>>();
 
   const readFacts = async (followerId: string): Promise<FollowerFacts> => {
-    const erased = await isAccountErased(followerId);
-    if (erased) return { erased, username: null, sharing: false };
     try {
       // Uncached, and NOT `isFediverseSharingEnabled`, which answers "enabled"
       // when Oxy cannot be asked: here that would send an Undo for somebody who
       // turned sharing off, so a failed read fails the pair and it is retried.
-      const user = await getServiceOxyClient().users.get(followerId, { cache: false });
+      const user = await call(() => getServiceOxyClient().users.get(followerId, { cache: false }));
       return {
-        erased,
         username: user?.username ?? null,
         sharing: isFediverseSharingEnabledFromUser(user),
       };
     } catch (error) {
       if (!isNotFoundError(error)) throw error;
-      return { erased, username: null, sharing: true };
+      return { username: null, sharing: true };
     }
   };
 
@@ -171,8 +190,10 @@ function createFollowerReader(): FollowerReader {
   };
 
   return {
+    erased: (followerId) => once(erasures, followerId, () => isAccountErased(followerId)),
     facts: (followerId) => once(facts, followerId, () => readFacts(followerId)),
-    mayFederate: (followerId) => once(policies, followerId, () => authorsMayFederate([followerId])),
+    mayFederate: (followerId) =>
+      once(policies, followerId, () => call(() => authorsMayFederate([followerId]))),
   };
 }
 
@@ -190,6 +211,22 @@ const already = (state: FederationFollowState): FollowPlan => ({
   removals: [],
 });
 
+/** The Follow of one actor a pair is owed, or `null` when its follow stands. */
+async function owedFollow(
+  followerId: string,
+  actorUri: string,
+  options: FollowPlanOptions,
+): Promise<Pick<PlannedFollow, 'unsent'> | null> {
+  const standing = await findStandingTransportFollow(followerId, actorUri, options);
+  if (!standing) return {};
+  if (standing.status !== 'pending' || standing.network !== 'activitypub') return null;
+  const send = await unconfirmedFollowSend(followerId, actorUri, standing.updatedAt);
+  if (!send) return null;
+  if (send.waitMs === 0) return { unsent: { rowId: standing.id, since: send.since } };
+  if (options.readOnly) return null;
+  throw new FollowSyncDeferredError('A Follow of this account is still being sent', send.waitMs);
+}
+
 /** The Follows a `following: true`, `remote` pair is still owed. */
 async function planFollows(
   state: FederationFollowState,
@@ -204,12 +241,8 @@ async function planFollows(
       state.follower.status === 'archived' ? 'follower_archived' : 'follower_missing',
     );
   }
-  const facts = await followers.facts(state.followerId);
-  if (facts.erased) return skip(state, 'follower_erased');
+  if (await followers.erased(state.followerId)) return skip(state, 'follower_erased');
   if (state.target.status !== 'active') return skip(state, 'target_gone');
-  if (facts.username === null) return skip(state, 'follower_missing');
-  if (!facts.sharing) return skip(state, 'sharing_disabled');
-  if (!(await followers.mayFederate(state.followerId))) return skip(state, 'delivery_denied');
 
   const primary = state.target.primaryActorUri;
   if (!primary) return skip(state, 'no_actor');
@@ -225,7 +258,8 @@ async function planFollows(
   let standing = false;
   let refused: FollowSkipReason | undefined;
   for (const actorUri of [primary, ...otherTransportsIn(identity, primary)]) {
-    if (await findStandingTransportFollow(state.followerId, actorUri, options)) {
+    const owed = await owedFollow(state.followerId, actorUri, options);
+    if (!owed) {
       standing = true;
       continue;
     }
@@ -238,13 +272,19 @@ async function planFollows(
       refused ??= 'no_connector';
       continue;
     }
-    follows.push({ actorUri, connector });
+    follows.push({ actorUri, connector, ...owed });
   }
 
   if (follows.length === 0) {
     if (standing || !refused) return already(state);
     return skip(state, refused);
   }
+
+  // Asked only once something would be sent: a standing follow costs Oxy nothing.
+  const facts = await followers.facts(state.followerId);
+  if (facts.username === null) return skip(state, 'follower_missing');
+  if (!facts.sharing) return skip(state, 'sharing_disabled');
+  if (!(await followers.mayFederate(state.followerId))) return skip(state, 'delivery_denied');
   return {
     state,
     decision: 'would_follow',
@@ -254,20 +294,63 @@ async function planFollows(
   };
 }
 
+/** The rows held for the follower and any of the target's accounts or actors. */
+function heldRows(state: FederationFollowState): Promise<FederatedFollowRecord[]> {
+  return findOutboundFollowsOfTarget(state.followerId, {
+    actorUris: state.target.actors.map((actor) => actor.actorUri),
+    oxyUserIds: state.target.userIds,
+  });
+}
+
+/** Whether Oxy's answer is that nothing should be followed. A deleted target is, whatever `following` says. */
+function owesRemoval(state: FederationFollowState): boolean {
+  return !state.follower.federated && (state.target.kind === 'deleted' || !state.following);
+}
+
+/**
+ * The ids of the rows Oxy's answers ask to remove, whether or not each pair can
+ * then be planned: what the breaker weighs. Reads only what is stored.
+ */
+export async function removalDemandOf(states: readonly FederationFollowState[]): Promise<string[]> {
+  const results = await mapWithConcurrency(
+    states.filter(owesRemoval),
+    FOLLOW_CONVERGE_CONCURRENCY,
+    async (state) => {
+      const rows = await heldRows(state);
+      // An erasure removes its own rows.
+      if (rows.length === 0 || (await isAccountErased(state.followerId))) return [];
+      return rows.map((row) => row.id);
+    },
+  );
+  const ids = new Set<string>();
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason;
+    for (const id of result.value) ids.add(id);
+  }
+  return [...ids];
+}
+
+/** What applying these plans spends of the budget. */
+export function followDemandOf(plans: readonly FollowPlan[]): FollowDemand {
+  return {
+    removals: plans.flatMap((plan) => plan.removals.map(({ row }) => row.id)),
+    follows: plans.flatMap((plan) =>
+      plan.follows.map(({ actorUri }) => `${plan.state.followerId} ${actorUri}`),
+    ),
+  };
+}
+
 /** The rows a pair that follows nothing (any longer) still holds. */
 async function planRemovals(
   state: FederationFollowState,
   followers: FollowerReader,
 ): Promise<FollowPlan> {
-  const rows = await findOutboundFollowsOfTarget(state.followerId, {
-    actorUris: state.target.actors.map((actor) => actor.actorUri),
-    oxyUserIds: state.target.userIds,
-  });
+  const rows = await heldRows(state);
   if (rows.length === 0) return already(state);
 
-  const facts = await followers.facts(state.followerId);
   // The erasure removes these rows itself, with what it still needs them for.
-  if (facts.erased) return skip(state, 'follower_erased');
+  if (await followers.erased(state.followerId)) return skip(state, 'follower_erased');
+  const facts = await followers.facts(state.followerId);
 
   const removals: PlannedRemoval[] = [];
   let held: FollowSkipReason | undefined;
@@ -307,8 +390,7 @@ export async function planFollowPair(
   // A remote account's follows come from its own network and are never sent back.
   if (state.follower.federated) return skip(state, 'federated_follower');
   const { kind } = state.target;
-  // A deleted target is owed its Undo whatever `following` says.
-  if (kind === 'deleted' || !state.following) return planRemovals(state, followers);
+  if (owesRemoval(state)) return planRemovals(state, followers);
   // A follow still held on the account a verified Move left: never followed again.
   if (kind === 'moved') return skip(state, 'moved');
   if (kind === 'local') return skip(state, 'local');
@@ -325,8 +407,8 @@ export interface PlannedPairs {
 export async function planFollowPairs(
   states: readonly FederationFollowState[],
   options: FollowPlanOptions,
+  followers: FollowerReader = createFollowerReader(),
 ): Promise<PlannedPairs> {
-  const followers = createFollowerReader();
   const results = await mapWithConcurrency(states, FOLLOW_CONVERGE_CONCURRENCY, (state) =>
     planFollowPair(state, options, followers),
   );
@@ -345,8 +427,15 @@ const hasInbox = (actor: { inboxUrl?: string; sharedInboxUrl?: string } | null):
   Boolean(actor?.inboxUrl || actor?.sharedInboxUrl);
 
 /**
- * Take one ActivityPub follow back: the Undo is queued, then the row goes. A row
- * whose Undo can never be sent is removed instead of being retried for ever.
+ * Take one ActivityPub follow back: the Undo is queued, then the row goes.
+ *
+ * The row goes WITHOUT an Undo only on a definitive answer: this instance blocks
+ * the origin, the delivery policy refuses the Undo, or no inbox is known and the
+ * actor is gone for good (410, or already tombstoned). Everything else keeps the
+ * row and rejects, so that it is tried again: an actor that cannot be read just
+ * now, a host that does not answer, an inbox the safety check refuses. One that
+ * never gets through stays in the retries until they run out, which is logged,
+ * and the divergence report goes on counting its row.
  */
 async function undoFollow(follower: LocalFollower, row: FederatedFollowRecord): Promise<void> {
   const actorUri = row.remoteActorUri;
@@ -356,7 +445,11 @@ async function undoFollow(follower: LocalFollower, row: FederatedFollowRecord): 
       !hasInbox(await findActorByUri(actorUri)) &&
       !hasInbox(await activityPubConnector.fetchRemoteActor(actorUri))
     ) {
-      logger.info(`${LOG_PREFIX} removed a follow with no inbox to send its Undo to`);
+      // The fetch answers nothing for a gone actor and for a passing failure alike.
+      if (!(await activityPubConnector.isActorGone(actorUri))) {
+        throw new Error('No inbox is known to send the Undo to yet');
+      }
+      logger.info(`${LOG_PREFIX} removed a follow of a gone actor, with no inbox for its Undo`);
       await deleteFollowById(row.id);
       return;
     }
@@ -375,6 +468,37 @@ async function undoFollow(follower: LocalFollower, row: FederatedFollowRecord): 
   }
 }
 
+/** Send one planned Follow, marked until it is seen into a delivery queue (`sendMarkers.ts`). */
+async function sendFollow(
+  follower: LocalFollower,
+  { actorUri, connector, unsent }: PlannedFollow,
+  options: FollowPlanOptions,
+): Promise<void> {
+  // Only ActivityPub queues a delivery after writing its row.
+  const marked = connector.id === activityPubConnector.id;
+  if (marked) await markFollowSending(follower.oxyUserId, actorUri, unsent?.since);
+  try {
+    await ensureTransportFollow(follower, actorUri, {
+      connector,
+      durable: true,
+      resendStalePending: options.resendStalePending,
+      unsentRowId: unsent?.rowId,
+    });
+  } catch (error) {
+    if (!(error instanceof DeliveryAuthorizationDeniedError)) {
+      // The engine takes back a row it could not queue: with none left, nothing
+      // is unconfirmed, and a follow made later must not be taken for this one.
+      if (marked && !(await findStandingTransportFollow(follower.oxyUserId, actorUri))) {
+        await clearFollowSending(follower.oxyUserId, actorUri);
+      }
+      throw error;
+    }
+    // Refused before any row was written.
+    logger.info(`${LOG_PREFIX} skipped a follow the delivery policy refuses`);
+  }
+  if (marked) await clearFollowSending(follower.oxyUserId, actorUri);
+}
+
 /** Do what one plan says. Every step is attempted; the first failure is thrown. */
 async function applyPlan(plan: FollowPlan, options: FollowPlanOptions): Promise<void> {
   const failures: unknown[] = [];
@@ -387,19 +511,13 @@ async function applyPlan(plan: FollowPlan, options: FollowPlanOptions): Promise<
     }
   }
   const { follower } = plan;
-  for (const { actorUri, connector } of follower ? plan.follows : []) {
-    try {
-      await ensureTransportFollow(follower as LocalFollower, actorUri, {
-        connector,
-        durable: true,
-        resendStalePending: options.resendStalePending,
-      });
-    } catch (error) {
-      if (error instanceof DeliveryAuthorizationDeniedError) {
-        logger.info(`${LOG_PREFIX} skipped a follow the delivery policy refuses`);
-        continue;
+  if (follower) {
+    for (const follow of plan.follows) {
+      try {
+        await sendFollow(follower, follow, options);
+      } catch (error) {
+        failures.push(error);
       }
-      failures.push(error);
     }
   }
   if (failures.length > 0) throw failures[0];
@@ -429,7 +547,8 @@ export interface SettleOptions extends FollowPlanOptions {
 
 /**
  * Apply plans, then read the acted pairs again and apply what changed, at most
- * {@link FOLLOW_CONVERGE_MAX_REPEATS} times.
+ * {@link FOLLOW_CONVERGE_MAX_REPEATS} times. Each round spends its budget first
+ * (`budget.ts`); a round with no room is left, and its pairs have not converged.
  *
  * @returns the pairs that did not converge, by {@link followPairKey}, each with
  *   why. The caller retries them.
@@ -442,6 +561,14 @@ export async function settleFollowPlans(
   let round = plans.filter(hasActions);
 
   for (let repeat = 0; round.length > 0; repeat += 1) {
+    if (!(await reserveFollowBudget(followDemandOf(round)))) {
+      const refusal = new FollowSyncDeferredError(
+        'The follow sync budget has no room',
+        FOLLOW_SYNC_BUDGET_WAIT_MS,
+      );
+      for (const plan of round) failed.set(followPairKey(plan.state), refusal);
+      break;
+    }
     const results = await mapWithConcurrencyByKey(
       round,
       FOLLOW_CONVERGE_CONCURRENCY,
@@ -487,6 +614,13 @@ export async function settleFollowPlans(
 
 /** Converge one pair from its state read now: the retry job's body. Rejects unless it converged. */
 export async function convergeFollowPair(pair: FederationFollowPair): Promise<void> {
+  // Asked first: a latched breaker lets nothing through, so Oxy is not asked either.
+  if (await isFollowBreakerLatched()) {
+    throw new FollowSyncDeferredError(
+      'The follow sync breaker is latched',
+      FOLLOW_SYNC_BUDGET_WAIT_MS,
+    );
+  }
   const options = { resendStalePending: true };
   const states = await readFollowStates([pair]);
   const { plans, failed } = await planFollowPairs([...states.values()], options);

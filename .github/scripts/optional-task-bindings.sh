@@ -110,6 +110,12 @@ validate_env_value() {
     INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT)
       [[ "$value" =~ ^[1-9][0-9]{0,2}$ ]] && (( value <= 200 ))
       ;;
+    FEDERATION_FOLLOW_SYNC_OVERRIDE)
+      # <held cursor ms>-<removals>-<follows>, each count at most 20000: one
+      # tick the follow sync's breaker may let through.
+      [[ "$value" =~ ^[0-9]{13}-([0-9]{1,5})-([0-9]{1,5})$ ]] &&
+        (( 10#${BASH_REMATCH[1]} <= 20000 && 10#${BASH_REMATCH[2]} <= 20000 ))
+      ;;
     *)
       echo "::error::$name has no validation rule in optional-task-bindings.sh; add one before making it optional." >&2
       return 2

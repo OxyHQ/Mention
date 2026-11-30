@@ -1,14 +1,19 @@
 /**
  * Oxy as the follow sync sees it (Oxy ADR 0069): the three follow reads, the
- * account lookup and the publication policy, over in-memory state. The follow
- * routes answer in the shapes of `@oxy.so/contracts`, which the code under test
- * parses, and page and settle the way Oxy's feed does.
+ * account lookup, the publication policy and an actor resolve, over in-memory
+ * state. The follow routes answer in the shapes of `@oxy.so/contracts`, which the
+ * code under test parses, and page and settle the way Oxy's feed does.
  */
 
 import type { FederationFollowChange, FederationFollowState } from '@oxy.so/contracts';
 
 /** How far behind now the feed's persistable cursor stays. */
 const SETTLE_MS = 60_000;
+
+/** A refusal as the Oxy SDK throws one. */
+export function oxyFailure(status: number, details?: Record<string, unknown>): Error {
+  return Object.assign(new Error(`Oxy answered ${status}`), { status, details });
+}
 
 /** The uuid v7 of an instant, ordered by `sequence` within it. */
 export function cursorAt(at: number, sequence = 0): string {
@@ -63,6 +68,8 @@ export class FakeFollowFeed {
   /** Runs before a state read is answered, with how many were answered before. */
   beforeStates: ((reads: number) => void) | undefined;
   stateReads = 0;
+  /** Actors whose own server answers 410. Any other actor cannot be read just now. */
+  readonly goneActors = new Set<string>();
 
   reset(): void {
     this.accounts.clear();
@@ -74,6 +81,7 @@ export class FakeFollowFeed {
     this.failing = undefined;
     this.beforeStates = undefined;
     this.stateReads = 0;
+    this.goneActors.clear();
   }
 
   /** What is true of one pair now. Defaults: a live local account and a remote target. */
@@ -213,6 +221,12 @@ export class FakeFollowFeed {
     if (parsed.pathname === '/federation/follow-edges') {
       return this.edges(parsed.searchParams.get('after'));
     }
+    if (parsed.pathname === '/federation/identities/resolve') {
+      const { actorUri } = data as { actorUri: string };
+      throw this.goneActors.has(actorUri)
+        ? oxyFailure(404, { sourceStatus: 410 })
+        : oxyFailure(503);
+    }
     throw new Error(`The fake Oxy has no route for ${request}`);
   };
 
@@ -230,16 +244,22 @@ export class FakeFollowFeed {
       },
     },
     safety: {
-      publicationPolicies: async ({ authorAccountIds }: { authorAccountIds: string[] }) => ({
-        items: authorAccountIds.map((authorAccountId) => ({
-          authorAccountId,
-          policy: {
-            publicationAllowed: true,
-            federationAllowed: this.accounts.get(authorAccountId)?.mayFederate ?? true,
-            requiredAudience: null,
-          },
-        })),
-      }),
+      publicationPolicies: async ({ authorAccountIds }: { authorAccountIds: string[] }) => {
+        const request = 'POST /safety/publication-policies';
+        this.requests.push(request);
+        const failure = this.failing?.(request);
+        if (failure) throw failure;
+        return {
+          items: authorAccountIds.map((authorAccountId) => ({
+            authorAccountId,
+            policy: {
+              publicationAllowed: true,
+              federationAllowed: this.accounts.get(authorAccountId)?.mayFederate ?? true,
+              requiredAudience: null,
+            },
+          })),
+        };
+      },
     },
   };
 }

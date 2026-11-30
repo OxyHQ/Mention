@@ -1,6 +1,6 @@
 import express from 'express';
 import request from 'supertest';
-import { and, eq, inArray, like } from 'drizzle-orm';
+import { and, eq, inArray, like, or } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { config } from '../../../config';
@@ -15,7 +15,7 @@ import {
   seedActor,
   seedFollow,
 } from '../../helpers/federationFixtures';
-import { cursorAt, FakeFollowFeed } from '../../helpers/fakeFollowFeed';
+import { cursorAt, FakeFollowFeed, oxyFailure } from '../../helpers/fakeFollowFeed';
 
 /**
  * The follow sync (Oxy ADR 0069): Mention's transport follows converge to what
@@ -35,12 +35,13 @@ const mocks = vi.hoisted(() => ({
   enqueueDelivery: vi.fn(),
   insertDelivery: vi.fn(),
   enqueueFollowSyncRetry: vi.fn(),
+  assertSafePublicUrl: vi.fn(),
   oxy: { current: undefined as unknown },
 }));
 
 vi.mock('@oxy.so/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@oxy.so/core/server')>()),
-  assertSafePublicUrl: vi.fn(async () => ({ ok: true })),
+  assertSafePublicUrl: mocks.assertSafePublicUrl,
   getRequiredOxyUserId: () => 'oxy-local-follow-sync',
 }));
 vi.mock('../../../utils/oxyHelpers', () => ({
@@ -75,17 +76,38 @@ import { actorService } from '../../../connectors/activitypub/actor.service';
 import connectorsRoutes from '../../../connectors/connectors.routes';
 import { followCursorTime } from '../../../services/federation/followSync/feed';
 import { logger } from '../../../utils/logger';
+import { parseRuntimeEnvironment } from '../../../config';
+import {
+  FOLLOW_SYNC_BREAKER_MAX_PAUSE_MS,
+  FOLLOW_SYNC_BREAKER_PAUSE_MS,
+  FOLLOW_SYNC_BUDGET_FEED,
+  FOLLOW_SYNC_BUDGET_WINDOW_MS,
+  FOLLOW_SYNC_MAX_FOLLOWS,
+  FOLLOW_SYNC_MAX_REMOVALS,
+  reserveFollowBudget,
+} from '../../../services/federation/followSync/budget';
 import {
   convergeFollowPair,
   FOLLOW_CONVERGE_MAX_REPEATS,
 } from '../../../services/federation/followSync/converge';
+import { FollowSyncDeferredError } from '../../../services/federation/followSync/errors';
 import {
   FOLLOW_CHANGES_FEED,
   FOLLOW_CHANGES_SHADOW_FEED,
   FOLLOW_CHANGES_WATERMARK,
-  FOLLOW_SYNC_MAX_REMOVALS_PER_TICK,
+  FOLLOW_SYNC_MAX_SHADOW_AGE_MS,
+  FOLLOW_SYNC_THROTTLE_PAUSE_MS,
   FollowSyncJob,
 } from '../../../services/federation/followSync/FollowSyncJob';
+import {
+  FOLLOW_GUARD_READS_PER_MINUTE,
+  FOLLOW_GUARD_THROTTLE_PAUSE_MS,
+  resetFollowGuardForTests,
+} from '../../../services/federation/followSync/legacyGuard';
+import {
+  FOLLOW_SEND_LEASE_MS,
+  FOLLOW_SENDING_FEED_PREFIX,
+} from '../../../services/federation/followSync/sendMarkers';
 
 const oxy = new FakeFollowFeed();
 mocks.oxy.current = oxy.client;
@@ -154,13 +176,38 @@ async function clearAll(): Promise<void> {
   await getDb()
     .delete(oxyAccountEventCursors)
     .where(
-      inArray(oxyAccountEventCursors.id, [
-        FOLLOW_CHANGES_FEED,
-        FOLLOW_CHANGES_SHADOW_FEED,
-        FOLLOW_CHANGES_WATERMARK,
-      ]),
+      or(
+        inArray(oxyAccountEventCursors.id, [
+          FOLLOW_CHANGES_FEED,
+          FOLLOW_CHANGES_SHADOW_FEED,
+          FOLLOW_CHANGES_WATERMARK,
+          FOLLOW_SYNC_BUDGET_FEED,
+        ]),
+        like(oxyAccountEventCursors.id, `${FOLLOW_SENDING_FEED_PREFIX}%`),
+      ),
     );
 }
+
+/** Move the clock the code reads; the database and every timer keep going. */
+function later(ms: number): void {
+  const at = Date.now() + ms;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(at);
+}
+
+/** Spend `count` removals or Follows of this hour's budget, on nothing. */
+async function spend(kind: 'removals' | 'follows', count: number): Promise<void> {
+  const keys = Array.from({ length: count }, (_, index) => `spent-${kind}-${index}`);
+  await expect(reserveFollowBudget({ removals: [], follows: [], [kind]: keys })).resolves.toBe(
+    true,
+  );
+}
+
+const sendMarkers = () =>
+  getDb()
+    .select()
+    .from(oxyAccountEventCursors)
+    .where(like(oxyAccountEventCursors.id, `${FOLLOW_SENDING_FEED_PREFIX}%`));
 
 beforeAll(async () => {
   await connectPostgres();
@@ -177,11 +224,15 @@ beforeEach(async () => {
   mocks.enqueueDelivery.mockResolvedValue(true);
   mocks.insertDelivery.mockResolvedValue(undefined);
   mocks.enqueueFollowSyncRetry.mockResolvedValue(true);
+  mocks.assertSafePublicUrl.mockResolvedValue({ ok: true });
   vi.spyOn(actorService, 'fetchRemoteActor').mockResolvedValue(null);
   config.federation.followSync = 'off';
+  config.federation.followSyncOverride = undefined;
+  resetFollowGuardForTests();
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   await clearAll();
 });
 
@@ -464,14 +515,30 @@ describe('a pair Oxy says is not followed', () => {
   it.each([
     ['no Follow id', async () => (await remoteActor('remote')).uri, null],
     [
-      'an actor with no inbox that cannot be fetched',
-      async () => (await remoteActor('remote', { inboxUrl: null })).uri,
-      FOLLOW_ACTIVITY,
-    ],
-    ['an actor that is not stored', async () => uriOf('unknown'), FOLLOW_ACTIVITY],
-    [
       'a blocked domain',
       async () => 'https://blocked.follow-sync.test/users/gone',
+      FOLLOW_ACTIVITY,
+    ],
+    [
+      'no inbox and an actor that answers 410',
+      async () => {
+        const { uri } = await remoteActor('remote', { inboxUrl: null });
+        oxy.goneActors.add(uri);
+        return uri;
+      },
+      FOLLOW_ACTIVITY,
+    ],
+    [
+      'an actor never stored that answers 410',
+      async () => {
+        oxy.goneActors.add(uriOf('unknown'));
+        return uriOf('unknown');
+      },
+      FOLLOW_ACTIVITY,
+    ],
+    [
+      'no inbox and an actor already tombstoned',
+      async () => (await remoteActor('remote', { inboxUrl: null, suspended: true })).uri,
       FOLLOW_ACTIVITY,
     ],
   ])('removes a row with %s instead of retrying it', async (_label, actor, activityId) => {
@@ -485,6 +552,45 @@ describe('a pair Oxy says is not followed', () => {
     expect(
       await getDb().select().from(federatedFollows).where(eq(federatedFollows.localUserId, USER)),
     ).toEqual([]);
+  });
+
+  // Anything short of a definitive answer: a row removed here is never undone.
+  it.each([
+    [
+      'its actor cannot be read just now',
+      async () => (await remoteActor('remote', { inboxUrl: null })).uri,
+      'Oxy answered 503',
+    ],
+    ['its actor, never stored, cannot be read', async () => uriOf('unknown'), 'Oxy answered 503'],
+    [
+      'Oxy cannot verify its actor',
+      async () => {
+        oxy.failing = (path) =>
+          path === 'POST /federation/identities/resolve' ? oxyFailure(404) : undefined;
+        return uriOf('unverified');
+      },
+      'No inbox is known',
+    ],
+    [
+      'its inbox is refused, or its host does not answer',
+      async () => {
+        mocks.assertSafePublicUrl.mockResolvedValue({
+          ok: false,
+          reason: 'dns resolution failed',
+        });
+        return (await remoteActor('remote')).uri;
+      },
+      'inbox refused',
+    ],
+  ])('keeps the row and fails the pair while %s', async (_label, actor, reason) => {
+    const uri = await actor();
+    await outbound(uri);
+    oxy.set(USER, TARGET, { actors: [uri] });
+
+    await expect(convergeFollowPair(pair)).rejects.toThrow(reason);
+
+    expect(mocks.enqueueDelivery).not.toHaveBeenCalled();
+    expect(await rows()).toHaveLength(1);
   });
 
   it('fetches an actor that is not stored, and sends the Undo to what it finds', async () => {
@@ -698,11 +804,38 @@ describe('the enforce cursor', () => {
     const logged = {
       watermarkAt: followCursorTime(shadow).toISOString(),
       from: 'shadow',
+      shadowReadAt: expect.any(String),
     };
     expect(logger.info).toHaveBeenCalledWith('[FollowSync] enforce starts at watermark W', logged);
+    const line = vi
+      .mocked(logger.info)
+      .mock.calls.find(([message]) => String(message).includes('watermark'))?.[1];
     const { sanitizeLogValue } =
       await vi.importActual<typeof import('../../../utils/logger')>('../../../utils/logger');
-    expect(sanitizeLogValue(logged)).toEqual(logged);
+    expect(sanitizeLogValue(line)).toEqual(line);
+  });
+
+  it('starts at the head, and says so, when shadow has not written its cursor for too long', async () => {
+    const { uri } = await remoteActor('remote');
+    const shadow = cursorAt(Date.now() - 3 * HOUR_MS);
+    const readAt = new Date(Date.now() - FOLLOW_SYNC_MAX_SHADOW_AGE_MS - 60_000);
+    await getDb()
+      .insert(oxyAccountEventCursors)
+      .values({ id: FOLLOW_CHANGES_SHADOW_FEED, cursor: shadow, updatedAt: readAt });
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+    // Made while nothing was observing: counted by the report, never applied.
+    oxy.change(USER, TARGET, { ageMs: 2 * HOUR_MS });
+
+    await enforcing().runOnce();
+
+    expect(mocks.enqueueDelivery).not.toHaveBeenCalled();
+    expect(String(await cursor(FOLLOW_CHANGES_WATERMARK)) > shadow).toBe(true);
+    expect(logger.info).toHaveBeenCalledWith('[FollowSync] enforce starts at watermark W', {
+      watermarkAt: expect.any(String),
+      from: 'head',
+      reason: 'shadow_cursor_stale',
+      shadowReadAt: readAt.toISOString(),
+    });
   });
 
   it('starts at the head with no shadow cursor, and keeps its watermark afterwards', async () => {
@@ -789,7 +922,10 @@ describe('the enforce cursor', () => {
 
     await expect(job.runOnce()).resolves.toMatchObject({ held: 1 });
     expect(await cursor(FOLLOW_CHANGES_FEED)).toBe(stored);
+    // Not tried again at once.
+    await expect(job.runOnce()).resolves.toBeNull();
 
+    later(FOLLOW_SYNC_THROTTLE_PAUSE_MS);
     await job.runOnce();
     expect(await cursor(FOLLOW_CHANGES_FEED)).toBe(change);
     expect(await rows()).toMatchObject([{ remoteActorUri: uri, status: 'pending' }]);
@@ -821,10 +957,11 @@ describe('the enforce cursor', () => {
 });
 
 describe('the circuit breaker', () => {
-  async function seedRemovals(count: number): Promise<void> {
+  /** `count` unfollows, each of one atproto subscription, which needs no Undo. */
+  async function seedRemovals(count: number, group = 'mass'): Promise<void> {
     const targets = Array.from({ length: count }, (_, index) => ({
-      targetId: scope.user(`mass-${index}`),
-      uri: uriOf(`mass-${index}`),
+      targetId: scope.user(`${group}-${index}`),
+      uri: uriOf(`${group}-${index}`),
     }));
     await getDb()
       .insert(federatedFollows)
@@ -843,37 +980,405 @@ describe('the circuit breaker', () => {
     }
   }
 
-  it(`applies nothing and holds the cursor over ${FOLLOW_SYNC_MAX_REMOVALS_PER_TICK} removals`, async () => {
+  const OVER = FOLLOW_SYNC_MAX_REMOVALS + 1;
+  const held = async () => (await readFollows(scope)).length;
+  const followerReads = () => oxy.requests.filter((request) => request.startsWith('GET /users/'));
+  /** The fields of the newest trip's error line. */
+  const trip = () =>
+    vi
+      .mocked(logger.error)
+      .mock.calls.filter(([message]) => String(message).includes('circuit breaker'))
+      .at(-1)?.[1] as Record<string, string | number> | undefined;
+
+  async function tripped() {
     const stored = longAgo();
     await setCursor(FOLLOW_CHANGES_FEED, stored);
-    await seedRemovals(FOLLOW_SYNC_MAX_REMOVALS_PER_TICK + 1);
+    await seedRemovals(OVER);
     const job = enforcing();
+    await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: true });
+    return { job, stored };
+  }
 
-    const summary = await job.runOnce();
+  it(`applies nothing and holds the cursor over ${FOLLOW_SYNC_MAX_REMOVALS} removals`, async () => {
+    const stored = longAgo();
+    await setCursor(FOLLOW_CHANGES_FEED, stored);
+    await seedRemovals(OVER);
 
-    expect(summary).toMatchObject({
-      breakerTripped: true,
-      removals: FOLLOW_SYNC_MAX_REMOVALS_PER_TICK + 1,
-    });
-    expect(await readFollows(scope)).toHaveLength(FOLLOW_SYNC_MAX_REMOVALS_PER_TICK + 1);
+    const summary = await enforcing().runOnce();
+
+    expect(summary).toMatchObject({ breakerTripped: true, removals: OVER });
+    expect(await held()).toBe(OVER);
     expect(await cursor(FOLLOW_CHANGES_FEED)).toBe(stored);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('circuit breaker'),
-      expect.objectContaining({ limit: FOLLOW_SYNC_MAX_REMOVALS_PER_TICK }),
-    );
+    expect(trip()).toMatchObject({
+      removals: OVER,
+      removalLimit: FOLLOW_SYNC_MAX_REMOVALS,
+      trips: 1,
+    });
+    const { sanitizeLogValue } =
+      await vi.importActual<typeof import('../../../utils/logger')>('../../../utils/logger');
+    expect(sanitizeLogValue(trip())).toEqual(trip());
     expect(mocks.enqueueFollowSyncRetry).not.toHaveBeenCalled();
-    // And it does not read the feed again at once.
-    await expect(job.runOnce()).resolves.toBeNull();
+    // Weighed from the states and the rows: no follower is asked about.
+    expect(followerReads()).toEqual([]);
   }, 30_000);
 
   it('applies exactly the limit', async () => {
     await setCursor(FOLLOW_CHANGES_FEED, longAgo());
-    await seedRemovals(FOLLOW_SYNC_MAX_REMOVALS_PER_TICK);
+    await seedRemovals(FOLLOW_SYNC_MAX_REMOVALS);
 
     await expect(enforcing().runOnce()).resolves.toMatchObject({ breakerTripped: false });
 
-    expect(await readFollows(scope)).toEqual([]);
+    expect(await held()).toBe(0);
   }, 60_000);
+
+  it('counts the removals of pairs that cannot be planned, and queues none of them', async () => {
+    await setCursor(FOLLOW_CHANGES_FEED, longAgo());
+    await seedRemovals(OVER);
+    oxy.failing = (path) => (path.startsWith('GET /users/') ? new Error('Oxy is down') : undefined);
+
+    await expect(enforcing().runOnce()).resolves.toMatchObject({ breakerTripped: true });
+
+    expect(mocks.enqueueFollowSyncRetry).not.toHaveBeenCalled();
+  }, 30_000);
+
+  it('counts every tick of the hour together, and opens as the hour moves on', async () => {
+    await setCursor(FOLLOW_CHANGES_FEED, longAgo());
+    await seedRemovals(600, 'first');
+    const job = enforcing();
+    await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: false });
+    await seedRemovals(600, 'second');
+
+    await expect(job.runOnce()).resolves.toMatchObject({
+      breakerTripped: true,
+      removalsInWindow: 600,
+    });
+    expect(await held()).toBe(600);
+
+    later(FOLLOW_SYNC_BUDGET_WINDOW_MS);
+    await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: false });
+    expect(await held()).toBe(0);
+  }, 60_000);
+
+  it('latches, and looks again only after a pause that doubles up to an hour', async () => {
+    const { job } = await tripped();
+    oxy.requests = [];
+
+    await expect(job.runOnce()).resolves.toBeNull();
+    // A new leader reads the same latch.
+    await expect(enforcing().runOnce()).resolves.toBeNull();
+    expect(oxy.requests).toEqual([]);
+
+    for (let trips = 2; trips <= 9; trips += 1) {
+      const pause = Math.min(
+        FOLLOW_SYNC_BREAKER_PAUSE_MS * 2 ** (trips - 2),
+        FOLLOW_SYNC_BREAKER_MAX_PAUSE_MS,
+      );
+      later(pause - 1_000);
+      await expect(job.runOnce()).resolves.toBeNull();
+      later(1_000);
+      await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: true });
+      expect(trip()).toMatchObject({ trips });
+    }
+    expect(await held()).toBe(OVER);
+  }, 90_000);
+
+  it('opens by itself once Oxy asks for less', async () => {
+    const { job } = await tripped();
+    for (let index = 0; index < OVER; index += 1) {
+      oxy.set(USER, scope.user(`mass-${index}`), {
+        following: true,
+        kind: 'moved',
+        actors: [uriOf(`mass-${index}`)],
+      });
+    }
+
+    later(FOLLOW_SYNC_BREAKER_PAUSE_MS);
+
+    await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: false });
+    await expect(reserveFollowBudget({ removals: ['one'], follows: [] })).resolves.toBe(true);
+    expect(await held()).toBe(OVER);
+  }, 30_000);
+
+  it('lets the held tick through on the override its log line names, and no other', async () => {
+    const { job, stored } = await tripped();
+    const heldAtMs = followCursorTime(stored).getTime();
+
+    // Another cursor, and too little for this one: judged at once, still latched.
+    for (const override of [
+      { heldAtMs: heldAtMs + 1, maxRemovals: 20_000, maxFollows: 20_000 },
+      { heldAtMs, maxRemovals: OVER - 1, maxFollows: 20_000 },
+    ]) {
+      config.federation.followSyncOverride = override;
+      await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: true });
+    }
+    expect(await held()).toBe(OVER);
+
+    config.federation.followSyncOverride = parseRuntimeEnvironment({
+      FEDERATION_FOLLOW_SYNC_OVERRIDE: String(trip()?.override),
+    }).FEDERATION_FOLLOW_SYNC_OVERRIDE;
+    await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: false });
+
+    expect(await held()).toBe(0);
+    expect(String(await cursor(FOLLOW_CHANGES_FEED)) > stored).toBe(true);
+    // What the operator admitted does not use up the hour for what follows.
+    await expect(reserveFollowBudget({ removals: ['one'], follows: [] })).resolves.toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('override admitted'),
+      expect.objectContaining({ removals: OVER }),
+    );
+  }, 60_000);
+
+  it('makes the retries wait, without asking Oxy', async () => {
+    await tripped();
+    oxy.requests = [];
+
+    await expect(
+      convergeFollowPair({ followerId: USER, targetId: scope.user('mass-0') }),
+    ).rejects.toBeInstanceOf(FollowSyncDeferredError);
+
+    expect(oxy.requests).toEqual([]);
+    expect(await held()).toBe(OVER);
+  }, 30_000);
+
+  it('spends the same budget in a retry', async () => {
+    const { uri } = await remoteActor('remote');
+    await outbound(uri);
+    oxy.set(USER, TARGET, { actors: [uri] });
+    await spend('removals', FOLLOW_SYNC_MAX_REMOVALS);
+
+    await expect(convergeFollowPair(pair)).rejects.toThrow('budget has no room');
+    expect(mocks.enqueueDelivery).not.toHaveBeenCalled();
+    expect(await rows()).toHaveLength(1);
+
+    later(FOLLOW_SYNC_BUDGET_WINDOW_MS);
+    await convergeFollowPair(pair);
+    expect(queuedTypes()).toEqual(['Undo']);
+  });
+
+  it('spends it in a repeat round too', async () => {
+    const { uri } = await remoteActor('remote');
+    await outbound(uri);
+    oxy.set(USER, TARGET, { actors: [uri] });
+    await spend('follows', FOLLOW_SYNC_MAX_FOLLOWS);
+    // Followed again while the Undo is applied.
+    oxy.beforeStates = (reads) => {
+      if (reads === 1) oxy.set(USER, TARGET, { following: true, actors: [uri] });
+    };
+
+    await expect(convergeFollowPair(pair)).rejects.toThrow('budget has no room');
+
+    expect(queuedTypes()).toEqual(['Undo']);
+  });
+
+  it('does not charge a retry for what its tick already counted', async () => {
+    const { uri } = await remoteActor('remote');
+    await outbound(uri);
+    await setCursor(FOLLOW_CHANGES_FEED, longAgo());
+    oxy.set(USER, TARGET, { actors: [uri] });
+    oxy.change(USER, TARGET, { ageMs: SETTLED_MS });
+    await spend('removals', FOLLOW_SYNC_MAX_REMOVALS - 1);
+    mocks.enqueueDelivery.mockResolvedValueOnce(false);
+    mocks.insertDelivery.mockRejectedValueOnce(new Error('table unavailable'));
+
+    await expect(enforcing().runOnce()).resolves.toMatchObject({ pairErrors: 1 });
+    await convergeFollowPair(pair);
+
+    expect(await rows()).toEqual([]);
+  });
+
+  it('holds a tick that would send more Follows than the hour has left', async () => {
+    const { uri } = await remoteActor('remote');
+    const stored = longAgo();
+    await setCursor(FOLLOW_CHANGES_FEED, stored);
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+    oxy.change(USER, TARGET, { ageMs: SETTLED_MS });
+    await spend('follows', FOLLOW_SYNC_MAX_FOLLOWS);
+
+    await expect(enforcing().runOnce()).resolves.toMatchObject({
+      breakerTripped: true,
+      followsInWindow: FOLLOW_SYNC_MAX_FOLLOWS,
+    });
+
+    expect(mocks.enqueueDelivery).not.toHaveBeenCalled();
+    expect(await cursor(FOLLOW_CHANGES_FEED)).toBe(stored);
+    expect(trip()).toMatchObject({ follows: 1, followLimit: FOLLOW_SYNC_MAX_FOLLOWS });
+  });
+
+  it('is reported by shadow over the hour, and latches nothing', async () => {
+    await setCursor(FOLLOW_CHANGES_SHADOW_FEED, longAgo());
+    await seedRemovals(600, 'first');
+    const job = shadowing();
+    await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: false });
+    await setCursor(FOLLOW_CHANGES_SHADOW_FEED, longAgo());
+    await seedRemovals(600, 'second');
+
+    await expect(job.runOnce()).resolves.toMatchObject({
+      breakerTripped: true,
+      removalsInWindow: 600,
+    });
+
+    expect(await cursor(FOLLOW_SYNC_BUDGET_FEED)).toBeUndefined();
+  }, 60_000);
+});
+
+describe('why pairs failed, and backing off', () => {
+  async function settledFollows(count: number): Promise<void> {
+    await setCursor(FOLLOW_CHANGES_SHADOW_FEED, longAgo());
+    for (let index = 0; index < count; index += 1) {
+      const targetId = scope.user(`target-${index}`);
+      const { uri } = await remoteActor(`remote-${index}`, { oxyUserId: targetId });
+      oxy.set(USER, targetId, { following: true, actors: [uri] });
+      oxy.change(USER, targetId, { ageMs: SETTLED_MS });
+    }
+  }
+
+  it('names the reasons in the tick line, counted and readable', async () => {
+    await settledFollows(2);
+    oxy.failing = (path) => (path.startsWith('GET /users/') ? oxyFailure(500) : undefined);
+
+    const summary = await shadowing().runOnce();
+
+    expect(summary).toMatchObject({
+      pairErrors: 2,
+      pairErrorReasons: [{ reason: 'HTTP 500: Oxy answered 500', pairs: 2 }],
+    });
+    const { sanitizeLogValue } =
+      await vi.importActual<typeof import('../../../utils/logger')>('../../../utils/logger');
+    expect(sanitizeLogValue(summary)).toEqual(summary);
+  });
+
+  it('asks nothing about a follower whose follows all stand', async () => {
+    const { uri } = await remoteActor('remote');
+    await outbound(uri);
+    await setCursor(FOLLOW_CHANGES_SHADOW_FEED, longAgo());
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+    oxy.change(USER, TARGET, { ageMs: SETTLED_MS });
+
+    await expect(shadowing().runOnce()).resolves.toMatchObject({
+      decisions: { already: 1 },
+      pairErrors: 0,
+    });
+
+    expect(oxy.requests.filter((request) => /users|publication-policies/.test(request))).toEqual(
+      [],
+    );
+  });
+
+  it('waits longer after each throttled read, and Oxy’s own wait when that is longer', async () => {
+    await setCursor(FOLLOW_CHANGES_SHADOW_FEED, longAgo());
+    let refusal: Error | undefined = oxyFailure(429);
+    oxy.failing = () => refusal;
+    const job = shadowing();
+
+    await expect(job.runOnce()).resolves.toMatchObject({ feedErrors: 1 });
+    await expect(job.runOnce()).resolves.toBeNull();
+    expect(oxy.requests).toHaveLength(1);
+
+    later(FOLLOW_SYNC_THROTTLE_PAUSE_MS);
+    await expect(job.runOnce()).resolves.toMatchObject({ feedErrors: 1 });
+    later(FOLLOW_SYNC_THROTTLE_PAUSE_MS);
+    await expect(job.runOnce()).resolves.toBeNull();
+    later(FOLLOW_SYNC_THROTTLE_PAUSE_MS);
+    refusal = oxyFailure(429, { retryAfterSeconds: 600 });
+    await expect(job.runOnce()).resolves.toMatchObject({ feedErrors: 1 });
+    later(599_000);
+    await expect(job.runOnce()).resolves.toBeNull();
+
+    later(1_000);
+    refusal = undefined;
+    await expect(job.runOnce()).resolves.toMatchObject({ feedErrors: 0 });
+    // A good tick starts the next pause from the beginning.
+    refusal = oxyFailure(429);
+    await expect(job.runOnce()).resolves.toMatchObject({ feedErrors: 1 });
+    later(FOLLOW_SYNC_THROTTLE_PAUSE_MS);
+    await expect(job.runOnce()).resolves.toMatchObject({ feedErrors: 1 });
+  });
+
+  it('backs off when it is the followers Oxy throttles', async () => {
+    await settledFollows(1);
+    oxy.failing = (path) => (path.startsWith('GET /users/') ? oxyFailure(429) : undefined);
+    const job = shadowing();
+
+    await expect(job.runOnce()).resolves.toMatchObject({ pairErrors: 1 });
+
+    await expect(job.runOnce()).resolves.toBeNull();
+  });
+});
+
+describe('a Follow written and never queued', () => {
+  /** A send that stops between the row and the queue, as a stopped process leaves it. */
+  async function stoppedSend() {
+    const { uri } = await remoteActor('remote');
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+    mocks.enqueueDelivery.mockImplementationOnce(() => new Promise<boolean>(() => undefined));
+    void convergeFollowPair(pair);
+    await vi.waitFor(() => expect(mocks.enqueueDelivery).toHaveBeenCalledTimes(1));
+    expect(await rows()).toMatchObject([{ remoteActorUri: uri, status: 'pending' }]);
+    return uri;
+  }
+
+  it('is not counted as done: it waits out the send, then sends it again once', async () => {
+    const uri = await stoppedSend();
+
+    await expect(convergeFollowPair(pair)).rejects.toThrow('still being sent');
+    expect(mocks.enqueueDelivery).toHaveBeenCalledTimes(1);
+
+    later(FOLLOW_SEND_LEASE_MS);
+    await convergeFollowPair(pair);
+    await convergeFollowPair(pair);
+
+    expect(queuedTypes()).toEqual(['Follow', 'Follow']);
+    expect(new Set(queued().map((activity) => activity.id)).size).toBe(1);
+    expect(followedObjects()).toEqual([uri, uri]);
+    expect(await sendMarkers()).toEqual([]);
+  });
+
+  it('is queued for retry when the change is replayed', async () => {
+    await stoppedSend();
+    await setCursor(FOLLOW_CHANGES_FEED, longAgo());
+    const change = oxy.change(USER, TARGET, { ageMs: SETTLED_MS });
+
+    await expect(enforcing().runOnce()).resolves.toMatchObject({ pairErrors: 1, held: 0 });
+
+    expect(mocks.enqueueFollowSyncRetry).toHaveBeenCalledWith(pair);
+    expect(await cursor(FOLLOW_CHANGES_FEED)).toBe(change);
+  });
+
+  it('is still recognised when the second send stops too', async () => {
+    await stoppedSend();
+    later(FOLLOW_SEND_LEASE_MS);
+    mocks.enqueueDelivery.mockImplementationOnce(() => new Promise<boolean>(() => undefined));
+    void convergeFollowPair(pair);
+    await vi.waitFor(() => expect(mocks.enqueueDelivery).toHaveBeenCalledTimes(2));
+
+    later(FOLLOW_SEND_LEASE_MS);
+    await convergeFollowPair(pair);
+
+    expect(mocks.enqueueDelivery).toHaveBeenCalledTimes(3);
+  });
+
+  it('leaves no mark behind a send whose row was taken back', async () => {
+    const { uri } = await remoteActor('remote');
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+    mocks.enqueueDelivery.mockResolvedValueOnce(false);
+    mocks.insertDelivery.mockRejectedValueOnce(new Error('table unavailable'));
+
+    await expect(convergeFollowPair(pair)).rejects.toThrow('table unavailable');
+
+    expect(await sendMarkers()).toEqual([]);
+  });
+
+  it('leaves no mark behind a send that got through, so nothing is sent twice', async () => {
+    const { uri } = await remoteActor('remote');
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+
+    await convergeFollowPair(pair);
+    expect(await sendMarkers()).toEqual([]);
+    later(FOLLOW_SEND_LEASE_MS);
+    await convergeFollowPair(pair);
+
+    expect(queuedTypes()).toEqual(['Follow']);
+  });
 });
 
 describe('POST /federation/unfollow beside the follow sync', () => {
@@ -928,15 +1433,58 @@ describe('POST /federation/unfollow beside the follow sync', () => {
     expect(await held()).toEqual([]);
   });
 
-  it('unfollows as before when the state cannot be read', async () => {
+  const stateReads = () =>
+    oxy.requests.filter((request) => request === 'POST /federation/follow-states').length;
+
+  it('sends nothing on a throttled read, queues the pair and stops asking for a while', async () => {
+    config.federation.followSync = 'enforce';
+    const uri = await followedActor();
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+    oxy.failing = (path) =>
+      path === 'POST /federation/follow-states' ? oxyFailure(429) : undefined;
+
+    await unfollow(uri).expect(200);
+    oxy.failing = undefined;
+    await unfollow(uri).expect(200);
+
+    expect(await held()).toHaveLength(1);
+    expect(mocks.enqueueDelivery).not.toHaveBeenCalled();
+    expect(mocks.enqueueFollowSyncRetry).toHaveBeenCalledTimes(2);
+    expect(mocks.enqueueFollowSyncRetry).toHaveBeenCalledWith(pair);
+    expect(stateReads()).toBe(1);
+
+    later(FOLLOW_GUARD_THROTTLE_PAUSE_MS);
+    await unfollow(uri).expect(200);
+    expect(stateReads()).toBe(2);
+  });
+
+  it(`reads at most ${FOLLOW_GUARD_READS_PER_MINUTE} follows a minute, and queues the rest`, async () => {
+    config.federation.followSync = 'enforce';
+    // The start of a minute: the whole run falls inside one.
+    later(60_000 - (Date.now() % 60_000));
+    const uri = await followedActor();
+    oxy.set(USER, TARGET, { following: true, actors: [uri] });
+
+    for (let call = 0; call <= FOLLOW_GUARD_READS_PER_MINUTE; call += 1) {
+      await unfollow(uri).expect(200);
+    }
+
+    expect(stateReads()).toBe(FOLLOW_GUARD_READS_PER_MINUTE);
+    expect(mocks.enqueueFollowSyncRetry).toHaveBeenCalledTimes(1);
+    expect(await held()).toHaveLength(1);
+  });
+
+  it('asks the caller to try again when it can neither read nor queue', async () => {
     config.federation.followSync = 'enforce';
     const uri = await followedActor();
     oxy.failing = (path) =>
       path === 'POST /federation/follow-states' ? new Error('Oxy is down') : undefined;
+    mocks.enqueueFollowSyncRetry.mockResolvedValueOnce(false);
 
-    await unfollow(uri).expect(200);
+    await unfollow(uri).expect(503);
 
-    expect(await held()).toEqual([]);
+    expect(await held()).toHaveLength(1);
+    expect(mocks.enqueueDelivery).not.toHaveBeenCalled();
   });
 
   it('unfollows an actor linked to no Oxy account without asking', async () => {

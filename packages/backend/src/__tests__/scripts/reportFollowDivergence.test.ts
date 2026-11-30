@@ -1,4 +1,6 @@
-import { eq } from 'drizzle-orm';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
@@ -10,7 +12,7 @@ import {
   seedActor,
   seedFollow,
 } from '../helpers/federationFixtures';
-import { cursorAt, FakeFollowFeed } from '../helpers/fakeFollowFeed';
+import { cursorAt, FakeFollowFeed, oxyFailure } from '../helpers/fakeFollowFeed';
 
 /**
  * The divergence report compares what Oxy and `federated_follows` hold now,
@@ -42,11 +44,16 @@ vi.mock('../../connectors/activitypub/constants', async (importOriginal) => ({
 
 import { reportFollowDivergence, sinceArgument } from '../../scripts/reportFollowDivergence';
 import { FOLLOW_CHANGES_WATERMARK } from '../../services/federation/followSync/FollowSyncJob';
+import {
+  FOLLOW_SENDING_FEED_PREFIX,
+  markFollowSending,
+} from '../../services/federation/followSync/sendMarkers';
 
 const oxy = new FakeFollowFeed();
 mocks.oxy.current = oxy.client;
 
-const run = (since?: string) => reportFollowDivergence({ since, requestGapMs: 0 });
+const run = (since?: string, requestGapMs = 0) =>
+  reportFollowDivergence({ since, requestGapMs, requestRetryMs: 1 });
 
 /** One remote account: its stored actor, linked to the Oxy account of the same name. */
 async function account(name: string, linked = true) {
@@ -79,6 +86,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await clearFederationScope(scope);
+  await getDb()
+    .delete(oxyAccountEventCursors)
+    .where(like(oxyAccountEventCursors.id, `${FOLLOW_SENDING_FEED_PREFIX}%`));
   await closePostgres();
 });
 
@@ -218,6 +228,94 @@ describe('reportFollowDivergence', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  /** Two followers each owed a Follow since the watermark, so each is asked about. */
+  async function owedByTwoFollowers(): Promise<void> {
+    await getDb()
+      .insert(oxyAccountEventCursors)
+      .values({ id: FOLLOW_CHANGES_WATERMARK, cursor: cursorAt(Date.now() - DAY_MS) });
+    for (const name of ['first', 'second']) {
+      const owed = await account(name);
+      const follower = scope.user(`follower-${name}`);
+      oxy.set(follower, owed.targetId, { following: true, actors: [owed.uri] });
+      oxy.change(follower, owed.targetId, { ageMs: 60 * 60 * 1000 });
+    }
+  }
+
+  const aboutFollowers = (request: string) => /GET \/users\/|publication-policies/.test(request);
+
+  it('asks again about a follower Oxy refused or failed, and finishes complete', async () => {
+    await owedByTwoFollowers();
+    const refused = new Set<string>();
+    oxy.failing = (path) => {
+      if (!aboutFollowers(path) || refused.has(path)) return undefined;
+      refused.add(path);
+      // The publication policy reports any failure of its own as unavailable.
+      return oxyFailure(429);
+    };
+
+    const report = await run('watermark');
+
+    expect(refused.size).toBe(3);
+    expect(report.since).toMatchObject({
+      decisions: { would_follow: 2 },
+      pairErrors: 0,
+      pairErrorReasons: [],
+    });
+  });
+
+  it('spaces every question to Oxy, the followers’ included', async () => {
+    await owedByTwoFollowers();
+    const asked: Array<{ path: string; at: number }> = [];
+    oxy.failing = (path) => {
+      asked.push({ path, at: performance.now() });
+      return undefined;
+    };
+
+    await run('watermark', 40);
+
+    expect(asked.filter(({ path }) => aboutFollowers(path))).toHaveLength(4);
+    const gaps = asked.slice(1).map(({ at }, index) => at - asked[index].at);
+    // A timer may fire a little early; nothing is asked back to back.
+    expect(Math.min(...gaps)).toBeGreaterThan(30);
+  });
+
+  it('names why a pair could not be judged', async () => {
+    await owedByTwoFollowers();
+    oxy.failing = (path) => (path.startsWith('GET /users/') ? oxyFailure(400) : undefined);
+
+    const report = await run('watermark');
+
+    expect(report.since).toMatchObject({
+      pairErrors: 2,
+      pairErrorReasons: [{ reason: 'HTTP 400: Oxy answered 400', pairs: 2 }],
+    });
+  });
+
+  it('counts a Follow still being sent as standing, not as a failure', async () => {
+    await getDb()
+      .insert(oxyAccountEventCursors)
+      .values({ id: FOLLOW_CHANGES_WATERMARK, cursor: cursorAt(Date.now() - DAY_MS) });
+    const sending = await account('sending');
+    await markFollowSending(USER, sending.uri);
+    await row(sending.uri, 'pending');
+    oxy.set(USER, sending.targetId, { following: true, actors: [sending.uri] });
+    oxy.change(USER, sending.targetId, { ageMs: 60 * 60 * 1000 });
+
+    const report = await run('watermark');
+
+    expect(report.since).toMatchObject({ decisions: { already: 1 }, pairErrors: 0 });
+  });
+
+  it('is dispatched only from the protected main branch', () => {
+    const workflow = readFileSync(
+      path.resolve(__dirname, '../../../../../.github/workflows/run-follow-divergence-report.yml'),
+      'utf8',
+    );
+    expect(workflow).toContain(
+      "if: github.ref == 'refs/heads/main' && github.ref_protected && github.triggering_actor == github.actor",
+    );
   });
 
   it('refuses `--since watermark` before enforce recorded one', async () => {

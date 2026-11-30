@@ -254,6 +254,11 @@ section of each switch's own document says what it does and what to measure.
 | `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
 
+`FEDERATION_FOLLOW_SYNC_OVERRIDE` is not a switch but an optional variable
+(unset, it is removed from the revision): it lets one tick the follow sync's
+circuit breaker holds through, and its value comes from the breaker's log
+([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
+
 A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
 `SWITCH_ENV_<NAME>` binding, and to `switch_values` in
 `.github/scripts/optional-task-bindings.sh`; the backend test

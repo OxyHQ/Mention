@@ -142,6 +142,11 @@ export const accountErasures = pgTable(
  * `services/federation/followSync/FollowSyncJob.ts`). A follow cursor is moved
  * under that job's own rules, not this one's.
  *
+ * The follow sync also keeps two kinds of its own state here, in the same
+ * key/value shape: `follow-changes:budget` (what it has spent this hour and the
+ * breaker's latch, `followSync/budget.ts`) and one `follow-sync:sending:<hash>`
+ * per Follow not yet seen into a delivery queue (`followSync/sendMarkers.ts`).
+ *
  * Kept in Postgres, not Redis, because losing it is not harmless in either
  * direction. A cursor reset to the start re-reads every event since launch, and a
  * cursor that raced ahead would skip events. The cursor only advances after every

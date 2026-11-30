@@ -1,5 +1,5 @@
 import { DeliveryAuthorizationDeniedError } from '@oxy.so/federation/node';
-import { Worker, type Job, UnrecoverableError } from 'bullmq';
+import { Worker, type Job, UnrecoverableError, DelayedError } from 'bullmq';
 import { getQueueConnection, isQueueEnabled, closeQueueConnection } from './connection';
 import { closeQueues, getDeliveryQueue, getInboxQueue } from './queues';
 import { settlePayload } from './capacity';
@@ -31,6 +31,11 @@ import {
   POST_PAGE_EDGE_PURGE_RATE_DURATION_MS,
   FEDERATION_FOLLOW_SYNC_QUEUE,
   FOLLOW_SYNC_WORKER_CONCURRENCY,
+  FOLLOW_SYNC_BACKOFF_BASE_MS,
+  FOLLOW_SYNC_BACKOFF_MAX_MS,
+  FOLLOW_SYNC_THROTTLED_WAIT_MS,
+  FOLLOW_SYNC_RATE_MAX,
+  FOLLOW_SYNC_RATE_DURATION_MS,
 } from './constants';
 import type {
   InboxJobData,
@@ -63,6 +68,12 @@ import { findErasedAccountUsernames } from '../db/accountErasures/accountErasure
 import { processPostPageEdgePurgeJob } from '../services/webshell/postPageEdgePurgeJob';
 import { isPostPageEdgePurgeEnabled } from '../services/webshell/postPageEdgePurge';
 import { convergeFollowPair } from '../services/federation/followSync/converge';
+import {
+  FollowSyncDeferredError,
+  followSyncErrorReason,
+  isOxyRateLimited,
+  oxyRetryAfterMs,
+} from '../services/federation/followSync/errors';
 import { config } from '../config';
 
 /**
@@ -284,10 +295,45 @@ export async function processAccountErasureJob(job: Job<AccountErasureJobData>):
 /**
  * Converge one follow pair from the state Oxy answers now
  * (`services/federation/followSync/`). It throws unless the pair converged, so
- * the queue retries it.
+ * the queue retries it. A pair that only has to wait (the sync's budget, a Follow
+ * still being sent, Oxy's rate limit) goes back to the delayed jobs without
+ * spending an attempt.
  */
-export async function processFollowSyncJob(job: Job<FollowSyncJobData>): Promise<void> {
-  await convergeFollowPair(job.data);
+export async function processFollowSyncJob(
+  job: Job<FollowSyncJobData>,
+  token?: string,
+): Promise<void> {
+  try {
+    await convergeFollowPair(job.data);
+  } catch (error) {
+    let waitMs: number;
+    if (error instanceof FollowSyncDeferredError) waitMs = error.retryInMs;
+    else if (isOxyRateLimited(error)) {
+      waitMs = Math.max(oxyRetryAfterMs(error) ?? 0, FOLLOW_SYNC_THROTTLED_WAIT_MS);
+    } else throw error;
+    await job.moveToDelayed(Date.now() + waitMs, token);
+    throw new DelayedError();
+  }
+}
+
+/** How long before a failed follow retry runs again: doubling from 30 s, capped. */
+export function followSyncBackoff(attemptsMade: number): number {
+  return Math.min(
+    FOLLOW_SYNC_BACKOFF_BASE_MS * 2 ** Math.max(attemptsMade - 1, 0),
+    FOLLOW_SYNC_BACKOFF_MAX_MS,
+  );
+}
+
+/** Say so when a follow retry has used its last attempt: nothing else tries the pair again. */
+export function reportExhaustedFollowSyncJob(
+  job: Job<FollowSyncJobData> | undefined,
+  error: Error,
+): void {
+  if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) return;
+  logger.error(
+    '[FollowSync] a follow used its last retry and is left as it is until the pair changes again; the divergence report counts it',
+    { attempts: job.attemptsMade, reason: followSyncErrorReason(error) },
+  );
 }
 
 /**
@@ -470,9 +516,15 @@ export function startWorkers(): void {
       ? new Worker<FollowSyncJobData>(
           FEDERATION_FOLLOW_SYNC_QUEUE,
           withShortFailures(processFollowSyncJob),
-          { connection, concurrency: FOLLOW_SYNC_WORKER_CONCURRENCY },
+          {
+            connection,
+            concurrency: FOLLOW_SYNC_WORKER_CONCURRENCY,
+            limiter: { max: FOLLOW_SYNC_RATE_MAX, duration: FOLLOW_SYNC_RATE_DURATION_MS },
+            settings: { backoffStrategy: followSyncBackoff },
+          },
         )
       : null;
+  followSyncWorker?.on('failed', reportExhaustedFollowSyncJob);
 
   releasePayloadWhenFinished(inboxWorker, getInboxQueue, ({ activity, verifiedActorUri }) => ({
     verifiedActorUri: short(verifiedActorUri),

@@ -1,30 +1,43 @@
-import type { Job } from 'bullmq';
+import { DelayedError, type Job } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { config } from '../../config';
 
 /**
  * The follow sync's retries: one job per pair, run from the pair's state read
- * then, and consumed only while the sync enforces. Over stand-in queues.
+ * then, consumed only while the sync enforces, at a bounded rate and for about a
+ * week. Over stand-in queues.
  */
 
 const mocks = vi.hoisted(() => ({
   queue: undefined as unknown,
   convergeFollowPair: vi.fn(),
-  workers: [] as string[],
+  admission: 'enforce',
+  workers: [] as Array<{
+    name: string;
+    options: Record<string, unknown>;
+    listeners: Map<string, Array<(...args: unknown[]) => void>>;
+  }>,
 }));
 
 vi.mock('bullmq', async (importOriginal) => ({
   ...(await importOriginal<typeof import('bullmq')>()),
   Worker: class {
-    constructor(readonly name: string) {
-      mocks.workers.push(name);
+    readonly listeners = new Map<string, Array<(...args: unknown[]) => void>>();
+    constructor(
+      readonly name: string,
+      _processor: unknown,
+      readonly options: Record<string, unknown>,
+    ) {
+      mocks.workers.push(this);
     }
-    on(): void {}
+    on(event: string, listener: (...args: unknown[]) => void): void {
+      this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+    }
     async close(): Promise<void> {}
   },
 }));
-vi.mock('../../queue/admissionMode', () => ({ queueAdmissionMode: () => 'enforce' }));
+vi.mock('../../queue/admissionMode', () => ({ queueAdmissionMode: () => mocks.admission }));
 vi.mock('../../queue/connection', () => ({
   isQueueEnabled: () => true,
   getQueueConnection: () => ({}),
@@ -48,11 +61,25 @@ vi.mock('../../services/federation/FederationJobScheduler', () => ({ federationJ
 
 import {
   FEDERATION_FOLLOW_SYNC_QUEUE,
+  FOLLOW_SYNC_BACKOFF_MAX_MS,
+  FOLLOW_SYNC_BACKOFF_STRATEGY,
   FOLLOW_SYNC_JOB_ATTEMPTS,
+  FOLLOW_SYNC_RATE_DURATION_MS,
+  FOLLOW_SYNC_RATE_MAX,
+  FOLLOW_SYNC_THROTTLED_WAIT_MS,
   QUEUE_CAPACITY,
+  QUEUE_RETENTION,
 } from '../../queue/constants';
 import { enqueueFollowSyncRetry } from '../../queue/producers';
-import { processFollowSyncJob, shutdownQueues, startWorkers } from '../../queue/workers';
+import {
+  followSyncBackoff,
+  processFollowSyncJob,
+  reportExhaustedFollowSyncJob,
+  shutdownQueues,
+  startWorkers,
+} from '../../queue/workers';
+import { FollowSyncDeferredError } from '../../services/federation/followSync/errors';
+import { logger } from '../../utils/logger';
 
 const pair = { followerId: 'follower', targetId: 'target' };
 
@@ -79,10 +106,15 @@ const addedJobId = (queue: ReturnType<typeof standIn>['queue']): string => {
   return (options as { jobId: string }).jobId;
 };
 
+const followWorker = () =>
+  mocks.workers.find((worker) => worker.name === FEDERATION_FOLLOW_SYNC_QUEUE);
+
 beforeEach(async () => {
   vi.clearAllMocks();
   await shutdownQueues();
   mocks.workers.length = 0;
+  mocks.admission = 'enforce';
+  config.federation.followSync = 'off';
 });
 
 describe('enqueueFollowSyncRetry', () => {
@@ -96,58 +128,128 @@ describe('enqueueFollowSyncRetry', () => {
       pair,
       expect.objectContaining({
         attempts: FOLLOW_SYNC_JOB_ATTEMPTS,
-        backoff: expect.objectContaining({ type: 'exponential' }),
+        backoff: { type: FOLLOW_SYNC_BACKOFF_STRATEGY },
         removeOnComplete: true,
       }),
     );
     expect(addedJobId(queue)).not.toContain(':');
   });
 
-  it('lets a waiting job of the pair cover a new failure', async () => {
-    const { queue } = standIn('waiting');
+  it.each(['waiting', 'completed', 'failed'] as const)(
+    'replaces a %s job of the pair, so the new failure gets every attempt',
+    async (held) => {
+      const { queue, job } = standIn(held);
+
+      await enqueueFollowSyncRetry(pair);
+
+      expect(job.remove).toHaveBeenCalled();
+      expect(queue.add).toHaveBeenCalledWith(
+        'follow-sync',
+        pair,
+        expect.objectContaining({ attempts: FOLLOW_SYNC_JOB_ATTEMPTS }),
+      );
+    },
+  );
+
+  it('leaves a job a worker took while it was being replaced', async () => {
+    const { queue, job } = standIn('waiting');
+    job.remove.mockRejectedValueOnce(new Error('locked by another worker'));
+    job.isActive.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
     await expect(enqueueFollowSyncRetry(pair)).resolves.toBe(true);
 
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it.each(['completed', 'failed'] as const)('replaces a %s job that holds the id', async (held) => {
-    const { queue, job } = standIn(held);
+  it('does not claim a pair whose old job cannot be replaced for another reason', async () => {
+    const { job } = standIn('waiting');
+    job.remove.mockRejectedValueOnce(new Error('Redis is down'));
 
-    await enqueueFollowSyncRetry(pair);
-
-    expect(job.remove).toHaveBeenCalled();
-    expect(queue.add).toHaveBeenCalledTimes(1);
+    await expect(enqueueFollowSyncRetry(pair)).rejects.toThrow('Redis is down');
   });
 
   it('adds beside a running job, which may have read the state before this', async () => {
     const first = standIn();
     await enqueueFollowSyncRetry(pair);
+    const own = addedJobId(first.queue);
     const { queue, job } = standIn('active');
+    queue.getJob.mockImplementation(async (...args: unknown[]) =>
+      args[0] === own ? job : undefined,
+    );
 
     await enqueueFollowSyncRetry(pair);
 
     expect(job.remove).not.toHaveBeenCalled();
-    expect(addedJobId(queue)).not.toBe(addedJobId(first.queue));
+    expect(addedJobId(queue)).toBe(`${own}-next`);
   });
 
-  it('says it holds nothing with a full queue or none', async () => {
-    standIn(undefined, QUEUE_CAPACITY[FEDERATION_FOLLOW_SYNC_QUEUE].maxPending);
-    await expect(enqueueFollowSyncRetry(pair)).resolves.toBe(false);
+  it.each(['enforce', 'shadow', 'off'])(
+    'refuses over its bound with queue admission %s, and holds nothing with no queue',
+    async (admission) => {
+      mocks.admission = admission;
+      const { queue } = standIn(undefined, QUEUE_CAPACITY[FEDERATION_FOLLOW_SYNC_QUEUE].maxPending);
+      await expect(enqueueFollowSyncRetry(pair)).resolves.toBe(false);
+      expect(queue.add).not.toHaveBeenCalled();
 
-    mocks.queue = null;
-    await expect(enqueueFollowSyncRetry(pair)).resolves.toBe(false);
+      mocks.queue = null;
+      await expect(enqueueFollowSyncRetry(pair)).resolves.toBe(false);
+    },
+  );
+
+  it('replaces a waiting job in a full queue, which takes no more room', async () => {
+    const { queue } = standIn(
+      'waiting',
+      QUEUE_CAPACITY[FEDERATION_FOLLOW_SYNC_QUEUE].maxPending - 1,
+    );
+
+    await expect(enqueueFollowSyncRetry(pair)).resolves.toBe(true);
+
+    expect(queue.add).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('the retry worker', () => {
+  const job = () =>
+    ({ data: pair, moveToDelayed: vi.fn(async () => undefined) }) as unknown as Job<typeof pair>;
+
   it('converges the pair, and fails the job while it does not', async () => {
-    const job = { data: pair } as Job<typeof pair>;
-    await processFollowSyncJob(job);
+    await processFollowSyncJob(job());
     expect(mocks.convergeFollowPair).toHaveBeenCalledWith(pair);
 
     mocks.convergeFollowPair.mockRejectedValueOnce(new Error('Oxy is down'));
-    await expect(processFollowSyncJob(job)).rejects.toThrow('Oxy is down');
+    await expect(processFollowSyncJob(job())).rejects.toThrow('Oxy is down');
+  });
+
+  it.each([
+    ['has to wait', new FollowSyncDeferredError('the budget has no room', 120_000), 120_000],
+    [
+      'meets a throttling Oxy',
+      Object.assign(new Error('slow down'), { status: 429 }),
+      FOLLOW_SYNC_THROTTLED_WAIT_MS,
+    ],
+    [
+      'is told how long to wait',
+      Object.assign(new Error('slow down'), { status: 429, details: { retryAfterSeconds: 300 } }),
+      300_000,
+    ],
+  ])('delays a job that %s, spending no attempt', async (_label, error, waitMs) => {
+    mocks.convergeFollowPair.mockRejectedValueOnce(error);
+    const delayed = job();
+    const before = Date.now();
+
+    await expect(processFollowSyncJob(delayed, 'token')).rejects.toBeInstanceOf(DelayedError);
+
+    const [until, token] = vi.mocked(delayed.moveToDelayed).mock.calls[0] ?? [];
+    expect(token).toBe('token');
+    expect(Number(until) - before).toBeGreaterThanOrEqual(waitMs);
+    expect(Number(until) - before).toBeLessThan(waitMs + 5_000);
+  });
+
+  it('spends an attempt on an Oxy that cannot answer, so the pair can run out', async () => {
+    const unavailable = Object.assign(new Error('unavailable'), { status: 503 });
+    mocks.convergeFollowPair.mockRejectedValueOnce(unavailable);
+
+    await expect(processFollowSyncJob(job(), 'token')).rejects.toBe(unavailable);
   });
 
   it.each([
@@ -159,7 +261,52 @@ describe('the retry worker', () => {
 
     startWorkers();
 
-    expect(mocks.workers.includes(FEDERATION_FOLLOW_SYNC_QUEUE)).toBe(consumes);
-    config.federation.followSync = 'off';
+    expect(followWorker() !== undefined).toBe(consumes);
+  });
+
+  it('runs no faster than a share of Oxy’s allowance, with its own backoff', () => {
+    config.federation.followSync = 'enforce';
+
+    startWorkers();
+
+    expect(followWorker()?.options).toMatchObject({
+      limiter: { max: FOLLOW_SYNC_RATE_MAX, duration: FOLLOW_SYNC_RATE_DURATION_MS },
+      settings: { backoffStrategy: followSyncBackoff },
+    });
+    // At most about six requests a retry, against 600 a minute.
+    expect((FOLLOW_SYNC_RATE_MAX * 6 * 60_000) / FOLLOW_SYNC_RATE_DURATION_MS).toBeLessThanOrEqual(
+      150,
+    );
+  });
+
+  it('keeps trying for about a week, and keeps what gave up for a month', () => {
+    const waits = Array.from({ length: FOLLOW_SYNC_JOB_ATTEMPTS - 1 }, (_, index) =>
+      followSyncBackoff(index + 1),
+    );
+    const days = waits.reduce((sum, wait) => sum + wait, 0) / (24 * 60 * 60_000);
+
+    expect(waits[0]).toBe(30_000);
+    expect(waits[1]).toBe(60_000);
+    expect(Math.max(...waits)).toBe(FOLLOW_SYNC_BACKOFF_MAX_MS);
+    expect(days).toBeGreaterThan(6);
+    expect(QUEUE_RETENTION[FEDERATION_FOLLOW_SYNC_QUEUE].failed.age).toBe(30 * 24 * 60 * 60);
+  });
+
+  it('says so when a retry has used its last attempt, and only then', () => {
+    config.federation.followSync = 'enforce';
+    startWorkers();
+    const failed = followWorker()?.listeners.get('failed') ?? [];
+    expect(failed).toContain(reportExhaustedFollowSyncJob);
+    const attempt = (attemptsMade: number) =>
+      ({ attemptsMade, opts: { attempts: FOLLOW_SYNC_JOB_ATTEMPTS } }) as Job<typeof pair>;
+
+    reportExhaustedFollowSyncJob(attempt(FOLLOW_SYNC_JOB_ATTEMPTS - 1), new Error('Oxy is down'));
+    expect(logger.error).not.toHaveBeenCalled();
+    reportExhaustedFollowSyncJob(attempt(FOLLOW_SYNC_JOB_ATTEMPTS), new Error('Oxy is down'));
+
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('last retry'), {
+      attempts: FOLLOW_SYNC_JOB_ATTEMPTS,
+      reason: 'Error: Oxy is down',
+    });
   });
 });

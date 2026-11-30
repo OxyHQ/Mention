@@ -106,6 +106,18 @@ expect_refusal 'invalid-fingerprint' OPTIONAL_TASK_ENV=ANDROID_APP_SIGNING_SHA25
 expect_refusal 'trailing-fingerprint-comma' OPTIONAL_TASK_ENV=ANDROID_APP_SIGNING_SHA256 OPTIONAL_ENV_ANDROID_APP_SIGNING_SHA256="$fingerprint,"
 expect_refusal 'public-debug-cert' OPTIONAL_TASK_ENV=ANDROID_APP_SIGNING_SHA256 OPTIONAL_ENV_ANDROID_APP_SIGNING_SHA256='FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C'
 
+# The follow sync's breaker override: a held cursor and two bounded counts.
+override='FEDERATION_FOLLOW_SYNC_OVERRIDE'
+expect 'follow-override-set' '.environment.FEDERATION_FOLLOW_SYNC_OVERRIDE == "1764500000000-20000-00500"' \
+  OPTIONAL_TASK_ENV="$override" OPTIONAL_ENV_FEDERATION_FOLLOW_SYNC_OVERRIDE=1764500000000-20000-00500
+expect 'follow-override-unset' '.environmentRemovals == ["ATPROTO_ENABLED","FEDERATION_FOLLOW_SYNC_OVERRIDE"]' \
+  OPTIONAL_TASK_ENV="$override"
+for refused in on 1764500000000 1764500000000-2000 1764500000000-20001-0 1764500000000-0-99999 \
+  176450000000-1-1 1764500000000-1-1-1 '1764500000000-1-1 '; do
+  expect_refusal "follow-override-$refused" OPTIONAL_TASK_ENV="$override" \
+    "OPTIONAL_ENV_FEDERATION_FOLLOW_SYNC_OVERRIDE=$refused"
+done
+
 # An optional name with no validation rule is refused, not passed through.
 expect_refusal 'unknown-optional-env' OPTIONAL_TASK_ENV='SOMETHING_NEW' OPTIONAL_ENV_SOMETHING_NEW=x
 

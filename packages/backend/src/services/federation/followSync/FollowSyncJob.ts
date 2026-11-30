@@ -13,9 +13,9 @@
  * of the stored cursor and the page's `safeCursor`, which stays 60 s behind, so
  * the last minute is read again every tick; `nextCursor` only pages within a
  * tick. Shadow starts at the feed's head and never touches the enforce cursor.
- * The first enforce tick starts at the shadow cursor (else the head) and records
- * that point as the WATERMARK: nothing older is applied. `off` leaves both where
- * they are.
+ * The first enforce tick starts at the shadow cursor, if shadow wrote it within
+ * {@link FOLLOW_SYNC_MAX_SHADOW_AGE_MS}, else at the head, and records that point
+ * as the WATERMARK: nothing older is applied. `off` leaves both where they are.
  *
  * WHAT MOVES THE ENFORCE CURSOR. Only a tick whose every pair was converged,
  * left alone for a stated reason, or queued for retry (`queue/producers`). The
@@ -25,10 +25,18 @@
  *
  * ## Circuit breaker
  *
- * A tick that would remove more than {@link FOLLOW_SYNC_MAX_REMOVALS_PER_TICK}
- * rows applies nothing, holds the cursor and logs an error: it guards against a
- * wrong `following: false`. It looks again after a pause, and goes on only once
- * the tick it reads is back under the limit.
+ * Removals and Follows are spent from one hourly budget (`budget.ts`). A tick
+ * that asks for more than is left applies nothing, holds the cursor, latches the
+ * breaker and logs an error: it guards against a wrong `following: false`. The
+ * removals are weighed from Oxy's states and the stored rows alone, before any
+ * pair is planned, so a pair that cannot be planned counts too and a trip costs
+ * Oxy nothing per follower. Shadow keeps the same budget in memory and reports
+ * what would have tripped.
+ *
+ * ## Backing off
+ *
+ * A tick Oxy throttled (429, 503), or one holding pairs no retry would take, is
+ * not tried again after 5 s but after a pause that doubles each time.
  *
  * A change whose transaction commits more than 60 s after it was written can be
  * behind a persisted cursor and never be answered. Only the divergence report
@@ -36,19 +44,44 @@
  */
 
 import type { FederationFollowChange, FederationFollowPair } from '@oxy.so/contracts';
-import { config } from '../../../config';
+import { config, FOLLOW_SYNC_OVERRIDE_CEILING } from '../../../config';
 import {
   readAccountEventCursor,
+  readAccountEventCursorState,
   writeAccountEventCursor,
 } from '../../../db/accountErasures/accountErasureRepository';
 import { enqueueFollowSyncRetry } from '../../../queue/producers';
 import { logger } from '../../../utils/logger';
 import {
+  admitFollowTick,
+  assessDemand,
+  couldAdmitFollowTick,
+  type DemandAssessment,
+  emptyLedger,
+  type FollowDemand,
+  FOLLOW_SYNC_MAX_FOLLOWS,
+  FOLLOW_SYNC_MAX_REMOVALS,
+  isFollowBreakerLatched,
+  isFollowBreakerPaused,
+  overrideValue,
+  spendDemand,
+  type TickAdmission,
+} from './budget';
+import {
+  followDemandOf,
   planFollowPairs,
+  removalDemandOf,
   settleFollowPlans,
   type FollowDecision,
   type FollowPlan,
+  type PlannedPairs,
 } from './converge';
+import {
+  followSyncReasonCounts,
+  isOxyThrottled,
+  oxyRetryAfterMs,
+  type ReasonCount,
+} from './errors';
 import { followCursorTime, followPairKey, readFollowChanges, readFollowStates } from './feed';
 
 const LOG_PREFIX = '[FollowSync]';
@@ -63,9 +96,11 @@ export const FOLLOW_SYNC_INTERVAL_MS = 5_000;
 const FIRST_TICK_DELAY_MS = 15_000;
 /** Pages of one tick; a longer backlog is read over several. */
 export const FOLLOW_SYNC_MAX_PAGES = 25;
-export const FOLLOW_SYNC_MAX_REMOVALS_PER_TICK = 1_000;
-/** How long a tripped breaker waits before it reads the feed again. */
-export const FOLLOW_SYNC_BREAKER_PAUSE_MS = 60_000;
+/** The first pause after a throttled or held tick; each further one doubles it. */
+export const FOLLOW_SYNC_THROTTLE_PAUSE_MS = 30_000;
+export const FOLLOW_SYNC_THROTTLE_MAX_PAUSE_MS = 5 * 60_000;
+/** How recently shadow must have written its cursor for enforce to start from it. */
+export const FOLLOW_SYNC_MAX_SHADOW_AGE_MS = 60 * 60_000;
 
 export type FollowSyncMode = 'off' | 'shadow' | 'enforce';
 
@@ -87,8 +122,13 @@ export interface FollowSyncSummary {
   feedErrors: number;
   /** Pairs that could not be planned or applied. */
   pairErrors: number;
+  /** Why, commonest first. */
+  pairErrorReasons: ReasonCount[];
   /** Of those, the ones no retry job holds: the cursor waits for them. */
   held: number;
+  /** What the hour's budget held before this tick. */
+  removalsInWindow: number;
+  followsInWindow: number;
   breakerTripped: boolean;
 }
 
@@ -105,7 +145,10 @@ function emptySummary(mode: FollowSyncMode): FollowSyncSummary {
     maxLagMs: 0,
     feedErrors: 0,
     pairErrors: 0,
+    pairErrorReasons: [],
     held: 0,
+    removalsInWindow: 0,
+    followsInWindow: 0,
     breakerTripped: false,
   };
 }
@@ -172,14 +215,53 @@ function countPlans(summary: FollowSyncSummary, plans: readonly FollowPlan[]): v
   Object.assign(summary, plannedRemovals(plans));
 }
 
+function countWindow(summary: FollowSyncSummary, assessment: DemandAssessment): void {
+  summary.removalsInWindow = assessment.removalsInWindow;
+  summary.followsInWindow = assessment.followsInWindow;
+}
+
+/** An override that would let this tick through, with room for what arrives meanwhile. */
+function suggestedOverride(cursor: string, admission: DemandAssessment): string {
+  const room = (asked: number, limit: number) =>
+    Math.min(Math.ceil(Math.max(asked, limit) / 1_000) * 1_000, FOLLOW_SYNC_OVERRIDE_CEILING);
+  return overrideValue({
+    heldAtMs: followCursorTime(cursor).getTime(),
+    maxRemovals: room(admission.newRemovals, FOLLOW_SYNC_MAX_REMOVALS),
+    maxFollows: room(admission.newFollows, FOLLOW_SYNC_MAX_FOLLOWS),
+  });
+}
+
+function logTrip(cursor: string, admission: Extract<TickAdmission, { admitted: false }>): void {
+  logger.error(
+    `${LOG_PREFIX} circuit breaker: this tick asks for more than the hour's budget has left; nothing was applied, retries wait and the cursor is held. Check Oxy's answers. To let this held tick through, set the repository variable FEDERATION_FOLLOW_SYNC_OVERRIDE to the value of "override" and redeploy the backend configuration`,
+    {
+      removals: admission.newRemovals,
+      removalsInWindow: admission.removalsInWindow,
+      removalLimit: FOLLOW_SYNC_MAX_REMOVALS,
+      // Zero when the removals alone tripped it: no Follow was planned.
+      follows: admission.newFollows,
+      followsInWindow: admission.followsInWindow,
+      followLimit: FOLLOW_SYNC_MAX_FOLLOWS,
+      cursorAt: followCursorTime(cursor).toISOString(),
+      trips: admission.latch.trips,
+      nextLookAt: new Date(admission.latch.retryAt).toISOString(),
+      override: suggestedOverride(cursor, admission),
+    },
+  );
+}
+
 export class FollowSyncJob {
   private timer: ReturnType<typeof setInterval> | null = null;
   private firstTick: ReturnType<typeof setTimeout> | null = null;
   private inFlight: Promise<unknown> | null = null;
   private stopped = false;
-  private breakerPausedUntil = 0;
+  private pausedUntil = 0;
+  /** Throttled or held ticks in a row. */
+  private troubled = 0;
   /** Change ids already handled that the feed will answer again. */
   private readonly handled = new Set<string>();
+  /** What enforce would have spent, while only observing. */
+  private readonly shadowBudget = emptyLedger();
 
   constructor(private readonly mode: () => FollowSyncMode = () => config.federation.followSync) {}
 
@@ -219,17 +301,24 @@ export class FollowSyncJob {
     await work;
   }
 
-  /** One pass of whatever the mode says, and its summary line. Never rejects. */
+  /**
+   * One pass of whatever the mode says, and its summary line. Never rejects.
+   * `null` when nothing was looked at: off, backing off, or a latched breaker not
+   * yet due.
+   */
   async runOnce(): Promise<FollowSyncSummary | null> {
     const mode = this.mode();
-    if (mode === 'off') return null;
-    if (mode === 'enforce' && Date.now() < this.breakerPausedUntil) return null;
+    if (mode === 'off' || Date.now() < this.pausedUntil) return null;
     const summary = emptySummary(mode);
+    const troubled = this.troubled;
     try {
       if (mode === 'shadow') await this.observe(summary);
-      else await this.enforce(summary);
+      else if (!(await this.enforce(summary))) return null;
+      // A tick that found nothing wrong ends the run of troubled ones.
+      if (this.troubled === troubled) this.troubled = 0;
     } catch (error) {
       summary.feedErrors += 1;
+      if (isOxyThrottled(error)) this.backOff(oxyRetryAfterMs(error));
       logger.warn(`${LOG_PREFIX} the follow feed could not be read; the cursor did not move`, {
         mode,
         error: error instanceof Error ? error.message : String(error),
@@ -240,6 +329,29 @@ export class FollowSyncJob {
       logger.info(`${LOG_PREFIX} tick`, { ...summary });
     }
     return summary;
+  }
+
+  private backOff(askedMs = 0): void {
+    const now = Date.now();
+    // Once per tick: a second reason in the same tick only lengthens the pause.
+    if (now < this.pausedUntil) {
+      this.pausedUntil = Math.max(this.pausedUntil, now + askedMs);
+      return;
+    }
+    const pause = Math.min(
+      FOLLOW_SYNC_THROTTLE_PAUSE_MS * 2 ** this.troubled,
+      FOLLOW_SYNC_THROTTLE_MAX_PAUSE_MS,
+    );
+    this.troubled += 1;
+    this.pausedUntil = now + Math.max(pause, askedMs);
+  }
+
+  /** Name why pairs failed, and back off when Oxy was throttling. */
+  private countFailures(summary: FollowSyncSummary, failures: ReadonlyMap<string, unknown>): void {
+    summary.pairErrors = failures.size;
+    summary.pairErrorReasons = followSyncReasonCounts(failures.values());
+    const throttled = [...failures.values()].find(isOxyThrottled);
+    if (throttled !== undefined) this.backOff(oxyRetryAfterMs(throttled));
   }
 
   /** Shadow: decide each settled change once, write no follow, send nothing. */
@@ -257,34 +369,44 @@ export class FollowSyncJob {
     const pairs = pairsOfChanges(settled);
     summary.pairs = pairs.length;
     if (pairs.length > 0) {
-      const states = await readFollowStates(pairs);
-      const { plans, failed } = await planFollowPairs([...states.values()], {
-        resendStalePending: true,
-      });
+      const states = [...(await readFollowStates(pairs)).values()];
+      const removals = await removalDemandOf(states);
+      const { plans, failed } = await planFollowPairs(states, { resendStalePending: true });
       countPlans(summary, plans);
-      summary.pairErrors = failed.size;
-      summary.breakerTripped = summary.removals > FOLLOW_SYNC_MAX_REMOVALS_PER_TICK;
+      this.countFailures(summary, failed);
+      const demand = { removals, follows: followDemandOf(plans).follows };
+      const assessment = assessDemand(this.shadowBudget, demand);
+      countWindow(summary, assessment);
+      summary.breakerTripped = !assessment.fits;
+      if (assessment.fits) spendDemand(this.shadowBudget, demand);
     }
     await writeAccountEventCursor(FOLLOW_CHANGES_SHADOW_FEED, laterCursor(stored, scan.safeCursor));
   }
 
-  /** The enforce cursor, started from the shadow one (else the head) the first time. */
+  /** The enforce cursor, started from a fresh shadow one (else the head) the first time. */
   private async enforceCursor(): Promise<string> {
     const stored = await readAccountEventCursor(FOLLOW_CHANGES_FEED);
     if (stored !== null) return stored;
-    const shadow = await readAccountEventCursor(FOLLOW_CHANGES_SHADOW_FEED);
-    const watermark = shadow ?? (await readFollowChanges('head')).safeCursor;
+    const shadow = await readAccountEventCursorState(FOLLOW_CHANGES_SHADOW_FEED);
+    const fresh =
+      shadow !== null && Date.now() - shadow.updatedAt.getTime() <= FOLLOW_SYNC_MAX_SHADOW_AGE_MS;
+    const watermark = fresh ? shadow.cursor : (await readFollowChanges('head')).safeCursor;
     await writeAccountEventCursor(FOLLOW_CHANGES_WATERMARK, watermark);
     await writeAccountEventCursor(FOLLOW_CHANGES_FEED, watermark);
     logger.info(`${LOG_PREFIX} enforce starts at watermark W`, {
       watermarkAt: followCursorTime(watermark).toISOString(),
-      from: shadow === null ? 'head' : 'shadow',
+      from: fresh ? 'shadow' : 'head',
+      ...(fresh ? {} : { reason: shadow ? 'shadow_cursor_stale' : 'no_shadow_cursor' }),
+      ...(shadow ? { shadowReadAt: shadow.updatedAt.toISOString() } : {}),
     });
     return watermark;
   }
 
-  private async enforce(summary: FollowSyncSummary): Promise<void> {
+  /** @returns `false` when the latched breaker is not yet due: nothing was looked at. */
+  private async enforce(summary: FollowSyncSummary): Promise<boolean> {
     const stored = await this.enforceCursor();
+    const override = config.federation.followSyncOverride;
+    if (await isFollowBreakerPaused(stored, override)) return false;
     const scan = await scanFollowChanges(stored);
     const fresh = scan.changes.filter((change) => !this.handled.has(change.id));
     countChanges(summary, fresh);
@@ -292,56 +414,72 @@ export class FollowSyncJob {
     summary.pairs = pairs.length;
 
     const unqueued = new Set<string>();
-    if (pairs.length > 0) {
+    // A latch with nothing left to weigh has to be opened too: retries wait on it.
+    if (pairs.length > 0 || (await isFollowBreakerLatched())) {
       // Rejects as one: nothing has been done yet, so the next tick reads again.
-      const states = await readFollowStates(pairs);
+      const states = pairs.length > 0 ? [...(await readFollowStates(pairs)).values()] : [];
       const options = { resendStalePending: true };
-      const { plans, failed } = await planFollowPairs([...states.values()], options);
-      countPlans(summary, plans);
+      const removals = await removalDemandOf(states);
+      // Removals over the budget trip it before any follower is asked about.
+      const plannable = await couldAdmitFollowTick(stored, { removals, follows: [] }, override);
+      const planned: PlannedPairs = plannable
+        ? await planFollowPairs(states, options)
+        : { plans: [], failed: new Map() };
+      countPlans(summary, planned.plans);
 
-      if (summary.removals > FOLLOW_SYNC_MAX_REMOVALS_PER_TICK) {
+      const demand: FollowDemand = { removals, follows: followDemandOf(planned.plans).follows };
+      const admission = await admitFollowTick(stored, demand, override);
+      countWindow(summary, admission);
+      if (!admission.admitted) {
         summary.breakerTripped = true;
-        this.breakerPausedUntil = Date.now() + FOLLOW_SYNC_BREAKER_PAUSE_MS;
-        logger.error(
-          `${LOG_PREFIX} circuit breaker: too many removals in one tick; nothing was applied and the cursor is held`,
-          {
-            removals: summary.removals,
-            limit: FOLLOW_SYNC_MAX_REMOVALS_PER_TICK,
-            cursorAt: followCursorTime(stored).toISOString(),
-          },
-        );
-        return;
+        summary.removals = removals.length;
+        this.countFailures(summary, planned.failed);
+        logTrip(stored, admission);
+        return true;
+      }
+      // Room appeared between the two looks: the next tick plans it.
+      if (!plannable) return true;
+      if (admission.via === 'override') {
+        logger.warn(`${LOG_PREFIX} the operator override admitted a held tick`, {
+          removals: admission.newRemovals,
+          follows: admission.newFollows,
+          cursorAt: followCursorTime(stored).toISOString(),
+        });
       }
 
-      const unsettled = await settleFollowPlans(plans, {
+      const unsettled = await settleFollowPlans(planned.plans, {
         ...options,
         keepGoing: () => !this.stopped,
       });
-      const failures = new Map([...failed, ...unsettled]);
-      summary.pairErrors = failures.size;
+      const failures = new Map([...planned.failed, ...unsettled]);
+      this.countFailures(summary, failures);
+      if (failures.size > 0) {
+        logger.warn(`${LOG_PREFIX} follows did not converge; queueing retries`, {
+          pairs: failures.size,
+          reasons: summary.pairErrorReasons,
+        });
+      }
       for (const pair of pairs) {
         const key = followPairKey(pair);
         if (!failures.has(key)) continue;
-        const reason = failures.get(key);
-        logger.warn(`${LOG_PREFIX} a follow did not converge; queueing a retry`, {
-          error: reason instanceof Error ? reason.message : String(reason),
-        });
         const queued = await enqueueFollowSyncRetry(pair).catch(() => false);
         if (!queued) unqueued.add(key);
       }
       summary.held = unqueued.size;
+      if (unqueued.size > 0) this.backOff();
     }
 
     for (const change of fresh) {
       if (!unqueued.has(followPairKey(change))) this.handled.add(change.id);
     }
-    if (unqueued.size > 0 || this.stopped) return;
+    if (unqueued.size > 0 || this.stopped) return true;
     const next = laterCursor(stored, scan.safeCursor);
     if (next !== stored) await writeAccountEventCursor(FOLLOW_CHANGES_FEED, next);
     // The feed answers only what is after the cursor.
     for (const id of this.handled) {
       if (id <= next) this.handled.delete(id);
     }
+    return true;
   }
 }
 

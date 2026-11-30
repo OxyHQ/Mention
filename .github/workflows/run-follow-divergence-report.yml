@@ -14,8 +14,9 @@ name: Report follow divergence
 # day after turning `FEDERATION_FOLLOW_SYNC` to `enforce`
 # (docs/federation-behaviors.md, "Follows made in Oxy reach the other networks").
 #
-# AUTHORIZATION: only from `main`, by an actor named in the repository variable
-# `FOLLOW_DIVERGENCE_REPORT_OPERATORS` (comma-separated logins).
+# AUTHORIZATION: only from the protected `main`, by an actor named in the
+# repository variable `FOLLOW_DIVERGENCE_REPORT_OPERATORS` (comma-separated
+# logins).
 #
 # OUTPUT: counts only, in the step summary and the job log. The full container
 # log is in CloudWatch (the log group and stream are printed).
@@ -45,7 +46,7 @@ env:
 
 jobs:
   report:
-    if: github.ref == 'refs/heads/main' && github.triggering_actor == github.actor
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.triggering_actor == github.actor
     runs-on: ubuntu-24.04-arm
     # Provisioning (20 min) + the container's 3300 s bound + the stop grace.
     timeout-minutes: 85

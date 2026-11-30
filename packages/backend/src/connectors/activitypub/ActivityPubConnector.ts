@@ -11,7 +11,8 @@ import type {
   FetchPostsResult,
 } from '@oxy.so/federation';
 import { withEngineId, type FederatedActorRecord } from '../../db/federation/actorRecord';
-import { findActorByUriOrAcct } from '../../db/federation/actorRepository';
+import { findActorByUri, findActorByUriOrAcct } from '../../db/federation/actorRepository';
+import { observeOxySource } from '../oxyIdentity';
 import { isAbsoluteHttpUrl } from '../shared/url';
 import { actorService } from './actor.service';
 import { deliveryService } from './delivery.service';
@@ -175,6 +176,16 @@ class ActivityPubConnector implements NetworkConnector<PostContent> {
     } catch {
       return true;
     }
+  }
+
+  /**
+   * Whether an actor is gone for good: Mention holds it tombstoned, or Oxy's read
+   * of it answers 410. Any other answer is not that, and a read that fails
+   * rejects.
+   */
+  async isActorGone(actorUri: string): Promise<boolean> {
+    if ((await findActorByUri(actorUri))?.suspended) return true;
+    return (await observeOxySource({ actorUri, protocol: 'activitypub' })).status === 410;
   }
 
   /** Fetch + normalize a remote actor profile by its actor URI. */
