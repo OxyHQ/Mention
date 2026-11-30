@@ -60,11 +60,9 @@ const embeddedUserShape = {
   name: z.looseObject({ displayName: z.string().optional() }),
   avatar: z.string().nullable().optional(),
   verified: z.boolean().optional(),
-  // 0..4; a value outside that is dropped, never a reason to refuse the whole post.
-  trustLevel: z
-    .union([z.literal(0), z.literal(1), z.literal(2), z.literal(3), z.literal(4)])
-    .optional()
-    .catch(undefined),
+  // Opaque on purpose: junk must never refuse a whole post. The one reader,
+  // `asTrustLevel` (utils/trustLevel), keeps 0..4 and drops the rest.
+  trustLevel: z.unknown(),
   isFederated: z.boolean().optional(),
   instance: z.string().optional(),
   federation: z.looseObject({ domain: z.string().optional() }).optional(),
