@@ -26,6 +26,8 @@ import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { FollowButton } from '@/components/FollowButton';
+import { FollowButton as BloomFollowButton } from '@oxy.so/bloom/media-header';
+import { BENCH_FOLLOWS } from '@/components/bench/videosFixture';
 import type { VideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RiMusic2Line } from '@oxy.so/bloom/icons/RiMusic2Line';
@@ -1010,7 +1012,20 @@ const VideoItem = memo<VideoItemProps>(
                   showOnVideoFollow && item.user?.id
                     ? VStack(
                         Embed(
-                          <FollowButton userId={item.user.id} username={userHandle} size="sm" />,
+                          BENCH_VIDEOS ? (
+                            // The Videos bench is signed out, where Oxy's button draws nothing:
+                            // it draws Bloom's toggle (what Oxy's wraps) at the seeded follow, so the
+                            // island's toggle has React Native's to compare with.
+                            <BloomFollowButton
+                              following={Boolean(BENCH_FOLLOWS[item.user.id])}
+                              onFollowChange={() => {}}
+                              size="sm"
+                              label={t('common.follow')}
+                              followingLabel={t('common.following')}
+                            />
+                          ) : (
+                            <FollowButton userId={item.user.id} username={userHandle} size="sm" />
+                          ),
                         ),
                       ).shrink('never')
                     : null,
