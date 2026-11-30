@@ -21,6 +21,7 @@ import { LocalTtlCache } from '../../../utils/localTtlCache';
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
+import { isRulingInForce } from '../juryRuling';
 import { juryStandingOf, type JuryStanding, type StoredVerdict } from '../standing';
 import { QUALITY_STORE_LIMITS } from '../store/limits';
 import { Backoff } from '../store/writeBehind';
@@ -40,14 +41,24 @@ export type QualityConsumer = 'recommendation' | 'search' | 'import';
 const reads = new Backoff();
 const rulings = new LocalTtlCache<JuryStanding>({ ttlMs: limits.juryTtlMs, maxEntries: 1 });
 
+/** The rulings in force now: lapsed ones, and provisional ones while only observed, say nothing. */
 function loadJuryStanding(): Promise<JuryStanding> {
-  return rulings.getOrLoad('standing', async () =>
-    juryStandingOf(
-      await withStatementTimeout(limits.readTimeoutMs, (tx) =>
-        standingJurySignalsQuery(limits.maxRulings, tx),
+  return rulings.getOrLoad('standing', async () => {
+    const now = Date.now();
+    const held = await withStatementTimeout(limits.readTimeoutMs, (tx) =>
+      standingJurySignalsQuery(
+        {
+          since: new Date(now - MtnConfig.feed.qualitySignals.juryLapse.finalMs),
+          limit: limits.maxRulings,
+        },
+        tx,
       ),
-    ),
-  );
+    );
+    const { enforcementMode } = config.crowdSource;
+    return juryStandingOf(
+      held.filter((ruling) => isRulingInForce(ruling, { now, enforcementMode })),
+    );
+  });
 }
 
 const NO_POSTS: ReadonlySet<string> = new Set();

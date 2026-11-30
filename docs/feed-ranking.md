@@ -285,7 +285,8 @@ current rules.
   at most. A slow or failed batch rests it, up to 30 minutes.
   `QUALITY_ACCOUNT_REVIEW=false` stops it.
 - **`quality_signals`** holds revocable outside judgements (`jury`, `viewer`).
-  Nothing records one yet.
+  [Jury decisions](./moderation-crowdsource.md#jury-decisions-as-quality-signals)
+  write the first; nothing writes the second yet.
 - Who reads them: [consulting the evidence](#consulting-the-evidence-quality_signals).
 
 Writes wait 30 s in memory, are compared with what is held, and are dropped

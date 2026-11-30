@@ -257,6 +257,11 @@ const DEFINITIONS = {
     help: 'Accounts the quiet-hours review read again, or failed to',
     labelNames: ['outcome'],
   },
+  quality_jury_signal_total: {
+    kind: 'counter',
+    help: 'What applied CrowdSource decisions did to the jury quality signals, by outcome',
+    labelNames: ['outcome'],
+  },
   quality_signals_effect_total: {
     kind: 'counter',
     help: 'What consulting stored notes and signals changed, or in shadow would change, by consumer',

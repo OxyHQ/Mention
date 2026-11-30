@@ -782,6 +782,17 @@ export const MtnConfig = {
        * its posts, ranks lower. One ruled post alone only removes that post.
        */
       accountJury: { minPosts: 2, weight: 0.5 },
+      /**
+       * How long a jury ruling goes on speaking, from when it was recorded or
+       * last changed. A provisional one is waiting for a better answer, so it
+       * lapses soon. A final one lapses too: CrowdSource sets no deadline for an
+       * appeal, and an appeal revokes whenever it lands, so this bounds how long
+       * a ruling nobody looks at again keeps weighing.
+       */
+      juryLapse: {
+        provisionalMs: 14 * 24 * 60 * 60 * 1000,
+        finalMs: 180 * 24 * 60 * 60 * 1000,
+      },
     },
 
     /**
