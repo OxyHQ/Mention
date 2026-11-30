@@ -1086,6 +1086,13 @@
       "when": 1796008673297,
       "tag": "0154_erasure_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796017312196,
+      "tag": "0155_federated_media_cache_file_id_idx",
+      "breakpoints": true
     }
   ]
 }

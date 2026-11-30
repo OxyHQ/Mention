@@ -22,6 +22,23 @@
 -- A failed CONCURRENTLY build leaves an INVALID index that IF NOT EXISTS would
 -- skip; the guards below refuse it. DROP INDEX CONCURRENTLY it and build it
 -- again before deploying.
+-- The prebuilt-index guards below (packages/backend/src/db/prebuiltIndexGuard.ts)
+-- stop the deploy before any lock when an index was not built out of band first
+-- on a table this large.
+DO $$
+BEGIN
+  IF to_regclass('federated_media_cache_oxy_file_id_idx') IS NULL
+     AND (SELECT reltuples FROM pg_class WHERE oid = to_regclass('federated_media_cache')) > 100000 THEN
+    RAISE EXCEPTION 'federated_media_cache_oxy_file_id_idx must be built CONCURRENTLY out of band before this migration runs: federated_media_cache is too large to index inside a transaction. See packages/backend/src/db/prebuiltIndexGuard.ts.';
+  END IF;
+END $$;--> statement-breakpoint
+DO $$
+BEGIN
+  IF to_regclass('federated_media_cache_poster_file_id_idx') IS NULL
+     AND (SELECT reltuples FROM pg_class WHERE oid = to_regclass('federated_media_cache')) > 100000 THEN
+    RAISE EXCEPTION 'federated_media_cache_poster_file_id_idx must be built CONCURRENTLY out of band before this migration runs: federated_media_cache is too large to index inside a transaction. See packages/backend/src/db/prebuiltIndexGuard.ts.';
+  END IF;
+END $$;--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "federated_media_cache_oxy_file_id_idx" ON "federated_media_cache" USING btree ("oxy_file_id") WHERE "federated_media_cache"."oxy_file_id" is not null;--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "federated_media_cache_poster_file_id_idx" ON "federated_media_cache" USING btree ("poster_file_id") WHERE "federated_media_cache"."poster_file_id" is not null;--> statement-breakpoint
 DO $$
