@@ -1200,6 +1200,27 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'The ledger of a destroyed promotion. `ON DELETE CASCADE` on `post_promotions.id`.',
   },
   {
+    table: 'post_boost_contributions',
+    column: 'contributorOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'A contribution names the person who paid; Peable retains the fiscal record.',
+  },
+  {
+    table: 'post_boost_contributions',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'The contributions to a destroyed post end with it, unrefunded. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'post_boost_pots',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'The pot of a destroyed post ends with it, unrefunded. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
     table: 'membership_billing_receipts',
     column: 'payerOxyUserId',
     scope: 'channel-account',
