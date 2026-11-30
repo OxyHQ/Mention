@@ -75,7 +75,8 @@ export function VideosIslandList<T extends VideoIslandSource>({
   const screen = useScreen();
   const bottomInset =
     (screen.bottomInsetHandled ?? screen.contentInsetsHandled) ? 0 : screen.bottomInset;
-  const { colorPreset, scheme, colors } = useIslandTheme(key);
+  // The reels are a dark surface, as React Native's colour scope draws them.
+  const { colorPreset, scheme, colors } = useIslandTheme(key, 'dark');
   const follow = useReelFollows(videos);
 
   const json = useMemo(() => {
