@@ -8,6 +8,7 @@ import {
   getInstagramGraphSyncQueue,
   getSubscriberNotificationQueue,
   getPostPageEdgePurgeQueue,
+  getFollowSyncQueue,
 } from './queues';
 import { queueAdmissionMode } from './admissionMode';
 import { addWithinCapacity } from './capacity';
@@ -36,6 +37,9 @@ import {
   DELIVERY_DRAIN_RESERVE_JOBS,
   POST_PAGE_EDGE_PURGE_QUEUE,
   QUEUE_CAPACITY,
+  FOLLOW_SYNC_JOB_ATTEMPTS,
+  FOLLOW_SYNC_BACKOFF_BASE_MS,
+  FOLLOW_SYNC_FIRST_DELAY_MS,
 } from './constants';
 import { compactRemovalJob, isRemovalActivity } from './inboxRemoval';
 import type {
@@ -47,6 +51,7 @@ import type {
   InstagramGraphSyncJobData,
   SubscriberNotificationJobData,
   PostPageEdgePurgeJobData,
+  FollowSyncJobData,
 } from './types';
 
 /**
@@ -388,4 +393,34 @@ export async function enqueuePostPageEdgePurge(
   );
   if (refused) throw new QueueFullError(queue.name, refused);
   return true;
+}
+
+/**
+ * Enqueue the retry of one follow pair, one job per pair: a job still waiting
+ * will read the pair's state when it runs, so it covers this failure too. A
+ * finished job holds its id and is replaced; one running now may have read the
+ * state before this failure, so a second job is added beside it. Returns false
+ * when no queue is available or it is full (the caller keeps its cursor).
+ */
+export async function enqueueFollowSyncRetry(data: FollowSyncJobData): Promise<boolean> {
+  const queue = getFollowSyncQueue();
+  if (!queue) return false;
+
+  let jobId = `followsync-${shortHash(`${data.followerId}|${data.targetId}`)}`;
+  const held = await queue.getJob(jobId);
+  if (held) {
+    if ((await held.isCompleted()) || (await held.isFailed())) await held.remove();
+    else if (await held.isActive()) jobId = `${jobId}-${Date.now()}`;
+    else return true;
+  }
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('follow-sync', data, {
+      jobId,
+      delay: FOLLOW_SYNC_FIRST_DELAY_MS,
+      attempts: FOLLOW_SYNC_JOB_ATTEMPTS,
+      backoff: { type: 'exponential', delay: FOLLOW_SYNC_BACKOFF_BASE_MS },
+      removeOnComplete: true,
+    }),
+  );
+  return !refused;
 }

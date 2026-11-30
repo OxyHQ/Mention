@@ -618,6 +618,17 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('off'),
     ),
+    /**
+     * Whether Oxy's follow changes reach the other networks
+     * (`services/federation/followSync/`, Oxy ADR 0069): `off` (default) reads
+     * nothing, `shadow` reads the follow feed and counts what it would send,
+     * writing no follow row and sending nothing, `enforce` sends Follow and
+     * Undo(Follow) and removes rows.
+     */
+    FEDERATION_FOLLOW_SYNC: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -1404,6 +1415,7 @@ export const config = {
     originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,
     originPeople: environment.FEDERATION_ORIGIN_PEOPLE,
     originChanges: environment.FEDERATION_ORIGIN_CHANGES,
+    followSync: environment.FEDERATION_FOLLOW_SYNC,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,

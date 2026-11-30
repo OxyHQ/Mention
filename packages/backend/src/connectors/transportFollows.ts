@@ -127,7 +127,7 @@ export function backfillFollowedTransport(
 }
 
 /** The spelling of a follow target a stored actor is found by: its URI, or its `acct`. */
-function storedActorRef(target: string): string {
+export function storedActorRef(target: string): string {
   if (isAbsoluteHttpUrl(target)) return target;
   if (isAtUri(target)) return storedActorRef(target.slice('at://'.length).split('/')[0]);
   if (isAtprotoHandle(target)) return target.toLowerCase();
@@ -171,6 +171,28 @@ async function followStands(
   return (await findActorByUri(row.remoteActorUri)) !== null;
 }
 
+/**
+ * The stored follow of `target` that still does its job, or `null` when a follow
+ * is owed. Reads only what is stored.
+ */
+export async function findStandingTransportFollow(
+  followerOxyUserId: string,
+  target: string,
+  options: { resendStalePending?: boolean } = {},
+): Promise<FederatedFollowRecord | null> {
+  return firstStanding(await findTransportFollows(followerOxyUserId, target), options);
+}
+
+async function firstStanding(
+  rows: readonly FederatedFollowRecord[],
+  options: { resendStalePending?: boolean },
+): Promise<FederatedFollowRecord | null> {
+  for (const row of rows) {
+    if (await followStands(row, options.resendStalePending === true)) return row;
+  }
+  return null;
+}
+
 export interface EnsureTransportFollowOptions {
   /** The connector that owns the target, when the caller already resolved it. */
   connector?: NetworkConnector<PostContent>;
@@ -205,10 +227,9 @@ export async function ensureTransportFollow(
   options: EnsureTransportFollowOptions = {},
 ): Promise<EnsuredTransportFollow> {
   const rows = await findTransportFollows(follower.oxyUserId, target);
-  for (const row of rows) {
-    if (await followStands(row, options.resendStalePending === true)) {
-      return { sent: false, actorUri: row.remoteActorUri, status: row.status };
-    }
+  const standing = await firstStanding(rows, options);
+  if (standing) {
+    return { sent: false, actorUri: standing.remoteActorUri, status: standing.status };
   }
 
   const connector = options.connector ?? (await resolveTargetConnector(target));

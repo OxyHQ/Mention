@@ -10,6 +10,7 @@ import {
   SUBSCRIBER_NOTIFICATION_QUEUE,
   ACCOUNT_ERASURE_QUEUE,
   POST_PAGE_EDGE_PURGE_QUEUE,
+  FEDERATION_FOLLOW_SYNC_QUEUE,
   JOB_STACK_TRACE_LIMIT,
   QUEUE_EVENTS_MAX_LENGTH,
   QUEUE_RETENTION,
@@ -24,6 +25,7 @@ import type {
   AccountErasureJobData,
   SubscriberNotificationJobData,
   PostPageEdgePurgeJobData,
+  FollowSyncJobData,
 } from './types';
 
 /**
@@ -57,6 +59,7 @@ let accountErasureQueue: Queue<AccountErasureJobData> | null = null;
 let subscriberNotificationQueue: Queue<SubscriberNotificationJobData> | null = null;
 let instagramGraphSyncQueue: Queue<InstagramGraphSyncJobData> | null = null;
 let postPageEdgePurgeQueue: Queue<PostPageEdgePurgeJobData> | null = null;
+let followSyncQueue: Queue<FollowSyncJobData> | null = null;
 
 /**
  * Get the inbound-activity queue, or null when Redis is not configured (callers
@@ -167,7 +170,18 @@ export function getInstagramGraphSyncQueue(): Queue<InstagramGraphSyncJobData> |
   return instagramGraphSyncQueue;
 }
 
-/** Close all open producer queues. Internal — used by {@link shutdownQueues}. */
+/** Get the follow-sync retry queue, or null when Redis is not configured. */
+export function getFollowSyncQueue(): Queue<FollowSyncJobData> | null {
+  if (!isQueueEnabled()) return null;
+  if (!followSyncQueue) {
+    followSyncQueue = new Queue<FollowSyncJobData>(
+      FEDERATION_FOLLOW_SYNC_QUEUE,
+      baseQueueOptions(FEDERATION_FOLLOW_SYNC_QUEUE),
+    );
+  }
+  return followSyncQueue;
+}
+
 export function getPostPageEdgePurgeQueue(): Queue<PostPageEdgePurgeJobData> | null {
   if (!isQueueEnabled()) return null;
   if (!postPageEdgePurgeQueue) {
@@ -179,6 +193,7 @@ export function getPostPageEdgePurgeQueue(): Queue<PostPageEdgePurgeJobData> | n
   return postPageEdgePurgeQueue;
 }
 
+/** Close all open producer queues. Internal — used by {@link shutdownQueues}. */
 export async function closeQueues(): Promise<void> {
   const open: Array<
     | Queue<InboxJobData>
@@ -189,6 +204,7 @@ export async function closeQueues(): Promise<void> {
     | Queue<AccountErasureJobData>
     | Queue<InstagramGraphSyncJobData>
     | Queue<PostPageEdgePurgeJobData>
+    | Queue<FollowSyncJobData>
   > = [];
   if (inboxQueue) open.push(inboxQueue);
   if (deliveryQueue) open.push(deliveryQueue);
@@ -199,6 +215,7 @@ export async function closeQueues(): Promise<void> {
   if (accountErasureQueue) open.push(accountErasureQueue);
   if (instagramGraphSyncQueue) open.push(instagramGraphSyncQueue);
   if (postPageEdgePurgeQueue) open.push(postPageEdgePurgeQueue);
+  if (followSyncQueue) open.push(followSyncQueue);
 
   await Promise.allSettled(open.map((q) => q.close()));
 
@@ -211,4 +228,5 @@ export async function closeQueues(): Promise<void> {
   accountErasureQueue = null;
   instagramGraphSyncQueue = null;
   postPageEdgePurgeQueue = null;
+  followSyncQueue = null;
 }

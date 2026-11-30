@@ -135,8 +135,12 @@ export const accountErasures = pgTable(
 );
 
 /**
- * `oxy_account_event_cursors` — how far the reconciliation sweep has read Oxy's
- * account-event feed. One row per feed (today only `account-events`).
+ * `oxy_account_event_cursors` — how far a leader job has read one of Oxy's pull
+ * feeds. One row per feed: `account-events` (the reconciliation sweep), and the
+ * follow sync's `follow-changes`, `follow-changes:shadow` and
+ * `follow-changes:watermark` (where enforce started;
+ * `services/federation/followSync/FollowSyncJob.ts`). A follow cursor is moved
+ * under that job's own rules, not this one's.
  *
  * Kept in Postgres, not Redis, because losing it is not harmless in either
  * direction. A cursor reset to the start re-reads every event since launch, and a

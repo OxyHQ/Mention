@@ -1,0 +1,236 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
+import { oxyAccountEventCursors } from '../../db/schema/accountErasures';
+import {
+  clearFederationScope,
+  federationScope,
+  readFollows,
+  seedActor,
+  seedFollow,
+} from '../helpers/federationFixtures';
+import { cursorAt, FakeFollowFeed } from '../helpers/fakeFollowFeed';
+
+/**
+ * The divergence report compares what Oxy and `federated_follows` hold now,
+ * whether or not the feed ever answered a change, and writes nothing. The rows
+ * and the planning are real; Oxy and the delivery queue are not.
+ */
+
+const scope = federationScope('follow-report');
+const USER = scope.localUserId;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const mocks = vi.hoisted(() => ({
+  enqueueDelivery: vi.fn(),
+  oxy: { current: undefined as unknown },
+}));
+
+vi.mock('../../utils/oxyHelpers', () => ({
+  getServiceOxyClient: () => mocks.oxy.current,
+  createScopedOxyClient: vi.fn(),
+}));
+vi.mock('../../queue/producers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../queue/producers')>()),
+  enqueueDelivery: mocks.enqueueDelivery,
+}));
+vi.mock('../../connectors/activitypub/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../connectors/activitypub/constants')>()),
+  FEDERATION_ENABLED: true,
+}));
+
+import { reportFollowDivergence, sinceArgument } from '../../scripts/reportFollowDivergence';
+import { FOLLOW_CHANGES_WATERMARK } from '../../services/federation/followSync/FollowSyncJob';
+
+const oxy = new FakeFollowFeed();
+mocks.oxy.current = oxy.client;
+
+const run = (since?: string) => reportFollowDivergence({ since, requestGapMs: 0 });
+
+/** One remote account: its stored actor, linked to the Oxy account of the same name. */
+async function account(name: string, linked = true) {
+  const targetId = scope.user(name);
+  const { uri } = await seedActor(scope, { username: name, oxyUserId: linked ? targetId : null });
+  return { targetId, uri };
+}
+
+async function row(
+  remoteActorUri: string,
+  status: 'accepted' | 'pending' | 'rejected',
+  ageMs = 0,
+): Promise<void> {
+  const at = new Date(Date.now() - ageMs);
+  await seedFollow(scope, {
+    remoteActorUri,
+    direction: 'outbound',
+    status,
+    activityId: 'https://mention.earth/ap/users/nate/follows/1',
+    createdAt: at,
+    updatedAt: at,
+  });
+}
+
+const cursors = () => getDb().select().from(oxyAccountEventCursors);
+
+beforeAll(async () => {
+  await connectPostgres();
+});
+
+afterAll(async () => {
+  await clearFederationScope(scope);
+  await closePostgres();
+});
+
+beforeEach(async () => {
+  await clearFederationScope(scope);
+  await getDb()
+    .delete(oxyAccountEventCursors)
+    .where(eq(oxyAccountEventCursors.id, FOLLOW_CHANGES_WATERMARK));
+  vi.clearAllMocks();
+  oxy.reset();
+});
+
+describe('reportFollowDivergence', () => {
+  it('counts each class by network, status, age and side of the watermark', async () => {
+    await getDb()
+      .insert(oxyAccountEventCursors)
+      .values({ id: FOLLOW_CHANGES_WATERMARK, cursor: cursorAt(Date.now() - 2 * DAY_MS) });
+    // A: rows with no edge, one from before W and one from after.
+    const unfollowed = await account('unfollowed');
+    await row(unfollowed.uri, 'accepted', 10 * DAY_MS);
+    oxy.set(USER, unfollowed.targetId, { actors: [unfollowed.uri] });
+    const deleted = await account('deleted');
+    await row(deleted.uri, 'pending');
+    // B: an edge with no row, which no change in the feed ever named.
+    const missed = await account('missed');
+    oxy.set(USER, missed.targetId, { following: true, actors: [missed.uri] });
+    // C: a rejected row beside an edge.
+    const rejected = await account('rejected');
+    await row(rejected.uri, 'rejected');
+    oxy.set(USER, rejected.targetId, { following: true, actors: [rejected.uri] });
+    // Agreeing, whether matched by actor or only by the linked account.
+    const agreeing = await account('agreeing');
+    await row(agreeing.uri, 'accepted');
+    oxy.set(USER, agreeing.targetId, { following: true, actors: [] });
+    // A follow left on the account a Move left, and a rejected row with no edge.
+    const moved = await account('moved');
+    oxy.set(USER, moved.targetId, { following: true, kind: 'moved', actors: [moved.uri] });
+    const refused = await account('refused');
+    await row(refused.uri, 'rejected');
+    // A row nothing can compare.
+    const unlinked = await account('unlinked', false);
+    await row(unlinked.uri, 'accepted');
+    oxy.pageSize = 2;
+
+    const report = await run();
+
+    expect(report).toMatchObject({
+      edges: 4,
+      rows: 6,
+      movedEdges: 1,
+      unlinked: 1,
+      A: {
+        total: 2,
+        byNetwork: { activitypub: 2 },
+        byStatus: { accepted: 1, pending: 1 },
+        byAge: { '7d_to_30d': 1, under_1d: 1 },
+        byWatermark: { before_w: 1, after_w: 1 },
+      },
+      B: {
+        total: 1,
+        byNetwork: { activitypub: 1 },
+        byStatus: { none: 1 },
+        byWatermark: { after_w: 1 },
+      },
+      C: { total: 1, byNetwork: { activitypub: 1 }, byStatus: { rejected: 1 } },
+    });
+    expect(report.since).toBeUndefined();
+  });
+
+  it('counts what each pair changed since W is still owed', async () => {
+    const watermark = cursorAt(Date.now() - DAY_MS);
+    await getDb()
+      .insert(oxyAccountEventCursors)
+      .values({ id: FOLLOW_CHANGES_WATERMARK, cursor: watermark });
+    const owed = await account('owed');
+    oxy.set(USER, owed.targetId, { following: true, actors: [owed.uri] });
+    const done = await account('done');
+    await row(done.uri, 'accepted');
+    oxy.set(USER, done.targetId, { following: true, actors: [done.uri] });
+    const blocked = await account('blocked');
+    oxy.set(USER, blocked.targetId, { following: true, blocked: true });
+    const stale = await account('stale');
+    await row(stale.uri, 'accepted');
+    oxy.set(USER, stale.targetId, { actors: [stale.uri] });
+    for (const { targetId } of [owed, done, blocked, stale]) {
+      oxy.change(USER, targetId, { ageMs: 60 * 60 * 1000 });
+    }
+    // Before W: not part of this count.
+    oxy.change(USER, scope.user('before'), { ageMs: 2 * DAY_MS });
+
+    const report = await run('watermark');
+
+    expect(report.since).toMatchObject({
+      fromAt: report.watermarkAt,
+      changes: 4,
+      pairs: 4,
+      decisions: { would_follow: 1, already: 1, 'skip:blocked': 1, would_unfollow: 1 },
+      pending: 2,
+      pairErrors: 0,
+    });
+  });
+
+  it('writes nothing, and its counts reach the log unredacted', async () => {
+    await getDb()
+      .insert(oxyAccountEventCursors)
+      .values({ id: FOLLOW_CHANGES_WATERMARK, cursor: cursorAt(Date.now() - DAY_MS) });
+    const stale = await account('stale');
+    await row(stale.uri, 'accepted');
+    const owed = await account('owed');
+    oxy.set(USER, owed.targetId, { following: true, actors: [owed.uri] });
+    oxy.change(USER, stale.targetId);
+    oxy.change(USER, owed.targetId);
+    const before = { rows: await readFollows(scope), cursors: await cursors() };
+
+    const report = await run('watermark');
+
+    expect({ rows: await readFollows(scope), cursors: await cursors() }).toEqual(before);
+    expect(mocks.enqueueDelivery).not.toHaveBeenCalled();
+    const { sanitizeLogValue } =
+      await vi.importActual<typeof import('../../utils/logger')>('../../utils/logger');
+    expect(sanitizeLogValue(report)).toEqual(report);
+  });
+
+  it('waits out a refused read and tries it again', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    try {
+      let refused = false;
+      oxy.failing = (path) => {
+        if (refused || !path.startsWith('GET /federation/follow-edges')) return undefined;
+        refused = true;
+        return Object.assign(new Error('Too many requests'), { status: 429 });
+      };
+      const report = run();
+      await vi.waitFor(() => expect(refused).toBe(true));
+      await vi.advanceTimersByTimeAsync(60_000);
+      await expect(report).resolves.toMatchObject({ edges: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('refuses `--since watermark` before enforce recorded one', async () => {
+    await expect(run('watermark')).rejects.toThrow('No enforce watermark');
+  });
+
+  it('takes a cursor or the watermark and nothing else', () => {
+    const cursor = cursorAt(Date.now());
+    expect(sinceArgument([], {})).toBeUndefined();
+    expect(sinceArgument([], { SINCE: '' })).toBeUndefined();
+    expect(sinceArgument(['--since', 'watermark'], {})).toBe('watermark');
+    expect(sinceArgument([], { SINCE: cursor })).toBe(cursor);
+    expect(() => sinceArgument(['--since'], {})).toThrow('--since');
+    expect(() => sinceArgument([], { SINCE: 'yesterday' })).toThrow('--since');
+  });
+});

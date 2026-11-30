@@ -69,6 +69,12 @@ export const ACCOUNT_ERASURE_QUEUE = 'account-erasure';
  */
 export const POST_PAGE_EDGE_PURGE_QUEUE = 'post-page-edge-purge';
 
+/**
+ * One follow pair that did not converge to Oxy's follow graph
+ * (`services/federation/followSync/`). Retried from the pair's state read then.
+ */
+export const FEDERATION_FOLLOW_SYNC_QUEUE = 'federation-follow-sync';
+
 // --- Inbox worker tunables --------------------------------------------------
 
 /**
@@ -310,6 +316,18 @@ export const SHARING_CLEANUP_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
 /** Concurrency for the sharing-cleanup worker (per process). */
 export const SHARING_CLEANUP_WORKER_CONCURRENCY = 4;
 
+// --- Follow-sync retry worker tunables ---------------------------------------
+
+/**
+ * 1 initial + 9 retries, exponential from 30 s: about four hours in all. A pair
+ * that outlasts them is left to the divergence report.
+ */
+export const FOLLOW_SYNC_JOB_ATTEMPTS = 10;
+export const FOLLOW_SYNC_BACKOFF_BASE_MS = 30 * MS_PER_SECOND;
+/** The wait before the first retry: the tick that failed has only just run. */
+export const FOLLOW_SYNC_FIRST_DELAY_MS = 10 * MS_PER_SECOND;
+export const FOLLOW_SYNC_WORKER_CONCURRENCY = 2;
+
 // --- Media-metadata enrich worker tunables -----------------------------------
 
 /** Total attempts when Oxy ffprobe was not ready at post create. */
@@ -437,6 +455,7 @@ export const QUEUE_RETENTION: Readonly<Record<string, { completed: KeptJobs; fai
     [SUBSCRIBER_NOTIFICATION_QUEUE]: { completed: { count: 500 }, failed: keep(2_000, 14) },
     [ACCOUNT_ERASURE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 30) },
     [POST_PAGE_EDGE_PURGE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [FEDERATION_FOLLOW_SYNC_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
   };
 
 /** Stack traces a job keeps, and the longest failure text it stores. */
@@ -478,6 +497,7 @@ export const QUEUE_CAPACITY: Readonly<Record<string, QueueCapacity>> = {
   [SUBSCRIBER_NOTIFICATION_QUEUE]: { maxPending: 5_000 },
   [ACCOUNT_ERASURE_QUEUE]: { maxPending: 2_000 },
   [POST_PAGE_EDGE_PURGE_QUEUE]: { maxPending: 20_000 },
+  [FEDERATION_FOLLOW_SYNC_QUEUE]: { maxPending: 10_000 },
 };
 
 /**

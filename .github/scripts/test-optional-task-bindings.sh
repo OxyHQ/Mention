@@ -116,7 +116,7 @@ expect_refusal 'env-both-removed-and-optional' OPTIONAL_TASK_ENV='ATPROTO_ENABLE
 # Behaviour switches are rendered on every revision: the code default when the
 # repository variable is unset or empty, never removed, never left to the live
 # revision.
-switches='FEDERATION_DISCOVERY_ADMISSION FEDERATION_FOLLOWED_POLL_BACKOFF FEDERATION_ORIGIN_TOTALS_DISPLAY FEDERATION_SIGNATURE_POLICY QUALITY_STORE QUALITY_ACCOUNT_REVIEW QUEUE_ADMISSION_MODE'
+switches='FEDERATION_DISCOVERY_ADMISSION FEDERATION_FOLLOWED_POLL_BACKOFF FEDERATION_ORIGIN_TOTALS_DISPLAY FEDERATION_SIGNATURE_POLICY FEDERATION_FOLLOW_SYNC QUALITY_STORE QUALITY_ACCOUNT_REVIEW QUEUE_ADMISSION_MODE'
 expect 'switch-defaults' '
   .environment == {
     "WEB_SHELL_ORIGIN": "https://shell.mention.earth",
@@ -124,6 +124,7 @@ expect 'switch-defaults' '
     "FEDERATION_FOLLOWED_POLL_BACKOFF": "shadow",
     "FEDERATION_ORIGIN_TOTALS_DISPLAY": "off",
     "FEDERATION_SIGNATURE_POLICY": "report",
+    "FEDERATION_FOLLOW_SYNC": "off",
     "QUALITY_STORE": "off",
     "QUALITY_ACCOUNT_REVIEW": "true",
     "QUEUE_ADMISSION_MODE": "shadow"
@@ -134,6 +135,7 @@ expect 'switches-set' '
   .environment.FEDERATION_FOLLOWED_POLL_BACKOFF == "enforce"
   and .environment.FEDERATION_ORIGIN_TOTALS_DISPLAY == "on"
   and .environment.FEDERATION_SIGNATURE_POLICY == "off"
+  and .environment.FEDERATION_FOLLOW_SYNC == "shadow"
   and .environment.QUALITY_ACCOUNT_REVIEW == "false"
   and .environment.QUEUE_ADMISSION_MODE == "shadow"
   and .environmentRemovals == ["ATPROTO_ENABLED"]' \
@@ -141,6 +143,7 @@ expect 'switches-set' '
   SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF=enforce \
   SWITCH_ENV_FEDERATION_ORIGIN_TOTALS_DISPLAY=on \
   SWITCH_ENV_FEDERATION_SIGNATURE_POLICY=off \
+  SWITCH_ENV_FEDERATION_FOLLOW_SYNC=shadow \
   SWITCH_ENV_QUALITY_ACCOUNT_REVIEW=false
 
 refuse_switch() {
@@ -156,6 +159,7 @@ refuse_switch 'switch-newline' FEDERATION_INBOUND_GATE $'shadow\nenforce'
 refuse_switch 'switch-other-vocabulary' FEDERATION_SIGNATURE_POLICY shadow
 refuse_switch 'switch-display-enforce' FEDERATION_ORIGIN_TOTALS_DISPLAY enforce
 refuse_switch 'switch-boolean-yes' QUALITY_ACCOUNT_REVIEW yes
+refuse_switch 'switch-follow-sync-on' FEDERATION_FOLLOW_SYNC on
 expect_refusal 'switch-without-rule' OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=SOMETHING_NEW SWITCH_ENV_SOMETHING_NEW=off
 expect_refusal 'switch-also-fixed' OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=QUALITY_STORE \
   TASK_ENV_OVERRIDES_JSON='{"QUALITY_STORE":"off"}'

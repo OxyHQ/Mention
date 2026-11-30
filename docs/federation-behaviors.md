@@ -83,6 +83,66 @@ and redeploying the configuration; going back is deleting it (the default,
 `report`) the same way ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
 Every switch on this page is set that way.
 
+## Follows made in Oxy reach the other networks (`FEDERATION_FOLLOW_SYNC`)
+
+Oxy owns the follow edge; Mention owns the follow each remote network holds
+(`federated_follows`). Lists, suggestions, SDK screens and other Oxy apps write
+only the edge, so the leader reads Oxy's follow feed (Oxy
+[ADR 0069](https://github.com/OxyHQ/oxy/blob/main/docs/adr/0069-federation-follow-feed.md))
+every 5 s and converges each changed pair to what Oxy answers for it NOW
+(`services/federation/followSync/`). A change's verb is never applied, so a
+repeated, late or reordered change is harmless. Only the backend task's workload
+identity is answered; the job, its retry worker and the report all run there.
+
+| `FEDERATION_FOLLOW_SYNC` | What happens                                                                                                                                                                                                                                                                                                                          |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off` (default)          | Nothing is read. Cursors stay where they are.                                                                                                                                                                                                                                                                                         |
+| `shadow`                 | Each change is decided once it is 60 s old. No follow row is written and nothing is sent. One `[FollowSync] tick` line per tick: pairs by decision (`already`, `would_follow`, `would_unfollow`, `skip:<reason>`), Follows, removals, changes by cause, oldest lag, feed and pair errors, and whether the breaker would have tripped. |
+| `enforce`                | The decisions are applied, and a session `POST /federation/unfollow` of an account Oxy still follows sends nothing (the feed applies the real unfollow).                                                                                                                                                                              |
+
+What a pair is owed:
+
+- A federated follower: nothing.
+- A `deleted` target: an `Undo` of everything held for the follower and that Oxy
+  account id.
+- Not followed (`remote`, `moved` or `local`): an `Undo` of what is held for any
+  of the target's accounts or actors. The `Undo` is queued before the row goes.
+  With fediverse sharing off the row is deleted and nothing is sent; so is a row
+  that can never be undone (no Follow id, or an actor with no inbox) and a
+  Bluesky or Instagram subscription. The rows of an erased follower, or one Oxy
+  no longer answers, are left.
+- Followed on a `moved` target: nothing, and never a Follow.
+- Followed on a `remote` target: a Follow of the primary actor and the other
+  transports of that account, unless one already stands (`ensureTransportFollow`).
+  Skipped when blocked, the follower is not a live local account or is erased,
+  sharing is off or federation is refused, the target is gone, there is no actor,
+  the domain is blocked or no connector owns it. A block leaves existing follows.
+
+Cursors are rows of `oxy_account_event_cursors`: `follow-changes:shadow` starts
+at the feed's head; the first `enforce` tick copies it (else the head) into
+`follow-changes` and records it as the watermark W (`follow-changes:watermark`,
+logged as `watermarkAt`). Nothing older than W is applied. Each persists the
+later of itself and the feed's `safeCursor`, which stays 60 s behind. The
+enforce cursor waits for a pair that neither converged nor is held by a retry job
+(`federation-follow-sync`, about four hours of attempts, consumed only while
+enforcing). Turning the switch back keeps the enforce cursor, so turning it on
+again catches up from current state. A shadow cursor left behind by a long `off`
+is what a first `enforce` would start from; run `shadow` again first.
+
+**Circuit breaker**: a tick that would remove more than 1,000 rows applies
+nothing, holds the cursor, logs an error and looks again a minute later. It goes
+on by itself only once the tick it reads is back under the limit.
+
+**Divergence report** (`Report follow divergence` workflow,
+`scripts/reportFollowDivergence.ts`): read only. It compares every Oxy edge and
+every outbound row, whatever the feed answered, and counts A (a row with no
+edge: a missed unfollow, or a follow made through a connector or an old app,
+which cannot be told apart), B (an edge with no row) and C (a rejected row beside
+an edge) by network, status, age and side of W. With `since=watermark` it also
+counts what each pair changed since W is still owed. A change that commits more
+than 60 s after it was written can be missed by the feed; this report is what
+finds it. Nothing is repaired automatically.
+
 ## A handle that changed hands
 
 `federated_actors.acct` and `(domain, username)` are unique. A remote account
