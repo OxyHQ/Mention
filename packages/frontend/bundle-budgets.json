@@ -17,6 +17,7 @@
     "The composer's post builders load with the composer: the native camera page that shares them is a module fork, off web": "/packages/frontend/utils/postBuilder\\.ts$",
     "The feed builder loads only when creating or editing a feed": "/packages/frontend/components/feeds/FeedBuilder\\.tsx$",
     "The profile media picker loads only when editing pinned media": "/packages/frontend/components/Profile/MediaPickerSheet\\.tsx$",
+    "The zoomable media viewer loads on web when the page is idle or on the first open (components/common/LazyZoomableGallery.web), never with the page": "/node_modules/@oxy\\.so/bloom/lib/module/zoomable-media-gallery/(ZoomableMediaGallery\\.web|ZoomableMediaGalleryBase)\\.js$",
     "The video replies panel loads when a video is open (LazyVideoReplies)": "/packages/frontend/components/videos/VideoReplies\\.tsx$",
     "The insights dashboard loads when /insights or /c/<handle>/insights opens (LazyInsightsView)": "/packages/frontend/components/insights/InsightsView\\.tsx$",
     "The settings dialog and its pages load on the first open request": "/packages/frontend/components/settings/(MentionSettingsModal|settingsPages)\\.tsx$",
