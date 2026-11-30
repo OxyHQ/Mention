@@ -13,7 +13,6 @@ import { spawnSync } from 'node:child_process';
 const git = (...args) => spawnSync('git', args, { encoding: 'utf8' });
 
 function main() {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a git hook, not a Turborepo task
   if (process.env.CI || process.env.OXY_SKIP_HOOKS_INSTALL === '1') return;
   if (git('rev-parse', '--git-dir').status !== 0) return;
 

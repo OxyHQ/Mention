@@ -136,7 +136,6 @@ function changedFiles(base, head) {
 
 function main() {
   const args = process.argv.slice(2);
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: a git hook, not a Turborepo task
   if (process.env.OXY_SKIP_PRE_PUSH === '1' || process.env.CI) return 0;
 
   const head = git('rev-parse', 'HEAD').stdout.trim();
