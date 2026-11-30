@@ -1,4 +1,3 @@
-
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 

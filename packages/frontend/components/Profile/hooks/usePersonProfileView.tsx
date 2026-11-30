@@ -93,7 +93,6 @@ import {
 /** The posts tab drawn by the ProfileIsland Compose island (Bloom ADR 0003), natively only. */
 const ISLAND_FEED = Platform.OS !== 'web' && BLOOM_ISLAND_FEED;
 
-
 /** Feed types cleared from the local store when a profile turns out to be private. */
 const FEED_TYPES: FeedType[] = ['posts', 'replies', 'media', 'likes', 'reposts', 'mentions'];
 
