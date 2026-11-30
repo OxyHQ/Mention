@@ -95,8 +95,6 @@ export function SuggestedProfileCard({
           verified={resolved.verified}
           isFederated={resolved.isFederated}
           kind={resolved.kind}
-          isAgent={resolved.isAgent}
-          isAutomated={resolved.isAutomated}
           align="center"
           style={IDENTITY_STYLE}
         />
