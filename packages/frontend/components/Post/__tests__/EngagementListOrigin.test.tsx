@@ -31,7 +31,8 @@ jest.mock('react-i18next', () =>
 );
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'), useRouter: () => ({ push: mockPush }) }));
 
 const mockGetPostLikes = jest.fn();
 const mockGetPostOriginPeople = jest.fn();
@@ -83,19 +84,24 @@ interface UnfollowedButton {
 }
 let mockFollowButtons: UnfollowedButton[] = [];
 jest.mock('@oxy.so/bloom/media-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-header'),
   FollowButton: (props: UnfollowedButton) => {
     mockFollowButtons.push(props);
     return null;
   },
 }));
 const mockToast = jest.fn();
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'), toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'), Loading: () => null }));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text: RNText };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'), Text: RNText };
 });
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 let mockEndReached: () => void = () => {};
@@ -104,6 +110,7 @@ let mockData: unknown[] = [];
 jest.mock('@oxy.so/bloom/list', () => {
   const { Fragment } = jest.requireActual<typeof import('react')>('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/list'),
     VirtualList: ({
       data,
       renderItem,
@@ -135,15 +142,18 @@ jest.mock('@oxy.so/bloom/list', () => {
     },
   };
 });
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'), PageHeader: () => null }));
 let mockRetry: (() => void) | undefined;
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: ({ children, onPress }: { children?: React.ReactNode; onPress: () => void }) => {
     if (children) mockRetry = onPress;
     return null;
   },
 }));
-jest.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({ RiCloseLine: () => null }));
+jest.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiCloseLine'), RiCloseLine: () => null }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ ListSkeleton: () => null }));
 const mockEmptyState = jest.fn();
 jest.mock('@/components/common/EmptyState', () => ({

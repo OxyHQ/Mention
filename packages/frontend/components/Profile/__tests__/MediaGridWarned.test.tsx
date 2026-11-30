@@ -41,16 +41,20 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiStackLine: () => null,
   RiEyeOffLine: () => null,
   RiPlayFill: () => null,
   RiFilmLine: () => null,
 }));
-jest.mock('expo-blur', () => ({ BlurView: () => null }));
-jest.mock('@oxy.so/bloom/styles', () => ({ tokens: { hitSlop: { md: 8 } } }));
+jest.mock('expo-blur', () => ({
+  ...jest.requireActual('expo-blur'), BlurView: () => null }));
+jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'), tokens: { ...jest.requireActual('@oxy.so/bloom/styles').tokens, hitSlop: { md: 8 } } }));
 jest.mock('@/hooks/useImageTransition', () => ({ useImageTransition: () => 0 }));
 jest.mock('@/stores/postsStore', () => ({ useViewCountSelector: () => undefined }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));

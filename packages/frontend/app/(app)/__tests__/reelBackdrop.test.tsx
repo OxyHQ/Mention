@@ -78,7 +78,8 @@ jest.mock('@/hooks/useVideoPipSession', () => ({
 jest.mock('@/utils/shareLink', () => ({
   shareLink: (...args: unknown[]) => mockShareLink(...args),
 }));
-jest.mock('expo-blur', () => ({ BlurView: () => null }));
+jest.mock('expo-blur', () => ({
+  ...jest.requireActual('expo-blur'), BlurView: () => null }));
 jest.mock('@/hooks/useReelImpressions', () => ({ useReelImpressions: jest.fn() }));
 jest.mock('@/hooks/useMediaSessionTransport', () => ({
   useMediaSessionTransport: ({ track }: { track: typeof mockTrack }) => {
@@ -94,9 +95,11 @@ jest.mock('@/stores/videoPlayerRegistry', () => ({
 }));
 jest.mock('@/lib/hlsPlayback', () => ({ needsJsHlsDecoder: () => false }));
 jest.mock('@/components/common/PlaybackVideoView', () => ({ PlaybackVideoView: () => null }));
-jest.mock('expo-video', () => ({ useVideoPlayer: () => ({}) }));
+jest.mock('expo-video', () => ({
+  ...jest.requireActual('expo-video'), useVideoPlayer: () => ({}) }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 jest.mock('@oxy.so/bloom/media-flight', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-flight'),
   MediaFlightHost: function MediaFlightHost() {
     return null;
   },
@@ -105,10 +108,12 @@ jest.mock('@oxy.so/bloom/media-flight', () => ({
   useMediaFlight: () => ({ handOff: jest.fn() }),
 }));
 jest.mock('@oxy.so/bloom/video-playback', () => ({
+  ...jest.requireActual('@oxy.so/bloom/video-playback'),
   VideoViewabilityProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
-jest.mock('expo-router', () => ({ useRoute: () => ({ params: {} }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'), useRoute: () => ({ params: {} }) }));
 jest.mock('@/lib/navigation/router', () => ({
   useRouter: () => ({ push: jest.fn() }),
   useLocalSearchParams: () => ({}),
@@ -118,13 +123,20 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ oxyServices: undefined, isAuthResolved: true, isAuthenticated: false }),
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {} }) }));
-jest.mock('@oxy.so/bloom/panel-routing', () => ({ useOptionalPanelRouter: () => null }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: () => null }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@oxy.so/bloom/loading', () => ({ SpinnerIcon: () => null }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'), useTheme: () => ({ colors: {} }) }));
+jest.mock('@oxy.so/bloom/panel-routing', () => ({
+  ...jest.requireActual('@oxy.so/bloom/panel-routing'), useOptionalPanelRouter: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'), PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'), Button: () => null }));
+jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'), Avatar: () => null }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'), toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'), SpinnerIcon: () => null }));
 jest.mock('@/stores/postsStore', () => ({
   usePostsStore: Object.assign(() => jest.fn(), { getState: () => ({}) }),
   usePostSelector: () => undefined,

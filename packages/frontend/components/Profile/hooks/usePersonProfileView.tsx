@@ -142,7 +142,7 @@ export interface PersonProfileView extends ProfileAccount {
   /** The selected tab, or the first one while a lane key is still resolving. */
   activeDescriptor: ProfileTabDescriptor | undefined;
   chrome: ProfileChrome;
-  headerActions: React.ReactNode;
+  headerActions: React.ReactElement;
   summary: React.ReactElement | null;
   seo: React.ReactElement | null;
   tabs: ProfileTabsProps;

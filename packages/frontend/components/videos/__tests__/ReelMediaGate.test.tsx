@@ -18,9 +18,12 @@ jest.mock('react-i18next', () => ({
     t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
   }),
 }));
-jest.mock('expo-blur', () => ({ BlurView: () => null }));
-jest.mock('@oxy.so/bloom/styles', () => ({ tokens: { hitSlop: { md: 8 } } }));
-jest.mock('@oxy.so/bloom/icons', () => ({ RiEyeOffLine: () => null }));
+jest.mock('expo-blur', () => ({
+  ...jest.requireActual('expo-blur'), BlurView: () => null }));
+jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'), tokens: { ...jest.requireActual('@oxy.so/bloom/styles').tokens, hitSlop: { md: 8 } } }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'), RiEyeOffLine: () => null }));
 
 const video = jest.fn(() => <Text>video</Text>);
 function Video() {

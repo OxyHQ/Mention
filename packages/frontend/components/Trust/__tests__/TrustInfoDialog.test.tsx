@@ -32,6 +32,7 @@ const mockTranslate = jest.fn((key: string, values?: { level?: number }) => {
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#666', primary: '#7c3aed' } }),
 }));
 jest.mock('react-i18next', () => ({
@@ -59,10 +60,12 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ oxyServices: { reputation: { rules: jest.fn() } } }),
 }));
 jest.mock('@oxy.so/core', () => ({ reputationCategoryLabel: (_l: string, id: string) => id }));
-jest.mock('@oxy.so/bloom/trust-badge', () => ({ TrustBadge: () => null }));
+jest.mock('@oxy.so/bloom/trust-badge', () => ({
+  ...jest.requireActual('@oxy.so/bloom/trust-badge'), TrustBadge: () => null }));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'), Text };
 });
 
 /**
@@ -86,6 +89,7 @@ jest.mock('@oxy.so/bloom/dialog', () => {
   const closers = new Map<MockDialogControl, () => void>();
 
   return {
+    ...jest.requireActual('@oxy.so/bloom/dialog'),
     __esModule: true,
     useDialogFrame: () => {},
     useDialogControl: (): MockDialogControl =>
@@ -120,6 +124,7 @@ jest.mock('@oxy.so/bloom/button', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react');
   const { Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({ children, onPress }: { children: MockNode; onPress: () => void }) =>
       ReactActual.createElement(
         Pressable,

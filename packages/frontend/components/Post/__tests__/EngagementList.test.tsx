@@ -83,8 +83,10 @@ jest.mock('@oxy.so/core/logger', () => ({
 jest.mock('@/components/search/ExternalActorFollowButton', () => ({
   ExternalActorFollowButton: () => null,
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: () => null }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'), toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'), Text: () => null }));
 
 // Header/close/loading/empty-state are chrome — render nothing.
 jest.mock('@oxy.so/bloom/screen', () => ({
