@@ -370,6 +370,9 @@ CHILD = "createElement(Text, null, 'the page')"
 # A signed-in viewer in the communities preview (shared-types' COMMUNITY_PREVIEW_HANDLES).
 PREVIEW_VIEWER = VIEWER.replace("username: 'grace'", "username: 'oxy'")
 SPECIAL = {
+    # Its two like styles each draw a RadioIndicator (lang-ship-2's batch 1 checks the count).
+    'components/settings/pages/thread-preferences.tsx': {
+        'counts': ["{ label: 'RadioIndicator', of: () => require('@oxy.so/bloom/radio-indicator').RadioIndicator, expect: 2 }"]},
     # The bans page behind CommunitiesPreviewGate: signed out (outside the preview, the not-found
     # page) and signed in as a preview account (the page itself).
     'app/(app)/communities/[id]/bans.tsx': {'viewers': ['undefined', PREVIEW_VIEWER]},
@@ -566,6 +569,8 @@ for f in files:
         extra += f", route: {sp['route']}"
     if 'viewer' in sp:
         extra += f", viewer: {sp['viewer']}"
+    if 'counts' in sp:
+        extra += f", counts: [{', '.join(sp['counts'])}]"
     if 'viewers' in sp:
         extra += f", viewers: [{', '.join(sp['viewers'])}]"
     if 'seed' in sp:
@@ -891,6 +896,8 @@ interface Case {
   wrap?: (drawn: ReactElement) => ReactElement;
   /** A signed-in viewer for this case's draws (the services mock's useAuth and useOxy). */
   viewer?: object;
+  /** Components counted in each form's mounted tree (`expect`: the count the TS must have). */
+  counts?: { label: string; of: () => unknown; expect?: number }[];
   /** Several viewers, each drawn in both forms (`undefined` is signed out). */
   viewers?: (object | undefined)[];
   /** Query data the case's reads find loaded, and any store state, set before each draw. */
@@ -979,8 +986,21 @@ describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
     for (const [i, viewer] of viewers.entries()) {
       viewerHolder.__renderViewer = viewer;
       try {
-        const a = await draw(() => element('ts', c), undefined, c.seed);
-        const b = await draw(() => element('bloom', c), undefined, c.seed);
+        // `counts`: how many of a component each form mounted, read once the case is drawn.
+        const counted = (form: string[]) => (renderer: TestRenderer.ReactTestRenderer) => {
+          for (const k of c.counts ?? []) {
+            // A memo or forwardRef component's instances carry its inner function as their type.
+            const of = k.of() as { type?: unknown; render?: unknown };
+            const mounted = renderer.root.findAll((n) => n.type === of || n.type === of.type || n.type === of.render, { deep: true });
+            form.push(`count ${k.label}: ${mounted.length}`);
+          }
+        };
+        const aCounts: string[] = [];
+        const bCounts: string[] = [];
+        const a = await draw(() => element('ts', c), counted(aCounts), c.seed);
+        const b = await draw(() => element('bloom', c), counted(bCounts), c.seed);
+        a.push(...aCounts);
+        b.push(...bCounts);
         expect(a.length).toBeGreaterThan((await providersOnly()).length);
         if (viewers.length > 1) {
           ts.push(`-- viewer ${i}`);
@@ -994,6 +1014,9 @@ describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
     }
     if (process.env.PROOF_DUMP) console.log(`${c.file}\n${ts.join('\n')}\n=====\n${bloom.join('\n')}`);
     dumpTrees(c.file, ts, bloom);
+    for (const k of c.counts ?? []) {
+      if (k.expect !== undefined) expect(ts).toContain(`count ${k.label}: ${k.expect}`);
+    }
     // Vacuity floor: something the file drew, past the harness's own providers. lang-mention-render-2:
     // the providers draw 3 lines, so the old floor (more than 2) passed a case that drew nothing.
     expect(ts.length).toBeGreaterThan((await providersOnly()).length);
@@ -1019,9 +1042,9 @@ interface ValueCase {
 type Call = ['call' | 'hook' | 'menu', () => unknown[]] | ['actions', () => unknown[], { rows: string; choose: string }];
 /** What a case's callbacks record (`caseLog('…')`), read after a choice. */
 const loggedRuns: string[] = [];
-function caseLog(name: string): () => void {
-  return () => {
-    loggedRuns.push(name);
+function caseLog(name: string): (...args: unknown[]) => void {
+  return (...args: unknown[]) => {
+    loggedRuns.push(args.length ? `${name} ${plain(args)}` : name);
   };
 }
 function textOf(node: TestRenderer.ReactTestInstance | string): string {
@@ -1130,6 +1153,271 @@ CATALOG_REGISTER = ("registerBloomCatalog('en', toBloomCatalog(en));\n  preferBl
                     if APP_REGISTERS_CATALOGS else "void en;")
 
 
+LIST_PART = r'''import { FlatList } from 'react-native';
+/** What a case's callbacks record (`caseLog('…')`), read by a trace. */
+const loggedRuns: string[] = [];
+function caseLog(name: string): (...args: unknown[]) => void {
+  return (...args: unknown[]) => {
+    loggedRuns.push(args.length ? `${name} ${plain(args)}` : name);
+  };
+}
+
+/**
+ * DEV ONLY (lang-mention-render-2). Behaviour cases for a list the TS draws with React Native's
+ * FlatList and the `.bloom` with Bloom's VirtualList (FlashList on native; in Jest both run on
+ * FlatList, the harness's FlashList stand-in). Each form is mounted once and driven by the case's
+ * script; what it records is a trace, not the host tree (the engines' cell wrappers differ by
+ * design): the keys, the visible items once laid out to a viewport, each row's tree and its press
+ * target's props, the list's header, footer and empty content, keyboardShouldPersistTaps, what
+ * end-reached, refresh and presses ran, and the scroll commands a data change issued.
+ */
+interface ListCase {
+  file: string;
+  name: string;
+  bloomName: string;
+  ts: () => Record<string, unknown>;
+  bloom: () => Record<string, unknown>;
+  props: Record<string, unknown>;
+  viewer?: object;
+  seed?: (queryClient: QueryClient) => void;
+  viewport?: { width: number; height: number };
+  rowHeight?: number;
+  script: Step[];
+}
+type Step =
+  | ['layout']
+  | ['trace', string]
+  | ['type', string, string]
+  | ['press', number]
+  | ['end']
+  | ['refresh']
+  | ['scroll', number]
+  | ['props', Record<string, unknown>];
+
+type Inst = TestRenderer.ReactTestInstance;
+type HostNode = { type: string; props: Record<string, unknown>; children: (HostNode | string)[] | null };
+/** An instance's host nodes, as toJSON() draws them; a cell inside it is a marker. */
+function hostNodes(inst: Inst | string, skip?: (i: Inst) => string | undefined): (HostNode | string)[] {
+  if (typeof inst === 'string') return [inst];
+  const marker = skip?.(inst);
+  if (marker !== undefined) return [marker];
+  const children = inst.children.flatMap((child) => hostNodes(child as Inst | string, skip));
+  if (typeof inst.type !== 'string') return children;
+  const { children: _children, ...props } = inst.props as Record<string, unknown>;
+  return [{ type: inst.type, props, children }];
+}
+function isCell(inst: Inst): boolean {
+  return typeof inst.type !== 'string' && typeof inst.props.cellKey === 'string' && 'item' in inst.props;
+}
+function cellsOf(list: Inst): Inst[] {
+  return list.findAll((n) => isCell(n), { deep: true });
+}
+/** The scroll host a list drew (its onLayout, onScroll and onContentSizeChange). */
+function scrollHostOf(list: Inst): Inst {
+  return list.find((n) => typeof n.type === 'string' && typeof n.props.onScroll === 'function');
+}
+/** A row's press target: the first host with a press handler or a role. */
+function pressTargetOf(cell: Inst): Inst | undefined {
+  return cell.findAll((n) => typeof n.type === 'string' && (typeof n.props.onPress === 'function' || typeof n.props.onClick === 'function' || n.props.accessibilityRole != null || n.props.role != null))[0];
+}
+function pressProps(target: Inst | undefined): string {
+  if (!target) return 'none';
+  const p = target.props;
+  return plain({
+    role: p.role ?? p.accessibilityRole,
+    label: p['aria-label'] ?? p.accessibilityLabel,
+    testID: p.testID,
+    state: p.accessibilityState,
+    disabled: p.disabled ?? p['aria-disabled'],
+  });
+}
+const scrollCommands: string[] = [];
+for (const method of ['scrollToOffset', 'scrollToIndex', 'scrollToEnd', 'scrollToItem'] as const) {
+  const proto = FlatList.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+  const original = proto[method];
+  proto[method] = function (this: unknown, ...args: unknown[]) {
+    scrollCommands.push(`${method} ${plain(args)}`);
+    return original?.apply(this, args);
+  };
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+}
+function listsOf(renderer: TestRenderer.ReactTestRenderer): Inst[] {
+  return renderer.root.findAllByType(FlatList as never);
+}
+async function laidOut(renderer: TestRenderer.ReactTestRenderer, c: ListCase): Promise<void> {
+  const { width, height } = c.viewport ?? { width: 390, height: 600 };
+  const rowHeight = c.rowHeight ?? 56;
+  for (const list of listsOf(renderer)) {
+    const host = scrollHostOf(list);
+    const count = ((list.props.data as unknown[] | undefined) ?? []).length;
+    await act(async () => {
+      (host.props.onLayout as ((e: unknown) => void) | undefined)?.({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+      (host.props.onContentSizeChange as ((w: number, h: number) => void) | undefined)?.(width, count * rowHeight);
+    });
+    for (const [index, cell] of cellsOf(list).entries()) {
+      const target = cell.findAll((n) => typeof n.type === 'string' && typeof n.props.onLayout === 'function')[0];
+      await act(async () => {
+        (target?.props.onLayout as ((e: unknown) => void) | undefined)?.({ nativeEvent: { layout: { x: 0, y: index * rowHeight, width, height: rowHeight } } });
+      });
+    }
+  }
+  await settle();
+}
+async function contentLines(value: unknown): Promise<string[]> {
+  if (value == null || value === false) return ['none'];
+  const element = isValidElement(value) ? value : createElement(value as never);
+  return draw(() => element as ReactElement);
+}
+/** Each list's scroll offset, as the case last scrolled it (a list starts at 0). */
+const offsets = new WeakMap<object, number>();
+async function traceOf(renderer: TestRenderer.ReactTestRenderer, label: string, c: ListCase): Promise<string[]> {
+  const out = [`== ${label}`];
+  const height = (c.viewport ?? { width: 390, height: 600 }).height;
+  const rowHeight = c.rowHeight ?? 56;
+  for (const [n, list] of listsOf(renderer).entries()) {
+    const p = list.props as Record<string, unknown>;
+    const data = (p.data as unknown[] | undefined) ?? [];
+    const keyOf = p.keyExtractor as ((item: unknown, index: number) => string) | undefined;
+    out.push(`list ${n}: ${data.length} items, keyboardShouldPersistTaps ${String(p.keyboardShouldPersistTaps)}`);
+    out.push(`keys: ${data.map((item, i) => (keyOf ? keyOf(item, i) : String(i))).join(' ')}`);
+    const cells = cellsOf(list);
+    // Rendered: the engine's window. In the viewport: the rows each laid out (rowHeight a row) that
+    // the viewport, at the list's offset, shows.
+    const offset = offsets.get(list.instance as object) ?? 0;
+    // The engine's rendered window (FlatList's batches, FlashList's draw distance) is the engine's
+    // own and timing-dependent: not compared. What the viewport shows is.
+    const shown = cells.filter((cell) => {
+      const top = Number(cell.props.index) * rowHeight;
+      return top < offset + height && top + rowHeight > offset;
+    });
+    out.push(`in viewport at ${offset}: ${shown.map((cell) => cell.props.cellKey).join(' ')}`);
+    for (const cell of shown) {
+      out.push(`row ${String(cell.props.cellKey)} press ${pressProps(pressTargetOf(cell))}`);
+      out.push(...lines(hostNodes(cell) as never, 1));
+    }
+    for (const part of ['ListHeaderComponent', 'ListFooterComponent', 'ListEmptyComponent'] as const) {
+      out.push(`${part}${part === 'ListEmptyComponent' ? (data.length === 0 ? ' (shown)' : ' (not shown)') : ''}:`);
+      out.push(...(await contentLines(p[part])).map((l) => `  ${l}`));
+    }
+    const refresh = p.refreshControl as ReactElement<{ refreshing?: boolean }> | undefined;
+    out.push(`refreshing: ${refresh ? String(refresh.props.refreshing) : 'no refresh control'}`);
+    out.push(`maintainVisibleContentPosition: ${plain(p.maintainVisibleContentPosition) ?? 'none'}`);
+  }
+  out.push(`ran: ${loggedRuns.splice(0).join(', ') || 'nothing'}`);
+  const services = (globalThis as { __listServiceLog?: string[] }).__listServiceLog ?? [];
+  out.push(`service calls: ${services.splice(0).join(' | ') || 'none'}`);
+  out.push(`scroll commands: ${scrollCommands.splice(0).join(' | ') || 'none'}`);
+  return out;
+}
+async function runList(form: 'ts' | 'bloom', c: ListCase): Promise<string[]> {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  c.seed?.(queryClient);
+  let props = c.props;
+  const tree = () => (
+    <GestureHandlerRootView>
+      <SafeAreaProvider initialMetrics={SAFE_AREA}>
+        <BloomProvider fonts={false} haptics={false} defaultMode="light">
+          <QueryClientProvider client={queryClient}>
+            <I18nextProvider i18n={appI18n}>
+              <MentionSettingsContext.Provider value={settings}>{element(form, { ...c, props })}</MentionSettingsContext.Provider>
+            </I18nextProvider>
+          </QueryClientProvider>
+        </BloomProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+  let renderer!: TestRenderer.ReactTestRenderer;
+  loggedRuns.length = 0;
+  scrollCommands.length = 0;
+  ((globalThis as { __listServiceLog?: string[] }).__listServiceLog ??= []).length = 0;
+  await act(async () => {
+    renderer = TestRenderer.create(tree());
+  });
+  await settle();
+  const out: string[] = [];
+  for (const step of c.script) {
+    if (step[0] === 'layout') await laidOut(renderer, c);
+    else if (step[0] === 'trace') out.push(...(await traceOf(renderer, step[1], c)));
+    else if (step[0] === 'type') {
+      const [, label, text] = step;
+      const input = renderer.root.find((n) => typeof n.type === 'string' && typeof n.props.onChangeText === 'function' && (n.props.accessibilityLabel === label || n.props.placeholder === label || n.props['aria-label'] === label));
+      await act(async () => (input.props.onChangeText as (t: string) => void)(text));
+      await settle();
+      await laidOut(renderer, c);
+    } else if (step[0] === 'press') {
+      const cell = cellsOf(listsOf(renderer)[0])[step[1]];
+      if (!cell) throw new Error(`${c.file}: no visible row ${step[1]}`);
+      const target = pressTargetOf(cell);
+      await act(async () => {
+        ((target?.props.onPress ?? target?.props.onClick) as (() => void) | undefined)?.();
+      });
+      await settle();
+    } else if (step[0] === 'end' || step[0] === 'scroll') {
+      const { width, height } = c.viewport ?? { width: 390, height: 600 };
+      for (const list of listsOf(renderer)) {
+        const count = ((list.props.data as unknown[] | undefined) ?? []).length;
+        const contentHeight = count * (c.rowHeight ?? 56);
+        const y = step[0] === 'end' ? Math.max(0, contentHeight - height) : step[1];
+        offsets.set(list.instance as object, y);
+        await act(async () => {
+          (scrollHostOf(list).props.onScroll as (e: unknown) => void)({
+            nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width, height: contentHeight }, layoutMeasurement: { width, height }, zoomScale: 1 },
+            timeStamp: Date.now(),
+          });
+        });
+      }
+      await settle();
+      await laidOut(renderer, c);
+    } else if (step[0] === 'refresh') {
+      for (const list of listsOf(renderer)) {
+        const refresh = list.props.refreshControl as ReactElement<{ onRefresh?: () => void }> | undefined;
+        await act(async () => refresh?.props.onRefresh?.());
+      }
+      await settle();
+    } else if (step[0] === 'props') {
+      props = { ...props, ...step[1] };
+      await act(async () => renderer.update(tree()));
+      await settle();
+      await laidOut(renderer, c);
+    }
+  }
+  act(() => renderer.unmount());
+  queryClient.clear();
+  return out;
+}
+
+const LIST_CASES: ListCase[] = [
+__CASES__
+];
+
+describe.each(LIST_CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
+  it('behaves as the TypeScript list does', async () => {
+    const holder = globalThis as { __renderViewer?: object };
+    holder.__renderViewer = c.viewer;
+    let ts: string[];
+    let bloom: string[];
+    try {
+      ts = await runList('ts', c);
+      bloom = await runList('bloom', c);
+    } finally {
+      holder.__renderViewer = undefined;
+    }
+    dumpTrees(c.file, ts, bloom);
+    // Vacuity floor: some row is visible in a trace.
+    expect(ts.some((l) => /^in viewport at \d+: \S/.test(l))).toBe(true);
+    if (ts.join('\n') !== bloom.join('\n')) throw new Error(firstDifference(ts, bloom));
+  });
+});
+'''
+
+
 def unmarked(body):
     body = body.replace('/*__CATALOG_IMPORTS__*/', CATALOG_IMPORTS).replace('/*__CATALOG_REGISTER__*/', CATALOG_REGISTER)
     return (body.replace('    /*__SERVICES__*/\n', '').replace('/*__MOCKS__*/\n', '')
@@ -1148,6 +1436,98 @@ if value_cases:
     # firstDifference lives after `interface Case` in HARNESS: carried over.
     fd = HARNESS[HARNESS.index('function firstDifference'):HARNESS.index('beforeAll(')]
     open(f'{OUT}/allvalues.test.tsx', 'w').write(unmarked(body.replace('beforeAll(async', fd + 'beforeAll(async', 1)))
+# Behaviour cases for the FlatList → VirtualList files (lang-mention-render-2, with lang-mention-25):
+# one file, alllists.test.tsx. LIST_SELF=1 draws the TS copy as both forms (the trace's own
+# determinism, before the mapping lands).
+LIST_SCRIPT = "[['layout'], ['trace', 'mounted'], ['press', 0], ['trace', 'after the first row'], ['end'], ['trace', 'at the end'], ['refresh'], ['trace', 'refreshed']]"
+LISTS = {
+    'components/Compose/LanguagePickerSheet.tsx': {
+        'props': "{ usedTags: ['es'], currentTag: 'en', onSelect: caseLog('select'), onClose: caseLog('close') }",
+        'script': ("[['layout'], ['trace', 'mounted'], ['press', 0], ['press', 2], ['trace', 'after two presses'], "
+                   "['end'], ['trace', 'at the end'], ['type', 'Search languages', 'zzzz'], ['trace', 'no match'], "
+                   "['type', 'Search languages', 'port'], ['trace', 'filtered']]"),
+    },
+    # Grace's lanes (shared-types' Lane), cached as the owned-lanes query holds them.
+    'components/Compose/LanePickerSheet.tsx': {
+        'props': "{ selectedLaneId: 'lane-2', onSelect: caseLog('select'), onClose: caseLog('close') }",
+        'viewer': VIEWER,
+        'seed': ("(qc: QueryClient) => qc.setQueryData(require('@/lib/viewerQueryKeys').viewerQueryKeys.ownedLanes('viewer-1'), ["
+                 "{ id: 'lane-1', ownerId: 'viewer-1', name: 'Essays', displayMode: 'tab', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }, "
+                 "{ id: 'lane-2', ownerId: 'viewer-1', name: 'Notes', displayMode: 'mixed', createdAt: '2026-01-02T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' }, "
+                 "{ id: 'lane-3', ownerId: 'viewer-1', name: 'Drafts in public', displayMode: 'hidden', createdAt: '2026-01-03T00:00:00.000Z', updatedAt: '2026-01-03T00:00:00.000Z' }])"),
+        'script': "[['layout'], ['trace', 'mounted'], ['press', 0], ['press', 2], ['trace', 'after two presses']]",
+    },
+    # The communities Grace joined (PostUser accounts of kind community).
+    'components/Compose/CommunityPickerSheet.tsx': {
+        'props': "{ selectedCommunityId: 'community-1', onSelect: caseLog('select'), onClose: caseLog('close') }",
+        'viewer': VIEWER,
+        'seed': ("(qc: QueryClient) => qc.setQueryData(require('@/lib/viewerQueryKeys').viewerQueryKeys.joinedCommunities('viewer-1'), ["
+                 "{ id: 'community-1', username: 'cartographers', name: { displayName: 'Cartographers' }, kind: 'community', avatar: 'https://example.com/c1.png' }, "
+                 "{ id: 'community-2', username: 'nightwalks', name: { displayName: 'Night walks' }, kind: 'community', avatar: 'https://example.com/c2.png' }])"),
+        'script': "[['layout'], ['trace', 'mounted'], ['press', 1], ['trace', 'after a press']]",
+    },
+    # Mercaria's products, a page cached and the next one answered by the commerce service's stand-in
+    # (the list file's mocks): the end of the list loads it.
+    'components/Compose/CommercePickerSheet.tsx': {
+        'props': "{ selected: [], onSelect: caseLog('select'), onClose: caseLog('close') }",
+        'seed': ("(qc: QueryClient) => qc.setQueryData(require('@/lib/viewerQueryKeys').publicQueryKeys.commerceProducts(''), "
+                 "{ pages: [{ items: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => ({ ref: { kind: 'product', id: `product-${i}` }, title: `Atlas ${i}` })), nextCursor: 'c2' }], pageParams: [undefined] })"),
+        'script': ("[['layout'], ['trace', 'mounted'], ['end'], ['trace', 'at the end'], ['end'], ['trace', 'at the end again'], "
+                   "['press', 0], ['trace', 'after a press']]"),
+    },
+    # Two scheduled posts of the feed fixtures', then a third scheduled (a data change at an offset).
+    'components/Compose/ScheduledPostsList.tsx': {
+        'props': ("{ posts: [0, 1].map((i) => ({ ...require('@/components/Feed/__perf__/fixtures').makeRow('text', `scheduled-${i}`), "
+                  "metadata: { scheduledFor: `2026-12-0${i + 1}T09:00:00.000Z` } })), isLoading: false, isError: false, onRetry: caseLog('retry'), "
+                  "viewerId: 'viewer-1', onPreview: caseLog('preview'), onEdit: caseLog('edit'), onCancel: async () => undefined }"),
+        'script': ("[['layout'], ['trace', 'mounted'], ['press', 0], ['trace', 'after a press'], ['scroll', 40], "
+                   "['props', { posts: [0, 1, 2].map((i) => ({ ...require('@/components/Feed/__perf__/fixtures').makeRow('text', `scheduled-${i}`), "
+                   "metadata: { scheduledFor: `2026-12-0${i + 1}T09:00:00.000Z` } })) }], ['trace', 'a third scheduled']]"),
+    },
+    'components/Post/CollaboratorsList.tsx': {
+        'props': f"{{ authors: {PEOPLE}, onClose: caseLog('close') }}",
+        'script': ("[['layout'], ['trace', 'mounted'], ['press', 1], ['trace', 'after a press'], "
+                   f"['props', {{ authors: [] }}], ['trace', 'no authors']]"),
+    },
+}
+list_cases = []
+for f, spec in LISTS.items():
+    if f not in files and not os.environ.get('LIST_ALL'):
+        continue
+    src = head(f)
+    exp, fn = export_of(src)
+    name = flat(f)
+    open(f'{OUT}/ts/{name}.tsx', 'w').write(
+        f'// DEV ONLY: HEAD\'s {f}, relative imports as @/ paths (list case, lang-mention-render-2).\n'
+        + subpath_imports(absolute_imports(src, f)))
+    m = re.sub(r'\.(tsx|ts)$', '', f)
+    bloom = f"require('./ts/{name}')" if os.environ.get('LIST_SELF') else f"require('@/{m}.bloom')"
+    extra = ''.join(f", {k}: {spec[k]}" for k in ('viewer', 'seed', 'viewport', 'rowHeight') if k in spec)
+    list_cases.append(f"  {{ file: {json.dumps(f)}, name: {json.dumps(exp)}, bloomName: {json.dumps(fn or exp)}, "
+                      f"ts: () => require('./ts/{name}'), bloom: () => {bloom}, props: {spec['props']}, "
+                      f"script: {spec.get('script', LIST_SCRIPT)}{extra} }},")
+LIST_MOCKS = r'''
+// The commerce service (lang-mention-render-2): the next page of products for cursor `c2`, the end
+// after it; each call logged for the trace.
+jest.mock('@/services/commerceService', () => {
+  const log = ((globalThis as { __listServiceLog?: string[] }).__listServiceLog ??= []);
+  return {
+    commerceService: {
+      products: async (args: { query?: string; cursor?: string }) => {
+        log.push(`products ${JSON.stringify(args)}`);
+        return args.cursor === 'c2'
+          ? { items: [12, 13, 14].map((i) => ({ ref: { kind: 'product', id: `product-${i}` }, title: `Atlas ${i}` })), nextCursor: null }
+          : { items: [], nextCursor: null };
+      },
+      storeCollections: async () => ({ items: [], nextCursor: null }),
+    },
+  };
+});
+'''
+if list_cases:
+    prelude = HARNESS.split('const CASES: Case[] = [')[0].replace('/*__MOCKS__*/', LIST_MOCKS.strip() + '\n/*__MOCKS__*/')
+    open(f'{OUT}/alllists.test.tsx', 'w').write(unmarked(prelude + LIST_PART.replace('__CASES__', '\n'.join(list_cases))))
+
 # A case with mocks of its own: a file of its own (lang-mention-render-2).
 for f, line, sp in own:
     body = HARNESS.replace('__CASES__', line).replace('/*__MOCKS__*/', sp.get('mocks', '')).replace('/*__SERVICES__*/', sp.get('services', ''))
