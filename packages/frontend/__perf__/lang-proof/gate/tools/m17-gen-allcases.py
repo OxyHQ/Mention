@@ -539,6 +539,8 @@ LIST_FILES = {
     'components/Compose/LanguagePickerSheet.tsx', 'components/Compose/LanePickerSheet.tsx',
     'components/Compose/CommunityPickerSheet.tsx', 'components/Compose/CommercePickerSheet.tsx',
     'components/Compose/ScheduledPostsList.tsx', 'components/Post/CollaboratorsList.tsx',
+    'components/Compose/PodcastPickerSheet.tsx', 'components/Profile/MediaPickerSheet.tsx',
+    'components/Compose/DraftsList.tsx',
 }
 for f in files:
     if f in LIST_FILES:
@@ -1205,7 +1207,8 @@ type Step =
   | ['end']
   | ['refresh']
   | ['scroll', number]
-  | ['props', Record<string, unknown>];
+  | ['props', Record<string, unknown>]
+  | ['wait', number];
 
 type Inst = TestRenderer.ReactTestInstance;
 type HostNode = { type: string; props: Record<string, unknown>; children: (HostNode | string)[] | null };
@@ -1288,6 +1291,24 @@ async function contentLines(value: unknown): Promise<string[]> {
   const element = isValidElement(value) ? value : createElement(value as never);
   return draw(() => element as ReactElement);
 }
+const SIZING = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'height', 'minHeight', 'maxHeight', 'width', 'maxWidth'];
+function sizing(style: unknown): Record<string, unknown> {
+  const flat = (StyleSheet.flatten(style as never) ?? {}) as Record<string, unknown>;
+  return Object.fromEntries(SIZING.filter((k) => flat[k] !== undefined).map((k) => [k, flat[k]]));
+}
+/** The sizing of a list's scroll host and of each host above it that sizes itself. */
+function boxOf(list: Inst): string {
+  const parts = [`scroll ${plain(sizing(scrollHostOf(list).props.style))}`];
+  let at: Inst | null = list.parent;
+  for (let depth = 0; at && depth < 40; depth++, at = at.parent) {
+    if (typeof at.type !== 'string') continue;
+    const own = sizing(at.props.style);
+    if (Object.keys(own).length > 0) parts.push(`${at.type} ${plain(own)}`);
+    if (parts.length >= 4) break;
+  }
+  if (typeof list.props.className === 'string') parts.push(`className ${list.props.className}`);
+  return parts.join(' < ');
+}
 /** Each list's scroll offset, as the case last scrolled it (a list starts at 0). */
 const offsets = new WeakMap<object, number>();
 async function traceOf(renderer: TestRenderer.ReactTestRenderer, label: string, c: ListCase): Promise<string[]> {
@@ -1299,6 +1320,11 @@ async function traceOf(renderer: TestRenderer.ReactTestRenderer, label: string, 
     const data = (p.data as unknown[] | undefined) ?? [];
     const keyOf = p.keyExtractor as ((item: unknown, index: number) => string) | undefined;
     out.push(`list ${n}: ${data.length} items, keyboardShouldPersistTaps ${String(p.keyboardShouldPersistTaps)}`);
+    // The engine's settings a list's extras map to (lang-mention-26): its end threshold and its
+    // indicator, and the box it is laid out in: the scroll host's own sizing and each ancestor
+    // host's, up to the case's root (a class the TS gave, or a Bloom frame the .bloom gave).
+    out.push(`onEndReachedThreshold ${String(p.onEndReachedThreshold)}, showsVerticalScrollIndicator ${String(p.showsVerticalScrollIndicator)}`);
+    out.push(`box: ${boxOf(list)}`);
     out.push(`keys: ${data.map((item, i) => (keyOf ? keyOf(item, i) : String(i))).join(' ')}`);
     const cells = cellsOf(list);
     // Rendered: the engine's window. In the viewport: the rows each laid out (rowHeight a row) that
@@ -1362,8 +1388,11 @@ async function runList(form: 'ts' | 'bloom', c: ListCase): Promise<string[]> {
     if (step[0] === 'layout') await laidOut(renderer, c);
     else if (step[0] === 'trace') out.push(...(await traceOf(renderer, step[1], c)));
     else if (step[0] === 'type') {
+      // The field by its label or placeholder, given as the text or as its i18n key (translated
+      // here: the case list is built before i18n starts).
       const [, label, text] = step;
-      const input = renderer.root.find((n) => typeof n.type === 'string' && typeof n.props.onChangeText === 'function' && (n.props.accessibilityLabel === label || n.props.placeholder === label || n.props['aria-label'] === label));
+      const names = [label, appI18n.t(label)];
+      const input = renderer.root.find((n) => typeof n.type === 'string' && typeof n.props.onChangeText === 'function' && names.some((name) => n.props.accessibilityLabel === name || n.props.placeholder === name || n.props['aria-label'] === name));
       await act(async () => (input.props.onChangeText as (t: string) => void)(text));
       await settle();
       await laidOut(renderer, c);
@@ -1397,6 +1426,13 @@ async function runList(form: 'ts' | 'bloom', c: ListCase): Promise<string[]> {
         await act(async () => refresh?.props.onRefresh?.());
       }
       await settle();
+    } else if (step[0] === 'wait') {
+      // A debounce or a timer the file owns (a search's 350ms), then the list laid out again.
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, step[1]));
+      });
+      await settle();
+      await laidOut(renderer, c);
     } else if (step[0] === 'props') {
       props = { ...props, ...step[1] };
       await act(async () => renderer.update(tree()));
@@ -1500,6 +1536,29 @@ LISTS = {
                    "['props', { posts: [0, 1, 2].map((i) => ({ ...require('@/components/Feed/__perf__/fixtures').makeRow('text', `scheduled-${i}`), "
                    "metadata: { scheduledFor: `2026-12-0${i + 1}T09:00:00.000Z` } })) }], ['trace', 'a third scheduled']]"),
     },
+    # A search typed (the hook's 350ms debounce waited), its first page drawn, the end loading the
+    # second (threshold 0.4), a podcast chosen.
+    'components/Compose/PodcastPickerSheet.tsx': {
+        'props': "{ onSelect: caseLog('select'), onClose: caseLog('close') }",
+        'script': ("[['layout'], ['trace', 'no query'], ['type', 'compose.podcast.searchPlaceholder', 'tolkien'], ['wait', 500], "
+                   "['trace', 'first page'], ['end'], ['wait', 100], ['trace', 'at the end'], ['press', 1], ['trace', 'after a press']]"),
+    },
+    # The profile's media picker on its song tab, searched the same way.
+    'components/Profile/MediaPickerSheet.tsx': {
+        'props': "{ currentMedia: null, onClose: caseLog('close') }",
+        'script': ("[['layout'], ['trace', 'no query'], ['type', 'profile.media.song.searchPlaceholder', 'blue'], ['wait', 500], "
+                   "['trace', 'first page'], ['end'], ['wait', 100], ['trace', 'at the end'], ['press', 0], ['trace', 'after a press']]"),
+    },
+    # Grace's server drafts (two of the feed fixtures' posts as drafts); her device has none.
+    'components/Compose/DraftsList.tsx': {
+        'props': ("{ onLoadDraft: caseLog('load'), onPreviewDraft: caseLog('preview'), currentDraftId: null, "
+                  "onPreviewServerDraft: caseLog('previewServer'), onEditServerDraft: caseLog('editServer') }"),
+        'viewer': VIEWER,
+        'seed': ("(qc: QueryClient) => qc.setQueryData(require('@/lib/viewerQueryKeys').viewerQueryKeys.serverDrafts('viewer-1'), "
+                 "[0, 1].map((i) => ({ ...require('@/components/Feed/__perf__/fixtures').makeRow('text', `draft-${i}`), "
+                 "createdAt: `2026-11-2${i}T10:00:00.000Z`, updatedAt: `2026-11-2${i}T10:00:00.000Z` })))"),
+        'script': "[['layout'], ['trace', 'mounted'], ['press', 0], ['trace', 'after a press']]",
+    },
     'components/Post/CollaboratorsList.tsx': {
         'props': f"{{ authors: {PEOPLE}, onClose: caseLog('close') }}",
         'script': ("[['layout'], ['trace', 'mounted'], ['press', 1], ['trace', 'after a press'], "
@@ -1524,6 +1583,28 @@ for f, spec in LISTS.items():
                       f"ts: () => require('./ts/{name}'), bloom: () => {bloom}, props: {spec['props']}, "
                       f"script: {spec.get('script', LIST_SCRIPT)}{extra} }},")
 LIST_MOCKS = r'''
+// Syra's catalog search (hooks/useInfiniteCatalogSearch's `profile/media/search`): two pages of
+// podcasts or songs for a query, each request logged for the trace (lang-mention-render-2).
+jest.mock('@/utils/api', () => {
+  const actual = jest.requireActual('@/utils/api');
+  const log = ((globalThis as { __listServiceLog?: string[] }).__listServiceLog ??= []);
+  const page = (type: string, q: string, offset: number) => {
+    const rows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => offset + i).map((i) =>
+      type === 'podcast'
+        ? { syraPodcastId: `podcast-${i}`, title: `${q} podcast ${i}`, author: `Host ${i}`, artworkUrl: `https://example.com/p${i}.png` }
+        : { syraTrackId: `track-${i}`, title: `${q} song ${i}`, artist: `Artist ${i}`, artworkUrl: `https://example.com/t${i}.png`, durationSec: 180 + i, previewAvailable: i % 2 === 0 },
+    );
+    return { data: { data: rows, pagination: { hasMore: offset === 0, offset, limit: 10 } } };
+  };
+  const get = async (path: string, options?: { params?: { type: string; q: string; offset: number } }) => {
+    if (path === 'profile/media/search' && options?.params) {
+      log.push(`search ${JSON.stringify(options.params)}`);
+      return page(options.params.type, options.params.q, options.params.offset);
+    }
+    return actual.authenticatedClient.get(path, options);
+  };
+  return { ...actual, authenticatedClient: new Proxy(actual.authenticatedClient, { get: (t, k) => (k === 'get' ? get : t[k]) }) };
+});
 // The commerce service (lang-mention-render-2): the next page of products for cursor `c2`, the end
 // after it; each call logged for the trace.
 jest.mock('@/services/commerceService', () => {
