@@ -41,10 +41,7 @@ import {
 import { isOversizedApNote } from './apPostContent';
 import { isBridgeFlattenedRetweet } from './flattenedRetweet';
 import { qualityPostOfNote, screenProbationNotes } from './importAdmission';
-import {
-  loadStoredAuthorHistories,
-  type StoredHistories,
-} from '../../services/quality/consume/importHistory';
+import type { StoredHistories } from '../../services/quality/consume/importHistory';
 import { config } from '../../config';
 import { resolveAnnouncedActivity } from './apRelay';
 import { extractMentionIds } from '@mention/shared-types/mentions';
@@ -52,10 +49,10 @@ import { normalizeMentionIds } from '../../utils/textProcessing';
 import { createFederatedRepost } from '../shared/federatedRepost';
 import {
   admitImports,
-  consultsStoredNotes,
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
+  loadImportHistories,
   type ImportOrigin,
   PROBATION_POST_LIMIT,
   type UnrequestedImport,
@@ -406,7 +403,7 @@ interface DependencyAdmission {
     authorUri: string;
     origin: ImportOrigin;
     unrequested: ReadonlySet<string>;
-    /** Read once for the whole walk (`consultsStoredNotes`). */
+    /** Read once for the whole walk (`loadImportHistories`). */
     storedHistories: StoredHistories;
     alreadyRead: number;
     onDropped: () => void;
@@ -602,9 +599,7 @@ export class OutboxSyncService {
         : undefined;
       const listed: OriginCapture[] = [];
       // One read for the walk, not one per status.
-      const storedHistories = await loadStoredAuthorHistories(
-        consultsStoredNotes(origin) ? nobodyAsked : [],
-      );
+      const storedHistories = await loadImportHistories(origin, nobodyAsked);
       for await (const statusUri of mastodonPublicStatusUris(actor, {
         onTotals: (objectUri, counts) => listed.push({ objectUri, counts }),
       })) {
@@ -1264,8 +1259,9 @@ export class OutboxSyncService {
         !isBridgeFlattenedRetweet(c.note, c.authorUri),
     );
     // The notes already held on these authors, when the page is one to judge.
-    const storedHistories = await loadStoredAuthorHistories(
-      consultsStoredNotes(origin) && (sync.filterContent || nobodyAsked.has(actor.uri))
+    const storedHistories = await loadImportHistories(
+      origin,
+      sync.filterContent || nobodyAsked.has(actor.uri)
         ? offeredNotes.map((note) => note.authorUri)
         : [],
     );

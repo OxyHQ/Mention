@@ -23,8 +23,13 @@
 import { config } from '../../config';
 import { distinctRemoteActorUris, type FollowStatus } from '../../db/federation/followRepository';
 import type { FederationImportReason } from '../../db/schema/federationImports';
-import { judgeImports, type StoredHistories } from '../../services/quality/consume/importHistory';
+import {
+  judgeImports,
+  loadStoredAuthorHistories,
+  type StoredHistories,
+} from '../../services/quality/consume/importHistory';
 import type { JunkReason, QualityPost } from '../../services/quality/judge';
+import { describeQueryError } from '../../utils/describeQueryError';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
 import { isDid } from '../atproto/constants';
@@ -138,6 +143,26 @@ export async function findUnfollowedAuthors(
     }),
   );
   return new Set(uris.filter((uri) => !followSpellings(uri).some((s) => followed.has(s))));
+}
+
+/**
+ * The stored account notes an import under `origin` may consult: only where
+ * {@link consultsStoredNotes}, and only for accounts nobody here follows or has
+ * asked to follow (a community's page relays members who may be). None when the
+ * follows cannot be read, and nothing is read with `QUALITY_SIGNALS` off.
+ */
+export async function loadImportHistories(
+  origin: ImportOrigin,
+  actorUris: Iterable<string>,
+): Promise<StoredHistories> {
+  const consulted = config.quality.signals !== 'off' && consultsStoredNotes(origin);
+  let strangers = NOBODY;
+  try {
+    if (consulted) strangers = await findUnfollowedAuthors([...actorUris], ['pending', 'accepted']);
+  } catch (error) {
+    logger.warn('[Federation] stored notes skipped: follows unreadable', describeQueryError(error));
+  }
+  return loadStoredAuthorHistories(strangers);
 }
 
 /**

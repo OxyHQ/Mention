@@ -671,7 +671,9 @@ is `enforce`.
 **A stored account note** can answer a discovery backfill read too small to show an account's
 image history, under `QUALITY_SIGNALS`
 ([feed ranking](./feed-ranking.md#consulting-the-evidence-quality_signals)). No other import
-reads one: a profile somebody opened is content they chose to see.
+reads one: a profile somebody opened is content they chose to see. For the same reason none is
+read for an account somebody here follows or has asked to follow, such as a followed member a
+community's page relays.
 
 **A note the judge cannot read** (its reading throws) is kept under `enforce`: unknown is
 never junk, and the importer still decides about it.

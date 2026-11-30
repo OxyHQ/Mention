@@ -56,13 +56,12 @@ import { clampFutureDate } from '../../utils/ingestTimestamp';
 import { typeIsRepost } from '../../utils/repostType';
 import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
 import type { QualityPost } from '../../services/quality/judge';
-import { loadStoredAuthorHistories } from '../../services/quality/consume/importHistory';
 import {
   admitImports,
-  consultsStoredNotes,
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
+  loadImportHistories,
   type ImportOrigin,
   resolveMentionAccount,
   type UnrequestedImport,
@@ -1242,9 +1241,7 @@ async function importPostViewBatch(
     const nobodyAsked: UnrequestedImport | undefined =
       unrequested.size > 0 ? { road: 'atproto', origin } : undefined;
     unrequestedOf = ({ did }) => (unrequested.has(did) ? nobodyAsked : undefined);
-    const storedHistories = consultsStoredNotes(origin)
-      ? await loadStoredAuthorHistories(unrequested)
-      : undefined;
+    const storedHistories = await loadImportHistories(origin, unrequested);
     candidates = admitImports(
       candidates.map((candidate) => ({
         ...candidate,

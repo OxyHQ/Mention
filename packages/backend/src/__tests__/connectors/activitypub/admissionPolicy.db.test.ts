@@ -79,6 +79,7 @@ import {
 } from '../../../connectors/activitypub/outbox.service';
 import {
   findUnrequestedAuthors,
+  loadImportHistories,
   PROBATION_POST_LIMIT,
 } from '../../../connectors/shared/admissionPolicy';
 import { metrics } from '../../../utils/metrics';
@@ -355,6 +356,14 @@ describe('the public statuses of a stranger, read for a signed-out view', () => 
 });
 
 describe('stored account notes and a walk of public statuses', () => {
+  const signals = config.quality.signals;
+  beforeEach(() => {
+    (config.quality as { signals: string }).signals = 'shadow';
+  });
+  afterEach(() => {
+    (config.quality as { signals: string }).signals = signals;
+  });
+
   const walk = async (options: {
     anonymousViewer?: boolean;
     importReason: 'discovery_backfill' | 'requested_profile';
@@ -378,6 +387,19 @@ describe('stored account notes and a walk of public statuses', () => {
   it('reads none for a profile somebody opened', async () => {
     expect(await walk({ importReason: 'requested_profile', anonymousViewer: true })).toEqual([]);
   });
+
+  it.each(['accepted', 'pending'] as const)(
+    'reads none for a relayed member somebody here follows (%s)',
+    async (status) => {
+      const member = `${scope.origin}/users/member`;
+      await seedFollow(scope, { remoteActorUri: member, direction: 'outbound', status });
+      mocks.noteReads.length = 0;
+
+      await loadImportHistories('discovery_backfill', [ACTOR_URI, member]);
+
+      expect(mocks.noteReads).toEqual([[ACTOR_URI]]);
+    },
+  );
 });
 
 describe('findUnrequestedAuthors', () => {
