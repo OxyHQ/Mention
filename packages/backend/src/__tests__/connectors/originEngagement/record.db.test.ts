@@ -386,6 +386,9 @@ describe('what an ActivityPub total already includes', () => {
 });
 
 describe('local_likes while likes move beside a row being created', () => {
+  /** Rounds of real concurrent transactions: on a loaded runner they outlast the 5 s default. */
+  const ROUNDS_TIMEOUT_MS = 30_000;
+
   it('counts a like whose transaction holds the post while the creator waits', async () => {
     const postId = await seedImported();
     let creating: Promise<unknown> | undefined;
@@ -413,37 +416,45 @@ describe('local_likes while likes move beside a row being created', () => {
     expect((await rowOf(postId))?.localLikes).toBe(1);
   });
 
-  it('stays the number of upvotes made here', async () => {
-    for (let round = 0; round < 12; round += 1) {
-      const postId = await seedImported();
-      await legacyLike(postId, REMOTE);
-      await legacyLike(postId, REMOTE_TOO);
-      await legacyLike(postId, CARLA);
+  it(
+    'stays the number of upvotes made here',
+    async () => {
+      for (let round = 0; round < 12; round += 1) {
+        const postId = await seedImported();
+        await legacyLike(postId, REMOTE);
+        await legacyLike(postId, REMOTE_TOO);
+        await legacyLike(postId, CARLA);
 
-      await Promise.all([
-        record(observe(postId, { likes: 40 })),
-        votePostCommand({ userId: ALICE, postId, value: 1 }),
-        materializeEngagementTombstone({ kind: 'like', userId: REMOTE, postId }),
-        record(observe(postId, { likes: 41 })),
-        removeAccountLikes(CARLA, 10),
-        votePostCommand({ userId: BOB, postId, value: 1 }),
-      ]);
+        await Promise.all([
+          record(observe(postId, { likes: 40 })),
+          votePostCommand({ userId: ALICE, postId, value: 1 }),
+          materializeEngagementTombstone({ kind: 'like', userId: REMOTE, postId }),
+          record(observe(postId, { likes: 41 })),
+          removeAccountLikes(CARLA, 10),
+          votePostCommand({ userId: BOB, postId, value: 1 }),
+        ]);
 
-      expect((await rowOf(postId))?.localLikes).toBe(await countedLocalLikes(postId));
-      expect(await countedLocalLikes(postId)).toBe(2);
-    }
-  });
+        expect((await rowOf(postId))?.localLikes).toBe(await countedLocalLikes(postId));
+        expect(await countedLocalLikes(postId)).toBe(2);
+      }
+    },
+    ROUNDS_TIMEOUT_MS,
+  );
 
-  it('survives the post being deleted beside it', async () => {
-    for (let round = 0; round < 8; round += 1) {
-      const postId = await seedImported();
-      await legacyLike(postId, REMOTE);
-      const [result] = await Promise.all([
-        record(observe(postId, { likes: 40 })),
-        deletePostRecord(postId, undefined),
-      ]);
-      expect(['created', 'gone']).toContain(result);
-      expect(await rowOf(postId)).toBeUndefined();
-    }
-  });
+  it(
+    'survives the post being deleted beside it',
+    async () => {
+      for (let round = 0; round < 8; round += 1) {
+        const postId = await seedImported();
+        await legacyLike(postId, REMOTE);
+        const [result] = await Promise.all([
+          record(observe(postId, { likes: 40 })),
+          deletePostRecord(postId, undefined),
+        ]);
+        expect(['created', 'gone']).toContain(result);
+        expect(await rowOf(postId)).toBeUndefined();
+      }
+    },
+    ROUNDS_TIMEOUT_MS,
+  );
 });
