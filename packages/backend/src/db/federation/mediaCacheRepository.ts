@@ -112,6 +112,21 @@ export async function findPostMediaHolders(
     .limit(MEDIA_HOLDER_LIMIT);
 }
 
+/**
+ * Forget that these posts' media was deliberately left at the origin, so a later
+ * view may queue a copy of it. The stored items keep their remote URLs.
+ */
+export async function clearOriginOnlyMedia(
+  postIds: readonly string[],
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  if (postIds.length === 0) return;
+  await db
+    .update(postMedia)
+    .set({ cachedFromFederation: null })
+    .where(and(inArray(postMedia.postId, [...postIds]), eq(postMedia.cachedFromFederation, false)));
+}
+
 /** Bump `last_accessed_at` on an existing row. A missing row is a no-op. */
 export async function touchMediaCacheAccess(
   remoteUrl: string,

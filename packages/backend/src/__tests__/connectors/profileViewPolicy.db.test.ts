@@ -5,6 +5,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import express from 'express';
 import request from 'supertest';
 import { MtnConfig } from '@mention/shared-types';
@@ -88,7 +89,8 @@ import {
   finishViewRead,
   profileViewHost,
 } from '../../connectors/profileViewAdmission';
-import { closePostgres, connectPostgres } from '../../db/postgres';
+import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
+import { federatedActors } from '../../db/schema/federation';
 import { metrics } from '../../utils/metrics';
 import {
   clearFederationScope,
@@ -568,6 +570,53 @@ describe('Bluesky starter packs, feeds and history on view', () => {
       DID,
     ]);
   });
+
+  it.each([
+    ['an account that could not be resolved', 60 * 60 * 1000, { posts: [], unread: true }],
+    ['a catch-up the stream asked for', 50 * 365 * 24 * 60 * 60 * 1000, { posts: [] }],
+  ])('leaves %s owed a periodic read', async (_label, age, result) => {
+    config.federation.followedPollBackoff = 'enforce';
+    await seedBluesky({ lastOutboxSyncAt: new Date(Date.now() - age) });
+    await follow(DID, 'atproto');
+    mocks.fetchPosts.mockResolvedValue(result);
+
+    await view('sky', SIGNED_IN);
+    await settle();
+
+    expect(await redis.zRangeByScore('federation:atproto:failed-reads', '-inf', '+inf')).toEqual([
+      DID,
+    ]);
+  });
+
+  it.each([
+    ['shadow', 'pending'],
+    ['off', 'pending'],
+    ['enforce', 'complete'],
+  ] as const)(
+    'leaves a history walk cut short on probation, with admission %s, %s',
+    async (mode, status) => {
+      const federation = config.federation as { importAdmission: string };
+      const configured = federation.importAdmission;
+      federation.importAdmission = mode;
+      await seedBluesky();
+      await getDb()
+        .update(federatedActors)
+        .set({
+          outboxBackfillStatus: 'complete',
+          outboxBackfillCursorUrl: 'older',
+          outboxBackfillPageCount: 1,
+        })
+        .where(eq(federatedActors.uri, DID));
+      try {
+        await view('sky', SIGNED_IN);
+        await settle();
+      } finally {
+        federation.importAdmission = configured;
+      }
+
+      expect((await readActor(DID))?.outboxBackfill.status).toBe(status);
+    },
+  );
 });
 
 describe('GET /federation/actor/posts', () => {

@@ -64,7 +64,11 @@ longest-waiting first, `FOLLOWED_SYNC_CONCURRENCY` at a time.
 - **A failed read is still stamped** (the profile-view rule). The account goes to
   the back of the queue rather than being retried every tick. With the poll
   backoff enforced it is also remembered in Redis (`connectors/atproto/failedReads.ts`), so it is
-  read again after 15 minutes, with the wide page, instead of after 6 hours.
+  read again after 15 minutes, with the wide page, instead of after 6 hours. A
+  read fails when the AppView cannot be read, and also when the account cannot be
+  resolved to a profile with an Oxy user. The read that answers a catch-up
+  (below) is repeated once the same way, since the AppView may not have had the
+  post yet.
 - **A read with nothing new writes only that stamp.** Posts already stored cost no
   profile read, and an unchanged profile does not rewrite its actor row for 12
   hours.
@@ -84,7 +88,8 @@ hours while both hold (a read after a wait asks for 100 items, one request):
 
 Nobody is backed off while the failed reads cannot be read from Redis. A profile
 view of a followed account that is owed a read after a wait asks for the wide
-page itself, and a failed one joins the periodic retry (`connectors/atproto/viewRead.ts`).
+page itself, and a failed or catch-up one joins the periodic retry
+(`connectors/atproto/viewRead.ts`).
 
 The stream does not cover two things the read did, so under `enforce`:
 
@@ -108,7 +113,9 @@ run, and stops at `HISTORY_MAX_PAGES` pages, the per-account cap, or at the end
 of the feed. With `FEDERATION_IMPORT_ADMISSION=enforce`
 ([federation-behaviors](./federation-behaviors.md)), the walk of an account nobody
 follows is one page of `PROBATION_POST_LIMIT` items; it is marked `complete` with its
-cursor kept, and a follow resumes it from there. Progress is in the `outbox_backfill_*` columns the ActivityPub walk
+cursor kept, which says it was cut short. A follow (of the account, or of its
+Bridgy Fed actor) starts it again from the newest page, so what that page refused
+is met again; with admission switched back, so does a profile view. Progress is in the `outbox_backfill_*` columns the ActivityPub walk
 uses: the cursor holds the AppView's opaque cursor, and a lease stops two tasks
 from walking the same account. An account is a candidate when someone follows
 it, or when someone has opened it and its whole history is at most
