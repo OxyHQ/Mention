@@ -1,0 +1,85 @@
+// What crosses from React Native's Notifications into the island, as JSON (`Codable`): the filter
+// tabs, the rows as the screen lists them (a time bucket's header, or a notification, grouped),
+// the empty state, every string already in the reader's language.
+// `components/notifications/island/notificationsIslandData.ts` writes the same shapes.
+//
+// The intents are the feed's (`FeedIntent`), the subject in `postId`:
+// - `open` (a row), `actor` (its avatar), `menu` (a long press: mark read, delete), `toggle` (a
+//   group's "Show all"/"Show less"), `actorAt` (an actor of an opened group, `href` its index),
+//   `accept`/`decline` (a collaboration invite), each by the row's key;
+// - `tab` (`href` the tab's id), `pokes` (the Pokes tab's header), `refresh` (a pull), `more`
+//   (the list's end).
+
+import FeedIsland
+
+/// A filter tab (`notifications.tabs.*`) and its unread count.
+public struct NotificationTab: Codable, Equatable {
+  public let id: String
+  public let label: String
+  public var count: Int = 0
+}
+
+/// An actor of a group: in the collapsed strip (its avatar), and in the opened list (with its name).
+public struct NotificationActor: Codable, Equatable {
+  public var name: String = ""
+  public var avatar: String? = none
+}
+
+/// A row of the list: a time bucket's header (`header` set), or a notification.
+public struct NotificationRow: Codable, Identifiable, Equatable {
+  public let id: String
+  /// "TODAY", "THIS WEEK": a header row's label (the screen's section).
+  public var header: String? = none
+  /// The notification's `type` (`like`, `reply`, `follow`, `poke`, `private_mention`, …): its
+  /// badge's glyph and colour (`notificationDescriptors`).
+  public var type: String = ""
+  /// The byline: the actor's name, or the grouped actors' ("A, B and 3 others").
+  public var name: String = ""
+  /// The actor's `@handle`, when the byline is one actor with a display name.
+  public var handle: String? = none
+  /// The one actor's verified mark (a group's byline has none).
+  public var verified: Bool = false
+  public var avatar: String? = none
+  /// "11m": the relative time (`formatRelativeTime`, short).
+  public var time: String = ""
+  /// "For Mention News": the channel whose inbox this arrived in, when it is not the reader's.
+  public var channel: String? = none
+  /// "poked you": the type's action phrase.
+  public var action: String = ""
+  /// The post's text, for a type that previews it.
+  public var preview: String? = none
+  /// The post's first picture, a 48 square at the row's end.
+  public var thumbnail: String? = none
+  public var unread: Bool = false
+  /// A group's collapsed strip: up to three avatars, then "+N" (`extra`).
+  public var strip: [NotificationActor] = []
+  public var extra: Int = 0
+  /// A group the reader can open ("Show all"), and whether it is open (its actors listed).
+  public var expandable: Bool = false
+  public var expanded: Bool = false
+  public var actors: [NotificationActor] = []
+  /// A collaboration invite: `pending` (Accept and Decline), `accepted` or `declined`.
+  public var collab: String? = none
+  /// An invite's answer in flight: its buttons are disabled.
+  public var busy: Bool = false
+}
+
+/// The screen's strings that are not a row's.
+public struct NotificationLabels: Codable, Equatable {
+  public var showAll: String = "Show all"
+  public var showLess: String = "Show less"
+  public var accept: String = "Accept"
+  public var decline: String = "Decline"
+  public var accepted: String = "You accepted"
+  public var declined: String = "You declined"
+  /// The Pokes tab's header ("Poke back & discover people", "Suggested follows, …").
+  public var pokesTitle: String = ""
+  public var pokesSubtitle: String = ""
+}
+
+/// The empty state of the chosen tab: its sticker's still, title and subtitle.
+public struct NotificationEmpty: Codable, Equatable {
+  public var title: String = ""
+  public var subtitle: String = ""
+  public var sticker: String? = none
+}
