@@ -1,5 +1,5 @@
 import { DeliveryAuthorizationDeniedError } from '@oxy.so/federation/node';
-import { Worker, type Job, UnrecoverableError } from 'bullmq';
+import { Worker, type Job, UnrecoverableError, DelayedError } from 'bullmq';
 import { getQueueConnection, isQueueEnabled, closeQueueConnection } from './connection';
 import { closeQueues, getDeliveryQueue, getInboxQueue } from './queues';
 import { settlePayload } from './capacity';
@@ -29,6 +29,13 @@ import {
   POST_PAGE_EDGE_PURGE_WORKER_CONCURRENCY,
   POST_PAGE_EDGE_PURGE_RATE_MAX,
   POST_PAGE_EDGE_PURGE_RATE_DURATION_MS,
+  FEDERATION_FOLLOW_SYNC_QUEUE,
+  FOLLOW_SYNC_WORKER_CONCURRENCY,
+  FOLLOW_SYNC_BACKOFF_BASE_MS,
+  FOLLOW_SYNC_BACKOFF_MAX_MS,
+  FOLLOW_SYNC_THROTTLED_WAIT_MS,
+  FOLLOW_SYNC_RATE_MAX,
+  FOLLOW_SYNC_RATE_DURATION_MS,
 } from './constants';
 import type {
   InboxJobData,
@@ -41,6 +48,7 @@ import type {
   AccountErasureJobData,
   SubscriberNotificationJobData,
   PostPageEdgePurgeJobData,
+  FollowSyncJobData,
 } from './types';
 import { runSubscriberNotificationJob } from '../services/notifications/subscriberNotifications';
 import { logger } from '../utils/logger';
@@ -59,6 +67,14 @@ import { processAccountErasure } from '../services/accounts/accountErasure/Accou
 import { findErasedAccountUsernames } from '../db/accountErasures/accountErasureRepository';
 import { processPostPageEdgePurgeJob } from '../services/webshell/postPageEdgePurgeJob';
 import { isPostPageEdgePurgeEnabled } from '../services/webshell/postPageEdgePurge';
+import { convergeFollowPair } from '../services/federation/followSync/converge';
+import {
+  FollowSyncDeferredError,
+  followSyncErrorReason,
+  isOxyRateLimited,
+  oxyRetryAfterMs,
+} from '../services/federation/followSync/errors';
+import { config } from '../config';
 
 /**
  * BullMQ consumers (workers) for the federation queues.
@@ -86,6 +102,7 @@ let mediaMetadataEnrichWorker: Worker<MediaMetadataEnrichJobData> | null = null;
 let accountErasureWorker: Worker<AccountErasureJobData> | null = null;
 let subscriberNotificationWorker: Worker<SubscriberNotificationJobData> | null = null;
 let postPageEdgePurgeWorker: Worker<PostPageEdgePurgeJobData> | null = null;
+let followSyncWorker: Worker<FollowSyncJobData> | null = null;
 let workersStarted = false;
 
 /**
@@ -276,6 +293,50 @@ export async function processAccountErasureJob(job: Job<AccountErasureJobData>):
 }
 
 /**
+ * Converge one follow pair from the state Oxy answers now
+ * (`services/federation/followSync/`). It throws unless the pair converged, so
+ * the queue retries it. A pair that only has to wait (the sync's budget, a Follow
+ * still being sent, Oxy's rate limit) goes back to the delayed jobs without
+ * spending an attempt.
+ */
+export async function processFollowSyncJob(
+  job: Job<FollowSyncJobData>,
+  token?: string,
+): Promise<void> {
+  try {
+    await convergeFollowPair(job.data);
+  } catch (error) {
+    let waitMs: number;
+    if (error instanceof FollowSyncDeferredError) waitMs = error.retryInMs;
+    else if (isOxyRateLimited(error)) {
+      waitMs = Math.max(oxyRetryAfterMs(error) ?? 0, FOLLOW_SYNC_THROTTLED_WAIT_MS);
+    } else throw error;
+    await job.moveToDelayed(Date.now() + waitMs, token);
+    throw new DelayedError();
+  }
+}
+
+/** How long before a failed follow retry runs again: doubling from 30 s, capped. */
+export function followSyncBackoff(attemptsMade: number): number {
+  return Math.min(
+    FOLLOW_SYNC_BACKOFF_BASE_MS * 2 ** Math.max(attemptsMade - 1, 0),
+    FOLLOW_SYNC_BACKOFF_MAX_MS,
+  );
+}
+
+/** Say so when a follow retry has used its last attempt: nothing else tries the pair again. */
+export function reportExhaustedFollowSyncJob(
+  job: Job<FollowSyncJobData> | undefined,
+  error: Error,
+): void {
+  if (!job || job.attemptsMade < (job.opts.attempts ?? 1)) return;
+  logger.error(
+    '[FollowSync] a follow used its last retry and is left as it is until the pair changes again; the divergence report counts it',
+    { attempts: job.attemptsMade, reason: followSyncErrorReason(error) },
+  );
+}
+
+/**
  * Dispatch a periodic job to the matching FederationJobScheduler task method.
  * The task implementations are unchanged — only the scheduling transport moved
  * to BullMQ.
@@ -448,6 +509,23 @@ export function startWorkers(): void {
       )
     : null;
 
+  // Only while enforcing: the retries write follows. In any other mode they wait
+  // in the queue, as the cursor waits, until enforce is back.
+  followSyncWorker =
+    config.federation.followSync === 'enforce'
+      ? new Worker<FollowSyncJobData>(
+          FEDERATION_FOLLOW_SYNC_QUEUE,
+          withShortFailures(processFollowSyncJob),
+          {
+            connection,
+            concurrency: FOLLOW_SYNC_WORKER_CONCURRENCY,
+            limiter: { max: FOLLOW_SYNC_RATE_MAX, duration: FOLLOW_SYNC_RATE_DURATION_MS },
+            settings: { backoffStrategy: followSyncBackoff },
+          },
+        )
+      : null;
+  followSyncWorker?.on('failed', reportExhaustedFollowSyncJob);
+
   releasePayloadWhenFinished(inboxWorker, getInboxQueue, ({ activity, verifiedActorUri }) => ({
     verifiedActorUri: short(verifiedActorUri),
     activity: { id: short(activity?.id), type: short(activity?.type) },
@@ -468,6 +546,7 @@ export function startWorkers(): void {
     subscriberNotificationWorker,
     ...(instagramGraphSyncWorker ? [instagramGraphSyncWorker] : []),
     ...(postPageEdgePurgeWorker ? [postPageEdgePurgeWorker] : []),
+    ...(followSyncWorker ? [followSyncWorker] : []),
   ]) {
     worker.on('failed', (job, err) => {
       // "Oxy has not finished the metadata yet" is the enrich job's deliberate
@@ -494,7 +573,7 @@ export function startWorkers(): void {
   startQueueMetrics();
 
   logger.info(
-    'Queue workers started (inbox, delivery, periodic, sharing-cleanup, media-metadata-enrich, account-erasure, subscriber-notifications, instagram-graph-sync, post-page-edge-purge)',
+    'Queue workers started (inbox, delivery, periodic, sharing-cleanup, media-metadata-enrich, account-erasure, subscriber-notifications, instagram-graph-sync, post-page-edge-purge, federation-follow-sync)',
   );
 }
 
@@ -519,6 +598,7 @@ export async function shutdownQueues(): Promise<void> {
     | Worker<SubscriberNotificationJobData>
     | Worker<InstagramGraphSyncJobData>
     | Worker<PostPageEdgePurgeJobData>
+    | Worker<FollowSyncJobData>
   > = [];
   if (inboxWorker) workers.push(inboxWorker);
   if (deliveryWorker) workers.push(deliveryWorker);
@@ -529,6 +609,7 @@ export async function shutdownQueues(): Promise<void> {
   if (subscriberNotificationWorker) workers.push(subscriberNotificationWorker);
   if (instagramGraphSyncWorker) workers.push(instagramGraphSyncWorker);
   if (postPageEdgePurgeWorker) workers.push(postPageEdgePurgeWorker);
+  if (followSyncWorker) workers.push(followSyncWorker);
 
   await Promise.allSettled(workers.map((w) => w.close()));
 
@@ -541,6 +622,7 @@ export async function shutdownQueues(): Promise<void> {
   subscriberNotificationWorker = null;
   instagramGraphSyncWorker = null;
   postPageEdgePurgeWorker = null;
+  followSyncWorker = null;
   workersStarted = false;
 
   await closeQueues();

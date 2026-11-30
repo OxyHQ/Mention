@@ -140,6 +140,8 @@ const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
   // Whole-table aggregates over `posts` (NodeInfo, #1748): any concurrent fixture insert moves them.
   { name: 'measureNodeinfoStatistics', call: /\bmeasureNodeinfoStatistics\s*\(/ },
   { name: 'reportNodeinfoAuthors', call: /\breportNodeinfoAuthors\s*\(/ },
+  // Reads every outbound follow row: another file's follows would be in its counts.
+  { name: 'reportFollowDivergence', call: /\breportFollowDivergence\s*\(/ },
   // The Bluesky pull jobs select every due atproto actor and stamp it.
   { name: 'syncFollowedAtprotoAccounts', call: /\bsyncFollowedAtprotoAccounts\s*\(/ },
   // The history walk takes the next due actors of the whole table and writes their progress.

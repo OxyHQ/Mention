@@ -223,4 +223,19 @@ describe('persisted-resource federation authorization', () => {
   it('lists the context of the installed engine', () => {
     expect([context33, context34]).toContainEqual(AP_CONTEXT);
   });
+
+  // The upgrade to the 3.4.0 engine: what the 3.3.0 release left queued is no
+  // longer the installed context, and is delivered all the same.
+  it('delivers what the 3.3.0 release queued, on the 3.4.0 engine', async () => {
+    expect(AP_CONTEXT).toEqual(context34);
+    const follow = { id: `${actor}/follows/1`, type: 'Follow', actor, object: note };
+    const envelope = { '@context': context33, actor };
+    for (const activity of [
+      queuedUndo(context33),
+      { ...envelope, id: `${note}/delete`, type: 'Delete', object: note },
+      { ...envelope, id: `${actor}/accepts/1`, type: 'Accept', object: follow },
+    ]) {
+      expect(await authorize(activity)).toBe(true);
+    }
+  });
 });

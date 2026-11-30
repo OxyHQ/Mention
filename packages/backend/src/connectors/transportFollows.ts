@@ -127,7 +127,7 @@ export function backfillFollowedTransport(
 }
 
 /** The spelling of a follow target a stored actor is found by: its URI, or its `acct`. */
-function storedActorRef(target: string): string {
+export function storedActorRef(target: string): string {
   if (isAbsoluteHttpUrl(target)) return target;
   if (isAtUri(target)) return storedActorRef(target.slice('at://'.length).split('/')[0]);
   if (isAtprotoHandle(target)) return target.toLowerCase();
@@ -155,9 +155,10 @@ async function findTransportFollows(
 /** Whether a stored follow still does its job, so that nothing needs sending. */
 async function followStands(
   row: FederatedFollowRecord,
-  resendStalePending: boolean,
+  { resendStalePending = false, unsentRowId }: StandingFollowOptions = {},
 ): Promise<boolean> {
   if (row.status === 'rejected') return false;
+  if (row.status === 'pending' && row.id === unsentRowId) return false;
   // An atproto or Instagram follow is a local subscription, synced through the
   // actor stored under its id. One recorded while that actor could not be read
   // does nothing.
@@ -171,7 +172,41 @@ async function followStands(
   return (await findActorByUri(row.remoteActorUri)) !== null;
 }
 
-export interface EnsureTransportFollowOptions {
+/**
+ * The stored follow of `target` that still does its job, or `null` when a follow
+ * is owed. Reads only what is stored.
+ */
+export async function findStandingTransportFollow(
+  followerOxyUserId: string,
+  target: string,
+  options: StandingFollowOptions = {},
+): Promise<FederatedFollowRecord | null> {
+  return firstStanding(await findTransportFollows(followerOxyUserId, target), options);
+}
+
+async function firstStanding(
+  rows: readonly FederatedFollowRecord[],
+  options: StandingFollowOptions,
+): Promise<FederatedFollowRecord | null> {
+  for (const row of rows) {
+    if (await followStands(row, options)) return row;
+  }
+  return null;
+}
+
+/** What makes a stored follow count as owed again. */
+export interface StandingFollowOptions {
+  /**
+   * Something asked for this follow just now (a person, or a new follow event),
+   * not a re-read: an ActivityPub Follow is sent again if it has been pending for
+   * over 24 h, or never left because its actor is not stored.
+   */
+  resendStalePending?: boolean;
+  /** A `pending` row whose Follow is known never to have reached a delivery queue. */
+  unsentRowId?: string;
+}
+
+export interface EnsureTransportFollowOptions extends StandingFollowOptions {
   /** The connector that owns the target, when the caller already resolved it. */
   connector?: NetworkConnector<PostContent>;
   /**
@@ -179,12 +214,6 @@ export interface EnsureTransportFollowOptions {
    * or the subscription has its actor, so that a retry sends it again.
    */
   durable?: boolean;
-  /**
-   * Something asked for this follow just now (a person, or a new follow event),
-   * not a re-read: an ActivityPub Follow is sent again if it has been pending for
-   * over 24 h, or never left because its actor is not stored.
-   */
-  resendStalePending?: boolean;
 }
 
 /** `actorUri` is the id the follow is stored under. */
@@ -205,10 +234,9 @@ export async function ensureTransportFollow(
   options: EnsureTransportFollowOptions = {},
 ): Promise<EnsuredTransportFollow> {
   const rows = await findTransportFollows(follower.oxyUserId, target);
-  for (const row of rows) {
-    if (await followStands(row, options.resendStalePending === true)) {
-      return { sent: false, actorUri: row.remoteActorUri, status: row.status };
-    }
+  const standing = await firstStanding(rows, options);
+  if (standing) {
+    return { sent: false, actorUri: standing.remoteActorUri, status: standing.status };
   }
 
   const connector = options.connector ?? (await resolveTargetConnector(target));
@@ -221,7 +249,7 @@ export async function ensureTransportFollow(
   // row even when the actor could not be read.
   if (options.durable && connector.id !== 'activitypub') {
     const row = await findFollow(follower.oxyUserId, actorUri, 'outbound');
-    if (!row || !(await followStands(row, false))) {
+    if (!row || !(await followStands(row))) {
       throw new Error('The follow subscription was recorded without its actor');
     }
   }
