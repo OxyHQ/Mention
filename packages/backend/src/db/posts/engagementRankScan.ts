@@ -198,27 +198,40 @@ export interface EngagementRankScan {
   oneSnapshot?: true;
   /**
    * What makes two scans of this lane cost the same (the video lane passes
-   * `popularVideoScanKey`: languages and media filters). A scan whose positive
-   * run came back short on a first page (no `after`) is remembered under it for
-   * {@link SHORT_POSITIVE_MEMORY_MS}, and the next first page with that key reads
-   * with the single query instead (see {@link selectBanded}).
+   * `popularVideoScanKey`: languages and media filters). With it, a first page
+   * (no `after`, whole posts) reads banded only once this key's positive run is
+   * KNOWN to fill a page; until then it reads with the single query, whose rows
+   * say whether it does (see {@link selectBanded}).
    */
   costKey?: string;
+  /**
+   * Read with the single query even where the lane reads the side table: the
+   * caller knows the banded read would be slower for this page (the video lane's
+   * continuation pages near the end of a short positive run). Both reads return
+   * the same rows, so this only chooses the cheaper one.
+   */
+  readSingle?: boolean;
 }
 
 /**
- * How long a short positive run is remembered. The single query is exact on its
- * own, so the memory only ever chooses which of two equal answers is cheaper to
- * read; a stale entry costs time, never a different page.
+ * How long what a key's first page showed is remembered. Either read is exact on
+ * its own, so the memory only ever chooses which of two equal answers is cheaper
+ * to read; a stale entry costs time, never a different page.
  */
-const SHORT_POSITIVE_MEMORY_MS = 60 * 60 * 1000;
+const POSITIVE_RUN_MEMORY_MS = 60 * 60 * 1000;
 /** Cost keys come from request headers (languages), so what is remembered is capped. */
-const MAX_SHORT_POSITIVE_KEYS = 200;
-const shortPositiveRuns = new Map<string, number>();
+const MAX_POSITIVE_RUN_KEYS = 200;
+/** Per cost key: whether its first page's positive run filled the page, and until when that holds. */
+const positiveRunFills = new Map<string, { fills: boolean; until: number }>();
 
-/** Test seam: forget every remembered short positive run. */
-export function forgetShortPositiveRuns(): void {
-  shortPositiveRuns.clear();
+function rememberPositiveRun(costKey: string, fills: boolean): void {
+  if (positiveRunFills.size >= MAX_POSITIVE_RUN_KEYS) positiveRunFills.clear();
+  positiveRunFills.set(costKey, { fills, until: Date.now() + POSITIVE_RUN_MEMORY_MS });
+}
+
+/** Test seam: forget what every cost key's first page showed. */
+export function forgetPositiveRuns(): void {
+  positiveRunFills.clear();
 }
 
 /** A `posts` row plus the composite it was ordered by. */
@@ -387,25 +400,40 @@ async function selectBanded(
   if (score === undefined || score >= 0) included.push('zero_run');
   included.push('negative_run');
 
+  // The caller knows the banded read would lose here (the video lane's tail
+  // model, `videoLanguageWindow.ts`): the single query, which is exact on its own.
+  if (scan.readSingle) return selectSingleQuery(scan, selection);
+
   if (included[0] === 'positive_run') {
-    // A scan this short is one whose candidates are few in ALL of `posts` (a
-    // rarely posted language with a rare media filter: Finnish square videos).
-    // The single query reads those few once, through the language index, and
-    // ranks them; the banded read would walk the side table's whole positive run
-    // for them and then read the same posts again for the zero run.
+    // A scan whose positive run is short is one whose candidates are few in ALL
+    // of `posts` (a rarely posted language with a rare media filter: Finnish
+    // square videos). The single query reads those few once, through the language
+    // index, and ranks them; the banded read would walk the side table's whole
+    // positive run for them and then read the same posts again for the zero run.
+    // So a key reads banded only once it is KNOWN to fill a page, and the single
+    // query is what finds that out, at no extra statement: its page is all
+    // positive exactly when the positive run fills it. A key never pays for the
+    // banded read's failure before it is known (the single query IS the read
+    // without the side table).
     // First pages only: a later page of a well-populated scan can find the
     // positive run nearly spent, and that says nothing about its first page.
-    const costKey = scan.after ? undefined : scan.costKey;
-    const remembered = costKey ? shortPositiveRuns.get(costKey) : undefined;
-    if (remembered !== undefined && remembered > Date.now()) {
-      return selectSingleQuery(scan, selection);
+    const costKey = scan.after || selection !== 'post' ? undefined : scan.costKey;
+    if (costKey) {
+      const known = positiveRunFills.get(costKey);
+      if (!known || known.until <= Date.now() || !known.fills) {
+        const page = (await selectSingleQuery(scan, selection)) as EngagementRankedPost[];
+        rememberPositiveRun(
+          costKey,
+          page.length === scan.limit && page.every((row) => row.engagementScore > 0),
+        );
+        return page;
+      }
     }
     const rows = await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
     if (rows.length === scan.limit) return rows;
-    if (costKey) {
-      if (shortPositiveRuns.size >= MAX_SHORT_POSITIVE_KEYS) shortPositiveRuns.clear();
-      shortPositiveRuns.set(costKey, Date.now() + SHORT_POSITIVE_MEMORY_MS);
-    }
+    // Known to fill, and did not (fewer listed posts, a reader's seen set): the
+    // next first pages with this key read with the single query again.
+    if (costKey) rememberPositiveRun(costKey, false);
     if (scan.oneSnapshot && scan.db) {
       // The same snapshot as the rows just read, so they ARE the whole positive
       // run: read only what follows it. Re-reading the positive run in one

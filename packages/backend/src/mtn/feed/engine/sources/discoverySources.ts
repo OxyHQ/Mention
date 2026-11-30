@@ -47,6 +47,7 @@ import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
 import {
   newestVideoWindowSql,
   popularVideoScanKey,
+  videoContinuationReadsSingle,
   scanChronologicalVideos,
   scanPopularVideos,
 } from './videoLanguageWindow';
@@ -630,7 +631,7 @@ function selectPopularRows(
   after: EngagementRankKeyset | undefined,
   cap: number,
   /** `EngagementRankScan.oneSnapshot` and `costKey`, for the video lane's exact scan. */
-  hints: Pick<EngagementRankScan, 'oneSnapshot' | 'costKey'> = {},
+  hints: Pick<EngagementRankScan, 'oneSnapshot' | 'costKey' | 'readSingle'> = {},
 ): Promise<EngagementRankedPost[]> {
   return selectPostsByEngagementRank({
     ...hints,
@@ -767,7 +768,14 @@ export const popularVideosSource: SourceModule = {
     const costKey = popularVideoScanKey(ctx);
     const scan = (db: DatabaseOrTransaction, predicate: SQL, oneSnapshot?: true) => {
       const { where, scope, after } = popularContinuation('popularVideos', predicate, ctx);
-      return selectPopularRows(db, where, scope, undefined, after, cap, { oneSnapshot, costKey });
+      // A continuation page near the end of the positive run reads with the
+      // single query (`videoContinuationReadsSingle`).
+      const readSingle = after ? videoContinuationReadsSingle(ctx, after.score, cap) : undefined;
+      return selectPopularRows(db, where, scope, undefined, after, cap, {
+        oneSnapshot,
+        costKey,
+        readSingle,
+      });
     };
     const rows = await scanPopularVideos(
       {
