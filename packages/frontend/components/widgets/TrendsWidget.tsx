@@ -1,6 +1,4 @@
-import { Button } from '@oxy.so/bloom/button';
 import { useCallback, useEffect, useMemo } from 'react';
-import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Text } from '@oxy.so/bloom/typography';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
@@ -13,6 +11,8 @@ import type { Trend } from '@/interfaces/Trend';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
 import { TrendItemRow, TrendItemRowSkeleton } from '@/components/trending/TrendItemRow';
+
+import { Button as LButton, Embed, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles(() => ({
   trendName: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
@@ -87,61 +87,30 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
   // "Show more" button below them — so the widgets under this one stay put
   // when the trends arrive.
   const content = !hasSettled ? (
-    <View className="gap-2">
-      <View>
-        {Array.from({ length: MAX_TRENDS_DISPLAYED }).map((_, i) => (
-          <TrendItemRowSkeleton key={i} showBorder={i < MAX_TRENDS_DISPLAYED - 1} />
-        ))}
-      </View>
-      <Skeleton.Box width={88} height={SHOW_MORE_HEIGHT} borderRadius={SHOW_MORE_HEIGHT / 2} />
-    </View>
+    toElement(VStack(VStack(Embed(Array.from({ length: MAX_TRENDS_DISPLAYED }).map((_, i) => (
+      <TrendItemRowSkeleton key={i} showBorder={i < MAX_TRENDS_DISPLAYED - 1} />
+    )))), Embed(<Skeleton.Box width={88} height={SHOW_MORE_HEIGHT} borderRadius={SHOW_MORE_HEIGHT / 2} />)).spacing('sm'))
   ) : (
-    <View className="gap-2">
-      <View>
-        {summary ? (
-          <Text
-            variant="caption-1-regular"
-            style={{ marginBottom: 4, color: theme.colors.textSecondary }}
-            numberOfLines={2}
-          >
-            {summary}
-          </Text>
-        ) : null}
-        {visibleTrends.slice(0, MAX_TRENDS_DISPLAYED).map((trend: Trend, index: number) => {
-          const isLast = index === Math.min(visibleTrends.length, MAX_TRENDS_DISPLAYED) - 1;
-          return (
-            <TrendItemRow
-              key={trend.id}
-              trend={trend}
-              // Position in what the reader actually sees — this list is capped
-              // at five and has the hidden trends filtered out of it, so the
-              // batch-wide `trend.rank` would show gaps here.
-              ordinal={index + 1}
-              onPress={handleTrendPress}
-              getMenuActions={getTrendMenuActions}
-              showBorder={!isLast}
-            />
-          );
-        })}
-      </View>
-      <Button
-        appearance="plain"
-        size="sm"
-        onPress={handleMorePress}
-        style={{ alignSelf: 'flex-start' }}
-      >
-        Show more
-      </Button>
-    </View>
+    toElement(VStack(VStack(summary ? LText(summary).margin('bottom', 'xs').foreground('muted').font('caption-1').lines(2) : null, Embed(visibleTrends.slice(0, MAX_TRENDS_DISPLAYED).map((trend: Trend, index: number) => {
+      const isLast = index === Math.min(visibleTrends.length, MAX_TRENDS_DISPLAYED) - 1;
+      return (
+        <TrendItemRow
+          key={trend.id}
+          trend={trend}
+          // Position in what the reader actually sees — this list is capped
+          // at five and has the hidden trends filtered out of it, so the
+          // batch-wide `trend.rank` would show gaps here.
+          ordinal={index + 1}
+          onPress={handleTrendPress}
+          getMenuActions={getTrendMenuActions}
+          showBorder={!isLast}
+        />
+      );
+    }))), LButton(LText('Show more')).style('plain').size('sm').onPress(handleMorePress).alignSelf('start')).spacing('sm'))
   );
 
   if (variant === 'inline') {
-    return (
-      <View className="px-4 pt-3 pb-2 border-b border-border">
-        <Text style={textStyles.trendName}>{t('discovery.trending')}</Text>
-        {content}
-      </View>
-    );
+    return toElement(VStack(Embed(<Text style={textStyles.trendName}>{t('discovery.trending')}</Text>), Embed(content)).padding('horizontal', 'lg').padding('top', 'md').padding('bottom', 'sm').border('border', 'thin', 'bottom'));
   }
 
   return (

@@ -18,7 +18,6 @@ import Svg, { Circle } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
 import type { BloomIconComponent } from '@oxy.so/bloom';
-import { Button } from '@oxy.so/bloom/button';
 import { RiCameraSwitchLine } from '@oxy.so/bloom/icons/RiCameraSwitchLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { RiFlashlightLine } from '@oxy.so/bloom/icons/RiFlashlightLine';
@@ -44,6 +43,7 @@ import {
 import { useVideoRecorder } from './useVideoRecorder';
 import type { LocalCapture } from './useCaptureUpload';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { Button as LButton, Embed, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles(() => ({
   control: { fontSize: 12, lineHeight: 16, color: '#ffffff' },
@@ -432,13 +432,9 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
             prompt would never appear, so the honest button is the one that goes
             back rather than one that silently does nothing. */}
         {permission.canAskAgain ? (
-          <Button onPress={requestPermission} size="lg">
-            {t('camera.permissionAllow', { defaultValue: 'Allow camera' })}
-          </Button>
+          toElement(LButton(LText(t('camera.permissionAllow', { defaultValue: 'Allow camera' }))).onPress(requestPermission).size('lg'))
         ) : (
-          <Button onPress={onClose} size="lg">
-            {t('common.close', { defaultValue: 'Close' })}
-          </Button>
+          toElement(LButton(LText(t('common.close', { defaultValue: 'Close' }))).onPress(onClose).size('lg'))
         )}
       </View>
     );
@@ -449,27 +445,23 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
   return (
     <View style={styles.root}>
       <GestureDetector gesture={pinch}>
-        <View style={StyleSheet.absoluteFill}>
-          {/* Preserve the native owner across mode changes: Expo CameraX disposal
-              unbinds the process-wide provider and can tear down a replacement
-              camera that React mounted before the old view's cleanup. */}
-          <CameraView
-            onCameraReady={() => cameraReady(mode, generation)}
-            onMountError={(event) => cameraError(event, generation)}
-            onRecordingProgress={(event) => recordingProgress(event, generation)}
-            ref={cameraRef}
-            style={StyleSheet.absoluteFill}
-            facing={facing}
-            mode={mode}
-            flash={flash}
-            // The torch is the flash's meaning DURING a recording: a still's
-            // flash fires once and would light nothing for a video.
-            enableTorch={recording && flash === 'on'}
-            zoom={zoom}
-          />
-        </View>
+        {toElement(VStack(/* Preserve the native owner across mode changes: Expo CameraX disposal
+                      unbinds the process-wide provider and can tear down a replacement
+                      camera that React mounted before the old view's cleanup. */ Embed(<CameraView
+          onCameraReady={() => cameraReady(mode, generation)}
+          onMountError={(event) => cameraError(event, generation)}
+          onRecordingProgress={(event) => recordingProgress(event, generation)}
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          facing={facing}
+          mode={mode}
+          flash={flash}
+          // The torch is the flash's meaning DURING a recording: a still's
+          // flash fires once and would light nothing for a video.
+          enableTorch={recording && flash === 'on'}
+          zoom={zoom}
+        />)).position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }))}
       </GestureDetector>
-
       {/* Every control sits on its own translucent disc rather than bare on the
           frame. A camera's chrome has to stay legible over whatever the lens
           happens to be pointing at, and white-on-white is the failure mode. */}
@@ -479,7 +471,6 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
         icon={RiCloseLine}
         label={t('common.close', { defaultValue: 'Close' })}
       />
-
       {/* The modal controls, in a column where the thumb is not covering the
           frame. Each is a cycle rather than a menu: one target, one tap. */}
       <View style={styles.controlColumn}>
@@ -511,13 +502,9 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
           value={timer === 0 ? t('camera.timerOff', { defaultValue: 'Off' }) : `${timer}s`}
         />
       </View>
-
       {countdown !== null ? (
-        <View style={styles.countdown} pointerEvents="none">
-          <Text style={textStyles.countdown}>{countdown}</Text>
-        </View>
+        toElement(VStack(Embed(<Text style={textStyles.countdown}>{countdown}</Text>)).align('center').justify('center').position({ top: 'none', left: 'none', right: 'none', bottom: 'none' }).allowsHitTesting(false))
       ) : null}
-
       {recording ? (
         <View style={styles.recordingBadge} pointerEvents="none">
           <View style={styles.recordingDot} />
@@ -526,7 +513,6 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
           </Text>
         </View>
       ) : null}
-
       {/* ZOOM STOPS, the row a phone camera puts just above its shutter. The
           pinch and the drag move the same value, so the selected pill follows
           them; between two stops the selected one shows the live multiplier
@@ -557,12 +543,11 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
           );
         })}
       </View>
-
       <View style={styles.controls}>
         {/* Keeps the shutter centred where the thumb expects it. Instagram's
             gallery shortcut would live here; `CameraCapture`'s header says why
             this app's does not. */}
-        <View style={styles.sideSlot} />
+        {toElement(VStack().frame({ width: '48', height: '48' }).corner('2xl'))}
 
         <GestureDetector gesture={shutterDrag}>
           <Animated.View>
@@ -630,7 +615,6 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
           label={t('camera.flip', { defaultValue: 'Switch camera' })}
         />
       </View>
-
       {/* THE MODE CAROUSEL, the row of names under the shutter that every phone
           camera has and that says what the button is for. It is hidden while
           recording: changing mode mid-take is not a thing it can honour, and a
@@ -639,24 +623,13 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
       {recording ? null : (
         <View style={styles.modeRow}>
           {CAPTURE_MODES.map((option) => (
-            <Pressable
-              key={option}
-              onPress={() => setCaptureMode(option)}
-              style={styles.modeItem}
-              accessibilityRole="button"
-              accessibilityState={{ selected: option === captureMode }}
-              accessibilityLabel={
-                option === 'video'
-                  ? t('camera.modeVideo', { defaultValue: 'Video' })
-                  : t('camera.modePhoto', { defaultValue: 'Photo' })
-              }
-            >
-              <Text style={option === captureMode ? textStyles.modeSelected : textStyles.mode}>
-                {option === 'video'
-                  ? t('camera.modeVideo', { defaultValue: 'Video' })
-                  : t('camera.modePhoto', { defaultValue: 'Photo' })}
-              </Text>
-            </Pressable>
+            toElement(VStack(Embed(<Text style={option === captureMode ? textStyles.modeSelected : textStyles.mode}>
+              {option === 'video'
+                ? t('camera.modeVideo', { defaultValue: 'Video' })
+                : t('camera.modePhoto', { defaultValue: 'Photo' })}
+            </Text>)).padding('horizontal', '14').padding('vertical', '6').onPress(() => setCaptureMode(option)).role('button').accessibilityState({ selected: option === captureMode }).label(option === 'video'
+              ? t('camera.modeVideo', { defaultValue: 'Video' })
+              : t('camera.modePhoto', { defaultValue: 'Photo' })), option)
           ))}
         </View>
       )}
@@ -720,6 +693,7 @@ const styles = StyleSheet.create({
   explain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   close: { position: 'absolute', top: 56, left: 20 },
   controlColumn: { position: 'absolute', top: 52, right: 16, gap: 10 },
+
   roundButton: {
     width: 40,
     height: 40,
@@ -730,6 +704,7 @@ const styles = StyleSheet.create({
     // the preview still reads through it.
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
+
   roundBadge: {
     position: 'absolute',
     top: 1,
@@ -742,15 +717,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#facc15',
   },
-  countdown: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+
   recordingBadge: {
     position: 'absolute',
     top: 60,
@@ -763,7 +730,9 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
+
   recordingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#ef4444' },
+
   zoomRow: {
     position: 'absolute',
     bottom: 148,
@@ -775,6 +744,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.4)',
   },
+
   zoomPill: {
     minWidth: 34,
     height: 28,
@@ -783,7 +753,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   zoomPillSelected: { backgroundColor: 'rgba(0,0,0,0.55)' },
+
   controls: {
     position: 'absolute',
     left: 0,
@@ -794,11 +766,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 40,
   },
+
   sideSlot: { width: 48, height: 48, borderRadius: 24 },
   slotHidden: { opacity: 0 },
+
   // The hit area is the RING's box, so the drag-to-zoom gesture and the press
   // start from the same place a thumb aims at.
   shutterHitArea: { alignItems: 'center', justifyContent: 'center' },
+
   shutterRing: {
     width: 76,
     height: 76,
@@ -808,14 +783,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   // White and nearly filling the ring in photo mode — the still-camera shutter
   // everyone recognises.
   shutterCore: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#fff' },
+
   shutterCoreVideo: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ef4444' },
+
   // The rounded SQUARE is the universal "stop", and shrinking it inside the
   // untouched ring is what makes the progress arc read as progress.
   shutterCoreRecording: { width: 30, height: 30, borderRadius: 8, backgroundColor: '#ef4444' },
+
   ring: { position: 'absolute', top: -8, left: -8 },
+
   modeRow: {
     position: 'absolute',
     left: 0,
@@ -825,6 +805,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-  },
-  modeItem: { paddingHorizontal: 14, paddingVertical: 6 },
+  }
 });

@@ -4,15 +4,7 @@ import type React from 'react';
 import type { TFunction } from 'i18next';
 import { useRoute } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, useMemo, memo } from 'react';
-import {
-  StyleSheet,
-  View,
-  Text,
-  Pressable,
-  FlatList,
-  Platform,
-  type TextStyle,
-} from 'react-native';
+import { StyleSheet, View, Text, FlatList, Platform, type TextStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { toast } from '@oxy.so/bloom/toast';
 import Animated from 'react-native-reanimated';
@@ -24,8 +16,6 @@ import {
   useScreenReselect,
   useScreen,
 } from '@oxy.so/bloom/screen';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Button } from '@oxy.so/bloom/button';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
 import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs';
@@ -47,7 +37,6 @@ import { useVideoMuteStore } from '@/stores/videoMuteStore';
 import { feedService } from '@/services/feedService';
 import { proxyExternalUrl, videoPosterUrl } from '@/utils/mediaUrls';
 import { shareLink } from '@/utils/shareLink';
-import { SpinnerIcon } from '@oxy.so/bloom/loading';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { SEO } from '@/components/SEO';
@@ -101,6 +90,9 @@ import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
+
+import { Button as LButton, Embed, HStack, Header, Icon, RawText, VStack, defineTokens, toElement } from '@oxy.so/bloom-language';
+import { SpinnerIcon as LSpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
 
 // ── Tuning constants ─────────────────────────────────────────────
 // One-screen vertical pager: keep the live-player window tight so only the
@@ -237,6 +229,8 @@ const GRADIENT_COLORS = [
 const GRADIENT_LOCATIONS = [0, 0.4, 0.7, 1] as const;
 const LIKE_ACTIVE_COLOR = '#FF3040';
 
+const appColors = defineTokens({ color: { LIKE_ACTIVE_COLOR, white: 'white', hexffffff: '#ffffff', hexFFFFFF: '#FFFFFF', hex000000: '#000000' } });
+
 // Caption is collapsed to one line until this length, where a "more" toggle is
 // offered (TikTok-style expandable caption).
 const CAPTION_EXPAND_MIN_CHARS = 80;
@@ -361,24 +355,18 @@ const ReelPoster = memo<{
   onPosterError: () => void;
   theme: ReturnType<typeof useTheme>;
 }>(({ posterUrl, contentFit, posterFailed, onPosterError, theme }) => (
-  <View
-    style={styles.posterLayer}
-    className={contentFit === 'contain' ? 'bg-black' : 'bg-muted'}
-    pointerEvents="none"
-  >
-    {posterUrl && !posterFailed ? (
-      <Image
-        source={{ uri: posterUrl }}
-        style={styles.poster}
-        contentFit={contentFit}
-        cachePolicy="memory-disk"
-        priority="high"
-        onError={onPosterError}
-      />
-    ) : (
-      <RiVideoLine size="3xl" fill={theme.colors.textSecondary} />
-    )}
-  </View>
+  toElement(VStack(Embed(posterUrl && !posterFailed ? (
+    <Image
+      source={{ uri: posterUrl }}
+      style={styles.poster}
+      contentFit={contentFit}
+      cachePolicy="memory-disk"
+      priority="high"
+      onError={onPosterError}
+    />
+  ) : (
+    <RiVideoLine size="3xl" fill={theme.colors.textSecondary} />
+  ))).justify('center').align('center').zIndex('raised').position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).when(contentFit === 'contain', (v) => v.background('black')).when(!(contentFit === 'contain'), (v) => v.background('mutedFill')).allowsHitTesting(false))
 ));
 
 ReelPoster.displayName = 'ReelPoster';
@@ -604,7 +592,6 @@ const ReelSurface: React.FC<
         renderVideo={renderReelVideo}
         pointerEvents="none"
       />
-
       {showPoster && (
         <ReelPoster
           posterUrl={posterUrl}
@@ -614,41 +601,27 @@ const ReelSurface: React.FC<
           theme={theme}
         />
       )}
-
       {/* Full-surface tap target → toggle play/pause (single tap, deferred)
                 or like (double tap). It sits ABOVE the video/poster but BELOW the
                 mute button (z 10), scrubber, and the bottom overlay actions, so
                 those keep their own taps. */}
-      <Pressable
-        style={styles.tapLayer}
-        onPress={handleSurfacePress}
-        accessibilityRole="button"
-        accessibilityLabel={t(
-          muted ? 'lanes.muted.unmute' : userPaused ? 'videos.play' : 'videos.pause',
-        )}
-      />
-
+      {toElement(VStack().zIndex('2').position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).onPress(handleSurfacePress).role('button').label(t(
+        muted ? 'lanes.muted.unmute' : userPaused ? 'videos.play' : 'videos.pause',
+      )))}
       {/* Double-tap heart pop — large, centered, non-interactive. */}
       <Animated.View style={[styles.heartPop, heartStyle]} pointerEvents="none">
-        <RiHeartFill width={96} height={96} fill={LIKE_ACTIVE_COLOR} />
+        {toElement(Icon(RiHeartFill).size('96').foreground(appColors.color.LIKE_ACTIVE_COLOR))}
       </Animated.View>
-
       {showPauseAffordance && (
-        <View style={styles.pauseAffordance} pointerEvents="none">
-          <View style={styles.pauseAffordanceInner}>
-            <RiPlayFill width={44} height={44} fill="white" />
-          </View>
-        </View>
+        toElement(VStack(Embed(<View style={styles.pauseAffordanceInner}>
+          {toElement(Icon(RiPlayFill).size('44').foreground(appColors.color.white))}
+        </View>)).justify('center').align('center').zIndex('3').position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).allowsHitTesting(false))
       )}
-
       {showBufferSpinner && (
-        <View style={styles.bufferSpinner} pointerEvents="none">
-          <View style={styles.bufferSpinnerInner}>
-            <SpinnerIcon size={32} color="#ffffff" />
-          </View>
-        </View>
+        toElement(VStack(Embed(<View style={styles.bufferSpinnerInner}>
+          {toElement(LSpinnerIcon().size('2xl').tint(appColors.color.hexffffff))}
+        </View>)).justify('center').align('center').zIndex('4').position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).allowsHitTesting(false))
       )}
-
       {showScrubber && (
         <View
           // Lifted clear of the floating BottomBar: pinned to the
@@ -895,7 +868,7 @@ const VideoItem = memo<VideoItemProps>(
           // Outside the live window (or errored): no decoder, just the
           // poster — the SAME element the surface draws on the other side
           // of the window, so crossing it changes nothing on screen.
-          <>
+          (<>
             <ReelPoster
               posterUrl={item.posterUrl}
               contentFit={item.contentFit}
@@ -904,15 +877,10 @@ const VideoItem = memo<VideoItemProps>(
               theme={theme}
             />
             {videoError && (
-              <View style={styles.posterLayer} pointerEvents="none">
-                <Text className="mt-2 text-xs text-muted-foreground">
-                  {t('videos.unavailable')}
-                </Text>
-              </View>
+              toElement(VStack(RawText(t('videos.unavailable')).margin('top', 'sm').font('xs').leading('16px').foreground('muted')).justify('center').align('center').zIndex('raised').position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).allowsHitTesting(false))
             )}
-          </>
+          </>)
         )}
-
         {/* `box-none`: the overlay container spans the bottom half of the
                 surface, but only its interactive leaves (author press, follow,
                 caption toggle, action buttons) should capture touches — empty
@@ -929,95 +897,65 @@ const VideoItem = memo<VideoItemProps>(
             style={styles.gradientOverlay}
           />
 
-          <View style={styles.bottomInfo} pointerEvents="box-none">
-            {isActive && item.viewerState.isReposted && (
-              <VideoRepostBubble
-                visible
-                onAddThought={item.metadata.quotesDisabled ? undefined : () => onQuote(item.id)}
-              />
-            )}
-            <View style={styles.userInfo} pointerEvents="box-none">
-              <View style={styles.userHeaderRow} pointerEvents="box-none">
-                <Pressable onPress={handleProfilePress} style={styles.userHeader}>
-                  <Avatar
-                    source={item.user?.avatar ?? undefined}
-                    size={32}
-                    variant={MEDIA_VARIANT_AVATAR}
-                    verified={item.user?.verified || false}
-                    style={styles.userAvatar}
-                  />
-                  <View style={styles.userNameContainer}>
-                    <View style={styles.userNameRow}>
-                      <Text style={styles.userFullName} numberOfLines={1}>
-                        {userName}
-                      </Text>
-                      {item.user?.verified && (
-                        <RiVerifiedBadgeFill
-                          width={14}
-                          height={14}
-                          fill={VERIFIED_BADGE_COLOR}
-                          style={styles.verifiedIcon}
-                        />
-                      )}
-                    </View>
-                    <View style={styles.soundRow} pointerEvents="none">
-                      <RiMusic2Line width={13} height={13} fill="#FFFFFF" />
-                      <Text style={styles.soundText} numberOfLines={1}>
-                        {t('videos.original_audio')} · @{userHandle}
-                      </Text>
-                    </View>
-                  </View>
-                </Pressable>
-                {showOnVideoFollow && item.user?.id && (
-                  <View style={styles.onVideoFollow}>
-                    <FollowButton userId={item.user.id} username={userHandle} size="sm" />
-                  </View>
-                )}
-              </View>
-              {postText ? (
-                <View style={styles.caption}>
-                  <LinkifiedText
-                    text={postText}
-                    style={styles.postText}
-                    linkStyle={styles.postLink}
-                    numberOfLines={captionExpanded ? undefined : 1}
-                  />
-                  {showCaptionToggle && (
-                    <Text
-                      style={styles.captionToggle}
-                      onPress={toggleCaption}
-                      accessibilityRole="button"
-                    >
-                      {t(captionExpanded ? 'videos.less' : 'videos.more')}
-                    </Text>
-                  )}
-                </View>
-              ) : null}
-            </View>
-          </View>
-
-          <View style={styles.rightActions} pointerEvents="box-none">
-            <PostActions
-              presentation="video"
-              engagement={{
-                ...item.engagement,
-                replies: cachedActivePost?.engagement.replies ?? item.engagement.replies,
-              }}
-              isLiked={item.viewerState.isLiked}
-              isBoosted={item.viewerState.isReposted}
-              isSaved={item.viewerState.isSaved}
-              onLike={() => onLike(item.id, item.viewerState.isLiked)}
-              onReply={
-                postAcceptsReplies(item) || (item.engagement.replies ?? 0) > 0
-                  ? () => onComment(item.id)
-                  : undefined
-              }
-              onRepost={() => onRepost(item.id, item.viewerState.isReposted)}
-              onSave={() => onSave(item.id, item.viewerState.isSaved)}
-              onShare={() => onShare(item)}
-              onSendInAllo={() => onSendInAllo(item.id)}
+          {toElement(VStack(Embed(isActive && item.viewerState.isReposted && (
+            <VideoRepostBubble
+              visible
+              onAddThought={item.metadata.quotesDisabled ? undefined : () => onQuote(item.id)}
             />
-          </View>
+          )), VStack(HStack(HStack(Embed(<Avatar
+            source={item.user?.avatar ?? undefined}
+            size={32}
+            variant={MEDIA_VARIANT_AVATAR}
+            verified={item.user?.verified || false}
+            style={styles.userAvatar}
+          />), VStack(HStack(Embed(<Text style={styles.userFullName} numberOfLines={1}>
+            {userName}
+          </Text>), Embed(item.user?.verified && (
+            <RiVerifiedBadgeFill
+              width={14}
+              height={14}
+              fill={VERIFIED_BADGE_COLOR}
+              style={styles.verifiedIcon}
+            />
+          ))).align('center').spacing('xs'), HStack(Icon(RiMusic2Line).size('13').foreground(appColors.color.hexFFFFFF), Embed(<Text style={styles.soundText} numberOfLines={1}>
+            {t('videos.original_audio')} · @{userHandle}
+          </Text>)).align('center').spacing('6').margin('top', '2xs').allowsHitTesting(false)).grow()).frame({ minWidth: 'none' }).align('center').spacing('10').shrink('normal').onPress(handleProfilePress), Embed(showOnVideoFollow && item.user?.id && (
+            toElement(VStack(Embed(<FollowButton userId={item.user.id} username={userHandle} size="sm" />)).shrink('never'))
+          ))).align('center').spacing('md').allowsHitTesting('children'), postText ? VStack(Embed(<LinkifiedText
+            text={postText}
+            style={styles.postText}
+            linkStyle={styles.postLink}
+            numberOfLines={captionExpanded ? undefined : 1}
+          />), Embed(showCaptionToggle && (
+            <Text
+              style={styles.captionToggle}
+              onPress={toggleCaption}
+              accessibilityRole="button"
+            >
+              {t(captionExpanded ? 'videos.less' : 'videos.more')}
+            </Text>
+          ))).margin('top', 'xs') : null).spacing('xs').allowsHitTesting('children')).padding('bottom', 'none').frame({ minWidth: 'none' }).justify('end').margin('right', 'lg').grow().zIndex('6').allowsHitTesting('children'))}
+
+          {toElement(VStack(Embed(<PostActions
+            presentation="video"
+            engagement={{
+              ...item.engagement,
+              replies: cachedActivePost?.engagement.replies ?? item.engagement.replies,
+            }}
+            isLiked={item.viewerState.isLiked}
+            isBoosted={item.viewerState.isReposted}
+            isSaved={item.viewerState.isSaved}
+            onLike={() => onLike(item.id, item.viewerState.isLiked)}
+            onReply={
+              postAcceptsReplies(item) || (item.engagement.replies ?? 0) > 0
+                ? () => onComment(item.id)
+                : undefined
+            }
+            onRepost={() => onRepost(item.id, item.viewerState.isReposted)}
+            onSave={() => onSave(item.id, item.viewerState.isSaved)}
+            onShare={() => onShare(item)}
+            onSendInAllo={() => onSendInAllo(item.id)}
+          />)).justify('end').align('center').spacing('none').zIndex('6').allowsHitTesting('children'))}
         </View>
       </Animated.View>
     );
@@ -1065,15 +1003,7 @@ function VideoStatus({
 
 function VideoLoadingMore() {
   const bottomInset = useVideoContentBottomInset();
-  return (
-    <View
-      className="absolute left-0 right-0 items-center"
-      style={{ bottom: bottomInset + 24 }}
-      pointerEvents="none"
-    >
-      <SpinnerIcon size={24} color="#ffffff" />
-    </View>
-  );
+  return toElement(VStack(LSpinnerIcon().size('lg').tint(appColors.color.hexffffff)).align('center').position({ left: 'none', right: 'none', bottom: bottomInset + 24 }).allowsHitTesting(false));
 }
 
 export default function VideosScreen() {
@@ -1833,122 +1763,91 @@ export default function VideosScreen() {
         testID="videos-screen"
         style={{ backgroundColor: posts.length === 0 ? theme.colors.background : '#000000' }}
         header={
-          <PageHeader
-            testID="videos-header"
-            titleAlign="center"
-            presentation="floating"
-            scrim="always"
-            scrimColor="#000000"
-            scrimFalloff="linear"
-            tone="onImage"
-            onBack={inDeck ? undefined : null}
-            actions={
-              <Button
-                appearance="subtle"
-                tone="neutral"
-                iconOnly
-                leadingIcon={RiVideoLine}
-                accessibilityLabel={t('videos.upload', { defaultValue: 'Upload video' })}
-                onPress={() => router.push('/video-upload')}
-              />
-            }
-            title={<VideoFeedTabs value={activeFeed} onValueChange={handleSelectFeed} />}
-          />
+          toElement(Header(Embed(<VideoFeedTabs value={activeFeed} onValueChange={handleSelectFeed} />)).testID('videos-header').titleAlign('center').presentation('floating').scrollEdge('always').scrimColor(appColors.color.hex000000).scrimFalloff('linear').tone('onImage').onBack(inDeck ? undefined : null).toolbar(LButton(Icon(RiVideoLine)).shape('circle').style('subtle').tint('neutral').label(t('videos.upload', { defaultValue: 'Upload video' })).onPress(() => router.push('/video-upload'))).inPage())
         }
       >
-        <View
-          className="w-full native:flex-1"
-          onLayout={
-            Platform.OS === 'web'
-              ? undefined
-              : (event) => setViewportHeight(event.nativeEvent.layout.height)
-          }
-        >
-          {/* The reel publishes its own viewability (the snapped slide) to the
-                  playback authority. A context provider renders no view, so the
-                  slides' layout is untouched. */}
-          {posts.length > 0 && (
-            <VideoViewabilityProvider viewableKeys={viewableVideoKeys}>
-              {Platform.OS === 'web' ? (
-                <ScreenPager
-                  key={sessionId}
-                  ref={pagerRef}
-                  data={posts}
-                  keyExtractor={keyExtractor}
-                  renderRadius={WEB_RENDER_RADIUS}
-                  onIndexChange={setCurrentVisibleIndex}
-                  onEndReached={handleLoadMore}
-                  onEndReachedThreshold={2}
-                  renderItem={({ item, index, viewportHeight }) => (
-                    <VideoItem
-                      item={item}
-                      isActive={index === currentVisibleIndex}
-                      // See the native path: the session's owner keeps its player.
-                      isNear={isSlideNear(
-                        index,
-                        currentVisibleIndex,
-                        activeRadius,
-                        item.id === pipOwnerId,
-                        isFocused,
-                      )}
-                      onBufferAhead={handleBufferAhead}
-                      screenFocused={isFocused}
-                      theme={theme}
-                      onLike={handleLike}
-                      onComment={handleComment}
-                      onQuote={handleQuote}
-                      onRepost={handleRepost}
-                      onSave={handleSave}
-                      onShare={handleShare}
-                      onSendInAllo={interactions.sendInAllo}
-                      muted={globalMuted}
-                      onMutedChange={handleMuteChange}
-                      t={t}
-                      windowHeight={viewportHeight}
-                      viewerId={viewerId}
-                      ownsSession={item.id === pipOwnerId}
-                      sessionActive={pipOwnerId !== null}
-                      sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
-                      onSessionStart={startPipSession}
-                      onSessionEnd={endPipSession}
-                      onRegisterTransportSeek={registerTransportSeek}
-                    />
-                  )}
-                />
-              ) : WINDOW_HEIGHT > 0 ? (
-                <FlatList
-                  key={sessionId}
-                  ref={flatListRef}
-                  data={posts}
-                  renderItem={renderVideoItem}
-                  keyExtractor={keyExtractor}
-                  pagingEnabled
-                  snapToInterval={WINDOW_HEIGHT}
-                  snapToAlignment="start"
-                  decelerationRate="fast"
-                  onEndReached={handleLoadMore}
-                  onEndReachedThreshold={FLATLIST_CONFIG.END_REACHED_THRESHOLD}
-                  onViewableItemsChanged={handleViewableItemsChanged}
-                  viewabilityConfig={VIEWABILITY_CONFIG}
-                  showsVerticalScrollIndicator={false}
-                  removeClippedSubviews
-                  maxToRenderPerBatch={FLATLIST_CONFIG.MAX_TO_RENDER_PER_BATCH}
-                  windowSize={FLATLIST_CONFIG.WINDOW_SIZE}
-                  initialNumToRender={FLATLIST_CONFIG.INITIAL_NUM_TO_RENDER}
-                  style={styles.list}
-                  contentContainerStyle={styles.listContent}
-                  contentInsetAdjustmentBehavior="never"
-                  getItemLayout={getItemLayout}
-                />
-              ) : null}
-            </VideoViewabilityProvider>
-          )}
-
-          {posts.length === 0 && (
-            <VideoStatus isLoading={isLoading} hasLoadError={hasLoadError} onRetry={handleRetry} />
-          )}
-          {loadingMore && <VideoLoadingMore />}
-        </View>
+        {toElement(VStack(/* The reel publishes its own viewability (the snapped slide) to the
+                          playback authority. A context provider renders no view, so the
+                          slides' layout is untouched. */ Embed(posts.length > 0 && (
+          <VideoViewabilityProvider viewableKeys={viewableVideoKeys}>
+            {Platform.OS === 'web' ? (
+              <ScreenPager
+                key={sessionId}
+                ref={pagerRef}
+                data={posts}
+                keyExtractor={keyExtractor}
+                renderRadius={WEB_RENDER_RADIUS}
+                onIndexChange={setCurrentVisibleIndex}
+                onEndReached={handleLoadMore}
+                onEndReachedThreshold={2}
+                renderItem={({ item, index, viewportHeight }) => (
+                  <VideoItem
+                    item={item}
+                    isActive={index === currentVisibleIndex}
+                    // See the native path: the session's owner keeps its player.
+                    isNear={isSlideNear(
+                      index,
+                      currentVisibleIndex,
+                      activeRadius,
+                      item.id === pipOwnerId,
+                      isFocused,
+                    )}
+                    onBufferAhead={handleBufferAhead}
+                    screenFocused={isFocused}
+                    theme={theme}
+                    onLike={handleLike}
+                    onComment={handleComment}
+                    onQuote={handleQuote}
+                    onRepost={handleRepost}
+                    onSave={handleSave}
+                    onShare={handleShare}
+                    onSendInAllo={interactions.sendInAllo}
+                    muted={globalMuted}
+                    onMutedChange={handleMuteChange}
+                    t={t}
+                    windowHeight={viewportHeight}
+                    viewerId={viewerId}
+                    ownsSession={item.id === pipOwnerId}
+                    sessionActive={pipOwnerId !== null}
+                    sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
+                    onSessionStart={startPipSession}
+                    onSessionEnd={endPipSession}
+                    onRegisterTransportSeek={registerTransportSeek}
+                  />
+                )}
+              />
+            ) : WINDOW_HEIGHT > 0 ? (
+              <FlatList
+                key={sessionId}
+                ref={flatListRef}
+                data={posts}
+                renderItem={renderVideoItem}
+                keyExtractor={keyExtractor}
+                pagingEnabled
+                snapToInterval={WINDOW_HEIGHT}
+                snapToAlignment="start"
+                decelerationRate="fast"
+                onEndReached={handleLoadMore}
+                onEndReachedThreshold={FLATLIST_CONFIG.END_REACHED_THRESHOLD}
+                onViewableItemsChanged={handleViewableItemsChanged}
+                viewabilityConfig={VIEWABILITY_CONFIG}
+                showsVerticalScrollIndicator={false}
+                removeClippedSubviews
+                maxToRenderPerBatch={FLATLIST_CONFIG.MAX_TO_RENDER_PER_BATCH}
+                windowSize={FLATLIST_CONFIG.WINDOW_SIZE}
+                initialNumToRender={FLATLIST_CONFIG.INITIAL_NUM_TO_RENDER}
+                style={styles.list}
+                contentContainerStyle={styles.listContent}
+                contentInsetAdjustmentBehavior="never"
+                getItemLayout={getItemLayout}
+              />
+            ) : null}
+          </VideoViewabilityProvider>
+        )), Embed(posts.length === 0 && (
+          <VideoStatus isLoading={isLoading} hasLoadError={hasLoadError} onRetry={handleRetry} />
+        )), Embed(loadingMore && <VideoLoadingMore />)).frame({ width: 'full' }).when('native', (v) => v.flex('1')).onLayout(Platform.OS === 'web'
+          ? undefined
+          : (event) => setViewportHeight(event.nativeEvent.layout.height)))}
       </Screen>
     </>
   );
@@ -1976,9 +1875,11 @@ const styles = StyleSheet.create({
   list: {
     flex: 1,
   },
+
   listContent: {
     flexGrow: 1,
   },
+
   videoContainer: {
     width: '100%',
     backgroundColor: '#000000',
@@ -1987,42 +1888,31 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   video: {
     flex: 1,
     width: '100%',
     height: '100%',
     alignSelf: 'center',
   },
+
   videoPlaceholder: {
     justifyContent: 'center',
     alignItems: 'center',
   },
-  posterLayer: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1,
-  },
+
   poster: {
     width: '100%',
     height: '100%',
   },
-  tapLayer: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 2,
-  },
+
   heartPop: {
     ...StyleSheet.absoluteFill,
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 4,
   },
-  pauseAffordance: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 3,
-  },
+
   pauseAffordanceInner: {
     width: 88,
     height: 88,
@@ -2031,12 +1921,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  bufferSpinner: {
-    ...StyleSheet.absoluteFill,
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 4,
-  },
+
   bufferSpinnerInner: {
     width: 56,
     height: 56,
@@ -2045,6 +1930,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+
   scrubberHitArea: {
     position: 'absolute',
     left: 0,
@@ -2054,18 +1940,22 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     zIndex: 7,
   },
+
   scrubberTrack: {
     height: 3,
     width: '100%',
     backgroundColor: 'rgba(255, 255, 255, 0.25)',
   },
+
   scrubberTrackActive: {
     height: 5,
   },
+
   scrubberFill: {
     height: '100%',
     backgroundColor: '#FFFFFF',
   },
+
   overlay: {
     position: 'absolute',
     bottom: 0,
@@ -2080,6 +1970,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     zIndex: 5,
   },
+
   gradientOverlay: {
     position: 'absolute',
     bottom: 0,
@@ -2088,49 +1979,11 @@ const styles = StyleSheet.create({
     height: '100%',
     pointerEvents: 'none',
   },
-  rightActions: {
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: 0,
-    zIndex: 6,
-  },
-  bottomInfo: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    marginRight: 16,
-    minWidth: 0,
-    zIndex: 6,
-    paddingBottom: 0,
-  },
-  userInfo: {
-    gap: 4,
-  },
-  userHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  userHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  onVideoFollow: {
-    flexShrink: 0,
-  },
+
   userAvatar: {
     borderWidth: 0,
   },
-  userNameContainer: {
-    flex: 1,
-  },
-  userNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
+
   userFullName: {
     flexShrink: 1,
     color: '#FFFFFF',
@@ -2138,12 +1991,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     ...TEXT_SHADOW_STRONG,
   },
+
   verifiedIcon: {
     marginLeft: 2,
   },
-  caption: {
-    marginTop: 4,
-  },
+
   postText: {
     color: '#FFFFFF',
     fontSize: 14,
@@ -2151,10 +2003,12 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     ...TEXT_SHADOW_STRONG,
   },
+
   postLink: {
     color: '#9FD0FF',
     fontWeight: '600',
   },
+
   captionToggle: {
     color: 'rgba(255, 255, 255, 0.85)',
     fontSize: 13,
@@ -2162,17 +2016,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
     ...TEXT_SHADOW_MEDIUM,
   },
-  soundRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
-  },
+
   soundText: {
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '500',
     flexShrink: 1,
     ...TEXT_SHADOW_STRONG,
-  },
+  }
 });

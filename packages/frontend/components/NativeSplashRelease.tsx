@@ -1,6 +1,7 @@
 import { useCallback, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { hideNativeSplash } from '@oxy.so/expo-splash';
+
+import { VStack, toElement } from '@oxy.so/bloom-language';
 
 /**
  * The ONE place the held native OS splash is released (native only).
@@ -29,9 +30,5 @@ export function NativeSplashRelease() {
     released.current = true;
     requestAnimationFrame(() => hideNativeSplash());
   }, []);
-  return <View pointerEvents="none" style={styles.marker} onLayout={onLayout} />;
+  return toElement(VStack().frame({ width: 'none', height: 'none' }).position({}).allowsHitTesting(false).onLayout(onLayout));
 }
-
-const styles = StyleSheet.create({
-  marker: { position: 'absolute', width: 0, height: 0 },
-});

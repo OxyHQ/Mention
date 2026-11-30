@@ -3,7 +3,6 @@ import type React from 'react';
 import { memo, useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Loading } from '@oxy.so/bloom/loading';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { Button } from '@oxy.so/bloom/button';
@@ -21,6 +20,7 @@ import { RiLinksLine } from '@oxy.so/bloom/icons/RiLinksLine';
 import { RiMapPinLine } from '@oxy.so/bloom/icons/RiMapPinLine';
 import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
 import { RiBriefcase4Line } from '@oxy.so/bloom/icons/RiBriefcase4Line';
+import { Loading as LLoading, toElement } from '@oxy.so/bloom-language';
 
 /**
  * The attachment row under ONE compose box.
@@ -178,7 +178,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <MediaAttachmentIcon width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onGifPress && (
           <ToolbarAction
             label={t('compose.toolbar.gif', { defaultValue: 'Add a GIF' })}
@@ -188,7 +187,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <GifAttachmentIcon width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onEmojiPress && (
           <ToolbarAction
             label={t('compose.toolbar.emoji', { defaultValue: 'Add an emoji' })}
@@ -198,7 +196,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiEmotionHappyLine width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onPollPress && (
           <ToolbarAction
             label={t('compose.toolbar.poll', { defaultValue: 'Add a poll' })}
@@ -209,7 +206,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiBarChartHorizontalLine width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onSourcesPress && (
           <ToolbarAction
             label={t('compose.toolbar.sources', { defaultValue: 'Add sources' })}
@@ -221,7 +217,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiLinksLine width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onArticlePress && (
           <ToolbarAction
             label={t('compose.toolbar.article', { defaultValue: 'Write an article' })}
@@ -232,7 +227,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiFileList2Line width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onEventPress && (
           <ToolbarAction
             label={t('compose.toolbar.event', { defaultValue: 'Add an event' })}
@@ -243,7 +237,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiCalendarEventLine width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onRoomPress && (
           <ToolbarAction
             label={t('compose.toolbar.room', { defaultValue: 'Attach a live room' })}
@@ -254,7 +247,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiBroadcastLine size="md" fill={color} />}
           </ToolbarAction>
         )}
-
         {onCommercePress && (
           <ToolbarAction
             label={t('commerce.attach', { defaultValue: 'Add products or collections' })}
@@ -274,7 +266,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiMic2Line size="md" fill={color} />}
           </ToolbarAction>
         )}
-
         {onJobPress && (
           <ToolbarAction
             label={t('compose.job.add', { defaultValue: 'Attach a job' })}
@@ -285,7 +276,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiBriefcase4Line size="md" fill={color} />}
           </ToolbarAction>
         )}
-
         {onCollaboratorsPress && (
           <ToolbarAction
             label={t('collab.inviteCollaborators', { defaultValue: 'Invite collaborators' })}
@@ -300,12 +290,10 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <CollaboratorsIcon size="md" fill={color} />}
           </ToolbarAction>
         )}
-
         {/* WHO the post is by is not on this row. It is the box's own avatar
                 — the thing that already shows the answer — so the control and
                 what it changes are the same object, and every box in beast mode
                 gets its own without a toolbar each. */}
-
         {onLanePress && (
           <ToolbarAction
             label={t('lanes.compose.choose', { defaultValue: 'Choose a lane' })}
@@ -322,7 +310,6 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
             {(color) => <RiNodeTree width={20} height={20} fill={color} />}
           </ToolbarAction>
         )}
-
         {onLocationPress && (
           <ToolbarAction
             label={t('compose.toolbar.location', { defaultValue: 'Add your location' })}
@@ -333,7 +320,7 @@ const ComposeToolbar = memo<ComposeToolbarProps>(
           >
             {(color) =>
               isGettingLocation ? (
-                <Loading variant="inline" size="sm" style={{ flex: undefined }} />
+                toElement(LLoading().style('inline').size('sm'))
               ) : (
                 <RiMapPinLine width={20} height={20} fill={color} />
               )

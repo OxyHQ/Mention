@@ -8,7 +8,6 @@ import {
   ScrollView,
   Modal,
   Platform,
-  Pressable,
   type GestureResponderEvent,
 } from 'react-native';
 import { Backdrop } from '@oxy.so/bloom/overlay';
@@ -17,12 +16,12 @@ import { ScaleAndFadeIn, ScaleAndFadeOut } from '@oxy.so/bloom/motion';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@oxy.so/bloom/button';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { articleService } from '@/services/articleService';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Portal } from '@oxy.so/bloom/portal';
 import { logger } from '@oxy.so/core/logger';
+import { Button as LButton, Embed, Icon, VStack, toElement } from '@oxy.so/bloom-language';
 
 /*
  * A full-screen reader, which Bloom's `Dialog` has no placement for (its
@@ -160,59 +159,47 @@ const PostArticleModal: React.FC<PostArticleModalProps> = ({
         pointerEvents="box-none"
         style={contentContainerStyle}
       >
-        <Pressable onPress={handleContentPress} style={styles.pressableContent}>
-          <View style={headerStyle} className="border-b border-border">
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiCloseLine}
-              accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-              onPress={onClose}
-              style={styles.closeButton}
-            />
-            <Text style={[headerTitleStyle, { pointerEvents: 'none' }]} className="text-foreground">
-              {titleText}
-            </Text>
-            <View style={styles.headerRight} />
-          </View>
-
-          {isLoading ? (
-            <ScrollView style={styles.scrollView}>
-              <DetailSkeleton />
-            </ScrollView>
-          ) : (
-            <ScrollView
-              style={styles.scrollView}
-              contentContainerStyle={styles.content}
-              showsVerticalScrollIndicator={true}
-              bounces={true}
-            >
-              <View style={styles.articleWrapper}>
+        {toElement(VStack(Embed(<View style={headerStyle} className="border-b border-border">
+          {toElement(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').label(t('common.close', { defaultValue: 'Close' })).onPress(onClose).margin('right', '6').zIndex('raised'))}
+          <Text style={[headerTitleStyle, { pointerEvents: 'none' }]} className="text-foreground">
+            {titleText}
+          </Text>
+          {toElement(VStack().frame({ width: '36', height: '36' }).margin('left', 'auto'))}
+        </View>), Embed(isLoading ? (
+          <ScrollView style={styles.scrollView}>
+            <DetailSkeleton />
+          </ScrollView>
+        ) : (
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={true}
+            bounces={true}
+          >
+            <View style={styles.articleWrapper}>
+              <LinkifiedText
+                text={trimmedTitle || untitledText}
+                style={articleTitleStyle}
+                className="text-foreground"
+              />
+              {trimmedBody ? (
                 <LinkifiedText
-                  text={trimmedTitle || untitledText}
-                  style={articleTitleStyle}
-                  className="text-foreground"
+                  text={trimmedBody}
+                  style={articleBodyStyle}
+                  className="text-muted-foreground"
                 />
-                {trimmedBody ? (
-                  <LinkifiedText
-                    text={trimmedBody}
-                    style={articleBodyStyle}
-                    className="text-muted-foreground"
-                  />
-                ) : loadError ? (
-                  <Text style={errorStyle} className="text-destructive">
-                    {loadError}
-                  </Text>
-                ) : (
-                  <Text style={articleBodyPlaceholderStyle} className="text-muted-foreground">
-                    {emptyBodyText}
-                  </Text>
-                )}
-              </View>
-            </ScrollView>
-          )}
-        </Pressable>
+              ) : loadError ? (
+                <Text style={errorStyle} className="text-destructive">
+                  {loadError}
+                </Text>
+              ) : (
+                <Text style={articleBodyPlaceholderStyle} className="text-muted-foreground">
+                  {emptyBodyText}
+                </Text>
+              )}
+            </View>
+          </ScrollView>
+        ))).grow().onPress(handleContentPress))}
       </Animated.View>
     </GestureHandlerRootView>
   );
@@ -255,6 +242,7 @@ const styles = StyleSheet.create({
       },
     }),
   },
+
   contentContainer: {
     position: 'absolute',
     left: 0,
@@ -267,6 +255,7 @@ const styles = StyleSheet.create({
     boxShadow: '0px -2px 8px 0px rgba(0, 0, 0, 0.25)',
     elevation: 10,
   },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -274,10 +263,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     minHeight: 48,
   },
-  closeButton: {
-    marginRight: 6,
-    zIndex: 1,
-  },
+
   headerTitle: {
     position: 'absolute',
     left: 0,
@@ -287,39 +273,37 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     pointerEvents: 'none',
   },
-  headerRight: {
-    width: 36,
-    height: 36,
-    marginLeft: 'auto',
-  },
+
   content: {
     paddingHorizontal: 20,
     paddingTop: 20,
     paddingBottom: 40,
   },
+
   articleWrapper: {
     maxWidth: 1100,
     width: '100%',
     alignSelf: 'center',
     gap: 16,
   },
+
   articleTitle: {
     fontSize: 24,
     fontWeight: '700',
     lineHeight: 30,
   },
+
   articleBody: {
     fontSize: 15,
     lineHeight: 22,
   },
+
   articleBodyPlaceholder: {
     fontSize: 14,
     fontStyle: 'italic',
   },
-  pressableContent: {
-    flex: 1,
-  },
+
   scrollView: {
     flex: 1,
-  },
+  }
 });

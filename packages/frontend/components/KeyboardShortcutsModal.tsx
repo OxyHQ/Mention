@@ -1,9 +1,12 @@
 import React, { memo, useMemo } from 'react';
-import { View, Text, Platform } from 'react-native';
-import { Dialog, type DialogHeaderConfig } from '@oxy.so/bloom/dialog';
+import { Platform } from 'react-native';
+import { type DialogHeaderConfig } from '@oxy.so/bloom/dialog';
 import { Kbd } from '@oxy.so/bloom/kbd';
 
 import { SHORTCUTS } from '@/hooks/useKeyboardShortcuts';
+
+import { Embed, HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
 
 interface KeyboardShortcutsModalProps {
   visible: boolean;
@@ -26,42 +29,21 @@ const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({ visible
   const rows = useMemo(
     () =>
       VISIBLE_SHORTCUTS.map((shortcut, index) => (
-        <View
-          key={index}
-          className="flex-row items-center justify-between border-b border-border py-2.5"
-        >
-          <View className="flex-row items-center">
-            {shortcut.keys.map((key, ki) => (
-              <React.Fragment key={ki}>
-                {ki > 0 && (
-                  <Text className="mx-0.5 text-xs text-muted-foreground">
-                    {shortcut.keys.length === 2 && shortcut.keys[0] === 'g' ? ' then ' : ' + '}
-                  </Text>
-                )}
-                <Kbd>{key}</Kbd>
-              </React.Fragment>
-            ))}
-          </View>
-          <Text className="text-sm text-muted-foreground">{shortcut.description}</Text>
-        </View>
+        toElement(HStack(HStack(Embed(shortcut.keys.map((key, ki) => (
+          <React.Fragment key={ki}>
+            {ki > 0 && (
+              toElement(RawText(shortcut.keys.length === 2 && shortcut.keys[0] === 'g' ? ' then ' : ' + ').margin('horizontal', '2xs').font('xs').leading('16px').foreground('muted'))
+            )}
+            <Kbd>{key}</Kbd>
+          </React.Fragment>
+        )))).align('center'), RawText(shortcut.description).font('14').leading('20px').foreground('muted')).padding('vertical', '10').border('border', 'thin', 'bottom').align('center').justify('between'), index)
       )),
     [],
   );
 
   if (Platform.OS !== 'web') return null;
 
-  return (
-    <Dialog
-      open={visible}
-      onClose={onClose}
-      header={HEADER}
-      label="Keyboard shortcuts"
-      maxWidth={400}
-    >
-      {/* Header mode insets the body below the nav bar but not at the sides. */}
-      <View className="px-5">{rows}</View>
-    </Dialog>
-  );
+  return toElement(LDialog(/* Header mode insets the body below the nav bar but not at the sides. */ VStack(Embed(rows)).padding('horizontal', 'xl')).header(HEADER).label('Keyboard shortcuts').frame({ maxWidth: '400' }).presented([visible, () => onClose()]));
 };
 
 export default memo(KeyboardShortcutsModal);

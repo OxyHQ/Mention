@@ -1,15 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useScreenBack } from '@oxy.so/bloom/screen';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
-import { Text } from '@oxy.so/bloom/typography';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Redirect, useGlobalSearchParams } from '@/lib/navigation/router';
 import { SEO } from '@/components/SEO';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 import { homeHrefPreservingEntry, signupPublicUrl, type EntryParams } from '@/lib/signupEntry';
+
+import { Embed, Header, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 /**
  * `/signup` — the shareable create-account URL for ads and landing links.
@@ -40,49 +39,27 @@ export default function SignupRoute() {
     return <Redirect href={homeHrefPreservingEntry(params as EntryParams)} />;
   }
 
-  return (
-    <View className="flex-1">
-      <SEO
-        title={t('auth.gate.title')}
-        description={t('auth.banner.subtitle')}
-        url={signupPublicUrl()}
-      />
-      <PageHeader
-        title={t('auth.banner.createAccount')}
-        onBack={back}
-        backLabel={t('common.back')}
-      />
-      <View
-        className="flex-1 justify-center px-6 gap-4"
-        style={{ maxWidth: 420, width: '100%', alignSelf: 'center' }}
-      >
-        <Text variant="title-2-bold" style={{ textAlign: 'center' }}>
-          {t('auth.gate.title')}
-        </Text>
-        <Text variant="body-regular" style={{ textAlign: 'center' }}>
-          {t('auth.banner.subtitle')}
-        </Text>
-        <Button
-          testID="signup-create-account"
-          appearance="solid"
-          tone="accent"
-          size="lg"
-          fullWidth
-          onPress={createAccount}
-        >
-          {t('auth.banner.createAccount')}
-        </Button>
-        <Button
-          testID="signup-sign-in"
-          appearance="plain"
-          tone="neutral"
-          size="lg"
-          fullWidth
-          onPress={signInAccount}
-        >
-          {t('auth.banner.signIn')}
-        </Button>
-      </View>
-    </View>
-  );
+  return toElement(VStack(Embed(<SEO
+    title={t('auth.gate.title')}
+    description={t('auth.banner.subtitle')}
+    url={signupPublicUrl()}
+  />), Header(t('auth.banner.createAccount')).onBack(back).backLabel(t('common.back')).inPage(), VStack(LText(t('auth.gate.title')).textAlign('center').font('title-2').weight('bold'), LText(t('auth.banner.subtitle')).textAlign('center').font('body'), Embed(<Button
+    testID="signup-create-account"
+    appearance="solid"
+    tone="accent"
+    size="lg"
+    fullWidth
+    onPress={createAccount}
+  >
+    {t('auth.banner.createAccount')}
+  </Button>), Embed(<Button
+    testID="signup-sign-in"
+    appearance="plain"
+    tone="neutral"
+    size="lg"
+    fullWidth
+    onPress={signInAccount}
+  >
+    {t('auth.banner.signIn')}
+  </Button>)).padding('horizontal', '2xl').frame({ maxWidth: '420', width: 'full' }).flex('1').justify('center').spacing('lg').alignSelf('center')).flex('1'));
 }

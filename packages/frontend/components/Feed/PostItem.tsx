@@ -2,7 +2,7 @@ import { MAX_POST_DOCUMENTS } from '@mention/shared-types/post';
 import { extractUrls } from '@/utils/extractUrls';
 import { ownProfileLinkHandle } from '@/utils/ownProfileLinks';
 import React, { useCallback, useMemo, useState, lazy, Suspense, Fragment } from 'react';
-import { StyleSheet, View, Pressable, Text, type GestureResponderEvent } from 'react-native';
+import { StyleSheet, View, Pressable, type GestureResponderEvent } from 'react-native';
 import { Link, useRouter, type Href } from '@/lib/navigation/router';
 import type {
   HydratedPost,
@@ -70,6 +70,8 @@ import {
 } from '@/utils/postReplies';
 import { resolveReplyContextRow } from '@/utils/replyContextRow';
 import { openExternalLink } from '@/utils/openExternalLink';
+
+import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 // Lazy load modals/sheets only when the user opens them.
 // The menu's rows pull in the whole action service graph (mute, report, lanes,
@@ -834,13 +836,10 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const contextRows: React.ReactNode[] = [];
   if (reposter && repostPlacement !== 'shownAbove') {
     const repostedBy = (
-      <Text className="text-muted-foreground text-[13px] font-semibold" numberOfLines={1}>
-        {t('post.repostedBy', { defaultValue: 'Reposted by' })}{' '}
-        {displayNameOrHandle(
-          reposter.name?.displayName,
-          reposterHandle ? `@${reposterHandle}` : '',
-        )}
-      </Text>
+      toElement(RawText(t('post.repostedBy', { defaultValue: 'Reposted by' }), ' ', displayNameOrHandle(
+        reposter.name?.displayName,
+        reposterHandle ? `@${reposterHandle}` : '',
+      )).foreground('muted').font('sm').weight('semibold').lines(1))
     );
     contextRows.push(
       <ProfileHoverCard key="reposted" username={reposterHandle}>
@@ -852,9 +851,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
             // A link to the BOOSTER's profile. The click stops here:
             // the row beneath it opens the ORIGINAL post, and must
             // not navigate a second time.
-            <Link href={reposterHref} push asChild onPress={(event) => event.stopPropagation()}>
+            (<Link href={reposterHref} push asChild onPress={(event) => event.stopPropagation()}>
               {repostedBy}
-            </Link>
+            </Link>)
           ) : (
             repostedBy
           )}
@@ -921,12 +920,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
               <RiHeartFill width={13} height={13} fill={contextIconColor} />
             )}
           </View>
-          <Text
-            className="text-muted-foreground text-[13px] font-semibold shrink"
-            numberOfLines={1}
-          >
-            {label}
-          </Text>
+          {toElement(RawText(label).foreground('muted').font('sm').weight('semibold').shrink('normal').lines(1))}
         </Pressable>,
       );
   }
@@ -940,9 +934,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
         <View style={styles.contextRowIcon}>
           <RiPushpinLine width={13} height={13} fill={contextIconColor} />
         </View>
-        <Text className="text-muted-foreground text-[13px] font-semibold" numberOfLines={1}>
-          {t('post.pinned', { defaultValue: 'Pinned' })}
-        </Text>
+        {toElement(RawText(t('post.pinned', { defaultValue: 'Pinned' })).foreground('muted').font('sm').weight('semibold').lines(1))}
       </View>,
     );
   }
@@ -975,11 +967,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
         <View style={styles.contextRowIcon}>
           <RiCornerDownRightLine width={13} height={13} fill={contextIconColor} />
         </View>
-        <Text className="text-muted-foreground text-[13px] font-semibold" numberOfLines={1}>
-          {replyContextRow.label
-            ? `${t('post.replyingTo', { defaultValue: 'Replying to' })} @${replyContextRow.label}`
-            : t('post.replyingToUnknown', { defaultValue: 'Replying to a post' })}
-        </Text>
+        {toElement(RawText(replyContextRow.label
+          ? `${t('post.replyingTo', { defaultValue: 'Replying to' })} @${replyContextRow.label}`
+          : t('post.replyingToUnknown', { defaultValue: 'Replying to a post' })).foreground('muted').font('sm').weight('semibold').lines(1))}
       </View>
     );
     // The hover card previews a real handle. Without one there is nobody to
@@ -1034,19 +1024,11 @@ const PostItemContent: React.FC<PostItemProps> = ({
           quotedUrls={quotedBodyLinks}
           trailingContent={
             threadPosition && !isNested ? (
-              <Text>
-                {'\u00A0'}
-                <Text
-                  className="bg-surface text-muted-foreground rounded-full text-[11px]"
-                  accessibilityLabel={t('post.threadPosition', {
-                    defaultValue: 'Post {{index}} of {{total}} in thread',
-                    index: threadPosition.index,
-                    total: threadPosition.total,
-                  })}
-                >
-                  {` ${threadPosition.index}/${threadPosition.total} `}
-                </Text>
-              </Text>
+              toElement(RawText(' ', RawText(` ${threadPosition.index}/${threadPosition.total} `).background('surface').corner('infinite').foreground('muted').font('11').label(t('post.threadPosition', {
+                defaultValue: 'Post {{index}} of {{total}} in thread',
+                index: threadPosition.index,
+                total: threadPosition.total,
+              }))))
             ) : undefined
           }
         />
@@ -1216,25 +1198,17 @@ const PostItemContent: React.FC<PostItemProps> = ({
           {hasBelowHeaderBlocks && !isContentGated && (
             <View style={{ gap: SECTION_GAP }}>
               {hasValidLocation && location && (
-                <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <PostLocation location={location} paddingHorizontal={0} />
-                </View>
+                toElement(VStack(Embed(<PostLocation location={location} paddingHorizontal={0} />)).padding('left', contentLeftOffset).padding('right', HPAD))
               )}
 
               {(repostUnavailable || quoteUnavailable) && !isContentGated && (
-                <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <View className="border-border rounded-2xl border px-3 py-3">
-                    <Text className="text-muted-foreground text-[14px]">
-                      {quoteUnavailable
-                        ? t('post.quoteUnavailable', {
-                            defaultValue: 'This quoted post is unavailable',
-                          })
-                        : t('post.repostUnavailable', {
-                            defaultValue: 'This post is no longer available',
-                          })}
-                    </Text>
-                  </View>
-                </View>
+                toElement(VStack(VStack(RawText(quoteUnavailable
+                  ? t('post.quoteUnavailable', {
+                      defaultValue: 'This quoted post is unavailable',
+                    })
+                  : t('post.repostUnavailable', {
+                      defaultValue: 'This post is no longer available',
+                    })).foreground('muted').font('14')).padding('horizontal', 'md').padding('vertical', 'md').border('border', 'thin').corner('lg')).padding('left', contentLeftOffset).padding('right', HPAD))
               )}
 
               {shouldRenderMediaBlock && !isContentGated && (
@@ -1269,39 +1243,33 @@ const PostItemContent: React.FC<PostItemProps> = ({
               )}
 
               {communityNote?.status === 'shown' && !isNested && !isContentGated && (
-                // Below everything the author posted, above the actions: the
-                // note is context ABOUT the post, never part of it.
-                <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <CommunityNoteCard note={communityNote} onPressAbout={openCommunityNoteAbout} />
-                </View>
+                toElement(VStack(Embed(<CommunityNoteCard note={communityNote} onPressAbout={openCommunityNoteAbout} />)).padding('left', contentLeftOffset).padding('right', HPAD))
               )}
 
               {!isNested && (
-                <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <PostActions
-                    engagement={actionsEngagement}
-                    isLiked={isLiked}
-                    isDownvoted={isDownvoted}
-                    isBoosted={isReposted}
-                    isSaved={isSaved}
-                    // Derived from the POST — the server's own verdict —
-                    // so an affordance that would be refused is absent
-                    // rather than present and refused.
-                    onReply={postAcceptsReplies(viewPost) ? handleReply : undefined}
-                    onRepost={handleRepost}
-                    onLike={handleLike}
-                    onDownvote={handleDownvote}
-                    onSave={handleSave}
-                    onShare={handleShare}
-                    onSendInAllo={handleSendInAllo}
-                    postId={viewPostId}
-                    onTranslate={canTranslate ? toggleReaderTranslation : undefined}
-                    onTranslateLongPress={openLanguagePicker}
-                    isTranslated={isTranslated}
-                    isTranslating={isTranslating}
-                    onInsightsPress={isOwner && isDetailMain ? handleInsightsPress : undefined}
-                  />
-                </View>
+                toElement(VStack(Embed(<PostActions
+                  engagement={actionsEngagement}
+                  isLiked={isLiked}
+                  isDownvoted={isDownvoted}
+                  isBoosted={isReposted}
+                  isSaved={isSaved}
+                  // Derived from the POST — the server's own verdict —
+                  // so an affordance that would be refused is absent
+                  // rather than present and refused.
+                  onReply={postAcceptsReplies(viewPost) ? handleReply : undefined}
+                  onRepost={handleRepost}
+                  onLike={handleLike}
+                  onDownvote={handleDownvote}
+                  onSave={handleSave}
+                  onShare={handleShare}
+                  onSendInAllo={handleSendInAllo}
+                  postId={viewPostId}
+                  onTranslate={canTranslate ? toggleReaderTranslation : undefined}
+                  onTranslateLongPress={openLanguagePicker}
+                  isTranslated={isTranslated}
+                  isTranslating={isTranslating}
+                  onInsightsPress={isOwner && isDetailMain ? handleInsightsPress : undefined}
+                />)).padding('left', contentLeftOffset).padding('right', HPAD))
               )}
 
               {/* Detail metadata stays below the unchanged action bar. */}
@@ -1324,7 +1292,6 @@ const PostItemContent: React.FC<PostItemProps> = ({
           )}
         </View>
       </Pressable>
-
       {articleContent ? (
         <Suspense fallback={null}>
           <PostArticleModal

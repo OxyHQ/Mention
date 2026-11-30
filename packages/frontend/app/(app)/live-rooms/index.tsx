@@ -1,14 +1,12 @@
 import type React from 'react';
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, RefreshControl } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { Button } from '@oxy.so/bloom/button';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiBroadcastLine } from '@oxy.so/bloom/icons/RiBroadcastLine';
 import { RiCalendarLine } from '@oxy.so/bloom/icons/RiCalendarLine';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
+import { Screen } from '@oxy.so/bloom/screen';
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 
 import { EmptyState } from '@/components/common/EmptyState';
@@ -27,6 +25,8 @@ import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from '@/styles/
 import { CreateRoomSheet } from '@/components/rooms/CreateRoomSheet';
 import { SignInRequired } from '@/components/common/SignInRequired';
 
+import { Button as LButton, Embed, HStack, Header, Icon, RawText, ScrollView, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles(() => ({
   sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
 }));
@@ -41,15 +41,7 @@ const SectionHeader = ({
   subtitle: string;
 }) => {
   const textStyles = useTextStyles();
-  return (
-    <View className="flex-row items-center mb-3">
-      <View className="mr-3">{icon}</View>
-      <View className="flex-1">
-        <BloomText style={textStyles.sectionTitle}>{title}</BloomText>
-        <Text className="text-[13px] mt-0.5 text-muted-foreground">{subtitle}</Text>
-      </View>
-    </View>
-  );
+  return toElement(HStack(VStack(Embed(icon)).margin('right', 'md'), VStack(Embed(<BloomText style={textStyles.sectionTitle}>{title}</BloomText>), RawText(subtitle).font('sm').margin('top', '2xs').foreground('muted')).flex('1')).align('center').margin('bottom', 'md'));
 };
 
 const LiveRoomsScreen = () => {
@@ -142,44 +134,36 @@ const LiveRoomsScreen = () => {
   ) : (
     <>
       {liveRooms.length > 0 && (
-        <View className="mt-4 px-4">
-          <SectionHeader
-            icon={
-              <View
-                className="w-9 h-9 items-center justify-center rounded-full"
-                style={{ backgroundColor: LIVE_INDICATOR_COLOR }}
-              >
-                <RiBroadcastLine width={18} height={18} fill={LIVE_INDICATOR_FOREGROUND_COLOR} />
-              </View>
-            }
-            title={t('agora.liveNow')}
-            subtitle="Join the conversation"
-          />
-          {liveRooms.map((room) => (
-            <RoomCard key={room._id} room={room} onPress={() => joinLiveRoom(room._id)} />
-          ))}
-        </View>
+        toElement(VStack(Embed(<SectionHeader
+          icon={
+            <View
+              className="w-9 h-9 items-center justify-center rounded-full"
+              style={{ backgroundColor: LIVE_INDICATOR_COLOR }}
+            >
+              <RiBroadcastLine width={18} height={18} fill={LIVE_INDICATOR_FOREGROUND_COLOR} />
+            </View>
+          }
+          title={t('agora.liveNow')}
+          subtitle="Join the conversation"
+        />), Embed(liveRooms.map((room) => (
+          <RoomCard key={room._id} room={room} onPress={() => joinLiveRoom(room._id)} />
+        )))).padding('horizontal', 'lg').margin('top', 'lg'))
       )}
 
       {scheduledRooms.length > 0 && (
-        <View className="mt-4 px-4">
-          <SectionHeader
-            icon={
-              <View className="w-9 h-9 items-center justify-center rounded-full bg-primary">
-                <RiCalendarLine width={18} height={18} fill={theme.colors.primaryForeground} />
-              </View>
-            }
-            title={t('agora.upcoming')}
-            subtitle="Scheduled rooms"
+        toElement(VStack(Embed(<SectionHeader
+          icon={
+            toElement(VStack(Icon(RiCalendarLine).size('18').foreground('onPrimary')).frame({ width: '36', height: '36' }).background('primary').corner('infinite').align('center').justify('center'))
+          }
+          title={t('agora.upcoming')}
+          subtitle="Scheduled rooms"
+        />), Embed(scheduledRooms.map((room) => (
+          <RoomCard
+            key={room._id}
+            room={room}
+            onPress={() => router.push(`/live-rooms/${room._id}`)}
           />
-          {scheduledRooms.map((room) => (
-            <RoomCard
-              key={room._id}
-              room={room}
-              onPress={() => router.push(`/live-rooms/${room._id}`)}
-            />
-          ))}
-        </View>
+        )))).padding('horizontal', 'lg').margin('top', 'lg'))
       )}
     </>
   );
@@ -190,25 +174,12 @@ const LiveRoomsScreen = () => {
       <Screen
         reselect={{ refresh: onRefresh }}
         header={
-          <PageHeader
-            title={t('agora.title')}
-            actions={
-              // Signed out, Syra refuses the create with a 401, and the sheet
-              // gave no sign of it. The button is only offered to a reader who
-              // can create; everyone else gets the sign-in prompt below.
-              canUsePrivateApi ? (
-                <Button
-                  appearance="solid"
-                  tone="accent"
-                  size="sm"
-                  leadingIcon={RiAddLine}
-                  onPress={openCreateSheet}
-                >
-                  Create
-                </Button>
-              ) : undefined
-            }
-          />
+          toElement(Header(t('agora.title')).toolbar(Embed(// Signed out, Syra refuses the create with a 401, and the sheet
+          // gave no sign of it. The button is only offered to a reader who
+          // can create; everyone else gets the sign-in prompt below.
+          canUsePrivateApi ? (
+            toElement(LButton(Icon(RiAddLine), LText('Create')).style('solid').tint('accent').size('sm').onPress(openCreateSheet))
+          ) : undefined)).inPage())
         }
       >
         <SignInRequired
@@ -218,19 +189,7 @@ const LiveRoomsScreen = () => {
               'Live audio conversations, and the rooms you host, appear here once you sign in.',
           })}
         >
-          <ScreenScrollView
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={theme.colors.primary}
-              />
-            }
-            contentView
-            contentContainerStyle={{ paddingBottom: 24 }}
-          >
-            {body}
-          </ScreenScrollView>
+          {toElement(ScrollView(Embed(body)).contentView((v) => v.padding('bottom', '2xl')).refreshable({ refreshing: refreshing, onRefresh: onRefresh }, { ios: 'primary' }))}
         </SignInRequired>
       </Screen>
     </>

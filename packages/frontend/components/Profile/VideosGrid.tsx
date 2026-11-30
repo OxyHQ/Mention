@@ -1,7 +1,6 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Button } from '@oxy.so/bloom/button';
+import { Pressable, View } from 'react-native';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +16,7 @@ import { isVideoWarned, videoContentWarning } from '@/components/videos/videoWar
 import { useProfileMediaFeed } from './useProfileMediaFeed';
 import { ProfileGridList, type ProfileGridEntry } from './ProfileGridList';
 import type { ProfileGridLayout } from './ProfileGridList.types';
+import { Button as LButton, Embed, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface VideosGridProps {
   userId?: string;
@@ -69,25 +69,14 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
         className="gap-2 rounded-xl pb-2 hover:bg-muted focus-visible:bg-muted"
         style={{ width }}
       >
-        <View className="overflow-hidden rounded-xl">
-          <VideoPosterCell
-            posterUri={video.posterUri}
-            size={width}
-            height={thumbnailHeight(width)}
-            placeholderColor={theme.colors.textSecondary}
-            durationSec={video.durationSec}
-          />
-        </View>
-        <View className="min-w-0 gap-1 px-1">
-          <Text numberOfLines={2} className="text-sm font-semibold leading-5 text-foreground">
-            {title}
-          </Text>
-          {metadata ? (
-            <Text numberOfLines={1} className="text-xs leading-4 text-muted-foreground">
-              {metadata}
-            </Text>
-          ) : null}
-        </View>
+        {toElement(VStack(Embed(<VideoPosterCell
+          posterUri={video.posterUri}
+          size={width}
+          height={thumbnailHeight(width)}
+          placeholderColor={theme.colors.textSecondary}
+          durationSec={video.durationSec}
+        />)).clipped().corner('md'))}
+        {toElement(VStack(RawText(title).font('14').weight('semibold').leading('20px').foreground('foreground').lines(2), metadata ? RawText(metadata).font('xs').leading('16px').foreground('muted').lines(1) : null).padding('horizontal', 'xs').frame({ minWidth: 'none' }).spacing('xs'))}
       </Pressable>
     </Link>
   );
@@ -154,13 +143,9 @@ export default function VideosGrid({
     />
   ) : null;
   const gridHeader = isOwnProfile ? (
-    <View className="items-end px-3 py-3">
-      <Button size="sm" appearance="outline" onPress={() => router.push('/video-upload')}>
-        {t('videos.upload', { defaultValue: 'Upload video' })}
-      </Button>
-    </View>
+    toElement(VStack(LButton(LText(t('videos.upload', { defaultValue: 'Upload video' }))).size('sm').style('outline').onPress(() => router.push('/video-upload'))).padding('horizontal', 'md').padding('vertical', 'md').align('end'))
   ) : videos.length > 0 ? (
-    <View className="h-3" />
+    toElement(VStack().frame({ height: 'md' }))
   ) : null;
 
   return (

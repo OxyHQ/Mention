@@ -1,7 +1,7 @@
 import { Button } from '@oxy.so/bloom/button';
 import type React from 'react';
 import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useRouter, type Href } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { Carousel, CarouselItem } from '@oxy.so/bloom/carousel';
@@ -18,6 +18,8 @@ import {
   INTERSTITIAL_SKELETON_ITEMS,
 } from './interstitialLayout';
 import { useInterstitialImpression, type ReportInterstitialEvent } from './interstitialTelemetry';
+
+import { Button as LButton, Embed, Icon, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   title: { fontSize: 16, lineHeight: 24, fontWeight: '700', flexShrink: 1 },
@@ -98,69 +100,62 @@ export function InterstitialShell<TItem>({
     </Text>
   );
 
-  return (
-    <View ref={impressionRef} className="bg-muted border-border w-full border-b pb-3 pt-3">
-      {/* Placeholders sit in the same carousel as the cards they stand in for, so
-          nothing shifts when the suggestions land; only the arrows and the
-          See-more card wait for real content. */}
-      <Carousel
-        accessibilityLabel={title}
-        header={header}
-        showArrows={isDesktop && !showSkeleton}
-        renderControls={({ previous, next }) => (
-          <Button.Group size="sm" accessibilityLabel={title}>
-            <Button onPress={handleSeeMore} accessibilityLabel={seeMoreLabel}>
-              {seeMoreLabel}
-            </Button>
-            <Button
-              onPress={previous.onPress}
-              disabled={previous.disabled}
-              accessibilityLabel={previous.accessibilityLabel}
-              leadingIcon={previous.icon}
-              iconOnly
-            />
-            <Button
-              onPress={next.onPress}
-              disabled={next.disabled}
-              accessibilityLabel={next.accessibilityLabel}
-              leadingIcon={next.icon}
-              iconOnly
-            />
-          </Button.Group>
-        )}
-        showDots={false}
-        gap={INTERSTITIAL_CARD_GAP}
-        inset={INTERSTITIAL_EDGE_PADDING}
-        previousLabel={t('feed.interstitial.previous')}
-        nextLabel={t('feed.interstitial.next')}
-        style={styles.carousel}
-      >
-        {showSkeleton && renderSkeleton
-          ? Array.from(
-              { length: INTERSTITIAL_SKELETON_ITEMS[isDesktop ? 'desktop' : 'mobile'] },
-              (_, index) => (
-                <CarouselItem key={index} width={cardWidth}>
-                  {renderSkeleton()}
-                </CarouselItem>
-              ),
-            )
-          : [
-              ...items.map((item, index) => (
-                <CarouselItem key={keyExtractor(item)} width={cardWidth}>
-                  {renderItem(item, index)}
-                </CarouselItem>
-              )),
-              <CarouselItem
-                key="see-more"
-                width={INTERSTITIAL_SEE_MORE_CARD_WIDTH}
-                accessibilityLabel={seeMoreLabel}
-              >
-                <SeeMoreCard label={seeMoreLabel} onPress={handleSeeMore} />
-              </CarouselItem>,
-            ]}
-      </Carousel>
-    </View>
-  );
+  return toElement(VStack(/* Placeholders sit in the same carousel as the cards they stand in for, so
+            nothing shifts when the suggestions land; only the arrows and the
+            See-more card wait for real content. */ Embed(<Carousel
+    accessibilityLabel={title}
+    header={header}
+    showArrows={isDesktop && !showSkeleton}
+    renderControls={({ previous, next }) => (
+      <Button.Group size="sm" accessibilityLabel={title}>
+        {toElement(LButton(LText(seeMoreLabel)).onPress(handleSeeMore).label(seeMoreLabel))}
+        <Button
+          onPress={previous.onPress}
+          disabled={previous.disabled}
+          accessibilityLabel={previous.accessibilityLabel}
+          leadingIcon={previous.icon}
+          iconOnly
+        />
+        <Button
+          onPress={next.onPress}
+          disabled={next.disabled}
+          accessibilityLabel={next.accessibilityLabel}
+          leadingIcon={next.icon}
+          iconOnly
+        />
+      </Button.Group>
+    )}
+    showDots={false}
+    gap={INTERSTITIAL_CARD_GAP}
+    inset={INTERSTITIAL_EDGE_PADDING}
+    previousLabel={t('feed.interstitial.previous')}
+    nextLabel={t('feed.interstitial.next')}
+    style={styles.carousel}
+  >
+    {showSkeleton && renderSkeleton
+      ? Array.from(
+          { length: INTERSTITIAL_SKELETON_ITEMS[isDesktop ? 'desktop' : 'mobile'] },
+          (_, index) => (
+            <CarouselItem key={index} width={cardWidth}>
+              {renderSkeleton()}
+            </CarouselItem>
+          ),
+        )
+      : [
+          ...items.map((item, index) => (
+            <CarouselItem key={keyExtractor(item)} width={cardWidth}>
+              {renderItem(item, index)}
+            </CarouselItem>
+          )),
+          <CarouselItem
+            key="see-more"
+            width={INTERSTITIAL_SEE_MORE_CARD_WIDTH}
+            accessibilityLabel={seeMoreLabel}
+          >
+            <SeeMoreCard label={seeMoreLabel} onPress={handleSeeMore} />
+          </CarouselItem>,
+        ]}
+  </Carousel>)).padding('bottom', 'md').padding('top', 'md').frame({ width: 'full' }).background('mutedFill').border('border', 'thin', 'bottom').ref(impressionRef));
 }
 
 /**
@@ -180,9 +175,7 @@ function SeeMoreCard({ label, onPress }: { label: string; onPress: () => void })
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <View className="bg-primary/10 h-9 w-9 items-center justify-center rounded-full">
-        <RiArrowRightLine width={18} height={18} fill={theme.colors.primary} />
-      </View>
+      {toElement(VStack(Icon(RiArrowRightLine).size('18').foreground('primary')).frame({ height: '36', width: '36' }).background('primary/10').corner('infinite').align('center').justify('center'))}
       <Text style={textStyles.seeMore}>{label}</Text>
     </PressableScale>
   );

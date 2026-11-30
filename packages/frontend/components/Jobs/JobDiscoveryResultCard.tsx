@@ -1,10 +1,8 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import type { Href } from '@/lib/navigation/router';
 import { memo, useCallback, useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
-import { Badge } from '@oxy.so/bloom/badge';
 import { Card } from '@oxy.so/bloom/card';
 import { Divider } from '@oxy.so/bloom/divider';
 import { RiBookmarkFill } from '@oxy.so/bloom/icons/RiBookmarkFill';
@@ -14,10 +12,8 @@ import { RiFlagLine } from '@oxy.so/bloom/icons/RiFlagLine';
 import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
 import { RiLoader4Line } from '@oxy.so/bloom/icons/RiLoader4Line';
 import { RiShareForwardLine } from '@oxy.so/bloom/icons/RiShareForwardLine';
-import { Item } from '@oxy.so/bloom/item';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { toast } from '@oxy.so/bloom/toast';
-import { Text as BloomText } from '@oxy.so/bloom/typography';
 import type {
   JobEmploymentType,
   JobReportReason,
@@ -31,6 +27,9 @@ import { shareLink } from '@/utils/shareLink';
 import { formatTimeAgo } from '@/utils/dateUtils';
 import { jobApplicationsService } from '@/services/jobApplicationsService';
 import { useJobVocabulary } from '@/utils/jobVocabulary';
+
+import { Badge as LBadge, Embed, HStack, Icon, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Row } from '@oxy.so/bloom-language/containers';
 
 const WORKPLACE_LABELS: Record<JobWorkplaceType, string> = {
   onsite: 'On-site',
@@ -145,31 +144,14 @@ const ExternalJobReportSheet = memo(function ExternalJobReportSheet({
     [clarityJobId, onClose, t],
   );
 
-  return (
-    <View className="bg-background px-4 pt-3 pb-6">
-      <Text className="text-foreground text-lg font-bold mb-1">
-        {t('jobs.discovery.reportTitle', { defaultValue: 'Report this listing' })}
-      </Text>
-      <Text className="text-muted-foreground text-sm mb-3">
-        {t('jobs.discovery.reportSubtitle', {
-          defaultValue:
-            'This job is indexed from another site. Your report goes to its source, via Clarity.',
-        })}
-      </Text>
-      {EXTERNAL_REPORT_REASONS.map((reason) => (
-        <Item
-          key={reason}
-          title={REPORT_REASON_LABELS[reason]}
-          onPress={() => void submit(reason)}
-          trailing={
-            submitting === reason ? (
-              <RiLoader4Line width={16} height={16} fill={theme.colors.textSecondary} />
-            ) : undefined
-          }
-        />
-      ))}
-    </View>
-  );
+  return toElement(VStack(RawText(t('jobs.discovery.reportTitle', { defaultValue: 'Report this listing' })).foreground('foreground').font('18').leading('28px').weight('bold').margin('bottom', 'xs'), RawText(t('jobs.discovery.reportSubtitle', {
+    defaultValue:
+      'This job is indexed from another site. Your report goes to its source, via Clarity.',
+  })).foreground('muted').font('14').leading('20px').margin('bottom', 'md'), Embed(EXTERNAL_REPORT_REASONS.map((reason) => (
+    toElement(Row(REPORT_REASON_LABELS[reason]).onPress(() => void submit(reason)).trailing(Embed(submitting === reason ? (
+      toElement(Icon(RiLoader4Line).size('sm').foreground('muted'))
+    ) : undefined)), reason)
+  )))).padding('horizontal', 'lg').padding('top', 'md').padding('bottom', '2xl').background('background'));
 });
 
 export { ExternalJobReportSheet };
@@ -241,113 +223,30 @@ const JobDiscoveryResultCard = memo(function JobDiscoveryResultCard({
       accessibilityLabel={job.title}
       appearance="outline"
     >
-      <View className="flex-row items-start justify-between gap-2">
-        <View className="flex-1">
-          <BloomText variant="headline-bold" numberOfLines={2}>
-            {job.title}
-          </BloomText>
-          <BloomText
-            variant="body-2-regular"
-            style={{ marginTop: 2, color: theme.colors.textSecondary }}
-            numberOfLines={1}
-          >
-            {job.employer.name}
-          </BloomText>
-        </View>
-        <TouchableOpacity
-          onPress={() => onToggleSave(job)}
-          hitSlop={tokens.hitSlop.md}
-          accessibilityRole="button"
-          accessibilityLabel={
-            isSaved
-              ? t('jobs.discovery.unsave', { defaultValue: 'Remove from saved' })
-              : t('jobs.discovery.save', { defaultValue: 'Save job' })
-          }
-        >
-          {isSaved ? (
-            <RiBookmarkFill width={20} height={20} fill={theme.colors.primary} />
-          ) : (
-            <RiBookmarkLine width={20} height={20} fill={theme.colors.textSecondary} />
-          )}
-        </TouchableOpacity>
-      </View>
-
+      {toElement(HStack(VStack(LText(job.title).font('headline').weight('bold').lines(2), LText(job.employer.name).margin('top', '2xs').foreground('muted').font('body-2').lines(1)).flex('1'), VStack(isSaved ? Icon(RiBookmarkFill).size('md').foreground('primary') : Icon(RiBookmarkLine).size('md').foreground('muted')).onPress(() => onToggleSave(job)).hitSlop('md').role('button').label(isSaved
+        ? t('jobs.discovery.unsave', { defaultValue: 'Remove from saved' })
+        : t('jobs.discovery.save', { defaultValue: 'Save job' })).pressFade()).align('start').justify('between').spacing('sm'))}
       {badges.length > 0 ? (
-        <View className="flex-row flex-wrap gap-1.5 mt-2.5">
-          {badges.map((label, index) => (
-            <Badge
-              key={`${label}-${index}`}
-              content={label}
-              color="default"
-              variant="outlined"
-              size="sm"
-            />
-          ))}
-        </View>
+        toElement(HStack(Embed(badges.map((label, index) => (
+          toElement(LBadge(label).color('default').style('outlined').size('sm'), `${label}-${index}`)
+        )))).wrap().spacing('6').margin('top', '10'))
       ) : null}
-
       {salaryLabel ? (
-        <BloomText variant="body-semibold" style={{ marginTop: 8 }}>
-          {salaryLabel}
-        </BloomText>
+        toElement(LText(salaryLabel).margin('top', 'sm').font('body').weight('semibold'))
       ) : null}
-
       {job.snippet ? (
-        <BloomText
-          variant="body-2-regular"
-          style={{ marginTop: 8, color: theme.colors.textSecondary }}
-          numberOfLines={2}
-        >
-          {job.snippet}
-        </BloomText>
+        toElement(LText(job.snippet).margin('top', 'sm').foreground('muted').font('body-2').lines(2))
       ) : null}
-
       {/* Clear source/canonical attribution — never presented as a Mention
           listing unless it genuinely resolves to one of this app's own
           routes. */}
       <Divider style={{ marginTop: 12 }} />
-      <View className="flex-row items-center justify-between pt-3">
-        <View className="flex-1 flex-row items-center gap-1.5">
-          {appPath ? (
-            <RiCheckboxCircleFill width={14} height={14} fill={theme.colors.primary} />
-          ) : (
-            <RiGlobalLine width={14} height={14} fill={theme.colors.textTertiary} />
-          )}
-          <BloomText
-            variant="caption-1-regular"
-            style={{ flexShrink: 1, color: theme.colors.textSecondary }}
-            numberOfLines={1}
-          >
-            {appPath
-              ? t('jobs.discovery.onMention', { defaultValue: 'On Mention' })
-              : t('jobs.discovery.viaSource', {
-                  defaultValue: '{{domain}} · via Clarity',
-                  domain: job.source.domain,
-                })}
-            {postedLabel ? ` · ${postedLabel}` : ''}
-          </BloomText>
-        </View>
-        <View className="flex-row items-center gap-3">
-          <TouchableOpacity
-            onPress={share}
-            hitSlop={tokens.hitSlop.md}
-            accessibilityRole="button"
-            accessibilityLabel={t('jobs.detail.share', { defaultValue: 'Share' })}
-          >
-            <RiShareForwardLine width={16} height={16} fill={theme.colors.textSecondary} />
-          </TouchableOpacity>
-          {!appPath ? (
-            <TouchableOpacity
-              onPress={() => onReport(job)}
-              hitSlop={tokens.hitSlop.md}
-              accessibilityRole="button"
-              accessibilityLabel={t('jobs.discovery.report', { defaultValue: 'Report' })}
-            >
-              <RiFlagLine width={16} height={16} fill={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-      </View>
+      {toElement(HStack(HStack(appPath ? Icon(RiCheckboxCircleFill).size('14').foreground('primary') : Icon(RiGlobalLine).size('14').foreground('textTertiary'), LText(appPath
+        ? t('jobs.discovery.onMention', { defaultValue: 'On Mention' })
+        : t('jobs.discovery.viaSource', {
+            defaultValue: '{{domain}} · via Clarity',
+            domain: job.source.domain,
+          }), postedLabel ? ` · ${postedLabel}` : '').shrink('normal').foreground('muted').font('caption-1').lines(1)).flex('1').align('center').spacing('6'), HStack(VStack(Icon(RiShareForwardLine).size('sm').foreground('muted')).onPress(share).hitSlop('md').role('button').label(t('jobs.detail.share', { defaultValue: 'Share' })).pressFade(), !appPath ? VStack(Icon(RiFlagLine).size('sm').foreground('muted')).onPress(() => onReport(job)).hitSlop('md').role('button').label(t('jobs.discovery.report', { defaultValue: 'Report' })).pressFade() : null).align('center').spacing('md')).padding('top', 'md').align('center').justify('between'))}
     </Card>
   );
 });

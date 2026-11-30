@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { create } from 'zustand';
-import { Avatar } from '@oxy.so/bloom/avatar';
-import { Button } from '@oxy.so/bloom/button';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
 import type { HydratedPost } from '@mention/shared-types';
@@ -22,6 +20,8 @@ import { WatchVideoRailFrame } from './WatchPlayerSurface';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { useRevealedVideos, videoContentWarning } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
+
+import { Avatar as LAvatar, Button as LButton, Embed, HStack, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useWatchDetails = create<{ post?: HydratedPost }>(() => ({}));
 
@@ -72,137 +72,66 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
   const metadata = [views, relative].filter(Boolean).join(' · ');
   const byline = (
     <>
-      <Avatar source={post.user.avatar ?? undefined} size={36} variant={MEDIA_VARIANT_AVATAR} />
-      <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
-          {author}
-        </Text>
-        {handle && author !== `@${handle}` ? (
-          <Text numberOfLines={1} className="text-xs text-muted-foreground">
-            @{handle}
-          </Text>
-        ) : null}
-      </View>
+      {toElement(LAvatar(post.user.avatar ?? undefined, { variant: MEDIA_VARIANT_AVATAR }).size('lg'))}
+      {toElement(VStack(RawText(author).font('14').leading('20px').weight('semibold').foreground('foreground').lines(1), handle && author !== `@${handle}` ? RawText('@', handle).font('xs').leading('16px').foreground('muted').lines(1) : null).frame({ minWidth: 'none' }).flex('1'))}
     </>
   );
 
-  return (
-    <View className="gap-3" testID="watch-video-details">
-      <Text
-        accessibilityRole="header"
-        numberOfLines={writtenTitle ? undefined : 3}
-        className="text-[22px] font-bold leading-7 text-foreground"
+  return toElement(VStack(RawText(title).font('2xl').weight('bold').leading('28px').foreground('foreground').role('header').lines(writtenTitle ? undefined : 3), metadata ? RawText(metadata).font('14').leading('20px').weight('medium').foreground('muted').testID('watch-video-metadata') : null, description && (!writtenTitle || videoTitleText(description) !== writtenTitle) ? VStack(Embed(<LinkifiedText
+    text={description}
+    numberOfLines={expanded || !canExpand ? undefined : 3}
+    className="text-sm leading-5 text-foreground"
+  />), expanded && absolute && absolute !== relative ? RawText(absolute).font('xs').leading('16px').foreground('muted') : null, canExpand ? VStack(RawText(expanded
+    ? t('common.showLess', { defaultValue: 'Show less' })
+    : t('common.showMore', { defaultValue: 'Show more' })).font('xs').leading('16px').weight('semibold').foreground('foreground')).role('button').accessibilityState({ expanded }).onPress(() => setExpanded((value) => !value)) : null).spacing('xs').testID('watch-video-description') : null, author ? HStack(Embed(profile ? (
+    <Link href={profile} asChild>
+      <Pressable
+        accessibilityRole="link"
+        className="min-w-0 flex-1 flex-row items-center gap-2.5 py-1"
       >
-        {title}
-      </Text>
-      {metadata ? (
-        <Text testID="watch-video-metadata" className="text-sm font-medium text-muted-foreground">
-          {metadata}
-        </Text>
-      ) : null}
-      {description && (!writtenTitle || videoTitleText(description) !== writtenTitle) ? (
-        <View className="gap-1" testID="watch-video-description">
-          <LinkifiedText
-            text={description}
-            numberOfLines={expanded || !canExpand ? undefined : 3}
-            className="text-sm leading-5 text-foreground"
-          />
-          {expanded && absolute && absolute !== relative ? (
-            <Text className="text-xs text-muted-foreground">{absolute}</Text>
-          ) : null}
-          {canExpand ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              onPress={() => setExpanded((value) => !value)}
-            >
-              <Text className="text-xs font-semibold text-foreground">
-                {expanded
-                  ? t('common.showLess', { defaultValue: 'Show less' })
-                  : t('common.showMore', { defaultValue: 'Show more' })}
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-      {author ? (
-        <View className="flex-row items-center gap-2">
-          {profile ? (
-            <Link href={profile} asChild>
-              <Pressable
-                accessibilityRole="link"
-                className="min-w-0 flex-1 flex-row items-center gap-2.5 py-1"
-              >
-                {byline}
-              </Pressable>
-            </Link>
-          ) : (
-            <View className="min-w-0 flex-1 flex-row items-center gap-2.5 py-1">{byline}</View>
-          )}
-          {post.user.id && post.user.id !== user?.id ? (
-            <FollowButton userId={post.user.id} username={handle ?? undefined} size="sm" />
-          ) : null}
-        </View>
-      ) : null}
-      <View testID="watch-video-actions">
-        <PostActions
-          engagement={{
-            likes: engagement.likes,
-            replies: engagement.replies,
-            boosts: engagement.reposts,
-            saves: engagement.saves,
-          }}
-          isLiked={viewerState.isLiked}
-          isDownvoted={viewerState.isDownvoted}
-          isBoosted={viewerState.isReposted}
-          isSaved={viewerState.isSaved}
-          onLike={() => {
-            if (!interactions.requireSession()) return false;
-            void interactions.toggleLike(current, 'videos');
-            return true;
-          }}
-          onDownvote={() => void interactions.toggleDownvote(current)}
-          onReply={
-            postAcceptsReplies(current) || (engagement.replies ?? 0) > 0
-              ? () => setShowReplies((open) => !open)
-              : undefined
-          }
-          onRepost={() => {
-            if (!interactions.requireSession()) return;
-            showRepostMenu({
-              isBoosted: Boolean(viewerState.isReposted),
-              quotesDisabled: Boolean(current.metadata.quotesDisabled),
-              onRepost: () => void interactions.toggleRepost(current, 'videos'),
-              onQuote: () =>
-                router.push({ pathname: '/compose', params: { quotePostId: post.id } }),
-            });
-          }}
-          onSave={() => void interactions.toggleSave(current, 'videos')}
-          onShare={() => interactions.share(current)}
-          onSendInAllo={() => interactions.sendInAllo(post.id)}
-        />
-      </View>
-      {showReplies ? (
-        <View className="gap-3 border-t border-border pt-3" testID="watch-video-replies">
-          <View className="flex-row items-center justify-between">
-            <Text accessibilityRole="header" className="text-base font-semibold text-foreground">
-              {t('videos.replies')}
-            </Text>
-            <Button
-              size="sm"
-              appearance="subtle"
-              tone="neutral"
-              onPress={() => setShowReplies(false)}
-            >
-              {t('common.close')}
-            </Button>
-          </View>
-          {user && postAcceptsReplies(current) ? (
-            <CompactReplyComposer key={user.id} postId={post.id} />
-          ) : null}
-          <Feed type="replies" filters={{ postId: post.id, parentPostId: post.id }} hideHeader />
-        </View>
-      ) : null}
-    </View>
-  );
+        {byline}
+      </Pressable>
+    </Link>
+  ) : (
+    toElement(HStack(Embed(byline)).padding('vertical', 'xs').frame({ minWidth: 'none' }).flex('1').align('center').spacing('10'))
+  )), Embed(post.user.id && post.user.id !== user?.id ? (
+    <FollowButton userId={post.user.id} username={handle ?? undefined} size="sm" />
+  ) : null)).align('center').spacing('sm') : null, VStack(Embed(<PostActions
+    engagement={{
+      likes: engagement.likes,
+      replies: engagement.replies,
+      boosts: engagement.reposts,
+      saves: engagement.saves,
+    }}
+    isLiked={viewerState.isLiked}
+    isDownvoted={viewerState.isDownvoted}
+    isBoosted={viewerState.isReposted}
+    isSaved={viewerState.isSaved}
+    onLike={() => {
+      if (!interactions.requireSession()) return false;
+      void interactions.toggleLike(current, 'videos');
+      return true;
+    }}
+    onDownvote={() => void interactions.toggleDownvote(current)}
+    onReply={
+      postAcceptsReplies(current) || (engagement.replies ?? 0) > 0
+        ? () => setShowReplies((open) => !open)
+        : undefined
+    }
+    onRepost={() => {
+      if (!interactions.requireSession()) return;
+      showRepostMenu({
+        isBoosted: Boolean(viewerState.isReposted),
+        quotesDisabled: Boolean(current.metadata.quotesDisabled),
+        onRepost: () => void interactions.toggleRepost(current, 'videos'),
+        onQuote: () =>
+          router.push({ pathname: '/compose', params: { quotePostId: post.id } }),
+      });
+    }}
+    onSave={() => void interactions.toggleSave(current, 'videos')}
+    onShare={() => interactions.share(current)}
+    onSendInAllo={() => interactions.sendInAllo(post.id)}
+  />)).testID('watch-video-actions'), showReplies ? VStack(HStack(RawText(t('videos.replies')).font('16').leading('normal').weight('semibold').foreground('foreground').role('header'), LButton(LText(t('common.close'))).size('sm').style('subtle').tint('neutral').onPress(() => setShowReplies(false))).align('center').justify('between'), Embed(user && postAcceptsReplies(current) ? (
+    <CompactReplyComposer key={user.id} postId={post.id} />
+  ) : null), Embed(<Feed type="replies" filters={{ postId: post.id, parentPostId: post.id }} hideHeader />)).padding('top', 'md').border('border', 'thin', 'top').spacing('md').testID('watch-video-replies') : null).spacing('md').testID('watch-video-details'));
 }

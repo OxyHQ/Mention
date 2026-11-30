@@ -1,26 +1,26 @@
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
-import { Field } from '@oxy.so/bloom/field';
 import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
-import { Item } from '@oxy.so/bloom/item';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { accountNameMaxLength, getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountNode } from '@oxy.so/core';
 import { logger } from '@oxy.so/core/logger';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { useRefreshJoinedCommunitiesAfterCreate } from '@/hooks/useCommunities';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { SignInRequired } from '@/components/common/SignInRequired';
 import { profileBasePath, profileRouteFamily } from '@/components/Profile/profileRoute';
 import type { OperatedAccountKind } from './OperatedAccountSettingsScreen';
+
+import { Embed, Header, RawText, ScrollView, VStack, toElement } from '@oxy.so/bloom-language';
+import { Row } from '@oxy.so/bloom-language/containers';
+import { Field as LField, TextField } from '@oxy.so/bloom-language/inputs';
+import { screen } from '@oxy.so/bloom-language/router';
 
 /**
  * The accounts of one member-operated kind you operate, and the one place to
@@ -66,157 +66,104 @@ export interface OperatedAccountsScreenProps {
   copy: OperatedAccountsCopy;
 }
 
-export function OperatedAccountsScreen({ kind, copy }: OperatedAccountsScreenProps) {
-  const router = useRouter();
-  const { t } = useTranslation();
-  const { user, oxyServices, canUsePrivateApi } = useAuth();
-  const queryClient = useQueryClient();
-  const refreshJoinedCommunities = useRefreshJoinedCommunitiesAfterCreate();
+export const OperatedAccountsScreen = screen(
+  function OperatedAccountsScreen({ kind, copy }: OperatedAccountsScreenProps) {
+    const router = useRouter();
+    const { t } = useTranslation();
+    const { user, oxyServices, canUsePrivateApi } = useAuth();
+    const queryClient = useQueryClient();
+    const refreshJoinedCommunities = useRefreshJoinedCommunitiesAfterCreate();
 
-  const [handle, setHandle] = useState('');
-  const [title, setTitle] = useState('');
+    const [handle, setHandle] = useState('');
+    const [title, setTitle] = useState('');
 
-  const {
-    data: accounts = [],
-    isLoading,
-    refetch,
-  } = useQuery<AccountNode[]>({
-    queryKey: viewerQueryKeys.operatedAccounts(user?.id),
-    queryFn: () => oxyServices.accounts.list(),
-    enabled: canUsePrivateApi,
-  });
-  const ofKind = useMemo(
-    () => accounts.filter((account) => account.kind === kind),
-    [accounts, kind],
-  );
+    const {
+      data: accounts = [],
+      isLoading,
+      refetch,
+    } = useQuery<AccountNode[]>({
+      queryKey: viewerQueryKeys.operatedAccounts(user?.id),
+      queryFn: () => oxyServices.accounts.list(),
+      enabled: canUsePrivateApi,
+    });
+    const ofKind = useMemo(
+      () => accounts.filter((account) => account.kind === kind),
+      [accounts, kind],
+    );
 
-  const trimmedHandle = handle.trim();
-  const trimmedTitle = title.trim();
-  const handleError = trimmedHandle.length > 0 && !HANDLE_REGEX.test(trimmedHandle);
-  const canCreate = HANDLE_REGEX.test(trimmedHandle) && trimmedTitle.length > 0;
+    const trimmedHandle = handle.trim();
+    const trimmedTitle = title.trim();
+    const handleError = trimmedHandle.length > 0 && !HANDLE_REGEX.test(trimmedHandle);
+    const canCreate = HANDLE_REGEX.test(trimmedHandle) && trimmedTitle.length > 0;
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      oxyServices.accounts.create({
-        kind,
-        username: trimmedHandle,
-        // A channel or a community has a TITLE, not a given-and-family name, so
-        // it sets the explicit display name rather than having one composed from
-        // `first`.
-        name: { displayName: trimmedTitle },
-      }),
-    onSuccess: async (account) => {
-      setHandle('');
-      setTitle('');
-      // The picker in the composer reads the same key, so it must not keep
-      // serving a list this screen just added to.
-      await queryClient.invalidateQueries({
-        queryKey: viewerQueryKeys.operatedAccounts(user?.id),
-      });
-      await refreshJoinedCommunities(kind);
-      toast.success(copy.created);
-      const created = getNormalizedUserHandle(account.account) ?? trimmedHandle;
-      router.push(profileBasePath(profileRouteFamily(account.account), created));
-    },
-    onError: (error) => {
-      logger.error(`[OperatedAccounts] Failed to create a ${kind}`, error);
-      toast.error(copy.createFailed);
-    },
-  });
+    const createMutation = useMutation({
+      mutationFn: () =>
+        oxyServices.accounts.create({
+          kind,
+          username: trimmedHandle,
+          // A channel or a community has a TITLE, not a given-and-family name, so
+          // it sets the explicit display name rather than having one composed from
+          // `first`.
+          name: { displayName: trimmedTitle },
+        }),
+      onSuccess: async (account) => {
+        setHandle('');
+        setTitle('');
+        // The picker in the composer reads the same key, so it must not keep
+        // serving a list this screen just added to.
+        await queryClient.invalidateQueries({
+          queryKey: viewerQueryKeys.operatedAccounts(user?.id),
+        });
+        await refreshJoinedCommunities(kind);
+        toast.success(copy.created);
+        const created = getNormalizedUserHandle(account.account) ?? trimmedHandle;
+        router.push(profileBasePath(profileRouteFamily(account.account), created));
+      },
+      onError: (error) => {
+        logger.error(`[OperatedAccounts] Failed to create a ${kind}`, error);
+        toast.error(copy.createFailed);
+      },
+    });
 
-  const openAccount = useCallback(
-    (account: AccountNode) => {
-      const target = getNormalizedUserHandle(account.account);
-      if (!target) return;
-      router.push(profileBasePath(profileRouteFamily(account.account), target));
-    },
-    [router],
-  );
+    const openAccount = useCallback(
+      (account: AccountNode) => {
+        const target = getNormalizedUserHandle(account.account);
+        if (!target) return;
+        router.push(profileBasePath(profileRouteFamily(account.account), target));
+      },
+      [router],
+    );
 
-  return (
-    <Screen
-      reselect={{ refresh: refetch }}
-      header={
-        <PageHeader title={copy.title} backLabel={t('common.back', { defaultValue: 'Back' })} />
-      }
-    >
-      <SignInRequired label={copy.signInRequired} description={copy.signInRequiredDesc}>
-        <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 40 }}>
-          <View className="px-4 pt-4 pb-2">
-            <Text className="text-foreground text-lg font-bold">{copy.createTitle}</Text>
-            <Text className="text-muted-foreground text-[13px] mt-1">{copy.createSubtitle}</Text>
-          </View>
-
-          <View className="px-4 gap-3">
-            <Field
-              error={
-                handleError
-                  ? t('channels.handleInvalid', {
-                      defaultValue: '3–30 characters: letters, numbers, _ or -',
-                    })
-                  : null
-              }
-            >
-              <InputGroup>
-                <InputGroupAddon>@</InputGroupAddon>
-                <TextFieldInput
-                  label={copy.handleLabel}
-                  placeholder={t('channels.handlePlaceholder', { defaultValue: 'handle' })}
-                  value={handle}
-                  onChangeText={setHandle}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-              </InputGroup>
-            </Field>
-
-            <TextFieldInput
-              label={copy.titleLabel}
-              placeholder={copy.titleLabel}
-              value={title}
-              onChangeText={setTitle}
-              maxLength={accountNameMaxLength(kind)}
-            />
-
-            <Item
-              onPress={canCreate && !createMutation.isPending ? createMutation.mutate : undefined}
-              disabled={!canCreate || createMutation.isPending}
-              title={
-                createMutation.isPending
-                  ? t('channels.creating', { defaultValue: 'Creating…' })
-                  : copy.create
-              }
-            />
-          </View>
-
-          <View className="px-4 pt-8 pb-2">
-            <Text className="text-foreground text-lg font-bold">{copy.yours}</Text>
-          </View>
-
-          {isLoading ? (
-            <View className="py-8">
-              <ListSkeleton />
-            </View>
-          ) : ofKind.length === 0 ? (
-            <Text className="text-muted-foreground text-[14px] px-4 py-3">{copy.none}</Text>
-          ) : (
-            ofKind.map((account) => {
-              const accountHandle = getNormalizedUserHandle(account.account) ?? '';
-              return (
-                <Item
-                  key={account.accountId}
-                  onPress={() => openAccount(account)}
-                  title={displayNameOrHandle(
-                    account.account.name?.displayName,
-                    accountHandle ? `@${accountHandle}` : '',
-                  )}
-                  subtitle={accountHandle ? `@${accountHandle}` : undefined}
-                />
-              );
-            })
-          )}
-        </ScreenScrollView>
-      </SignInRequired>
-    </Screen>
-  );
-}
+    return Embed(<SignInRequired label={copy.signInRequired} description={copy.signInRequiredDesc}>
+      {toElement(ScrollView(VStack(RawText(copy.createTitle).foreground('foreground').font('18').leading('28px').weight('bold'), RawText(copy.createSubtitle).foreground('muted').font('sm').margin('top', 'xs')).padding('horizontal', 'lg').padding('top', 'lg').padding('bottom', 'sm'), VStack(LField(undefined, Embed(<InputGroup>
+        <InputGroupAddon>@</InputGroupAddon>
+        <TextFieldInput
+          label={copy.handleLabel}
+          placeholder={t('channels.handlePlaceholder', { defaultValue: 'handle' })}
+          value={handle}
+          onChangeText={setHandle}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+      </InputGroup>)).error(handleError
+        ? t('channels.handleInvalid', {
+            defaultValue: '3–30 characters: letters, numbers, _ or -',
+          })
+        : null), TextField([title, setTitle], copy.titleLabel).placeholder(copy.titleLabel).maxLength(accountNameMaxLength(kind)), Row(createMutation.isPending
+        ? t('channels.creating', { defaultValue: 'Creating…' })
+        : copy.create).onPress(canCreate && !createMutation.isPending ? createMutation.mutate : undefined).disabled(!canCreate || createMutation.isPending)).padding('horizontal', 'lg').spacing('md'), VStack(RawText(copy.yours).foreground('foreground').font('18').leading('28px').weight('bold')).padding('horizontal', 'lg').padding('top', '3xl').padding('bottom', 'sm'), Embed(isLoading ? (
+        toElement(VStack(Embed(<ListSkeleton />)).padding('vertical', '3xl'))
+      ) : ofKind.length === 0 ? (
+        toElement(RawText(copy.none).padding('horizontal', 'lg').padding('vertical', 'md').foreground('muted').font('14'))
+      ) : (
+        ofKind.map((account) => {
+          const accountHandle = getNormalizedUserHandle(account.account) ?? '';
+          return toElement(Row(displayNameOrHandle(
+            account.account.name?.displayName,
+            accountHandle ? `@${accountHandle}` : '',
+          )).onPress(() => openAccount(account)).subtitle(accountHandle ? `@${accountHandle}` : undefined), account.accountId);
+        })
+      ))).contentView((v) => v.padding('bottom', '4xl')))}
+    </SignInRequired>).onReselect(refetch).header(Header(copy.title).backLabel(t('common.back', { defaultValue: 'Back' })).inPage());
+  }
+);

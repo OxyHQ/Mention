@@ -1,11 +1,8 @@
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { View } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { Button } from '@oxy.so/bloom/button';
+import { Screen } from '@oxy.so/bloom/screen';
 import { Text } from '@oxy.so/bloom/typography';
 
 import { LinkifiedText } from '@/components/common/LinkifiedText';
@@ -16,6 +13,8 @@ import { useStorePost } from '@/hooks/useStorePost';
 import { formatFullTimestamp } from '@/utils/dateUtils';
 import { EmptyState } from '@/components/common/EmptyState';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+
+import { Button as LButton, Embed, Header, ScrollView, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   intro: {
@@ -80,97 +79,85 @@ export default function PostCorrectionsScreen() {
         })}
       />
       <Screen
-        header={<PageHeader title={title} backLabel={t('common.back', { defaultValue: 'Back' })} />}
+        header={toElement(Header(title).backLabel(t('common.back', { defaultValue: 'Back' })).inPage())}
       >
-        <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 64 }}>
-          <Text style={textStyles.intro}>
-            {t('post.corrections.intro', {
-              defaultValue:
-                'This post has been changed since it was published. Every version it has had is listed here, oldest first.',
+        {toElement(ScrollView(Embed(<Text style={textStyles.intro}>
+          {t('post.corrections.intro', {
+            defaultValue:
+              'This post has been changed since it was published. Every version it has had is listed here, oldest first.',
+          })}
+        </Text>), Embed(isLoading ? (
+          <ListSkeleton />
+        ) : isError ? (
+          toElement(VStack(Embed(<Text style={textStyles.errorText}>
+            {t('post.corrections.error', {
+              defaultValue: "Couldn't load this post's correction history.",
             })}
-          </Text>
-
-          {isLoading ? (
-            <ListSkeleton />
-          ) : isError ? (
-            // An unreachable trail must not render as an empty one: "no
-            // corrections" over an outage would say the post was never
-            // changed, which is the opposite of what the marker promised.
-            <View className="items-center gap-3 px-4 py-10">
-              <Text style={textStyles.errorText}>
-                {t('post.corrections.error', {
-                  defaultValue: "Couldn't load this post's correction history.",
+          </Text>), LButton(LText(t('post.corrections.retry', { defaultValue: 'Try again' }))).onPress(() => void refetch())).padding('horizontal', 'lg').padding('vertical', '4xl').align('center').spacing('md'))
+        ) : corrections.length === 0 ? (
+          <EmptyState
+            title={t('post.corrections.empty', {
+              defaultValue: 'This post has not been corrected.',
+            })}
+            sticker="postCorrections"
+            containerStyle={{ paddingTop: 40 }}
+          />
+        ) : (
+          <>
+            {droppedVersions > 0 ? (
+              <Text style={textStyles.truncated}>
+                {t('post.corrections.truncated', {
+                  count: droppedVersions,
+                  defaultValue:
+                    '{{count}} versions in between are no longer kept. The version numbers below skip them.',
                 })}
               </Text>
-              <Button onPress={() => void refetch()}>
-                {t('post.corrections.retry', { defaultValue: 'Try again' })}
-              </Button>
-            </View>
-          ) : corrections.length === 0 ? (
-            <EmptyState
-              title={t('post.corrections.empty', {
-                defaultValue: 'This post has not been corrected.',
-              })}
-              sticker="postCorrections"
-              containerStyle={{ paddingTop: 40 }}
-            />
-          ) : (
-            <>
-              {droppedVersions > 0 ? (
-                <Text style={textStyles.truncated}>
-                  {t('post.corrections.truncated', {
-                    count: droppedVersions,
-                    defaultValue:
-                      '{{count}} versions in between are no longer kept. The version numbers below skip them.',
-                  })}
-                </Text>
-              ) : null}
+            ) : null}
 
-              {corrections.map((correction) => (
-                <Version
-                  key={correction.revision}
-                  title={
-                    // Revision 1 is the body the post was
-                    // PUBLISHED with, and it is exempt from
-                    // retention eviction, so this is the one
-                    // label the trail can always say plainly.
-                    correction.revision === 1
-                      ? t('post.corrections.originalVersion', {
-                          defaultValue: 'As first published',
-                        })
-                      : t('post.corrections.version', {
-                          revision: correction.revision,
-                          defaultValue: 'Version {{revision}}',
-                        })
-                  }
-                  // `correctedAt` is when this body was REPLACED,
-                  // not when it was written, so the date reads
-                  // "Replaced …" — labelling it as the version's
-                  // own date would tell the reader the post said
-                  // this FROM then on, which is backwards.
-                  subtitle={t('post.corrections.replaced', {
-                    timestamp: formatFullTimestamp(correction.correctedAt),
-                    defaultValue: 'Replaced {{timestamp}}',
-                  })}
-                  text={correction.previousText}
-                />
-              ))}
+            {corrections.map((correction) => (
+              <Version
+                key={correction.revision}
+                title={
+                  // Revision 1 is the body the post was
+                  // PUBLISHED with, and it is exempt from
+                  // retention eviction, so this is the one
+                  // label the trail can always say plainly.
+                  correction.revision === 1
+                    ? t('post.corrections.originalVersion', {
+                        defaultValue: 'As first published',
+                      })
+                    : t('post.corrections.version', {
+                        revision: correction.revision,
+                        defaultValue: 'Version {{revision}}',
+                      })
+                }
+                // `correctedAt` is when this body was REPLACED,
+                // not when it was written, so the date reads
+                // "Replaced …" — labelling it as the version's
+                // own date would tell the reader the post said
+                // this FROM then on, which is backwards.
+                subtitle={t('post.corrections.replaced', {
+                  timestamp: formatFullTimestamp(correction.correctedAt),
+                  defaultValue: 'Replaced {{timestamp}}',
+                })}
+                text={correction.previousText}
+              />
+            ))}
 
-              {currentText ? (
-                <Version
-                  title={t('post.corrections.currentVersion', {
-                    defaultValue: 'Current version',
-                  })}
-                  subtitle={t('post.corrections.since', {
-                    timestamp: formatFullTimestamp(corrections[corrections.length - 1].correctedAt),
-                    defaultValue: 'Since {{timestamp}}',
-                  })}
-                  text={currentText}
-                />
-              ) : null}
-            </>
-          )}
-        </ScreenScrollView>
+            {currentText ? (
+              <Version
+                title={t('post.corrections.currentVersion', {
+                  defaultValue: 'Current version',
+                })}
+                subtitle={t('post.corrections.since', {
+                  timestamp: formatFullTimestamp(corrections[corrections.length - 1].correctedAt),
+                  defaultValue: 'Since {{timestamp}}',
+                })}
+                text={currentText}
+              />
+            ) : null}
+          </>
+        ))).contentView((v) => v.padding('bottom', '64')))}
       </Screen>
     </>
   );
@@ -179,11 +166,5 @@ export default function PostCorrectionsScreen() {
 /** One entry in the trail: what it was called, when, and what it said. */
 function Version({ title, subtitle, text }: { title: string; subtitle: string; text: string }) {
   const textStyles = useTextStyles();
-  return (
-    <View className="border-border border-t px-4 py-4">
-      <Text style={textStyles.versionTitle}>{title}</Text>
-      <Text style={textStyles.versionSubtitle}>{subtitle}</Text>
-      <LinkifiedText text={text} className="text-foreground mt-2 text-[15px]" />
-    </View>
-  );
+  return toElement(VStack(Embed(<Text style={textStyles.versionTitle}>{title}</Text>), Embed(<Text style={textStyles.versionSubtitle}>{subtitle}</Text>), Embed(<LinkifiedText text={text} className="text-foreground mt-2 text-[15px]" />)).padding('horizontal', 'lg').padding('vertical', 'lg').border('border', 'thin', 'top'));
 }

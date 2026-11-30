@@ -1,9 +1,10 @@
 import { memo, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import type { ProfileStatsProps } from './types';
+
+import { Embed, HStack, RawText, toElement } from '@oxy.so/bloom-language';
 
 /**
  * Profile statistics component
@@ -36,98 +37,7 @@ export const ProfileStats = memo(function ProfileStats({
     if (followersHref) router.push(followersHref);
   }, [followersHref, router]);
 
-  return (
-    <View className="gap-2.5" style={styles.container}>
-      {followingCount !== undefined && (
-        <TouchableOpacity
-          className="gap-1"
-          style={styles.statItem}
-          onPress={handleFollowingPress}
-          disabled={!followingHref}
-        >
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(followingCount)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.following')}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      {followerCount !== undefined && (
-        <TouchableOpacity
-          className="gap-1"
-          style={styles.statItem}
-          onPress={handleFollowersPress}
-          disabled={!followersHref}
-        >
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(followerCount)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onPostsPress}>
-        <Text className="text-foreground" style={styles.statNumber}>
-          {formatCompactNumber(postsCount ?? 0)}
-        </Text>
-        <Text className="text-muted-foreground" style={styles.statLabel}>
-          {t('profile.stats.posts', { count: postsCount ?? 0 })}
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onRepostsPress}>
-        <Text className="text-foreground" style={styles.statNumber}>
-          {formatCompactNumber(repostsCount ?? 0)}
-        </Text>
-        <Text className="text-muted-foreground" style={styles.statLabel}>
-          {t('profile.stats.reposts', { count: repostsCount ?? 0 })}
-        </Text>
-      </TouchableOpacity>
-
-      {showReplies && (
-        <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onRepliesPress}>
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(repliesCount ?? 0)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.stats.replies', { count: repliesCount ?? 0 })}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      {reputationTotal !== undefined && (
-        <View className="gap-1" style={styles.statItem}>
-          <Text className="text-foreground" style={styles.statNumber}>
-            {reputationTotal === null ? '--' : formatCompactNumber(reputationTotal)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.stats.reputation')}
-          </Text>
-        </View>
-      )}
-    </View>
-  );
-});
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 12,
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  statLabel: {
-    fontSize: 15,
-  },
+  return toElement(HStack(followingCount !== undefined ? HStack(RawText(formatCompactNumber(followingCount)).foreground('foreground').weight('bold').font('md'), RawText(t('profile.following')).foreground('muted').font('md')).spacing('xs').align('center').onPress(handleFollowingPress).disabled(!followingHref).pressFade() : null, followerCount !== undefined ? HStack(RawText(formatCompactNumber(followerCount)).foreground('foreground').weight('bold').font('md'), RawText(t(accountKind === 'community' ? 'profile.members' : 'profile.followers')).foreground('muted').font('md')).spacing('xs').align('center').onPress(handleFollowersPress).disabled(!followersHref).pressFade() : null, HStack(RawText(formatCompactNumber(postsCount ?? 0)).foreground('foreground').weight('bold').font('md'), RawText(t('profile.stats.posts', { count: postsCount ?? 0 })).foreground('muted').font('md')).spacing('xs').align('center').onPress(onPostsPress).pressFade(), HStack(RawText(formatCompactNumber(repostsCount ?? 0)).foreground('foreground').weight('bold').font('md'), RawText(t('profile.stats.reposts', { count: repostsCount ?? 0 })).foreground('muted').font('md')).spacing('xs').align('center').onPress(onRepostsPress).pressFade(), Embed(showReplies && (
+    toElement(HStack(RawText(formatCompactNumber(repliesCount ?? 0)).foreground('foreground').weight('bold').font('md'), RawText(t('profile.stats.replies', { count: repliesCount ?? 0 })).foreground('muted').font('md')).spacing('xs').align('center').onPress(onRepliesPress).pressFade())
+  )), reputationTotal !== undefined ? HStack(RawText(reputationTotal === null ? '--' : formatCompactNumber(reputationTotal)).foreground('foreground').weight('bold').font('md'), RawText(t('profile.stats.reputation')).foreground('muted').font('md')).spacing('xs').align('center') : null).spacing('10').wrap().margin('bottom', 'md'));
 });

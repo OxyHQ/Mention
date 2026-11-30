@@ -1,10 +1,10 @@
 import { usePanelScrollContainer } from '@oxy.so/bloom/app-shell/hooks';
 import { VirtualList } from '@oxy.so/bloom/list';
-import { Pressable } from 'react-native';
 import { useScrollRestoration } from '@oxy.so/bloom/scroll';
 import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import type { SavedPost, SavedPostsListProps } from './SavedPostsList.types';
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 
 const ESTIMATED_POST_HEIGHT = 280;
 const OVERSCAN_POSTS = 6;
@@ -35,9 +35,7 @@ export default function SavedPostsList({
       data={posts}
       keyExtractor={keyExtractor}
       renderItem={({ item }) => (
-        <Pressable onLongPress={() => onLongPress(item.id)} delayLongPress={500}>
-          <PostItem post={item} openPostEngagement={openPostEngagement} />
-        </Pressable>
+        toElement(VStack(Embed(<PostItem post={item} openPostEngagement={openPostEngagement} />)).onLongPress(() => onLongPress(item.id), '500'))
       )}
       estimatedItemSize={ESTIMATED_POST_HEIGHT}
       overscan={OVERSCAN_POSTS}

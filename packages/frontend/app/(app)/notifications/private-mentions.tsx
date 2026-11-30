@@ -1,16 +1,16 @@
 import { useCallback } from 'react';
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
 import { List } from '@oxy.so/bloom/list';
-import { VirtualList } from '@oxy.so/bloom/list';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
 import type { PrivateMentionConversation } from '@mention/shared-types';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SEO } from '@/components/SEO';
 import { PrivateMentionRow } from '@/components/privateMentions/PrivateMentionRow';
 import { usePrivateMentionConversations } from '@/hooks/usePrivateMentionConversations';
+
+import { Embed, Header, VStack, toElement } from '@oxy.so/bloom-language';
+import { VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
 
 const ROW_HEIGHT = 72;
 
@@ -100,31 +100,10 @@ export default function PrivateMentionsScreen() {
       />
       <Screen
         header={
-          <PageHeader
-            title={t('privateMentions.title', { defaultValue: 'Private mentions' })}
-            backLabel={t('common.back', { defaultValue: 'Back' })}
-          />
+          toElement(Header(t('privateMentions.title', { defaultValue: 'Private mentions' })).backLabel(t('common.back', { defaultValue: 'Back' })).inPage())
         }
       >
-        <VirtualList
-          screen={{}}
-          data={canUsePrivateApi ? conversations : []}
-          keyExtractor={conversationKey}
-          renderItem={renderItem}
-          estimatedItemSize={ROW_HEIGHT}
-          onEndReached={hasNextPage ? loadMore : undefined}
-          onEndReachedThreshold={0.5}
-          refreshing={isRefetching}
-          onRefresh={canUsePrivateApi ? handleRefresh : undefined}
-          ListEmptyComponent={renderEmpty()}
-          ListFooterComponent={
-            isFetchingNextPage ? (
-              <View>
-                <List loading loadingCount={2} />
-              </View>
-            ) : null
-          }
-        />
+        {toElement(LVirtualList(canUsePrivateApi ? conversations : [], renderItem).screen().itemKey(conversationKey).estimatedItemSize(ROW_HEIGHT).onEndReached(hasNextPage ? loadMore : undefined, 0.5).refreshable({ refreshing: isRefetching, onRefresh: canUsePrivateApi ? handleRefresh : undefined }).emptyState(Embed(renderEmpty())).footerContent(isFetchingNextPage ? VStack(Embed(<List loading loadingCount={2} />)) : null))}
       </Screen>
     </>
   );

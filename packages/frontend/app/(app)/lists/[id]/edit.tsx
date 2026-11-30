@@ -2,15 +2,7 @@ import { tokens } from '@oxy.so/bloom/styles';
 import { FormSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
-import { SpinnerIcon } from '@oxy.so/bloom/loading';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { Avatar } from '@oxy.so/bloom/avatar';
-import { Card } from '@oxy.so/bloom/card';
-import { Divider } from '@oxy.so/bloom/divider';
-import { Field } from '@oxy.so/bloom/field';
 import { Search } from '@oxy.so/bloom/search';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { toast } from '@oxy.so/bloom/toast';
@@ -27,6 +19,12 @@ import { logger } from '@oxy.so/core/logger';
 import { actorWriter } from '@/lib/actorCache';
 import type { User } from '@oxy.so/core';
 import { displayNameOrHandle } from '@/utils/displayName';
+
+import { Avatar as LAvatar, Divider as LDivider, Embed, HStack, Header, Icon, RawText, ScrollView, VStack, toElement } from '@oxy.so/bloom-language';
+import { Card as LCard } from '@oxy.so/bloom-language/containers';
+import { Field as LField } from '@oxy.so/bloom-language/inputs';
+import { screen } from '@oxy.so/bloom-language/router';
+import { SpinnerIcon as LSpinnerIcon } from '@oxy.so/bloom-language/spinner-icon';
 
 interface MemberProfile {
   id: string;
@@ -47,7 +45,7 @@ const SEARCH_DEBOUNCE_MS = 300;
  * via `listsService.addMembers`/`removeMembers`, which broadcasts the change so
  * the list-backed feed (and the list detail screen) refresh automatically.
  */
-function EditListMembersScreen() {
+const EditListMembersScreen = screen(function EditListMembersScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const listId = String(id);
   const { oxyServices } = useAuth();
@@ -212,156 +210,49 @@ function EditListMembersScreen() {
   );
 
   const header = (
-    <PageHeader
-      title={t('lists.edit.title', { defaultValue: 'Edit members' })}
-      backLabel={t('common.back', { defaultValue: 'Back' })}
-    />
+    toElement(Header(t('lists.edit.title', { defaultValue: 'Edit members' })).backLabel(t('common.back', { defaultValue: 'Back' })).inPage())
   );
 
   if (loading) {
-    return (
-      <Screen header={header}>
-        <ScreenScrollView>
-          <FormSkeleton />
-        </ScreenScrollView>
-      </Screen>
-    );
+    return ScrollView(Embed(<FormSkeleton />)).header(Embed(header));
   }
 
   if (error) {
-    return (
-      <Screen header={header}>
-        <ScreenScrollView
-          contentView
-          contentContainerStyle={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 12,
-            paddingHorizontal: 32,
-          }}
-        >
-          <RiAlertLine size="3xl" fill={theme.colors.textSecondary} />
-          <Text className="text-muted-foreground text-base text-center">{error}</Text>
-          <TouchableOpacity onPress={load}>
-            <Text className="text-primary text-sm font-semibold">
-              {t('common.retry', { defaultValue: 'Try again' })}
-            </Text>
-          </TouchableOpacity>
-        </ScreenScrollView>
-      </Screen>
-    );
+    return ScrollView(Icon(RiAlertLine).size('3xl').foreground('muted'), RawText(error).foreground('muted').font('16').leading('normal').textAlign('center'), VStack(RawText(t('common.retry', { defaultValue: 'Try again' })).foreground('primary').font('14').leading('20px').weight('semibold')).onPress(load).pressFade()).contentView((v) => v.padding('horizontal', '3xl').align('center').justify('center').spacing('md').grow()).header(Embed(header));
   }
 
-  return (
-    <Screen header={header}>
-      <ScreenScrollView contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
-        <Field
-          label={t('lists.edit.addMembers', { defaultValue: 'Add members' })}
-          style={{ marginBottom: 10 }}
-        >
-          <Search
-            label={t('lists.create.searchUsersPlaceholder', { defaultValue: 'Search users' })}
-            value={search}
-            onChangeText={runSearch}
-            onClearText={() => runSearch('')}
-          />
-        </Field>
-        {searching && <ListSkeleton count={2} />}
-
-        {results.length > 0 && (
-          <Card appearance="outline" radius="radius-12" style={{ marginBottom: 12 }}>
-            {results.map((u, index) => {
-              const already = memberIdSet.has(u.id);
-              const busy = pendingIds.has(u.id);
-              return (
-                <React.Fragment key={u.id}>
-                  {index > 0 && <Divider />}
-                  <TouchableOpacity
-                    className="flex-row items-center gap-3 px-3 py-2.5"
-                    onPress={() => addMember(u)}
-                    disabled={already || busy}
-                    activeOpacity={0.7}
-                  >
-                    <Avatar source={u.avatar} size={36} variant={MEDIA_VARIANT_AVATAR} />
-                    <View className="flex-1">
-                      <Text className="text-foreground font-medium" numberOfLines={1}>
-                        @{u.username}
-                      </Text>
-                      <Text className="text-muted-foreground text-xs" numberOfLines={1}>
-                        {u.name.displayName}
-                      </Text>
-                    </View>
-                    {busy ? (
-                      <SpinnerIcon size={18} color={theme.colors.primary} />
-                    ) : already ? (
-                      <RiCheckboxCircleFill width={22} height={22} fill={theme.colors.primary} />
-                    ) : (
-                      <Text className="text-primary font-semibold font-primary">
-                        {t('lists.create.add', { defaultValue: 'Add' })}
-                      </Text>
-                    )}
-                  </TouchableOpacity>
-                </React.Fragment>
-              );
-            })}
-          </Card>
-        )}
-
-        <Text className="text-sm text-muted-foreground mb-1.5 mt-1 font-primary">
-          {members.length}{' '}
-          {members.length === 1
-            ? t('lists.memberSingular', { defaultValue: 'member' })
-            : t('lists.memberPlural', { defaultValue: 'members' })}
-        </Text>
-
-        {members.length === 0 ? (
-          <View className="items-center justify-center py-10 gap-3">
-            <RiGroupLine width={44} height={44} fill={theme.colors.textSecondary} />
-            <Text className="text-muted-foreground text-sm text-center">
-              {t('lists.emptyMembersSubtext', { defaultValue: 'Add people to curate this list' })}
-            </Text>
-          </View>
+  return ScrollView(LField(t('lists.edit.addMembers', { defaultValue: 'Add members' }), Embed(<Search
+    label={t('lists.create.searchUsersPlaceholder', { defaultValue: 'Search users' })}
+    value={search}
+    onChangeText={runSearch}
+    onClearText={() => runSearch('')}
+  />)).margin('bottom', '10'), Embed(searching && <ListSkeleton count={2} />), results.length > 0 ? LCard(Embed(results.map((u, index) => {
+    const already = memberIdSet.has(u.id);
+    const busy = pendingIds.has(u.id);
+    return (
+      <React.Fragment key={u.id}>
+        {index > 0 && toElement(LDivider())}
+        {toElement(HStack(LAvatar(u.avatar, { variant: MEDIA_VARIANT_AVATAR }).size('lg'), VStack(RawText('@', u.username).foreground('foreground').weight('medium').lines(1), RawText(u.name.displayName).foreground('muted').font('xs').leading('16px').lines(1)).flex('1'), Embed(busy ? (
+          toElement(LSpinnerIcon().size('18').tint('primary'))
+        ) : already ? (
+          toElement(Icon(RiCheckboxCircleFill).size('22').foreground('primary'))
         ) : (
-          <Card appearance="outline" radius="radius-12">
-            {members.map((m, index) => {
-              const busy = pendingIds.has(m.id);
-              return (
-                <React.Fragment key={m.id}>
-                  {index > 0 && <Divider />}
-                  <View className="flex-row items-center gap-3 px-3 py-2.5">
-                    <Avatar source={m.avatar} size={36} variant={MEDIA_VARIANT_AVATAR} />
-                    <View className="flex-1">
-                      <Text className="text-foreground font-medium" numberOfLines={1}>
-                        @{m.username}
-                      </Text>
-                      <Text className="text-muted-foreground text-xs" numberOfLines={1}>
-                        {m.name.displayName}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => removeMember(m)}
-                      disabled={busy}
-                      hitSlop={tokens.hitSlop.md}
-                      accessibilityRole="button"
-                      accessibilityLabel={t('lists.create.remove', { defaultValue: 'Remove' })}
-                    >
-                      {busy ? (
-                        <SpinnerIcon size={18} color={theme.colors.destructive} />
-                      ) : (
-                        <RiIndeterminateCircleFill size="lg" fill={theme.colors.error} />
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </React.Fragment>
-              );
-            })}
-          </Card>
-        )}
-      </ScreenScrollView>
-    </Screen>
-  );
-}
+          toElement(RawText(t('lists.create.add', { defaultValue: 'Add' })).foreground('primary').weight('semibold'))
+        ))).padding('horizontal', 'md').padding('vertical', '10').align('center').spacing('md').onPress(() => addMember(u)).disabled(already || busy).pressFade('70'))}
+      </React.Fragment>
+    );
+  }))).style('outline').radius('md').margin('bottom', 'md') : null, RawText(members.length, ' ', members.length === 1
+    ? t('lists.memberSingular', { defaultValue: 'member' })
+    : t('lists.memberPlural', { defaultValue: 'members' })).font('14').leading('20px').foreground('muted').margin('bottom', '6').margin('top', 'xs'), members.length === 0 ? VStack(Icon(RiGroupLine).size('44').foreground('muted'), RawText(t('lists.emptyMembersSubtext', { defaultValue: 'Add people to curate this list' })).foreground('muted').font('14').leading('20px').textAlign('center')).padding('vertical', '4xl').align('center').justify('center').spacing('md') : LCard(Embed(members.map((m, index) => {
+    const busy = pendingIds.has(m.id);
+    return (
+      <React.Fragment key={m.id}>
+        {index > 0 && toElement(LDivider())}
+        {toElement(HStack(LAvatar(m.avatar, { variant: MEDIA_VARIANT_AVATAR }).size('lg'), VStack(RawText('@', m.username).foreground('foreground').weight('medium').lines(1), RawText(m.name.displayName).foreground('muted').font('xs').leading('16px').lines(1)).flex('1'), VStack(busy ? LSpinnerIcon().size('18').tint('destructive') : Icon(RiIndeterminateCircleFill).size('lg').foreground('error')).onPress(() => removeMember(m)).disabled(busy).hitSlop('md').role('button').label(t('lists.create.remove', { defaultValue: 'Remove' })).pressFade()).padding('horizontal', 'md').padding('vertical', '10').align('center').spacing('md'))}
+      </React.Fragment>
+    );
+  }))).style('outline').radius('md')).contentMargins('lg').keyboardTaps('handled').header(Embed(header));
+});
 
 export default function AvailableEditListMembersScreen() {
   return (

@@ -2,10 +2,8 @@ import { tokens } from '@oxy.so/bloom/styles';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, FlatList } from 'react-native';
-import { Loading } from '@oxy.so/bloom/loading';
+import { FlatList } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { Button } from '@oxy.so/bloom/button';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiCalendarLine } from '@oxy.so/bloom/icons/RiCalendarLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
@@ -22,6 +20,8 @@ import { confirmDialog } from '@/utils/alerts';
 import { formatScheduledLabel } from '@/utils/dateUtils';
 import { createLogger } from '@oxy.so/core/logger';
 import { EmptyState } from '@/components/common/EmptyState';
+
+import { Button as LButton, Embed, HStack, Icon, Loading as LLoading, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const logger = createLogger('ScheduledPostsList');
 
@@ -196,88 +196,20 @@ const ScheduledPostsList: React.FC<ScheduledPostsListProps> = ({
           ? author.name?.displayName?.trim() || getNormalizedUserHandle(author) || undefined
           : undefined;
 
-      return (
-        <View className="flex-row items-center px-4 py-3 bg-background border-b border-border">
-          <TouchableOpacity
-            className="flex-1 flex-row items-center"
-            onPress={() => onPreview(item)}
-            disabled={isCancelling}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={t('compose.scheduled.previewA11y', {
-              defaultValue: 'Preview scheduled post',
-            })}
-          >
-            <View className="flex-1 mr-3">
-              <View className="flex-row items-center gap-1.5 mb-1">
-                <RiCalendarLine width={14} height={14} fill={theme.colors.primary} />
-                <Text className="text-xs font-semibold" style={{ color: theme.colors.primary }}>
-                  {timeLabel}
-                </Text>
-                {queuedFor !== undefined && (
-                  <Text
-                    className="text-xs text-muted-foreground flex-shrink"
-                    numberOfLines={1}
-                    accessibilityLabel={t('compose.scheduled.queuedForA11y', {
-                      defaultValue: 'Queued for {{account}}',
-                      account: queuedFor,
-                    })}
-                  >
-                    {queuedFor}
-                  </Text>
-                )}
-              </View>
-              <Text className="text-sm text-foreground mb-1" numberOfLines={2}>
-                {getPreview(item)}
-              </Text>
-              {(mediaCount > 0 || hasPoll) && (
-                <View className="flex-row items-center gap-3 mt-1">
-                  {mediaCount > 0 && (
-                    <View className="flex-row items-center gap-1">
-                      <RiImageLine width={14} height={14} fill={theme.colors.textSecondary} />
-                      <Text className="text-xs text-muted-foreground">{mediaCount}</Text>
-                    </View>
-                  )}
-                  {hasPoll && (
-                    <RiListCheck3 width={14} height={14} fill={theme.colors.textSecondary} />
-                  )}
-                </View>
-              )}
-            </View>
-            <RiArrowRightSLine size="md" fill={theme.colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            className="p-1 mr-1"
-            onPress={() => onEdit(item)}
-            disabled={isCancelling}
-            hitSlop={tokens.hitSlop.lg}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={t('compose.scheduled.edit', {
-              defaultValue: 'Edit scheduled post',
-            })}
-          >
-            <RiEditLine width={18} height={18} fill={theme.colors.textSecondary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            className="p-1"
-            onPress={() => handleCancel(item)}
-            disabled={isCancelling}
-            hitSlop={tokens.hitSlop.lg}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel={t('compose.scheduled.cancelTitle', {
-              defaultValue: 'Cancel scheduled post',
-            })}
-          >
-            {isCancelling ? (
-              <Loading variant="inline" size="sm" style={{ flex: undefined }} />
-            ) : (
-              <RiDeleteBinLine width={18} height={18} fill={theme.colors.textSecondary} />
-            )}
-          </TouchableOpacity>
-        </View>
-      );
+      return toElement(HStack(HStack(VStack(HStack(Icon(RiCalendarLine).size('14').foreground('primary'), RawText(timeLabel).font('xs').leading('16px').weight('semibold').foreground('primary'), queuedFor !== undefined ? RawText(queuedFor).font('xs').leading('16px').foreground('muted').shrink('normal').label(t('compose.scheduled.queuedForA11y', {
+        defaultValue: 'Queued for {{account}}',
+        account: queuedFor,
+      })).lines(1) : null).align('center').spacing('6').margin('bottom', 'xs'), RawText(getPreview(item)).font('14').leading('20px').foreground('foreground').margin('bottom', 'xs').lines(2), Embed((mediaCount > 0 || hasPoll) && (
+        toElement(HStack(mediaCount > 0 ? HStack(Icon(RiImageLine).size('14').foreground('muted'), RawText(mediaCount).font('xs').leading('16px').foreground('muted')).align('center').spacing('xs') : null, Embed(hasPoll && (
+          toElement(Icon(RiListCheck3).size('14').foreground('muted'))
+        ))).align('center').spacing('md').margin('top', 'xs'))
+      ))).flex('1').margin('right', 'md'), Icon(RiArrowRightSLine).size('md').foreground('muted')).flex('1').align('center').onPress(() => onPreview(item)).disabled(isCancelling).role('button').label(t('compose.scheduled.previewA11y', {
+        defaultValue: 'Preview scheduled post',
+      })).pressFade('70'), VStack(Icon(RiEditLine).size('18').foreground('muted')).padding('all', 'xs').margin('right', 'xs').onPress(() => onEdit(item)).disabled(isCancelling).hitSlop('lg').role('button').label(t('compose.scheduled.edit', {
+        defaultValue: 'Edit scheduled post',
+      })).pressFade('70'), VStack(isCancelling ? LLoading().style('inline').size('sm') : Icon(RiDeleteBinLine).size('18').foreground('muted')).padding('all', 'xs').onPress(() => handleCancel(item)).disabled(isCancelling).hitSlop('lg').role('button').label(t('compose.scheduled.cancelTitle', {
+        defaultValue: 'Cancel scheduled post',
+      })).pressFade('70')).padding('horizontal', 'lg').padding('vertical', 'md').background('background').border('border', 'thin', 'bottom').align('center'));
     },
     [cancellingId, getPreview, handleCancel, onEdit, onPreview, t, theme, viewerId, tokens],
   );
@@ -287,18 +219,9 @@ const ScheduledPostsList: React.FC<ScheduledPostsListProps> = ({
   }
 
   if (isError) {
-    return (
-      <View className="flex-1 justify-center items-center py-12 px-8">
-        <Text className="text-base text-center text-muted-foreground">
-          {t('compose.scheduled.loadError', {
-            defaultValue: "We couldn't load your scheduled posts",
-          })}
-        </Text>
-        <Button style={{ marginTop: 16 }} onPress={onRetry}>
-          {t('common.retry', { defaultValue: 'Retry' })}
-        </Button>
-      </View>
-    );
+    return toElement(VStack(RawText(t('compose.scheduled.loadError', {
+      defaultValue: "We couldn't load your scheduled posts",
+    })).font('16').leading('normal').textAlign('center').foreground('muted'), LButton(LText(t('common.retry', { defaultValue: 'Retry' }))).onPress(onRetry).margin('top', 'lg')).padding('vertical', '48').padding('horizontal', '3xl').flex('1').justify('center').align('center'));
   }
 
   if (posts.length === 0) {

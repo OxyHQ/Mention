@@ -1,7 +1,5 @@
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useQuery } from '@tanstack/react-query';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { useAuth, OxyAuthPrompt } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import type { HydratedPost } from '@mention/shared-types';
@@ -14,6 +12,8 @@ import {
   loadWeeklyRecapContent,
 } from '@/components/insights/loadInsightsScreens';
 import { lazy, Suspense, useEffect } from 'react';
+import { Embed, Header, ScrollView, toElement } from '@oxy.so/bloom-language';
+import { screen } from '@oxy.so/bloom-language/router';
 
 // The recap draws with the chart cards, which load with every insights surface
 // in one chunk (`components/insights/insightsScreens`), never at startup. The
@@ -21,7 +21,7 @@ import { lazy, Suspense, useEffect } from 'react';
 // it is there by the time the data is.
 const WeeklyRecapContent = lazy(loadWeeklyRecapContent);
 
-export default function WeeklyRecapScreen() {
+export default screen(function WeeklyRecapScreen() {
   const { t } = useTranslation();
   const { user, canUsePrivateApi, isPrivateApiPending } = useAuth();
   const getPostsByIds = usePostsStore((state) => state.getPostsByIds);
@@ -48,41 +48,26 @@ export default function WeeklyRecapScreen() {
     retry: false,
   });
   const content = data ? <WeeklyRecapContent {...data} summary={summary?.summary ?? null} /> : null;
-  return (
-    <Screen
-      header={
-        <PageHeader
-          title={t('insights.weeklyRecap.title')}
-          backLabel={t('common.back', { defaultValue: 'Back' })}
-        />
-      }
-    >
-      {isPrivateApiPending || isLoading ? (
-        <ScreenScrollView>
-          <InsightsSkeleton />
-        </ScreenScrollView>
-      ) : !canUsePrivateApi ? (
-        <OxyAuthPrompt
-          label={t('insights.signInRequired')}
-          description={t('insights.signInRequiredDesc')}
-        />
-      ) : isError ? (
-        <EmptyState
-          error={{
-            title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
-            message: t('insights.unavailable.message', {
-              defaultValue: 'These insights could not be loaded. Please try again.',
-            }),
-            onRetry: async () => {
-              await refetch();
-            },
-          }}
-        />
-      ) : (
-        <ScreenScrollView>
-          <Suspense fallback={<InsightsSkeleton />}>{content}</Suspense>
-        </ScreenScrollView>
-      )}
-    </Screen>
-  );
-}
+  return Embed(isPrivateApiPending || isLoading ? (
+    toElement(ScrollView(Embed(<InsightsSkeleton />)))
+  ) : !canUsePrivateApi ? (
+    <OxyAuthPrompt
+      label={t('insights.signInRequired')}
+      description={t('insights.signInRequiredDesc')}
+    />
+  ) : isError ? (
+    <EmptyState
+      error={{
+        title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
+        message: t('insights.unavailable.message', {
+          defaultValue: 'These insights could not be loaded. Please try again.',
+        }),
+        onRetry: async () => {
+          await refetch();
+        },
+      }}
+    />
+  ) : (
+    toElement(ScrollView(Embed(<Suspense fallback={<InsightsSkeleton />}>{content}</Suspense>)))
+  )).header(Header(t('insights.weeklyRecap.title')).backLabel(t('common.back', { defaultValue: 'Back' })).inPage());
+});

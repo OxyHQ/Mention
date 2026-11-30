@@ -1,13 +1,16 @@
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { StyleSheet, ScrollView } from 'react-native';
 import { DatePicker, TimeField } from '@oxy.so/bloom/date-picker';
-import { Button } from '@oxy.so/bloom/button';
 import { Card } from '@oxy.so/bloom/card';
 import { Field } from '@oxy.so/bloom/field';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
 import { formatTimeInput } from '@/utils/dateUtils';
+
+import { Button as LButton, Embed, HStack, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Card as LCard } from '@oxy.so/bloom-language/containers';
+import { Field as LField } from '@oxy.so/bloom-language/inputs';
 
 export type ScheduleOption = {
   key: string;
@@ -97,157 +100,62 @@ const ScheduleSheet: React.FC<ScheduleSheetProps> = ({
     onClose();
   }, [onClose]);
 
-  return (
-    // The surface, corner radius and drag handle belong to the bottom sheet that
-    // hosts this; drawing them again here stacked a second background on it.
-    <View className="px-5 pt-3" style={{ maxHeight: '90%' }}>
-      <ScrollView
-        contentContainerStyle={{ paddingBottom: 24 }}
-        showsVerticalScrollIndicator={false}
+  return toElement(VStack(Embed(<ScrollView
+    contentContainerStyle={{ paddingBottom: 24 }}
+    showsVerticalScrollIndicator={false}
+  >
+    {toElement(RawText(t('compose.schedule.title', { defaultValue: 'Schedule post' })).font('xl').leading('28px').weight('semibold').foreground('foreground').margin('bottom', 'lg'))}
+
+    {scheduledAt && (
+      <Card
+        appearance="subtle"
+        border="hairline"
+        radius="radius-16"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingVertical: 12,
+          paddingHorizontal: 14,
+          marginBottom: 18,
+        }}
       >
-        <Text className="text-xl font-semibold text-foreground mb-4">
-          {t('compose.schedule.title', { defaultValue: 'Schedule post' })}
-        </Text>
+        {toElement(VStack(RawText(t('compose.schedule.current', { defaultValue: 'Currently scheduled' })).font('sm').foreground('muted').margin('bottom', 'xs'), RawText(formatLabel(scheduledAt)).font('16').leading('normal').weight('medium').foreground('foreground')).flex('1'))}
+        {toElement(LButton(LText(t('compose.schedule.clear', { defaultValue: 'Clear' }))).style('subtle').tint('danger').size('sm').onPress(handleClear).testID('scheduleSheetClear'))}
+      </Card>
+    )}
 
-        {scheduledAt && (
-          <Card
-            appearance="subtle"
-            border="hairline"
-            radius="radius-16"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingVertical: 12,
-              paddingHorizontal: 14,
-              marginBottom: 18,
-            }}
-          >
-            <View className="flex-1">
-              <Text className="text-[13px] text-muted-foreground mb-1">
-                {t('compose.schedule.current', { defaultValue: 'Currently scheduled' })}
-              </Text>
-              <Text className="text-base font-medium text-foreground">
-                {formatLabel(scheduledAt)}
-              </Text>
-            </View>
-            <Button
-              appearance="subtle"
-              tone="danger"
-              size="sm"
-              onPress={handleClear}
-              testID="scheduleSheetClear"
-            >
-              {t('compose.schedule.clear', { defaultValue: 'Clear' })}
-            </Button>
-          </Card>
-        )}
+    {toElement(RawText(t('compose.schedule.quickPick', { defaultValue: 'Quick picks' })).font('xs').leading('16px').textCase('uppercase').tracking('wide').foreground('muted').margin('bottom', '10'))}
 
-        <Text className="text-xs uppercase tracking-wide text-muted-foreground mb-2.5">
-          {t('compose.schedule.quickPick', { defaultValue: 'Quick picks' })}
-        </Text>
+    {toElement(HStack(Embed(options.map((option) => (
+      toElement(LCard(RawText(option.label).font('md').weight('semibold').foreground('foreground').margin('bottom', '6').textAlign('left'), RawText(formatLabel(option.date)).font('11').foreground('muted').textAlign('left').leading('14px')).style('outline').outline('hairline').elevation('none').radius('lg').onPress(() => handleOptionPress(option)).label(`${option.label}, ${formatLabel(option.date)}`).padding('all', '10').justify('center').align('start').frame({ width: '31%' }).aspectRatio(1.6), option.key)
+    )))).wrap().spacing('10').margin('bottom', 'xl'))}
 
-        <View className="flex-row flex-wrap gap-2.5 mb-5">
-          {options.map((option) => (
-            <Card
-              key={option.key}
-              appearance="outline"
-              border="hairline"
-              elevation="none"
-              radius="radius-16"
-              style={styles.optionButton}
-              onPress={() => handleOptionPress(option)}
-              accessibilityLabel={`${option.label}, ${formatLabel(option.date)}`}
-            >
-              <Text className="text-[15px] font-semibold text-foreground mb-1.5 text-left">
-                {option.label}
-              </Text>
-              <Text
-                className="text-[11px] text-muted-foreground text-left"
-                style={{ lineHeight: 14 }}
-              >
-                {formatLabel(option.date)}
-              </Text>
-            </Card>
-          ))}
-        </View>
+    {toElement(RawText(t('compose.schedule.pickCustom', { defaultValue: 'Pick custom time' })).font('xs').leading('16px').textCase('uppercase').tracking('wide').foreground('muted').margin('bottom', '10'))}
 
-        <Text className="text-xs uppercase tracking-wide text-muted-foreground mb-2.5">
-          {t('compose.schedule.pickCustom', { defaultValue: 'Pick custom time' })}
-        </Text>
-
-        <View className="flex-row mb-5 gap-3">
-          <Field
-            label={t('compose.schedule.dateLabel', { defaultValue: 'Date' })}
-            style={styles.dateField}
-          >
-            <DatePicker
-              value={customDate}
-              onChange={setCustomDate}
-              minDate={today}
-              accessibilityLabel={t('compose.schedule.dateLabel', { defaultValue: 'Date' })}
-              testID="scheduleSheetDatePicker"
-            />
-          </Field>
-          <Field
-            label={t('compose.schedule.timeLabel', { defaultValue: 'Time' })}
-            style={styles.timeField}
-          >
-            <TimeField
-              value={customTime}
-              onChange={setCustomTime}
-              testID="scheduleSheetTimeField"
-            />
-          </Field>
-        </View>
-      </ScrollView>
-
-      <View className="flex-row gap-3 py-3">
-        <Button
-          appearance="outline"
-          tone="neutral"
-          size="lg"
-          style={styles.footerButton}
-          onPress={handleClose}
-          testID="scheduleSheetClose"
-        >
-          {t('compose.schedule.cancel', { defaultValue: 'Close' })}
-        </Button>
-        <Button
-          tone="action"
-          size="lg"
-          style={styles.footerButton}
-          onPress={handleCustomApply}
-          testID="scheduleSheetApply"
-        >
-          {t('compose.schedule.apply', { defaultValue: 'Schedule' })}
-        </Button>
-      </View>
-    </View>
-  );
+    {toElement(HStack(LField(t('compose.schedule.dateLabel', { defaultValue: 'Date' }), Embed(<DatePicker
+      value={customDate}
+      onChange={setCustomDate}
+      minDate={today}
+      accessibilityLabel={t('compose.schedule.dateLabel', { defaultValue: 'Date' })}
+      testID="scheduleSheetDatePicker"
+    />)).frame({ minWidth: 'none' }).grow().frame({ width: 'auto' }), Embed(<Field
+      label={t('compose.schedule.timeLabel', { defaultValue: 'Time' })}
+      style={styles.timeField}
+    >
+      <TimeField
+        value={customTime}
+        onChange={setCustomTime}
+        testID="scheduleSheetTimeField"
+      />
+    </Field>)).margin('bottom', 'xl').spacing('md'))}
+  </ScrollView>), HStack(LButton(LText(t('compose.schedule.cancel', { defaultValue: 'Close' }))).style('outline').tint('neutral').size('lg').onPress(handleClose).testID('scheduleSheetClose').grow(), LButton(LText(t('compose.schedule.apply', { defaultValue: 'Schedule' }))).tint('action').size('lg').onPress(handleCustomApply).testID('scheduleSheetApply').grow()).padding('vertical', 'md').spacing('md')).padding('horizontal', 'xl').padding('top', 'md').frame({ maxHeight: '90%' }));
 };
 
 const styles = StyleSheet.create({
-  // `Field` is full-width by default, so two of them in a row fight over the same
-  // 100%: the date takes the remaining space, the time keeps the width of its box.
-  dateField: {
-    flex: 1,
-    minWidth: 0,
-    width: 'auto',
-  },
   timeField: {
     flexShrink: 0,
     width: 112,
-  },
-  footerButton: {
-    flex: 1,
-  },
-  optionButton: {
-    width: '31%',
-    aspectRatio: 1.6,
-    padding: 10,
-    justifyContent: 'center',
-    alignItems: 'flex-start',
-  },
+  }
 });
 
 export default ScheduleSheet;

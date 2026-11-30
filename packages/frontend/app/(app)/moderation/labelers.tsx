@@ -4,12 +4,9 @@ import React, { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { View, Text, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
-import { Loading } from '@oxy.so/bloom/loading';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Screen } from '@oxy.so/bloom/screen';
 import { RiShieldCheckLine } from '@oxy.so/bloom/icons/RiShieldCheckLine';
-import { Search } from '@oxy.so/bloom/search';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useRouter } from '@/lib/navigation/router';
 import { toast } from '@oxy.so/bloom/toast';
@@ -18,6 +15,10 @@ import { labelerService, type LabelDefinition } from '@/services/labelerService'
 import { cn } from '@/lib/utils';
 import { logger } from '@oxy.so/core/logger';
 import { EmptyState } from '@/components/common/EmptyState';
+
+import { Embed, HStack, Header, Icon, Loading as LLoading, RawText, ScrollView, VStack, defineTokens, toElement } from '@oxy.so/bloom-language';
+const appColors = defineTokens({ color: { hexfff: '#fff' } });
+import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
 
 /** How long typing settles before it becomes a new query key. */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -47,78 +48,43 @@ const LabelerCard = React.memo(({ labeler, onSubscribeToggle, subscribing }: Lab
   const id = String(labeler._id || labeler.id);
   const labelCount = labeler.labelDefinitions?.length ?? 0;
 
-  return (
-    <TouchableOpacity
-      className="rounded-2xl p-4 gap-2 bg-muted"
-      onPress={() => router.push(`/moderation/labelers/${id}`)}
-      activeOpacity={0.7}
-    >
-      <View className="flex-row items-start justify-between gap-3">
-        <View className="flex-1 flex-row items-center gap-2 flex-wrap">
-          <Text className="text-base font-bold text-foreground" numberOfLines={1}>
-            {labeler.name}
-          </Text>
-          {labeler.isOfficial && (
-            <View className="flex-row items-center gap-[3px] px-1.5 py-0.5 rounded-md bg-primary">
-              <RiShieldCheckLine width={10} height={10} fill="#fff" />
-              <Text className="text-white text-[10px] font-bold">
-                {t('labelers.official', { defaultValue: 'Official' })}
-              </Text>
-            </View>
-          )}
-        </View>
-
-        <TouchableOpacity
-          style={[
-            styles.subscribeBtn,
-            labeler.isSubscribed
-              ? { borderColor: theme.colors.border, backgroundColor: 'transparent' }
-              : { backgroundColor: theme.colors.primary },
-          ]}
-          onPress={() => onSubscribeToggle(id, !!labeler.isSubscribed)}
-          disabled={subscribing}
-          activeOpacity={0.7}
-        >
-          {subscribing ? (
-            <Loading variant="inline" size="sm" style={{ flex: undefined }} />
-          ) : (
-            <Text
-              className={cn(
-                'text-[13px] font-semibold',
-                labeler.isSubscribed ? 'text-foreground' : 'text-white',
-              )}
-            >
-              {labeler.isSubscribed
-                ? t('labelers.unsubscribe', { defaultValue: 'Unsubscribe' })
-                : t('labelers.subscribe', { defaultValue: 'Subscribe' })}
-            </Text>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      {!!labeler.description && (
-        <Text className="text-sm leading-5 text-muted-foreground" numberOfLines={2}>
-          {labeler.description}
-        </Text>
-      )}
-
-      <View className="flex-row items-center gap-1.5">
-        <Text className="text-[13px] text-muted-foreground">
-          {t('labelers.subscriberCount', {
-            count: labeler.subscriberCount,
-            defaultValue: '{{count}} subscribers',
-          })}
-        </Text>
-        <Text className="text-[13px] text-muted-foreground">{'\u00B7'}</Text>
-        <Text className="text-[13px] text-muted-foreground">
-          {t('labelers.labelCount', {
-            count: labelCount,
-            defaultValue: '{{count}} labels',
-          })}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
+  return toElement(VStack(HStack(HStack(RawText(labeler.name).font('16').leading('normal').weight('bold').foreground('foreground').lines(1), Embed(labeler.isOfficial && (
+    <View className="flex-row items-center gap-[3px] px-1.5 py-0.5 rounded-md bg-primary">
+      {toElement(Icon(RiShieldCheckLine).size('10').foreground(appColors.color.hexfff))}
+      {toElement(RawText(t('labelers.official', { defaultValue: 'Official' })).foreground('white').font('2xs').weight('bold'))}
+    </View>
+  ))).flex('1').align('center').spacing('sm').wrap(), Embed(<TouchableOpacity
+    style={[
+      styles.subscribeBtn,
+      labeler.isSubscribed
+        ? { borderColor: theme.colors.border, backgroundColor: 'transparent' }
+        : { backgroundColor: theme.colors.primary },
+    ]}
+    onPress={() => onSubscribeToggle(id, !!labeler.isSubscribed)}
+    disabled={subscribing}
+    activeOpacity={0.7}
+  >
+    {subscribing ? (
+      toElement(LLoading().style('inline').size('sm'))
+    ) : (
+      <Text
+        className={cn(
+          'text-[13px] font-semibold',
+          labeler.isSubscribed ? 'text-foreground' : 'text-white',
+        )}
+      >
+        {labeler.isSubscribed
+          ? t('labelers.unsubscribe', { defaultValue: 'Unsubscribe' })
+          : t('labelers.subscribe', { defaultValue: 'Subscribe' })}
+      </Text>
+    )}
+  </TouchableOpacity>)).align('start').justify('between').spacing('md'), !!labeler.description ? RawText(labeler.description).font('14').leading('20px').foreground('muted').lines(2) : null, HStack(RawText(t('labelers.subscriberCount', {
+    count: labeler.subscriberCount,
+    defaultValue: '{{count}} subscribers',
+  })).font('sm').foreground('muted'), RawText('·').font('sm').foreground('muted'), RawText(t('labelers.labelCount', {
+    count: labelCount,
+    defaultValue: '{{count}} labels',
+  })).font('sm').foreground('muted')).align('center').spacing('6')).padding('all', 'lg').background('mutedFill').corner('lg').spacing('sm').onPress(() => router.push(`/moderation/labelers/${id}`)).pressFade('70'));
 });
 
 LabelerCard.displayName = 'LabelerCard';
@@ -228,59 +194,37 @@ const LabelersScreen: React.FC = () => {
   return (
     <Screen
       header={
-        <PageHeader
-          title={t('labelers.title', { defaultValue: 'Content Labels' })}
-          backLabel={t('common.back', { defaultValue: 'Back' })}
-        />
+        toElement(Header(t('labelers.title', { defaultValue: 'Content Labels' })).backLabel(t('common.back', { defaultValue: 'Back' })).inPage())
       }
     >
-      <ScreenScrollView
-        refreshControl={
-          <RefreshControl
-            refreshing={isFetching}
-            onRefresh={() => {
-              void refetch();
-            }}
-            tintColor={theme.colors.primary}
-          />
-        }
-      >
-        <View className="mx-4 mt-2 mb-1">
-          <Search
-            label={t('labelers.searchPlaceholder', { defaultValue: 'Search labelers\u2026' })}
-            value={search}
-            onChangeText={setSearch}
-            onClearText={() => setSearch('')}
-          />
+      {toElement(ScrollView(VStack(LSearch([search, setSearch]).label(t('labelers.searchPlaceholder', { defaultValue: 'Search labelers\u2026' })).onClearText(() => setSearch(''))).margin('horizontal', 'lg').margin('top', 'sm').margin('bottom', 'xs'), Embed(isLoading ? (
+        <ListSkeleton />
+      ) : labelers.length === 0 ? (
+        <EmptyState
+          sticker="labelers"
+          title={t('labelers.emptyTitle', { defaultValue: 'No labelers found' })}
+          subtitle={t('labelers.emptySubtitle', {
+            defaultValue: 'Try adjusting your search or check back later.',
+          })}
+          containerStyle={{ paddingTop: 60 }}
+        />
+      ) : (
+        <View className="p-4 pt-2 gap-2">
+          {labelers.map((item) => {
+            const id = String(item._id || item.id);
+            return (
+              <LabelerCard
+                key={id}
+                labeler={item}
+                onSubscribeToggle={handleSubscribeToggle}
+                subscribing={subscribingIds.has(id)}
+              />
+            );
+          })}
         </View>
-
-        {isLoading ? (
-          <ListSkeleton />
-        ) : labelers.length === 0 ? (
-          <EmptyState
-            sticker="labelers"
-            title={t('labelers.emptyTitle', { defaultValue: 'No labelers found' })}
-            subtitle={t('labelers.emptySubtitle', {
-              defaultValue: 'Try adjusting your search or check back later.',
-            })}
-            containerStyle={{ paddingTop: 60 }}
-          />
-        ) : (
-          <View className="p-4 pt-2 gap-2">
-            {labelers.map((item) => {
-              const id = String(item._id || item.id);
-              return (
-                <LabelerCard
-                  key={id}
-                  labeler={item}
-                  onSubscribeToggle={handleSubscribeToggle}
-                  subscribing={subscribingIds.has(id)}
-                />
-              );
-            })}
-          </View>
-        )}
-      </ScreenScrollView>
+      ))).refreshable({ refreshing: isFetching, onRefresh: () => {
+        void refetch();
+      } }, { ios: 'primary' }))}
     </Screen>
   );
 };

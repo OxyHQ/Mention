@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@oxy.so/bloom/button';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import { fetchDataExport } from '@/services/dataExportService';
 import { saveTextFile } from '@/utils/saveTextFile';
+import { Button as LButton, Text, toElement } from '@oxy.so/bloom-language';
 
 const logger = createLogger('DataExport');
 
@@ -31,16 +31,5 @@ export function DataExportButton() {
       .then(() => setExporting(false));
   };
 
-  return (
-    <Button
-      size="sm"
-      appearance="subtle"
-      tone="neutral"
-      loading={exporting}
-      disabled={exporting}
-      onPress={start}
-    >
-      {t('settings.account.exportAction')}
-    </Button>
-  );
+  return toElement(LButton(Text(t('settings.account.exportAction'))).size('sm').style('subtle').tint('neutral').loading(exporting).disabled(exporting).onPress(start));
 }

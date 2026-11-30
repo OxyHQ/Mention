@@ -1,12 +1,11 @@
 import type React from 'react';
 import { useState, useCallback, useMemo } from 'react';
-import { View, TouchableOpacity } from 'react-native';
+import { TouchableOpacity } from 'react-native';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/lib/navigation/router';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import { Button } from '@oxy.so/bloom/button';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
 import { Text } from '@oxy.so/bloom/typography';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
@@ -45,7 +44,6 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { getNextNotificationPage } from '@/lib/notificationPagination';
 import { NotificationsList } from '@/components/NotificationsList';
 import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
-import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { toast } from '@oxy.so/bloom/toast';
 import { confirmDialog } from '@/utils/alerts';
 import { SEO } from '@/components/SEO';
@@ -59,6 +57,10 @@ import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
 import { prewarmUsersByIds } from '@/utils/userEnrichment';
 import { SYSTEM_NOTIFICATION_ACTOR_ID } from '@mention/shared-types/notification';
 import type { NotificationIntent } from '@/types/notificationIntent';
+
+import { Embed, Header, Icon, VStack, defineTokens, toElement } from '@oxy.so/bloom-language';
+const appColors = defineTokens({ color: { hexfff: '#fff' } });
+import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
 
 const useTextStyles = createTokenStyles((t) => ({
   sectionLabel: {
@@ -595,11 +597,7 @@ const NotificationsScreen: React.FC = () => {
   const renderNotification = useCallback(
     (item: NotificationListItem) => {
       if (item.kind === 'header') {
-        return (
-          <View className="px-3 pb-1 pt-3">
-            <Text style={textStyles.sectionLabel}>{item.label}</Text>
-          </View>
-        );
+        return toElement(VStack(Embed(<Text style={textStyles.sectionLabel}>{item.label}</Text>)).padding('horizontal', 'md').padding('bottom', 'xs').padding('top', 'md'));
       }
       return (
         <ErrorBoundary
@@ -737,11 +735,7 @@ const NotificationsScreen: React.FC = () => {
     }
 
     if (isLoading && !refreshing) {
-      return (
-        <View className="flex-1">
-          <NotificationSkeleton />
-        </View>
-      );
+      return toElement(VStack(Embed(<NotificationSkeleton />)).flex('1'));
     }
 
     if (error && !notificationsData) {
@@ -763,29 +757,15 @@ const NotificationsScreen: React.FC = () => {
           onPress={() => router.push('/notifications/pokes')}
           activeOpacity={0.7}
         >
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 20,
-              backgroundColor: theme.colors.primary,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <RiHand width={18} height={18} fill="#fff" />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[textStyles.pokesTitle, { fontSize: 15, fontWeight: '600' }]}>
-              {t('pokes.seeAllPokes', { defaultValue: 'Poke back & discover people' })}
-            </Text>
-            <Text style={[textStyles.pokesSubtitle, { fontSize: 13, marginTop: 1 }]}>
-              {t('pokes.seeAllPokesSubtitle', {
-                defaultValue: 'Suggested follows, poke history & more',
-              })}
-            </Text>
-          </View>
-          <RiArrowRightSLine size="md" fill={theme.colors.textSecondary} />
+          {toElement(VStack(Icon(RiHand).size('18').foreground(appColors.color.hexfff)).frame({ width: '4xl', height: '4xl' }).background('primary').corner('xl').align('center').justify('center'))}
+          {toElement(VStack(Embed(<Text style={[textStyles.pokesTitle, { fontSize: 15, fontWeight: '600' }]}>
+            {t('pokes.seeAllPokes', { defaultValue: 'Poke back & discover people' })}
+          </Text>), Embed(<Text style={[textStyles.pokesSubtitle, { fontSize: 13, marginTop: 1 }]}>
+            {t('pokes.seeAllPokesSubtitle', {
+              defaultValue: 'Suggested follows, poke history & more',
+            })}
+          </Text>)).grow())}
+          {toElement(Icon(RiArrowRightSLine).size('md').foreground('muted'))}
         </TouchableOpacity>
       ) : null;
 
@@ -813,97 +793,82 @@ const NotificationsScreen: React.FC = () => {
         reselect={{ refresh: handleRefresh }}
         scroll="auto"
         header={
-          <PageHeader
-            title={t('notifications.title')}
-            presentation="floating"
-            actions={
-              <>
-                {unreadCount > 0 ? (
-                  <Button
-                    appearance="subtle"
-                    tone="neutral"
-                    iconOnly
-                    icon={<RiCheckDoubleLine width={20} height={20} fill={theme.colors.primary} />}
-                    onPress={handleMarkAllAsRead}
-                    disabled={markAllAsReadMutation.isPending}
-                    accessibilityLabel={t('notification.mark_all_read')}
-                  />
-                ) : null}
-                {canUsePrivateApi ? (
-                  <Button
-                    appearance="subtle"
-                    tone="neutral"
-                    iconOnly
-                    icon={<RiLockLine width={20} height={20} fill={theme.colors.text} />}
-                    onPress={() => router.push('/notifications/private-mentions')}
-                    accessibilityLabel={t('privateMentions.title', {
-                      defaultValue: 'Private mentions',
-                    })}
-                  />
-                ) : null}
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  icon={<RiNotification3Fill width={20} height={20} fill={theme.colors.text} />}
-                  onPress={() => requestSettings('/settings/notifications/subscriptions')}
-                  accessibilityLabel={t('subscription.list.title', {
-                    defaultValue: 'Activity notifications',
-                  })}
-                />
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  icon={<RiSettings3Line width={20} height={20} fill={theme.colors.text} />}
-                  onPress={() => requestSettings('/settings/notifications')}
-                  accessibilityLabel={t('notification.settings', {
-                    defaultValue: 'Notification settings',
-                  })}
-                />
-              </>
-            }
-          />
+          toElement(Header(t('notifications.title')).presentation('floating').toolbar(Embed(<>
+            {unreadCount > 0 ? (
+              <Button
+                appearance="subtle"
+                tone="neutral"
+                iconOnly
+                icon={toElement(Icon(RiCheckDoubleLine).size('md').foreground('primary'))}
+                onPress={handleMarkAllAsRead}
+                disabled={markAllAsReadMutation.isPending}
+                accessibilityLabel={t('notification.mark_all_read')}
+              />
+            ) : null}
+            {canUsePrivateApi ? (
+              <Button
+                appearance="subtle"
+                tone="neutral"
+                iconOnly
+                icon={toElement(Icon(RiLockLine).size('md').foreground('foreground'))}
+                onPress={() => router.push('/notifications/private-mentions')}
+                accessibilityLabel={t('privateMentions.title', {
+                  defaultValue: 'Private mentions',
+                })}
+              />
+            ) : null}
+            <Button
+              appearance="subtle"
+              tone="neutral"
+              iconOnly
+              icon={toElement(Icon(RiNotification3Fill).size('md').foreground('foreground'))}
+              onPress={() => requestSettings('/settings/notifications/subscriptions')}
+              accessibilityLabel={t('subscription.list.title', {
+                defaultValue: 'Activity notifications',
+              })}
+            />
+            <Button
+              appearance="subtle"
+              tone="neutral"
+              iconOnly
+              icon={toElement(Icon(RiSettings3Line).size('md').foreground('foreground'))}
+              onPress={() => requestSettings('/settings/notifications')}
+              accessibilityLabel={t('notification.settings', {
+                defaultValue: 'Notification settings',
+              })}
+            />
+          </>)).inPage())
         }
       >
         {canUsePrivateApi && (
-          <Tabs
-            value={activeTab}
-            onValueChange={handleTabPress}
-            pressOpenTab="reselect"
-            variant="underline"
-          >
-            {[
-              { id: 'all', label: t('notifications.tabs.all'), count: unreadCount },
-              {
-                id: 'mentions',
-                label: t('notifications.tabs.mentions'),
-                count: tabUnreadCounts.mentions,
-              },
-              {
-                id: 'follows',
-                label: t('notifications.tabs.follows'),
-                count: tabUnreadCounts.follows,
-              },
-              {
-                id: 'likes',
-                label: t('notifications.tabs.likes'),
-                count: tabUnreadCounts.likes,
-              },
-              {
-                id: 'posts',
-                label: t('notifications.tabs.posts'),
-                count: tabUnreadCounts.posts,
-              },
-              {
-                id: 'pokes',
-                label: t('notifications.tabs.pokes', { defaultValue: 'Pokes' }),
-                count: tabUnreadCounts.pokes,
-              },
-            ].map((tab: { id: string; label: string; count?: number }) => (
-              <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
-            ))}
-          </Tabs>
+          toElement(LTabs([activeTab, handleTabPress], [
+            { id: 'all', label: t('notifications.tabs.all'), count: unreadCount },
+            {
+              id: 'mentions',
+              label: t('notifications.tabs.mentions'),
+              count: tabUnreadCounts.mentions,
+            },
+            {
+              id: 'follows',
+              label: t('notifications.tabs.follows'),
+              count: tabUnreadCounts.follows,
+            },
+            {
+              id: 'likes',
+              label: t('notifications.tabs.likes'),
+              count: tabUnreadCounts.likes,
+            },
+            {
+              id: 'posts',
+              label: t('notifications.tabs.posts'),
+              count: tabUnreadCounts.posts,
+            },
+            {
+              id: 'pokes',
+              label: t('notifications.tabs.pokes', { defaultValue: 'Pokes' }),
+              count: tabUnreadCounts.pokes,
+            },
+          ].map((tab: { id: string; label: string; count?: number }) => TabItem(tab.id, tab.label).count(tab.count))).pressOpenTab('reselect').style('underline'))
         )}
 
         {renderContent()}

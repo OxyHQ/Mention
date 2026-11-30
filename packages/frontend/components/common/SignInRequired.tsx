@@ -1,7 +1,7 @@
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import type { ReactNode } from 'react';
-import { ScreenScrollView } from '@oxy.so/bloom/screen';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { Embed, ScrollView, toElement } from '@oxy.so/bloom-language';
 
 export interface SignInRequiredProps {
   /** The prompt's title, e.g. "Sign in to create a list". */
@@ -43,19 +43,11 @@ export function SignInRequired({ label, description, children }: SignInRequiredP
   const { isAuthResolved, isPrivateApiPending, canUsePrivateApi } = useAuth();
 
   if (!isAuthResolved || isPrivateApiPending) {
-    return (
-      <ScreenScrollView testID="sign-in-required-pending">
-        <FormSkeleton />
-      </ScreenScrollView>
-    );
+    return toElement(ScrollView(Embed(<FormSkeleton />)).testID('sign-in-required-pending'));
   }
 
   if (!canUsePrivateApi) {
-    return (
-      <ScreenScrollView contentView contentContainerStyle={{ flexGrow: 1 }}>
-        <OxyAuthPrompt label={label} description={description} />
-      </ScreenScrollView>
-    );
+    return toElement(ScrollView(Embed(<OxyAuthPrompt label={label} description={description} />)).contentView((v) => v.flex('grow')));
   }
 
   return <>{children}</>;

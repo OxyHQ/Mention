@@ -7,7 +7,6 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { create } from 'zustand';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
-import { Button } from '@oxy.so/bloom/button';
 import { formatDuration } from '@/utils/formatDuration';
 import { Link } from '@/lib/navigation/router';
 import { feedService } from '@/services/feedService';
@@ -15,6 +14,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { watchVideo, type WatchPost } from './watchVideo';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
+import { Button as LButton, Embed, HStack, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useActiveVideo = create<{ post?: WatchPost }>(() => ({}));
 
@@ -120,58 +120,22 @@ export function VideoRecommendations({
               </Text>
             )}
           </View>
-          <View className={columns ? 'min-w-0 gap-1 px-1' : 'min-w-0 flex-1 gap-1'}>
-            <Text numberOfLines={2} className="text-sm font-semibold text-foreground">
-              {title}
-            </Text>
-            {author && author !== title ? (
-              <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                {author}
-              </Text>
-            ) : null}
-            {metadata ? (
-              <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                {metadata}
-              </Text>
-            ) : null}
-          </View>
+          {toElement(VStack(RawText(title).font('14').leading('20px').weight('semibold').foreground('foreground').lines(2), author && author !== title ? RawText(author).font('xs').leading('16px').foreground('muted').lines(1) : null, metadata ? RawText(metadata).font('xs').leading('16px').foreground('muted').lines(1) : null).frame({ minWidth: 'none' }).spacing('xs').when(Boolean(columns), (v) => v.padding('horizontal', 'xs')).when(!columns, (v) => v.flex('1')))}
         </Pressable>
       </Link>
     );
   });
-  return (
-    <View
-      testID={columns ? 'watch-video-recommendations' : undefined}
-      className={columns ? 'gap-2 pt-1' : 'gap-2 px-[14px] pb-4 pt-4'}
-    >
-      <Text accessibilityRole="header" className="pb-2 text-base font-bold text-foreground">
-        {t('videos.suggestions', { defaultValue: 'Suggested videos' })}
-      </Text>
-      {feed.isError ? (
-        <Button appearance="subtle" onPress={() => void feed.refetch()}>
-          {t('common.retry')}
-        </Button>
-      ) : !feed.isPending && !suggestions.length ? (
-        <Text className="text-sm text-muted-foreground">
-          {t('videos.noSuggestions', { defaultValue: 'No horizontal videos to suggest yet.' })}
-        </Text>
-      ) : null}
-      <View className="gap-1">
-        {columns
-          ? Array.from({ length: Math.ceil(cards.length / columns) }, (_, rowIndex) => {
-              const start = rowIndex * columns;
-              const row = cards.slice(start, start + columns);
-              return (
-                <View key={row[0].key} className="flex-row gap-0.5">
-                  {row}
-                  {Array.from({ length: columns - row.length }, (_, index) => (
-                    <View key={index} className="flex-1" />
-                  ))}
-                </View>
-              );
-            })
-          : cards}
-      </View>
-    </View>
-  );
+  return toElement(VStack(RawText(t('videos.suggestions', { defaultValue: 'Suggested videos' })).padding('bottom', 'sm').font('16').leading('normal').weight('bold').foreground('foreground').role('header'), Embed(feed.isError ? (
+    toElement(LButton(LText(t('common.retry'))).style('subtle').onPress(() => void feed.refetch()))
+  ) : !feed.isPending && !suggestions.length ? (
+    toElement(RawText(t('videos.noSuggestions', { defaultValue: 'No horizontal videos to suggest yet.' })).font('14').leading('20px').foreground('muted'))
+  ) : null), VStack(Embed(columns
+    ? Array.from({ length: Math.ceil(cards.length / columns) }, (_, rowIndex) => {
+        const start = rowIndex * columns;
+        const row = cards.slice(start, start + columns);
+        return toElement(HStack(Embed(row), Embed(Array.from({ length: columns - row.length }, (_, index) => (
+          toElement(VStack().flex('1'), index)
+        )))).spacing('2xs'), row[0].key);
+      })
+    : cards)).spacing('xs')).spacing('sm').when(Boolean(columns), (v) => v.padding('top', 'xs')).when(!columns, (v) => v.padding('horizontal', '14').padding('bottom', 'lg').padding('top', 'lg')).testID(columns ? 'watch-video-recommendations' : undefined));
 }

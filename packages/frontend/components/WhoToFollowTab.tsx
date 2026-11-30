@@ -26,6 +26,8 @@ import {
 } from '@/hooks/useRecommendations';
 import type { ProfileData } from '@/lib/recommendations';
 
+import { Embed, Icon, VStack, toElement } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   inviteTitle: { lineHeight: 24 },
   inviteSubtitle: { lineHeight: 24, color: t.mutedForeground },
@@ -119,7 +121,7 @@ function ProfileDiscoveryList({
   // The next page's skeleton; the list itself asks for that page (`onEndReached`).
   const renderFooter = useCallback(
     () => (
-      <View style={styles.footer}>{isFetchingNextPage ? <ListSkeleton count={2} /> : null}</View>
+      toElement(VStack(Embed(isFetchingNextPage ? <ListSkeleton count={2} /> : null)).padding('vertical', 'lg').align('center'))
     ),
     [isFetchingNextPage],
   );
@@ -173,17 +175,14 @@ function ProfileDiscoveryList({
             activeOpacity={0.7}
           >
             <View className="bg-primary" style={styles.inviteIconContainer}>
-              <RiGroupFill width={18} fill={theme.colors.card} />
+              {toElement(Icon(RiGroupFill).size('18').foreground('card'))}
             </View>
-            <View style={styles.inviteContent}>
-              <Text style={[textStyles.inviteTitle, styles.inviteTitle]}>
-                {t('settings.inviteContacts.inviteBannerTitle')}
-              </Text>
-              <Text style={[textStyles.inviteSubtitle, styles.inviteSubtitle]}>
-                {t('settings.inviteContacts.inviteBannerSubtitle')}
-              </Text>
-            </View>
-            <RiArrowRightSLine width={18} fill={theme.colors.textSecondary} />
+            {toElement(VStack(Embed(<Text style={[textStyles.inviteTitle, styles.inviteTitle]}>
+              {t('settings.inviteContacts.inviteBannerTitle')}
+            </Text>), Embed(<Text style={[textStyles.inviteSubtitle, styles.inviteSubtitle]}>
+              {t('settings.inviteContacts.inviteBannerSubtitle')}
+            </Text>)).grow())}
+            {toElement(Icon(RiArrowRightSLine).size('18').foreground('muted'))}
           </TouchableOpacity>
         ) : null}
       </>
@@ -202,12 +201,7 @@ function ProfileDiscoveryList({
   // The first load paints the row skeletons (the list header stays put), so the
   // tab never swaps a centered spinner for a list and reflows.
   if (loading && recommendations.length === 0) {
-    return (
-      <View className="flex-1">
-        {listHeader}
-        <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />
-      </View>
-    );
+    return toElement(VStack(Embed(listHeader), Embed(<ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />)).flex('1'));
   }
 
   if (error && recommendations.length === 0) {
@@ -222,31 +216,27 @@ function ProfileDiscoveryList({
     );
   }
 
-  return (
-    <View className="flex-1" style={styles.container}>
-      <VirtualList
-        screen={{}}
-        data={recommendations}
-        renderItem={renderUser}
-        keyExtractor={(item: ProfileData) => item.id || item.username || ''}
-        ListHeaderComponent={listHeader}
-        ListFooterComponent={renderFooter}
-        ListEmptyComponent={<EmptyState title={emptyTitle} sticker="connectionsRecommendations" />}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.5}
-        removeClippedSubviews={false}
-        maxToRenderPerBatch={10}
-        windowSize={10}
-        initialNumToRender={10}
-        recycleItems={true}
-        maintainVisibleContentPosition={true}
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        refreshing={isRefetching}
-        onRefresh={refetch}
-      />
-    </View>
-  );
+  return toElement(VStack(Embed(<VirtualList
+    screen={{}}
+    data={recommendations}
+    renderItem={renderUser}
+    keyExtractor={(item: ProfileData) => item.id || item.username || ''}
+    ListHeaderComponent={listHeader}
+    ListFooterComponent={renderFooter}
+    ListEmptyComponent={<EmptyState title={emptyTitle} sticker="connectionsRecommendations" />}
+    onEndReached={handleLoadMore}
+    onEndReachedThreshold={0.5}
+    removeClippedSubviews={false}
+    maxToRenderPerBatch={10}
+    windowSize={10}
+    initialNumToRender={10}
+    recycleItems={true}
+    maintainVisibleContentPosition={true}
+    style={styles.list}
+    contentContainerStyle={styles.listContent}
+    refreshing={isRefetching}
+    onRefresh={refetch}
+  />)).frame({ minHeight: 'none' }).flex('1').grow());
 }
 
 /**
@@ -288,25 +278,20 @@ const FollowRow = React.memo(function FollowRow({
 });
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    minHeight: 0,
-  },
   list: {
     flex: 1,
     minHeight: 0,
   },
+
   errorContainer: {
     flex: 1,
     paddingVertical: 40,
   },
+
   listContent: {
     paddingBottom: 20,
   },
-  footer: {
-    paddingVertical: 16,
-    alignItems: 'center',
-  },
+
   inviteBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -318,6 +303,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: 10,
   },
+
   inviteIconContainer: {
     width: 34,
     height: 34,
@@ -325,16 +311,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  inviteContent: {
-    flex: 1,
-  },
+
   inviteTitle: {
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 2,
   },
+
   inviteSubtitle: {
     fontSize: 12,
     fontWeight: '500',
-  },
+  }
 });

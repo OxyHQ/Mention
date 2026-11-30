@@ -24,6 +24,8 @@ import { useRouter } from '@/lib/navigation/router';
 import { buildPostMenuActions, type PostMenuEntry } from './postMenuActions';
 import { currentPost, usePostInteractions } from './postInteractions';
 
+import { Icon, toElement } from '@oxy.so/bloom-language';
+
 interface PostMenuContentProps {
   post: HydratedPost;
   /** The focused post on `/p/<id>`: deleting it also leaves the screen. */
@@ -105,7 +107,7 @@ export function PostMenuContent({
     noteSheets.canWrite && !isOwner
       ? [
           {
-            icon: <RiTeamLine width={20} height={20} fill={theme.colors.textSecondary} />,
+            icon: toElement(Icon(RiTeamLine).size('md').foreground('muted')),
             label: t('communityNotes.menu.add', { defaultValue: 'Add community note' }),
             onPress: () => noteSheets.openWriteFlow(post),
           },

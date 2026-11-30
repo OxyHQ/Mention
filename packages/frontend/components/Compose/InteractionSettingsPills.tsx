@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { RiAlertFill } from '@oxy.so/bloom/icons/RiAlertFill';
 import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiEarthLine } from '@oxy.so/bloom/icons/RiEarthLine';
@@ -8,6 +8,8 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { ReplySettingsMenu } from './ReplySettingsMenu';
 import type { ReplyPermission } from './replyPermission';
+
+import { Embed, HStack, toElement } from '@oxy.so/bloom-language';
 
 interface InteractionSettingsPillsProps {
   replyPermission: ReplyPermission[];
@@ -52,47 +54,33 @@ const InteractionSettingsPills = memo<InteractionSettingsPillsProps>(
       [isSensitive, theme.colors.error, theme.colors.textSecondary],
     );
 
-    return (
-      <View style={styles.container}>
-        <ReplySettingsMenu
-          replyPermission={replyPermission}
-          onReplyPermissionChange={onReplyPermissionChange}
-          quotesDisabled={quotesDisabled}
-          onQuotesDisabledChange={onQuotesDisabledChange}
-        >
-          <TouchableOpacity activeOpacity={0.7} style={replyPillStyle}>
-            <AudienceIcon width={14} height={14} fill={theme.colors.textSecondary} />
-            <Text numberOfLines={1} style={replyTextStyle}>
-              {anyoneCanInteract
-                ? t('compose.replySettings.anyoneCanInteract')
-                : t('compose.replySettings.limited')}
-            </Text>
-          </TouchableOpacity>
-        </ReplySettingsMenu>
-        <TouchableOpacity onPress={onSensitiveToggle} activeOpacity={0.7} style={styles.pill}>
-          <SensitiveIcon
-            width={14}
-            height={14}
-            fill={isSensitive ? theme.colors.error : theme.colors.textSecondary}
-          />
-          <Text style={sensitiveTextStyle}>
-            {isSensitive ? t('compose.sensitive.on', 'CW: On') : t('compose.sensitive.off', 'CW')}
-          </Text>
-        </TouchableOpacity>
-      </View>
-    );
+    return toElement(HStack(Embed(<ReplySettingsMenu
+      replyPermission={replyPermission}
+      onReplyPermissionChange={onReplyPermissionChange}
+      quotesDisabled={quotesDisabled}
+      onQuotesDisabledChange={onQuotesDisabledChange}
+    >
+      <TouchableOpacity activeOpacity={0.7} style={replyPillStyle}>
+        <AudienceIcon width={14} height={14} fill={theme.colors.textSecondary} />
+        <Text numberOfLines={1} style={replyTextStyle}>
+          {anyoneCanInteract
+            ? t('compose.replySettings.anyoneCanInteract')
+            : t('compose.replySettings.limited')}
+        </Text>
+      </TouchableOpacity>
+    </ReplySettingsMenu>), HStack(Embed(<SensitiveIcon
+      width={14}
+      height={14}
+      fill={isSensitive ? theme.colors.error : theme.colors.textSecondary}
+    />), Embed(<Text style={sensitiveTextStyle}>
+      {isSensitive ? t('compose.sensitive.on', 'CW: On') : t('compose.sensitive.off', 'CW')}
+    </Text>)).padding('horizontal', 'sm').padding('vertical', 'xs').corner('md').align('center').spacing('xs').onPress(onSensitiveToggle).pressFade('70')).padding('vertical', 'xs').align('center').spacing('sm'));
   },
 );
 
 InteractionSettingsPills.displayName = 'InteractionSettingsPills';
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-  },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -101,10 +89,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
   },
+
   pillText: {
     fontSize: 12,
     fontWeight: '500',
-  },
+  }
 });
 
 export default InteractionSettingsPills;

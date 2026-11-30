@@ -1,29 +1,19 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import React, { useRef } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  type StyleProp,
-  type ViewStyle,
-  type TextInputInstance,
-} from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle, type TextInputInstance } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Card } from '@oxy.so/bloom/card';
 import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { useTranslation } from 'react-i18next';
-import {
-  SegmentedControl,
-  SegmentedControlItem,
-  SegmentedControlItemText,
-} from '@oxy.so/bloom/segmented-control';
+import { SegmentedControlItemText } from '@oxy.so/bloom/segmented-control';
 import { DEFAULT_POLL_DURATION_DAYS, POLL_DURATION_CHOICES_DAYS } from '@/utils/composeContent';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiBarChartHorizontalLine } from '@oxy.so/bloom/icons/RiBarChartHorizontalLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
+
+import { Embed, HStack, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Option, Segmented, TextField } from '@oxy.so/bloom-language/inputs';
 
 interface PollCreatorProps {
   pollTitle: string;
@@ -71,16 +61,7 @@ export const PollCreator: React.FC<PollCreatorProps> = ({
 
   return (
     <Card border="thin" radius="radius-12" style={[styles.pollCreator, style]}>
-      <View className="flex-row justify-between items-center mb-2.5">
-        <View className="flex-row items-center gap-1.5">
-          <RiBarChartHorizontalLine width={18} height={18} fill={theme.colors.primary} />
-          <Text className="text-[15px] font-bold text-foreground">{t('compose.poll.create')}</Text>
-        </View>
-        <TouchableOpacity onPress={onRemove} className="p-1" hitSlop={tokens.hitSlop.md}>
-          <RiCloseLine width={18} height={18} fill={theme.colors.textSecondary} />
-        </TouchableOpacity>
-      </View>
-
+      {toElement(HStack(HStack(Icon(RiBarChartHorizontalLine).size('18').foreground('primary'), RawText(t('compose.poll.create')).font('md').weight('bold').foreground('foreground')).align('center').spacing('6'), VStack(Icon(RiCloseLine).size('18').foreground('muted')).padding('all', 'xs').onPress(onRemove).hitSlop('md').pressFade()).justify('between').align('center').margin('bottom', '10'))}
       <Textarea
         inputRef={pollTitleInputRef}
         accessibilityLabel={t('compose.poll.question')}
@@ -94,75 +75,24 @@ export const PollCreator: React.FC<PollCreatorProps> = ({
         maxRows={4}
         style={{ marginBottom: 10 }}
       />
-
-      <View className="mb-2 gap-2">
-        {pollOptions.map((option, index) => (
-          <InputGroup key={index}>
+      {toElement(VStack(Embed(pollOptions.map((option, index) => (
+        <InputGroup key={index}>
+          <InputGroupAddon>
+            {toElement(VStack(RawText(index + 1).font('xs').leading('16px').weight('bold').foreground('muted')).frame({ width: '2xl', height: '2xl' }).background('mutedFill').corner('infinite').align('center').justify('center'))}
+          </InputGroupAddon>
+          {toElement(TextField([option, (value) => onOptionChange(index, value)], t(`Option ${index + 1}`)).maxLength(50))}
+          {pollOptions.length > 2 && (
             <InputGroupAddon>
-              <View className="w-6 h-6 rounded-full items-center justify-center bg-muted">
-                <Text className="text-xs font-bold text-muted-foreground">{index + 1}</Text>
-              </View>
+              {toElement(VStack(Icon(RiCloseLine).size('sm').foreground('muted')).padding('all', 'xs').onPress(() => onRemoveOption(index)).hitSlop('md').role('button').label(t('common.remove', { defaultValue: 'Remove' })).pressFade())}
             </InputGroupAddon>
-            <TextFieldInput
-              label={t(`Option ${index + 1}`)}
-              value={option}
-              onChangeText={(value) => onOptionChange(index, value)}
-              maxLength={50}
-            />
-            {pollOptions.length > 2 && (
-              <InputGroupAddon>
-                <TouchableOpacity
-                  onPress={() => onRemoveOption(index)}
-                  className="p-1"
-                  hitSlop={tokens.hitSlop.md}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('common.remove', { defaultValue: 'Remove' })}
-                >
-                  <RiCloseLine width={16} height={16} fill={theme.colors.textSecondary} />
-                </TouchableOpacity>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
-        ))}
-      </View>
-
+          )}
+        </InputGroup>
+      )))).margin('bottom', 'sm').spacing('sm'))}
       {pollOptions.length < 4 && (
-        <TouchableOpacity
-          className="flex-row items-center gap-2 py-2.5 px-3 rounded-[10px] border-[1.5px] border-dashed border-border mb-1.5"
-          onPress={onAddOption}
-          activeOpacity={0.7}
-        >
-          <View className="w-6 h-6 rounded-full items-center justify-center bg-muted">
-            <RiAddLine width={16} height={16} fill={theme.colors.primary} />
-          </View>
-          <Text className="text-sm font-semibold text-primary">{t('compose.poll.addOption')}</Text>
-        </TouchableOpacity>
+        toElement(HStack(VStack(Icon(RiAddLine).size('sm').foreground('primary')).frame({ width: '2xl', height: '2xl' }).background('mutedFill').corner('infinite').align('center').justify('center'), RawText(t('compose.poll.addOption')).font('14').leading('20px').weight('semibold').foreground('primary')).padding('vertical', '10').padding('horizontal', 'md').borderStyle('dashed').border('border', '1.5').corner('10').align('center').spacing('sm').margin('bottom', '6').onPress(onAddOption).pressFade('70'))
       )}
-
-      <View className="my-2 gap-1.5">
-        <Text className="text-xs font-semibold text-muted-foreground">
-          {t('compose.poll.duration')}
-        </Text>
-        <SegmentedControl
-          label={t('compose.poll.duration')}
-          type="radio"
-          size="sm"
-          value={String(durationDays)}
-          onValueChange={(value) => onDurationChange(Number(value))}
-        >
-          {durations.map((days) => (
-            <SegmentedControlItem key={days} value={String(days)}>
-              <SegmentedControlItemText>
-                {t('compose.poll.days', { count: days })}
-              </SegmentedControlItemText>
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-      </View>
-
-      <Text style={{ fontSize: 11, marginTop: 2, marginLeft: 2, color: theme.colors.textTertiary }}>
-        {pollOptions.length === 2 ? t('compose.poll.addMoreOptions') : t('compose.poll.minOptions')}
-      </Text>
+      {toElement(VStack(RawText(t('compose.poll.duration')).font('xs').leading('16px').weight('semibold').foreground('muted'), Segmented([String(durationDays), (value) => onDurationChange(Number(value))], durations.map((days) => Option(String(days), t('compose.poll.days', { count: days })))).label(t('compose.poll.duration')).size('sm')).margin('vertical', 'sm').spacing('6'))}
+      {toElement(RawText(pollOptions.length === 2 ? t('compose.poll.addMoreOptions') : t('compose.poll.minOptions')).margin('top', '2xs').margin('left', '2xs').font('11').foreground('textTertiary'))}
     </Card>
   );
 };

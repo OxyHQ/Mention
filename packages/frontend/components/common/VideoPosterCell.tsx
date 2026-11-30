@@ -1,11 +1,13 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Text, View, type TextStyle } from 'react-native';
+import { View, type TextStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
 import { RiFilmLine } from '@oxy.so/bloom/icons/RiFilmLine';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { formatDuration } from '@/utils/formatDuration';
 import { useImageTransition } from '@/hooks/useImageTransition';
+
+import { Embed, HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface VideoPosterCellProps {
   /**
@@ -53,23 +55,6 @@ const META_PLAY_ICON_SIZE = 12;
 // not theme/brand colors, so they live here as named constants.
 const SCRIM_BG = 'rgba(0, 0, 0, 0.2)';
 const META_TEXT_COLOR = 'white';
-
-/**
- * Legibility over an arbitrary poster frame, without a per-cell gradient view or
- * a pill that would eat a third of the width of a ~120px cell. Same values as
- * the reels screen uses over moving video; redeclared rather than imported,
- * because that module is a ROUTE and `components/common/` must not depend on
- * one. Only the text takes it: the play glyph is an SVG, which a text shadow
- * does not reach.
- */
-const META_TEXT_SHADOW: Pick<
-  TextStyle,
-  'textShadowColor' | 'textShadowOffset' | 'textShadowRadius'
-> = {
-  textShadowColor: 'rgba(0, 0, 0, 0.8)',
-  textShadowOffset: { width: 0, height: 1 },
-  textShadowRadius: 3,
-};
 
 /**
  * A single static video grid cell: a paused poster image (no live decoder), a
@@ -130,47 +115,27 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
             onError={handlePosterError}
           />
         ) : (
-          <View className="w-full h-full items-center justify-center bg-muted">
-            <RiFilmLine
-              width={placeholderIconSize}
-              height={placeholderIconSize}
-              fill={placeholderColor}
-            />
-          </View>
+          toElement(VStack(Embed(<RiFilmLine
+            width={placeholderIconSize}
+            height={placeholderIconSize}
+            fill={placeholderColor}
+          />)).frame({ width: 'full', height: 'full' }).background('mutedFill').align('center').justify('center'))
         )}
         {scrim && <View className="absolute inset-0" style={{ backgroundColor: SCRIM_BG }} />}
         {/*
           Both grids wrap this cell in a TouchableOpacity, so the row must not
           swallow the tap along the bottom strip.
         */}
-        <View
-          className="absolute bottom-0 left-0 right-0 flex-row items-center justify-between px-1 pb-1 gap-1"
-          pointerEvents="none"
-        >
-          {/*
-            The play glyph is unconditional: it is the only video marker left
-            after the centered/corner affordances were removed, and an invariant
-            one means the layout never shifts as a cell is recycled onto a post
-            with a different count.
-          */}
-          <View className="flex-row items-center gap-0.5">
-            <RiPlayFill
-              width={META_PLAY_ICON_SIZE}
-              height={META_PLAY_ICON_SIZE}
-              fill={META_TEXT_COLOR}
-            />
-            {viewsLabel !== null && (
-              <Text className="text-white text-xs font-semibold" style={META_TEXT_SHADOW}>
-                {viewsLabel}
-              </Text>
-            )}
-          </View>
-          {durationLabel !== null && (
-            <Text className="text-white text-xs font-semibold" style={META_TEXT_SHADOW}>
-              {durationLabel}
-            </Text>
-          )}
-        </View>
+        {toElement(HStack(/*
+                    The play glyph is unconditional: it is the only video marker left
+                    after the centered/corner affordances were removed, and an invariant
+                    one means the layout never shifts as a cell is recycled onto a post
+                    with a different count.
+                  */ HStack(Embed(<RiPlayFill
+          width={META_PLAY_ICON_SIZE}
+          height={META_PLAY_ICON_SIZE}
+          fill={META_TEXT_COLOR}
+        />), viewsLabel !== null ? RawText(viewsLabel).foreground('white').font('xs').leading('16px').weight('semibold').textShadow('0 1px 3px rgb(0 0 0 / 0.8)') : null).align('center').spacing('2xs'), durationLabel !== null ? RawText(durationLabel).foreground('white').font('xs').leading('16px').weight('semibold').textShadow('0 1px 3px rgb(0 0 0 / 0.8)') : null).padding('horizontal', 'xs').padding('bottom', 'xs').align('center').justify('between').spacing('xs').position({ bottom: 'none', left: 'none', right: 'none' }).allowsHitTesting(false))}
       </View>
     );
   },

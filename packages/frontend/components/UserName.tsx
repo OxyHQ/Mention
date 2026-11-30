@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Text, TouchableOpacity, StyleSheet, View, type TextStyle } from 'react-native';
+import { Text, StyleSheet, View, type TextStyle } from 'react-native';
 import { Link } from '@/lib/navigation/router';
 import * as Clipboard from 'expo-clipboard';
 import { toast } from '@oxy.so/bloom/toast';
@@ -10,6 +10,8 @@ import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
 import { VERIFIED_BADGE_COLOR } from '@/styles/colors';
 import { AccountBadge } from '@/components/AccountBadge';
 import type { UserNameProps } from '@/components/Profile/types';
+
+import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 const UserName: React.FC<UserNameProps> = ({
   name,
@@ -104,13 +106,7 @@ const UserName: React.FC<UserNameProps> = ({
           ]}
         >
           {isFederated && copyableHandle ? (
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleCopyHandle}
-              style={styles.handleShrink}
-            >
-              {handleText}
-            </TouchableOpacity>
+            toElement(VStack(Embed(handleText)).frame({ minWidth: 'none' }).shrink('normal').onPress(handleCopyHandle).pressFade('70'))
           ) : (
             handleText
           )}
@@ -119,16 +115,14 @@ const UserName: React.FC<UserNameProps> = ({
       );
     } else if (isFederated && copyableHandle) {
       handleLineNode = (
-        <TouchableOpacity activeOpacity={0.7} onPress={handleCopyHandle}>
-          <Text
-            className={handleClassName}
-            style={[styles.handle, style?.handle]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            @{handle}
-          </Text>
-        </TouchableOpacity>
+        toElement(VStack(Embed(<Text
+          className={handleClassName}
+          style={[styles.handle, style?.handle]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
+          @{handle}
+        </Text>)).onPress(handleCopyHandle).pressFade('70'))
       );
     } else {
       handleLineNode = (
@@ -167,7 +161,7 @@ const UserName: React.FC<UserNameProps> = ({
             onPress?.();
           }}
         >
-          <Text>{primaryText}</Text>
+          {toElement(RawText(primaryText))}
         </Link>
       ) : (
         primaryText

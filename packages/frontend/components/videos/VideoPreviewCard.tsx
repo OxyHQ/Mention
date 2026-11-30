@@ -4,7 +4,6 @@ import type { TFunction } from 'i18next';
 import { Pressable, Text, View } from 'react-native';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
-import { Avatar } from '@oxy.so/bloom/avatar';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { Link, type Href } from '@/lib/navigation/router';
@@ -12,6 +11,7 @@ import { formatDuration } from '@/utils/formatDuration';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
 import type { VideoPreview } from './watchVideo';
+import { Avatar as LAvatar, Embed, HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 export function VideoPreviewCard({
   video,
@@ -68,34 +68,9 @@ export function VideoPreviewCard({
         </View>
         <View className="min-w-0 flex-row gap-2 px-0.5">
           {!clip && (
-            <Avatar
-              source={post.user.avatar ?? undefined}
-              size={32}
-              variant={MEDIA_VARIANT_AVATAR}
-            />
+            toElement(LAvatar(post.user.avatar ?? undefined, { variant: MEDIA_VARIANT_AVATAR }).size('md'))
           )}
-          <View className="min-w-0 flex-1 gap-1">
-            <Text
-              numberOfLines={2}
-              className={
-                !clip
-                  ? 'text-base font-semibold text-foreground'
-                  : 'text-sm font-semibold text-foreground'
-              }
-            >
-              {title}
-            </Text>
-            {author && author !== title && !clip ? (
-              <Text numberOfLines={1} className="text-sm text-muted-foreground">
-                {author}
-              </Text>
-            ) : null}
-            {metadata ? (
-              <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                {metadata}
-              </Text>
-            ) : null}
-          </View>
+          {toElement(VStack(RawText(title).font(!clip ? '16' : '14').leading(!clip ? 'normal' : '20px').weight('semibold').foreground('foreground').lines(2), author && author !== title && !clip ? RawText(author).font('14').leading('20px').foreground('muted').lines(1) : null, metadata ? RawText(metadata).font('xs').leading('16px').foreground('muted').lines(1) : null).frame({ minWidth: 'none' }).flex('1').spacing('xs'))}
         </View>
       </Pressable>
     </Link>
@@ -103,26 +78,15 @@ export function VideoPreviewCard({
 }
 
 export function VideoPreviewGrid({ cards, columns }: { cards: ReactElement[]; columns: number }) {
-  return (
-    <View className="gap-1">
-      {Array.from({ length: Math.ceil(cards.length / columns) }, (_, rowIndex) => {
-        const start = rowIndex * columns;
-        const row = cards.slice(start, start + columns);
-        return (
-          <View key={row[0].key} className="flex-row gap-0.5">
-            {row.map((card) => (
-              <View key={card.key} className="min-w-0 flex-1">
-                {card}
-              </View>
-            ))}
-            {Array.from({ length: columns - row.length }, (_, index) => (
-              <View key={index} className="flex-1" />
-            ))}
-          </View>
-        );
-      })}
-    </View>
-  );
+  return toElement(VStack(Embed(Array.from({ length: Math.ceil(cards.length / columns) }, (_, rowIndex) => {
+    const start = rowIndex * columns;
+    const row = cards.slice(start, start + columns);
+    return toElement(HStack(Embed(row.map((card) => (
+      toElement(VStack(Embed(card)).frame({ minWidth: 'none' }).flex('1'), card.key)
+    ))), Embed(Array.from({ length: columns - row.length }, (_, index) => (
+      toElement(VStack().flex('1'), index)
+    )))).spacing('2xs'), row[0].key);
+  }))).spacing('xs'));
 }
 
 export function VideoPreviewSkeleton({ clip = false }: { clip?: boolean }) {

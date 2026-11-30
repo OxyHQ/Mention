@@ -17,7 +17,7 @@ import {
 import { usePathname } from '@/lib/navigation/router';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View, TouchableOpacity, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
@@ -38,6 +38,8 @@ import { webUrl } from '@/utils/webUrl';
 import { getErrorMessage } from '@/utils/apiError';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchProfileConnections } from '@/services/profileConnectionsService';
+
+import { Embed, HStack, Icon, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   mutualTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
@@ -380,29 +382,15 @@ function ConnectionsContent({
 
   const renderInviteBanner = useCallback(
     () => (
-      <TouchableOpacity
-        className="flex-row items-center p-3 mx-4 mt-3 mb-2 rounded-[20px] border bg-card border-border"
-        style={{ gap: 10 }}
-        onPress={handleInviteFriends}
-        activeOpacity={0.7}
-      >
-        <View className="w-10 h-10 rounded-full items-center justify-center bg-primary">
-          <RiGroupFill size="md" fill={theme.colors.card} />
-        </View>
-        <View className="flex-1">
-          <Text style={textStyles.mutualTitle}>
-            {t('settings.inviteContacts.inviteBannerTitle', {
-              defaultValue: 'Invite friends from your contacts',
-            })}
-          </Text>
-          <Text style={textStyles.mutualSubtitle}>
-            {t('settings.inviteContacts.inviteBannerSubtitle', {
-              defaultValue: 'Share Mention and grow your community.',
-            })}
-          </Text>
-        </View>
-        <RiArrowRightSLine size="md" fill={theme.colors.textSecondary} />
-      </TouchableOpacity>
+      toElement(HStack(VStack(Icon(RiGroupFill).size('md').foreground('card')).frame({ width: '4xl', height: '4xl' }).background('primary').corner('infinite').align('center').justify('center'), VStack(Embed(<Text style={textStyles.mutualTitle}>
+        {t('settings.inviteContacts.inviteBannerTitle', {
+          defaultValue: 'Invite friends from your contacts',
+        })}
+      </Text>), Embed(<Text style={textStyles.mutualSubtitle}>
+        {t('settings.inviteContacts.inviteBannerSubtitle', {
+          defaultValue: 'Share Mention and grow your community.',
+        })}
+      </Text>)).flex('1'), Icon(RiArrowRightSLine).size('md').foreground('muted')).padding('all', 'md').background('card').border('border', 'thin').corner('xl').align('center').margin('horizontal', 'lg').margin('top', 'md').margin('bottom', 'sm').spacing('10').onPress(handleInviteFriends).pressFade('70'))
     ),
     [handleInviteFriends, theme.colors.card, theme.colors.textSecondary, t, textStyles],
   );

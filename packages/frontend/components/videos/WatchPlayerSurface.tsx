@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { WatchPlaybackVideo } from './WatchPlaybackVideo';
 import type { VideoPreview } from './watchVideo';
 
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+
 export interface WatchPlayerSurfaceProps {
   video: VideoPreview;
   focused: boolean;
@@ -43,5 +45,5 @@ export function WatchPlayerSurface({ video, concealed, children }: WatchPlayerSu
 }
 
 export function WatchVideoRailFrame({ children }: WatchVideoRailFrameProps) {
-  return <View className="px-4 pb-6 pt-3">{children}</View>;
+  return toElement(VStack(Embed(children)).padding('horizontal', 'lg').padding('bottom', '2xl').padding('top', 'md'));
 }

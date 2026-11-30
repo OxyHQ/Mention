@@ -3,12 +3,12 @@ import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@oxy.so/bloom/typography';
-import { Avatar } from '@oxy.so/bloom/avatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { cn } from '@/lib/utils';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { Avatar as LAvatar, Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   description: { fontSize: 14, lineHeight: 20, color: t.mutedForeground },
@@ -101,26 +101,17 @@ export function ListCard({
 
   return (
     <PressableScale onPress={handlePress} style={isRow ? outerStyles.row : outerStyles.card}>
-      <View className="flex-row items-center gap-3">
-        <Avatar size={40} variant={MEDIA_VARIANT_AVATAR} />
-        <View className="flex-1 gap-1">
-          <Text style={textStyles.name} numberOfLines={1}>
-            {list.name}
+      {toElement(HStack(LAvatar(undefined, { variant: MEDIA_VARIANT_AVATAR }).size('xl'), VStack(Embed(<Text style={textStyles.name} numberOfLines={1}>
+        {list.name}
+      </Text>), Embed(list.creator && (
+        <ProfileHoverCard username={getNormalizedUserHandle(list.creator) ?? undefined}>
+          <Text style={textStyles.byline} numberOfLines={1}>
+            {purposeLabel} by @{list.creator.username}
           </Text>
-          {list.creator && (
-            <ProfileHoverCard username={getNormalizedUserHandle(list.creator) ?? undefined}>
-              <Text style={textStyles.byline} numberOfLines={1}>
-                {purposeLabel} by @{list.creator.username}
-              </Text>
-            </ProfileHoverCard>
-          )}
-        </View>
-        {showPinButton && (
-          <View className="items-end min-w-[80px]">
-            {/* Pin button can be added here if needed */}
-          </View>
-        )}
-      </View>
+        </ProfileHoverCard>
+      ))).flex('1').spacing('xs'), Embed(showPinButton && (
+        toElement(VStack(/* Pin button can be added here if needed */).frame({ minWidth: '80' }).align('end'))
+      ))).align('center').spacing('md'))}
       {list.description && (
         <Text
           style={[textStyles.description, !isRow && textStyles.descriptionSpaced]}
