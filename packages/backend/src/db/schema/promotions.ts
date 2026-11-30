@@ -12,6 +12,7 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   date,
   index,
@@ -108,5 +109,81 @@ export const postPromotionImpressions = pgTable(
     }),
     // "What has this viewer already been shown": the feed's exclusion lookup.
     index('post_promotion_impressions_viewer_idx').on(t.viewerOxyUserId, t.day),
+  ],
+);
+
+/**
+ * The pot of a post: the money people have put behind its reach (docs/boost.md).
+ *
+ * Amounts are minor units of FairCoin (1 FAIR = 10^8), Oxy's base currency; what a
+ * person reads in euros or dollars is a conversion made when it is shown, never
+ * stored. Delivery spends the pot (`spentFair`); the balance is `fundedFair -
+ * spentFair`. Anyone may add to any eligible post, the author's consent is not
+ * needed, and deleting the post ends the pot without a refund (owner's rule), so the
+ * pot cascades with its post and Peable keeps the fiscal record of what was paid.
+ */
+export const postBoostPots = pgTable(
+  'post_boost_pots',
+  {
+    postId: text()
+      .primaryKey()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    /** Paid in so far. Only a confirmed payment raises it. */
+    fundedFair: bigint({ mode: 'number' }).notNull().default(0),
+    /** Spent by delivery so far. */
+    spentFair: bigint({ mode: 'number' }).notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    check('post_boost_pots_funded_check', sql`${t.fundedFair} >= 0`),
+    // Delivery never spends what was not paid in.
+    check(
+      'post_boost_pots_spent_check',
+      sql`${t.spentFair} >= 0 and ${t.spentFair} <= ${t.fundedFair}`,
+    ),
+  ],
+);
+
+/** Where a contribution is: unpaid, paid into the pot, or abandoned before payment. */
+export const BOOST_CONTRIBUTION_STATUSES = ['pending_payment', 'paid', 'canceled'] as const;
+export type BoostContributionStatus = (typeof BOOST_CONTRIBUTION_STATUSES)[number];
+
+/**
+ * One person's payment into a post's pot. Created `pending_payment` and moved to
+ * `paid` only when the payment integration confirms an invoice; there is no
+ * refund state because a contribution is never refunded.
+ */
+export const postBoostContributions = pgTable(
+  'post_boost_contributions',
+  {
+    id: generatedId(),
+    postId: text()
+      .notNull()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    contributorOxyUserId: text().notNull(),
+    amountFair: bigint({ mode: 'number' }).notNull(),
+    status: text({ enum: BOOST_CONTRIBUTION_STATUSES }).notNull().default('pending_payment'),
+    /** Peable's reference for the paid invoice. Set when payment confirms. */
+    paymentRef: text(),
+    createdAt: createdAt(),
+    updatedAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [
+    index('post_boost_contributions_post_idx').on(t.postId, t.createdAt),
+    index('post_boost_contributions_contributor_idx').on(t.contributorOxyUserId, t.createdAt),
+    // A payment confirms one contribution, once.
+    uniqueIndex('post_boost_contributions_payment_ref_key')
+      .on(t.paymentRef)
+      .where(sql`${t.paymentRef} is not null`),
+    check(
+      'post_boost_contributions_status_check',
+      sql`${t.status} in ('pending_payment', 'paid', 'canceled')`,
+    ),
+    check('post_boost_contributions_amount_check', sql`${t.amountFair} > 0`),
+    check(
+      'post_boost_contributions_paid_check',
+      sql`${t.status} <> 'paid' or ${t.paymentRef} is not null`,
+    ),
   ],
 );

@@ -1,4 +1,12 @@
-# Boost: paying to reach more people with your own post
+# Boost: paying to reach more people with a post
+
+> **Direction (owner, 2026-11).** The model below (tiers bought by the author) is being replaced by a
+> **pot per post**: anyone can add to any eligible post, the author's consent is not needed, nothing is
+> refunded if the post is deleted, and delivery spends the pot. The button looks like the like button and shows
+> what is left, in the viewer's own currency. The minimum is 5 EUR or its equivalent; Oxy's base currency
+> is FairCoin, so amounts are stored in FAIR. The pot (`post_boost_pots`, `post_boost_contributions`, the
+> `/posts/:id/boost` routes) is built; **delivery still reads the tiers** and moves to the pot in the next
+> step, after which the tier code and `post_promotions` are removed.
 
 A person can buy views for **their own post**. It is not an ad system: there are
 no advertisers, campaigns or reserved slots. The promoted post travels through the
@@ -49,6 +57,23 @@ code a client maps to copy:
 Deleting the post ends its promotion (`ON DELETE CASCADE`); erasing an account
 deletes the buyer's promotions and the viewer's ledger rows
 (`services/accountErasure`, `services/channelDeletion`).
+
+## The pot
+
+- `post_boost_pots`: one row per post, `fundedFair` and `spentFair` in minor units of FairCoin (1 FAIR =
+  10^8). Delivery spends it; a CHECK keeps `spent <= funded`.
+- `post_boost_contributions`: one person's payment. Created `pending_payment`; the pot grows only when a
+  confirmed invoice moves it to `paid`, in one transaction (`confirmContribution`), so a repeated confirmation
+  adds nothing. There is no refund state: a contribution is never refunded.
+- Anyone may contribute to an eligible post (`boostIneligibility`: the post rules and the contributor's
+  protected-age rule; not "own post", not "one open promotion").
+- `GET /posts/:id/boost?currency=EUR` returns what is left in FAIR and in the viewer's currency;
+  `POST /posts/:id/boost/contributions {amount, currency}` records an unpaid contribution. Both answer 404
+  while the switch is off.
+- Rates: `fairRates.ts` is the one place a FAIR rate enters. Until Peable's is wired no rate exists: the
+  amount is shown in FAIR only and no contribution can start (`rates-unavailable`), so nothing is ever priced
+  from a guessed number. The minimum is `MtnConfig.promotion.minimumContribution` (5 EUR), converted at the
+  rate of the moment.
 
 ## What has to exist outside Mention
 
