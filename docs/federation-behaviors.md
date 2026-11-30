@@ -78,10 +78,10 @@ total) and no unexplained `other` host. A `host-unexpected` for a host of ours
 means the list above is wrong, not the sender.
 
 In `enforce`, refusals show as `outcome=rejected, compliant=false`, without a
-host. Switching means naming `FEDERATION_SIGNATURE_POLICY` in the backend's
-`TASK_ENV_OVERRIDES_JSON` (`deploy-aws.yml`, `deploy-backend-config.yml`) and
-deploying; going back is `report` (or `off`) the same way. Removing the line
-does not remove the value: a revision derives from the running one.
+host. Switching is setting the repository variable `FEDERATION_SIGNATURE_POLICY`
+and redeploying the configuration; going back is deleting it (the default,
+`report`) the same way ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
+Every switch on this page is set that way.
 
 ## A handle that changed hands
 
