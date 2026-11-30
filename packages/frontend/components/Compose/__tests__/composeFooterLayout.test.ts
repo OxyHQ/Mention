@@ -67,7 +67,10 @@ describe('the composer footer', () => {
   });
 
   it('clears the bottom safe area itself, since the shell bar is never drawn over it', () => {
-    expect(screen).toContain('className="flex-1 bg-card pt-safe pb-safe"');
+    // NativeWind's classes, or the language's modifiers the codemod writes for them.
+    expect(screen).toMatch(
+      /className="flex-1 bg-card pt-safe pb-safe"|\.safeAreaPadding\('top'\)\.safeAreaPadding\('bottom'\)\.background\('card'\)\.flex\('1'\)/,
+    );
     // The old per-screen guesses at the shell bar's height are gone.
     expect(screen).not.toMatch(/bottomBarVisible/);
   });
