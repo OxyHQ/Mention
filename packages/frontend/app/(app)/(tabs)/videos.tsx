@@ -39,8 +39,7 @@ import { FollowButton } from '@/components/FollowButton';
 import { useVideoPlayer, type VideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RiMusic2Line } from '@oxy.so/bloom/icons/RiMusic2Line';
-import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
-import { VERIFIED_BADGE_COLOR } from '@/styles/colors';
+import { TrustBadge } from '@oxy.so/bloom/trust-badge';
 import { useRouter, useLocalSearchParams, useIsFocused } from '@/lib/navigation/router';
 import { usePostsStore, usePostSelector } from '@/stores/postsStore';
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
@@ -943,7 +942,6 @@ const VideoItem = memo<VideoItemProps>(
                     source={item.user?.avatar ?? undefined}
                     size={32}
                     variant={MEDIA_VARIANT_AVATAR}
-                    verified={item.user?.verified || false}
                     style={styles.userAvatar}
                   />
                   <View style={styles.userNameContainer}>
@@ -951,14 +949,13 @@ const VideoItem = memo<VideoItemProps>(
                       <Text style={styles.userFullName} numberOfLines={1}>
                         {userName}
                       </Text>
-                      {item.user?.verified && (
-                        <RiVerifiedBadgeFill
-                          width={14}
-                          height={14}
-                          fill={VERIFIED_BADGE_COLOR}
+                      {item.user?.trustLevel ? (
+                        <TrustBadge
+                          level={item.user.trustLevel}
+                          size="xs"
                           style={styles.verifiedIcon}
                         />
-                      )}
+                      ) : null}
                     </View>
                     <View style={styles.soundRow} pointerEvents="none">
                       <RiMusic2Line width={13} height={13} fill="#FFFFFF" />

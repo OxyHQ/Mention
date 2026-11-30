@@ -949,9 +949,6 @@
     "communityLabel": "Topluluk",
     "memorial": "Anısına",
     "locked": "Takipçileri onaylar",
-    "fields": {
-      "verified": "Doğrulandı"
-    },
     "activity": "Etkinlik",
     "followedBy": {
       "one": "{{name1}} takip ediyor",
@@ -1103,11 +1100,11 @@
       "details": "Hesap ayrıntıları",
       "connectedVia": "Bağlantı yöntemi",
       "dateJoined": "Katılma tarihi",
-      "since": "{{date}} tarihinden beri",
       "usernameChanges": "Kullanıcı adı değişiklikleri",
-      "verification": "Doğrulama",
-      "verifiedAccount": "Doğrulanmış hesap",
-      "website": "Web sitesi"
+      "website": "Web sitesi",
+      "trust": "Güven",
+      "trustLevel": "Güven seviyesi",
+      "trustLevelValue": "4 üzerinden {{level}}. seviye"
     },
     "connections": {
       "whoMayKnow": "Tanıyor olabileceğin kişiler"
@@ -3592,6 +3589,19 @@
     "empty": {
       "title": "Henüz özel bahsetme yok",
       "subtitle": "Yalnızca senin ve bahsedilen kişilerin görebildiği gönderiler burada görünür. Düzenleyicide \"Özel bahsetme\"yi seçerek bir tane başlat."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Güven rozeti",
+      "thisAccount": "Bu hesap 4 üzerinden {{level}}. seviyede.",
+      "meaning": "Rozet, bir hesabın kazandığı itibarı gösterir: güvenilen kişilerce onaylanarak, doğrulanmış gerçek bir kişi olarak ve moderasyona yardım ederek.",
+      "levels": "1 ile 4 arasındaki seviyeler aynı rozetin tonlarıdır, griden maviye. Ne kadar maviyse hesap o kadar çok itibar kazanmıştır.",
+      "notForSale": "Bu rozeti kimse satın alamaz ya da hediye olarak alamaz. Satılık değildir ve ekip tarafından verilemez. Yalnızca kazanılmış itibarı yansıtır.",
+      "noBadge": "Rozet olmaması henüz itibar olmadığı anlamına gelir. Kötü bir durumun işareti değildir.",
+      "yourLevel": "Kendi seviyeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. İtibar kazandıkça yükselir.",
+      "earnTitle": "İtibar kazandıranlar",
+      "done": "Anladım"
     }
   }
 }

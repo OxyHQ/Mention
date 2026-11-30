@@ -66,7 +66,7 @@ export const ChannelHeader = memo(function ChannelHeader({
   username,
   avatarUri,
   galleryShareUrl,
-  verified,
+  trustLevel,
   isPrivate,
   privacySettings,
   accountCategories,
@@ -100,12 +100,9 @@ export const ChannelHeader = memo(function ChannelHeader({
         // Inline, next to the name, rather than the corner badge this header
         // used to pin to the avatar. That badge was positioned against the
         // avatar's left edge — coherent only while the avatar sat at the right
-        // end of a row — and it drew `checkmark-circle` from Ionicons where
-        // every other identity surface in the app draws the shared
-        // `RiVerifiedBadgeFill` through `UserName`. Inline also puts it beside the
-        // channel marker below, so the two facts about this identity read as
-        // one cluster instead of two conventions.
-        verified={verified}
+        // end of a row. Inline puts the trust badge beside the channel marker
+        // below, so the two facts about this identity read as one cluster.
+        trustLevel={trustLevel}
         // Not a guess and not a conditional: this component only ever draws a
         // channel (the route canonicalizes anything else away before it
         // renders), so the marker states what the page is.

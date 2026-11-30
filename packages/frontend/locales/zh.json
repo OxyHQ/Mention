@@ -949,9 +949,6 @@
     "communityLabel": "社区",
     "memorial": "纪念账号",
     "locked": "需批准关注者",
-    "fields": {
-      "verified": "已验证"
-    },
     "activity": "动态",
     "followedBy": {
       "one": "被 {{name1}} 关注",
@@ -1103,11 +1100,11 @@
       "details": "账号详情",
       "connectedVia": "连接方式",
       "dateJoined": "加入日期",
-      "since": "自 {{date}} 起",
       "usernameChanges": "用户名变更记录",
-      "verification": "认证",
-      "verifiedAccount": "已认证账号",
-      "website": "网站"
+      "website": "网站",
+      "trust": "信任",
+      "trustLevel": "信任等级",
+      "trustLevelValue": "{{level}} 级（共 4 级）"
     },
     "connections": {
       "whoMayKnow": "你可能认识的人"
@@ -3592,6 +3589,19 @@
     "empty": {
       "title": "还没有私密提及",
       "subtitle": "只有你和被提及的人能看到的帖子会显示在这里。在编辑器中选择“私密提及”即可开始。"
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "信任徽章",
+      "thisAccount": "此账号的信任等级为 {{level}}（共 4 级）。",
+      "meaning": "徽章显示账号所赢得的声誉：来自受信任者的背书、经过验证的真实身份，以及协助审核。",
+      "levels": "1 到 4 级是同一枚徽章的不同深浅，从灰色到蓝色。越蓝，表示该账号赢得的声誉越多。",
+      "notForSale": "任何人都无法购买或被赠予此徽章。它不出售，工作人员也无法授予。它只反映已赢得的声誉。",
+      "noBadge": "没有徽章表示尚无声誉，并不代表信誉不佳。",
+      "yourLevel": "要查看自己的等级，请看个人资料中名字旁的徽章，或在“关于”中打开“信任”。随着你赢得声誉，等级会上升。",
+      "earnTitle": "哪些行为可赢得声誉",
+      "done": "知道了"
     }
   }
 }

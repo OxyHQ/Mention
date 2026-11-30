@@ -27,6 +27,7 @@ import { OXY_CLIENT_ID } from '@/config';
 import { resolveOxyAuthRedirectUri } from '@/utils/oxyAuthRedirectUri';
 import { FediverseInfoDialogProvider } from '@/components/Fediverse/FediverseInfoDialog';
 import { ChannelInfoDialogProvider } from '@/components/Channels/ChannelInfoDialog';
+import { TrustInfoDialogProvider } from '@/components/Trust/TrustInfoDialog';
 import { LiveFeatureHost } from '@/components/providers/LiveFeatureProviders';
 import { LivePresencePoller } from '@/components/providers/LivePresencePoller';
 import { LiveRoomControllerProvider } from '@/context/LiveRoomContext';
@@ -182,6 +183,7 @@ export const AppProviders = memo(function AppProviders({
                           <PostInteractionsBinder />
                           <FediverseInfoDialogProvider />
                           <ChannelInfoDialogProvider />
+                          <TrustInfoDialogProvider />
                           <LiveFeatureHost />
                           {/*
                            * The one live-presence poll. Inside

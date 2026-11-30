@@ -949,9 +949,6 @@
     "communityLabel": "Community",
     "memorial": "In memoriam",
     "locked": "Approves followers",
-    "fields": {
-      "verified": "Verified"
-    },
     "activity": "Activity",
     "followedBy": {
       "one": "Followed by {{name1}}",
@@ -1103,11 +1100,11 @@
       "details": "Account details",
       "connectedVia": "Connected via",
       "dateJoined": "Date joined",
-      "since": "Since {{date}}",
       "usernameChanges": "Username changes",
-      "verification": "Verification",
-      "verifiedAccount": "Verified account",
-      "website": "Website"
+      "website": "Website",
+      "trust": "Trust",
+      "trustLevel": "Trust level",
+      "trustLevelValue": "Level {{level}} of 4"
     },
     "connections": {
       "whoMayKnow": "Who May Know"
@@ -3592,6 +3589,19 @@
     "empty": {
       "title": "No private mentions yet",
       "subtitle": "Posts only you and the people mentioned can see will appear here. Start one from the composer by choosing \"Private mention\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Trust badge",
+      "thisAccount": "This account is at level {{level}} of 4.",
+      "meaning": "The badge shows reputation an account has earned: by being endorsed by people who are trusted, by being a verified real person, and by helping moderate.",
+      "levels": "Levels 1 to 4 are shades of the same badge, from grey to blue. The bluer it is, the more reputation the account has earned.",
+      "notForSale": "Nobody can buy this badge or be given it. It is not for sale and staff cannot award it. It only reflects reputation that was earned.",
+      "noBadge": "No badge means no reputation yet. It is not a sign of bad standing.",
+      "yourLevel": "To read your own level, look at the badge beside your name on your profile, or open Trust under About. It rises as you earn reputation.",
+      "earnTitle": "What earns reputation",
+      "done": "Got it"
     }
   }
 }

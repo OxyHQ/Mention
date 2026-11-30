@@ -128,7 +128,6 @@ const PublishAsDialog = memo(function PublishAsDialog({
             source={user?.avatar}
             size={PICKER_AVATAR_SIZE}
             variant={MEDIA_VARIANT_AVATAR}
-            verified={Boolean(user?.verified)}
           />
         }
         title={t('compose.publishAs.none', { defaultValue: 'Myself' })}
@@ -167,7 +166,6 @@ const PublishAsDialog = memo(function PublishAsDialog({
                   source={account.account.avatar}
                   size={PICKER_AVATAR_SIZE}
                   variant={MEDIA_VARIANT_AVATAR}
-                  verified={Boolean(account.account.verified)}
                 />
               }
               title={displayNameOrHandle(

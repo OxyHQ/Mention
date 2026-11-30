@@ -41,11 +41,13 @@ describe('ProfileStats reputation', () => {
     expect(text).toContain('profile.stats.reputation');
   });
 
-  it('keeps the stat visible while its balance is unavailable', async () => {
-    const text = await renderedText({ ...BASE_PROPS, reputationTotal: null });
+  it('shows nothing for zero or unknown reputation instead of a placeholder', async () => {
+    for (const reputationTotal of [0, undefined]) {
+      const text = await renderedText({ ...BASE_PROPS, reputationTotal });
 
-    expect(text).toContain('--');
-    expect(text).toContain('profile.stats.reputation');
+      expect(text).not.toContain('--');
+      expect(text).not.toContain('profile.stats.reputation');
+    }
   });
 
   it('does not add a reputation stat for channels', async () => {

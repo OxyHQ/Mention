@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import type { ReputationRule, TrustLevel } from '@oxy.so/contracts';
+import { reputationCategoryLabel } from '@oxy.so/core';
+import { useAuth } from '@oxy.so/services/ui/client';
+import { Dialog, useDialogControl } from '@oxy.so/bloom/dialog';
+import { Button } from '@oxy.so/bloom/button';
+import { Text } from '@oxy.so/bloom/typography';
+import { TrustBadge } from '@oxy.so/bloom/trust-badge';
+import { publicQueryKeys } from '@/lib/viewerQueryKeys';
+
+export interface TrustInfoOptions {
+  /** The level of the account whose badge was pressed; shown as "this account". */
+  level?: TrustLevel;
+}
+
+/** The four shades, drawn once each so "shades of the same badge" can be seen. */
+const SHADES = [1, 2, 3, 4] as const;
+
+let globalShowTrustInfo: ((options: TrustInfoOptions) => void) | null = null;
+
+/**
+ * Open the trust badge explainer from anywhere. Routed to the single
+ * `TrustInfoDialogProvider` host mounted in the providers tree, so the badge
+ * instances a screen draws share ONE dialog. No-ops if the host isn't mounted.
+ */
+export function showTrustInfo(options: TrustInfoOptions = {}) {
+  globalShowTrustInfo?.(options);
+}
+
+/**
+ * Single global host for the trust badge explainer. Mount once near the app root
+ * (see `AppProviders`).
+ *
+ * BOOT-SAFETY (critical): mounted eagerly at app boot, before the async i18n init
+ * effect has run, so it must NOT call a suspenseful hook (`useTranslation` throws
+ * a promise while i18n initializes, which would discard the root render and
+ * deadlock the app on a blank screen). It owns ONLY the request store and
+ * renders NOTHING until `showTrustInfo` is called; everything translated or
+ * dialog-dependent lives in `TrustInfoDialogContent`, mounted on demand.
+ */
+export function TrustInfoDialogProvider() {
+  const [options, setOptions] = useState<TrustInfoOptions | null>(null);
+
+  useEffect(() => {
+    globalShowTrustInfo = (opts) => {
+      setOptions(opts);
+    };
+    return () => {
+      globalShowTrustInfo = null;
+    };
+  }, []);
+
+  const handleClose = useCallback(() => {
+    setOptions(null);
+  }, []);
+
+  if (!options) return null;
+
+  return <TrustInfoDialogContent options={options} onClose={handleClose} />;
+}
+
+/** The rules that EARN reputation, grouped by Oxy's own categories, in server order. */
+function earningRulesByCategory(rules: readonly ReputationRule[]) {
+  const groups = new Map<ReputationRule['category'], ReputationRule[]>();
+  for (const rule of rules) {
+    if (rule.points <= 0) continue;
+    const group = groups.get(rule.category);
+    if (group) group.push(rule);
+    else groups.set(rule.category, [rule]);
+  }
+  return [...groups];
+}
+
+function TrustInfoDialogContent({
+  options,
+  onClose,
+}: {
+  options: TrustInfoOptions;
+  onClose: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { oxyServices } = useAuth();
+  const control = useDialogControl();
+
+  useEffect(() => {
+    control.open();
+  }, [control]);
+
+  // The numbers live on Oxy and change with its rules, so they are read, never
+  // written down here. A failed read just leaves the section out: the explainer
+  // is complete without it.
+  const { data: rules } = useQuery({
+    queryKey: publicQueryKeys.reputationRules(),
+    queryFn: () => oxyServices.reputation.rules(),
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
+  const groups = rules ? earningRulesByCategory(rules) : [];
+
+  return (
+    <Dialog
+      control={control}
+      onClose={onClose}
+      placement={{ base: 'bottom', md: 'center' }}
+      label={t('trust.explainer.title')}
+    >
+      <View className="gap-4 py-4">
+        <View className="items-center gap-3">
+          <View className="flex-row items-center gap-3">
+            {SHADES.map((level) => (
+              <TrustBadge key={level} level={level} size="lg" />
+            ))}
+          </View>
+          <Text variant="title-2-semibold" className="text-foreground text-center">
+            {t('trust.explainer.title')}
+          </Text>
+        </View>
+
+        {options.level ? (
+          <Text className="text-foreground text-base font-semibold text-center">
+            {t('trust.explainer.thisAccount', { level: options.level })}
+          </Text>
+        ) : null}
+
+        <Text className="text-muted-foreground text-base leading-6">
+          {t('trust.explainer.meaning')}
+        </Text>
+        <Text className="text-muted-foreground text-base leading-6">
+          {t('trust.explainer.levels')}
+        </Text>
+        <Text className="text-muted-foreground text-base leading-6">
+          {t('trust.explainer.notForSale')}
+        </Text>
+        <Text className="text-muted-foreground text-base leading-6">
+          {t('trust.explainer.noBadge')}
+        </Text>
+        <Text className="text-muted-foreground text-base leading-6">
+          {t('trust.explainer.yourLevel')}
+        </Text>
+
+        {groups.length > 0 ? (
+          <View className="gap-3">
+            <Text className="text-foreground text-base font-semibold">
+              {t('trust.explainer.earnTitle')}
+            </Text>
+            {groups.map(([category, categoryRules]) => (
+              <View key={category} className="gap-1">
+                <Text className="text-foreground text-sm font-semibold">
+                  {reputationCategoryLabel(i18n.language, category)}
+                </Text>
+                {categoryRules.map((rule) => (
+                  <View key={rule.actionType} className="flex-row gap-3">
+                    <Text className="text-muted-foreground flex-1 text-sm leading-5">
+                      {rule.description}
+                    </Text>
+                    <Text className="text-foreground text-sm font-semibold">{`+${rule.points}`}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </View>
+
+      <Button appearance="solid" tone="accent" size="lg" onPress={() => control.close()}>
+        {t('trust.explainer.done')}
+      </Button>
+    </Dialog>
+  );
+}
