@@ -1,4 +1,5 @@
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
+import { View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import {
   EMPTY_STATE_ILLUSTRATIONS,
@@ -31,7 +32,13 @@ it('loads distinct SVGs with marked fills for every empty-state entry', async ()
   const names = Object.keys(EMPTY_STATE_ILLUSTRATIONS) as EmptyStateIllustration[];
   let tree!: ReactTestRenderer;
   await act(async () => {
-    tree = TestRenderer.create(names.map((name) => <EmptyStateArt key={name} name={name} />));
+    tree = TestRenderer.create(
+      <View>
+        {names.map((name) => (
+          <EmptyStateArt key={name} name={name} />
+        ))}
+      </View>,
+    );
   });
 
   const images = tree.root.findAllByType(SvgXml);
