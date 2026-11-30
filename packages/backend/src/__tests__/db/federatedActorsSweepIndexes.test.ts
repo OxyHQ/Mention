@@ -59,7 +59,20 @@ function followedLocallyReference() {
   )`;
 }
 
-/** `findAtprotoHistoryBackfillCandidates` before 0141, verbatim (ids only). */
+/** Followed through its Bridgy Fed actor, written as one correlated filter. */
+function followedThroughBridgeReference() {
+  return sql`exists (
+    select 1 from ${federatedFollows}
+    where ${federatedFollows.remoteActorUri} = ${`https://${BRIDGY_FED_BSKY_HOST}/ap/`}::text || ${federatedActors.uri}
+      and ${federatedFollows.direction} = 'outbound'
+      and ${federatedFollows.status} = 'accepted'
+  )`;
+}
+
+/**
+ * `findAtprotoHistoryBackfillCandidates` before 0141, verbatim (ids only), plus
+ * the accounts followed through Bridgy Fed, which it also takes since.
+ */
 async function historyReference(
   now: Date,
   cheapPostsCount: number,
@@ -84,6 +97,7 @@ async function historyReference(
         ),
         or(
           followedLocallyReference(),
+          followedThroughBridgeReference(),
           and(
             isNotNull(federatedActors.lastOutboxSyncAt),
             gt(federatedActors.postsCount, 0),
@@ -148,6 +162,14 @@ async function seedVariety(): Promise<void> {
               direction: 'outbound',
               status: index % 2 === 0 ? 'accepted' : 'pending',
               network: 'atproto',
+            });
+          } else if (index % 5 === 2) {
+            await seedFollow(scope, {
+              localUserId: scope.localUserId,
+              remoteActorUri: `https://${BRIDGY_FED_BSKY_HOST}/ap/${actor.uri}`,
+              direction: 'outbound',
+              status: index % 2 === 0 ? 'accepted' : 'pending',
+              network: 'activitypub',
             });
           }
         }

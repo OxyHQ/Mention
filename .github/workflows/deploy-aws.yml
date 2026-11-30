@@ -373,6 +373,44 @@ jobs:
           OPTIONAL_ENV_FEDERATED_MEDIA_DELETE_ENABLED: ${{ vars.FEDERATED_MEDIA_DELETE_ENABLED }}
           OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS: ${{ vars.FEED_ENGAGEMENT_RANKS }}
           OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED: ${{ vars.EDGE_CACHE_PURGE_ENABLED }}
+          # BEHAVIOUR SWITCHES, each from the repository variable of the same
+          # name and ALWAYS rendered: validated when set, the code default when
+          # unset or empty, so deleting the variable and redeploying the
+          # configuration rolls a switch back (optional-task-bindings.sh;
+          # docs/AWS_DEPLOYMENT.md, "Behaviour switches", which says what each
+          # needs before it is turned on). A switch the running image does not
+          # read yet is inert.
+          SWITCH_TASK_ENV: >-
+            FEDERATION_DISCOVERY_ADMISSION
+            FEDERATION_FOLLOWED_POLL_BACKOFF
+            FEDERATION_INBOUND_GATE
+            FEDERATION_IMPORT_QUALITY
+            FEDERATION_IMPORT_ADMISSION
+            FEDERATION_PROFILE_VIEW_POLICY
+            FEDERATION_UNREQUESTED_MEDIA
+            FEDERATION_ORIGIN_TOTALS
+            FEDERATION_ORIGIN_TOTALS_DISPLAY
+            FEDERATION_ORIGIN_PEOPLE
+            FEDERATION_ORIGIN_CHANGES
+            FEDERATION_SIGNATURE_POLICY
+            QUALITY_STORE
+            QUALITY_ACCOUNT_REVIEW
+            QUEUE_ADMISSION_MODE
+          SWITCH_ENV_FEDERATION_DISCOVERY_ADMISSION: ${{ vars.FEDERATION_DISCOVERY_ADMISSION }}
+          SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF: ${{ vars.FEDERATION_FOLLOWED_POLL_BACKOFF }}
+          SWITCH_ENV_FEDERATION_INBOUND_GATE: ${{ vars.FEDERATION_INBOUND_GATE }}
+          SWITCH_ENV_FEDERATION_IMPORT_QUALITY: ${{ vars.FEDERATION_IMPORT_QUALITY }}
+          SWITCH_ENV_FEDERATION_IMPORT_ADMISSION: ${{ vars.FEDERATION_IMPORT_ADMISSION }}
+          SWITCH_ENV_FEDERATION_PROFILE_VIEW_POLICY: ${{ vars.FEDERATION_PROFILE_VIEW_POLICY }}
+          SWITCH_ENV_FEDERATION_UNREQUESTED_MEDIA: ${{ vars.FEDERATION_UNREQUESTED_MEDIA }}
+          SWITCH_ENV_FEDERATION_ORIGIN_TOTALS: ${{ vars.FEDERATION_ORIGIN_TOTALS }}
+          SWITCH_ENV_FEDERATION_ORIGIN_TOTALS_DISPLAY: ${{ vars.FEDERATION_ORIGIN_TOTALS_DISPLAY }}
+          SWITCH_ENV_FEDERATION_ORIGIN_PEOPLE: ${{ vars.FEDERATION_ORIGIN_PEOPLE }}
+          SWITCH_ENV_FEDERATION_ORIGIN_CHANGES: ${{ vars.FEDERATION_ORIGIN_CHANGES }}
+          SWITCH_ENV_FEDERATION_SIGNATURE_POLICY: ${{ vars.FEDERATION_SIGNATURE_POLICY }}
+          SWITCH_ENV_QUALITY_STORE: ${{ vars.QUALITY_STORE }}
+          SWITCH_ENV_QUALITY_ACCOUNT_REVIEW: ${{ vars.QUALITY_ACCOUNT_REVIEW }}
+          SWITCH_ENV_QUEUE_ADMISSION_MODE: ${{ vars.QUEUE_ADMISSION_MODE }}
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise
           # keep injecting this retired provider credential forever.

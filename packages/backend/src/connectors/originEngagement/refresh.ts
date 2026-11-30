@@ -39,6 +39,8 @@ import {
 } from './fetch';
 import { backOffOriginHost, claimOriginReads, releaseOriginClaims } from './limits';
 import { type OriginObservation, recordOriginTotals, refreshIntervalMs } from './record';
+import { isHostHeld } from './hostHold';
+import { reserveProcessRead, resetLocalGuard } from './localGuard';
 import { type OriginPost, originTarget, type OriginTarget } from './target';
 
 export const MAX_PENDING_REFRESHES = 200;
@@ -86,6 +88,7 @@ export function resetOriginRefresh(): void {
   pending.clear();
   recentAttempts.clear();
   paused.clear();
+  resetLocalGuard();
 }
 
 /** Test seam: resolves once no worker is running. */
@@ -255,7 +258,9 @@ async function read(due: Job[], claimedAt: number): Promise<void> {
 
   if (target.source === 'atproto') {
     const uriOf = (job: Job) => (job.target.source === 'atproto' ? job.target.uri : '');
-    const answer = await fetchBlueskyCounts(due.map(uriOf));
+    // Asked once: a retry would be a request no budget counted. The pause the
+    // host asked for comes back on the failure.
+    const answer = await fetchBlueskyCounts(due.map(uriOf), { attempts: 1 });
     if (answer.kind !== 'ok') return settleFailure(answer, due, claimedAt);
     countRequest(target.source, 'ok');
     const found: Array<{ job: Job; counts: OriginCounts }> = [];
@@ -276,9 +281,20 @@ async function read(due: Job[], claimedAt: number): Promise<void> {
   return store([{ job: first, counts: answer.counts }]);
 }
 
-async function run(batch: Job[]): Promise<void> {
-  const { target } = batch[0];
+/** A refused read: this process stops asking for what was refused. */
+function refuse(target: OriginTarget, refusal: keyof typeof PAUSE_MS): void {
+  paused.set(pauseKeys(target)[refusal], Date.now() + PAUSE_MS[refusal]);
+  countRequest(target.source, refusal);
+}
+
+async function run(wanted: Job[]): Promise<void> {
+  const { target } = wanted[0];
   if (isPaused(target)) return;
+  // This process's own ceilings and backoffs first: they hold if Redis lost its.
+  if (isHostHeld(target.host)) return refuse(target, 'backoff');
+  const own = reserveProcessRead(target.source, target.host, wanted.length);
+  if (own.status !== 'ok') return refuse(target, own.status);
+  const batch = wanted.slice(0, own.claims);
   const claim = await claimOriginReads({
     source: target.source,
     host: target.host,
@@ -288,12 +304,12 @@ async function run(batch: Job[]): Promise<void> {
     })),
   });
   if (claim.status !== 'ok') {
-    paused.set(pauseKeys(target)[claim.status], Date.now() + PAUSE_MS[claim.status]);
-    countRequest(target.source, claim.status);
-    return;
+    own.refund(batch.length, true);
+    return refuse(target, claim.status);
   }
   for (const job of batch) rememberAttempt(job.postId);
   const held = claim.claimed.map((index) => batch[index]);
+  own.refund(batch.length - held.length, held.length === 0);
   if (held.length === 0) return;
   if (config.federation.originTotals !== 'enforce') {
     countRequest(target.source, 'would_send');

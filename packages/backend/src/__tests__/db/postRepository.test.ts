@@ -44,7 +44,9 @@ import {
   loadPostRecords,
   replacePostAuthorship,
   replacePostContent,
+  POST_BATCH_WRITE_CONCURRENCY,
   updatePostRecord,
+  writeByAuthor,
 } from '../../db/posts/postRepository';
 import type { PostRecordInput } from '../../db/posts/postRecord';
 
@@ -560,6 +562,121 @@ describe('the batch insert', () => {
     expect(results[2].status).toBe('rejected');
     expect(results[3].status).toBe('fulfilled');
     expect(await loadPostRecord(broken)).toBeNull();
+  });
+});
+
+describe('the batch insert, one author at a time', () => {
+  /**
+   * A post's insert locks its author's `author_post_counts` row until commit
+   * (trigger `posts_author_counts_insert`), so two writes by one author at once
+   * wait for each other inside Postgres. The batch takes turns per author instead.
+   */
+  function deferred(): { promise: Promise<void>; resolve: () => void } {
+    let resolve!: () => void;
+    const promise = new Promise<void>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  }
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+  }
+
+  it("never overlaps one author's writes, and keeps each author's order", async () => {
+    const authors = ['oxy-a', 'oxy-b', 'oxy-a', 'oxy-c', 'oxy-a', 'oxy-b', 'oxy-d', 'oxy-e'];
+    const inputs = authors.map((oxyUserId) => baseInput({ id: uuidv7(), oxyUserId }));
+    const inFlight = new Map<string, number>();
+    const peakPerAuthor = new Map<string, number>();
+    const order: string[] = [];
+    let running = 0;
+    let peak = 0;
+
+    const results = await writeByAuthor(inputs, async (input) => {
+      const author = input.oxyUserId ?? 'none';
+      order.push(input.id ?? '');
+      inFlight.set(author, (inFlight.get(author) ?? 0) + 1);
+      peakPerAuthor.set(
+        author,
+        Math.max(peakPerAuthor.get(author) ?? 0, inFlight.get(author) ?? 0),
+      );
+      running += 1;
+      peak = Math.max(peak, running);
+      await settle();
+      inFlight.set(author, (inFlight.get(author) ?? 1) - 1);
+      running -= 1;
+      return input.id;
+    });
+
+    for (const author of new Set(authors)) expect(peakPerAuthor.get(author)).toBe(1);
+    // Five authors: the cap across authors is still the batch concurrency.
+    expect(peak).toBe(POST_BATCH_WRITE_CONCURRENCY);
+    const aOrder = inputs.filter((i) => i.oxyUserId === 'oxy-a').map((i) => i.id);
+    expect(order.filter((id) => aOrder.includes(id))).toEqual(aOrder);
+    expect(results.map((r) => (r.status === 'fulfilled' ? r.value : null))).toEqual(
+      inputs.map((i) => i.id),
+    );
+  });
+
+  it('writes other authors while one author is held up', async () => {
+    const held = deferred();
+    const inputs = [
+      baseInput({ id: 'held', oxyUserId: 'oxy-a' }),
+      baseInput({ id: 'next-a', oxyUserId: 'oxy-a' }),
+      baseInput({ id: 'b', oxyUserId: 'oxy-b' }),
+    ];
+    const started: string[] = [];
+
+    const run = writeByAuthor(inputs, async (input) => {
+      started.push(input.id ?? '');
+      if (input.id === 'held') await held.promise;
+    });
+
+    await settle();
+    expect(started).toEqual(['held', 'b']);
+    held.resolve();
+    await run;
+    expect(started).toEqual(['held', 'b', 'next-a']);
+  });
+
+  it('stores a mixed batch and reports each post in input order, a failure only its own', async () => {
+    const duplicate = uuidv7();
+    const inputs = [
+      baseInput({ id: uuidv7() }),
+      baseInput({
+        id: uuidv7(),
+        oxyUserId: COLLABORATOR,
+        authorship: [{ oxyUserId: COLLABORATOR, role: 'owner', status: 'accepted' }],
+      }),
+      baseInput({ id: duplicate }),
+      baseInput({ id: duplicate }),
+      baseInput({
+        id: uuidv7(),
+        oxyUserId: COLLABORATOR,
+        authorship: [{ oxyUserId: COLLABORATOR, role: 'owner', status: 'accepted' }],
+      }),
+      baseInput({ id: uuidv7() }),
+    ];
+
+    const results = await insertPostRecords(inputs);
+    for (const result of results) {
+      if (result.status === 'fulfilled') created.push(result.value.id);
+    }
+
+    // One author's writes take turns, so the first write of the id wins.
+    expect(results.map((r) => r.status)).toEqual([
+      'fulfilled',
+      'fulfilled',
+      'fulfilled',
+      'rejected',
+      'fulfilled',
+      'fulfilled',
+    ]);
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        expect(result.value.id).toBe(inputs[index].id ?? 'missing');
+        expect(result.value.oxyUserId).toBe(inputs[index].oxyUserId);
+      }
+    });
   });
 });
 

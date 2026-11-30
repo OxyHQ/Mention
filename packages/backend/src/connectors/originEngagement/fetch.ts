@@ -15,7 +15,7 @@ import { readResponseBody, safeFetch } from '@oxy.so/core/server';
 import { AP_CONTENT_TYPE, USER_AGENT } from '../activitypub/constants';
 import { signedFetch } from '../activitypub/helpers';
 import { PUBLIC_APPVIEW } from '../atproto/constants';
-import { XrpcError, xrpcGet } from '../atproto/xrpcClient';
+import { XrpcError, type XrpcOptions, xrpcGet } from '../atproto/xrpcClient';
 import { activityPubCounts, blueskyViewCounts, fxTweetCounts, type OriginCounts } from './counts';
 
 /** The AppView's maximum for one `getPosts`. */
@@ -45,17 +45,32 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+/** An XRPC client error in this module's terms. */
+export function xrpcFailure(err: unknown): FetchFailure {
+  if (!(err instanceof XrpcError) || err.status === undefined) return { kind: 'unreachable' };
+  return {
+    kind: 'status',
+    status: err.status,
+    retryAfter:
+      err.retryAfterMs === undefined ? undefined : String(Math.ceil(err.retryAfterMs / 1000)),
+  };
+}
+
 /**
  * The totals of up to {@link BLUESKY_BATCH} posts by AT-URI. A post the AppView
  * does not return (deleted, hidden) is absent.
  */
 export async function fetchBlueskyCounts(
   uris: readonly string[],
+  options?: XrpcOptions,
 ): Promise<{ kind: 'ok'; counts: Map<string, OriginCounts> } | FetchFailure> {
   try {
-    const response = await xrpcGet<{ posts?: unknown }>(PUBLIC_APPVIEW, 'app.bsky.feed.getPosts', {
-      uris: uris.slice(0, BLUESKY_BATCH),
-    });
+    const response = await xrpcGet<{ posts?: unknown }>(
+      PUBLIC_APPVIEW,
+      'app.bsky.feed.getPosts',
+      { uris: uris.slice(0, BLUESKY_BATCH) },
+      options,
+    );
     if (!Array.isArray(response?.posts)) return { kind: 'unusable' };
     const found = new Map<string, OriginCounts>();
     for (const raw of response.posts) {
@@ -64,9 +79,7 @@ export async function fetchBlueskyCounts(
     }
     return { kind: 'ok', counts: found };
   } catch (err) {
-    return err instanceof XrpcError && err.status !== undefined
-      ? { kind: 'status', status: err.status }
-      : { kind: 'unreachable' };
+    return xrpcFailure(err);
   }
 }
 
@@ -116,6 +129,8 @@ export async function fetchActivityPubCounts(uri: string): Promise<CountsAnswer>
     // Redirects are not followed: a stored object id is the object's address.
     response = await signedFetch(uri, AP_CONTENT_TYPE, {
       redirect: 'manual',
+      // A repeat would be a request no budget counted.
+      once: true,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {

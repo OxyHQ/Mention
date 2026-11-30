@@ -148,6 +148,70 @@ only the canonical web host is purged, in `CLOUDFLARE_ZONE_ID`, as before. A web
 without a zone (mention.org today) is skipped and logged once per task. Before a zone is
 listed, the token must be able to purge it (docs/mention-org-domain-move.md, Phase 2).
 
+## Behaviour switches
+
+Each switch below is a backend environment variable that both
+`deploy-aws.yml` and `deploy-backend-config.yml` read from the repository
+variable of the same name. Both render **every** switch on every revision: the
+variable's value when it is set, the code default when it is unset or empty. A
+value outside the accepted list fails the deploy step before any task definition
+is registered. So the repository variable is the only place a switch is set: a
+value edited onto the live task definition is overwritten by the next rollout,
+and a variable that is set takes effect on the next backend rollout of either
+kind, a code release included.
+
+Turn one on (one at a time):
+
+```bash
+gh variable set FEDERATION_INBOUND_GATE --repo OxyHQ/Mention --body enforce
+gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
+  -f reason="FEDERATION_INBOUND_GATE=enforce"
+```
+
+The redeploy ships the image already running with the new environment, runs no
+migration, and is refused until CI has passed on main's head (dispatch again once
+it has, or if main moved during the run). The deploy step's log prints each
+switch with the value it rendered and whether it came from the variable. Its
+smoke checks cover readiness, the anonymous feed and the federation endpoints,
+and a failure restores the previous revision (the variable stays set, so delete
+it before the next rollout). Then watch the public API.
+
+Roll it back the same way:
+
+```bash
+gh variable delete FEDERATION_INBOUND_GATE --repo OxyHQ/Mention
+gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
+  -f reason="roll back FEDERATION_INBOUND_GATE"
+```
+
+Rolling a switch back changes what happens from then on. It does not undo what
+was skipped, dropped or written while it was on; the last column says what that
+is. A switch the running image does not read yet has no effect. The linked
+section of each switch's own document says what it does and what to measure.
+
+| Variable                           | Default   | Other values        | Before turning it on, and what a rollback does not undo                                                                                                                                     |
+| ---------------------------------- | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FEDERATION_DISCOVERY_ADMISSION`   | `enforce` | `off`, `shadow`     | Already enforcing. Lowering it copies more of accounts nobody follows.                                                                                                                      |
+| `FEDERATION_FOLLOWED_POLL_BACKOFF` | `shadow`  | `off`, `enforce`    | Delays reads of followed accounts whose posts arrive by push. A post push missed that the widened read no longer reaches is not imported.                                                   |
+| `FEDERATION_INBOUND_GATE`          | `shadow`  | `off`, `enforce`    | Dropped boosts and edits are acknowledged to the sender and are not delivered again.                                                                                                        |
+| `FEDERATION_IMPORT_QUALITY`        | `shadow`  | `off`, `enforce`    | Changes which screen drops a note, only while discovery admission is `enforce`. A dropped note is imported only if its page is read again.                                                  |
+| `FEDERATION_IMPORT_ADMISSION`      | `shadow`  | `off`, `enforce`    | Posts nobody asked for are dropped, and come in only if read again. A Bluesky mention kept as a link stays one.                                                                             |
+| `FEDERATION_PROFILE_VIEW_POLICY`   | `shadow`  | `off`, `enforce`    | Signed-out views of remote profiles are served what is stored once the budget is spent. Nothing is removed.                                                                                 |
+| `FEDERATION_UNREQUESTED_MEDIA`     | `shadow`  | `off`, `enforce`    | Media left at its origin is never copied later by a backfill, and is gone if the origin drops it.                                                                                           |
+| `FEDERATION_ORIGIN_TOTALS`         | `shadow`  | `off`, `enforce`    | Stores totals read from the origin. Rows already stored stay.                                                                                                                               |
+| `FEDERATION_ORIGIN_TOTALS_DISPLAY` | `off`     | `on`                | Display only. Needs totals being stored.                                                                                                                                                    |
+| `FEDERATION_ORIGIN_PEOPLE`         | `off`     | `shadow`, `enforce` | Reads from other networks when a list is opened.                                                                                                                                            |
+| `FEDERATION_ORIGIN_CHANGES`        | `off`     | `shadow`, `enforce` | **`enforce` deletes and rewrites posts**, which a rollback cannot restore.                                                                                                                  |
+| `FEDERATION_SIGNATURE_POLICY`      | `report`  | `off`, `enforce`    | `enforce` refuses deliveries, which may be lost. Needs 72 hours of `report` data ([federation behaviours](./federation-behaviors.md#inbound-signature-policy-federation_signature_policy)). |
+| `QUALITY_STORE`                    | `off`     | `shadow`, `enforce` | `shadow` and `enforce` write quality rows, which stay.                                                                                                                                      |
+| `QUALITY_ACCOUNT_REVIEW`           | `true`    | `false`             | Only acts while `QUALITY_STORE` is not `off`.                                                                                                                                               |
+| `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                 |
+
+A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
+`SWITCH_ENV_<NAME>` binding, and to `switch_values` in
+`.github/scripts/optional-task-bindings.sh`; the backend test
+`deploySwitchBindings.test.ts` fails while those disagree with the config schema.
+
 ## Runtime secrets
 
 SSM Parameter Store is the ONE source of every backend and MCP runtime secret:

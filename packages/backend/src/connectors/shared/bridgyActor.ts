@@ -18,6 +18,12 @@ import { ANY_DID_RE } from '../atproto/constants';
  */
 export const BRIDGY_FED_BSKY_HOST = BRIDGY_FED_BSKY_DOMAIN;
 
+/**
+ * The bridge's own actor. A fediverse account that follows it is bridged INTO
+ * Bluesky, likes and reposts included; one that does not is not.
+ */
+export const BRIDGY_FED_BOT_ACTOR_URI = `https://${BRIDGY_FED_BSKY_HOST}/${BRIDGY_FED_BSKY_HOST}`;
+
 /** Every bridged Bluesky actor URI is this prefix followed by the DID. */
 export const BRIDGY_BSKY_ACTOR_PREFIX = `https://${BRIDGY_FED_BSKY_HOST}/ap/`;
 

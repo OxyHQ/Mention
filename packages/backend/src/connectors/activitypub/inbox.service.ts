@@ -935,7 +935,8 @@ export class InboxProcessingService {
               return judgeRelayedCreate({
                 relayerUri: actorUri,
                 authorUri: extractActorUri(embedded.actor),
-                hasObject: object !== null,
+                statesAudience:
+                  object !== null && (object.to !== undefined || object.cc !== undefined),
                 addressesLocal: object !== null && addressesLocalUsers(object),
               });
             })

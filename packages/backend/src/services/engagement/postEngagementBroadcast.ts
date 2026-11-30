@@ -30,6 +30,11 @@ export interface BroadcastPostEngagementInput {
   authorOxyUserId?: string;
   counts: PostEngagementCounts;
   /**
+   * Whether the post came from another network, when the caller knows: only such
+   * a post has origin totals, so `false` costs no read of them.
+   */
+  imported?: boolean;
+  /**
    * Whoever acted. Supply it for a PUBLIC action so the actor's own client can
    * discard the echo of the optimistic update it already applied. Omit it for a
    * private one (a save) — the room must not learn who saved a post.
@@ -75,11 +80,13 @@ function buildPayload(
  * The counts a post's room is sent, composed with the origin's totals before the
  * author's hiding applies. The same numbers answer every reader.
  */
-async function shownCounts(
-  postId: string,
-  counts: PostEngagementCounts,
-): Promise<PostEngagementCounts> {
+async function shownCounts({
+  postId,
+  counts,
+  imported,
+}: BroadcastPostEngagementInput): Promise<PostEngagementCounts> {
   const { likes, boosts, replies } = counts;
+  if (imported === false) return counts;
   if (likes === undefined && boosts === undefined && replies === undefined) return counts;
   const origin = (await loadShownOrigins([postId])).get(postId);
   if (!origin) return counts;
@@ -114,7 +121,7 @@ export async function broadcastPostEngagement(input: BroadcastPostEngagementInpu
 
   const [privacy, counts] = await Promise.all([
     loadEngagementCountPrivacy(input.authorOxyUserId),
-    shownCounts(input.postId, input.counts),
+    shownCounts(input),
   ]);
   const payload = buildPayload({ ...input, counts }, privacy);
   if (!payload) return;

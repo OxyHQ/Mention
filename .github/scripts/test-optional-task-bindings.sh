@@ -113,6 +113,57 @@ expect_refusal 'unknown-optional-env' OPTIONAL_TASK_ENV='SOMETHING_NEW' OPTIONAL
 expect_refusal 'env-both-fixed-and-optional' OPTIONAL_TASK_ENV='WEB_SHELL_ORIGIN'
 expect_refusal 'env-both-removed-and-optional' OPTIONAL_TASK_ENV='ATPROTO_ENABLED'
 
+# Behaviour switches are rendered on every revision: the code default when the
+# repository variable is unset or empty, never removed, never left to the live
+# revision.
+switches='FEDERATION_DISCOVERY_ADMISSION FEDERATION_FOLLOWED_POLL_BACKOFF FEDERATION_ORIGIN_TOTALS_DISPLAY FEDERATION_SIGNATURE_POLICY QUALITY_STORE QUALITY_ACCOUNT_REVIEW QUEUE_ADMISSION_MODE'
+expect 'switch-defaults' '
+  .environment == {
+    "WEB_SHELL_ORIGIN": "https://shell.mention.earth",
+    "FEDERATION_DISCOVERY_ADMISSION": "enforce",
+    "FEDERATION_FOLLOWED_POLL_BACKOFF": "shadow",
+    "FEDERATION_ORIGIN_TOTALS_DISPLAY": "off",
+    "FEDERATION_SIGNATURE_POLICY": "report",
+    "QUALITY_STORE": "off",
+    "QUALITY_ACCOUNT_REVIEW": "true",
+    "QUEUE_ADMISSION_MODE": "shadow"
+  }
+  and .environmentRemovals == ["ATPROTO_ENABLED"]' \
+  OPTIONAL_TASK_ENV= SWITCH_TASK_ENV="$switches" SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF=
+expect 'switches-set' '
+  .environment.FEDERATION_FOLLOWED_POLL_BACKOFF == "enforce"
+  and .environment.FEDERATION_ORIGIN_TOTALS_DISPLAY == "on"
+  and .environment.FEDERATION_SIGNATURE_POLICY == "off"
+  and .environment.QUALITY_ACCOUNT_REVIEW == "false"
+  and .environment.QUEUE_ADMISSION_MODE == "shadow"
+  and .environmentRemovals == ["ATPROTO_ENABLED"]' \
+  OPTIONAL_TASK_ENV= SWITCH_TASK_ENV="$switches" \
+  SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF=enforce \
+  SWITCH_ENV_FEDERATION_ORIGIN_TOTALS_DISPLAY=on \
+  SWITCH_ENV_FEDERATION_SIGNATURE_POLICY=off \
+  SWITCH_ENV_QUALITY_ACCOUNT_REVIEW=false
+
+refuse_switch() {
+  local case_name="$1" name="$2" value="$3"
+  expect_refusal "$case_name" OPTIONAL_TASK_ENV= SWITCH_TASK_ENV="$name" "SWITCH_ENV_${name}=${value}"
+}
+refuse_switch 'switch-unknown-value' FEDERATION_INBOUND_GATE enforced
+refuse_switch 'switch-wrong-case' FEDERATION_INBOUND_GATE Enforce
+refuse_switch 'switch-blank' FEDERATION_INBOUND_GATE ' '
+refuse_switch 'switch-padded' FEDERATION_INBOUND_GATE 'enforce '
+refuse_switch 'switch-two-words' FEDERATION_INBOUND_GATE 'off enforce'
+refuse_switch 'switch-newline' FEDERATION_INBOUND_GATE $'shadow\nenforce'
+refuse_switch 'switch-other-vocabulary' FEDERATION_SIGNATURE_POLICY shadow
+refuse_switch 'switch-display-enforce' FEDERATION_ORIGIN_TOTALS_DISPLAY enforce
+refuse_switch 'switch-boolean-yes' QUALITY_ACCOUNT_REVIEW yes
+expect_refusal 'switch-without-rule' OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=SOMETHING_NEW SWITCH_ENV_SOMETHING_NEW=off
+expect_refusal 'switch-also-fixed' OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=QUALITY_STORE \
+  TASK_ENV_OVERRIDES_JSON='{"QUALITY_STORE":"off"}'
+expect_refusal 'switch-also-removed' OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=QUALITY_STORE \
+  TASK_ENV_REMOVALS=QUALITY_STORE
+expect_refusal 'switch-also-optional' OPTIONAL_TASK_ENV=EDGE_CACHE_PURGE_ENABLED \
+  SWITCH_TASK_ENV=EDGE_CACHE_PURGE_ENABLED
+
 if (( failures > 0 )); then
   echo "$failures optional-task-bindings case(s) failed." >&2
   exit 1

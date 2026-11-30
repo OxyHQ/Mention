@@ -917,6 +917,11 @@ export const postRecentRepliers = pgTable(
     unique('post_recent_repliers_post_id_oxy_user_id_key').on(t.postId, t.oxyUserId),
     // The read is always "this post's repliers, newest first".
     index('post_recent_repliers_post_idx').on(t.postId, t.repliedAt.desc()),
+    // Account erasure removes the account from other people's reply strips
+    // (`erasureSteps` eraseRecentRepliers, `eq(postRecentRepliers.oxyUserId, id)`).
+    // Without this each page of that walk was a sequential scan of 2.6M rows,
+    // ~10 s (production, 2026-11-30).
+    index('post_recent_repliers_oxy_user_id_idx').on(t.oxyUserId),
   ],
 );
 

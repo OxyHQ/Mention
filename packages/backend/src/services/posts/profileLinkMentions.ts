@@ -223,7 +223,7 @@ function profileHrefKeys(href: string): ProfileHrefKeys | undefined {
  * an unknown profile URL resolves to `null` and the link is left exactly as the
  * author wrote it — never fetched, never created.
  */
-const lookupExistingActorByProfileHref: RemoteMentionResolver = async (href) => {
+export const lookupExistingActorByProfileHref: RemoteMentionResolver = async (href) => {
   // A profile page on a network we bridge (`instagram.com/nasa`) names the account
   // by its network acct (`nasa@instagram.com`), which a bridged actor is stored
   // under beside its transport acct.

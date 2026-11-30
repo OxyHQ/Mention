@@ -63,6 +63,16 @@ describe('Bluesky', () => {
     await expect(fetchBlueskyCounts(['at://a'])).resolves.toEqual(answer);
   });
 
+  it.each([429, 503])('passes on the wait a %i asked for', async (status) => {
+    mocks.xrpcGet.mockRejectedValue(new XrpcError('slow', status, 7_200_000));
+    await expect(fetchBlueskyCounts(['at://a'], { attempts: 1 })).resolves.toEqual({
+      kind: 'status',
+      status,
+      retryAfter: '7200',
+    });
+    expect(mocks.xrpcGet.mock.calls[0][3]).toEqual({ attempts: 1 });
+  });
+
   it('does not read a document without posts as every post missing', async () => {
     mocks.xrpcGet.mockResolvedValue({});
     await expect(fetchBlueskyCounts(['at://a'])).resolves.toEqual({ kind: 'unusable' });
@@ -107,7 +117,8 @@ describe('ActivityPub', () => {
       kind: 'ok',
       counts: { likes: 3, reposts: 1 },
     });
-    expect(mocks.signedFetch.mock.calls[0][2]).toMatchObject({ redirect: 'manual' });
+    // One request: no unsigned repeat on a 5xx, which no budget would count.
+    expect(mocks.signedFetch.mock.calls[0][2]).toMatchObject({ redirect: 'manual', once: true });
   });
 
   it('refuses a document that is not the object asked for', async () => {

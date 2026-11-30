@@ -28,6 +28,8 @@ import type { PostOriginSource } from '../../db/schema/engagement';
 import { logger } from '../../utils/logger';
 import { getRedisClient } from '../../utils/redis';
 import { withRedisDeadline } from '../../utils/redisHelpers';
+import { config } from '../../config';
+import { holdHost } from './hostHold';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -59,7 +61,12 @@ const RATE_WINDOW_MS = MINUTE_MS;
 
 const PREFIX = 'engagement:origin:v3';
 export const originKeys = {
-  post: (postId: string) => `${PREFIX}:post:${postId}`,
+  /**
+   * A post's claim. A claim taken in `shadow` read nothing, so it is kept apart:
+   * after the switch to `enforce` it holds nobody's first read back.
+   */
+  post: (postId: string) =>
+    `${PREFIX}:${config.federation.originTotals === 'enforce' ? 'read' : 'shadow'}:${postId}`,
   backoff: (host: string) => `${PREFIX}:backoff:${host}`,
   hostRate: (host: string) => `${PREFIX}:rate:host:${host}`,
   networkRate: (source: PostOriginSource) => `${PREFIX}:rate:network:${source}`,
@@ -189,6 +196,8 @@ export async function releaseOriginClaims(
 
 /** Leave a host alone, in every process, for `seconds`. */
 export async function backOffOriginHost(host: string, seconds: number): Promise<void> {
+  // Held here too, in case Redis drops the key (`hostHold.ts`).
+  holdHost(host, seconds);
   await evaluate(
     "return redis.call('set', KEYS[1], '1', 'EX', ARGV[1])",
     [originKeys.backoff(host)],

@@ -28,9 +28,10 @@
  * on `posts`, and must leave `local_likes` alone.
  *
  * Rows of `likes` older than `provenance` are NULL even when they mirror the
- * origin. A creator marks those `'origin'` before counting; otherwise they are
- * counted twice, and a later remote retraction takes one off here. It marks them
- * BEFORE locking the post: every writer of `likes` locks its row first and the
+ * origin ({@link MIRRORED_LIKES_MARKED_SINCE}). A creator marks those `'origin'`
+ * before counting; otherwise they are counted twice, and a later remote
+ * retraction takes one off here. It marks every one whose account is not provably
+ * here, BEFORE locking the post: every writer of `likes` locks its row first and the
  * post second, so the other order can deadlock with one. Which accounts are
  * remote is asked of Oxy before the transaction opens.
  *
@@ -39,10 +40,11 @@
  * is retried.
  */
 
-import { and, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import { type AnyColumn, and, eq, inArray, isNull, lt, lte, notInArray, sql } from 'drizzle-orm';
 import type { OriginCounts } from '../../connectors/originEngagement/counts';
 import { getDb, type DatabaseOrTransaction, type Transaction } from '../postgres';
 import { likes, postOriginEngagement, type PostOriginSource } from '../schema/engagement';
+import { federatedFollows } from '../schema/federation';
 import { posts } from '../schema/posts';
 import { typeIsRepost } from '../../utils/repostType';
 import { inDeadlockRetriedTransaction } from './postCounters';
@@ -195,60 +197,130 @@ export async function updateOriginTotals(
 }
 
 /**
- * The accounts whose upvote on the post is not marked as mirrored: the ones
- * counted as made on Mention, and the legacy mirrored ones among them. At most
- * `limit` of them.
+ * When every writer of a mirrored like started storing `provenance = 'origin'`
+ * (migration 0151 and #2181, in production on 2026-11-29 21:27 UTC, with a margin
+ * for the rollout). An unmarked vote last written before this may be a mirrored
+ * one; one written after it was made on Mention, and is never marked.
+ */
+export const MIRRORED_LIKES_MARKED_SINCE = new Date('2026-11-29T22:00:00.000Z');
+
+/** The `likes` rows whose NULL provenance says nothing yet about where they were made. */
+const mayBeMirrored = (postId: string) =>
+  and(
+    eq(likes.postId, postId),
+    eq(likes.value, 1),
+    isNull(likes.provenance),
+    lt(likes.updatedAt, MIRRORED_LIKES_MARKED_SINCE),
+  );
+
+/**
+ * The accounts with an upvote on the post from before mirrored votes were marked:
+ * the ones to classify before counting the votes made on Mention. At most `limit`.
  */
 export async function readUnmarkedLikers(postId: string, limit: number): Promise<string[]> {
   const rows = await getDb()
     .select({ userId: likes.userId })
     .from(likes)
-    .where(and(eq(likes.postId, postId), eq(likes.value, 1), isNull(likes.provenance)))
+    .where(mayBeMirrored(postId))
     .limit(limit);
   return rows.map((row) => row.userId);
 }
 
+/** The Mention accounts that liked, or reposted, a post here before a read of its origin. */
+export interface LocalEngagers {
+  /** All of them. */
+  total: number;
+  /** Some of them, for a check that is too dear to make for each. */
+  sample: string[];
+}
+
 /**
- * The accounts that liked or reposted the post HERE before `before`: what Mention
- * had time to send the origin by the time it was read. At most `limit` of each.
+ * Who liked and reposted the post HERE before `before`: what Mention had time to
+ * send the origin by the time it was read. Counted in full, whatever their number.
+ *
+ * `excluding` are likers known to be mirrored. `following` keeps only accounts
+ * with an accepted outbound follow of that actor.
  */
-export async function readLocalEngagersBefore(
-  postId: string,
-  before: Date,
-  limit: number,
-): Promise<{ likers: string[]; reposters: string[] }> {
+export async function readLocalEngagersBefore(input: {
+  postId: string;
+  before: Date;
+  sampleSize: number;
+  excluding: readonly string[];
+  following?: string;
+}): Promise<{ likes: LocalEngagers; reposts: LocalEngagers }> {
+  const { postId, before, sampleSize, excluding, following } = input;
   const db = getDb();
-  const [liked, reposted] = await Promise.all([
-    db
-      .select({ userId: likes.userId })
-      .from(likes)
-      .where(
-        and(
-          eq(likes.postId, postId),
-          eq(likes.value, 1),
-          isNull(likes.provenance),
-          lte(likes.updatedAt, before),
-        ),
-      )
-      .limit(limit),
-    db
-      .select({ userId: posts.oxyUserId })
-      .from(posts)
-      .where(
-        and(
-          eq(posts.repostOf, postId),
-          typeIsRepost(posts.type),
-          // A repost that arrived from another network carries its activity id.
-          isNull(posts.federationActivityId),
-          lte(posts.createdAt, before),
-        ),
-      )
-      .limit(limit),
-  ]);
-  return {
-    likers: liked.map((row) => row.userId),
-    reposters: reposted.flatMap((row) => (row.userId ? [row.userId] : [])),
+  const eligible = (userId: AnyColumn) =>
+    following === undefined
+      ? undefined
+      : inArray(
+          userId,
+          db
+            .select({ userId: federatedFollows.localUserId })
+            .from(federatedFollows)
+            .where(
+              and(
+                eq(federatedFollows.remoteActorUri, following),
+                eq(federatedFollows.direction, 'outbound'),
+                eq(federatedFollows.status, 'accepted'),
+              ),
+            ),
+        );
+  const liked = and(
+    eq(likes.postId, postId),
+    eq(likes.value, 1),
+    isNull(likes.provenance),
+    lte(likes.updatedAt, before),
+    excluding.length === 0 ? undefined : notInArray(likes.userId, [...excluding]),
+    eligible(likes.userId),
+  );
+  const reposted = and(
+    eq(posts.repostOf, postId),
+    typeIsRepost(posts.type),
+    // A repost that arrived from another network carries its activity id.
+    isNull(posts.federationActivityId),
+    lte(posts.createdAt, before),
+    eligible(posts.oxyUserId),
+  );
+  const count = sql<number>`count(*)::int`;
+  /** Counted only when there are more than the sample holds. */
+  const engagers = async (
+    sample: Promise<Array<{ userId: string | null }>>,
+    counted: () => Promise<Array<{ count: number }>>,
+  ): Promise<LocalEngagers> => {
+    const read = (await sample).flatMap((row) => (row.userId ? [row.userId] : []));
+    if (read.length <= sampleSize) return { total: read.length, sample: read };
+    const [all] = await counted();
+    return { total: all?.count ?? read.length, sample: read.slice(0, sampleSize) };
   };
+  const [likesHere, repostsHere] = await Promise.all([
+    engagers(
+      db
+        .select({ userId: likes.userId })
+        .from(likes)
+        .where(liked)
+        .limit(sampleSize + 1),
+      () => db.select({ count }).from(likes).where(liked),
+    ),
+    engagers(
+      db
+        .select({ userId: posts.oxyUserId })
+        .from(posts)
+        .where(reposted)
+        .limit(sampleSize + 1),
+      () => db.select({ count }).from(posts).where(reposted),
+    ),
+  ]);
+  return { likes: likesHere, reposts: repostsHere };
+}
+
+/** The object id a stored post carries: where what is done here with it is sent. */
+export async function readPostObjectId(postId: string): Promise<string | null> {
+  const [row] = await getDb()
+    .select({ activityId: posts.federationActivityId })
+    .from(posts)
+    .where(eq(posts.id, postId));
+  return row?.activityId ?? null;
 }
 
 /**
@@ -272,14 +344,7 @@ export async function createOriginRow(
             .update(likes)
             // Where a vote was made is not a change of the vote.
             .set({ provenance: 'origin', updatedAt: sql`${likes.updatedAt}` })
-            .where(
-              and(
-                eq(likes.postId, write.postId),
-                inArray(likes.userId, [...mirroredUserIds]),
-                eq(likes.value, 1),
-                isNull(likes.provenance),
-              ),
-            )
+            .where(and(mayBeMirrored(write.postId), inArray(likes.userId, [...mirroredUserIds])))
             .returning({ id: likes.id });
 
     const [post] = await tx

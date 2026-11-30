@@ -1,0 +1,109 @@
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseRuntimeEnvironment } from '../config';
+
+/**
+ * The deploy renders every behaviour switch from the repository variable of its
+ * name (`.github/scripts/optional-task-bindings.sh`), with the code default when
+ * the variable is unset. A default or an accepted value that disagrees with the
+ * config schema would change behaviour on a deploy nobody meant to change
+ * anything, or crash-loop the release, so both are held to the schema here.
+ */
+const repositoryRoot = path.resolve(__dirname, '../../../..');
+const read = (relative: string): string =>
+  readFileSync(path.join(repositoryRoot, relative), 'utf8');
+
+const bindingsScript = path.join(repositoryRoot, '.github/scripts/optional-task-bindings.sh');
+const configSource = read('packages/backend/src/config/index.ts');
+
+/** Every word any switch takes, plus the near misses an operator might type. */
+const VOCABULARY = ['off', 'shadow', 'enforce', 'report', 'on', 'true', 'false', 'observe'];
+
+function switchNames(workflow: string): string[] {
+  const block =
+    /SWITCH_TASK_ENV: (>-\n(?<folded>(?: {12}[A-Z0-9_]+\n)+)|(?<inline>[A-Z0-9_ ]+)\n)/.exec(
+      read(`.github/workflows/${workflow}`),
+    );
+  const names = block?.groups?.folded ?? block?.groups?.inline ?? '';
+  return names.split(/\s+/).filter(Boolean);
+}
+
+/** The value the deploy would put on the task for `name`, or `null` when it refuses. */
+function render(name: string, value: string): string | null {
+  const result = spawnSync('bash', [bindingsScript], {
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH ?? '',
+      APP: 'mention',
+      AWS_REGION: 'us-west-2',
+      AWS_ACCOUNT_ID: '000000000000',
+      SWITCH_TASK_ENV: name,
+      [`SWITCH_ENV_${name}`]: value,
+    },
+  });
+  if (result.status !== 0) return null;
+  const rendered = JSON.parse(result.stdout) as { environment: Record<string, string> };
+  return rendered.environment[name] ?? null;
+}
+
+type Parsed = Record<string, unknown>;
+
+function schemaValue(name: string, value?: string): string | null {
+  try {
+    const parsed = parseRuntimeEnvironment(
+      value === undefined ? {} : { [name]: value },
+    ) as unknown as Parsed;
+    return String(parsed[name]);
+  } catch {
+    return null;
+  }
+}
+
+const defaults = parseRuntimeEnvironment({}) as unknown as Parsed;
+const release = switchNames('deploy-aws.yml');
+
+describe('the behaviour switches a deploy renders', () => {
+  it('are the same list in the release and the configuration redeploy', () => {
+    expect(release.length).toBeGreaterThan(0);
+    expect(switchNames('deploy-backend-config.yml')).toEqual(release);
+  });
+
+  it.each(['deploy-aws.yml', 'deploy-backend-config.yml'])(
+    'each read the repository variable of their own name in %s',
+    (workflow) => {
+      const source = read(`.github/workflows/${workflow}`);
+      for (const name of release) {
+        expect(source).toContain(`SWITCH_ENV_${name}: \${{ vars.${name} }}`);
+      }
+    },
+  );
+
+  it('include every off/shadow/report switch of the config schema', () => {
+    const declared = [
+      ...configSource.matchAll(
+        /\n {4}([A-Z0-9_]+): z\.preprocess\(\s*emptyAsUndefined,\s*z\.enum\(\['off', '(?:shadow|report|on)'/g,
+      ),
+    ].map((match) => match[1]);
+    expect(declared).toContain('FEDERATION_INBOUND_GATE');
+    expect(release).toEqual(expect.arrayContaining(declared));
+  });
+
+  // A switch bound ahead of the code that reads it has no schema to agree with
+  // yet; it joins these checks the moment the schema names it.
+  const known = release.filter((name) => name in defaults);
+
+  it.each(known)('render the code default of %s when its variable is empty', (name) => {
+    expect(render(name, '')).toBe(schemaValue(name));
+  });
+
+  it.each(known)('accept for %s exactly what the config schema accepts', (name) => {
+    for (const value of VOCABULARY) {
+      expect({ value, accepted: render(name, value) !== null }).toEqual({
+        value,
+        accepted: schemaValue(name, value) !== null,
+      });
+    }
+  });
+});
