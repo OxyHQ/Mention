@@ -264,6 +264,19 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
       'WHERE (written_by_oxy_user_id IS NOT NULL)',
   },
   {
+    name: 'posts_content_room_host_idx',
+    table: 'posts',
+    serves:
+      "account erasure clearing the live-room host an account was on other people's posts " +
+      '(`erasureSteps` posts.contentRoomHost, `eq(posts.contentRoomHost, id)`). Without it the step ' +
+      'was a sequential scan of all 14M posts, cancelled by the 15 s statement timeout every time, so ' +
+      'one erasure failed 82 times in 8 hours and never finished (production, 2026-11-30). PARTIAL: ' +
+      "every row but a live room's is NULL and nothing asks for the NULL side",
+    definition:
+      'CREATE INDEX posts_content_room_host_idx ON public.posts USING btree (content_room_host) ' +
+      'WHERE (content_room_host IS NOT NULL)',
+  },
+  {
     name: 'posts_one_repost_per_account_key',
     table: 'posts',
     serves:
@@ -465,6 +478,18 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
  * appending to this list.
  */
 const OTHER_TABLE_INDEXES: readonly ClassifiedIndex[] = [
+  {
+    name: 'post_recent_repliers_oxy_user_id_idx',
+    table: 'post_recent_repliers',
+    serves:
+      "account erasure removing the account from other people's reply strips (`erasureSteps` " +
+      'eraseRecentRepliers, `eq(postRecentRepliers.oxyUserId, id)`). The only other index leads with ' +
+      'post_id, so each page of that walk was a sequential scan of 2.6M rows, ~10 s (production, ' +
+      '2026-11-30)',
+    definition:
+      'CREATE INDEX post_recent_repliers_oxy_user_id_idx ON public.post_recent_repliers ' +
+      'USING btree (oxy_user_id)',
+  },
   {
     name: 'post_authorships_author_chrono_idx',
     table: 'post_authorships',
