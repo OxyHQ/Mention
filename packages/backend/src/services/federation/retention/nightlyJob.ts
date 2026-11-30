@@ -127,8 +127,9 @@ export class FederatedRetentionNightlyJob {
         deletable: report.deletable,
         deleted: report.deleted,
       });
-      // A run this task was told to end is finished by whoever leads next.
-      if (report.stopped === 'aborted') return 'ran';
+      // A run this task was told to end is finished by whoever leads next, and one
+      // the closed hour interrupted goes on when its window opens again.
+      if (report.stopped === 'aborted' || report.stopped === 'window-closed') return 'ran';
       this.finished = night;
       if (report.stopped === 'database-slow' && !dryRun) await haltNight(night);
       return 'ran';

@@ -1393,6 +1393,20 @@ describe('the nightly run', () => {
     expect(await new FederatedRetentionNightlyJob(broken).tick(NOW.getTime())).toBe('halted');
   });
 
+  it('goes on after the closed hour with a window that spans it', async () => {
+    mode('enforce');
+    const interrupted = vi.fn(async (options: Parameters<typeof prunePosts>[0]) => ({
+      ...(await prunePosts({ ...options, lookup, dryRun: true })),
+      stopped: 'window-closed' as const,
+    }));
+    const job = new FederatedRetentionNightlyJob(interrupted);
+    Object.assign(retention, { nightlyWindowUtc: '00-04' });
+
+    expect(await job.tick(new Date(NOW).setUTCHours(0))).toBe('ran');
+    expect(await job.tick(new Date(NOW).setUTCHours(1))).toBe('outside_window');
+    expect(await job.tick(new Date(NOW).setUTCHours(2))).toBe('ran');
+  });
+
   it('leaves a run it was told to end for the next leader', async () => {
     mode('enforce');
     const post = await federated();
