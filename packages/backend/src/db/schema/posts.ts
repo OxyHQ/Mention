@@ -1246,6 +1246,18 @@ export const postEngagementRanks = pgTable(
      * reader-language lane skips unreadable posts inside the index.
      */
     languages: text().array().notNull(),
+    /**
+     * Whether the post has a `post_media` row of type `video`. A PREFILTER, never
+     * the predicate: the video lane still states its full media condition over
+     * `posts`, so this only has to be true for every post that condition can
+     * accept (it may be true for one it rejects, never false for one it accepts).
+     * Kept by the `posts` triggers when a row is inserted (a post's first
+     * engagement) and by the `post_media` triggers when a post's media change
+     * (`drizzle/0163`-`0164`). Without it the video lane walked every ranked post
+     * and paid a `posts` and a `post_media` lookup for each to keep the few
+     * percent that are videos (#2119, production 2026-11-30).
+     */
+    hasVideo: boolean().notNull().default(false),
   },
   (t) => [
     /**

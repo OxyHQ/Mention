@@ -33,6 +33,7 @@
  */
 
 import { sql } from 'drizzle-orm';
+import type { PgTransactionConfig } from 'drizzle-orm/pg-core';
 
 import { getDb } from '../db/postgres';
 import type { Transaction } from '../db/postgres';
@@ -64,13 +65,20 @@ export function isStatementTimeout(error: unknown): boolean {
  * Exceeding the cap rejects with a Postgres `57014`; use
  * {@link isStatementTimeout} to tell that apart from a genuine failure, because
  * a caller that renders "this lane timed out" must not render it for a bug.
+ *
+ * `transaction` is passed to `BEGIN` as is (no extra round trip). A caller that
+ * wants every statement of `work` to see ONE snapshot asks for
+ * `{ isolationLevel: 'repeatable read', accessMode: 'read only' }`: the snapshot
+ * is then the one the `set_config` statement takes, and `work` sees nothing
+ * committed after it.
  */
 export async function withStatementTimeout<T>(
   budgetMs: number,
   work: (tx: Transaction) => Promise<T>,
+  transaction?: PgTransactionConfig,
 ): Promise<T> {
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select set_config('statement_timeout', ${String(budgetMs)}, true)`);
     return work(tx);
-  });
+  }, transaction);
 }
