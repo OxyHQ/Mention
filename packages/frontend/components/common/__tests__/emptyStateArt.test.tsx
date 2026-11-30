@@ -1,21 +1,24 @@
-import { Image } from 'expo-image';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { EMPTY_STATE_ILLUSTRATIONS } from '@/lib/emptyStateIllustrations';
+import { SvgXml } from 'react-native-svg';
 import { EmptyStateArt } from '../EmptyState';
 
-jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('react-native-svg', () => ({ SvgXml: 'SvgXml' }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { primaryLight: '#f4eaff', vivid: '#ba35aa', secondary: '#0077aa' } }),
+}));
 
-it('draws bundled offline artwork as decoration at the compact dialog size', () => {
+it('draws bundled offline SVG as decoration at the compact dialog size', async () => {
   let tree!: ReactTestRenderer;
-  act(() => {
+  await act(async () => {
     tree = TestRenderer.create(<EmptyStateArt name="offline" compact />);
   });
 
-  expect(tree.root.findByType(Image).props).toMatchObject({
-    source: EMPTY_STATE_ILLUSTRATIONS.offline,
+  expect(tree.root.findByType(SvgXml).props).toMatchObject({
+    xml: expect.stringMatching(/<svg.*fill="rgb\(/),
     'aria-hidden': true,
-    alt: '',
-    style: { width: 76, height: 76 },
+    width: 76,
+    height: 76,
   });
   act(() => tree.unmount());
 });
