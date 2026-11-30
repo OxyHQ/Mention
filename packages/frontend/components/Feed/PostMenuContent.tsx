@@ -15,11 +15,13 @@ import {
 import { RiTeamLine } from '@oxy.so/bloom/icons/RiTeamLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
+import { isRecommendationFeedSource } from '@mention/shared-types/mtn/feedDescriptor';
 import type { HydratedPost } from '@mention/shared-types';
 import { createCommunityNoteSheets } from '@/components/CommunityNotes/useCommunityNoteSheets';
 import { useOperatesAccount } from '@/components/Profile/hooks/useOperatesAccount';
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { useRouter } from '@/lib/navigation/router';
 import { buildPostMenuActions, type PostMenuEntry } from './postMenuActions';
 import { currentPost, usePostInteractions } from './postInteractions';
@@ -74,6 +76,9 @@ export function PostMenuContent({
     accountKind: community?.kind,
   });
 
+  const recommendationFeed = source && isRecommendationFeedSource(source) ? source : undefined;
+  const offersLessLikeThis = useLessLikeThisAvailable(Boolean(recommendationFeed) && !isOwner);
+
   const actions = buildPostMenuActions(
     {
       viewPost: post,
@@ -84,6 +89,7 @@ export function PostMenuContent({
       isSaved: viewerState?.isSaved ?? false,
       hasArticle: Boolean(post.attachments?.article),
       moderatesCommunity,
+      recommendationFeed: offersLessLikeThis ? recommendationFeed : undefined,
       onSave: () => interactions.toggleSave(post, source),
       onOpenArticle,
       onInsights,

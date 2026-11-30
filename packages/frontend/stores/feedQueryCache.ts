@@ -1,5 +1,5 @@
 import type { InfiniteData } from '@tanstack/react-query';
-import type { FeedPostSlice, HydratedPost } from '@mention/shared-types';
+import type { FeedPostSlice, FeedType, HydratedPost } from '@mention/shared-types';
 import { queryClient } from '@/lib/queryClient';
 import { viewerQueryKeys, type FeedQueryIdentity } from '@/lib/viewerQueryKeys';
 import { advanceLocalPostRevision } from '@/stores/feedScrollStore';
@@ -207,6 +207,17 @@ export function publishNewLocalReply(reply: HydratedPost): void {
   updateFeedQueries(
     (feed) => feed.type === 'replies' && feedThreadParentId(feed.filters) === parentId,
     (data) => prependFeedPost(data, reply),
+  );
+}
+
+/**
+ * Drop a post from one feed alone: the reader's own "less like this", which takes
+ * it out of what is recommended to them and leaves it everywhere else.
+ */
+export function publishDismissedPost(postId: string, type: FeedType): void {
+  updateFeedQueries(
+    (feed) => feed.type === type && !feed.userId,
+    (data) => removeFeedPost(data, postId),
   );
 }
 

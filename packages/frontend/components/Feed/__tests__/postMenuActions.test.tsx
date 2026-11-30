@@ -14,6 +14,7 @@ import { presentSheet } from '@/utils/sheet';
 
 const mockStore = {
   removePostEverywhere: jest.fn(),
+  removePostLocally: jest.fn(),
   reinsertPost: jest.fn(),
   updatePostEverywhere: jest.fn(),
   getPostFromDb: jest.fn(() => null),
@@ -40,6 +41,15 @@ jest.mock('@/utils/alerts', () => ({ confirmDialog: () => mockConfirm() }));
 const mockToast = jest.fn();
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
 
+const mockLessLikeThis = {
+  say: jest.fn(async () => true),
+  takeBack: jest.fn(async () => true),
+};
+jest.mock('@/services/lessLikeThisService', () => ({
+  get lessLikeThisService() {
+    return mockLessLikeThis;
+  },
+}));
 const mockMute = { muteUser: jest.fn(async () => true) };
 jest.mock('@/services/muteService', () => ({
   get muteService() {
@@ -205,6 +215,26 @@ describe('who gets which actions', () => {
     expect(labels(build({ viewPost: onLane, isSaved: true }, signedOut))).not.toContain(
       'postActions.unsave',
     );
+  });
+
+  it('offers "show less like this" first, only where it is asked for, on another’s public post', () => {
+    const offered = build({ viewPost: makePost(), recommendationFeed: 'for_you' });
+    expect(offered.muteReportAction.map((a) => a.label)[0]).toBe('postActions.lessLikeThis');
+
+    const hidden = makePost({
+      metadata: { visibility: PostVisibility.FOLLOWERS_ONLY } as HydratedPost['metadata'],
+    });
+    for (const actions of [
+      build({ viewPost: makePost() }),
+      build({ viewPost: makePost(), recommendationFeed: 'for_you', isOwner: true }),
+      build({ viewPost: hidden, recommendationFeed: 'for_you' }),
+      build(
+        { viewPost: makePost(), recommendationFeed: 'for_you' },
+        { viewerId: undefined, canUsePrivateApi: false },
+      ),
+    ]) {
+      expect(labels(actions)).not.toContain('postActions.lessLikeThis');
+    }
   });
 
   it('offers a lane mute first when the post sits on a lane', () => {
@@ -550,5 +580,54 @@ describe('what the actions do', () => {
     await find(moderated, 'communities.postActions.ban').onPress();
     expect(mockCommunities.removePost).not.toHaveBeenCalled();
     expect(mockCommunities.ban).not.toHaveBeenCalled();
+  });
+});
+
+describe('show less like this', () => {
+  const tap = async () => {
+    const actions = build({ viewPost: makePost(), recommendationFeed: 'explore' });
+    const entry = actions.muteReportAction.find((a) => a.label === 'postActions.lessLikeThis');
+    await entry?.onPress();
+  };
+
+  it('takes the post out of that feed once kept, and offers to undo', async () => {
+    await tap();
+
+    expect(mockLessLikeThis.say).toHaveBeenCalledWith('p1', 'viewer-1');
+    expect(mockStore.removePostLocally).toHaveBeenCalledWith('p1', 'explore');
+    expect(mockStore.removePostEverywhere).not.toHaveBeenCalled();
+
+    const [message, options] = mockToast.mock.calls[0] as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    expect(message).toBe('postActions.lessLikeThisDone');
+    expect(options.action.label).toBe('postActions.lessLikeThisUndo');
+    options.action.onClick();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockLessLikeThis.takeBack).toHaveBeenCalledWith('p1', 'viewer-1');
+    expect(mockToast).toHaveBeenLastCalledWith('postActions.lessLikeThisUndone', {
+      type: 'success',
+    });
+  });
+
+  it('says when the undo is not kept', async () => {
+    mockLessLikeThis.takeBack.mockResolvedValueOnce(false);
+    await tap();
+    (mockToast.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockToast).toHaveBeenLastCalledWith('postActions.lessLikeThisUndoFailed', {
+      type: 'error',
+    });
+  });
+
+  it('leaves the feed as it is when it was not kept', async () => {
+    mockLessLikeThis.say.mockResolvedValueOnce(false);
+    await tap();
+
+    expect(mockStore.removePostLocally).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith('postActions.lessLikeThisFailed', { type: 'error' });
   });
 });
