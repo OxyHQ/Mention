@@ -54,6 +54,8 @@ import {
 } from '../services/quality/store/accountHistory';
 import {
   accountNoteWriter,
+  findStoredHistories,
+  resetStoredNoteReads,
   writeAccountReadings,
 } from '../services/quality/store/accountNoteStore';
 import { AccountQualityReviewJob } from '../services/quality/store/accountReviewJob';
@@ -450,6 +452,26 @@ describe('account notes', () => {
     expect((await loadAuthorImageHistories([farm])).get(farm)).toEqual(expected);
     // Neither the posts read nor the next author's rests because the notes failed.
     expect((await loadAuthorImageHistories([other])).get(other)).toEqual(expected);
+  });
+
+  it('counts note reads that fail together as one rest', async () => {
+    const farm = author('farm');
+    await farmPosts(farm);
+    await holdNote(farm, 0);
+    quality.store = 'enforce';
+    resetStoredNoteReads();
+    database.failingBudgetMs = QUALITY_STORE_LIMITS.accountNotes.readTimeoutMs;
+    await Promise.all(Array.from({ length: 6 }, () => findStoredHistories([farm])));
+    database.failingBudgetMs = undefined;
+
+    expect((await findStoredHistories([farm])).size).toBe(0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + QUALITY_STORE_LIMITS.backoff.baseMs + 1);
+    try {
+      expect((await findStoredHistories([farm])).has(farm)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('never names an account again once its posts are gone', async () => {

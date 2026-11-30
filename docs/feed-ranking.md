@@ -313,7 +313,9 @@ dropped. Also read `quality_store_writes_total`, `quality_store_dropped_total`,
 deleting the line keeps the old value.
 
 **Reverting the code.** Keep migration `0154_quality_store` (its journal entry,
-snapshot and tables) in any revert. Without this code nothing erases
+snapshot and tables) and the schema that declares them
+(`db/schema/quality.ts`) in any revert, or the schema and migration parity check
+asks for the tables to be dropped. Without this code nothing erases
 `account_quality` or `quality_signals` when an account is deleted, and nothing
 expires the notes, so empty both after the revert is deployed:
 `truncate table account_quality, quality_signals;`. `post_quality` names no

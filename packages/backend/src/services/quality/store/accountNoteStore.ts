@@ -132,7 +132,8 @@ export async function findStoredHistories(
     );
     reads.recovered();
   } catch (error) {
-    reads.struggled();
+    // Reads in flight together fail together: that is one struggle, not many.
+    if (reads.restingForMs() === 0) reads.struggled();
     logger.warn('[Quality] account notes unreadable; reading posts instead', {
       accounts: oxyUserIds.length,
       ...describeQueryError(error),
