@@ -276,8 +276,10 @@ current rules.
 - **`account_quality`** holds counts from an account's recent original posts
   (`sample`, `short_caption_images`, `junk`), written when the screen needs the
   account's history. An account below the minimum sample has no row, so a new
-  account is judged by the post. Native and fediverse accounts alike. A note
-  nobody recomputes for 30 days expires.
+  account is judged by the post. Native and fediverse accounts alike. A note is
+  replaced when it is seven days old (or the rules changed), or by the review,
+  and not before, in `shadow` as in `enforce`. One nobody recomputes for 30 days
+  expires.
 - **Review.** On the scheduler leader, between 02:00 and 06:00 UTC, the notes
   with `junk > 0` and older than five days are read again, ten accounts a minute
   at most. A slow or failed batch rests it, up to 30 minutes.
@@ -288,17 +290,34 @@ current rules.
   rule of the screen: a note never hides what a reader chose to see.
 
 Writes wait 30 s in memory, are compared with what is held, and are dropped
-rather than queued past a per-task hourly budget
+rather than queued past a per-task hourly budget of rows written
 (`packages/backend/src/services/quality/store/limits.ts`: 2,000 post rows, 1,000
-notes). Under `enforce` a note may be
-up to seven days old, where `off` rereads an account's posts hourly.
+notes). Under `enforce` a note may be up to seven days old, where `off` rereads an
+account's posts hourly. Notes that cannot be read are skipped for a while and the
+posts read instead.
 
-**Before `enforce`:** `quality_account_note_drift_total{farm_changed}` counts how
-often a held note would have judged a new reading differently. Also read
-`quality_store_writes_total`, `quality_store_dropped_total`,
+**Before `enforce`:** `quality_account_note_drift_total{farm_changed}` measures
+what it would change. In `shadow`, every reading of an account's posts that finds
+a note `enforce` would still trust (current rules, under seven days old) counts
+whether that note would have judged the account differently, so the `true` share
+estimates how often `enforce` would judge an account differently. Read at least seven
+days of `shadow`: a young note agrees almost by construction. It counts readings
+of posts (about one an hour per account the screen asks about), not posts served,
+leaves out the review's own reads, and sees nothing for a note whose write was
+dropped. Also read `quality_store_writes_total`, `quality_store_dropped_total`,
 `quality_account_history_total{source}` and `quality_account_review_total`.
-Turning it on or off means naming `QUALITY_STORE` in the backend's
-`TASK_ENV_OVERRIDES_JSON` and deploying.
+
+**Switching on and off** means naming `QUALITY_STORE` in the backend's
+`TASK_ENV_OVERRIDES_JSON` and deploying. To switch off, deploy with
+`QUALITY_STORE=off` named: a task revision derives from the running one, so
+deleting the line keeps the old value.
+
+**Reverting the code.** Keep migration `0154_quality_store` (its journal entry,
+snapshot and tables) in any revert. Without this code nothing erases
+`account_quality` or `quality_signals` when an account is deleted, and nothing
+expires the notes, so empty both after the revert is deployed:
+`truncate table account_quality, quality_signals;`. `post_quality` names no
+account and its rows still go with their posts.
 
 **Search is Postgres full-text.**
 `postContentVariants.searchVector` is a generated `tsvector` column,

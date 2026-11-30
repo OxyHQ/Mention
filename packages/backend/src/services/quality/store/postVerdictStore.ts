@@ -17,7 +17,7 @@ import { metrics } from '../../../utils/metrics';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
 import type { JunkReason } from '../judge';
 import { QUALITY_STORE_LIMITS } from './limits';
-import { WriteBehind } from './writeBehind';
+import { WriteBehind, type WriteResult } from './writeBehind';
 
 const limits = QUALITY_STORE_LIMITS.postVerdicts;
 
@@ -36,9 +36,11 @@ const remembered = new LocalTtlCache<string>({
 const signature = (observation: RuleObservation): string =>
   `${MtnConfig.feed.recommendationQuality.revision}:${observation.broke ?? ''}`;
 
-async function writeObservations(
+/** Write what differs from what is held, `maxRows` rows at most. */
+export async function writeObservations(
   observations: ReadonlyMap<string, RuleObservation>,
-): Promise<number> {
+  maxRows: number,
+): Promise<WriteResult> {
   const { revision } = MtnConfig.feed.recommendationQuality;
   const written = await withStatementTimeout(
     QUALITY_STORE_LIMITS.statementTimeoutMs,
@@ -63,14 +65,21 @@ async function writeObservations(
           passed.push(postId);
         }
       }
+      const storing = junk.slice(0, maxRows);
+      const removing = passed.slice(0, maxRows - storing.length);
       return {
-        stored: await writeJunkRuleVerdicts(junk, tx),
-        removed: await deleteRuleVerdicts(passed, tx),
+        stored: await writeJunkRuleVerdicts(storing, tx),
+        removed: await deleteRuleVerdicts(removing, tx),
+        unwritten: new Set([
+          ...junk.slice(storing.length).map((row) => row.postId),
+          ...passed.slice(removing.length),
+        ]),
       };
     },
   );
   for (const [postId, observation] of observations) {
-    remembered.set(postId, signature(observation));
+    // One left unwritten is looked at again the next time it is observed.
+    if (!written.unwritten.has(postId)) remembered.set(postId, signature(observation));
   }
   metrics.incrementCounter('quality_store_writes_total', written.stored, {
     table: 'post_quality',
@@ -80,7 +89,7 @@ async function writeObservations(
     table: 'post_quality',
     op: 'delete',
   });
-  return written.stored + written.removed;
+  return { written: written.stored + written.removed, overBudget: written.unwritten.size };
 }
 
 export const postVerdictWriter = new WriteBehind<RuleObservation>({

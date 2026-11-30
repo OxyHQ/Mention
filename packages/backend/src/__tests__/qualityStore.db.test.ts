@@ -22,13 +22,17 @@ vi.mock('../utils/redis', () => ({
   reportRedisConnectionFailure: vi.fn(),
 }));
 
-const database = vi.hoisted(() => ({ failing: false }));
+/** `failing` fails every bounded statement; `failingBudgetMs` only those given that budget. */
+const database = vi.hoisted(() => ({
+  failing: false,
+  failingBudgetMs: undefined as number | undefined,
+}));
 vi.mock('../utils/withStatementTimeout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/withStatementTimeout')>();
   return {
     ...actual,
     withStatementTimeout: (...args: Parameters<typeof actual.withStatementTimeout>) =>
-      database.failing
+      database.failing || database.failingBudgetMs === args[0]
         ? Promise.reject(new Error('database unavailable'))
         : actual.withStatementTimeout(...args),
   };
@@ -60,6 +64,7 @@ import {
   postVerdictWriter,
   resetPostVerdictStore,
   type RuleObservation,
+  writeObservations,
 } from '../services/quality/store/postVerdictStore';
 import { metrics } from '../utils/metrics';
 import { clearPostScope, postScope, seedPost, seedPosts } from './helpers/postFixtures';
@@ -166,6 +171,7 @@ beforeEach(async () => {
   quality.store = 'shadow';
   quality.accountReview = true;
   database.failing = false;
+  database.failingBudgetMs = undefined;
   accountNoteWriter.reset();
   postVerdictWriter.reset();
   await clear();
@@ -306,6 +312,24 @@ describe('post verdicts', () => {
   });
 });
 
+describe('the post verdict budget', () => {
+  it('remembers only what it wrote or found already held', async () => {
+    const [first, second] = [await post(), await post()];
+    resetPostVerdictStore([first, second]);
+    const observed = new Map([
+      [first, rules('image_farm')],
+      [second, rules('image_farm')],
+    ]);
+    expect(await writeObservations(observed, 1)).toEqual({ written: 1, overBudget: 1 });
+    expect(await verdicts([first, second])).toHaveLength(1);
+
+    // The one left unwritten is taken up the next time it is observed.
+    observePostVerdicts(observed);
+    await postVerdictWriter.flush();
+    expect(await verdicts([first, second])).toHaveLength(2);
+  });
+});
+
 describe('account notes', () => {
   it('notes an account when its history is first needed, with the store on', async () => {
     const farm = author('farm');
@@ -340,31 +364,99 @@ describe('account notes', () => {
     await accountNoteWriter.flush();
     expect(await note(newcomer)).toBeUndefined();
 
-    await holdNote(newcomer, 0);
+    await holdNote(newcomer, QUALITY_STORE_LIMITS.accountNotes.maxAgeMs);
     await writeAccountReadings(
       new Map([[newcomer, { sample: 2, shortCaptionImages: 2, junk: 0, readAt: new Date() }]]),
+      'demand',
     );
     expect(await note(newcomer)).toBeUndefined();
   });
 
-  it('writes nothing when a fresh reading changes nothing', async () => {
+  const drift = (farmChanged: 'true' | 'false') =>
+    metrics.getCounter('quality_account_note_drift_total', { farm_changed: farmChanged });
+
+  it('leaves a note enforce would trust alone, and counts every reading that disagrees', async () => {
+    const owner = author('drifted');
+    await seedPosts(scope, [written(owner)]);
+    // Held as a farm; its posts now say otherwise.
+    const reviewedAt = await holdNote(owner, QUALITY_STORE_LIMITS.accountNotes.maxAgeMs - DAY_MS);
+
+    for (let reading = 0; reading < 3; reading += 1) {
+      await history(owner);
+      await accountNoteWriter.flush();
+    }
+
+    expect((await note(owner))?.reviewedAt).toEqual(reviewedAt);
+    expect(drift('true')).toBe(3);
+    expect(drift('false')).toBe(0);
+  });
+
+  it('counts a reading that agrees with the note held', async () => {
     const farm = author('farm');
     await farmPosts(farm);
-    const reviewedAt = await holdNote(farm, 60_000, { sample: 6, shortCaptionImages: 6, junk: 6 });
+    await holdNote(farm, 60_000, { sample: 6, shortCaptionImages: 6, junk: 6 });
 
     await history(farm);
     await accountNoteWriter.flush();
 
-    expect((await note(farm))?.reviewedAt).toEqual(reviewedAt);
-    expect(metrics.getCounter('quality_account_note_drift_total', { farm_changed: 'false' })).toBe(
-      1,
-    );
+    expect(drift('false')).toBe(1);
+    expect(drift('true')).toBe(0);
+  });
+
+  it('replaces a note enforce would no longer trust, and does not count it', async () => {
+    const farm = author('farm');
+    await farmPosts(farm);
+    await holdNote(farm, QUALITY_STORE_LIMITS.accountNotes.maxAgeMs, {
+      sample: 10,
+      shortCaptionImages: 0,
+      junk: 0,
+    });
+
+    await history(farm);
+    await accountNoteWriter.flush();
+
+    expect(await note(farm)).toMatchObject({ sample: 6, shortCaptionImages: 6 });
+    expect(drift('true') + drift('false')).toBe(0);
+  });
+
+  it('writes no more rows than it is given room for, and says how many waited', async () => {
+    const [first, second] = [author('room-1'), author('room-2')];
+    await farmPosts(first);
+    await farmPosts(second);
+    const reading = { sample: 6, shortCaptionImages: 6, junk: 6, readAt: new Date() };
+
+    expect(
+      await writeAccountReadings(
+        new Map([
+          [first, reading],
+          [second, reading],
+        ]),
+        'demand',
+        1,
+      ),
+    ).toEqual({ written: 1, overBudget: 1 });
+  });
+
+  it('goes on reading posts under enforce when the notes cannot be read', async () => {
+    const farm = author('farm');
+    const other = author('other-farm');
+    await farmPosts(farm);
+    await farmPosts(other);
+    quality.store = 'enforce';
+    database.failingBudgetMs = QUALITY_STORE_LIMITS.accountNotes.readTimeoutMs;
+    const expected = { sample: 6, shortCaptionImages: 6 };
+
+    forgetAuthorImageHistory([farm, other]);
+    expect((await loadAuthorImageHistories([farm])).get(farm)).toEqual(expected);
+    // Neither the posts read nor the next author's rests because the notes failed.
+    expect((await loadAuthorImageHistories([other])).get(other)).toEqual(expected);
   });
 
   it('never names an account again once its posts are gone', async () => {
     const erased = author('erased');
     await writeAccountReadings(
       new Map([[erased, { sample: 9, shortCaptionImages: 9, junk: 9, readAt: new Date() }]]),
+      'demand',
     );
     expect(await notes()).toEqual([]);
   });

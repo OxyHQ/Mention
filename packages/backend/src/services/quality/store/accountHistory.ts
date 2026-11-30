@@ -24,7 +24,12 @@ import { withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { assessAccount } from '../accountNote';
 import { addToImageHistory, type AuthorImageHistory } from '../imageHistory';
 import { SHAPE_BODY_LIMIT, type PostShape } from '../postShape';
-import { accountNoteWriter, findStoredHistories, writeAccountReadings } from './accountNoteStore';
+import {
+  accountNoteWriter,
+  findStoredHistories,
+  resetStoredNoteReads,
+  writeAccountReadings,
+} from './accountNoteStore';
 
 const config = MtnConfig.feed.recommendationQuality.imageFarm;
 
@@ -43,6 +48,7 @@ let restUntil = 0;
 export function forgetAuthorImageHistory(authorIds: readonly string[]): void {
   for (const authorId of authorIds) local.delete(authorId);
   restUntil = 0;
+  resetStoredNoteReads();
 }
 
 interface HistoryRow extends Record<string, unknown> {
@@ -226,7 +232,8 @@ async function readAndRemember(authorIds: string[]): Promise<void> {
     restUntil = Date.now() + config.restAfterFailureMs;
     throw error;
   };
-  const stored = await findStoredHistories(authorIds).catch(rest);
+  // Never rejects, and never rests the post read below.
+  const stored = await findStoredHistories(authorIds);
   const unread = authorIds.filter((authorId) => !stored.has(authorId));
   const originals =
     unread.length > 0
@@ -255,5 +262,5 @@ async function readAndRemember(authorIds: string[]): Promise<void> {
 export async function refreshAccountNotes(authorIds: readonly string[]): Promise<number> {
   const readings = readingsOf(await readRecentOriginals([...authorIds]));
   await remember(new Map([...readings].map(([id, reading]) => [id, historyPart(reading)])));
-  return writeAccountReadings(readings);
+  return (await writeAccountReadings(readings, 'review')).written;
 }

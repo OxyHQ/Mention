@@ -31,12 +31,18 @@ export const QUALITY_STORE_LIMITS = {
   accountNotes: {
     maxPending: 250,
     maxWritesPerHour: 1000,
-    /** Counts that moved are rewritten at most this often. */
-    rewriteAfterMs: DAY_MS,
-    /** A note this old is due for review, and any new reading renews it. */
+    /** A note that weighs against its account is reviewed from this age. */
     reviewAfterMs: 5 * DAY_MS,
-    /** A note older than this is not used: the posts are read again. */
+    /**
+     * A note older than this is not used, and the next reading of the posts
+     * replaces it. A younger one is never replaced outside the review.
+     */
     maxAgeMs: 7 * DAY_MS,
+    /**
+     * `statement_timeout` of the note read under `enforce`: a primary-key lookup
+     * a page waits for, which must leave time to read the posts instead.
+     */
+    readTimeoutMs: 500,
   },
   review: {
     /** The UTC hours the review runs in, as `scripts/lib/backfillThrottle.ts` spells them. */

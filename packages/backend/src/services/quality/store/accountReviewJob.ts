@@ -13,6 +13,7 @@
 import { config } from '../../../config';
 import { accountsDueForReviewQuery } from '../../../db/quality/accountQualityRepository';
 import { isInsideBackfillWindow, parseBackfillWindow } from '../../../scripts/lib/backfillThrottle';
+import { describeQueryError } from '../../../utils/describeQueryError';
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
@@ -93,7 +94,7 @@ export class AccountQualityReviewJob {
       metrics.incrementCounter('quality_account_review_total', batch.length, { outcome: 'failed' });
       logger.warn('[AccountQualityReviewJob] batch failed; resting', {
         accounts: batch.length,
-        error: error instanceof Error ? error.message : String(error),
+        ...describeQueryError(error),
       });
       return 'failed';
     } finally {

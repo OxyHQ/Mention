@@ -37,7 +37,9 @@ export async function findRuleVerdicts(
  * Store `junk` verdicts in one statement; returns the rows written. A post that
  * is gone is left out rather than failing the others on the foreign key: its row
  * is locked as the key check would lock it, so a delete in flight is waited for.
- * Rows are taken in id order, so two writers cannot deadlock on each other.
+ * Rows are taken in id order, so two of these statements cannot deadlock on each
+ * other. That says nothing about what else a transaction holding one does next: a
+ * deadlock there fails the batch, which its writer drops.
  */
 export async function writeJunkRuleVerdicts(
   rows: readonly RuleVerdictRow[],

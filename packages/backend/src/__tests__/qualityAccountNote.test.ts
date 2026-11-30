@@ -1,7 +1,7 @@
-/** An account's note and when it is worth writing. Every body is synthetic. */
+/** An account's note and when it is replaced. Every body is synthetic. */
 
 import { describe, expect, it } from 'vitest';
-import { assessAccount, noteNeedsWrite, type HeldNote } from '../services/quality/accountNote';
+import { assessAccount, noteIsDue, type HeldNote } from '../services/quality/accountNote';
 import type { PostShape } from '../services/quality/postShape';
 
 const shape = (over: Partial<PostShape> = {}): PostShape => ({
@@ -44,39 +44,30 @@ describe('assessAccount', () => {
   });
 });
 
-describe('noteNeedsWrite', () => {
-  const now = Date.parse('2026-12-10T12:00:00Z');
+describe('noteIsDue', () => {
+  const readAt = new Date('2026-12-10T12:00:00Z');
   const day = 24 * 60 * 60 * 1000;
-  const context = { revision: 1, now, rewriteAfterMs: day, renewAfterMs: 5 * day };
-  const held = (ageMs: number, over: Partial<HeldNote> = {}): HeldNote => ({
+  const context = { revision: 1, readAt, renewAfterMs: 7 * day };
+  const held = (ageMs: number, revision = 1): HeldNote => ({
     sample: 20,
     shortCaptionImages: 2,
     junk: 0,
-    revision: 1,
-    reviewedAt: new Date(now - ageMs),
-    ...over,
-  });
-  const same = { sample: 20, shortCaptionImages: 2, junk: 0 };
-  const moved = { sample: 21, shortCaptionImages: 3, junk: 0 };
-
-  it('writes the first note, and one of other rules', () => {
-    expect(noteNeedsWrite(undefined, same, context)).toBe(true);
-    expect(noteNeedsWrite(held(0, { revision: 0 }), same, context)).toBe(true);
+    revision,
+    reviewedAt: new Date(readAt.getTime() - ageMs),
   });
 
-  it('writes nothing for the same counts until the note is due', () => {
-    expect(noteNeedsWrite(held(2 * day), same, context)).toBe(false);
-    expect(noteNeedsWrite(held(5 * day), same, context)).toBe(true);
+  it('is due with no note, and with one of other rules', () => {
+    expect(noteIsDue(undefined, context)).toBe(true);
+    expect(noteIsDue(held(0, 0), context)).toBe(true);
   });
 
-  it('rewrites moved counts at most once a day', () => {
-    expect(noteNeedsWrite(held(day / 2), moved, context)).toBe(false);
-    expect(noteNeedsWrite(held(day), moved, context)).toBe(true);
+  it('leaves a younger note alone, whatever the account now does', () => {
+    expect(noteIsDue(held(0), context)).toBe(false);
+    expect(noteIsDue(held(7 * day - 1), context)).toBe(false);
   });
 
-  it('writes at once when the account starts or stops being a farm', () => {
-    expect(noteNeedsWrite(held(0), { sample: 20, shortCaptionImages: 18, junk: 18 }, context)).toBe(
-      true,
-    );
+  it('is due from the age asked for', () => {
+    expect(noteIsDue(held(7 * day), context)).toBe(true);
+    expect(noteIsDue(held(5 * day), { ...context, renewAfterMs: 5 * day })).toBe(true);
   });
 });

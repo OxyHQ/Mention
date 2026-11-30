@@ -8,6 +8,7 @@
  * time in a row.
  */
 
+import { describeQueryError } from '../../../utils/describeQueryError';
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
 import { QUALITY_STORE_LIMITS } from './limits';
@@ -35,12 +36,22 @@ export class Backoff {
   }
 }
 
+export interface WriteResult {
+  /** Rows written or removed. */
+  written: number;
+  /** Entries that differ from what is held and were left unwritten for lack of room. */
+  overBudget: number;
+}
+
 export interface WriteBehindOptions<T> {
   table: 'post_quality' | 'account_quality';
   maxPending: number;
   maxWritesPerHour: number;
-  /** Write what differs from what is held; returns the rows written, at most one per entry. */
-  write: (entries: ReadonlyMap<string, T>) => Promise<number>;
+  /**
+   * Compare every entry with what is held and write what differs, `maxRows` rows
+   * at most. Entries that change nothing cost no budget.
+   */
+  write: (entries: ReadonlyMap<string, T>, maxRows: number) => Promise<WriteResult>;
 }
 
 export class WriteBehind<T> {
@@ -107,10 +118,12 @@ export class WriteBehind<T> {
       return;
     }
 
-    const batch = new Map([...this.pending].slice(0, room));
-    for (const key of batch.keys()) this.pending.delete(key);
+    const batch = new Map(this.pending);
+    this.pending.clear();
     try {
-      this.writtenThisHour += await this.options.write(batch);
+      const { written, overBudget } = await this.options.write(batch, room);
+      this.writtenThisHour += written;
+      if (overBudget > 0) this.dropped(overBudget, 'budget');
       if (Date.now() - startedAt > QUALITY_STORE_LIMITS.slowMs) this.backoff.struggled();
       else this.backoff.recovered();
     } catch (error) {
@@ -119,7 +132,7 @@ export class WriteBehind<T> {
       logger.warn('[Quality] store write failed; batch dropped', {
         table: this.options.table,
         entries: batch.size,
-        error: error instanceof Error ? error.message : String(error),
+        ...describeQueryError(error),
       });
     }
   }

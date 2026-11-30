@@ -18,6 +18,7 @@ import {
   observePostVerdicts,
   type RuleObservation,
 } from '../../../services/quality/store/postVerdictStore';
+import { describeQueryError } from '../../../utils/describeQueryError';
 import { logger } from '../../../utils/logger';
 import { recordRecommendationScreenUnavailable } from '../feedMetrics';
 import type { CandidatePost, FeedEngineContext } from '../engine/types';
@@ -63,7 +64,7 @@ function unavailable(stage: 'posts' | 'history', descriptor: string, error: unkn
   logger.warn('[FeedEngine] Recommendation screen unavailable; candidates kept', {
     descriptor,
     reason,
-    error: error instanceof Error ? error.message : String(error),
+    ...describeQueryError(error),
   });
 }
 

@@ -7,7 +7,7 @@
  * Native and fediverse accounts are read alike. Pure.
  */
 
-import { addToImageHistory, isImageFarmHistory, type AuthorImageHistory } from './imageHistory';
+import { addToImageHistory, type AuthorImageHistory } from './imageHistory';
 import { judgePost } from './judge';
 import type { PostShape } from './postShape';
 
@@ -31,25 +31,19 @@ export interface HeldNote extends AccountReading {
 }
 
 /**
- * Whether a new reading is worth a write over the note held. An account that
- * posts changes its counts all day, so they are rewritten at most every
- * `rewriteAfterMs`; a change of the judged outcome (farm or not) or of the rules
- * is written at once, and a note due for review is renewed even when nothing
- * moved.
+ * Whether a note is to be replaced by a new reading: there is none, it is of
+ * other rules, or it has reached `renewAfterMs`. A younger one is left as it is
+ * even when the account has moved on, because that is the note `enforce` would go
+ * on trusting: holding it in `shadow` too is what lets a reading be compared with
+ * it.
  */
-export function noteNeedsWrite(
+export function noteIsDue(
   held: HeldNote | undefined,
-  reading: AccountReading,
-  context: { revision: number; now: number; rewriteAfterMs: number; renewAfterMs: number },
+  context: { revision: number; readAt: Date; renewAfterMs: number },
 ): boolean {
-  if (!held || held.revision !== context.revision) return true;
-  if (isImageFarmHistory(held) !== isImageFarmHistory(reading)) return true;
-  const age = context.now - held.reviewedAt.getTime();
-  if (age >= context.renewAfterMs) return true;
-  if (age < context.rewriteAfterMs) return false;
   return (
-    held.sample !== reading.sample ||
-    held.shortCaptionImages !== reading.shortCaptionImages ||
-    held.junk !== reading.junk
+    !held ||
+    held.revision !== context.revision ||
+    context.readAt.getTime() - held.reviewedAt.getTime() >= context.renewAfterMs
   );
 }
