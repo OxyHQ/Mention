@@ -21,7 +21,9 @@ import { logger } from './logger';
  * Insights, e.g. `filter ispresent(feed_discovery_gated_total) | stats
  * sum(feed_discovery_gated_total) by reason, source, shadow`. Route x method as
  * dimensions once cost ~80 % of the account's CloudWatch bill (#1334), which
- * is why no label here is promoted to a dimension.
+ * is why a label is promoted to a dimension only by a definition's
+ * `dimensionSets`, and only when its values are a closed set enforced in
+ * {@link boundedLabelValue}.
  */
 
 export interface MetricLabels {
@@ -46,6 +48,14 @@ interface MetricDefinition {
    * with that argument, and state the arithmetic where it is raised.
    */
   maxSeries?: number;
+  /**
+   * Labels also published as CloudWatch dimensions, one dimension set per inner
+   * list, beside the `[Service]` set every metric has. Each distinct combination
+   * of values is a billed custom metric, so a label belongs here only when
+   * {@link boundedLabelValue} closes its values to a handful, and the product
+   * of those handfuls is stated where the set is named.
+   */
+  dimensionSets?: readonly (readonly string[])[];
 }
 
 const DEFINITIONS = {
@@ -397,10 +407,25 @@ const DEFINITIONS = {
     help: 'Posts processed by the latest feed ranking operation',
     labelNames: [],
   },
+  /**
+   * `client` (`human`, `crawler`) and `route_group` (`web`, `api`, `probe`) are
+   * also dimensions, so a guard reads the people's API latency as a metric
+   * (`client=human, route_group=api`, statistic p95) instead of the mixed
+   * latency crawled post pages dominate: 3 x 2 = 6 billed metrics, plus `other`
+   * if a process ever overflows the ceiling.
+   *
+   * The ceiling is raised because `client` doubles the label sets, which are
+   * otherwise fixed at compile time: the route templates are the code's own, and
+   * the busiest task over three days (2026-11-27 to -30) recorded 102 distinct
+   * method/route/status sets. Two clients make at most ~204, and `route_group`
+   * follows the route except where one route answers both HTML and JSON.
+   */
   http_request_duration_ms: {
     kind: 'histogram',
-    help: 'HTTP request latency by normalized route and result',
-    labelNames: ['method', 'route', 'status'],
+    help: 'HTTP request latency by normalized route, result, client and route group',
+    labelNames: ['method', 'route', 'status', 'client', 'route_group'],
+    maxSeries: 512,
+    dimensionSets: [['client', 'route_group']],
   },
   legacy_post_payload_total: {
     kind: 'counter',
@@ -597,6 +622,13 @@ function boundedLabelValue(label: string, rawValue: string): string {
   if (label === 'route') {
     return /^\/[a-zA-Z0-9_./:*-]{0,119}$/.test(value) ? value : '/other';
   }
+  // Both are CloudWatch dimensions (`http_request_duration_ms`): closed sets.
+  if (label === 'client') {
+    return value === 'human' || value === 'crawler' ? value : 'other';
+  }
+  if (label === 'route_group') {
+    return value === 'web' || value === 'api' || value === 'probe' ? value : 'other';
+  }
   if (label === 'descriptor') {
     return ALLOWED_DESCRIPTORS.has(value) ? value : 'unknown';
   }
@@ -633,12 +665,16 @@ export interface MetricSeries {
 }
 
 function emfDefinition(metricName: MetricName, definition: MetricDefinition): EmfMetricDefinition {
-  if (definition.kind === 'counter') return { name: metricName, unit: 'Count', kind: 'sum' };
-  if (definition.kind === 'gauge') return { name: metricName, unit: 'None', kind: 'gauge' };
+  const dimensions = definition.dimensionSets ? { dimensionSets: definition.dimensionSets } : {};
+  if (definition.kind === 'counter')
+    return { name: metricName, unit: 'Count', kind: 'sum', ...dimensions };
+  if (definition.kind === 'gauge')
+    return { name: metricName, unit: 'None', kind: 'gauge', ...dimensions };
   return {
     name: metricName,
     unit: metricName.endsWith('_ms') ? 'Milliseconds' : 'None',
     kind: 'distribution',
+    ...dimensions,
   };
 }
 

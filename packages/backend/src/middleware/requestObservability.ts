@@ -6,6 +6,8 @@ import {
   type QueryTally,
 } from '../db/queryMetrics';
 import { statusClass } from '@oxy.so/telemetry/metrics';
+import { config } from '../config';
+import { isCrawlerRequest } from '../utils/crawlerRequest';
 import { logger } from '../utils/logger';
 import { metrics } from '../utils/metrics';
 import {
@@ -81,6 +83,41 @@ function isQuietRequest(method: string, route: string, statusCode: number): bool
   );
 }
 
+/**
+ * Who sent the request: a known crawler (`utils/crawlerRequest.ts`, by its
+ * User-Agent or the edge's verified-bot header) or a person. A signed-in request
+ * is a person's, whatever its User-Agent says, as in `profileViewerOf`.
+ *
+ * Crawled post pages are most of the web traffic and the slowest of it, so a
+ * latency that mixes both describes the crawlers; guards read the people's.
+ */
+export type RequestClient = 'human' | 'crawler';
+
+export function requestClient(req: Request): RequestClient {
+  if ((req as Request & { user?: { id?: unknown } }).user?.id) return 'human';
+  return isCrawlerRequest(req, config.federation.crawlerSignalHeader) ? 'crawler' : 'human';
+}
+
+/**
+ * What kind of response it was, as a closed set:
+ * - `probe`: the load balancer's readiness probe and the uptime monitor's
+ *   `HEAD /` — machines checking the service, thousands an hour, each a few ms;
+ * - `web`: an HTML page (the web shell's server-rendered pages, the SPA shell)
+ *   or anything the apex proxy served for the web app;
+ * - `api`: everything else — JSON, ActivityPub, media, the telemetry beacon,
+ *   and an unmatched path.
+ */
+export type RouteGroup = 'web' | 'api' | 'probe';
+
+export function routeGroup(method: string, route: string, res: Response): RouteGroup {
+  if (route.startsWith('/health') || (method === 'HEAD' && route === '/')) return 'probe';
+  if (route === '/apex-proxy') return 'web';
+  // Express's own 404 is HTML too, and is not a page.
+  if (route === '/unmatched') return 'api';
+  const contentType = res.getHeader('content-type');
+  return typeof contentType === 'string' && /^\s*text\/html\b/i.test(contentType) ? 'web' : 'api';
+}
+
 function round(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -103,10 +140,15 @@ function reportRequest(
 ): void {
   const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
   const route = routeTemplate(req, res);
+  const method = req.method.toUpperCase();
+  const client = requestClient(req);
+  const group = routeGroup(method, route, res);
   const labels = {
-    method: req.method.toUpperCase(),
+    method,
     route,
     status: statusClass(res.statusCode),
+    client,
+    route_group: group,
   };
   // Its count is the request count: there is no separate requests counter.
   metrics.recordLatency('http_request_duration_ms', durationMs, labels);
@@ -128,6 +170,8 @@ function reportRequest(
     method: labels.method,
     route,
     statusCode: res.statusCode,
+    client,
+    routeGroup: group,
     durationMs: round(durationMs),
     ...(tally
       ? {
