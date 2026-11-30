@@ -23,17 +23,13 @@ components/widgets/WhoToFollowWidget.bloom
 # Batch 2 (compiler 1.15.x): migrated from main's TS (JS codemod 0.9.0, then `bloom migrate` at the corpus's g17b stack).
 components/Channels/ChannelInfoDialog.bloom
 components/Community/CommunityPanel.bloom
-components/CommunityNotes/CommunityNotesScreen.bloom
-components/Compose/ArticleEditor.bloom
 components/Compose/CollabAcceptSheet.bloom
 components/Compose/DraftsList.bloom
-components/Compose/EventEditor.bloom
 components/Compose/ScheduledPostPreview.bloom
 components/Compose/ScheduledPostsList.bloom
 components/Compose/ServerDraftPreview.bloom
 components/Jobs/JobDiscoveryResultCard.bloom
 components/Jobs/OrganizationJobRow.bloom
-components/Memberships/MembershipTierEditor.bloom
 components/NotFoundScreen.bloom
 components/OperatedAccounts/CommunityModerationSettings.bloom
 components/Profile/AccountCategoryLine.bloom
@@ -41,7 +37,6 @@ components/Profile/ConnectionsHeader.bloom
 components/Profile/EditProfile/PinnedMediaSection.bloom
 components/Profile/PrivateBadge.bloom
 components/Profile/ProfileSkeleton.bloom
-components/SearchBar.bloom
 components/notifications/NotificationSkeleton.bloom
 components/payments/CheckoutPlaygroundScreen.bloom
 components/payments/MerchantInstallmentSettings.bloom

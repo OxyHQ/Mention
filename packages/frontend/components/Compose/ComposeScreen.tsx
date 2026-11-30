@@ -137,7 +137,7 @@ import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 // Static on purpose: none of these is a sheet (the sheets below are lazy).
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
+import { ArticleEditor } from '@/components/Compose/ArticleEditor';
 import { LazyEventEditor, useOpenedOnce } from '@/components/Compose/LazyEventEditor';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
@@ -4326,17 +4326,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           </View>
         </KeyboardAvoidingView>
 
-        {toElement(
-          ArticleEditor({
-            visible: isArticleEditorVisible,
-            title: articleDraftTitle,
-            body: articleDraftBody,
-            onTitleChange: setArticleDraftTitle,
-            onBodyChange: setArticleDraftBody,
-            onClose: closeArticleEditor,
-            onSave: handleArticleSave,
-          }),
-        )}
+        <ArticleEditor
+          visible={isArticleEditorVisible}
+          title={articleDraftTitle}
+          body={articleDraftBody}
+          onTitleChange={setArticleDraftTitle}
+          onBodyChange={setArticleDraftBody}
+          onClose={closeArticleEditor}
+          onSave={handleArticleSave}
+        />
         {editPostId && editingHasEvent && !editingScheduledPost && !editingServerDraft && (
           <Button onPress={() => router.push(`/events/${encodeURIComponent(editPostId)}`)}>
             {t('events.manage', { defaultValue: 'Manage event details and attendance' })}
@@ -4361,29 +4359,25 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
             onSave={handleEventSave}
           />
         )}
-        {toElement(
-          ArticleEditor({
-            visible: Boolean(editingThreadArticleId),
-            title: threadArticleDraftTitle,
-            body: threadArticleDraftBody,
-            onTitleChange: setThreadArticleDraftTitle,
-            onBodyChange: setThreadArticleDraftBody,
-            onClose: closeThreadArticleEditor,
-            onSave: saveThreadArticle,
-          }),
-        )}
+        <ArticleEditor
+          visible={Boolean(editingThreadArticleId)}
+          title={threadArticleDraftTitle}
+          body={threadArticleDraftBody}
+          onTitleChange={setThreadArticleDraftTitle}
+          onBodyChange={setThreadArticleDraftBody}
+          onClose={closeThreadArticleEditor}
+          onSave={saveThreadArticle}
+        />
         {/* The article in a non-primary language: the same article, written again. */}
-        {toElement(
-          ArticleEditor({
-            visible: Boolean(variantArticleItemId),
-            title: variantArticleTitle,
-            body: variantArticleBody,
-            onTitleChange: setVariantArticleTitle,
-            onBodyChange: setVariantArticleBody,
-            onClose: closeVariantArticleEditor,
-            onSave: saveVariantArticle,
-          }),
-        )}
+        <ArticleEditor
+          visible={Boolean(variantArticleItemId)}
+          title={variantArticleTitle}
+          body={variantArticleBody}
+          onTitleChange={setVariantArticleTitle}
+          onBodyChange={setVariantArticleBody}
+          onClose={closeVariantArticleEditor}
+          onSave={saveVariantArticle}
+        />
         {threadEventEditorOpened && (
           <LazyEventEditor
             visible={Boolean(editingThreadEventId)}

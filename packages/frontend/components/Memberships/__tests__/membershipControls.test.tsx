@@ -1,4 +1,4 @@
-import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
+import TestRenderer, { act } from 'react-test-renderer';
 import { Button } from '@oxy.so/bloom/button';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
@@ -36,29 +36,15 @@ jest.mock('expo-file-system', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, fallback?: string) => fallback ?? key }),
 }));
-jest.mock('@oxy.so/bloom/button', () => ({
-  ...jest.requireActual('@oxy.so/bloom/button'),
-  Button: 'Button',
-}));
-jest.mock('@oxy.so/bloom/card', () => ({
-  ...jest.requireActual('@oxy.so/bloom/card'),
-  Card: 'Card',
-}));
-jest.mock('@oxy.so/bloom/text-field', () => ({
-  ...jest.requireActual('@oxy.so/bloom/text-field'),
-  TextField: 'TextField',
-  TextFieldInput: 'Input',
-}));
-jest.mock('@oxy.so/bloom/textarea', () => ({
-  ...jest.requireActual('@oxy.so/bloom/textarea'),
-  Textarea: 'Textarea',
-}));
+jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/card', () => ({ Card: 'Card' }));
+jest.mock('@oxy.so/bloom/text-field', () => ({ TextField: 'TextField', TextFieldInput: 'Input' }));
+jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: 'Textarea' }));
 jest.mock('@/utils/alerts', () => ({ confirmDestructive: async () => true }));
 import { Linking } from 'react-native';
 import { MembershipComposer } from '../MembershipComposer';
-import { MembershipTierEditor } from '../MembershipTierEditor.bloom';
+import { MembershipTierEditor } from '../MembershipTierEditor';
 import { MembershipContentCard } from '../MembershipContentCard';
-import { toElement } from '@oxy.so/bloom-language';
 
 let tree: TestRenderer.ReactTestRenderer | undefined;
 const changed = jest.fn(async () => {});
@@ -87,23 +73,19 @@ async function press(label: string) {
     button(label).props.onPress();
   });
 }
-/** A Bloom input's change: `onValueChange` as the language hands it, or `onChangeText` from JSX. */
-function changeOf(node: ReactTestInstance): (text: string) => void {
-  return node.props.onValueChange ?? node.props.onChangeText;
-}
 function input(label: string, value: string) {
   const node = root()
     .findAllByType(TextFieldInput)
     .find((entry) => entry.props.label === label);
   if (!node) throw new Error(`Input missing: ${label}`);
-  act(() => changeOf(node)(value));
+  act(() => node.props.onChangeText(value));
 }
 function area(label: string, value: string) {
   const node = root()
     .findAllByType(Textarea)
     .find((entry) => entry.props.accessibilityLabel === label);
   if (!node) throw new Error(`Textarea missing: ${label}`);
-  act(() => changeOf(node)(value));
+  act(() => node.props.onChangeText(value));
 }
 beforeEach(() => {
   jest.clearAllMocks();
@@ -215,7 +197,7 @@ it('uploads selected bytes privately, lets the author discard a draft, and does 
 it('edits tier benefits explicitly and retires a free tier without creating a payment', async () => {
   act(() => {
     tree = TestRenderer.create(
-      toElement(MembershipTierEditor({ communityId: 'community', tier, onChange: changed })),
+      <MembershipTierEditor communityId="community" tier={tier} onChange={changed} />,
     );
   });
   input('Tier name', 'Readers');
@@ -234,9 +216,7 @@ it('edits tier benefits explicitly and retires a free tier without creating a pa
 });
 it('creates only a paid draft and exposes an error without inventing an activation path', async () => {
   act(() => {
-    tree = TestRenderer.create(
-      toElement(MembershipTierEditor({ communityId: 'community', onChange: changed })),
-    );
+    tree = TestRenderer.create(<MembershipTierEditor communityId="community" onChange={changed} />);
   });
   input('Tier name', 'Supporters');
   area('Description', 'Planned');

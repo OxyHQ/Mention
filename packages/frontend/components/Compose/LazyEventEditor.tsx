@@ -1,18 +1,15 @@
-import { lazy, Suspense, useState } from 'react';
-import type { EventEditorProps } from './EventEditor.bloom';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { type ComponentProps, lazy, Suspense, useState } from 'react';
+import type { EventEditor } from './EventEditor';
 
 // The event editor loads when it is first drawn. Statically imported by both the composer and
 // the event screen, it was shared between their chunks and so landed in the web boot chunk, with
 // every input control it draws (text fields, the date picker, the dialog). It is the one lazy
 // boundary for both.
 const EventEditorView = lazy(() =>
-  import('./EventEditor.bloom').then((module) => ({
-    default: (props: object) => toElement(module.EventEditor(props as never)),
-  })),
+  import('./EventEditor').then((module) => ({ default: module.EventEditor })),
 );
 
-export function LazyEventEditor(props: EventEditorProps) {
+export function LazyEventEditor(props: ComponentProps<typeof EventEditor>) {
   return (
     <Suspense fallback={null}>
       <EventEditorView {...props} />

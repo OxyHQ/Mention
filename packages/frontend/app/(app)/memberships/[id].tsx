@@ -1,5 +1,5 @@
 import { MembershipDirectory } from '@/components/Memberships/MembershipDirectory';
-import { MembershipTierEditor } from '@/components/Memberships/MembershipTierEditor.bloom';
+import { MembershipTierEditor } from '@/components/Memberships/MembershipTierEditor';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,7 +28,6 @@ import {
 import { MembershipContentCard } from '@/components/Memberships/MembershipContentCard';
 import { MembershipComposer } from '@/components/Memberships/MembershipComposer';
 import type { MembershipCommunity, MembershipLandingResponse } from '@mention/shared-types';
-import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function MembershipCommunityScreen() {
   const params = useLocalSearchParams<{ id: string; thread?: string }>();
@@ -496,13 +495,15 @@ function MembershipManagement({
         <Text className="font-semibold text-foreground">
           {t('memberships.tiers', 'Membership tiers')}
         </Text>
-        {landing.tiers.map((tier) =>
-          toElement(
-            MembershipTierEditor({ communityId: landing.community.id, tier, onChange }),
-            tier.id,
-          ),
-        )}
-        {toElement(MembershipTierEditor({ communityId: landing.community.id, onChange }))}
+        {landing.tiers.map((tier) => (
+          <MembershipTierEditor
+            key={tier.id}
+            communityId={landing.community.id}
+            tier={tier}
+            onChange={onChange}
+          />
+        ))}
+        <MembershipTierEditor communityId={landing.community.id} onChange={onChange} />
         <Text className="font-semibold text-foreground">
           {t('memberships.reports', 'Content reports')}
         </Text>

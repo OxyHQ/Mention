@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { SEO } from '@/components/SEO';
-import { CommunityNotesScreen } from '@/components/CommunityNotes/CommunityNotesScreen.bloom';
+import { CommunityNotesScreen } from '@/components/CommunityNotes/CommunityNotesScreen';
 import { useCommunityNotesHub } from '@/hooks/useCommunityNotes';
 
 /**

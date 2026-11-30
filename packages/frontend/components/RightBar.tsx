@@ -2,12 +2,11 @@ import React, { Activity, useMemo } from 'react';
 import { useAppShellPanel } from '@oxy.so/bloom/app-shell';
 import { View, Platform, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { SearchBar } from './SearchBar.bloom';
+import { SearchBar } from './SearchBar';
 import { WidgetManager } from './widgets/WidgetManager';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { asTextStyle } from '@/types/webStyles';
 import { useTopicRailStore } from '@/stores/topicRailStore';
-import { toElement } from '@oxy.so/bloom-language/core';
 
 // `cursor` is a web-only CSS property absent from RN's `TextStyle` — author it
 // through the shared extended TextStyle and bridge at the consumption point
@@ -42,7 +41,7 @@ function RightBarContent() {
   return (
     // No column `gap` — each child owns its own bottom margin, see `BaseWidget`.
     <View className="flex-col px-[14px] pt-4">
-      {toElement(SearchBar())}
+      <SearchBar />
       <WidgetManager screenId="home" topicTerm={topicTerm} />
       {Platform.OS === 'web' && <RightBarFooter />}
     </View>
