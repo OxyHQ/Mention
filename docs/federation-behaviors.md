@@ -922,6 +922,18 @@ request with no answer. A 401, 403, 404, a redirect or a document that is not th
 post keeps that one post's claim and rests nothing. Metrics:
 `federation_origin_totals_total` (per post) and `federation_origin_request_total`.
 
+### Showing them (`FEDERATION_ORIGIN_TOTALS_DISPLAY`)
+
+`off` (default) shows Mention's own counters. `on`, once totals are being stored,
+composes them in one function (`services/engagement/shownEngagement.ts`) for post
+DTOs, the vote response and the live post room:
+`max(stored, origin - included + local)` for likes and reposts, the larger of the
+two for replies and quotes. Every reader gets the same number, a reader's own
+like or unlike moves it by exactly one, and the author's count hiding applies
+after composing. Ranking, floors, search filters, popular ordering, insights and
+`posts.stats_*` never see these totals. The likers list still names only the
+accounts Mention holds a like of.
+
 ## What the periodic jobs spend on followed accounts
 
 **Stale profiles** (`refreshStaleActors`, 50 a run every 6 h). Accounts local

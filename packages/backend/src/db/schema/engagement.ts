@@ -138,7 +138,8 @@ export const likes = pgTable(
  *    network Mention sends them to can include any (ActivityPub); for Bluesky and
  *    X it stays 0. A like mirrored FROM the origin is never counted here: it is
  *    part of the origin's total, which is why it must not be subtracted. Written
- *    only together with the totals it describes.
+ *    only together with the totals it describes, except that withdrawing a
+ *    mirrored upvote here adds one (`releaseMirroredLike`).
  *  - `local_likes`: how many of the post's `likes` rows are upvotes made on
  *    Mention (`provenance` NULL) NOW. Whoever creates the row counts them;
  *    afterwards `PostEngagementCommandService` and

@@ -12,6 +12,8 @@ import {
   type EngagementCounts,
 } from './engagementCountPrivacy';
 import { logger } from '../../utils/logger';
+import { readPostCounters } from '../../db/posts/postRepository';
+import { composeShownCounts, loadShownOrigins } from './shownEngagement';
 
 /**
  * The counters a single engagement write moved. Only the ones that actually
@@ -70,6 +72,26 @@ function buildPayload(
 }
 
 /**
+ * The counts a post's room is sent, composed with the origin's totals before the
+ * author's hiding applies. The same numbers answer every reader.
+ */
+async function shownCounts(
+  postId: string,
+  counts: PostEngagementCounts,
+): Promise<PostEngagementCounts> {
+  const { likes, boosts, replies } = counts;
+  if (likes === undefined && boosts === undefined && replies === undefined) return counts;
+  const origin = (await loadShownOrigins([postId])).get(postId);
+  if (!origin) return counts;
+  const stored = boosts === undefined ? null : await readPostCounters(postId).catch(() => null);
+  const shown = composeShownCounts(
+    { likes, reposts: boosts, federatedReposts: stored?.federatedBoostsCount, replies },
+    origin,
+  );
+  return { ...counts, likes: shown.likes, boosts: shown.reposts, replies: shown.replies };
+}
+
+/**
  * The event name clients shipped before the rename still listen for, emitted
  * beside the current one. Removed together with the other deprecated aliases.
  */
@@ -90,7 +112,11 @@ export async function broadcastPostEngagement(input: BroadcastPostEngagementInpu
   const io = getRuntimeSocketServer();
   if (!io || !input.postId) return;
 
-  const payload = buildPayload(input, await loadEngagementCountPrivacy(input.authorOxyUserId));
+  const [privacy, counts] = await Promise.all([
+    loadEngagementCountPrivacy(input.authorOxyUserId),
+    shownCounts(input.postId, input.counts),
+  ]);
+  const payload = buildPayload({ ...input, counts }, privacy);
   if (!payload) return;
 
   const room = io.to(postEngagementRoom(input.postId));

@@ -16,8 +16,9 @@
  * network ({@link materializeEngagementRelationship}) with `'origin'`. When the
  * post has a `post_origin_engagement` row, its `local_likes` (the upvotes made
  * here) moves in the same transaction, after the post's counter
- * (`db/posts/originEngagementRepository.ts` says why that order). The origin's own
- * totals in that row are never written here.
+ * (`db/posts/originEngagementRepository.ts` says why that order). A mirrored upvote
+ * withdrawn here moves `included_likes` instead, so the shown count moves by one.
+ * The origin's own totals in that row are never written here.
  *
  * ## Isolation: READ COMMITTED, deliberately
  *
@@ -46,7 +47,11 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Transaction } from '../../db/postgres';
 import type { SelectedRow } from '@oxy.so/db';
-import { isLocalLike, moveOriginLocalLikes } from '../../db/posts/originEngagementRepository';
+import {
+  isLocalLike,
+  moveOriginLocalLikes,
+  releaseMirroredLike,
+} from '../../db/posts/originEngagementRepository';
 import { bookmarks, likes } from '../../db/schema/engagement';
 import { posts } from '../../db/schema/posts';
 import {
@@ -150,6 +155,11 @@ async function inIdempotentTransaction<T>(operation: (tx: Transaction) => Promis
  */
 function asVoteValue(value: number): EngagementVoteValue {
   return value === -1 ? -1 : 1;
+}
+
+/** An upvote the origin's total holds too: mirrored from it, not made here. */
+function isMirroredUpvote(row: { value: number; provenance: string | null }): boolean {
+  return row.value === 1 && row.provenance === 'origin';
 }
 
 async function loadPost(postId: string, tx: Transaction): Promise<EngagementPostSnapshot> {
@@ -339,6 +349,7 @@ export async function votePostCommand(input: {
         [{ postId: input.postId, delta: Number(isLocal) - Number(wasLocal) }],
         tx,
       );
+      if (isMirroredUpvote(existing)) await releaseMirroredLike(input.postId, tx);
       const outboxEventId = await enqueuePostEngagementEvent(
         {
           kind: input.value === 1 ? 'post.like' : 'post.downvote',
@@ -440,6 +451,7 @@ export async function removeVoteCommand(input: {
     if (isLocalLike(existing)) {
       await moveOriginLocalLikes([{ postId: input.postId, delta: -1 }], tx);
     }
+    if (isMirroredUpvote(existing)) await releaseMirroredLike(input.postId, tx);
     const revision = Math.max(0, existing.revision) + 1;
     const outboxEventId = await enqueuePostEngagementEvent(
       {

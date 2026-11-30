@@ -551,6 +551,17 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
+    /**
+     * Whether the counts shown for an imported post (post DTOs, the vote
+     * response, the live post room) include those totals
+     * (`services/engagement/shownEngagement.ts`). `off` (default) shows
+     * Mention's own counters; turn it `on` once totals are being stored. Changes
+     * no ordering and no stored counter either way.
+     */
+    FEDERATION_ORIGIN_TOTALS_DISPLAY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'on']).default('off'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -1227,6 +1238,7 @@ export const config = {
     profileViewPolicy: environment.FEDERATION_PROFILE_VIEW_POLICY,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     originTotals: environment.FEDERATION_ORIGIN_TOTALS,
+    originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,
