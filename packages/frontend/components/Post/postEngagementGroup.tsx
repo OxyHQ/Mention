@@ -4,12 +4,10 @@ import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { PostEngagementProvider } from './PostEngagementProvider';
 import { LazyVideoReplies } from '@/components/videos/LazyVideoReplies';
 import type { PostEngagementPanel } from './postEngagementPanels';
-import { loadInsightsScreens } from '@/components/insights/loadInsightsScreens';
+import { loadPostInsightsSheet } from '@/components/insights/loadInsightsScreens';
 
 const EngagementList = lazy(() => import('./EngagementList'));
-const PostInsightsSheet = lazy(() =>
-  loadInsightsScreens().then((module) => ({ default: module.PostInsightsSheet })),
-);
+const PostInsightsSheet = lazy(loadPostInsightsSheet);
 
 /** The outer descriptor keeps the workspace's sizing/order; its children own their screens. */
 export function postEngagementGroup(

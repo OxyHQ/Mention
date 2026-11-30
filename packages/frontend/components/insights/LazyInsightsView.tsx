@@ -1,7 +1,7 @@
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { lazy, Suspense } from 'react';
 import type { InsightsViewProps } from './InsightsView';
-import { loadInsightsScreens } from './loadInsightsScreens';
+import { loadInsightsView } from './loadInsightsScreens';
 
 // The insights dashboard is served by two routes, `/insights` and
 // `/c/<handle>/insights`. Each route is its own async chunk, so a static import
@@ -11,9 +11,7 @@ import { loadInsightsScreens } from './loadInsightsScreens';
 // single chunk fetched when someone opens it.
 // The chunk is the insights one, shared with the post insights sheet and the
 // weekly recap so the chart cards they all draw with stay out of `__common`.
-const InsightsView = lazy(() =>
-  loadInsightsScreens().then((module) => ({ default: module.InsightsView })),
-);
+const InsightsView = lazy(loadInsightsView);
 
 export default function LazyInsightsView(props: InsightsViewProps) {
   return (

@@ -11,14 +11,12 @@ import { prefetchFeed } from '@/hooks/useFeedQuery';
 import { pinnedPostQueryOptions } from '@/components/Profile/pinnedPostQuery';
 import { useOpenInAllo } from '@/hooks/useOpenInAllo';
 import { postPermalink } from '@/utils/postPermalink';
-import { loadInsightsScreens } from '@/components/insights/loadInsightsScreens';
+import { loadPostInsightsSheet } from '@/components/insights/loadInsightsScreens';
 import { alloShareLinks } from '@oxy.so/allo-sdk/links';
 import { usePostInteractionsBinding, type BoundPostCommands } from './postInteractions';
 
 // The insights chunk: one async chunk for every insights surface (see `insightsScreens`).
-const PostInsightsSheet = lazy(() =>
-  loadInsightsScreens().then((module) => ({ default: module.PostInsightsSheet })),
-);
+const PostInsightsSheet = lazy(loadPostInsightsSheet);
 
 /**
  * Binds the service-backed post commands — send in Allo, sources, insights and
