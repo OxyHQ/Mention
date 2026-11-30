@@ -1212,6 +1212,8 @@
       "searchEnginesDesc": "Erlaube Suchmaschinen wie Google, dein Profil und deine Beiträge in ihren Ergebnissen zu zeigen. Ist das aus, bleiben sie auf Mention trotzdem öffentlich.",
       "showLikes": "Meine Likes im Profil anzeigen",
       "showLikesDesc": "Zeige die Beiträge, die dir gefallen haben, in einem Likes-Tab auf deinem Profil. Dein Like bleibt bei jedem Beitrag sichtbar.",
+      "showInTrends": "In Trends erscheinen",
+      "showInTrendsDesc": "Erlaube, dass dein Konto in den Trends erscheint, wenn viele Leute es erwähnen. Private Konten und Konten unter 18 Jahren erscheinen nie.",
       "allowTags": "Markierungen erlauben",
       "allowTagsDesc": "Erlaube anderen, dich in Beiträgen zu markieren",
       "allowMentions": "Erwähnungen erlauben",
@@ -3066,6 +3068,10 @@
       "daysAgo": "{{count}} T."
     },
     "peopleCount": "{{formatted}} Personen",
+    "person": {
+      "kind": "Person",
+      "mentionedBy": "Von {{formatted}} Personen erwähnt"
+    },
     "postCount": "{{formatted}} Beiträge",
     "category": {
       "news": "Nachrichten",

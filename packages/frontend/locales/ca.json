@@ -1232,6 +1232,8 @@
       "searchEnginesDesc": "Permet que cercadors com Google mostrin el teu perfil i les teves publicacions als seus resultats. Si ho desactives, continuen sent públics a Mention.",
       "showLikes": "Mostra els meus m'agrada al perfil",
       "showLikesDesc": "Mostra en una pestanya del teu perfil les publicacions que t'han agradat. El teu m'agrada continua apareixent a cada publicació.",
+      "showInTrends": "Apareix a les tendències",
+      "showInTrendsDesc": "Permet que el teu compte aparegui a les tendències quan molta gent el mencioni. Els comptes privats i els de menors de 18 anys no hi apareixen mai.",
       "allowTags": "Permet les etiquetes",
       "allowTagsDesc": "Deixa que altra gent t'etiqueti a les publicacions",
       "allowMentions": "Permet les mencions",
@@ -3094,6 +3096,10 @@
       "daysAgo": "{{count}} d"
     },
     "peopleCount": "{{formatted}} persones",
+    "person": {
+      "kind": "Persona",
+      "mentionedBy": "Mencionat per {{formatted}} persones"
+    },
     "postCount": "{{formatted}} publicacions",
     "category": {
       "news": "Notícies",

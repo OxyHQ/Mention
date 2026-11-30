@@ -1212,6 +1212,8 @@
       "searchEnginesDesc": "Google などの検索エンジンが、あなたのプロフィールと投稿を検索結果に表示できるようにします。オフにしても、Mention 上では引き続き公開されます。",
       "showLikes": "プロフィールにいいねを表示する",
       "showLikesDesc": "いいねした投稿をプロフィールの「いいね」タブに表示します。各投稿でのいいねは引き続き表示されます。",
+      "showInTrends": "トレンドに表示",
+      "showInTrendsDesc": "多くの人があなたのアカウントに言及したとき、トレンドに表示されることを許可します。非公開アカウントと18歳未満のアカウントは表示されません。",
       "allowTags": "タグ付けを許可",
       "allowTagsDesc": "他の人が投稿であなたをタグ付けできるようにします",
       "allowMentions": "メンションを許可",
@@ -3066,6 +3068,10 @@
       "daysAgo": "{{count}}日"
     },
     "peopleCount": "{{formatted}}人",
+    "person": {
+      "kind": "人物",
+      "mentionedBy": "{{formatted}}人が言及"
+    },
     "postCount": "{{formatted}}件の投稿",
     "category": {
       "news": "ニュース",

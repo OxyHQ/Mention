@@ -1212,6 +1212,8 @@
       "searchEnginesDesc": "允许 Google 等搜索引擎在搜索结果中显示你的个人主页和帖子。关闭后，它们在 Mention 上仍然公开。",
       "showLikes": "在我的主页显示我的点赞",
       "showLikesDesc": "在你的个人资料“点赞”标签页中显示你点赞过的帖子。你在每条帖子上的点赞仍会显示在该帖子上。",
+      "showInTrends": "出现在趋势中",
+      "showInTrendsDesc": "当很多人提到你的账号时，允许它出现在趋势中。私密账号和未满 18 岁的账号永远不会出现。",
       "allowTags": "允许标记",
       "allowTagsDesc": "允许他人在帖子中标记你",
       "allowMentions": "允许提及",
@@ -3066,6 +3068,10 @@
       "daysAgo": "{{count}}天"
     },
     "peopleCount": "{{formatted}} 人",
+    "person": {
+      "kind": "人物",
+      "mentionedBy": "被 {{formatted}} 人提及"
+    },
     "postCount": "{{formatted}} 条帖子",
     "category": {
       "news": "新闻",

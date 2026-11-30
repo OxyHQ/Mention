@@ -282,7 +282,7 @@ export function resolveTrendScope(
  * every trend simply starts now, which is what a first-ever batch genuinely
  * means.
  */
-async function loadTrendAppearances(
+export async function loadTrendAppearances(
   terms: readonly string[],
   calculatedAt: Date,
 ): Promise<Map<string, Date[]>> {

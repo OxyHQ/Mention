@@ -77,6 +77,7 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'privacy.hideSaveCounts': 'privacyHideSaveCounts',
   'privacy.showSensitiveContent': 'privacyShowSensitiveContent',
   'privacy.searchEngineIndexing': 'privacySearchEngineIndexing',
+  'privacy.showInTrends': 'privacyShowInTrends',
   'privacy.hiddenWords': 'privacyHiddenWords',
   'privacy.restrictedUsers': 'privacyRestrictedUsers',
   'privacy.labelPreferences.subscribedLabelers': 'privacySubscribedLabelers',
@@ -143,6 +144,7 @@ const UNSET_VALUE: Readonly<Partial<Record<WritableColumn, unknown>>> = Object.f
   privacyHideSaveCounts: false,
   privacyShowSensitiveContent: false,
   privacySearchEngineIndexing: true,
+  privacyShowInTrends: true,
   profileCoverPhotoEnabled: true,
   profileMinimalistMode: false,
   feedDiversityEnabled: true,
@@ -385,6 +387,7 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       hideSaveCounts: row.privacyHideSaveCounts,
       showSensitiveContent: row.privacyShowSensitiveContent,
       searchEngineIndexing: row.privacySearchEngineIndexing,
+      showInTrends: row.privacyShowInTrends,
       ...(row.privacyHiddenWords ? { hiddenWords: row.privacyHiddenWords } : {}),
       ...(row.privacyRestrictedUsers ? { restrictedUsers: row.privacyRestrictedUsers } : {}),
       labelPreferences: {

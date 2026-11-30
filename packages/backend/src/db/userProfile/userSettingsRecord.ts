@@ -85,6 +85,12 @@ export interface PrivacySettings {
    * sitemap.
    */
   searchEngineIndexing?: boolean;
+  /**
+   * Whether the account may be shown as a trending person because others mention
+   * it. Default `true`. `false` removes it from the trends at once. A minor or a
+   * private account is never shown whatever this says (Oxy decides that).
+   */
+  showInTrends?: boolean;
   hiddenWords?: string[];
   restrictedUsers?: string[];
   labelPreferences?: LabelPreferences;

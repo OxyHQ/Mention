@@ -839,6 +839,9 @@ const environmentSchema = z
     MERCARIA_API_URL: optionalHttpOrigin,
     MERCARIA_WEB_URL: optionalHttpOrigin,
     POST_CLASSIFICATION_ENABLED: booleanFromEnv(false),
+    // An account many people are mentioning may appear in the trends, unless it is a
+    // minor or private (Oxy decides) or the person switched it off. The off switch.
+    TREND_PEOPLE_ENABLED: booleanFromEnv(true),
 
     DISCOVERY_GATE_ROLLOUT: z.preprocess(
       emptyAsUndefined,
@@ -1530,6 +1533,9 @@ export const config = {
   },
   classification: {
     enabled: environment.POST_CLASSIFICATION_ENABLED,
+  },
+  trendPeople: {
+    enabled: environment.TREND_PEOPLE_ENABLED,
   },
   crowdSource: {
     baseUrl: environment.CROWDSOURCE_BASE_URL,
