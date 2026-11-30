@@ -11,6 +11,7 @@ import {
   Pressable,
   FlatList,
   Platform,
+  useWindowDimensions,
   type TextStyle,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -65,6 +66,8 @@ import {
   type MediaPixelSize,
 } from '@/utils/mediaTypes';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
+import { MediaBackdrop } from '@/components/common/MediaBackdrop';
+import { frameMedia, isWideWindow, type MediaRect } from '@/utils/mediaFit';
 import {
   useOpenPostEngagement,
   useVideoRepliesPanel,
@@ -174,6 +177,16 @@ function isSlideNear(
 }
 
 /**
+ * How far from the watched slide a blurred backdrop is mounted: enough to be
+ * there as a neighbour scrolls in, and no work for rows further off.
+ */
+const BACKDROP_RADIUS = 1;
+
+function isNearBackdrop(index: number, activeIndex: number, wideSlideWidth: number): boolean {
+  return wideSlideWidth > 0 && Math.abs(index - activeIndex) <= BACKDROP_RADIUS;
+}
+
+/**
  * How much media the landed video must have ahead of the playhead before the
  * neighbouring players are allowed to exist.
  *
@@ -274,6 +287,8 @@ interface VideoPost extends HydratedPost {
   posterUrl?: string;
   /** Persisted duration from content.media[] (seconds); seeds scrubber before player metadata loads. */
   durationSec?: number;
+  /** Persisted width / height from content.media[]; frames the slide on a wide window. */
+  aspectRatio?: number;
   /**
    * Persisted intrinsic pixel size from content.media[]. Gives the OS
    * Picture-in-Picture window its shape before the player reports a track — see
@@ -317,6 +332,13 @@ interface VideoItemProps {
   onMutedChange: (muted: boolean) => void;
   t: TFunction;
   windowHeight: number;
+  /**
+   * The slide's width on a wide window (`isWideWindow`), else 0. At 0 — a phone
+   * held upright — the slide keeps `item.contentFit` across its whole box.
+   */
+  wideSlideWidth: number;
+  /** Whether this slide may mount the blurred copy: the watched one and its two neighbours. */
+  nearBackdrop: boolean;
   // The signed-in viewer's id — hides the on-video follow button on the
   // author's own video.
   viewerId?: string;
@@ -357,13 +379,17 @@ interface VideoItemProps {
 const ReelPoster = memo<{
   posterUrl?: string;
   contentFit: ReelContentFit;
+  /** The whole picture sits over the row's backdrop, which this must not cover. */
+  framed: boolean;
   posterFailed: boolean;
   onPosterError: () => void;
+  /** Reports the poster's own shape, for a video whose shape was never stored. */
+  onPosterShape: (aspectRatio: number) => void;
   theme: ReturnType<typeof useTheme>;
-}>(({ posterUrl, contentFit, posterFailed, onPosterError, theme }) => (
+}>(({ posterUrl, contentFit, framed, posterFailed, onPosterError, onPosterShape, theme }) => (
   <View
     style={styles.posterLayer}
-    className={contentFit === 'contain' ? 'bg-black' : 'bg-muted'}
+    className={framed ? undefined : contentFit === 'contain' ? 'bg-black' : 'bg-muted'}
     pointerEvents="none"
   >
     {posterUrl && !posterFailed ? (
@@ -373,6 +399,7 @@ const ReelPoster = memo<{
         contentFit={contentFit}
         cachePolicy="memory-disk"
         priority="high"
+        onLoad={(event) => onPosterShape(event.source.width / event.source.height)}
         onError={onPosterError}
       />
     ) : (
@@ -385,6 +412,8 @@ ReelPoster.displayName = 'ReelPoster';
 
 interface ActiveVideoSurfaceProps extends Omit<ReelChromeParams, 'player' | 'restartOnActivate'> {
   contentFit: ReelContentFit;
+  /** Where the whole video sits on a wide window; absent, it takes the slide. */
+  mediaRect?: MediaRect;
   // How much of the surface's bottom edge the floating BottomBar covers. The
   // scrubber is the overlay's SIBLING, so it does not inherit the overlay's
   // own bottom padding and has to lift itself clear of the bar.
@@ -402,6 +431,7 @@ interface ActiveVideoSurfaceProps extends Omit<ReelChromeParams, 'player' | 'res
    */
   posterFailed: boolean;
   onPosterError: () => void;
+  onPosterShape: (aspectRatio: number) => void;
 }
 
 /**
@@ -449,9 +479,11 @@ const ReelSurface: React.FC<
   videoUrl,
   fallbackVideoUrl,
   contentFit,
+  mediaRect,
   posterUrl,
   posterFailed,
   onPosterError,
+  onPosterShape,
   initialDurationSec,
   intrinsicSize,
   isActive,
@@ -599,7 +631,9 @@ const ReelSurface: React.FC<
       <MediaFlightHost
         id={flightId ?? reelHostId(postId)}
         content={flightContent}
-        style={StyleSheet.absoluteFill}
+        // Sized to the video itself when framed: a native video view paints
+        // its own bars, which would cover the backdrop.
+        style={mediaRect ? [styles.mediaRect, mediaRect] : StyleSheet.absoluteFill}
         contentFit={contentFit}
         renderVideo={renderReelVideo}
         pointerEvents="none"
@@ -609,8 +643,10 @@ const ReelSurface: React.FC<
         <ReelPoster
           posterUrl={posterUrl}
           contentFit={contentFit}
+          framed={mediaRect !== undefined}
           posterFailed={posterFailed}
           onPosterError={onPosterError}
+          onPosterShape={onPosterShape}
           theme={theme}
         />
       )}
@@ -774,6 +810,8 @@ const VideoItem = memo<VideoItemProps>(
     onMutedChange,
     t,
     windowHeight,
+    wideSlideWidth,
+    nearBackdrop,
     viewerId,
     ownsSession,
     sessionActive,
@@ -794,11 +832,30 @@ const VideoItem = memo<VideoItemProps>(
     // "You Might Not Need an Effect" adjust-during-render form, same as the
     // source reset in `useReelChrome`.
     const [posterFailed, setPosterFailed] = useState(false);
+    // Stands in for a shape that was never stored. Learned once, like the
+    // failure above, and for the same poster.
+    const [posterShape, setPosterShape] = useState<number>();
     const [prevPosterUrl, setPrevPosterUrl] = useState(item.posterUrl);
     if (prevPosterUrl !== item.posterUrl) {
       setPrevPosterUrl(item.posterUrl);
       setPosterFailed(false);
+      setPosterShape(undefined);
     }
+    const handlePosterShape = useCallback(
+      (aspectRatio: number) => {
+        if (item.aspectRatio === undefined) setPosterShape(aspectRatio);
+      },
+      [item.aspectRatio],
+    );
+    // On a wide window a video far from the slide's shape is shown whole, with
+    // the blurred poster beside it; at width 0 `frameMedia` answers nothing and
+    // the slide is drawn as on a phone held upright.
+    const framing = frameMedia(item.aspectRatio ?? posterShape, {
+      width: wideSlideWidth,
+      height: windowHeight,
+    });
+    const contentFit = framing?.contentFit ?? item.contentFit;
+    const mediaRect = framing?.rect;
     // A load that failed once must not condemn the slide for the whole session.
     // `videoError` unmounts the surface and paints "Video unavailable", the row
     // stays mounted three slides behind the active one, and nothing cleared it —
@@ -859,6 +916,11 @@ const VideoItem = memo<VideoItemProps>(
         className="web:h-full"
         style={[styles.videoContainer, Platform.OS === 'web' ? null : { height: windowHeight }]}
       >
+        {/* One element for both sides of the live-player window, so crossing it
+            never remounts the blur. */}
+        {mediaRect && nearBackdrop && item.posterUrl && !posterFailed ? (
+          <MediaBackdrop uri={item.posterUrl} />
+        ) : null}
         {canRenderPlayer ? (
           <ActiveVideoSurface
             key={item.mediaId ?? item.videoUrl}
@@ -867,9 +929,11 @@ const VideoItem = memo<VideoItemProps>(
             videoUrl={item.videoUrl}
             fallbackVideoUrl={item.fallbackVideoUrl}
             posterUrl={item.posterUrl}
-            contentFit={item.contentFit}
+            contentFit={contentFit}
+            mediaRect={mediaRect}
             posterFailed={posterFailed}
             onPosterError={handlePosterError}
+            onPosterShape={handlePosterShape}
             initialDurationSec={item.durationSec}
             intrinsicSize={item.intrinsicSize}
             isActive={isActive}
@@ -898,9 +962,11 @@ const VideoItem = memo<VideoItemProps>(
           <>
             <ReelPoster
               posterUrl={item.posterUrl}
-              contentFit={item.contentFit}
+              contentFit={contentFit}
+              framed={mediaRect !== undefined}
               posterFailed={posterFailed}
               onPosterError={handlePosterError}
+              onPosterShape={handlePosterShape}
               theme={theme}
             />
             {videoError && (
@@ -1083,6 +1149,10 @@ export default function VideosScreen() {
   const interactions = usePostInteractions();
   const router = useRouter();
   const [WINDOW_HEIGHT, setViewportHeight] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const windowSize = useWindowDimensions();
+  // 0 keeps the full-screen reel of a phone held upright.
+  const wideSlideWidth = isWideWindow(windowSize) ? viewportWidth : 0;
   const pagerRef = useRef<ScreenPagerHandle>(null);
   const panelRouter = useOptionalPanelRouter();
   const inDeck = Boolean(panelRouter);
@@ -1196,6 +1266,7 @@ export default function VideosScreen() {
         createdAt: post.metadata.createdAt,
         videoUrl,
         contentFit,
+        aspectRatio,
         fallbackVideoUrl,
         posterUrl: resolvePosterUrl(selected),
         durationSec: readMediaDurationSec(selected),
@@ -1768,6 +1839,8 @@ export default function VideosScreen() {
         onMutedChange={handleMuteChange}
         t={t}
         windowHeight={WINDOW_HEIGHT}
+        wideSlideWidth={wideSlideWidth}
+        nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
         viewerId={viewerId}
         ownsSession={item.id === pipOwnerId}
         sessionActive={pipOwnerId !== null}
@@ -1794,6 +1867,7 @@ export default function VideosScreen() {
       handleMuteChange,
       t,
       WINDOW_HEIGHT,
+      wideSlideWidth,
       viewerId,
       pipOwnerId,
       sessionSource,
@@ -1859,11 +1933,12 @@ export default function VideosScreen() {
       >
         <View
           className="w-full native:flex-1"
-          onLayout={
-            Platform.OS === 'web'
-              ? undefined
-              : (event) => setViewportHeight(event.nativeEvent.layout.height)
-          }
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            setViewportWidth(width);
+            // Web takes each page's height from Bloom's pager.
+            if (Platform.OS !== 'web') setViewportHeight(height);
+          }}
         >
           {/* The reel publishes its own viewability (the snapped slide) to the
                   playback authority. A context provider renders no view, so the
@@ -1906,6 +1981,8 @@ export default function VideosScreen() {
                       onMutedChange={handleMuteChange}
                       t={t}
                       windowHeight={viewportHeight}
+                      wideSlideWidth={wideSlideWidth}
+                      nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
                       viewerId={viewerId}
                       ownsSession={item.id === pipOwnerId}
                       sessionActive={pipOwnerId !== null}
@@ -2007,6 +2084,9 @@ const styles = StyleSheet.create({
   poster: {
     width: '100%',
     height: '100%',
+  },
+  mediaRect: {
+    position: 'absolute',
   },
   tapLayer: {
     ...StyleSheet.absoluteFill,

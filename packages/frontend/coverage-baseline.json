@@ -321,6 +321,7 @@
     "utils/linkPreviewImage.ts": {"statements":[1,1],"branches":[2,2],"functions":[1,1],"lines":[1,1]},
     "utils/linkifyPattern.ts": {"statements":[13,14],"branches":[7,8],"functions":[2,2],"lines":[10,10]},
     "utils/localFederatedHandle.ts": {"statements":[1,1],"branches":[0,0],"functions":[1,1],"lines":[1,1]},
+    "utils/mediaFit.ts": {"statements":[16,16],"branches":[18,18],"functions":[3,3],"lines":[13,13]},
     "utils/mediaTypes.ts": {"statements":[12,18],"branches":[18,29],"functions":[4,7],"lines":[10,15]},
     "utils/mediaUrls.ts": {"statements":[35,37],"branches":[23,24],"functions":[3,3],"lines":[33,34]},
     "utils/mentionSearch.ts": {"statements":[79,79],"branches":[59,60],"functions":[12,12],"lines":[63,63]},

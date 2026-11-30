@@ -9,6 +9,7 @@ import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { Link, type Href } from '@/lib/navigation/router';
 import { formatDuration } from '@/utils/formatDuration';
+import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
 import type { VideoPreview } from './watchVideo';
@@ -24,7 +25,7 @@ export function VideoPreviewCard({
   locale: string;
   t: TFunction;
 }) {
-  const { post, mediaIndex, poster, duration } = video;
+  const { post, mediaIndex, poster, duration, aspectRatio } = video;
   const handle = getNormalizedUserHandle(post.user);
   const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
   const title =
@@ -55,10 +56,12 @@ export function VideoPreviewCard({
         <View
           className={`${thumbnailSize} w-full items-center justify-center overflow-hidden rounded-xl bg-muted`}
         >
-          {poster && !isVideoWarned(post) ? (
+          {!poster || isVideoWarned(post) ? (
+            <RiVideoLine size="md" color="currentColor" />
+          ) : clip ? (
             <Image source={poster} contentFit="cover" style={{ width: '100%', height: '100%' }} />
           ) : (
-            <RiVideoLine size="md" color="currentColor" />
+            <PosterWithBackdrop uri={poster} boxAspectRatio={16 / 9} aspectRatio={aspectRatio} />
           )}
           {duration !== undefined && !clip && (
             <Text className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white">
