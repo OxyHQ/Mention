@@ -1,5 +1,6 @@
 import { config } from '../config';
 import { getQueueConnection } from '../queue/connection';
+import { observeHealthCheck } from '../runtime/socketDrain';
 import { isSocketRedisAdapterReady } from '../runtime/socketRedisAdapter';
 import { Router } from 'express';
 import { checkPostgresHealth } from '../db/postgres';
@@ -33,8 +34,18 @@ router.get('/health/live', (_req, res) => {
  * `dependencies` reports only stores this process actually opens; reporting one
  * it never opens would be inventing a status, and gating on one would let a
  * store no request touches drain the fleet through `/health/ready`.
+ *
+ * ## Warm-up
+ *
+ * A new task listens before it is warm (`runtime/warmup.ts`): `phase` is
+ * `warming` and this answers 503 until the warm-up ends, while `/health/live`
+ * answers 200 throughout. The edge target group checks this path.
+ *
+ * Every check is also reported to the drain watch (`runtime/socketDrain.ts`),
+ * which reads the ALB going quiet as the start of a deregistration.
  */
-router.get('/health/ready', async (_req, res) => {
+router.get('/health/ready', async (req, res) => {
+  observeHealthCheck(req.get('user-agent'));
   const runtime = getRuntimeHealthState();
   const postgresReady = await checkPostgresHealth();
   const redis = getRedisStats();

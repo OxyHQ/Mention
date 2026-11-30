@@ -22,6 +22,8 @@ import { PresenceRegistry } from './src/runtime/presenceRegistry';
 import { presencePolicy } from './src/services/notifications/presencePolicy';
 import { createSocketIoServer, createSocketNamespaces } from './src/runtime/socketIoServer';
 import { registerSocketHandlers } from './src/runtime/socketHandlers';
+import { collectConnections, startDrainWatch } from './src/runtime/socketDrain';
+import { warmUpRuntime } from './src/runtime/warmup';
 import { attachSocketRedisAdapter } from './src/runtime/socketRedisAdapter';
 import { setRuntimeSocketServer } from './src/runtime/socketServer';
 import { DistributedPresenceService } from './src/services/notifications/DistributedPresenceService';
@@ -36,6 +38,7 @@ import {
   markMigrationsComplete,
   markRuntimeNotReady,
   markRuntimeReady,
+  markRuntimeWarming,
 } from './src/utils/runtimeHealth';
 
 // Registered before bootstrap starts any asynchronous work; the imports above
@@ -83,7 +86,8 @@ const presence = new PresenceRegistry({
 if (!isWorker) presence.startHousekeeping();
 
 const namespaces = createSocketNamespaces(io, oxy);
-for (const namespace of [io.of('/'), ...Object.values(namespaces)]) {
+const clientNamespaces = [io.of('/'), ...Object.values(namespaces)];
+for (const namespace of clientNamespaces) {
   namespace.on('connection', (socket: Socket) => activity.observeSocket(socket));
 }
 if (!isWorker) registerSocketHandlers(io, namespaces, presence);
@@ -137,17 +141,24 @@ const bootServer = async () => {
     await startBackgroundJobs(splitProcess);
   }
 
-  // Start server after all async setup is complete
-  server.listen(PORT, '0.0.0.0', () => {
-    markRuntimeReady();
-    logger.info(`Server running at http://localhost:${PORT}`);
-  });
+  // Listen once all async setup is complete, so `/health/live` answers while
+  // the warm-up runs; readiness stays 503 (`phase: warming`) until it ends.
+  await new Promise<void>((resolve) => server.listen(PORT, '0.0.0.0', resolve));
+  logger.info(`Server running at http://localhost:${PORT}`);
+  markRuntimeWarming();
+  await warmUpRuntime(oxy);
+  markRuntimeReady();
+
+  // The ALB closes a draining task's sockets all at once; this spreads them out
+  // first. Only HTTP roles hold client connections.
+  if (!isWorker) startDrainWatch(() => collectConnections(clientNamespaces));
 };
 
 registerGracefulShutdown({
   stopActivity: () => activity.stop(),
   server,
   io,
+  clientConnections: () => collectConnections(clientNamespaces),
   presence,
   stopUserInvalidationSubscriber: async () => {
     if (!userInvalidationSubscriber) return;
