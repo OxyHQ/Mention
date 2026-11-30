@@ -41,7 +41,6 @@ import { backOffOriginHost, claimOriginReads, releaseOriginClaims } from './limi
 import { type OriginObservation, recordOriginTotals, refreshIntervalMs } from './record';
 import { isHostHeld } from './hostHold';
 import { reserveProcessRead, resetLocalGuard } from './localGuard';
-import { tallyOrigin } from './tally';
 import { type OriginPost, originTarget, type OriginTarget } from './target';
 
 export const MAX_PENDING_REFRESHES = 200;
@@ -178,7 +177,6 @@ function rememberAttempt(postId: string): void {
 }
 
 function countRequest(source: PostOriginSource, result: string): void {
-  tallyOrigin('request', source, result);
   metrics.incrementCounter('federation_origin_request_total', 1, {
     mode: config.federation.originTotals,
     source,
@@ -188,7 +186,6 @@ function countRequest(source: PostOriginSource, result: string): void {
 
 function countPost(source: PostOriginSource, result: string, amount = 1): void {
   if (amount === 0) return;
-  tallyOrigin('view', source, result, amount);
   metrics.incrementCounter('federation_origin_totals_total', amount, {
     mode: config.federation.originTotals,
     source,

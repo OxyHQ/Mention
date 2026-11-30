@@ -1,5 +1,4 @@
 import { config } from '../config';
-import { originStatus } from '../connectors/originEngagement/status';
 import { getQueueConnection } from '../queue/connection';
 import { isSocketRedisAdapterReady } from '../runtime/socketRedisAdapter';
 import { Router } from 'express';
@@ -58,15 +57,6 @@ router.get('/health/ready', async (_req, res) => {
       redis: redis.connected ? 'ready' : 'degraded',
     },
   });
-});
-
-/**
- * The origin engagement totals as they run: switches, table size and hourly
- * fleet counts (`connectors/originEngagement/status.ts`). Public aggregates.
- */
-router.get('/health/origin-engagement', async (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  res.status(200).json(await originStatus());
 });
 
 export default router;

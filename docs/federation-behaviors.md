@@ -937,26 +937,6 @@ to 6 h) and gives the claim back, as does a request with no answer. A 401, 403, 
 post keeps that one post's claim and rests nothing. Metrics:
 `federation_origin_totals_total` (per post) and `federation_origin_request_total`.
 
-### Watching it without the metrics (`GET /health/origin-engagement`)
-
-Public, aggregates only: the two switches, the table's size (Postgres' row
-estimate and bytes) and the fleet's counts for the current hour, the previous one
-and the last 24 (`tally.ts`, hourly Redis hashes with a TTL, written every 15 s).
-A key is `<mode>:<import|view|request>:<source>:<result>`. `counts` is `null`
-without Redis. Each process computes the answer at most every 15 s.
-
-| Read                                                                       | Healthy           | Look closer                                                       |
-| -------------------------------------------------------------------------- | ----------------- | ----------------------------------------------------------------- |
-| `enforce:import:*:created`, `updated`; `enforce:view:*:created`, `updated` | rising            | none after an hour of traffic                                     |
-| `enforce:request:*:ok`                                                     | most requests     | `throttled`, `http-4xx`, `http-5xx`, `unreachable` outweighing it |
-| `*:failed`                                                                 | absent            | any sustained count: a write is erroring                          |
-| `deferred`                                                                 | rare              | steady: Oxy is not answering the account lookup                   |
-| `dropped`                                                                  | rare              | steady: imports outrun the one writer per process                 |
-| `table.bytes`                                                              | about 240 B a row | growth far beyond the rows written                                |
-
-`allowance`, `host-rate`, `network-rate` and `backoff` are budgets refusing, not
-errors.
-
 ### Showing them (`FEDERATION_ORIGIN_TOTALS_DISPLAY`)
 
 `off` (default) shows Mention's own counters. `on`, once totals are being stored,

@@ -19,7 +19,6 @@ import { metrics } from '../../utils/metrics';
 import { findPostsByFederatedObjects } from '../shared/upstreamPostKey';
 import { hasOriginTotal, type OriginCounts } from './counts';
 import { type OriginObservation, recordOriginTotals } from './record';
-import { tallyOrigin } from './tally';
 import { isOriginCountable, payloadSpeaksForOrigin } from './target';
 
 export const MAX_PENDING_CAPTURES = 2_000;
@@ -69,7 +68,6 @@ function countCapture(
     post,
     result,
   });
-  tallyOrigin('import', source, result, amount);
 }
 
 /**

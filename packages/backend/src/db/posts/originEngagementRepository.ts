@@ -92,22 +92,6 @@ export async function releaseMirroredLike(postId: string, tx: Transaction): Prom
     .where(eq(postOriginEngagement.postId, postId));
 }
 
-/**
- * How large the table is, from the catalog: no row is read. The row count is
- * Postgres' estimate, `null` until the table is first analyzed.
- */
-export async function readOriginTableSize(): Promise<{
-  estimatedRows: number | null;
-  bytes: number;
-}> {
-  const [row] = await getDb().execute<{ rows: string; bytes: string }>(sql`
-    select reltuples::bigint::text as rows, pg_total_relation_size(oid)::text as bytes
-    from pg_class where oid = 'post_origin_engagement'::regclass
-  `);
-  const rows = Number(row?.rows ?? -1);
-  return { estimatedRows: rows < 0 ? null : rows, bytes: Number(row?.bytes ?? 0) };
-}
-
 /** Consecutive misses after which a row stops being written for them. */
 export const MAX_MISS_COUNT = 3;
 
