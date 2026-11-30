@@ -380,8 +380,8 @@ statement has a 500 ms timeout. A failed read leaves the decision as it is with
 the switch `off`, is counted in `quality_evidence_unavailable_total{consumer}`,
 and rests that task's reads, longer each time in a row.
 
-**Switching.** As `QUALITY_STORE`: name `QUALITY_SIGNALS` in
-`TASK_ENV_OVERRIDES_JSON` and deploy. There is little to consult unless
+**Switching.** As `QUALITY_STORE`: set the repository variable `QUALITY_SIGNALS`
+and redeploy the backend configuration. There is little to consult unless
 `QUALITY_STORE` has been writing.
 
 ## Read-Surface Safety Gating

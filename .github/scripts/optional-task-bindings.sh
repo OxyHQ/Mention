@@ -129,7 +129,8 @@ switch_values() {
       ;;
     FEDERATION_ORIGIN_TOTALS_DISPLAY) echo 'off on' ;;
     FEDERATION_SIGNATURE_POLICY) echo 'report off enforce' ;;
-    FEDERATION_ORIGIN_PEOPLE | FEDERATION_ORIGIN_CHANGES | QUALITY_STORE) echo 'off shadow enforce' ;;
+    FEDERATION_ORIGIN_PEOPLE | FEDERATION_ORIGIN_CHANGES | QUALITY_STORE | \
+      QUALITY_SIGNALS) echo 'off shadow enforce' ;;
     QUALITY_ACCOUNT_REVIEW) echo 'true false' ;;
     *) return 1 ;;
   esac
