@@ -45,7 +45,7 @@ import { TagsMentionsScreen as Page22 } from './pages/privacy/tags-mentions.bloo
 import Page23 from './pages/privacy';
 import Page24 from './pages/thread-preferences';
 import EditProfilePage from './pages/edit-profile';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface MentionSettingsPages {
   pages: Record<string, SettingsModalPage>;

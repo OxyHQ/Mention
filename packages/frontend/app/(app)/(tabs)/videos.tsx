@@ -106,7 +106,7 @@ import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // ── Tuning constants ─────────────────────────────────────────────
 // One-screen vertical pager: keep the live-player window tight so only the

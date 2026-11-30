@@ -18,7 +18,7 @@ import ScheduledPostsList from './ScheduledPostsList';
 import ScheduledPostPreview from './ScheduledPostPreview';
 import ServerDraftPreview from './ServerDraftPreview';
 import { DraftPreview } from './DraftPreview.bloom';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('UnpublishedSheet');
 

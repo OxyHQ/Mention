@@ -44,7 +44,7 @@ import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels'
 import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
 
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const IS_WEB = Platform.OS === 'web';
 

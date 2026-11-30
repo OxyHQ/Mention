@@ -8,7 +8,7 @@ import { TrendsWidget } from './TrendsWidget';
 import { LiveRoomsWidget } from './LiveRoomsWidget';
 import { TopicRailWidgets } from '../topic/TopicWidgets';
 import { createLogger } from '@oxy.so/core/logger';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('WidgetManager');
 

@@ -36,7 +36,7 @@ import type {
   PreviewOutcome,
 } from '@/lib/payments/checkoutPreview';
 import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry.bloom';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Local memory-only adapter. This file deliberately has no payment, storage or entitlement APIs. */
 export function LocalCheckoutPreview({

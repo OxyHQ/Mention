@@ -10,7 +10,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const VOTE_STYLE_OPTIONS: {
   value: VoteStyle;

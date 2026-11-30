@@ -8,7 +8,7 @@ import { RadioIndicator } from '@oxy.so/bloom/radio-indicator';
 import { RowIcon } from '@/components/settings/RowIcon';
 import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup.bloom';
 import { useThreadPreferencesStore } from '@/hooks/useThreadPreferences';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function ReplyPreferencesSheet() {
   const { t } = useTranslation();

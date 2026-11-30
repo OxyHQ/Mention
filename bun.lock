@@ -108,8 +108,8 @@
         "@oxy.so/bloom": "catalog:",
         "@oxy.so/bloom-avatar-native": "0.1.2",
         "@oxy.so/bloom-data": "catalog:",
-        "@oxy.so/bloom-language": "2.6.0",
-        "@oxy.so/bloom-language-compiler": "1.13.0",
+        "@oxy.so/bloom-language": "2.7.0",
+        "@oxy.so/bloom-language-compiler": "1.14.0",
         "@oxy.so/contracts": "catalog:",
         "@oxy.so/core": "catalog:",
         "@oxy.so/expo-splash": "^1.1.0",
@@ -1079,21 +1079,21 @@
 
     "@oxy.so/bloom-data": ["@oxy.so/bloom-data@0.1.2", "", { "peerDependencies": { "react": ">=19.0.0" } }, "sha512-9Ja6weKfKEULgZCOgHSPIDnjcwdDj49OxiG9nPx3XM2A97752mYhvttHdR+qtWpk3HIRkQ57YEfEijeiEOq8WA=="],
 
-    "@oxy.so/bloom-language": ["@oxy.so/bloom-language@2.6.0", "", { "peerDependencies": { "@expo/ui": ">=58.0.0", "@oxy.so/bloom": ">=23.9.1", "expo": "*", "expo-blur": "*", "expo-glass-effect": ">=58.0.0", "expo-router": ">=58.0.0", "react": ">=19.0.0", "react-native": ">=0.81.0", "react-native-reanimated": ">=4.6.0", "react-native-safe-area-context": ">=5.0.0" }, "optionalPeers": ["@expo/ui", "expo", "expo-blur", "expo-glass-effect", "expo-router"] }, "sha512-DiJPvUmKVtqXWJqyORRTXCejBq51UX3OpzNEd5ZHrv++y6l6ovnIIT9ZvXVO7yqBHoZYDQuqDk/t3p5DtgYX5w=="],
+    "@oxy.so/bloom-language": ["@oxy.so/bloom-language@2.7.0", "", { "peerDependencies": { "@expo/ui": ">=58.0.0", "@oxy.so/bloom": ">=23.9.1", "expo": "*", "expo-blur": "*", "expo-glass-effect": ">=58.0.0", "expo-router": ">=58.0.0", "react": ">=19.0.0", "react-native": ">=0.81.0", "react-native-reanimated": ">=4.6.0", "react-native-safe-area-context": ">=5.0.0" }, "optionalPeers": ["@expo/ui", "expo", "expo-blur", "expo-glass-effect", "expo-router"] }, "sha512-7kkJyQPrkbULrWAz5hVKLWIL3VykJkdR6862oiTlAB5K/JCDnHmBoC0k14IloCrxC7jpnhR7Du1j3vnP/I1NJg=="],
 
-    "@oxy.so/bloom-language-compiler": ["@oxy.so/bloom-language-compiler@1.13.0", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.31" }, "optionalDependencies": { "@oxy.so/bloom-language-compiler-darwin-arm64": "1.13.0", "@oxy.so/bloom-language-compiler-darwin-x64": "1.13.0", "@oxy.so/bloom-language-compiler-linux-arm64-gnu": "1.13.0", "@oxy.so/bloom-language-compiler-linux-x64-gnu": "1.13.0", "@oxy.so/bloom-language-compiler-wasm32-wasi": "1.13.0", "@oxy.so/bloom-language-compiler-win32-x64-msvc": "1.13.0" }, "peerDependencies": { "metro-source-map": ">=0.83.0" }, "bin": { "bloomc": "js/bloomc.js", "bloom-lang-dts": "js/dts.js", "bloom-lang-check": "js/check.js" } }, "sha512-/EUAE+Iygzgtvfzbgn0i1JK1syIlOkMnqoHZJMfB1Ools04P6Ur37YjAq0FAHiGuXGC3WDXDcGuPzEwSbWLDZA=="],
+    "@oxy.so/bloom-language-compiler": ["@oxy.so/bloom-language-compiler@1.14.0", "", { "dependencies": { "@jridgewell/trace-mapping": "0.3.31" }, "optionalDependencies": { "@oxy.so/bloom-language-compiler-darwin-arm64": "1.14.0", "@oxy.so/bloom-language-compiler-darwin-x64": "1.14.0", "@oxy.so/bloom-language-compiler-linux-arm64-gnu": "1.14.0", "@oxy.so/bloom-language-compiler-linux-x64-gnu": "1.14.0", "@oxy.so/bloom-language-compiler-wasm32-wasi": "1.14.0", "@oxy.so/bloom-language-compiler-win32-x64-msvc": "1.14.0" }, "peerDependencies": { "metro-source-map": ">=0.83.0" }, "bin": { "bloomc": "js/bloomc.js", "bloom-lang-dts": "js/dts.js", "bloom-lang-check": "js/check.js" } }, "sha512-UXlqTxWUev2zGeBzMXVvsJFAjFiEfay6812ocs9SILWNU8WsHFH5OBf/eWtTYSO0R5WWTuyhOtJhBb8Aoo02lA=="],
 
-    "@oxy.so/bloom-language-compiler-darwin-arm64": ["@oxy.so/bloom-language-compiler-darwin-arm64@1.13.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-k9+aZC3fzXSvjY2vWFE5DkhqfodVa0zaVHeLizYvihp2XBPfuW0hM1ddb6V6k9mTwi5P4GYd8cedx1k2Cy8Emw=="],
+    "@oxy.so/bloom-language-compiler-darwin-arm64": ["@oxy.so/bloom-language-compiler-darwin-arm64@1.14.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-6Aw+rEnnIQmWuUU8hpxpKZQGnOdMAPzIRz1Qpl7lJak9Iq4pWxfk/Z2oKi3ejI6v1jFY0p8+wCxZEi/75n6eEg=="],
 
-    "@oxy.so/bloom-language-compiler-darwin-x64": ["@oxy.so/bloom-language-compiler-darwin-x64@1.13.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-LofR5bjh6bXaNV7BD02SfzddoctcKfznXS0cmhtrb0YZtNX04c60UsdhNRXe+pq5uOVSKX8Hs7kMgnhW1h3+TQ=="],
+    "@oxy.so/bloom-language-compiler-darwin-x64": ["@oxy.so/bloom-language-compiler-darwin-x64@1.14.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-5HHZh6MTdcyHEqQrADEb/qM2GN0V35KKaKt/sH7YlHphghjfrJw4526PQFZCelg306Slb3n0gG219ylZzcMs0A=="],
 
-    "@oxy.so/bloom-language-compiler-linux-arm64-gnu": ["@oxy.so/bloom-language-compiler-linux-arm64-gnu@1.13.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-zHligp58TGW4rYak8vvXyFWfpKT8G2bUTbZeq+0MiVGrKKrrjIHu3qN3BsgSRn7ofgEBW5tg11Ajr/NCX1Whuw=="],
+    "@oxy.so/bloom-language-compiler-linux-arm64-gnu": ["@oxy.so/bloom-language-compiler-linux-arm64-gnu@1.14.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-FGzoGBLch6iuJcw9yXpZbmmdE8m8HQwBq7DABq7g84rZopOsZs+AED98/FSqxi5NtRiuugpL9JAkMOES61FejA=="],
 
-    "@oxy.so/bloom-language-compiler-linux-x64-gnu": ["@oxy.so/bloom-language-compiler-linux-x64-gnu@1.13.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-dTc13dDPlif+HDFlgvU+OjhayKPvJmUGZB01BOxLU4yiW+ucmZnooA1ce2Igps0bA702D6uOSL1HPWjCLEii4g=="],
+    "@oxy.so/bloom-language-compiler-linux-x64-gnu": ["@oxy.so/bloom-language-compiler-linux-x64-gnu@1.14.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-oEnhHpacuA6tVNLiQT7uOaO9s3TpcFQg+DCCFG4TMxATu5NpJUQnHjT6GwAzWzQ4Ay6TbPLSumAcxBXpuzLj0g=="],
 
-    "@oxy.so/bloom-language-compiler-wasm32-wasi": ["@oxy.so/bloom-language-compiler-wasm32-wasi@1.13.0", "", { "dependencies": { "@emnapi/core": "2.0.0-beta.3", "@emnapi/runtime": "2.0.0-beta.3", "@napi-rs/wasm-runtime": "~1.2.7" }, "cpu": "none" }, "sha512-PqEUCSQY2m0UcYnZolH3A+XPjgrdyysqjFqgSjg6BWCoNWTuDTgPew7sEvuM6lxMt1RPoZBn0uVA9hxB2MkJKQ=="],
+    "@oxy.so/bloom-language-compiler-wasm32-wasi": ["@oxy.so/bloom-language-compiler-wasm32-wasi@1.14.0", "", { "dependencies": { "@emnapi/core": "2.0.0-beta.3", "@emnapi/runtime": "2.0.0-beta.3", "@napi-rs/wasm-runtime": "~1.2.7" }, "cpu": "none" }, "sha512-tCaPe+cVJPqZ4gHnagWq3vl+jkw/uFHzNNyyilf6wCAMq8vuwqUcGnNNqY+ULdz0gRGjGefHlWhbZqmo2kkzNg=="],
 
-    "@oxy.so/bloom-language-compiler-win32-x64-msvc": ["@oxy.so/bloom-language-compiler-win32-x64-msvc@1.13.0", "", { "os": "win32", "cpu": "x64" }, "sha512-MGioAJ35/5Gtq63O2RWXpaj1ODSiOPsUsoVF6q4bYSQoipXeepOqjlDbKb39sT4WaFooL4PGclCHo7pUdtSmuA=="],
+    "@oxy.so/bloom-language-compiler-win32-x64-msvc": ["@oxy.so/bloom-language-compiler-win32-x64-msvc@1.14.0", "", { "os": "win32", "cpu": "x64" }, "sha512-7fY+1VoDrJtQ3OzuNTODGL/srQca1h7lXpiKm9ak5Z0+dYmcGEjpCLKikXTdcmJT0X7QVOhX+tz6o9qGYrfAUQ=="],
 
     "@oxy.so/contracts": ["@oxy.so/contracts@7.9.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-H1YnShl1FiBBPRSIw+lJ5NBt+AxPKrmVcY7cgbMU6yIaA1BhmFTKEwW3vN2kqwOg8YEmK6KciOUY3x2qO/Q/9Q=="],
 
