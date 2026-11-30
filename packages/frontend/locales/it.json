@@ -1131,8 +1131,8 @@
       "usernameChanges": "Modifiche del nome utente",
       "website": "Sito web",
       "trust": "Fiducia",
-      "trustLevel": "Livello di fiducia",
-      "trustLevelValue": "Livello {{level}} su 4"
+      "trustScore": "Percentuale di fiducia",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Persone che potresti conoscere"
@@ -3656,12 +3656,12 @@
   "trust": {
     "explainer": {
       "title": "Badge di fiducia",
-      "thisAccount": "Questo account è al livello {{level}} su 4.",
+      "thisAccount": "Questo account ha guadagnato il {{score}}% di fiducia.",
       "meaning": "Il badge mostra la reputazione che un account si è guadagnato: grazie al sostegno di persone fidate, essendo una persona reale verificata e aiutando a moderare.",
-      "levels": "I livelli da 1 a 4 sono sfumature dello stesso badge, dal grigio al blu. Più è blu, più reputazione si è guadagnato l'account.",
+      "scale": "Il badge mostra una percentuale dall'1% al 100% guadagnata con la reputazione. Più è alta, più il badge è blu.",
       "notForSale": "Nessuno può comprare questo badge né riceverlo in regalo. Non è in vendita e lo staff non può assegnarlo. Riflette solo la reputazione guadagnata.",
       "noBadge": "Nessun badge significa che non c'è ancora reputazione. Non è un segno di cattiva reputazione.",
-      "yourLevel": "Per vedere il tuo livello, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni reputazione.",
+      "yourScore": "Per vedere la tua percentuale, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni reputazione.",
       "earnTitle": "Cosa fa guadagnare reputazione",
       "done": "Ho capito"
     }

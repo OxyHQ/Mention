@@ -18,7 +18,7 @@ import { resolveProfileColor } from '@oxy.so/bloom/color-presets';
 import { usePostActivity } from '@/hooks/usePostActivity';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { formatDateInput } from '@/utils/dateUtils';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 
 /**
  * The open hover card's content (web): the person, the follow action and the
@@ -72,7 +72,7 @@ export default function ProfilePreview({
             profile ? (
               <>
                 {/* Inert, like the fediverse marker: the card's own tap goes to the profile. */}
-                <TrustBadge level={trustLevelOf(profile) ?? 0} size="xs" />
+                <TrustBadge score={trustScoreOf(profile) ?? 0} size="xs" />
                 <AccountBadge isFederated={profile.isFederated} kind={profile.kind} size={13} />
               </>
             ) : undefined

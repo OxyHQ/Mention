@@ -102,7 +102,7 @@ const FollowRowComponent = React.memo(
       name: profileData.name,
       avatar: profileData.avatar || cachedUser?.avatar,
       color: profileData.color ?? cachedUser?.color,
-      trustLevel: profileData.trustLevel,
+      trustScore: profileData.trustScore,
       isFederated: profileData.isFederated,
       instance: profileData.instance,
       federation: profileData.federation,

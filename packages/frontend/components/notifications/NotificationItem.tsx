@@ -19,7 +19,6 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { notificationSubjectHref } from '@/utils/notificationRoute';
 import type { User } from '@oxy.so/core';
-import type { TrustLevel } from '@oxy.so/contracts';
 import type { PostUser } from '@mention/shared-types';
 
 import UserName from '../UserName';
@@ -50,7 +49,7 @@ import { cn } from '@/lib/utils';
 import { createLogger } from '@oxy.so/core/logger';
 import { useStorePost } from '@/hooks/useStorePost';
 import { useImageTransition } from '@/hooks/useImageTransition';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 
 const logger = createLogger('NotificationItem');
 
@@ -96,7 +95,7 @@ interface ResolvedActor {
   /** Normalized handle (no leading `@`) for profile routing + the muted line. */
   handle?: string;
   avatar?: string | null;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   isFederated: boolean;
   /** Oxy account kind, so a channel actor carries the channel marker. */
   kind?: PostUser['kind'];
@@ -119,7 +118,7 @@ type CachedIdentity = Partial<
     | 'username'
     | 'name'
     | 'avatar'
-    | 'trustLevel'
+    | 'trustScore'
     | 'isFederated'
     | 'instance'
     | 'federation'
@@ -157,7 +156,7 @@ function isOptional(value: unknown, type: 'boolean' | 'string' | 'object' | 'num
 /** Whether a held record's loosely typed fields are what this row reads them as. */
 function isCachedIdentity(record: HeldUser): record is HeldUser & CachedIdentity {
   return (
-    isOptional(record.trustLevel, 'number') &&
+    isOptional(record.trustScore, 'number') &&
     isOptional(record.isFederated, 'boolean') &&
     isOptional(record.instance, 'string') &&
     isOptional(record.federation, 'object') &&
@@ -204,7 +203,7 @@ function mergeActor(
     username,
     handle: normalizedHandle(username, cached),
     avatar: cached?.avatar ?? actor?.avatar ?? undefined,
-    trustLevel: trustLevelOf(cached),
+    trustScore: trustScoreOf(cached),
     isFederated: cached?.isFederated === true,
     kind: cached?.kind ?? actor?.kind,
     character: cached && Object.hasOwn(cached, 'character') ? cached.character : actor?.character,
@@ -751,7 +750,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
           <View className="flex-row items-end flex-shrink min-w-0">
             <UserName
               name={bylineName}
-              trustLevel={isSingleActor ? resolvedPrimary.trustLevel : undefined}
+              trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (

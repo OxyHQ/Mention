@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AP_CONTEXT, createUrlBuilders } from '@oxy.so/federation';
+import { engineContextVersions } from './engineContextVersions';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import type { DeliveryAuthorizationContext } from '@oxy.so/federation/node';
 import { loadPostRecord } from '../../db/posts/postRepository';
@@ -54,12 +55,16 @@ export async function filterFederatablePosts(
 
 const iri = z.url();
 const addressing = z.array(iri).optional();
-// The bare AS2 namespace is the context the shared engine's `sendFollow` emits;
-// any other context could smuggle term definitions, so only these two pass.
-const ALLOWED_CONTEXTS = new Set([
-  JSON.stringify(AP_CONTEXT),
-  JSON.stringify('https://www.w3.org/ns/activitystreams'),
-]);
+// The bare AS2 namespace is the context the shared engine's `sendFollow` emits.
+// A queued activity is authorized again when it is delivered, possibly by another
+// release than the one that built it, so the engine's context is accepted in each
+// version a queue may still hold. Any other context could smuggle term
+// definitions, so nothing else passes.
+const ALLOWED_CONTEXTS = new Set(
+  [AP_CONTEXT, ...engineContextVersions(), 'https://www.w3.org/ns/activitystreams'].map((context) =>
+    JSON.stringify(context),
+  ),
+);
 const controlFields = {
   '@context': z
     .unknown()
