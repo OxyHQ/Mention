@@ -488,6 +488,28 @@ const OTHER_TABLE_INDEXES: readonly ClassifiedIndex[] = [
       "WHERE (type = 'video'::text)",
   },
   {
+    name: 'federated_media_cache_oxy_file_id_idx',
+    table: 'federated_media_cache',
+    serves:
+      "who holds a federation media-cache file (`db/federation/mediaCacheHolders.ts`): Oxy's " +
+      'holders query (up to 2,000 ids, answered inside 5 s), and the eviction job, worker cleanup and ' +
+      'blocked-domain purge under the per-file lock. Without it each lookup is a sequential scan of ' +
+      'the whole cache table on the primary. PARTIAL: only `cached` rows carry ids',
+    definition:
+      'CREATE INDEX federated_media_cache_oxy_file_id_idx ON public.federated_media_cache ' +
+      'USING btree (oxy_file_id) WHERE (oxy_file_id IS NOT NULL)',
+  },
+  {
+    name: 'federated_media_cache_poster_file_id_idx',
+    table: 'federated_media_cache',
+    serves:
+      'the same holders lookup on the video poster column (`federated_media_cache_oxy_file_id_idx`). ' +
+      'PARTIAL: only cached videos carry a poster',
+    definition:
+      'CREATE INDEX federated_media_cache_poster_file_id_idx ON public.federated_media_cache ' +
+      'USING btree (poster_file_id) WHERE (poster_file_id IS NOT NULL)',
+  },
+  {
     name: 'post_media_video_chrono_idx',
     table: 'post_media',
     serves:

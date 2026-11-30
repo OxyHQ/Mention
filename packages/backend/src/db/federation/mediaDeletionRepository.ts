@@ -44,6 +44,21 @@ const TOMBSTONE_STATES = ['deleting', 'deleted', 'not_found'] as const;
  * scan is ordered by `n`, so no sort sits between it and the lock calls).
  */
 async function lockFiles(tx: DatabaseOrTransaction, fileIds: readonly string[]): Promise<void> {
+  await lockMediaFiles(tx, fileIds);
+}
+
+/**
+ * The per-file lock of {@link lockFiles}, for every writer that starts or stops
+ * using an Oxy file id Oxy may share (content-hash dedupe): the post insert,
+ * the banner write, this drain, and the federation media cache's recorder,
+ * eviction and cleanup (`services/media/mediaCache/cacheFileGuard.ts`). One
+ * key per file, whatever kind of file it is, so every one of them serializes
+ * against every other on the same id. Transaction-scoped: held to commit.
+ */
+export async function lockMediaFiles(
+  tx: DatabaseOrTransaction,
+  fileIds: readonly string[],
+): Promise<void> {
   const keys = [...new Set(fileIds)].sort().map((id) => `federated-media:${id}`);
   if (keys.length === 0) return;
   await tx.execute(sql`

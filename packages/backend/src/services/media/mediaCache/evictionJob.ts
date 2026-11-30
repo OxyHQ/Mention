@@ -1,10 +1,8 @@
-import { findHeldCacheFileIds } from '../../../db/federation/mediaCacheHolders';
 import {
   findEvictableMediaCacheEntries,
   markMediaCacheEvicted,
   type MediaCacheEvictionCandidate,
 } from '../../../db/federation/mediaCacheRepository';
-import { getDb } from '../../../db/postgres';
 import { logger } from '../../../utils/logger';
 import { sleep } from '../../../utils/sleep';
 import {
@@ -15,12 +13,8 @@ import {
   MEDIA_CACHE_EVICTION_RUN_BUDGET_MS,
   MEDIA_CACHE_TTL_MS,
 } from './constants';
-import {
-  deleteCachedMedia,
-  isAbsentFromCacheNamespace,
-  isMediaCacheEnabled,
-  isMediaStoreThrottled,
-} from './oxyMediaStore';
+import { isCacheFileLockBusy, releaseCacheFiles } from './cacheFileGuard';
+import { isMediaCacheEnabled } from './oxyMediaStore';
 
 /**
  * A bounded description of why a delete failed, for the warn below.
@@ -57,66 +51,81 @@ function fileIdsOf(candidate: MediaCacheEvictionCandidate): string[] {
   );
 }
 
+type EvictOutcome = { outcome: 'done' | 'budget-spent'; deletes: number };
+
 /**
  * Delete the Oxy object(s) for one idle entry and transition it to `evicted`,
  * KEEPING the row (file ids cleared) so a future access re-caches it.
  *
  * ## An evicted entry always releases its file
  *
- * Once a row is `evicted` with its ids cleared, each file it named is in one of
- * two states, and no third:
+ * It is ONE transaction (`releaseCacheFiles`, `cacheFileGuard.ts`): the files'
+ * locks, the row flipped to `evicted`, the holders lookup (every record but
+ * this row), the Oxy delete of each file nothing else holds — the locks still
+ * held — and commit. So once a row is `evicted` with its ids cleared, each file
+ * it named was either
  *
- *  1. DELETED here (`DELETE /assets/service/cache/:id`), or already absent from
- *     the cache namespace (a 404, or a durable file a pre-oxy#1444 dedupe handed
- *     back — nothing of the cache's is left behind it, and retrying it would be
- *     refused forever); or
- *  2. NOT DELETED because another Mention record still holds it (`heldElsewhere`:
- *     Oxy keeps one cache row per content hash, so another cache entry, a GIF or
- *     a post can name the same file). Deleting it would break that record; the
- *     file stays with its other holder, and when that one lets go it is un-held,
- *     and Oxy's retention collects it (it removes the cache files Mention's
- *     holders query does not report).
+ *  1. DELETED (`DELETE /assets/service/cache/:id`), or already absent from the
+ *     cache namespace (a 404, or a durable file a pre-oxy#1444 dedupe handed
+ *     back — nothing of the cache's is left behind it); or
+ *  2. KEPT because another Mention record holds it (Oxy keeps one cache file
+ *     per content hash, so another entry, a GIF or a post can name it). It
+ *     stays with that holder; once that one lets go it is un-held, and Oxy's
+ *     retention collects it (it removes the cache files Mention's holders query
+ *     does not report).
  *
- * A delete that FAILS leaves the row `cached` (no `evicted` while bytes may still
- * be in S3) and the next sweep retries it. If the row does end up `evicted` with
- * its file still in Oxy — a delete that succeeded at Oxy but failed on the way
- * back, a crash between the two writes — the file is an orphan that nothing
- * holds, and Oxy's retention collects it. That is the design now: an orphan is
- * cleaned up, a file deleted under a live holder is not.
+ * No recorder can start holding a file between the lookup and its delete: every
+ * recorder takes the same lock. A delete that FAILS rolls the whole thing back:
+ * the row stays `cached` and the next sweep retries. If the delete succeeded at
+ * Oxy and the commit then failed, the row is still `cached` naming a gone file;
+ * the next sweep's delete is a 404 and evicts it. If a row is `evicted` while
+ * its file survives (a delete Oxy applied but answered as a failure we read as
+ * absent, an operator's hand), the file is an orphan nothing holds, and Oxy's
+ * retention collects it. That is the design: an orphan is cleaned up; a file
+ * deleted under a live holder is not possible.
  */
-async function evictOne(
-  candidate: MediaCacheEvictionCandidate,
-  heldElsewhere: ReadonlySet<string>,
-): Promise<{ outcome: 'done' | 'budget-spent'; deletes: number }> {
-  const fileIds = fileIdsOf(candidate).filter((id) => !heldElsewhere.has(id));
-
-  // Delete every associated object first; only flip to `evicted` if all succeed.
-  const results = await Promise.allSettled(fileIds.map((id) => deleteCachedMedia(id)));
-  const failed = results.filter(
-    (r): r is PromiseRejectedResult =>
-      r.status === 'rejected' && !isAbsentFromCacheNamespace(r.reason),
-  );
-  if (failed.length > 0) {
-    // A spent write budget is not this entry's failure, and it will be the next
-    // entry's too — say so ONCE (the store logs the pause itself) and let the
-    // sweep stop. The row stays `cached`, which is what the next sweep needs.
-    if (failed.some((result) => isMediaStoreThrottled(result.reason))) {
-      return { outcome: 'budget-spent', deletes: fileIds.length };
-    }
-    // The REASON, not just the count. Without it this line said only "something
-    // failed" — and it said it for the same 50 rows on every sweep, so the one
-    // question it needed to answer (is the object already gone, is the
-    // credential refused, is Oxy down?) was the one it could not.
-    logger.warn('[MediaCache] Eviction delete failed; leaving entry cached for retry', {
-      remoteUrl: candidate.remoteUrl,
-      failedCount: failed.length,
-      ...describeDeleteFailure(failed[0].reason),
+async function evictOne(candidate: MediaCacheEvictionCandidate): Promise<EvictOutcome> {
+  const fileIds = fileIdsOf(candidate);
+  let release: Awaited<ReturnType<typeof releaseCacheFiles>>;
+  try {
+    release = await releaseCacheFiles(fileIds, {
+      excludeRemoteUrls: [candidate.remoteUrl],
+      claim: (tx) => markMediaCacheEvicted(candidate.remoteUrl, tx),
     });
-    return { outcome: 'done', deletes: fileIds.length };
+  } catch (error) {
+    // Another writer holds one of these files' locks past the lock timeout
+    // (a recorder waiting on Oxy, another eviction of a shared file): this entry
+    // waits for the next sweep. Any other database failure stops the run.
+    if (!isCacheFileLockBusy(error)) throw error;
+    logger.debug('[MediaCache] Eviction deferred; a file of this entry is locked', {
+      remoteUrl: candidate.remoteUrl,
+    });
+    return { outcome: 'done', deletes: 0 };
   }
 
-  await markMediaCacheEvicted(candidate.remoteUrl);
-  return { outcome: 'done', deletes: fileIds.length };
+  switch (release.outcome) {
+    case 'released':
+      return { outcome: 'done', deletes: release.deleted.length };
+    case 'skipped':
+      return { outcome: 'done', deletes: 0 };
+    case 'budget-spent':
+      // A spent write budget is not this entry's failure, and it will be the
+      // next entry's too — say so ONCE (the store logs the pause itself) and
+      // let the sweep stop. The row stays `cached`, which is what the next
+      // sweep needs.
+      return { outcome: 'budget-spent', deletes: fileIds.length };
+    case 'failed':
+      // The REASON, not just the count. Without it this line said only
+      // "something failed" — and it said it for the same 50 rows on every
+      // sweep, so the one question it needed to answer (is the object already
+      // gone, is the credential refused, is Oxy down?) was the one it could not.
+      logger.warn('[MediaCache] Eviction delete failed; leaving entry cached for retry', {
+        remoteUrl: candidate.remoteUrl,
+        failedCount: 1,
+        ...describeDeleteFailure(release.reason),
+      });
+      return { outcome: 'done', deletes: fileIds.length };
+  }
 }
 
 export interface EvictionRunOptions {
@@ -133,8 +142,7 @@ export interface EvictionRunOptions {
  * {@link MEDIA_CACHE_EVICTION_CONCURRENCY} at a time, no faster than
  * {@link MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE}, no longer than
  * {@link MEDIA_CACHE_EVICTION_RUN_BUDGET_MS}, and stopping on Oxy's write-budget
- * cooldown. Before each group's deletes, ONE batched lookup asks which of its
- * files another Mention record still holds. No-ops when the cache's write side
+ * cooldown. Each entry is one locked transaction (`evictOne`). No-ops when the cache's write side
  * or the eviction job is switched off. Overlap-guarded by the scheduler.
  */
 export async function runEvictionOnce(options: EvictionRunOptions = {}): Promise<void> {
@@ -168,15 +176,12 @@ export async function runEvictionOnce(options: EvictionRunOptions = {}): Promise
     }
     const groupStartedAt = now();
     const batch = candidates.slice(i, i + MEDIA_CACHE_EVICTION_CONCURRENCY);
-    // Asked right before the deletes, so a holder that appeared since the
-    // candidates were read is seen. The group's own rows do not count: they are
-    // the ones letting go.
-    const heldElsewhere = await findHeldCacheFileIds(getDb(), batch.flatMap(fileIdsOf), {
-      excludeRemoteUrls: batch.map((candidate) => candidate.remoteUrl),
-    });
-    const settled = await Promise.allSettled(
-      batch.map((candidate) => evictOne(candidate, heldElsewhere)),
+    const settled = await Promise.allSettled(batch.map((candidate) => evictOne(candidate)));
+    // A database failure (not a busy lock) stops the run; the scheduler logs it.
+    const broken = settled.find(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
+    if (broken) throw broken.reason;
 
     // Every remaining delete this sweep would only buy another refusal: the
     // budget is per application and per window. Measured before this: 50

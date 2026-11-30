@@ -200,7 +200,8 @@ import { canonicalFederationHost } from '@oxy.so/federation';
 import { getBlockedDomainPolicy } from '../connectors/activitypub/federationBlockPolicy';
 import { OWN_DOMAINS } from '../connectors/activitypub/ownDomain';
 import { materializeEngagementTombstone } from '../services/engagement/PostEngagementCommandService';
-import { deleteCachedMedia, isMediaCacheEnabled } from '../services/media/mediaCache/oxyMediaStore';
+import { releaseCacheFiles } from '../services/media/mediaCache/cacheFileGuard';
+import { isMediaCacheEnabled } from '../services/media/mediaCache/oxyMediaStore';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
 import {
@@ -715,7 +716,9 @@ function postUris(post: PostRow): string[] {
  * confirmed gone — the same ordering the TTL eviction job uses, and for the same
  * reason: a row deleted before its bytes is an object nothing can ever name
  * again. A row with no cached object (`pending`/`failed`/`evicted`) has nothing
- * to delete and is removed directly.
+ * to delete and is removed directly. A cached object another (non-purged)
+ * record still holds is kept, under the same lock and holders lookup as the
+ * eviction job (`services/media/mediaCache/cacheFileGuard.ts`).
  */
 async function purgeMediaForUrls(
   urls: readonly string[],
@@ -763,28 +766,41 @@ async function purgeMediaForUrls(
         continue;
       }
 
-      const results = await Promise.allSettled(fileIds.map((id) => deleteCachedMedia(id)));
-      const failed = results.filter(
-        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      // Under each file's lock, and only the files no OTHER record holds
+      // (`releaseCacheFiles`): Oxy keeps one cache file per content hash, so a
+      // non-blocked entry, a GIF or a post may show the same bytes. Only the
+      // content being purged — this batch's cache rows — is excluded from that
+      // check. A file kept for another holder is not this purge's to delete; the
+      // blocked row still goes, and the file follows once its holder lets go.
+      const release = await releaseCacheFiles(fileIds, { excludeRemoteUrls: batch }).catch(
+        (error: unknown) => ({ outcome: 'failed' as const, reason: error }),
       );
-      if (failed.length > 0) {
+      if (release.outcome !== 'released') {
+        const reason =
+          release.outcome === 'failed'
+            ? release.reason
+            : new Error(`cache delete ${release.outcome}`);
         logger.warn(`[${SCRIPT_NAME}] cached media delete failed; keeping its row for retry`, {
           domain,
-          failedCount: failed.length,
+          failedCount: fileIds.length,
           // The REASONS, not just the count. `assertAdminRunComplete` correctly
           // fails the run on a single survivor, so without these the operator is
           // handed a failure they cannot act on: the rejection is settled,
           // counted, and thrown away. Observed in production — nine objects
           // survived an otherwise complete purge and the log could say only that
           // they had.
-          reasons: failed.map((result) =>
-            result.reason instanceof Error ? result.reason.message : String(result.reason),
-          ),
+          reasons: [reason instanceof Error ? reason.message : String(reason)],
         });
-        issues.mediaObjectDeleteFailed += failed.length;
+        issues.mediaObjectDeleteFailed += fileIds.length;
         continue;
       }
-      record(report, domain, 'mediaObjects', fileIds.length);
+      if (release.kept.length > 0) {
+        logger.info(`[${SCRIPT_NAME}] kept a cached file another record still holds`, {
+          domain,
+          keptCount: release.kept.length,
+        });
+      }
+      record(report, domain, 'mediaObjects', release.deleted.length);
       removable.push(row.remoteUrl);
     }
 

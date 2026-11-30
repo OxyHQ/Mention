@@ -91,9 +91,9 @@ export const MEDIA_CACHE_WORKER_INTERVAL_MS = 60 * MS_PER_SECOND;
  * The run is PACED, not bursted ({@link MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE}),
  * stops on the write-budget cooldown, and stops at
  * {@link MEDIA_CACHE_EVICTION_RUN_BUDGET_MS}. Its database work is bounded: one
- * select through `federated_media_cache_state_accessed_idx`, then per group of
- * {@link MEDIA_CACHE_EVICTION_CONCURRENCY} entries one indexed holders lookup
- * and one update each.
+ * select through `federated_media_cache_state_accessed_idx`, then per entry one
+ * short transaction (its files' advisory locks, one update, one indexed holders
+ * lookup per holder kind), {@link MEDIA_CACHE_EVICTION_CONCURRENCY} at a time.
  */
 export const MEDIA_CACHE_EVICTION_BATCH_SIZE = config.federation.mediaCacheEviction.batchSize;
 

@@ -56,11 +56,36 @@ const { ThrottledError, AbsentError, mocks } = vi.hoisted(() => {
   };
 });
 
-// Nothing else holds these entries' files, and the pace never really waits.
-vi.mock('../../db/federation/mediaCacheHolders', () => ({
-  findHeldCacheFileIds: mocks.findHeldCacheFileIds,
+/**
+ * The guard (`cacheFileGuard.ts`, exercised against real Postgres in
+ * `mediaCacheFileGuard.test.ts`) reduced to its decisions: files another record
+ * holds (`findHeldCacheFileIds`) are kept, the rest go through the store's
+ * delete, a refusal rolls back (no claim), a success commits the claim.
+ */
+vi.mock('../../services/media/mediaCache/cacheFileGuard', () => ({
+  CachedFileGoneError: class CachedFileGoneError extends Error {},
+  isCacheFileLockBusy: () => false,
+  recordCachedMedia: (remoteUrl: string, facts: unknown) =>
+    mocks.markMediaCacheCached(remoteUrl, facts),
+  releaseCacheFiles: async (
+    fileIds: string[],
+    options: { excludeRemoteUrls?: string[]; claim?: (tx: unknown) => Promise<boolean> } = {},
+  ) => {
+    const held: Set<string> = await mocks.findHeldCacheFileIds({}, fileIds, {
+      excludeRemoteUrls: options.excludeRemoteUrls,
+    });
+    const toDelete = fileIds.filter((id) => !held.has(id));
+    const results = await Promise.allSettled(toDelete.map((id) => mocks.deleteCachedMedia(id)));
+    const failed = results.filter(
+      (r): r is PromiseRejectedResult =>
+        r.status === 'rejected' && !(r.reason instanceof AbsentError),
+    );
+    if (failed.some((r) => r.reason instanceof ThrottledError)) return { outcome: 'budget-spent' };
+    if (failed.length > 0) return { outcome: 'failed', reason: failed[0].reason };
+    await options.claim?.({});
+    return { outcome: 'released', deleted: toDelete, kept: fileIds.filter((id) => held.has(id)) };
+  },
 }));
-vi.mock('../../db/postgres', () => ({ getDb: () => ({}) }));
 vi.mock('../../utils/sleep', () => ({ sleep: async () => undefined }));
 
 vi.mock('@oxy.so/core/server', async (importOriginal) => ({
@@ -243,7 +268,7 @@ describe('the eviction sweep and a spent write budget', () => {
 
     await runEvictionOnce();
 
-    expect(mocks.markMediaCacheEvicted).toHaveBeenCalledWith(candidates[0].remoteUrl);
+    expect(mocks.markMediaCacheEvicted).toHaveBeenCalledWith(candidates[0].remoteUrl, {});
   });
 
   it('evicts normally when the budget is available', async () => {
