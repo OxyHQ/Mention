@@ -1247,6 +1247,20 @@ describe('why pairs failed, and backing off', () => {
     expect(sanitizeLogValue(summary)).toEqual(summary);
   });
 
+  it('counts failures that differ only in what they name as one reason', async () => {
+    await settledFollows(2);
+    oxy.failing = (path) =>
+      path.startsWith('GET /users/')
+        ? new Error(
+            `No account ${cursorAt(Date.now(), oxy.requests.length)} at https://oxy.invalid/${oxy.requests.length}`,
+          )
+        : undefined;
+
+    await expect(shadowing().runOnce()).resolves.toMatchObject({
+      pairErrorReasons: [{ reason: 'Error: No account <id> at <url>', pairs: 2 }],
+    });
+  });
+
   it('asks nothing about a follower whose follows all stand', async () => {
     const { uri } = await remoteActor('remote');
     await outbound(uri);

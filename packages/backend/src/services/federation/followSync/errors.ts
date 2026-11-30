@@ -53,11 +53,13 @@ export function followSyncErrorReason(error: unknown): string {
 
 function messageOf(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
-  return message
-    .replace(/\b(?:https?|at):\/\/[^\s"'<>]+/gi, '<url>')
-    .replace(/\bdid:[^\s,;)\]]+/gi, '<id>')
-    .replace(/\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi, '<id>')
-    .replace(/\b[0-9a-f]{24}\b/gi, '<id>');
+  return (
+    message
+      .replace(/\b(?:https?|at):\/\/[^\s"'<>]+/gi, '<url>')
+      .replace(/\bdid:[^\s,;)\]]+/gi, '<id>')
+      // Anything long with a digit in it names one thing, whatever its format.
+      .replace(/\b(?=[\w-]*\d)[\w-]{16,}\b/g, '<id>')
+  );
 }
 
 export interface ReasonCount {
