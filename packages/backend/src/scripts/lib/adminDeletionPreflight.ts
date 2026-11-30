@@ -1,6 +1,7 @@
 import {
   and,
   arrayContains,
+  asc,
   eq,
   exists,
   inArray,
@@ -109,6 +110,22 @@ async function anyRow(
 /** `anyRow` for the posts table itself, which every actor probe also needs. */
 async function postExists(where: SQL | undefined): Promise<boolean> {
   return anyRow(posts, posts.id, where);
+}
+
+/**
+ * Whether any post matches `where`, an `in` list on the indexed `column`. Asked
+ * for in that column's order, so the planner reads its index: without it, a list
+ * it expects many matches for sends it through the whole of `posts` hoping to
+ * meet one early.
+ */
+async function postReferenceExists(column: PgColumn, where: SQL | undefined): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: posts.id })
+    .from(posts)
+    .where(where)
+    .orderBy(asc(column))
+    .limit(1);
+  return row !== undefined;
 }
 
 export interface ActorDeletionTarget {
@@ -361,13 +378,8 @@ export async function assertPostsSafeToDelete(
   const referenceProbes = buildPostReferenceProbes(targets);
 
   const danglingReferences = options.allowDanglingReplyReferences
-    ? [inArray(posts.repostOf, idStrings)]
-    : [
-        inArray(posts.repostOf, idStrings),
-        inArray(posts.quoteOf, idStrings),
-        inArray(posts.parentPostId, idStrings),
-        inArray(posts.threadId, idStrings),
-      ];
+    ? [posts.repostOf]
+    : [posts.repostOf, posts.quoteOf, posts.parentPostId, posts.threadId];
 
   // The post graph is checked ALWAYS, and is the one probe no cascade may
   // acknowledge away — only `allowDanglingReplyReferences` narrows it, and only
@@ -389,8 +401,9 @@ export async function assertPostsSafeToDelete(
         ? 'posts.repost_of'
         : 'posts.repost_of/quote_of/parent_post_id/thread_id',
       hasReference: async () => {
-        for (const reference of danglingReferences) {
-          if (await postExists(and(outsideTheBatch, reference))) return true;
+        for (const column of danglingReferences) {
+          const reference = and(outsideTheBatch, inArray(column, idStrings));
+          if (await postReferenceExists(column, reference)) return true;
         }
         return false;
       },

@@ -3,16 +3,19 @@ name: Prune old federated copies from Mention
 # Runs `pruneFederatedRetention` (see its header for every keep rule) as an ECS
 # one-shot from `main`, on the live service's role, secrets and network.
 #
-# Phase `posts` DELETES federated posts older than the chosen age that nobody
-# here engaged with or depends on. Phase `follow-edges` expires mirrored follow
-# edges whose other end never became an account. Deleted rows come back only
-# from a database backup.
+# Phase `posts` DELETES imported federated posts past their deadline that nothing
+# keeps (90 days from import; 30 for those below the quality minimum). Phase
+# `follow-edges` expires mirrored follow edges whose other end never became an
+# account. Deleted rows come back only from a database backup. Phase `holds`
+# deletes nothing: it imports the subjects of earlier community notes, and a real
+# `posts` run refuses until it has (docs/federation-behaviors.md).
 #
-# ALWAYS PLAN FIRST (`dry_run`, the default: a sample, writes nothing), then a
-# canary (`retention_limit`), then full passes. A run keeps its cursor after
-# every batch, so one that ends on the time bound or on the off-peak window
-# (exit 75) resumes where it stopped: run it again until the log says
-# `passCompleted: true`. Nothing schedules this workflow.
+# ALWAYS PLAN FIRST (`dry_run`, the default: a sample reported per deadline,
+# writes nothing), then a canary (`retention_limit`). A live run deletes at most
+# 10 000 posts a night, a count it shares with the nightly job. A run keeps a
+# cursor per deadline after every batch, so one that ends on the time bound or on
+# the off-peak window (exit 75) resumes where it stopped. Nothing schedules this
+# workflow: the nightly run is a job of the backend itself.
 
 on:
   workflow_dispatch:
@@ -35,20 +38,34 @@ on:
           - 'posts,follow-edges'
           - 'posts'
           - 'follow-edges'
+          - 'holds'
+      community_note_subjects:
+        description: 'Phase holds: exported post ids, comma-separated (split a long export into runs)'
+        required: false
+        type: string
+      community_note_subjects_total:
+        description: 'Phase holds: how many ids the whole export holds'
+        required: false
+        type: string
+      community_note_export_is_empty:
+        description: 'Phase holds, total 0 only: the export WITH the tenant settings returned no row'
+        required: false
+        type: boolean
+        default: false
       post_age_days:
-        description: 'Delete posts older than this many days (30 or more)'
+        description: 'The longer deadline, in days from import (90 or more)'
         required: true
         type: string
         default: '90'
       retention_limit:
-        description: 'Cap on posts scanned this run: a canary or a sample. Blank = script default'
+        description: 'Cap on posts read this run: a canary or a sample. Blank = script default'
         required: false
         type: string
       window_utc:
         description: 'Off-peak window, HH-HH in UTC, or always'
         required: true
         type: string
-        default: '01-07'
+        default: '02-07'
 
 concurrency:
   # Never let two prunes walk the same cursor at once.
@@ -144,6 +161,9 @@ jobs:
           POST_AGE_DAYS: ${{ inputs.post_age_days }}
           RETENTION_LIMIT: ${{ inputs.retention_limit }}
           WINDOW_UTC: ${{ inputs.window_utc }}
+          NOTE_SUBJECTS: ${{ inputs.community_note_subjects }}
+          NOTE_SUBJECTS_TOTAL: ${{ inputs.community_note_subjects_total }}
+          NOTE_EXPORT_IS_EMPTY: ${{ inputs.community_note_export_is_empty }}
         run: |
           set -euo pipefail
           PRUNE_TASK_DEF=""
@@ -176,8 +196,20 @@ jobs:
             exit 1
           fi
 
-          if [[ ! "$POST_AGE_DAYS" =~ ^[1-9][0-9]*$ ]] || (( POST_AGE_DAYS < 30 )); then
-            echo "::error::post_age_days must be an integer of 30 or more."
+          if [[ ! "$POST_AGE_DAYS" =~ ^[1-9][0-9]*$ ]] || (( POST_AGE_DAYS < 90 )); then
+            echo "::error::post_age_days must be an integer of 90 or more."
+            exit 1
+          fi
+
+          if [[ "$PHASES" == "holds" &&
+                ! "$NOTE_SUBJECTS_TOTAL" =~ ^(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Phase holds needs community_note_subjects_total."
+            exit 1
+          fi
+
+          if [[ "$PHASES" == "holds" && "$NOTE_SUBJECTS_TOTAL" == "0" &&
+                "$NOTE_EXPORT_IS_EMPTY" != "true" ]]; then
+            echo "::error::A total of 0 needs community_note_export_is_empty."
             exit 1
           fi
 
@@ -238,6 +270,9 @@ jobs:
             --arg age "$POST_AGE_DAYS" \
             --arg limit "$RETENTION_LIMIT" \
             --arg window "$WINDOW_UTC" \
+            --arg notes "$NOTE_SUBJECTS" \
+            --arg notesTotal "$NOTE_SUBJECTS_TOTAL" \
+            --arg notesEmpty "$NOTE_EXPORT_IS_EMPTY" \
             '{containerOverrides:[{
                name: $name,
                command: [
@@ -253,6 +288,11 @@ jobs:
                    {name:"RETENTION_WINDOW_UTC", value:$window}
                  ]
                  + (if $limit == "" then [] else [{name:"RETENTION_LIMIT", value:$limit}] end)
+                 + (if $notesTotal == "" then [] else [
+                     {name:"COMMUNITY_NOTE_SUBJECTS", value:$notes},
+                     {name:"COMMUNITY_NOTE_SUBJECTS_TOTAL", value:$notesTotal},
+                     {name:"COMMUNITY_NOTE_EXPORT_IS_EMPTY", value:$notesEmpty}
+                   ] end)
                )
              }]}')
 

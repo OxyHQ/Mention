@@ -135,6 +135,9 @@ export const engagementOutbox = pgTable(
         and (${t.payloadValue} is null or ${t.payloadValue} in (1, -1))`,
     ),
     // Pending work and expired claims are separate bounded scans.
+    // The cascade from `posts` (every deleted post), and every deletion preflight.
+    // Without it each of them read the whole table.
+    index('engagement_outbox_post_id_idx').on(t.payloadPostId),
     index('engagement_outbox_due_idx').on(t.status, t.availableAt, t.createdAt),
     index('engagement_outbox_lease_idx').on(t.status, t.leaseUntil, t.createdAt),
     // The dispatcher checks for a LOWER unprocessed revision after claiming, so

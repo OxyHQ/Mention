@@ -40,6 +40,7 @@ export * from './postSafety';
 export * from './posts';
 export * from './promotions';
 export * from './quality';
+export * from './retention';
 export * from './events';
 export * from './polls';
 export * from './userProfile';

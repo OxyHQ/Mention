@@ -10,16 +10,21 @@ import type {
 import { createCache } from '../../../utils/cache';
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
+import { holdAnswered } from '../../federation/retention/holds';
 import { getCrowdSourceClient } from '../crowdSourceClient';
 
 /**
  * Community notes, from Mention's side of the line.
  *
  * CrowdSource owns notes entirely — who wrote one, who rated it, the model that
- * decides whether it is shown, and the anonymity of both. Mention stores NOTHING:
- * no table, no column, no cached rating. This module is a translator and nothing
- * more. It turns a Mention post id into a subject id, a viewer into a principal,
- * and a CrowdSource note into the DTO the app renders.
+ * decides whether it is shown, and the anonymity of both. Mention stores no note,
+ * no rating and nobody's part in either. This module is a translator: it turns a
+ * Mention post id into a subject id, a viewer into a principal, and a CrowdSource
+ * note into the DTO the app renders.
+ *
+ * The one thing recorded here is that a post must be kept: a note written about
+ * it, or drawn to be rated, is a person here acting on it, and imported posts
+ * nobody acted on are deleted (`post_retention_holds` names no account).
  *
  * ## Why the viewer's Oxy id is the principal id
  *
@@ -210,6 +215,8 @@ export async function writeCommunityNote(
   input: WriteCommunityNoteInput,
 ): Promise<CommunityNoteSummary> {
   const client = requireClient();
+  // First: a note CrowdSource holds about a post nothing here keeps would lose it.
+  await holdAnswered([input.postId], { keepThem: true });
   const note = await client.communityNotes.write({
     externalSubjectId: input.postId,
     subjectAuthorPrincipalId: input.postAuthorId,
@@ -269,6 +276,11 @@ export async function drawCommunityNotesToRate(
       limit: ASSIGNMENT_BATCH,
     },
     { idempotencyKey: requestKey },
+  );
+  // A rating needs a draw, and names only the note: the post is held now.
+  await holdAnswered(
+    assignments.map((assignment) => assignment.note.externalSubjectId),
+    { keepThem: true },
   );
   return assignments.map((assignment) => ({
     postId: assignment.note.externalSubjectId,
