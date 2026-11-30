@@ -327,6 +327,10 @@ aws() {
           task_definition="$argument"
         elif [[ "$previous_argument" == "--desired-count" ]]; then
           desired_count="$argument"
+        elif [[ "$previous_argument" == "--deployment-configuration" ]]; then
+          # Kept apart from the call log so the sequence assertions stay as they are.
+          jq -r '"maximumPercent=\(.maximumPercent) minimumHealthyPercent=\(.minimumHealthyPercent)"' \
+            <<<"$argument" >>"${DEPLOY_TEST_LOG}.rollout"
         fi
         previous_argument="$argument"
       done
@@ -467,6 +471,9 @@ run_release() {
       TASK_ENV_OVERRIDES_JSON='{"EXTRA_TASK_ENV":"extra-value"}'
     )
   fi
+  if [[ -n "${DEPLOY_TEST_ROLLOUT_MAX_PERCENT:-}" ]]; then
+    release_environment+=(ROLLOUT_MAX_PERCENT="$DEPLOY_TEST_ROLLOUT_MAX_PERCENT")
+  fi
 
   if env "${release_environment[@]}" \
     bash "$repository_root/.github/scripts/deploy-ecs-image.sh" \
@@ -492,6 +499,28 @@ printf '%s\n' \
 diff -u \
   "$test_directory/success/expected.log" \
   "$test_directory/success/aws.log"
+
+# The rollout's maximumPercent. Unset sends 200 (one wave); ROLLOUT_MAX_PERCENT
+# 150 replaces a 2-task service one task at a time; at 1 task 150 % leaves no
+# spare slot (ECS rounds down), so the script sends one extra task (200) rather
+# than a rollout that cannot start.
+assert_rollout_percent() {
+  local case_name="$1" expected="$2"
+  printf 'maximumPercent=%s minimumHealthyPercent=100\n' "$expected" \
+    >"$test_directory/$case_name/expected.rollout"
+  diff -u "$test_directory/$case_name/expected.rollout" \
+    "$test_directory/$case_name/aws.log.rollout"
+}
+assert_rollout_percent success 200
+DEPLOY_TEST_ROLLOUT_MAX_PERCENT=150 run_release rollout-150-two-tasks true false false 0 false 2
+assert_rollout_percent rollout-150-two-tasks 150
+DEPLOY_TEST_ROLLOUT_MAX_PERCENT=150 run_release rollout-150-one-task true
+assert_rollout_percent rollout-150-one-task 200
+DEPLOY_TEST_ROLLOUT_MAX_PERCENT=100 run_release rollout-percent-invalid false
+if [[ -e "$test_directory/rollout-percent-invalid/aws.log.rollout" ]]; then
+  echo "An invalid ROLLOUT_MAX_PERCENT reached update-service." >&2
+  exit 1
+fi
 
 # A hyphen in the parameter path is its own case because it is its own bug: the
 # bracket expression validating this name once matched every character EXCEPT a

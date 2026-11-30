@@ -14,6 +14,14 @@ fi
 CONTAINER_NAME="${CONTAINER_NAME:-$APP}"
 MAX_WAIT_SECS="${MAX_WAIT_SECS:-1200}"
 POLL_INTERVAL="${POLL_INTERVAL:-15}"
+# ECS maximumPercent for the release rollout (rounded DOWN by ECS). Unset keeps
+# 200: every task is replaced in one wave. 150 replaces a 2- or 3-task service
+# one task at a time, so new tasks with cold caches never take all the traffic
+# at once (oxy-infra#542, 2026-11-30: a one-wave deploy pushed the edge p95 to
+# 1,111 ms). When the value leaves no spare slot at this desiredCount (150 % of
+# 1 task is still 1) the script raises it to exactly one extra task instead of
+# stalling. The rollback keeps 200 so it restores the previous revision in one wave.
+ROLLOUT_MAX_PERCENT="${ROLLOUT_MAX_PERCENT:-200}"
 RUN_MIGRATIONS="${RUN_MIGRATIONS:-false}"
 INTERNAL_METRICS_PARAMETER="${INTERNAL_METRICS_PARAMETER:-}"
 TASK_SECRET_OVERRIDES_JSON="${TASK_SECRET_OVERRIDES_JSON:-}"
@@ -175,6 +183,10 @@ if ! [[ "$MAX_WAIT_SECS" =~ ^[0-9]+$ ]] || (( MAX_WAIT_SECS < 1 )); then
   echo "::error::MAX_WAIT_SECS must be a positive integer."
   exit 1
 fi
+if ! [[ "$ROLLOUT_MAX_PERCENT" =~ ^[0-9]+$ ]] || (( ROLLOUT_MAX_PERCENT <= 100 || ROLLOUT_MAX_PERCENT > 200 )); then
+  echo "::error::ROLLOUT_MAX_PERCENT must be an integer above 100 and at most 200."
+  exit 1
+fi
 if ! [[ "$POLL_INTERVAL" =~ ^[0-9]+$ ]] || (( POLL_INTERVAL < 1 )); then
   echo "::error::POLL_INTERVAL must be a positive integer."
   exit 1
@@ -306,6 +318,13 @@ if (( service_desired_count < 1 )) && [[ "$zero_desired_count_allowed" != true ]
   echo "::error::ECS service $APP must have a positive desiredCount before deployment (current: ${service_desired_count:-missing}). Scale the service up explicitly before retrying, or set ALLOW_ZERO_DESIRED_COUNT=$APP:<YYYY-MM-DD> if this is a deliberate zero-capacity deploy."
   exit 1
 fi
+# At least one spare slot: floor(desired * percent / 100) must exceed desired.
+rollout_max_percent="$ROLLOUT_MAX_PERCENT"
+if (( service_desired_count > 0 && service_desired_count * rollout_max_percent / 100 <= service_desired_count )); then
+  rollout_max_percent=$(( ((service_desired_count + 1) * 100 + service_desired_count - 1) / service_desired_count ))
+  (( rollout_max_percent > 200 )) && rollout_max_percent=200
+fi
+echo "Rollout maximumPercent ${rollout_max_percent} at desiredCount ${service_desired_count}."
 if (( service_desired_count < 1 )); then
   echo "::warning::Deploying $APP at desiredCount=0, authorised by ALLOW_ZERO_DESIRED_COUNT=$ALLOW_ZERO_DESIRED_COUNT (expires $zero_optin_expiry). The rollout will complete with zero running tasks and the service will serve NOTHING until it is scaled up."
 fi
@@ -766,11 +785,11 @@ if ! aws ecs update-service \
   --service "$APP" \
   --task-definition "$new_task_definition" \
   --desired-count "$service_desired_count" \
-  --deployment-configuration '{
-    "deploymentCircuitBreaker": {"enable": true, "rollback": true},
-    "minimumHealthyPercent": 100,
-    "maximumPercent": 200
-  }' \
+  --deployment-configuration "$(jq -nc --argjson maxPercent "$rollout_max_percent" '{
+    deploymentCircuitBreaker: {enable: true, rollback: true},
+    minimumHealthyPercent: 100,
+    maximumPercent: $maxPercent
+  }')" \
   >/dev/null; then
   echo "::error::ECS rejected the service update; restoring the previous task definition defensively."
   if ! rollback_service; then

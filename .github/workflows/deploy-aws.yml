@@ -536,6 +536,10 @@ jobs:
           # `packages/backend/scripts/reconcile-engagement-projections.ts` holds
           # the command and how to launch it.
           POST_DEPLOY_SMOKE_SCRIPT: .github/scripts/smoke-mention.sh
+          # Replace the serving tasks one at a time (150 % of 2 or 3 is one
+          # extra task) so cold new tasks never take all the traffic at once;
+          # ~5.5 min for 2 tasks, inside MAX_WAIT_SECS (1200). oxy-infra#542.
+          ROLLOUT_MAX_PERCENT: '150'
           # The serving task's size, re-asserted on every revision (the render
           # otherwise copies it from the RUNNING one). On the shared EC2
           # capacity since 2026-10-21 these are the container's CPU SHARE (a
