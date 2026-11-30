@@ -386,7 +386,10 @@ describe('surfaces — the scan itself', () => {
    */
   it.each([
     ['components/Post/PostHeader.tsx', 'a post row is already a tap that opens the post'],
-    ['components/ProfileHoverCard/index.web.tsx', 'a hover card is already a link to the profile'],
+    [
+      'components/ProfileHoverCard/ProfileHoverPreview.tsx',
+      'a hover card is already a link to the profile',
+    ],
     ['components/notifications/NotificationItem.tsx', 'a notification row navigates on tap'],
   ])('leaves the marker inert in %s (%s)', (rel) => {
     const source = sources.find((entry) => entry.rel === rel);
