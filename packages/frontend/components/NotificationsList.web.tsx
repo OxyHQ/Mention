@@ -5,6 +5,7 @@ import type React from 'react';
 import { View } from 'react-native';
 import { useScrollRestoration } from '@oxy.so/bloom/scroll';
 import type { NotificationListItem } from '@/utils/groupNotifications';
+import type { NotificationsIslandScreen } from '@/components/notifications/island/NotificationsIslandList';
 
 export interface NotificationsListProps {
   /** Viewer and tab identity for web layout and scroll restoration. */
@@ -22,6 +23,8 @@ export interface NotificationsListProps {
   hasMore?: boolean;
   /** True while the next page is in flight (renders a footer skeleton). */
   isFetchingMore?: boolean;
+  /** The native Notifications island's screen (`NotificationsList.native`); the web draws its own list. */
+  island?: NotificationsIslandScreen;
 }
 
 // First-paint size guess before a row is measured. Single-actor rows land around

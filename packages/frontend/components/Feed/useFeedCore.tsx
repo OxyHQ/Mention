@@ -5,7 +5,7 @@ import { useNewPosts } from '@/hooks/useNewPosts';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import type { View } from 'react-native';
-import type { FeedType } from '@mention/shared-types';
+import type { FeedType, HydratedPost } from '@mention/shared-types';
 import { ErrorBoundary } from '@oxy.so/bloom/error-boundary';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -27,6 +27,7 @@ import { useHoldForLeading } from './holdForLeading';
 import { type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
+import type { ProfileIslandInput } from '@/components/Profile/island/ProfileIslandList';
 
 /**
  * EVERYTHING A FEED IS, except how it scrolls.
@@ -61,6 +62,31 @@ export interface FeedProps {
   style?: React.ComponentProps<typeof View>['style'];
   contentContainerStyle?: React.ComponentProps<typeof View>['style'];
   listHeaderComponent?: React.ReactElement | null;
+  /**
+   * The screen's feed tabs as data, for a feed drawn natively (the Compose island, Bloom ADR 0003),
+   * which draws its own tabs where `listTopComponent` would be.
+   */
+  islandTabs?: {
+    tabs: readonly { key: string; label: string }[];
+    active: string;
+    onSelect: (key: string) => void;
+  };
+  /**
+   * Post detail's thread for a feed drawn natively (the `PostDetailIsland` Compose island, Bloom
+   * ADR 0003): the focused post and the thread above it, drawn in the island's header slot over
+   * this feed's rows (the replies), where `listHeaderComponent` would be.
+   */
+  islandDetail?: {
+    post: HydratedPost;
+    ancestors: readonly HydratedPost[];
+  };
+  /**
+   * A person's Profile for a feed drawn natively (the `ProfileIsland` Compose island, Bloom ADR
+   * 0003): the summary in the island's header slot, the tab strip pinned as its first row and the
+   * pinned post, over this feed's rows, where `listContentHeaderComponent`,
+   * `listStickyHeaderComponent` and `listLeadingComponent` would be.
+   */
+  islandProfile?: ProfileIslandInput;
   /** A normal row rendered before the sticky row. */
   listContentHeaderComponent?: React.ReactElement | null;
   /**
@@ -433,6 +459,8 @@ export function areFeedPropsEqual(prevProps: FeedProps, nextProps: FeedProps): b
     prevProps.threaded !== nextProps.threaded ||
     prevProps.threadPostId !== nextProps.threadPostId ||
     prevProps.listHeaderComponent !== nextProps.listHeaderComponent ||
+    prevProps.islandDetail !== nextProps.islandDetail ||
+    prevProps.islandProfile !== nextProps.islandProfile ||
     prevProps.listContentHeaderComponent !== nextProps.listContentHeaderComponent ||
     prevProps.listStickyHeaderComponent !== nextProps.listStickyHeaderComponent ||
     prevProps.listLeadingComponent !== nextProps.listLeadingComponent ||

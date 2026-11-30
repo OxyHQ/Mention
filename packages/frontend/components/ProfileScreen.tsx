@@ -13,6 +13,7 @@ import {
   type ProfileScreenProps,
   type ProfileTabDescriptor,
 } from './Profile';
+import { preparedProfileIsland } from '@/components/Profile/island/PreparedProfileIsland';
 
 /**
  * ONE PERSON's profile page, at `/@<handle>` — the NATIVE composition.
@@ -104,6 +105,8 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
     </ProfileTabBarRow>
   );
 
+  // A tap on this account's name composed its island ahead: drawn while the profile loads.
+  const preparedIsland = preparedProfileIsland(username) ?? undefined;
   return (
     <>
       {/* `web:z-auto` so this profile wrapper does not become its own
@@ -124,6 +127,7 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
           tabBar={tabBar}
           tabs={view.tabs}
           isRootTab={isRootTab}
+          loadingContent={preparedIsland}
         />
       </View>
     </>

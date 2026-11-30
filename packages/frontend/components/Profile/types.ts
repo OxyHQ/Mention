@@ -10,6 +10,7 @@ import type { ProfileData } from '@/hooks/useProfileData';
  */
 
 import type { FollowButton, FollowVerb, useAuth } from '@oxy.so/services/ui/client';
+import type { ProfileIslandInput } from './island/ProfileIslandList';
 
 // Tab configuration
 export const TAB_NAMES = [
@@ -578,6 +579,11 @@ export interface ProfileTabsProps {
   actorUri?: string;
   /** Refreshes the profile chrome alongside the active tab's own content. */
   onProfileRefresh?: () => Promise<void>;
+  /**
+   * The summary, tabs and summary actions for the posts tab drawn natively (ProfileIsland,
+   * behind EXPO_PUBLIC_BLOOM_ISLAND_FEED); the pinned post is ProfileTabs' own.
+   */
+  island?: Omit<ProfileIslandInput, 'pinned'>;
 }
 
 /**

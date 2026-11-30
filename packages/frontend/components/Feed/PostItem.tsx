@@ -303,6 +303,14 @@ const PostItemContent: React.FC<PostItemProps> = ({
 
   const isOwner = viewerState.isOwner ?? false;
   const isLiked = viewerState.isLiked ?? false;
+  // Bench (EXPO_PUBLIC_BLOOM_BENCH=1): a like drawn, after the commit that drew it.
+  const likedOnce = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (likedOnce.current !== null && likedOnce.current !== isLiked) {
+      benchLog(`like-drawn ${viewPost?.id} ${isLiked}`);
+    }
+    likedOnce.current = isLiked;
+  }, [isLiked, viewPost?.id]);
   const isDownvoted = viewerState.isDownvoted ?? false;
   const isReposted = viewerState.isReposted ?? false;
   const isSaved = viewerState.isSaved ?? false;
@@ -493,6 +501,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   // Undefined outside a feed (post detail / nested) → normal, unattributed write.
   const handleLike = useCallback(() => {
     if (!viewPost || !interactions.requireSession()) return false;
+    benchLog(`like-tap ${viewPost.id}`);
     void interactions.toggleLike(viewPost, feedDescriptor);
     return true;
   }, [interactions, viewPost, feedDescriptor]);

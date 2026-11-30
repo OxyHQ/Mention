@@ -1,0 +1,1173 @@
+{
+  "note": "Mention's notifications bench fixture (EXPO_PUBLIC_BLOOM_FIXTURE): fictional accounts, no images, ages in minutes before launch.",
+  "notifications": [
+    {
+      "_id": "bench-n-1",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-1",
+      "type": "like",
+      "entityId": "bench-post-1",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 3,
+      "actorId_populated": {
+        "id": "bench-actor-1",
+        "username": "mara.ivo",
+        "name": {
+          "displayName": "Mara Ivo"
+        },
+        "kind": "person"
+      },
+      "preview": "Morning light over the river, finally got the shot I wanted."
+    },
+    {
+      "_id": "bench-n-2",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-6",
+      "type": "like",
+      "entityId": "bench-post-2",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 20,
+      "actorId_populated": {
+        "id": "bench-actor-6",
+        "username": "radu.brann",
+        "name": {
+          "displayName": "Radu Brann"
+        },
+        "kind": "person"
+      },
+      "preview": "Anyone else think the new trail map is upside down?"
+    },
+    {
+      "_id": "bench-n-3",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-11",
+      "type": "like",
+      "entityId": "bench-post-3",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 84,
+      "actorId_populated": {
+        "id": "bench-actor-11",
+        "username": "noor.varga",
+        "name": {
+          "displayName": "Noor Varga"
+        },
+        "kind": "person"
+      },
+      "preview": "Draft notes from today's reading group, comments welcome."
+    },
+    {
+      "_id": "bench-n-4",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-4",
+      "type": "like",
+      "entityId": "bench-post-4",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 204,
+      "actorId_populated": {
+        "id": "bench-actor-4",
+        "username": "tomas.kell",
+        "name": {
+          "displayName": "Tomas Kell"
+        },
+        "kind": "person"
+      },
+      "preview": "Three small things that made this week better."
+    },
+    {
+      "_id": "bench-n-5",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-9",
+      "type": "like",
+      "entityId": "bench-post-5",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 213,
+      "actorId_populated": {
+        "id": "bench-actor-9",
+        "username": "vera.tamas",
+        "name": {
+          "displayName": "Vera Tamas"
+        },
+        "kind": "person"
+      },
+      "preview": "The bakery on the corner reopened and it is exactly the same."
+    },
+    {
+      "_id": "bench-n-6",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-2",
+      "type": "like",
+      "entityId": "bench-post-6",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 230,
+      "actorId_populated": {
+        "id": "bench-actor-2",
+        "username": "ilie.dace",
+        "name": {
+          "displayName": "Ilie Dace"
+        },
+        "kind": "person"
+      },
+      "preview": "Long thread on why I switched back to paper notebooks."
+    },
+    {
+      "_id": "bench-n-7",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-7",
+      "type": "like",
+      "entityId": "bench-post-7",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 232,
+      "actorId_populated": {
+        "id": "bench-actor-7",
+        "username": "ines.sole",
+        "name": {
+          "displayName": "Ines Solé"
+        },
+        "kind": "person"
+      },
+      "preview": "Quick poll: tea or coffee for a late night of writing?"
+    },
+    {
+      "_id": "bench-n-8",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-12",
+      "type": "like",
+      "entityId": "bench-post-8",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 237,
+      "actorId_populated": {
+        "id": "bench-actor-12",
+        "username": "emil.lune",
+        "name": {
+          "displayName": "Emil Lune"
+        },
+        "kind": "person"
+      },
+      "preview": "Photos from the hill walk, more in the replies."
+    },
+    {
+      "_id": "bench-n-9",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-5",
+      "type": "like",
+      "entityId": "bench-post-9",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 246,
+      "actorId_populated": {
+        "id": "bench-actor-5",
+        "username": "lina.aster",
+        "name": {
+          "displayName": "Lina Aster"
+        },
+        "kind": "person"
+      },
+      "preview": "Rewrote the intro again. Fourth time is the charm."
+    },
+    {
+      "_id": "bench-n-10",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-10",
+      "type": "like",
+      "entityId": "bench-post-10",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 263,
+      "actorId_populated": {
+        "id": "bench-actor-10",
+        "username": "paz.rook",
+        "name": {
+          "displayName": "Paz Rook"
+        },
+        "kind": "person"
+      },
+      "preview": "Notes on building a tiny garden on a balcony."
+    },
+    {
+      "_id": "bench-n-11",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-3",
+      "type": "like",
+      "entityId": "bench-post-1",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 280,
+      "actorId_populated": {
+        "id": "bench-actor-3",
+        "username": "sofi.moraru",
+        "name": {
+          "displayName": "Sofi Moraru"
+        },
+        "kind": "person"
+      },
+      "preview": "Morning light over the river, finally got the shot I wanted."
+    },
+    {
+      "_id": "bench-n-12",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-8",
+      "type": "like",
+      "entityId": "bench-post-2",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 400,
+      "actorId_populated": {
+        "id": "bench-actor-8",
+        "username": "otto.quill",
+        "name": {
+          "displayName": "Otto Quill"
+        },
+        "kind": "person"
+      },
+      "preview": "Anyone else think the new trail map is upside down?"
+    },
+    {
+      "_id": "bench-n-13",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-1",
+      "type": "like",
+      "entityId": "bench-post-3",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 402,
+      "actorId_populated": {
+        "id": "bench-actor-1",
+        "username": "mara.ivo",
+        "name": {
+          "displayName": "Mara Ivo"
+        },
+        "kind": "person"
+      },
+      "preview": "Draft notes from today's reading group, comments welcome."
+    },
+    {
+      "_id": "bench-n-14",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-6",
+      "type": "like",
+      "entityId": "bench-post-4",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 642,
+      "actorId_populated": {
+        "id": "bench-actor-6",
+        "username": "radu.brann",
+        "name": {
+          "displayName": "Radu Brann"
+        },
+        "kind": "person"
+      },
+      "preview": "Three small things that made this week better."
+    },
+    {
+      "_id": "bench-n-15",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-11",
+      "type": "like",
+      "entityId": "bench-post-5",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 882,
+      "actorId_populated": {
+        "id": "bench-actor-11",
+        "username": "noor.varga",
+        "name": {
+          "displayName": "Noor Varga"
+        },
+        "kind": "person"
+      },
+      "preview": "The bakery on the corner reopened and it is exactly the same."
+    },
+    {
+      "_id": "bench-n-16",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-4",
+      "type": "like",
+      "entityId": "bench-post-6",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 1122,
+      "actorId_populated": {
+        "id": "bench-actor-4",
+        "username": "tomas.kell",
+        "name": {
+          "displayName": "Tomas Kell"
+        },
+        "kind": "person"
+      },
+      "preview": "Long thread on why I switched back to paper notebooks."
+    },
+    {
+      "_id": "bench-n-17",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-9",
+      "type": "like",
+      "entityId": "bench-post-7",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 1242,
+      "actorId_populated": {
+        "id": "bench-actor-9",
+        "username": "vera.tamas",
+        "name": {
+          "displayName": "Vera Tamas"
+        },
+        "kind": "person"
+      },
+      "preview": "Quick poll: tea or coffee for a late night of writing?"
+    },
+    {
+      "_id": "bench-n-18",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-2",
+      "type": "like",
+      "entityId": "bench-post-8",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 1482,
+      "actorId_populated": {
+        "id": "bench-actor-2",
+        "username": "ilie.dace",
+        "name": {
+          "displayName": "Ilie Dace"
+        },
+        "kind": "person"
+      },
+      "preview": "Photos from the hill walk, more in the replies."
+    },
+    {
+      "_id": "bench-n-19",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-7",
+      "type": "like",
+      "entityId": "bench-post-9",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 1499,
+      "actorId_populated": {
+        "id": "bench-actor-7",
+        "username": "ines.sole",
+        "name": {
+          "displayName": "Ines Solé"
+        },
+        "kind": "person"
+      },
+      "preview": "Rewrote the intro again. Fourth time is the charm."
+    },
+    {
+      "_id": "bench-n-20",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-12",
+      "type": "like",
+      "entityId": "bench-post-10",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 1619,
+      "actorId_populated": {
+        "id": "bench-actor-12",
+        "username": "emil.lune",
+        "name": {
+          "displayName": "Emil Lune"
+        },
+        "kind": "person"
+      },
+      "preview": "Notes on building a tiny garden on a balcony."
+    },
+    {
+      "_id": "bench-n-21",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-5",
+      "type": "like",
+      "entityId": "bench-post-1",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 1624,
+      "actorId_populated": {
+        "id": "bench-actor-5",
+        "username": "lina.aster",
+        "name": {
+          "displayName": "Lina Aster"
+        },
+        "kind": "person"
+      },
+      "preview": "Morning light over the river, finally got the shot I wanted."
+    },
+    {
+      "_id": "bench-n-22",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-10",
+      "type": "like",
+      "entityId": "bench-post-2",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 1864,
+      "actorId_populated": {
+        "id": "bench-actor-10",
+        "username": "paz.rook",
+        "name": {
+          "displayName": "Paz Rook"
+        },
+        "kind": "person"
+      },
+      "preview": "Anyone else think the new trail map is upside down?"
+    },
+    {
+      "_id": "bench-n-23",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-3",
+      "type": "boost",
+      "entityId": "bench-post-3",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 1881,
+      "actorId_populated": {
+        "id": "bench-actor-3",
+        "username": "sofi.moraru",
+        "name": {
+          "displayName": "Sofi Moraru"
+        },
+        "kind": "person"
+      },
+      "preview": "Draft notes from today's reading group, comments welcome."
+    },
+    {
+      "_id": "bench-n-24",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-8",
+      "type": "boost",
+      "entityId": "bench-post-4",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 1883,
+      "actorId_populated": {
+        "id": "bench-actor-8",
+        "username": "otto.quill",
+        "name": {
+          "displayName": "Otto Quill"
+        },
+        "kind": "person"
+      },
+      "preview": "Three small things that made this week better."
+    },
+    {
+      "_id": "bench-n-25",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-1",
+      "type": "boost",
+      "entityId": "bench-post-5",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 1914,
+      "actorId_populated": {
+        "id": "bench-actor-1",
+        "username": "mara.ivo",
+        "name": {
+          "displayName": "Mara Ivo"
+        },
+        "kind": "person"
+      },
+      "preview": "The bakery on the corner reopened and it is exactly the same."
+    },
+    {
+      "_id": "bench-n-26",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-6",
+      "type": "boost",
+      "entityId": "bench-post-6",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 2034,
+      "actorId_populated": {
+        "id": "bench-actor-6",
+        "username": "radu.brann",
+        "name": {
+          "displayName": "Radu Brann"
+        },
+        "kind": "person"
+      },
+      "preview": "Long thread on why I switched back to paper notebooks."
+    },
+    {
+      "_id": "bench-n-27",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-11",
+      "type": "boost",
+      "entityId": "bench-post-7",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 2274,
+      "actorId_populated": {
+        "id": "bench-actor-11",
+        "username": "noor.varga",
+        "name": {
+          "displayName": "Noor Varga"
+        },
+        "kind": "person"
+      },
+      "preview": "Quick poll: tea or coffee for a late night of writing?"
+    },
+    {
+      "_id": "bench-n-28",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-4",
+      "type": "boost",
+      "entityId": "bench-post-8",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 2394,
+      "actorId_populated": {
+        "id": "bench-actor-4",
+        "username": "tomas.kell",
+        "name": {
+          "displayName": "Tomas Kell"
+        },
+        "kind": "person"
+      },
+      "preview": "Photos from the hill walk, more in the replies."
+    },
+    {
+      "_id": "bench-n-29",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-9",
+      "type": "boost",
+      "entityId": "bench-post-9",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 2399,
+      "actorId_populated": {
+        "id": "bench-actor-9",
+        "username": "vera.tamas",
+        "name": {
+          "displayName": "Vera Tamas"
+        },
+        "kind": "person"
+      },
+      "preview": "Rewrote the intro again. Fourth time is the charm."
+    },
+    {
+      "_id": "bench-n-30",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-2",
+      "type": "boost",
+      "entityId": "bench-post-10",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 2430,
+      "actorId_populated": {
+        "id": "bench-actor-2",
+        "username": "ilie.dace",
+        "name": {
+          "displayName": "Ilie Dace"
+        },
+        "kind": "person"
+      },
+      "preview": "Notes on building a tiny garden on a balcony."
+    },
+    {
+      "_id": "bench-n-31",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-7",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": true,
+      "ageMinutes": 2435,
+      "actorId_populated": {
+        "id": "bench-actor-7",
+        "username": "ines.sole",
+        "name": {
+          "displayName": "Ines Solé"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-32",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-8",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": false,
+      "ageMinutes": 2440,
+      "actorId_populated": {
+        "id": "bench-actor-8",
+        "username": "otto.quill",
+        "name": {
+          "displayName": "Otto Quill"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-33",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-9",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": false,
+      "ageMinutes": 2560,
+      "actorId_populated": {
+        "id": "bench-actor-9",
+        "username": "vera.tamas",
+        "name": {
+          "displayName": "Vera Tamas"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-34",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-10",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": true,
+      "ageMinutes": 2680,
+      "actorId_populated": {
+        "id": "bench-actor-10",
+        "username": "paz.rook",
+        "name": {
+          "displayName": "Paz Rook"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-35",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-11",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": false,
+      "ageMinutes": 2685,
+      "actorId_populated": {
+        "id": "bench-actor-11",
+        "username": "noor.varga",
+        "name": {
+          "displayName": "Noor Varga"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-36",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-12",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": false,
+      "ageMinutes": 2687,
+      "actorId_populated": {
+        "id": "bench-actor-12",
+        "username": "emil.lune",
+        "name": {
+          "displayName": "Emil Lune"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-37",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-1",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": true,
+      "ageMinutes": 2751,
+      "actorId_populated": {
+        "id": "bench-actor-1",
+        "username": "mara.ivo",
+        "name": {
+          "displayName": "Mara Ivo"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-38",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-2",
+      "type": "follow",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": false,
+      "ageMinutes": 2768,
+      "actorId_populated": {
+        "id": "bench-actor-2",
+        "username": "ilie.dace",
+        "name": {
+          "displayName": "Ilie Dace"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-39",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-3",
+      "type": "reply",
+      "entityId": "bench-post-5",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 2773,
+      "actorId_populated": {
+        "id": "bench-actor-3",
+        "username": "sofi.moraru",
+        "name": {
+          "displayName": "Sofi Moraru"
+        },
+        "kind": "person"
+      },
+      "preview": "Quick poll: tea or coffee for a late night of writing?"
+    },
+    {
+      "_id": "bench-n-40",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-4",
+      "type": "reply",
+      "entityId": "bench-post-8",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 3013,
+      "actorId_populated": {
+        "id": "bench-actor-4",
+        "username": "tomas.kell",
+        "name": {
+          "displayName": "Tomas Kell"
+        },
+        "kind": "person"
+      },
+      "preview": "Three small things that made this week better."
+    },
+    {
+      "_id": "bench-n-41",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-5",
+      "type": "reply",
+      "entityId": "bench-post-1",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3030,
+      "actorId_populated": {
+        "id": "bench-actor-5",
+        "username": "lina.aster",
+        "name": {
+          "displayName": "Lina Aster"
+        },
+        "kind": "person"
+      },
+      "preview": "Morning light over the river, finally got the shot I wanted."
+    },
+    {
+      "_id": "bench-n-42",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-6",
+      "type": "reply",
+      "entityId": "bench-post-4",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3039,
+      "actorId_populated": {
+        "id": "bench-actor-6",
+        "username": "radu.brann",
+        "name": {
+          "displayName": "Radu Brann"
+        },
+        "kind": "person"
+      },
+      "preview": "Photos from the hill walk, more in the replies."
+    },
+    {
+      "_id": "bench-n-43",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-7",
+      "type": "reply",
+      "entityId": "bench-post-7",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 3044,
+      "actorId_populated": {
+        "id": "bench-actor-7",
+        "username": "ines.sole",
+        "name": {
+          "displayName": "Ines Solé"
+        },
+        "kind": "person"
+      },
+      "preview": "The bakery on the corner reopened and it is exactly the same."
+    },
+    {
+      "_id": "bench-n-44",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-8",
+      "type": "reply",
+      "entityId": "bench-post-10",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3046,
+      "actorId_populated": {
+        "id": "bench-actor-8",
+        "username": "otto.quill",
+        "name": {
+          "displayName": "Otto Quill"
+        },
+        "kind": "person"
+      },
+      "preview": "Anyone else think the new trail map is upside down?"
+    },
+    {
+      "_id": "bench-n-45",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-9",
+      "type": "reply",
+      "entityId": "bench-post-3",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3286,
+      "actorId_populated": {
+        "id": "bench-actor-9",
+        "username": "vera.tamas",
+        "name": {
+          "displayName": "Vera Tamas"
+        },
+        "kind": "person"
+      },
+      "preview": "Rewrote the intro again. Fourth time is the charm."
+    },
+    {
+      "_id": "bench-n-46",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-10",
+      "type": "reply",
+      "entityId": "bench-post-6",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 3303,
+      "actorId_populated": {
+        "id": "bench-actor-10",
+        "username": "paz.rook",
+        "name": {
+          "displayName": "Paz Rook"
+        },
+        "kind": "person"
+      },
+      "preview": "Long thread on why I switched back to paper notebooks."
+    },
+    {
+      "_id": "bench-n-47",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-11",
+      "type": "reply",
+      "entityId": "bench-post-9",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3312,
+      "actorId_populated": {
+        "id": "bench-actor-11",
+        "username": "noor.varga",
+        "name": {
+          "displayName": "Noor Varga"
+        },
+        "kind": "person"
+      },
+      "preview": "Draft notes from today's reading group, comments welcome."
+    },
+    {
+      "_id": "bench-n-48",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-12",
+      "type": "reply",
+      "entityId": "bench-post-2",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3552,
+      "actorId_populated": {
+        "id": "bench-actor-12",
+        "username": "emil.lune",
+        "name": {
+          "displayName": "Emil Lune"
+        },
+        "kind": "person"
+      },
+      "preview": "Notes on building a tiny garden on a balcony."
+    },
+    {
+      "_id": "bench-n-49",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-1",
+      "type": "mention",
+      "entityId": "bench-post-5",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 3792,
+      "actorId_populated": {
+        "id": "bench-actor-1",
+        "username": "mara.ivo",
+        "name": {
+          "displayName": "Mara Ivo"
+        },
+        "kind": "person"
+      },
+      "preview": "The bakery on the corner reopened and it is exactly the same."
+    },
+    {
+      "_id": "bench-n-50",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-2",
+      "type": "mention",
+      "entityId": "bench-post-8",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3823,
+      "actorId_populated": {
+        "id": "bench-actor-2",
+        "username": "ilie.dace",
+        "name": {
+          "displayName": "Ilie Dace"
+        },
+        "kind": "person"
+      },
+      "preview": "Photos from the hill walk, more in the replies."
+    },
+    {
+      "_id": "bench-n-51",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-3",
+      "type": "mention",
+      "entityId": "bench-post-1",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 3887,
+      "actorId_populated": {
+        "id": "bench-actor-3",
+        "username": "sofi.moraru",
+        "name": {
+          "displayName": "Sofi Moraru"
+        },
+        "kind": "person"
+      },
+      "preview": "Morning light over the river, finally got the shot I wanted."
+    },
+    {
+      "_id": "bench-n-52",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-4",
+      "type": "mention",
+      "entityId": "bench-post-4",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 4007,
+      "actorId_populated": {
+        "id": "bench-actor-4",
+        "username": "tomas.kell",
+        "name": {
+          "displayName": "Tomas Kell"
+        },
+        "kind": "person"
+      },
+      "preview": "Three small things that made this week better."
+    },
+    {
+      "_id": "bench-n-53",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-5",
+      "type": "mention",
+      "entityId": "bench-post-7",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 4016,
+      "actorId_populated": {
+        "id": "bench-actor-5",
+        "username": "lina.aster",
+        "name": {
+          "displayName": "Lina Aster"
+        },
+        "kind": "person"
+      },
+      "preview": "Quick poll: tea or coffee for a late night of writing?"
+    },
+    {
+      "_id": "bench-n-54",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-6",
+      "type": "mention",
+      "entityId": "bench-post-10",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 4025,
+      "actorId_populated": {
+        "id": "bench-actor-6",
+        "username": "radu.brann",
+        "name": {
+          "displayName": "Radu Brann"
+        },
+        "kind": "person"
+      },
+      "preview": "Notes on building a tiny garden on a balcony."
+    },
+    {
+      "_id": "bench-n-55",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-7",
+      "type": "mention",
+      "entityId": "bench-post-3",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 4030,
+      "actorId_populated": {
+        "id": "bench-actor-7",
+        "username": "ines.sole",
+        "name": {
+          "displayName": "Ines Solé"
+        },
+        "kind": "person"
+      },
+      "preview": "Draft notes from today's reading group, comments welcome."
+    },
+    {
+      "_id": "bench-n-56",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-8",
+      "type": "mention",
+      "entityId": "bench-post-6",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 4094,
+      "actorId_populated": {
+        "id": "bench-actor-8",
+        "username": "otto.quill",
+        "name": {
+          "displayName": "Otto Quill"
+        },
+        "kind": "person"
+      },
+      "preview": "Long thread on why I switched back to paper notebooks."
+    },
+    {
+      "_id": "bench-n-57",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-9",
+      "type": "quote",
+      "entityId": "bench-post-7",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 4158,
+      "actorId_populated": {
+        "id": "bench-actor-9",
+        "username": "vera.tamas",
+        "name": {
+          "displayName": "Vera Tamas"
+        },
+        "kind": "person"
+      },
+      "preview": "Quick poll: tea or coffee for a late night of writing?"
+    },
+    {
+      "_id": "bench-n-58",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-10",
+      "type": "quote",
+      "entityId": "bench-post-8",
+      "entityType": "post",
+      "read": true,
+      "ageMinutes": 4398,
+      "actorId_populated": {
+        "id": "bench-actor-10",
+        "username": "paz.rook",
+        "name": {
+          "displayName": "Paz Rook"
+        },
+        "kind": "person"
+      },
+      "preview": "Photos from the hill walk, more in the replies."
+    },
+    {
+      "_id": "bench-n-59",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-11",
+      "type": "quote",
+      "entityId": "bench-post-9",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 4415,
+      "actorId_populated": {
+        "id": "bench-actor-11",
+        "username": "noor.varga",
+        "name": {
+          "displayName": "Noor Varga"
+        },
+        "kind": "person"
+      },
+      "preview": "Rewrote the intro again. Fourth time is the charm."
+    },
+    {
+      "_id": "bench-n-60",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-12",
+      "type": "quote",
+      "entityId": "bench-post-10",
+      "entityType": "post",
+      "read": false,
+      "ageMinutes": 4446,
+      "actorId_populated": {
+        "id": "bench-actor-12",
+        "username": "emil.lune",
+        "name": {
+          "displayName": "Emil Lune"
+        },
+        "kind": "person"
+      },
+      "preview": "Notes on building a tiny garden on a balcony."
+    },
+    {
+      "_id": "bench-n-61",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-1",
+      "type": "poke",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": true,
+      "ageMinutes": 4455,
+      "actorId_populated": {
+        "id": "bench-actor-1",
+        "username": "mara.ivo",
+        "name": {
+          "displayName": "Mara Ivo"
+        },
+        "kind": "person"
+      }
+    },
+    {
+      "_id": "bench-n-62",
+      "recipientId": "bench-viewer",
+      "actorId": "bench-actor-2",
+      "type": "poke",
+      "entityId": "bench-viewer",
+      "entityType": "profile",
+      "read": false,
+      "ageMinutes": 4519,
+      "actorId_populated": {
+        "id": "bench-actor-2",
+        "username": "ilie.dace",
+        "name": {
+          "displayName": "Ilie Dace"
+        },
+        "kind": "person"
+      }
+    }
+  ]
+}

@@ -4,6 +4,7 @@
  */
 
 import { Platform } from 'react-native';
+import { BENCH_FIXTURE } from '@/lib/benchFixture';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
@@ -26,7 +27,8 @@ export interface AppInitializationState {
  * Sets up notifications for native platforms
  */
 async function setupNotificationsIfNeeded(): Promise<void> {
-  if (Platform.OS === 'web') {
+  // The notifications bench (`lib/benchFixture`) registers nothing with the device.
+  if (Platform.OS === 'web' || BENCH_FIXTURE) {
     return;
   }
 

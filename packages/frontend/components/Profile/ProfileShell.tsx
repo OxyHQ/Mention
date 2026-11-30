@@ -81,6 +81,11 @@ export interface ProfileShellProps {
   skeletonVariant?: 'person' | 'channel';
   /** A root tab draws no Back control (see `ProfileScreenProps.isRootTab`). */
   isRootTab?: boolean;
+  /**
+   * NATIVE: drawn in the skeleton's place while the profile loads, when given: the profile's
+   * Compose island a tap composed ahead (`preparedProfileKey`), already drawn.
+   */
+  loadingContent?: React.ReactNode;
 }
 
 /**
@@ -118,6 +123,7 @@ function ProfileShellBody({
   routeHeader,
   skeletonVariant = 'person',
   isRootTab = false,
+  loadingContent,
   color,
 }: ProfileShellProps & Pick<ViewProps, 'style'> & { color?: ProfileColor }) {
   const surfaceFill = useSurfaceFill();
@@ -219,7 +225,7 @@ function ProfileShellBody({
           {children ?? (drawing && tabs ? <ProfileTabs {...tabs} /> : null)}
         </>
       ) : loading ? (
-        <ProfileSkeleton variant={skeletonVariant} />
+        (loadingContent ?? <ProfileSkeleton variant={skeletonVariant} />)
       ) : !profileData ? (
         <ProfileUnavailable notFound={notFound} onRetry={onRetry} />
       ) : (

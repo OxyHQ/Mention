@@ -1,0 +1,286 @@
+// Mention's Videos tab as a Compose island (Bloom ADR 0003, Videos P1–P2): the reels as a
+// vertical pager, a reel a page, the page in front playing; each with `VideoItem`'s overlay (the
+// author, the music line, the caption) and `PostActions`' video column, and `useReelChrome`'s
+// gestures (a tap unmutes, then pauses; a double tap likes, with the heart). React Native hands it
+// the reels as JSON and carries out what the reader does, sent back as `onIntent`
+// (`VideosData.bloom`).
+//
+// The overlay sits on `VideoItem`'s gradient (clear, black at 30% by 0.4, 80% by 0.7, then black),
+// and the author's row has `FollowButton` for a reel by someone else. Not drawn yet: the repost
+// bubble, the scrubber and picture in picture.
+
+import FeedIsland
+
+/// The reels, drawn natively: a vertical pager.
+public struct VideosIsland: View {
+  let reels: [VideoReel]
+  var labels: VideoLabels = VideoLabels()
+  /// Whether videos play without sound: React Native's `useVideoMuteStore`.
+  var videoMuted: Bool = true
+  /// The tab bar's room under the overlay.
+  var bottomInset: Double = 0.0
+  let onIntent: (FeedIntent) -> Void
+
+  /// The reel in front, settled (none before the first page settles: the first reel).
+  @State private var current: String? = none
+
+  func inFront(_ reel: VideoReel) -> Bool {
+    if let id = current { return id == reel.id }
+    return reels.first?.id == reel.id
+  }
+
+  var body: some View {
+    VirtualList(reels, { row in
+      ReelPage(
+        reel: row.item,
+        index: row.index,
+        count: reels.count,
+        active: inFront(row.item),
+        muted: videoMuted,
+        bottomInset: bottomInset,
+        labels: labels,
+        onIntent: onIntent,
+      )
+    })
+    // A reel a page, one per fling; the page in front is `current` (none until the first settles).
+    .scrollTargetBehavior(.paging)
+    .scrollPosition(id: $current)
+    .onChange(of: current) { _, id in
+      if let page = id { onIntent(FeedIntent(kind: "page", postId: page)) }
+    }
+  }
+}
+
+/// One reel, the viewport's size: the video under its overlay.
+struct ReelPage: View, Equatable {
+  let reel: VideoReel
+  let index: Int
+  let count: Int
+  let active: Bool
+  let muted: Bool
+  let bottomInset: Double
+  let labels: VideoLabels
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String) {
+    onIntent(FeedIntent(kind: kind, postId: reel.id))
+  }
+
+  var body: some View {
+    ZStack {
+      if let url = URL.parse(reel.url) {
+        ReelVideo(
+          url: url,
+          poster: reel.poster.flatMap { URL.parse($0) },
+          active: active,
+          muted: muted,
+          liked: reel.isLiked,
+          bottomInset: bottomInset,
+          onIntent: { kind in send(kind) },
+        )
+      }
+      ZStack {
+        // `VideoItem`'s shade, under the overlay and as tall as it (React Native's
+        // `GRADIENT_COLORS` at `GRADIENT_LOCATIONS`). It has no press, so taps reach the video.
+        LinearGradient(
+          stops: [
+            Gradient.Stop(color: .clear, location: 0),
+            Gradient.Stop(color: .black.opacity(0.3), location: 0.4),
+            Gradient.Stop(color: .black.opacity(0.8), location: 0.7),
+            Gradient.Stop(color: .black, location: 1),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+        HStack(alignment: .bottom, spacing: .none) {
+          ReelCaption(reel: reel, labels: labels, onProfile: { send("profile") }, onFollow: { send("follow") })
+            .grow()
+            .padding(.trailing, .lg)
+          ActionBar {
+            Action(.like, labels.like).count(reel.likes).active(reel.isLiked).tint(.error).onPress { send("like") }
+            if reel.canReply {
+              Action(.reply, labels.reply).count(reel.replies).onPress { send("reply") }
+            }
+            Action(.repost, labels.repost).count(reel.reposts).active(reel.isReposted).tint(.success).onPress { send("repost") }
+            Action(.sendPlane, labels.send).onPress { send("send") }
+            Action(.bookmark, labels.save).active(reel.isSaved).onPress { send("save") }
+            Action(.share, labels.share).onPress { send("share") }
+          }
+          .size(.lg)
+          .axis(.vertical)
+          .tint(.onImage)
+          .showZeroCounts()
+          .countFormat(compactCount)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, .xl)
+        .padding(.bottom, bottomInset + 20.0)
+      }
+    }
+    // The overlay at the page's foot; the video fills the page.
+    .alignment(.bottom)
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .onAppear {
+      if index == 0 { print("BLOOM_BENCH videos-first-page") }
+      if index + 3 == count { send("more") }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.reel == b.reel && a.active == b.active && a.muted == b.muted && a.bottomInset == b.bottomInset
+  }
+}
+
+/// The author (32 avatar, name and verified mark, the music line) and the caption, one line until
+/// "more".
+struct ReelCaption: View {
+  let reel: VideoReel
+  let labels: VideoLabels
+  let onProfile: () -> Void
+  /// The follow button pressed: React Native follows or unfollows the author.
+  let onFollow: () -> Void
+
+  @State private var expanded: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      HStack(alignment: .center, spacing: .md) {
+        HStack(alignment: .center, spacing: "10") {
+          Avatar(reel.author.avatar ?? "").size(.md)
+          VStack(alignment: .leading, spacing: .none) {
+            HStack(alignment: .center, spacing: .xs) {
+              Text(reel.author.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+              if reel.author.isVerified {
+                Icon(.verifiedBadgeFill).size("14").foregroundStyle(.info).padding(.leading, .xxs)
+              }
+            }
+            HStack(alignment: .center, spacing: "6") {
+              Icon(.music2).size("13").foregroundStyle(.white)
+              Text("\(labels.originalAudio) · @\(reel.author.handle)").font(.xs).weight(.medium).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+            }
+            .padding(.top, .xxs)
+          }
+          .grow()
+        }
+        .grow()
+        .onPress { onProfile() }
+        // `FollowButton` at `sm`, as `VideoItem` draws Oxy's: it waits while the follow is unknown
+        // or on its way.
+        if reel.showFollow {
+          FollowButton(
+            Binding(get: reel.isFollowing, set: { _ in onFollow() }),
+            {
+              label: labels.follow,
+              followingLabel: labels.following,
+              accessibilityLabel: "\(reel.isFollowing ? labels.following : labels.follow) @\(reel.author.handle)",
+            }
+          )
+          .size(.sm)
+          .loading(reel.followBusy)
+        }
+      }
+      if !reel.caption.isEmpty {
+        if expanded {
+          Text(reel.caption).font(.sm).leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+        } else {
+          Text(reel.caption).font(.sm).leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
+        }
+        if reel.expandable {
+          Text(expanded ? labels.less : labels.more)
+            .font(.sm)
+            .weight(.bold)
+            .foregroundStyle(.white.opacity(0.85))
+            .textShadow("0 1px 2px rgb(0 0 0 / 0.8)")
+            .padding(.top, .xxs)
+            .onPress { expanded = !expanded }
+        }
+      }
+    }
+  }
+}
+
+/// The play disc over a paused reel (`reel.space.pauseDisc`), its glyph 44.
+let PLAY_DISC = 88.0
+
+/// The reel's video and the gestures on it, as `useReelChrome` draws them: only the page in front
+/// plays. While the sound is off a tap turns it on; with sound, a tap pauses or resumes once the
+/// double-tap window has passed (the play disc shows while paused), and a double tap likes (never
+/// unlikes) with the heart. The scrubber's track runs along the page's foot, over the tab bar's
+/// room.
+struct ReelVideo: View {
+  let url: URL
+  let poster: URL?
+  let active: Bool
+  let muted: Bool
+  let liked: Bool
+  let bottomInset: Double
+  let onIntent: (String) -> Void
+
+  @State private var player = VideoPlayer(url: url)
+  /// Paused by the reader (a tap), until the next tap or until the page leaves the front.
+  @State private var paused: Bool = false
+  /// The double tap's heart, shown for a moment each time (`hearts` counts them).
+  @State private var hearts: Int = 0
+  @State private var heart: Bool = false
+
+  func sync(front: Bool, held: Bool) {
+    if front && !held { player.play() } else { player.pause() }
+  }
+
+  var body: some View {
+    ZStack {
+      Video(player: player)
+        .poster(poster)
+        .videoGravity(.fill)
+        .frame(width: .full, height: .full)
+        .onPress {
+          if muted {
+            onIntent("mute")
+          } else {
+            let next = !paused
+            paused = next
+            sync(front: active, held: next)
+          }
+        }
+        .onDoubleTap {
+          if !liked { onIntent("like") }
+          heart = true
+          hearts = hearts + 1
+        }
+      // The disc and the heart take no touches (neither has a press), so taps reach the video.
+      if paused {
+        ZStack {
+          Icon(.playFill).size("44").foregroundStyle(.white)
+        }
+        .frame(width: PLAY_DISC, height: PLAY_DISC)
+        .background(.black.opacity(0.55))
+        .corner(.full)
+      }
+      if heart {
+        Icon(.likeFill).size("96").foregroundStyle(.error)
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .onChange(of: active) { _, front in
+      // A page that leaves the front forgets its pause, as the tab's does.
+      paused = false
+      sync(front: front, held: false)
+    }
+    .onChange(of: muted) { _, quiet in
+      player.isMuted = quiet
+    }
+    .task(id: hearts) {
+      if hearts > 0 {
+        try? await sleep(for: .milliseconds(600))
+        heart = false
+      }
+    }
+    .onAppear {
+      player.isMuted = muted
+      player.loops = true
+      sync(front: active, held: paused)
+    }
+  }
+}

@@ -29,6 +29,7 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import { useUnreadCount } from '@/hooks/useUnreadCount';
+import { prepareNotificationsIsland } from '@/components/notifications/island/prepareNotificationsIsland';
 
 /** The reader's own avatar, at whatever box the bar or the sidebar asks for. */
 function ProfileAvatar({ width }: { width?: number }) {
@@ -106,6 +107,9 @@ export function useMentionDestinations(): AppDestination[] {
         icon: RiNotification3Line,
         activeIcon: RiNotification3Fill,
         badge: unreadCount,
+        // A press-in on the tab hands the Compose island its last props and composes it ahead
+        // (P3). `prepare` is Bloom's (#1128); spread so an older Bloom's type takes it, and ignores it.
+        ...({ prepare: prepareNotificationsIsland } as object),
       },
       {
         name: 'live-rooms',

@@ -1,6 +1,6 @@
 import type { AvatarIdentitySummary } from '@mention/shared-types';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import React, { lazy, memo, Suspense } from 'react';
+import React, { lazy, memo, Suspense, useMemo } from 'react';
 import { View, Text, Platform } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
@@ -78,6 +78,7 @@ export const ProfileTabs = memo(function ProfileTabs({
   listOwnsScroll = false,
   listContentContainerStyle,
   onProfileRefresh,
+  island,
 }: ProfileTabsRuntimeProps) {
   const theme = useTheme();
   const { t } = useTranslation();
@@ -99,6 +100,11 @@ export const ProfileTabs = memo(function ProfileTabs({
     enabled: canLoadPinnedPost,
   });
   const pinnedPost = canLoadPinnedPost ? (pinnedPostQuery.data ?? null) : null;
+  // The posts tab drawn natively (ProfileIsland), with its pinned post, when the profile hands one.
+  const islandProfile = useMemo(
+    () => (island && tab === 'posts' && !laneId ? { ...island, pinned: pinnedPost } : undefined),
+    [island, tab, laneId, pinnedPost],
+  );
   const refetchPinnedPost = pinnedPostQuery.refetch;
   const refreshProfileSurface = React.useCallback(async () => {
     await Promise.all([onProfileRefresh?.(), ...(canLoadPinnedPost ? [refetchPinnedPost()] : [])]);
@@ -261,6 +267,7 @@ export const ProfileTabs = memo(function ProfileTabs({
         listContentHeaderComponent={listContentHeaderComponent}
         listStickyHeaderComponent={listStickyHeaderComponent}
         listLeadingComponent={pinnedPostElement}
+        islandProfile={islandProfile}
         leadingPostId={pinnedPost?.id}
         leadingPending={canLoadPinnedPost && pinnedPostQuery.isPending}
         contentContainerStyle={[listContentContainerStyle, { paddingBottom: 100 }]}

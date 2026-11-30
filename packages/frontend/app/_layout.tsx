@@ -1,3 +1,6 @@
+// The notifications bench's network block, before any module can read (P4; inlined away elsewhere).
+import { BLOOM_ISLAND_FEED } from '@/config';
+import { BENCH_FIXTURE, BENCH_VIDEOS } from '@/lib/benchFixture';
 // Import Reanimated early so it initializes before other modules.
 import 'react-native-reanimated';
 import { enableFreeze } from 'react-native-screens';
@@ -53,6 +56,12 @@ import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
 
 // Styles
 import '../global.css';
+import { FeedIslandRoot } from '@/components/Feed/island/FeedIslandList';
+import { NotificationsBench } from '@/components/bench/NotificationsBench';
+import { VideosBenchEntry } from '@/components/bench/VideosBenchEntry';
+
+/** The feed as a Compose island (Bloom ADR 0003, M1): the home feed's island mounts at the root. */
+const ISLAND_FEED = BLOOM_ISLAND_FEED;
 
 // Install the app's level + scrubbing sink on the shared SDK logger before any
 // route can emit a line.
@@ -61,7 +70,7 @@ configureAppLogging();
 // The home feed's first page leaves now, not once the whole cold boot has
 // rendered down to the feed; the feed takes it only for the viewer it was read
 // as (see the module).
-startHomeFeedBootRead();
+if (!BENCH_FIXTURE) startHomeFeedBootRead();
 
 // Freeze blurred screens so their state and scroll position survive navigation,
 // and register web chunk recovery before the first route can lazy-load.
@@ -163,6 +172,7 @@ export default function RootLayout() {
           children while fonts load, and the manifest must not wait for that. */}
       <PwaHead />
       <SEOHandoff />
+      {ISLAND_FEED ? <FeedIslandRoot /> : null}
       {/* The single Bloom root — theme + haptics + image resolution + scroll
           restoration + tab-bar minimize progress. Everything Bloom renders must be
           under it: on web `useScrollRestoration()` throws outside its provider, so
@@ -196,7 +206,8 @@ export default function RootLayout() {
           <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
             {appIsReady ? (
               <>
-                {Platform.OS !== 'web' && (
+                {/* The bench asks nothing of the device: no permission prompt. */}
+                {Platform.OS !== 'web' && !BENCH_FIXTURE && (
                   <NotificationPermissionGate
                     permission={notificationPermission}
                     storage={AsyncStorage}
@@ -221,7 +232,10 @@ export default function RootLayout() {
                       the outlet below. */}
                     <MentionAskProvider askRef={aliaRef}>
                       <OverlayInertBoundary>
-                        <AuthRouter />
+                        {/* The notifications bench draws its seeded list in place of the app's
+                            routes; the Videos bench keeps the routes and opens on the Videos tab. */}
+                        {BENCH_FIXTURE && !BENCH_VIDEOS ? <NotificationsBench /> : <AuthRouter />}
+                        {BENCH_VIDEOS ? <VideosBenchEntry /> : null}
                       </OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />

@@ -75,6 +75,10 @@ import {
   useVideoRepliesPanel,
 } from '@/components/Post/postEngagementContext';
 import { VideoViewabilityProvider } from '@oxy.so/bloom/video-playback';
+import { BENCH_VIDEOS, BLOOM_ISLAND_FEED } from '@/config';
+import { benchVideoPage } from '@/components/bench/videosFixture';
+import { VideosIslandList } from '@/components/videos/island/VideosIslandList';
+import { CAPTION_EXPAND_MIN_CHARS } from '@/components/videos/island/videosIslandData';
 import { useVideoPipSession } from '@/hooks/useVideoPipSession';
 import { useReelImpressions } from '@/hooks/useReelImpressions';
 import { useMediaSessionTransport, type MediaSessionTrack } from '@/hooks/useMediaSessionTransport';
@@ -251,10 +255,11 @@ const GRADIENT_COLORS = [
 ] as const;
 const GRADIENT_LOCATIONS = [0, 0.4, 0.7, 1] as const;
 const LIKE_ACTIVE_COLOR = '#FF3040';
+/** The reels drawn by the Videos Compose island (Android, the islands' build flag). */
+const ISLAND_VIDEOS = Platform.OS === 'android' && BLOOM_ISLAND_FEED;
 
 // Caption is collapsed to one line until this length, where a "more" toggle is
 // offered (TikTok-style expandable caption).
-const CAPTION_EXPAND_MIN_CHARS = 80;
 
 // ── Types ────────────────────────────────────────────────────────
 // Runtime media reference. The shared `MediaItem` declares `id` + `type` plus the
@@ -1229,6 +1234,8 @@ export default function VideosScreen() {
   // falls back to the placeholder, so this never yields a broken image.
   const resolvePosterUrl = useCallback(
     (ref: MediaRef): string | undefined => {
+      // The Videos bench has no pictures: nothing to fetch.
+      if (BENCH_VIDEOS) return undefined;
       if (ref?.posterUrl) return ref.posterUrl;
       if (ref?.thumbUrl) return ref.thumbUrl;
       const raw = ref?.id || ref?.url || '';
@@ -1345,7 +1352,10 @@ export default function VideosScreen() {
       return toVideoPost(post, mediaIndex);
     },
     readPage: async (type, cursor) => {
-      const response = await feedService.getFeed({ type, cursor, limit: FEED_PAGE_LIMIT });
+      // The Videos bench reads its seeded reels (`components/bench/videosFixture`), never the network.
+      const response = BENCH_VIDEOS
+        ? benchVideoPage(cursor)
+        : await feedService.getFeed({ type, cursor, limit: FEED_PAGE_LIMIT });
       return { ...response, items: filterVideoPosts(response.items ?? []) };
     },
     cachePosts,
@@ -2020,6 +2030,21 @@ export default function VideosScreen() {
                       onRegisterTransportSeek={registerTransportSeek}
                     />
                   )}
+                />
+              ) : ISLAND_VIDEOS ? (
+                // The reels as a Compose island (Videos P1, behind the islands' flag).
+                <VideosIslandList
+                  videos={posts}
+                  muted={globalMuted}
+                  onPage={selectPost}
+                  onLike={handleLike}
+                  onComment={handleComment}
+                  onRepost={handleRepost}
+                  onSave={handleSave}
+                  onShare={handleShare}
+                  onSendInAllo={interactions.sendInAllo}
+                  onMutedChange={handleMuteChange}
+                  onEndReached={handleLoadMore}
                 />
               ) : WINDOW_HEIGHT > 0 ? (
                 <FlatList

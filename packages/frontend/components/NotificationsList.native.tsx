@@ -1,9 +1,17 @@
+import { BLOOM_ISLAND_FEED } from '@/config';
 import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
 import type React from 'react';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import type { NotificationListItem } from '@/utils/groupNotifications';
+import {
+  NotificationsIslandList,
+  type NotificationsIslandScreen,
+} from '@/components/notifications/island/NotificationsIslandList';
+
+/** The rows as the `NotificationsIsland` Compose island (Bloom ADR 0003), behind the feed's flag. */
+const ISLAND_NOTIFICATIONS = BLOOM_ISLAND_FEED;
 
 export interface NotificationsListProps {
   /** Web layout identity; native keeps its existing list lifecycle. */
@@ -22,6 +30,12 @@ export interface NotificationsListProps {
   hasMore?: boolean;
   /** True while the next page is in flight (renders a footer skeleton). */
   isFetchingMore?: boolean;
+  /**
+   * What the Notifications island needs from the screen (its tabs, empty state and row actions).
+   * With it, and the island flag, the island draws the whole list: the header, the rows, the
+   * empty state and pull to refresh.
+   */
+  island?: NotificationsIslandScreen;
 }
 
 const EMPTY_CONTENT = { flexGrow: 1 } as const;
@@ -42,6 +56,7 @@ export function NotificationsList({
   onEndReached,
   hasMore,
   isFetchingMore,
+  island,
 }: NotificationsListProps) {
   const renderItem = useCallback(
     ({ item }: { item: NotificationListItem }) => renderRow(item),
@@ -60,6 +75,20 @@ export function NotificationsList({
       onEndReached();
     }
   }, [hasMore, onEndReached]);
+
+  // The island draws the whole list (Bloom ADR 0003): the filter tabs and the Pokes header in its
+  // header slot, the rows, the empty state and pull to refresh.
+  if (ISLAND_NOTIFICATIONS && island) {
+    return (
+      <NotificationsIslandList
+        items={items}
+        screen={island}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
+        onEndReached={handleEndReached}
+      />
+    );
+  }
 
   const listFooter = isFetchingMore ? (
     <View style={{ paddingVertical: 16 }}>

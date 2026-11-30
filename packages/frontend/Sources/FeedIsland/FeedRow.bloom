@@ -1,0 +1,552 @@
+// A row of the feed, drawn as Mention's PostItem draws it (components/Feed/PostItem.tsx): the
+// repost line, the avatar, the name line, the text, the media, the quoted post and the action
+// bar. Its geometry is PostItem's: 12 around, a 36 avatar, the text at 60, and the blocks under
+// the text (media, quote, actions) at 64, PostItem's `AVATAR_OFFSET` gutter.
+
+/// The gutter the blocks under the text start at (`AVATAR_OFFSET`: 12 + 40 + 12).
+public let GUTTER = 64.0
+/// The repost line's height, and how far its glyph hangs into the avatar's column.
+public let CONTEXT_LINE = 18.0
+public let CONTEXT_HANG = -16.0
+/// How far the avatar moves down for each context line (its height and the 4 under it).
+public let CONTEXT_DROP = 22.0
+/// PostItem's media box: at most 420 tall, at least 100 wide; a strip's cells 200 tall.
+let MEDIA_MAX = 420.0
+let MEDIA_MIN = 100.0
+let STRIP_HEIGHT = 200.0
+/// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
+let MUTE_SIZE = 32.0
+let MUTE_INSET = 10.0
+/// The repost pair: each 24 bubble 5.4 off the 36 box's centre (Bloom's cluster layout for two).
+let PAIR_SHIFT = 5.4
+let PAIR_BACK = -5.4
+let PAIR_BOX = 36.0
+/// A link card's cover height (Bloom's `LinkPreviewCard`), and its cell's width in the carousel.
+let LINK_COVER = 160.0
+let LINK_CELL = 280.0
+/// Home's feed tabs: a tab's height and its least width.
+let TAB_HEIGHT = 38.0
+let TAB_MIN = 76.0
+/// A plain xs circle button's box (Bloom's `Button(…).size(.xs).shape(.circle)`).
+let ICON_BUTTON = 24.0
+/// The compose prompt's least height.
+let COMPOSER_HEIGHT = 56.0
+/// A row's room above and below (PostItem's `VPAD`), and above a post whose parent is drawn
+/// above it (`xs`).
+public let ROW_PAD = 12.0
+public let THREAD_PAD = 4.0
+/// The avatar's column: the 36 avatar, 12 in. A thread's line is 2 wide down its middle, and
+/// starts 4 under the avatar.
+public let AVATAR = 36.0
+public let THREAD_LINE = 2.0
+public let THREAD_GAP = 4.0
+/// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `GUTTER`).
+let BLOCK_INSET = 16.0
+
+/// "1.5K": Mention's `formatCompactNumber`, cut to a tenth and never rounded up.
+public func compactCount(_ n: Int) -> String {
+  if n < 1000 { return "\(n)" }
+  if n < 1000000 { return tenths(n, 1000, "K") }
+  if n < 1000000000 { return tenths(n, 1000000, "M") }
+  return tenths(n, 1000000000, "B")
+}
+
+func tenths(_ n: Int, _ unit: Int, _ suffix: String) -> String {
+  let whole = n / unit
+  let tenth = (n % unit) * 10 / unit
+  if tenth == 0 { return "\(whole)\(suffix)" }
+  return "\(whole).\(tenth)\(suffix)"
+}
+
+/// The name line (PostItem's): the name and its badge, the handle and its account mark, the
+/// time, and the edited and repost marks. The handle gives way first, then the name; the time
+/// and the marks never do.
+public struct NameLine: View, Equatable {
+  let author: FeedAuthor
+  let time: String
+  var edited: Bool = false
+  var boost: Bool = false
+  /// The name opens the author's profile, as UserName's link does (not in a quote card, whose
+  /// press opens the quote).
+  var nameOpens: Bool = false
+  var onName: () -> Void = {}
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: .none) {
+      if nameOpens {
+        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal).onPress { onName() }
+      } else {
+        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+      }
+      if author.isVerified {
+        Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
+      }
+      // The handle and the time at PostItem's `row.leading.tight` (1.25); the name is UserName's,
+      // with no line height of its own.
+      Text(" @\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.first)
+      if author.isFederated {
+        Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+      } else if author.isChannel {
+        Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+      }
+      Text("· \(time)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).padding(.leading, .sm)
+      if edited {
+        Icon(.pencil).size("14").foregroundStyle(.muted).padding(.leading, .sm)
+      }
+      if boost {
+        Icon(.repeat2).size("14").foregroundStyle(.muted).padding(.leading, .sm)
+      }
+    }
+  }
+}
+
+/// The body, as runs: links, mentions and tags in the primary ink, each opening its own place.
+public struct Body: View, Equatable {
+  let runs: [FeedRun]
+  let onLink: (FeedRun) -> Void
+
+  var body: some View {
+    Text(..runs.map { r in
+      r.underline
+        ? Text(r.text).foregroundStyle(.primary).underline().onPress { onLink(r) }
+        : r.kind != ""
+          ? Text(r.text).foregroundStyle(.primary).onPress { onLink(r) }
+          : r.style == "bold"
+          ? Text(r.text).weight(.semibold)
+          : r.style == "italic"
+            ? Text(r.text).italic()
+            : r.style == "strike" ? Text(r.text).strikethrough() : Text(r.text)
+    })
+      // PostContentText's 15/20.
+      .font(.md)
+      .leading("20px")
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs }
+}
+
+/// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title, the
+/// description and the byline.
+public struct LinkCard: View, Equatable {
+  let link: FeedLink
+  /// In the carousel beside media: the cover fills what the text leaves of the cell
+  /// (`LinkPreviewCard`'s `coverFill`).
+  var fill: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let image = link.image {
+        if fill {
+          Image(image).contentFit(.cover).frame(width: .full).grow().background(.surface)
+        } else {
+          Image(image).contentFit(.cover).frame(width: .full, height: LINK_COVER).background(.surface)
+        }
+      }
+      VStack(alignment: .leading, spacing: .xs) {
+        if !link.site.isEmpty {
+          Text(link.site).font(.xs).weight(.medium).foregroundStyle(.muted).lineLimit(1)
+        }
+        Text(link.title).font(.md).weight(.semibold).lineLimit(2)
+        if let description = link.description {
+          Text(description).font(.sm).foregroundStyle(.muted).lineLimit(2)
+        }
+        if let byline = link.byline {
+          Text(byline).font(.xs).weight(.medium).foregroundStyle(.muted).lineLimit(1)
+        }
+      }
+      .padding(.md)
+    }
+    .border(.border, .thin)
+    .corner(.xl)
+  }
+}
+
+/// PostItem's pair for a repost: the author in front, the reposter behind, 36 across.
+public struct AvatarPair: View, Equatable {
+  let author: String
+  let booster: String
+
+  var body: some View {
+    ZStack {
+      Avatar(booster).size(.sm).border(.background, .thin).corner(.full).offset(x: PAIR_SHIFT, y: PAIR_BACK)
+      Avatar(author).size(.sm).border(.background, .thin).corner(.full).offset(x: PAIR_BACK, y: PAIR_SHIFT)
+    }
+    .frame(width: PAIR_BOX, height: PAIR_BOX)
+  }
+}
+
+/// A picture, or a video, at the column's width (PostItem's single media box). A video plays
+/// looping while it is on screen, its poster until the first frame (Bloom.Video: the runtime
+/// lends one decoder, so the feed plays one video at a time), with or without sound as the reader
+/// chose (`muted`); with `onMute`, VideoPlayer's preview mute button sits over its corner.
+public struct MediaBox: View, Equatable {
+  let media: FeedMedia
+  var muted: Bool = true
+  /// Whether the mute button is drawn (a quote card's video has none).
+  var mutable: Bool = false
+  var onMute: () -> Void = {}
+
+  var body: some View {
+    let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
+    let stream = media.kind == "video" ? media.video.flatMap { URL.parse($0) } : none
+    ZStack {
+      if let url = stream {
+        Video(url: url, poster: URL.parse(media.url))
+          .muted(muted)
+          .loops()
+          .autoplay()
+          .frame(width: .full)
+          .aspectRatio(aspect)
+        if mutable {
+          MuteButton(muted: muted, onPress: onMute)
+        }
+      } else {
+        Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
+      }
+    }
+    // The mute button in the video's bottom-trailing corner; the video fills the stack.
+    .alignment(.bottomTrailing)
+    .frame(maxWidth: max(MEDIA_MAX * aspect, MEDIA_MIN))
+    .background(.surface)
+    .corner("15")
+  }
+}
+
+/// VideoPlayer's preview mute button: a 32 circle of black at 55% (React Native's
+/// `rgba(0, 0, 0, 0.55)`, the opacity scale's `55`) with a 20% white rim,
+/// its glyph 18 in white, 10 in from the video's bottom and trailing edges. Its press is its own
+/// (the video's press opens the post).
+struct MuteButton: View, Equatable {
+  let muted: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    // Its glyph at the circle's centre.
+    ZStack {
+      Icon(muted ? .volumeMute : .volumeUp).size("18").foregroundStyle(.white)
+    }
+    .frame(width: MUTE_SIZE, height: MUTE_SIZE)
+    .background(.black.opacity(0.55))
+    .border(.white.opacity(0.2), .thin)
+    .corner(.full)
+    .onPress { onPress() }
+    .padding(.all, MUTE_INSET)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.muted == b.muted }
+}
+
+/// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), each picture 200 tall at its
+/// own aspect, and a link beside them a 280 card of the same height.
+public struct MediaStrip: View, Equatable {
+  let media: [FeedMedia]
+  var link: FeedLink? = none
+  let onTap: (Int) -> Void
+  var onLink: () -> Void = {}
+
+  var body: some View {
+    ScrollArea {
+      HStack(spacing: .md) {
+        for (i, m) in media.enumerated() {
+          Image(m.url)
+            .contentFit(.cover)
+            .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
+            .background(.surface)
+            .corner("15")
+            .onPress { onTap(i) }
+        }
+        if let card = link {
+          LinkCard(link: card, fill: true)
+            .frame(width: LINK_CELL, height: STRIP_HEIGHT)
+            .onPress { onLink() }
+        }
+      }
+      .padding(.trailing, .md)
+    }
+    .axis(.horizontal)
+  }
+}
+
+/// The post a post quotes, as a card (PostItem `isNested`).
+public struct QuoteCard: View, Equatable {
+  let quote: FeedQuote
+  let onOpen: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      HStack(spacing: .sm) {
+        Avatar(quote.author.avatar ?? "").size(.xs)
+        NameLine(author: quote.author, time: quote.time).shrink(.normal)
+      }
+      .padding(.horizontal, .md)
+      if !quote.text.isEmpty {
+        Text(quote.text).font(.md).padding(.horizontal, .md)
+      }
+      if let first = quote.media.first {
+        MediaBox(media: first).padding(.horizontal, .md).padding(.top, .sm)
+      }
+    }
+    .padding(.vertical, .md)
+    .border(.border, .hairline)
+    .corner(.lg)
+    .onPress { onOpen() }
+  }
+}
+
+/// The avatar's column (PostItem's): room for the context lines above it, then the avatar; in a
+/// thread, the line in from the post above (to the avatar's top) and the line on under it (from
+/// 4 under the avatar to the row's bottom: the column stretches to the row's height).
+public struct AvatarRail: View, Equatable {
+  /// The room above the avatar: the row's own and its context lines'.
+  let top: Double
+  var fromAbove: Bool = false
+  var below: Bool = false
+  let avatar: String
+  var name: String = ""
+  var booster: String? = none
+  let onPress: () -> Void
+
+  public var body: some View {
+    // The lines down the avatar's middle.
+    VStack(alignment: .center, spacing: .none) {
+      if fromAbove {
+        VStack(spacing: .none) {}.frame(width: THREAD_LINE, height: top).background(.border).corner(.full)
+      } else {
+        VStack(spacing: .none) {}.frame(height: top)
+      }
+      if let pair = booster {
+        AvatarPair(author: avatar, booster: pair).onPress { onPress() }
+      } else {
+        Avatar(avatar, { name: name }).size(.lg).onPress { onPress() }
+      }
+      if below {
+        VStack(spacing: .none) {}.frame(height: THREAD_GAP)
+        VStack(spacing: .none) {}.frame(width: THREAD_LINE).grow().background(.border).corner(.full)
+      }
+    }
+    .frame(width: AVATAR)
+    .padding(.leading, .md)
+    .alignSelf(.stretch)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.top == b.top && a.fromAbove == b.fromAbove && a.below == b.below && a.avatar == b.avatar
+      && a.name == b.name && a.booster == b.booster
+  }
+}
+
+/// A context line above the name (PostItem's), its glyph hung in the avatar's column.
+public struct ContextLine: View, Equatable {
+  /// "Replying to" (its glyph the corner arrow), else "Reposted by" (the repost glyph), or with
+  /// `pin` "Pinned" (the pushpin).
+  let reply: Bool
+  var pin: Bool = false
+  let text: String
+  var onPress: () -> Void = {}
+
+  public var body: some View {
+    HStack(spacing: "3") {
+      if reply {
+        Icon(.cornerDownRight).size("13").foregroundStyle(.muted)
+      } else if pin {
+        Icon(.pushpin).size("13").foregroundStyle(.muted)
+      } else {
+        Icon(.repeat2).size("13").foregroundStyle(.muted)
+      }
+      Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
+    }
+    .frame(height: CONTEXT_LINE)
+    .offset(x: CONTEXT_HANG)
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.reply == b.reply && a.pin == b.pin && a.text == b.text }
+}
+
+/// How many context lines a post's row draws above its name.
+public func contextLines(_ post: FeedPost) -> Int {
+  (post.repostedBy == none ? 0 : 1) + (post.pinned == none ? 0 : 1) + (post.replyingTo == none ? 0 : 1)
+}
+
+/// One row: what PostItem draws for a post, a repost, a quote or a reply, in its place in a
+/// thread (`thread`).
+public struct FeedRow: View, Equatable {
+  let post: FeedPost
+  var thread: RowThread = RowThread()
+  /// Whether videos play without sound (React Native's `useVideoMuteStore`).
+  var muted: Bool = true
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String) {
+    onIntent(FeedIntent(kind: kind, postId: post.id))
+  }
+
+  var body: some View {
+    let top = thread.fromAbove ? THREAD_PAD : ROW_PAD
+    HStack(alignment: .top, spacing: .none) {
+      AvatarRail(
+        top: top + CONTEXT_DROP * Double(contextLines(post)),
+        fromAbove: thread.fromAbove,
+        below: thread.below,
+        avatar: post.author.avatar ?? "",
+        name: post.author.name,
+        booster: post.boosterAvatar,
+        onPress: { send("profile") },
+      )
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .none) {
+          VStack(alignment: .leading, spacing: .xs) {
+            if let by = post.repostedBy {
+              ContextLine(reply: false, text: "Reposted by \(by)", onPress: { send("reposter") })
+            }
+            if let label = post.pinned {
+              ContextLine(reply: false, pin: true, text: label)
+            }
+            if let to = post.replyingTo {
+              ContextLine(reply: true, text: "Replying to \(to)", onPress: { send("parent") })
+            }
+            NameLine(
+              author: post.author,
+              time: post.time,
+              edited: post.isEdited,
+              boost: post.isBoost,
+              nameOpens: true,
+              onName: { send("profile") },
+            )
+            if !post.runs.isEmpty {
+              Body(runs: post.runs, onLink: { r in
+                onIntent(FeedIntent(kind: r.kind == "more" ? "open" : "link", postId: post.id, href: r.href))
+              })
+            } else if !post.text.isEmpty {
+              Text(post.text).font(.md)
+            }
+          }
+          .padding(.leading, .md)
+          .shrink(.normal)
+          .grow()
+          // Level with the name, under the context lines (PostItem's `menuColumn`).
+          Icon(.moreFill).size("18").foregroundStyle(.muted).padding(.horizontal, .sm)
+            .padding(.top, CONTEXT_DROP * Double(contextLines(post)))
+            .onPress { send("menu") }
+        }
+        .padding(.trailing, .md)
+        .onPress { send("open") }
+        VStack(alignment: .leading, spacing: .md) {
+          if post.media.count == 1 && post.link == none {
+            MediaBox(media: post.media[0], muted: muted, mutable: true, onMute: { send("mute") })
+              .onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
+          } else if post.media.count > 0 {
+            // Beside media a link is one more cell of the carousel, not a card under it.
+            MediaStrip(
+              media: post.media,
+              link: post.link,
+              onTap: { i in onIntent(FeedIntent(kind: "media", postId: post.id, index: i)) },
+              onLink: { onIntent(FeedIntent(kind: "link", postId: post.id, href: post.link?.url ?? "")) },
+            )
+          } else if let link = post.link {
+            LinkCard(link: link).onPress { onIntent(FeedIntent(kind: "link", postId: post.id, href: link.url)) }
+          }
+          if let quote = post.quote {
+            // The quoted post opens itself (React Native's nested row).
+            QuoteCard(quote: quote, onOpen: { onIntent(FeedIntent(kind: "quote", postId: quote.id)) })
+          }
+          PostActions(post: post, onIntent: onIntent)
+        }
+        .padding(.leading, BLOCK_INSET)
+        .padding(.trailing, .md)
+        .padding(.top, post.text.isEmpty ? 4.0 : 12.0)
+      }
+      .padding(.top, top)
+      .padding(.bottom, thread.closed ? 0.0 : ROW_PAD)
+      .grow()
+    }
+    .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+    .onChange(of: post.isLiked) { _, now in
+      // Bench: a like drawn (the composition that draws it).
+      print("BLOOM_BENCH like-drawn \(post.id) \(now)")
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.post == b.post && a.thread == b.thread && a.muted == b.muted }
+}
+
+/// Bloom's engagement bar for a post, as PostItem's `PostActions`: like, reply, repost, send and
+/// share, and save at the end.
+public struct PostActions: View, Equatable {
+  let post: FeedPost
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String) {
+    onIntent(FeedIntent(kind: kind, postId: post.id))
+  }
+
+  public var body: some View {
+    ActionBar {
+      Action(.like, "Like").count(post.likes).active(post.isLiked).tint(.error).onPress { send("like") }
+      // Shown with its count when replies are closed too, as PostItem does; it opens the post.
+      Action(.reply, "Reply").count(post.replies).onPress { send(post.canReply ? "reply" : "open") }
+      Action(.repost, "Repost").count(post.reposts).active(post.isReposted).tint(.success).onPress { send("repost") }
+      Action(.sendPlane, "Send in Allo").onPress { send("send") }
+      Action(.share, "Share").onPress { send("share") }
+    }
+    .trailing {
+      Action(.bookmark, "Save").count(post.saves).active(post.isSaved).onPress { send("save") }
+    }
+    .countFormat(compactCount)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.post == b.post }
+}
+
+/// The rows above the first post: Home's feed tabs (an underline under the active one, a hairline
+/// under them all, 38 tall) and the compose prompt, a glass capsule (BloomMaterial) with the
+/// reader's avatar, the prompt, the camera and the media buttons.
+struct FeedHeaderRows: View, Equatable {
+  let header: FeedHeader
+  let onIntent: (FeedIntent) -> Void
+
+  func send(_ kind: String, _ href: String) {
+    onIntent(FeedIntent(kind: kind, postId: "", href: href))
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if header.tabs.count > 0 {
+        // Bloom's underline Tabs, as Home's React Native header draws them: each tab 38 tall, at
+        // least 76 wide, its label 12 in from each side; the baseline and the chosen tab's
+        // underline are the strip's.
+        Tabs(Binding(get: header.active, set: { key in send("tab", key) })) {
+          for tab in header.tabs {
+            TabItem(tab.key, tab.label)
+              .font(.md)
+              .leading("18px")
+              .weight(tab.key == header.active ? .bold : .medium)
+              .padding(.horizontal, .md)
+              .frame(height: TAB_HEIGHT, minWidth: TAB_MIN)
+          }
+        }
+        .style(.underline)
+        .frame(height: TAB_HEIGHT)
+      }
+      if header.composer {
+        HStack(spacing: .md) {
+          Avatar(header.avatar ?? "", { name: header.name }).size(.md)
+          Text(header.prompt).font("16").leading("20px").foregroundStyle(.muted).lineLimit(1).grow()
+          // FeedHeader's plain xs circle buttons: a 24 box, the camera at the button's 14 and the
+          // media glyph at md.
+          ZStack { Icon(.camera).size("14") }
+            .frame(width: ICON_BUTTON, height: ICON_BUTTON)
+            .onPress { send("camera", "") }
+          ZStack { Icon(.mediaAttachment).size(.md).foregroundStyle(.muted) }
+            .frame(width: ICON_BUTTON, height: ICON_BUTTON)
+            .onPress { send("compose", "") }
+        }
+        .padding(.md)
+        .frame(minHeight: COMPOSER_HEIGHT)
+        .glass()
+        .onPress { send("compose", "") }
+        .padding(.md)
+      }
+    }
+  }
+}

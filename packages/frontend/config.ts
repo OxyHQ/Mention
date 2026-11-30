@@ -174,3 +174,17 @@ export const MENTION_PLUS_UI_PREVIEW =
   typeof __DEV__ !== 'undefined' &&
   __DEV__ &&
   process.env.EXPO_PUBLIC_MENTION_PLUS_UI_PREVIEW === 'true';
+
+/**
+ * The bench builds (`lib/benchFixture`): seeded data, no sign-in, no network. `EXPO_PUBLIC_BLOOM_FIXTURE`
+ * is `1` for the notifications bench (P4) and `videos` for the Videos bench, the tab's reels from
+ * videos bundled in the bench APK.
+ */
+export const BENCH_FIXTURE =
+  process.env.EXPO_PUBLIC_BLOOM_FIXTURE === '1' ||
+  process.env.EXPO_PUBLIC_BLOOM_FIXTURE === 'videos';
+/** The Videos bench: the app's own routes, opened on the Videos tab, its feed read from the fixture. */
+export const BENCH_VIDEOS = process.env.EXPO_PUBLIC_BLOOM_FIXTURE === 'videos';
+
+/** The Compose islands (Bloom ADR 0003): the screens drawn natively on Android, in this build. */
+export const BLOOM_ISLAND_FEED = process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';

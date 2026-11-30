@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useState, useCallback, useMemo } from 'react';
-import { View, TouchableOpacity } from 'react-native';
+import { Platform, View, TouchableOpacity } from 'react-native';
+import { BLOOM_ISLAND_FEED } from '@/config';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/lib/navigation/router';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
@@ -44,6 +45,9 @@ import {
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { getNextNotificationPage } from '@/lib/notificationPagination';
 import { NotificationsList } from '@/components/NotificationsList';
+import type { NotificationsIslandScreen } from '@/components/notifications/island/NotificationsIslandList';
+import { profileHrefForUser } from '@/components/Profile/profileRoute';
+import { notificationSubjectHref } from '@/utils/notificationRoute';
 import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { toast } from '@oxy.so/bloom/toast';
@@ -126,6 +130,9 @@ const TAB_TYPES: Record<FilterableTab, readonly string[]> = {
 
 /** Per-tab unread tallies. The `all` tab uses the authoritative server total. */
 type TabUnreadCounts = Record<FilterableTab, number>;
+
+/** The list drawn by the `NotificationsIsland` Compose island (natively, the islands' build flag). */
+const ISLAND_NOTIFICATIONS = Platform.OS !== 'web' && BLOOM_ISLAND_FEED;
 
 const NotificationsScreen: React.FC = () => {
   const textStyles = useTextStyles();
@@ -592,6 +599,29 @@ const NotificationsScreen: React.FC = () => {
     notificationLogger.error('Error caught by boundary', error, { errorInfo });
   }, []);
 
+  // The island's row press: `NotificationItem`'s (mark read, then the subject), or its avatar's
+  // (the actor's profile).
+  const handleIslandRowIntent = useCallback(
+    (item: Extract<NotificationListItem, { kind: 'row' }>, kind: 'open' | 'actor') => {
+      const intent = captureRowIntent();
+      if (!intent || !isCurrentIntent(intent)) return;
+      const actor = item.actors[0];
+      const target = actor ? { username: actor.username, kind: actor.kind } : null;
+      if (kind === 'actor') {
+        const href = profileHrefForUser(target);
+        if (href) router.push(href);
+        return;
+      }
+      if (item.hasUnread) handleMarkAsRead(item.notificationIds, intent);
+      const { type, entityType, entityId } = item;
+      const href =
+        notificationSubjectHref({ type, entityType, entityId }) ??
+        (entityType === 'profile' ? profileHrefForUser(target) : null);
+      if (href && isCurrentIntent(intent)) router.push(href);
+    },
+    [captureRowIntent, isCurrentIntent, handleMarkAsRead, router],
+  );
+
   const renderNotification = useCallback(
     (item: NotificationListItem) => {
       if (item.kind === 'header') {
@@ -714,6 +744,72 @@ const NotificationsScreen: React.FC = () => {
     />
   );
 
+  const tabs = useMemo(
+    () => [
+      { id: 'all', label: t('notifications.tabs.all'), count: unreadCount },
+      { id: 'mentions', label: t('notifications.tabs.mentions'), count: tabUnreadCounts.mentions },
+      { id: 'follows', label: t('notifications.tabs.follows'), count: tabUnreadCounts.follows },
+      { id: 'likes', label: t('notifications.tabs.likes'), count: tabUnreadCounts.likes },
+      { id: 'posts', label: t('notifications.tabs.posts'), count: tabUnreadCounts.posts },
+      {
+        id: 'pokes',
+        label: t('notifications.tabs.pokes', { defaultValue: 'Pokes' }),
+        count: tabUnreadCounts.pokes,
+      },
+    ],
+    [t, unreadCount, tabUnreadCounts],
+  );
+
+  // What the Notifications island draws and does (`NotificationsList.native`, behind the feed's
+  // flag): the same tabs, header, empty state and row actions as the rows above.
+  const openPokes = useCallback(() => router.push('/notifications/pokes'), [router]);
+  // A tab pressed again refreshes, as `pressOpenTab="reselect"` does.
+  const selectIslandTab = useCallback(
+    (id: string) => {
+      if (id === activeTab) void handleRefresh();
+      else handleTabPress(id);
+    },
+    [activeTab, handleTabPress, handleRefresh],
+  );
+  const islandScreen = useMemo<NotificationsIslandScreen>(
+    () => ({
+      tabs: canUsePrivateApi ? tabs.map((tab) => ({ ...tab, count: tab.count ?? 0 })) : [],
+      activeTab,
+      onTab: selectIslandTab,
+      onPokes: openPokes,
+      empty: emptyStateConfig,
+      onRowIntent: handleIslandRowIntent,
+      onMarkAsRead: handleMarkAsRead,
+      onDelete: handleDelete,
+      captureIntent: captureRowIntent,
+      isCurrentIntent,
+      ownNotificationSurface,
+    }),
+    [
+      canUsePrivateApi,
+      tabs,
+      activeTab,
+      selectIslandTab,
+      openPokes,
+      emptyStateConfig,
+      handleIslandRowIntent,
+      handleMarkAsRead,
+      handleDelete,
+      captureRowIntent,
+      isCurrentIntent,
+      ownNotificationSurface,
+    ],
+  );
+
+  // The island draws the filter tabs itself, in its list's header slot, once the list shows.
+  const islandListShown =
+    ISLAND_NOTIFICATIONS &&
+    isAuthResolved &&
+    !isPrivateApiPending &&
+    canUsePrivateApi &&
+    !(isLoading && !refreshing) &&
+    !(error && !notificationsData);
+
   const renderContent = () => {
     // Auth cold-boot: the SSO restore can take several seconds. Show a
     // skeleton until auth is resolved, then either prompt to sign in or
@@ -802,6 +898,7 @@ const NotificationsScreen: React.FC = () => {
         onEndReached={handleLoadMore}
         hasMore={!!hasNextPage}
         isFetchingMore={isFetchingNextPage}
+        island={islandScreen}
       />
     );
   };
@@ -866,41 +963,14 @@ const NotificationsScreen: React.FC = () => {
           />
         }
       >
-        {canUsePrivateApi && (
+        {canUsePrivateApi && !islandListShown && (
           <Tabs
             value={activeTab}
             onValueChange={handleTabPress}
             pressOpenTab="reselect"
             variant="underline"
           >
-            {[
-              { id: 'all', label: t('notifications.tabs.all'), count: unreadCount },
-              {
-                id: 'mentions',
-                label: t('notifications.tabs.mentions'),
-                count: tabUnreadCounts.mentions,
-              },
-              {
-                id: 'follows',
-                label: t('notifications.tabs.follows'),
-                count: tabUnreadCounts.follows,
-              },
-              {
-                id: 'likes',
-                label: t('notifications.tabs.likes'),
-                count: tabUnreadCounts.likes,
-              },
-              {
-                id: 'posts',
-                label: t('notifications.tabs.posts'),
-                count: tabUnreadCounts.posts,
-              },
-              {
-                id: 'pokes',
-                label: t('notifications.tabs.pokes', { defaultValue: 'Pokes' }),
-                count: tabUnreadCounts.pokes,
-              },
-            ].map((tab: { id: string; label: string; count?: number }) => (
+            {tabs.map((tab) => (
               <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
             ))}
           </Tabs>

@@ -80,7 +80,7 @@ const COLLAPSED_STRIP_LIMIT = 3;
  * and a normalized `handle` so the byline can render the name bold and the
  * `@handle` muted, exactly like the feed's `PostHeader`.
  */
-interface ResolvedActor {
+export interface ResolvedActor {
   /** The actor's Oxy account id, ABSENT when the notification carried none. */
   id?: string;
   /**
@@ -182,7 +182,7 @@ function readUser(store: Store, id: string): CachedIdentity | undefined {
  * correct AND makes the memo that computes it depend on something that actually
  * changes when a profile is edited, which is the only reason it re-runs at all.
  */
-function correctedIdentity(
+export function correctedIdentity(
   cached: CachedIdentity | undefined,
   known: IdentityUpdate | undefined,
 ): CachedIdentity | undefined {
@@ -190,7 +190,7 @@ function correctedIdentity(
   return { ...cached, ...known };
 }
 
-function mergeActor(
+export function mergeActor(
   actor: GroupedActor | undefined,
   cached: CachedIdentity | undefined,
 ): ResolvedActor {
@@ -213,14 +213,14 @@ function mergeActor(
 }
 
 /** Human label for an actor: display name, else `@handle`, else neutral "Someone". */
-function actorLabel(actor: ResolvedActor, someone: string): string {
+export function actorLabel(actor: ResolvedActor, someone: string): string {
   if (actor.displayName) return actor.displayName;
   if (actor.handle) return `@${actor.handle}`;
   return someone;
 }
 
 /** Build the "Alice, Bob and 3 more" actor clause for grouped bylines, in the app's language. */
-function buildActorString(actors: ResolvedActor[], totalActors: number): string {
+export function buildActorString(actors: ResolvedActor[], totalActors: number): string {
   const someone = i18n.t('notification.someone', { defaultValue: 'Someone' });
   const names = actors.map((a) => actorLabel(a, someone));
   const first = names[0] ?? someone;
@@ -246,7 +246,7 @@ function buildActorString(actors: ResolvedActor[], totalActors: number): string 
 }
 
 /** Text preview source from an embedded/hydrated post's `content`. */
-function postContentText(content: unknown): string | undefined {
+export function postContentText(content: unknown): string | undefined {
   if (typeof content === 'string') return content;
   if (content && typeof content === 'object') {
     const text = (content as { text?: unknown }).text;
@@ -271,7 +271,7 @@ function mediaField(item: Record<string, unknown>, key: string): string | undefi
  * A video contributes only its still frame: its `url` is the playable stream,
  * never an image. Fails soft (no chip) when nothing resolves.
  */
-function postThumbnailUrl(content: unknown): string | undefined {
+export function postThumbnailUrl(content: unknown): string | undefined {
   if (!content || typeof content !== 'object') return undefined;
   const media = (content as { media?: unknown }).media;
   if (!Array.isArray(media)) return undefined;

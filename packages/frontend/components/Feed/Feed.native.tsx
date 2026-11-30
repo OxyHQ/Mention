@@ -1,3 +1,4 @@
+import { BLOOM_ISLAND_FEED } from '@/config';
 import { useScreenScroll, useScreenViewport, useScreenVisible } from '@oxy.so/bloom/screen';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, memo, forwardRef } from 'react';
@@ -40,6 +41,17 @@ import {
 } from './feedRows';
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
 import { NewPostsPill } from './NewPostsPill';
+import { FeedIslandList } from './island/FeedIslandList';
+import { PostDetailIslandList } from '@/components/Post/island/PostDetailIslandList';
+import { ProfileIslandList } from '@/components/Profile/island/ProfileIslandList';
+import { benchLog } from '@/lib/bench';
+
+/**
+ * The feed drawn by the `FeedIsland` Compose island instead of the FlashList (Bloom ADR 0003, M1):
+ * a bundle built with `EXPO_PUBLIC_BLOOM_ISLAND_FEED=1` only, for the measurement against this
+ * list. Inlined at bundle time; without it the branch is dead.
+ */
+const ISLAND_FEED = BLOOM_ISLAND_FEED;
 
 // FlashList v2 auto-measures every row, so no estimate is needed. `drawDistance`
 // is the one render-ahead lever that still applies, and it is measured in
@@ -266,6 +278,12 @@ const Feed = (props: FeedProps) => {
       contentContainerStyle,
       listContentHeaderComponent,
       listStickyHeaderComponent,
+      islandTabs,
+      islandDetail,
+      islandProfile,
+      listHeaderComponent,
+      showComposeButton,
+      onComposePress,
     },
     theme,
     router,
@@ -283,6 +301,15 @@ const Feed = (props: FeedProps) => {
   } = core;
 
   const headerDockInset = useHeaderDockInset();
+  // Bench (EXPO_PUBLIC_BLOOM_BENCH=1): the feed's rows, each hundred reached.
+  const benchRows = useRef(0);
+  useEffect(() => {
+    const hundreds = Math.floor(feedRows.length / 100);
+    if (hundreds > benchRows.current) {
+      benchRows.current = hundreds;
+      benchLog(`rows ${hundreds * 100}`);
+    }
+  }, [feedRows.length]);
   // Several feed screens stay mounted at once (the home feed behind a pushed
   // profile, the pager's other pages). Only the one the reader sees may drive
   // its Screen's chrome and answer a reselect; Bloom marks covered stack scenes
@@ -617,6 +644,70 @@ const Feed = (props: FeedProps) => {
   const renderedEmptyComponent = hasAuxiliaryRows ? null : core.emptyState;
   const renderedFooterComponent =
     feedRows.length === 0 && hasAuxiliaryRows ? core.emptyState : core.footer;
+
+  // A person's Profile: its summary in the island's header slot, its tab strip pinned as the
+  // first row, then the pinned post and the posts.
+  if (ISLAND_FEED && scrollEnabled !== false && islandProfile) {
+    return (
+      <FeedErrorBoundary>
+        <View style={[FEED_CONTAINER_BASE_STYLE, FEED_CONTAINER_FILL_STYLE, containerStyle]}>
+          <ProfileIslandList
+            profile={islandProfile}
+            rows={feedRows}
+            router={router}
+            feedDescriptor={feedDescriptor}
+            onLoadMore={handleLoadMore}
+            topInset={ownsScroll ? screenScroll.contentInsets.top : 0}
+            bottomInset={ownsScroll ? screenScroll.contentInsets.bottom : 0}
+          />
+        </View>
+      </FeedErrorBoundary>
+    );
+  }
+
+  // Post detail's thread: the focused post and the thread above it in the island's header slot,
+  // the replies its rows.
+  if (ISLAND_FEED && scrollEnabled !== false && islandDetail) {
+    return (
+      <FeedErrorBoundary>
+        <View style={[FEED_CONTAINER_BASE_STYLE, FEED_CONTAINER_FILL_STYLE, containerStyle]}>
+          <PostDetailIslandList
+            post={islandDetail.post}
+            ancestors={islandDetail.ancestors}
+            rows={feedRows}
+            router={router}
+            feedDescriptor={feedDescriptor}
+            onLoadMore={handleLoadMore}
+            topInset={ownsScroll ? screenScroll.contentInsets.top : 0}
+            bottomInset={ownsScroll ? screenScroll.contentInsets.bottom : 0}
+          />
+        </View>
+      </FeedErrorBoundary>
+    );
+  }
+
+  // The island draws the feed's rows and its own tabs and composer; a list with React Native
+  // rows above it (Profile's header) stays React Native's until the island takes a header.
+  const islandDrawsHeader = (!hasAuxiliaryRows && !listHeaderComponent) || islandTabs !== undefined;
+  if (ISLAND_FEED && scrollEnabled !== false && islandDrawsHeader) {
+    return (
+      <FeedErrorBoundary>
+        <View style={[FEED_CONTAINER_BASE_STYLE, FEED_CONTAINER_FILL_STYLE, containerStyle]}>
+          <FeedIslandList
+            rows={feedRows}
+            router={router}
+            feedDescriptor={feedDescriptor}
+            onLoadMore={handleLoadMore}
+            topInset={ownsScroll ? screenScroll.contentInsets.top : 0}
+            bottomInset={ownsScroll ? screenScroll.contentInsets.bottom : 0}
+            tabs={islandTabs}
+            composer={showComposeButton === true}
+            onComposePress={onComposePress}
+          />
+        </View>
+      </FeedErrorBoundary>
+    );
+  }
 
   return (
     <FeedErrorBoundary>

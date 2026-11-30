@@ -12,7 +12,8 @@ import type { FeedType } from '@mention/shared-types/feed';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { SEO } from '@/components/SEO';
 import { siteStructuredData } from '@mention/shared-types/seo';
-import { INSTANCE_LOGO_URL, INSTANCE_NAME, WEB_BASE_URL } from '@/config';
+import { Platform } from 'react-native';
+import { BLOOM_ISLAND_FEED, INSTANCE_LOGO_URL, INSTANCE_NAME, WEB_BASE_URL } from '@/config';
 import { useAuth } from '@oxy.so/services/ui/client';
 
 /**
@@ -26,6 +27,9 @@ const SITE_STRUCTURED_DATA = siteStructuredData({
 });
 
 type HomeTab = string;
+
+/** The feed drawn as a Compose island (natively, the islands' build flag) draws the tabs itself. */
+const ISLAND_HOME = Platform.OS !== 'web' && BLOOM_ISLAND_FEED;
 
 /**
  * A resolved home tab derived from a pinned {@link SavedFeed}. `descriptor` tabs
@@ -139,6 +143,14 @@ const HomeScreen: React.FC = () => {
     ? { showComposeButton: true, onComposePress: () => router.push('/compose') }
     : {};
 
+  // The same tabs as data, for the feed drawn as a Compose island (EXPO_PUBLIC_BLOOM_ISLAND_FEED),
+  // which draws them itself as its first row.
+  const islandTabs = {
+    tabs: homeTabs.map((tab) => ({ key: tab.key, label: tab.label })),
+    active: activeTab,
+    onSelect: (key: string) => setActiveTab(key as HomeTab),
+  };
+
   const renderTabFeed = (tab: HomeTabModel) =>
     tab.kind === 'custom' ? (
       <Feed
@@ -146,6 +158,7 @@ const HomeScreen: React.FC = () => {
         type="custom"
         filters={{ customFeedId: tab.feedId }}
         reloadKey={reloadKeyFor(tab.key)}
+        islandTabs={islandTabs}
         {...composeProps}
       />
     ) : (
@@ -153,6 +166,7 @@ const HomeScreen: React.FC = () => {
         key={`${tab.type}-${feedIdentity}`}
         type={tab.type}
         reloadKey={reloadKeyFor(tab.key)}
+        islandTabs={islandTabs}
         {...composeProps}
       />
     );
@@ -166,6 +180,7 @@ const HomeScreen: React.FC = () => {
         jsonLd={SITE_STRUCTURED_DATA}
       />
       <Screen reselect={{ refresh: reloadCurrentTab }} scroll="auto" header={<MentionHomeHeader />}>
+        {ISLAND_HOME ? null : (
         <Tabs
           value={activeTab}
           onValueChange={setActiveTab}
@@ -194,6 +209,7 @@ const HomeScreen: React.FC = () => {
             />
           ))}
         </Tabs>
+        )}
         {mountedTabs.map((tab) => (
           <Activity key={tab.key} mode={tab.key === currentTab.key ? 'visible' : 'hidden'}>
             {renderTabFeed(tab)}
