@@ -11,7 +11,8 @@ public struct FeedAuthor: Codable, Equatable {
   public let handle: String
   /// The avatar's URL at the row's variant, none for the placeholder.
   public var avatar: String? = none
-  public var isVerified: Bool = false
+  /// Oxy's reputation level, 0 to 4 (`TrustBadge`, #2217): none at 0.
+  public var trustLevel: Int = 0
   /// A fediverse account: its mark after the handle.
   public var isFederated: Bool = false
   /// A local channel: its megaphone after the handle.

@@ -109,8 +109,8 @@ public struct FocalPostView: View, Equatable {
             VStack(alignment: .leading, spacing: .none) {
               HStack(spacing: .none) {
                 Text(post.author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
-                if post.author.isVerified {
-                  Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
+                if post.author.trustLevel > 0 {
+                  TrustBadge(post.author.trustLevel).size(.sm).padding(.leading, .xs)
                 }
                 if post.author.isFederated {
                   Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
