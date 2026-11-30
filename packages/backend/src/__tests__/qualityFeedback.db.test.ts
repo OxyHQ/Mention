@@ -536,7 +536,7 @@ describe('the switch and failure', () => {
     expect(viewerEffects()).toEqual({ reject: 1, weigh: 1 });
   });
 
-  it('rests only the reader whose read failed, and all of them after a run of failures', async () => {
+  it('rests only the reader whose read failed, and all of them once several have', async () => {
     const { tapped, all } = await mixedPool();
     await sayLessLike(VIEWER, tapped);
     await sayLessLike(OTHER, tapped);
@@ -551,12 +551,27 @@ describe('the switch and failure', () => {
     expect(statements.run).toBe(0);
 
     statements.failing = true;
-    const { readerFailuresBeforeRest } = QUALITY_CONSUME_LIMITS;
-    for (const person of CROWD.slice(0, readerFailuresBeforeRest)) {
+    const { failedReadersBeforeRest } = QUALITY_CONSUME_LIMITS;
+    for (const person of CROWD.slice(0, failedReadersBeforeRest)) {
       await serve(popularFeed, reader(person));
     }
     statements.failing = false;
     expect(await serve(popularFeed, reader(OTHER))).toEqual(all);
+  });
+
+  it('counts readers, not failed reads, before resting everyone', async () => {
+    const { tapped } = await mixedPool();
+    await sayLessLike(OTHER, tapped);
+    statements.failing = true;
+    // One reader's pages, all in flight at once, each fail.
+    const pages = QUALITY_CONSUME_LIMITS.failedReadersBeforeRest + 1;
+    await Promise.all(Array.from({ length: pages }, () => serve(popularFeed, reader())));
+    expect(
+      metrics.getCounter('quality_evidence_unavailable_total', { consumer: 'preference' }),
+    ).toBe(pages);
+    statements.failing = false;
+
+    expect(await serve(popularFeed, reader(OTHER))).not.toContain(tapped);
   });
 
   it('serves today’s page when the preference cannot be read', async () => {

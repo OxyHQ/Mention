@@ -9,6 +9,6 @@ export const QUALITY_CONSUME_LIMITS = {
   /** How long a reader whose preference could not be read is left without one. */
   readerRestMs: 60 * 1000,
   maxRestingReaders: 5000,
-  /** Reads failing in a row, across readers, before a task rests them all. */
-  readerFailuresBeforeRest: 5,
+  /** Different readers failing, none answered in between, before a task rests them all. */
+  failedReadersBeforeRest: 5,
 } as const;

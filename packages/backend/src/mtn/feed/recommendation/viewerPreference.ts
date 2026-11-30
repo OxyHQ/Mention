@@ -13,7 +13,8 @@
  *
  * Behind `QUALITY_FEEDBACK`: `shadow` reads and counts, `enforce` applies.
  * FAIL-OPEN: an unreadable preference is no preference. A failed read rests that
- * reader alone; only reads failing one after another rest the task's.
+ * reader alone; reads of several different readers failing, with none answering
+ * in between, rest the task's.
  */
 
 import { MtnConfig } from '@mention/shared-types';
@@ -98,7 +99,8 @@ function measuredOnly(preference: ViewerPreference): ViewerPreference {
 }
 
 const reads = new Backoff();
-let failuresInARow = 0;
+/** Who failed to be read since the last read that answered; no more than it takes. */
+const failedReaders = new Set<string>();
 const restingReaders = () =>
   new LocalTtlCache<true>({
     ttlMs: QUALITY_CONSUME_LIMITS.readerRestMs,
@@ -111,7 +113,7 @@ const byRequest = new WeakMap<FeedEngineContext, Promise<ViewerPreference>>();
 /** Tests only: forget any rest of the read. */
 export function resetViewerPreferenceReads(): void {
   reads.recovered();
-  failuresInARow = 0;
+  failedReaders.clear();
   resting = restingReaders();
 }
 
@@ -126,17 +128,15 @@ async function read(ctx: FeedEngineContext, viewerId: string): Promise<ViewerPre
       ),
     );
     reads.recovered();
-    failuresInARow = 0;
+    failedReaders.clear();
     const preference = preferenceFrom(signals, explicitChoicePredicate(ctx));
     if (preference === NO_PREFERENCE) return preference;
     return config.quality.feedback === 'enforce' ? preference : measuredOnly(preference);
   } catch (error) {
     resting.set(viewerId, true);
-    failuresInARow += 1;
-    if (
-      failuresInARow >= QUALITY_CONSUME_LIMITS.readerFailuresBeforeRest &&
-      reads.restingForMs() === 0
-    ) {
+    const { failedReadersBeforeRest } = QUALITY_CONSUME_LIMITS;
+    if (failedReaders.size < failedReadersBeforeRest) failedReaders.add(viewerId);
+    if (failedReaders.size >= failedReadersBeforeRest && reads.restingForMs() === 0) {
       reads.struggled();
     }
     metrics.incrementCounter('quality_evidence_unavailable_total', 1, { consumer: 'preference' });

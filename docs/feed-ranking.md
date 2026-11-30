@@ -436,7 +436,8 @@ threshold, and defences against new and coordinated accounts; there is none.
 **Cost.** One read per recommendation request of a signed-in reader: their signals
 off `quality_signals_actor_idx`, joined to `posts` by primary key, 500 ms
 timeout, fail-open. A failed read rests that reader's preference for a minute;
-five failures in a row, across readers, rest the task's reads with backoff.
+five different readers failing, with none answering in between, rest the task's
+reads with backoff.
 Writes are limited to 30 a minute per account.
 
 **Retention.** A `viewer` signal untouched for 90 days says nothing and is swept
