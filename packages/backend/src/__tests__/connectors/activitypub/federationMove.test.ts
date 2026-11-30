@@ -93,7 +93,10 @@ describe('the actor document', () => {
       baseBuilder(ORG),
       createFederationMovePolicy({ actorDomain: ORG, aliasDomain: EARTH }),
     );
-    const actor = wrapped({ ...(PARAMS as object), alsoKnownAs: ['https://x.example/users/nate'] } as never);
+    const actor = wrapped({
+      ...(PARAMS as object),
+      alsoKnownAs: ['https://x.example/users/nate'],
+    } as never);
     expect(actor.id).toBe('https://mention.org/ap/users/nate');
     expect(actor.alsoKnownAs).toEqual([
       'https://x.example/users/nate',

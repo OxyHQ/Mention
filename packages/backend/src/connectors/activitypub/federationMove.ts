@@ -74,11 +74,15 @@ export function aliasActorUri(policy: FederationMovePolicy, username: string): s
 }
 
 /** The actor URI `username` has moved to, or undefined when the account is not moving out. */
-export function movedToActorUri(policy: FederationMovePolicy, username: string): string | undefined {
+export function movedToActorUri(
+  policy: FederationMovePolicy,
+  username: string,
+): string | undefined {
   const name = isMovable(username);
   if (!name || !policy.movedToDomain) return undefined;
   const { movedToAccounts } = policy;
-  if (movedToAccounts !== ALL_HANDLE_DOMAIN_ACCOUNTS && !movedToAccounts.has(name)) return undefined;
+  if (movedToAccounts !== ALL_HANDLE_DOMAIN_ACCOUNTS && !movedToAccounts.has(name))
+    return undefined;
   return createUrlBuilders(policy.movedToDomain).actor(name);
 }
 
