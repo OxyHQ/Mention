@@ -1,0 +1,165 @@
+{
+  "note": "Mention's feed bench fixture (EXPO_PUBLIC_BLOOM_FIXTURE=feed): fictional accounts, places, shops and shows, every link on a reserved .example host, no pictures. Ages are minutes before launch. components/bench/feedFixture expands it into the home feed's posts and the answers to their cards.",
+  "postCount": 150,
+  "pageSize": 20,
+  "interstitialAfter": 7,
+  "authors": [
+    { "id": "bench-author-1", "username": "mara.ivo", "displayName": "Mara Ivo", "verified": true },
+    { "id": "bench-author-2", "username": "radu.brann", "displayName": "Radu Brann" },
+    { "id": "bench-author-3", "username": "noor.varga", "displayName": "Noor Varga" },
+    {
+      "id": "bench-author-4",
+      "username": "tomas.okafor",
+      "displayName": "Tomas Okafor",
+      "verified": true
+    },
+    { "id": "bench-author-5", "username": "lien.halvorsen", "displayName": "Lien Halvorsen" },
+    { "id": "bench-author-6", "username": "ines.mbeki", "displayName": "Ines Mbeki" },
+    { "id": "bench-author-7", "username": "kasper.yilmaz", "displayName": "Kasper Yilmaz" },
+    {
+      "id": "bench-author-8",
+      "username": "aiko.ferreira",
+      "displayName": "Aiko Ferreira",
+      "verified": true
+    },
+    { "id": "bench-author-9", "username": "oren.castell", "displayName": "Oren Castell" },
+    { "id": "bench-author-10", "username": "sefa.lindqvist", "displayName": "Sefa Lindqvist" },
+    { "id": "bench-author-11", "username": "petra.nwosu", "displayName": "Petra Nwosu" },
+    { "id": "bench-author-12", "username": "juno.marchetti", "displayName": "Juno Marchetti" }
+  ],
+  "texts": [
+    "Morning light over the river, finally got the shot I wanted.",
+    "Anyone else think the new trail map is upside down? Walked twenty minutes the wrong way before it clicked.",
+    "Draft notes from today's reading group, comments welcome. We spent most of the hour on the second chapter and still did not agree on what the ending means.",
+    "The bakery on the corner started doing sourdough on Thursdays. This is now my whole personality. #bread #weekend",
+    "Small reminder that the community garden needs volunteers this Saturday, gloves provided.",
+    "Rewired the studio lamp and nothing caught fire. Calling that a win.",
+    "Three weeks into learning the cello. My neighbours deserve a medal, honestly.",
+    "Rain all day, so I finally sorted the photo archive. Found the ferry pictures from two summers ago.",
+    "Hot take: the best part of any conference is the hallway between talks. @noor.varga agrees with me.",
+    "Tried the new tram line today. Twelve minutes door to door, which used to take forty.",
+    "The library extended its evening hours and the reading room is packed every night. Love to see it.",
+    "Finished the long walk along the coast path. Legs are gone, spirit is great. #hiking",
+    "If you have a spare hour this week, the river cleanup could really use more hands.",
+    "Wrote three pages this morning before the coffee kicked in. Not all of them are keepers.",
+    "Our tiny balcony tomatoes made it through the heatwave. Small victories.",
+    "Quick poll for the reading group: which book should we pick next month?"
+  ],
+  "kinds": [
+    "text",
+    "quote",
+    "article",
+    "embed",
+    "commerce",
+    "homiioCase",
+    "contentWarning",
+    "vibbrEvent",
+    "podcast",
+    "communityNote",
+    "repost",
+    "restricted",
+    "link",
+    "poll",
+    "longText"
+  ],
+  "cards": {
+    "article": {
+      "title": "What a year of community gardening taught us",
+      "excerpt": "Twelve plots, forty volunteers and one very stubborn fig tree.",
+      "body": "We started with twelve plots and a shared shed. A year later the waiting list is longer than the garden, the fig tree finally fruited, and we learned more about compost than anyone asked to. This is what worked, what did not, and what we would do differently."
+    },
+    "embedVideoId": "benchClip",
+    "link": {
+      "host": "https://journal.example",
+      "path": "/notes/"
+    },
+    "commerce": {
+      "title": "Handmade ceramic mug, speckled glaze",
+      "price": { "amount": 2400, "currency": "EUR" },
+      "url": "https://shop.example/items/",
+      "text": "Restocked the speckled mugs, only a few of each colour. https://shop.example/items/"
+    },
+    "homiioCase": {
+      "title": "Hearing on the Riverside Lane tenancy",
+      "area": "Riverside, North District",
+      "status": "upcoming",
+      "url": "https://cases.example/case/",
+      "text": "The tenancy hearing for our building is coming up. Anyone who can come and support, it would mean a lot."
+    },
+    "vibbrEvent": {
+      "title": "Harbour Lights night market",
+      "venueName": "Old Customs Hall",
+      "city": "Port Alder",
+      "organizerName": "Harbour Lights Collective",
+      "timeZone": "Europe/Lisbon",
+      "url": "https://events.example/e/",
+      "text": "Night market is back this month, forty stalls and a brass band."
+    },
+    "podcast": {
+      "title": "Slow Mornings",
+      "author": "Lien Halvorsen",
+      "showUrl": "https://podcasts.example/shows/",
+      "text": "New episode of the show is out, all about the first hour of the day."
+    },
+    "communityNote": {
+      "text": "Readers added context: the photo is from a 2024 festival in another city, not from this week's event.",
+      "sourceUrls": ["https://reference.example/festival-archive"]
+    },
+    "contentWarning": "Spoilers for the season finale",
+    "restricted": "This post was restricted by the moderators of the community it was shared in.",
+    "poll": {
+      "question": "Which book should the reading group pick next month?",
+      "options": ["The Lighthouse Keeper", "Salt and Cedar", "A Map of Small Rooms"]
+    }
+  },
+  "trends": [
+    {
+      "name": "nightmarket",
+      "type": "hashtag",
+      "displayName": "Night market",
+      "description": "Stalls, food and music at the harbour",
+      "volume": 1840,
+      "momentum": 0.8
+    },
+    {
+      "name": "river cleanup",
+      "type": "topic",
+      "displayName": "River cleanup",
+      "description": "Volunteers along the east bank this weekend",
+      "volume": 1210,
+      "momentum": 0.5
+    },
+    {
+      "name": "readinggroup",
+      "type": "hashtag",
+      "displayName": "Reading group",
+      "description": "Picking next month's book",
+      "volume": 960,
+      "momentum": 0.2
+    },
+    {
+      "name": "tram line",
+      "type": "topic",
+      "displayName": "New tram line",
+      "description": "First week of the cross-town route",
+      "volume": 870,
+      "momentum": 0.4
+    },
+    {
+      "name": "sourdough",
+      "type": "hashtag",
+      "displayName": "Sourdough",
+      "description": "Thursday bakes around town",
+      "volume": 640,
+      "momentum": 0.1
+    },
+    {
+      "name": "coastpath",
+      "type": "hashtag",
+      "displayName": "Coast path",
+      "description": "Long walks along the cliffs",
+      "volume": 520,
+      "momentum": -0.1
+    }
+  ]
+}
