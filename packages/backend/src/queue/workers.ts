@@ -259,15 +259,17 @@ export async function processSubscriberNotificationWorkerJob(
 }
 
 /**
- * Process one account-erasure job. `busy` (another task holds this account's
- * lease) throws so BullMQ retries later; an event with no ledger row cannot be
- * retried into existence and fails permanently.
+ * Process one account-erasure job: one attempt, no queue retries (the ledger owns
+ * them, `ACCOUNT_ERASURE_JOB_ATTEMPTS`). A job that could not claim the row
+ * (`busy`: another task holds the account; `deferred`: a failed attempt's backoff
+ * has not passed; `needs-operator`: the retry ceiling) completes quietly, because
+ * the ledger row already says what happens next and the sweep schedules it. An
+ * attempt that fails throws after recording itself, so the job shows as failed.
+ * An event with no ledger row cannot be retried into existence and fails
+ * permanently.
  */
 export async function processAccountErasureJob(job: Job<AccountErasureJobData>): Promise<void> {
   const result = await processAccountErasure(job.data.eventId);
-  if (result.outcome === 'busy') {
-    throw new Error('Another task holds this account erasure; retrying later');
-  }
   if (result.outcome === 'unknown-event') {
     throw new UnrecoverableError('No account_erasures row for this event');
   }
