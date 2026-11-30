@@ -50,6 +50,21 @@ public struct FeedMedia: Codable, Equatable {
   public var aspect: Double = 1.5556
   /// A video's stream (HLS when the server has one), played muted in the row.
   public var video: String? = none
+  /// Behind the sensitive-media cover (`PostAttachmentMedia`'s) until the reader reveals it: the
+  /// picture is not requested and the video not played.
+  public var concealed: Bool = false
+  /// The key it is revealed under (the media's id), sent back with `reveal`.
+  public var key: String = ""
+  /// The cover's words: "Sensitive content", "Tap to reveal".
+  public var coverTitle: String = "Sensitive content"
+  public var coverTap: String = "Tap to reveal"
+}
+
+/// `ContentWarning`'s words.
+public struct WarningLabels: Codable, Equatable {
+  public var label: String = "Content warning"
+  public var show: String = "Show"
+  public var hide: String = "Hide"
 }
 
 /// The post a post quotes: drawn as a card under the quoting post's text.
@@ -93,6 +108,12 @@ public struct FeedPost: Codable, Identifiable, Equatable {
   public var canReply: Bool = true
   /// "Replying to @…": the parent's author, when the row's parent is not drawn above it.
   public var replyingTo: String? = none
+  /// The author's content warning (`ContentWarning`); empty: none. While it is closed React Native
+  /// sends no body, media, link or quote: the warning stands for them.
+  public var warning: String = ""
+  /// The reader opened it: one line that closes it again.
+  public var warningOpen: Bool = false
+  public var warningLabels: WarningLabels = WarningLabels()
 }
 
 /// A row's place in a thread (PostItem's thread props): a line in from the post above to the
