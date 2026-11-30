@@ -7,6 +7,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { type FeedIslandAuthor, islandAuthor } from '@/components/Feed/island/feedIslandData';
 import { postAcceptsReplies } from '@/utils/postReplies';
+import { postContentWarning } from '@/utils/postWarning';
 
 /** `VideoItem`'s caption toggle shows past this many characters (videos.tsx). */
 export const CAPTION_EXPAND_MIN_CHARS = 80;
@@ -14,6 +15,7 @@ export const CAPTION_EXPAND_MIN_CHARS = 80;
 /** The part of the tab's `VideoPost` a reel reads. */
 export type VideoIslandSource = HydratedPost & {
   videoUrl: string;
+  mediaId?: string;
   fallbackVideoUrl?: string;
   posterUrl?: string;
 };
@@ -36,7 +38,15 @@ export interface VideoIslandReel {
   showFollow: boolean;
   isFollowing: boolean;
   followBusy: boolean;
+  /** Behind its warning (`ReelMediaGate`): no video, the cover instead. */
+  concealed: boolean;
+  /** The post's content warning, the cover's title (none: "Sensitive content"). */
+  warning: string;
 }
+
+/** The key a reel's video is revealed under: the one the feed row and `videos.tsx` use. */
+export const reelMediaKey = (post: { mediaId?: string; videoUrl: string }): string =>
+  post.mediaId ?? post.videoUrl;
 
 /** The reel author's follow, as `VideoItem`'s follow button reads it (Oxy's `FollowButton`). */
 export interface VideoIslandFollow {
@@ -61,6 +71,8 @@ export interface VideoIslandLabels {
   share: string;
   follow: string;
   following: string;
+  sensitive: string;
+  tapToReveal: string;
 }
 
 export interface VideosIslandProps {
@@ -76,8 +88,12 @@ export function videoIslandReel(
   t: TFunction,
   replies?: number,
   follow: VideoIslandFollow = NO_FOLLOW,
+  concealed = false,
 ): VideoIslandReel {
-  const caption = item.content?.text?.trim() || '';
+  // A content warning stands for the author's words too, so the caption waits with the video
+  // (`VideoItem`'s `captionWarned`).
+  const warning = concealed ? postContentWarning(item) : '';
+  const caption = warning ? '' : item.content?.text?.trim() || '';
   return {
     id: item.id,
     url: item.videoUrl,
@@ -100,6 +116,8 @@ export function videoIslandReel(
     showFollow: follow.show,
     isFollowing: follow.isFollowing,
     followBusy: follow.busy,
+    concealed,
+    warning,
   };
 }
 
@@ -116,5 +134,7 @@ export function videoIslandLabels(t: TFunction): VideoIslandLabels {
     share: t('videos.share'),
     follow: t('common.follow'),
     following: t('common.following'),
+    sensitive: t('post.sensitiveContent', { defaultValue: 'Sensitive content' }),
+    tapToReveal: t('post.sensitiveContentTap', { defaultValue: 'Tap to reveal' }),
   };
 }

@@ -18,6 +18,7 @@ import {
   useFollowErrorMessage,
 } from '@oxy.so/services/ui/client';
 import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
+import { revealMedia, useConcealedPostIds } from '@/stores/readerStateStore';
 import { BENCH_VIDEOS } from '@/config';
 import { benchMark } from '@/lib/bench';
 import { useRouter } from '@/lib/navigation/router';
@@ -32,6 +33,7 @@ import {
   type VideoIslandFollow,
   type VideoIslandSource,
   type VideosIslandProps,
+  reelMediaKey,
   videoIslandLabels,
   videoIslandReel,
 } from './videosIslandData';
@@ -80,10 +82,14 @@ export function VideosIslandList<T extends VideoIslandSource>({
   // tokens (the follow button's tint) under a dark scheme for a reader in light mode.
   const { colorPreset, scheme, colors } = useIslandTheme(key);
   const follow = useReelFollows(videos);
+  // Reels still behind their warning (`ReelMediaGate`): the island draws the cover, never the video.
+  const concealed = useConcealedPostIds(videos, reelMediaKey);
 
   const json = useMemo(() => {
     const props: VideosIslandProps = {
-      reels: videos.map((item) => videoIslandReel(item, t, undefined, follow.of(item))),
+      reels: videos.map((item) =>
+        videoIslandReel(item, t, undefined, follow.of(item), concealed.has(item.id)),
+      ),
       labels: videoIslandLabels(t),
       videoMuted: muted,
       bottomInset,
@@ -92,7 +98,7 @@ export function VideosIslandList<T extends VideoIslandSource>({
     benchMark('videos-props');
     islands?.setProps(key, text);
     return text;
-  }, [videos, t, muted, bottomInset, follow]);
+  }, [videos, t, muted, bottomInset, follow, concealed]);
 
   useIslandIntents(key, (intent) => {
     if (intent.kind === 'more') {
@@ -128,6 +134,10 @@ export function VideosIslandList<T extends VideoIslandSource>({
         return;
       case 'follow':
         follow.toggle(item);
+        return;
+      case 'reveal':
+        // The reader's own reveal, shared with the feed's row (`ReelMediaGate`).
+        revealMedia(item.id, reelMediaKey(item));
         return;
       case 'profile': {
         // The author's videos tab, as `VideoItem`'s author press does.
