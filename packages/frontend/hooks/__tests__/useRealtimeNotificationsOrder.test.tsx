@@ -7,8 +7,10 @@ type Handler = (...args: unknown[]) => void;
 const mockSockets: { handlers: Map<string, Handler>; disconnect: jest.Mock }[] = [];
 let mockEpoch = 1;
 const mockTokenListeners = new Set<() => void>();
+const mockIoOptions: Array<Record<string, unknown>> = [];
 jest.mock('socket.io-client', () => ({
-  io: () => {
+  io: (_url: string, options: Record<string, unknown>) => {
+    mockIoOptions.push(options);
     const handlers = new Map<string, Handler>();
     const socket = {
       connected: false,
@@ -93,6 +95,22 @@ const ids = (client: QueryClient) =>
   ).pages[0].notifications.map((n) => n._id);
 
 describe('useRealtimeNotifications', () => {
+  it('retries with the shared jittered backoff (lib/socketReconnect)', () => {
+    const client = new QueryClient();
+    seed(client);
+    act(() => {
+      TestRenderer.create(
+        <QueryClientProvider client={client}>
+          <Bridge />
+        </QueryClientProvider>,
+      );
+    });
+    const options = mockIoOptions.at(-1);
+    expect(options).toMatchObject({ reconnectionDelayMax: 30_000, randomizationFactor: 0.5 });
+    expect(options?.reconnectionDelay).toBeGreaterThanOrEqual(1_000);
+    expect(options?.reconnectionDelay).toBeLessThanOrEqual(5_000);
+  });
+
   it('applies events in arrival order while the validators are still loading', async () => {
     const client = new QueryClient();
     seed(client);

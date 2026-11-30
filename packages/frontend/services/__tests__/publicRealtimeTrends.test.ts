@@ -151,6 +151,15 @@ describe('public realtime transport', () => {
     expect(mockIoCalls[0].opts.reconnection).toBe(true);
   });
 
+  it('retries with the shared jittered backoff (lib/socketReconnect)', () => {
+    publicRealtimeService.connect();
+
+    const { opts } = mockIoCalls[0];
+    expect(opts).toMatchObject({ reconnectionDelayMax: 30_000, randomizationFactor: 0.5 });
+    expect(opts.reconnectionDelay).toBeGreaterThanOrEqual(1_000);
+    expect(opts.reconnectionDelay).toBeLessThanOrEqual(5_000);
+  });
+
   it('does not open a second Manager while one is already active', () => {
     publicRealtimeService.connect();
     liveSocket().active = true;

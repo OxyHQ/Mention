@@ -31,7 +31,13 @@ const mockSocket = {
     reconnection: jest.fn(),
   },
 };
-jest.mock('socket.io-client', () => ({ io: () => mockSocket }));
+const mockIoOptions: Array<Record<string, unknown>> = [];
+jest.mock('socket.io-client', () => ({
+  io: (_url: string, options: Record<string, unknown>) => {
+    mockIoOptions.push(options);
+    return mockSocket;
+  },
+}));
 jest.mock('@/stores/postsStore', () => ({
   usePostsStore: { getState: () => mockState, subscribe: () => () => {} },
 }));
@@ -198,6 +204,42 @@ describe('panel feed subscriptions share the transport', () => {
     ).toBe(false);
     stopInvalid();
     stopLive();
+  });
+
+  it('retries with the shared jittered backoff (lib/socketReconnect)', () => {
+    const options = mockIoOptions.at(-1);
+    expect(options).toMatchObject({
+      reconnection: true,
+      reconnectionAttempts: Number.POSITIVE_INFINITY,
+      reconnectionDelayMax: 30_000,
+      randomizationFactor: 0.5,
+    });
+    expect(options?.reconnectionDelay).toBeGreaterThanOrEqual(1_000);
+    expect(options?.reconnectionDelay).toBeLessThanOrEqual(5_000);
+  });
+
+  /**
+   * A deploy drops every socket once. Each drop may only cost one catch-up per
+   * mounted feed, through that feed's own HTTP read: the Manager's `reconnect`
+   * and the socket's `connect` both fire for the same reconnection, and only one
+   * of them may schedule the refresh. Nothing is fetched here without a screen
+   * asking for it.
+   */
+  it('refreshes each subscribed feed once per reconnection, and fetches nothing itself', async () => {
+    const live = jest.fn();
+    const stop = socketService.subscribeToFeedUpdates('for_you', live);
+    mockGetFeed.mockClear();
+
+    for (let drop = 1; drop <= 2; drop += 1) {
+      mockHandlers.get('disconnect')?.();
+      mockManagerHandlers.get('reconnect_attempt')?.(1);
+      mockManagerHandlers.get('reconnect')?.(1);
+      mockHandlers.get('connect')?.();
+      expect(live).toHaveBeenCalledTimes(drop);
+    }
+    await flush();
+    expect(mockGetFeed).not.toHaveBeenCalled();
+    stop();
   });
 });
 
