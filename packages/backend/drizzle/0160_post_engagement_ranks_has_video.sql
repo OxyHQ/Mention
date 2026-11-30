@@ -6,7 +6,12 @@
 -- each, to keep the few percent that are videos (no language: 10,388 buffers
 -- against 4,074 on `posts_engagement_rank_idx`; Finnish: a sequential scan of the
 -- whole table and 269,201 buffers). With this flag the video lane reads only
--- video candidates, through the partial index of 0162.
+-- video candidates, through a partial index `WHERE has_video`. That index is NOT
+-- in this release: it is built CONCURRENTLY out of band once `MODE=video` has
+-- set the flag (a partial index cannot name a column before it exists, and the
+-- backfill's updates stay HOT while nothing indexes the column), then recorded
+-- by its own migration (#2244's guard). The video lane does not read the side
+-- table until then.
 --
 -- WHAT IT MEANS. `has_video` is true when the post has a `post_media` row of type
 -- `video`. It is a PREFILTER: the lane still states its whole media condition

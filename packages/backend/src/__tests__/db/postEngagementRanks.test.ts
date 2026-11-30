@@ -343,14 +343,6 @@ describe('the schema around it', () => {
       'CREATE INDEX post_engagement_ranks_rank_idx ON public.post_engagement_ranks USING btree ' +
         '(engagement_rank DESC NULLS LAST, created_at DESC NULLS LAST, post_id DESC NULLS LAST, is_reply, languages)',
     );
-    const [{ video }] = await getDb().execute<{ video: string }>(
-      sql`select pg_get_indexdef('post_engagement_ranks_video_rank_idx'::regclass) as video`,
-    );
-    expect(video).toBe(
-      'CREATE INDEX post_engagement_ranks_video_rank_idx ON public.post_engagement_ranks USING btree ' +
-        '(engagement_rank DESC NULLS LAST, created_at DESC NULLS LAST, post_id DESC NULLS LAST, is_reply, languages) ' +
-        'WHERE has_video',
-    );
     const [{ options }] = await getDb().execute<{ options: string[] | null }>(
       sql`select reloptions as options from pg_class where oid = 'posts'::regclass`,
     );

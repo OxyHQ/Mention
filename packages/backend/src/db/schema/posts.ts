@@ -1275,14 +1275,6 @@ export const postEngagementRanks = pgTable(
       t.isReply,
       t.languages,
     ),
-    /**
-     * The same order over the video posts only, for the video lane. Partial, so
-     * it holds a few percent of the rows and a rare-language video page reads
-     * only video candidates. Built CONCURRENTLY out of band first (#2244).
-     */
-    index('post_engagement_ranks_video_rank_idx')
-      .on(t.engagementRank.desc(), t.createdAt.desc(), t.postId.desc(), t.isReply, t.languages)
-      .where(sql`${t.hasVideo}`),
   ],
 );
 
