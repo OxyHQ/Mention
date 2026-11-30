@@ -347,6 +347,7 @@
     "utils/prepareDraftSwitch.ts": {"statements":[21,22],"branches":[20,21],"functions":[5,5],"lines":[19,19]},
     "utils/prettifyUrl.ts": {"statements":[2,2],"branches":[0,0],"functions":[1,1],"lines":[2,2]},
     "utils/profileAccountFacts.ts": {"statements":[3,3],"branches":[9,10],"functions":[1,1],"lines":[3,3]},
+    "utils/publicHttp.ts": {"statements":[90,101],"branches":[53,61],"functions":[18,18],"lines":[78,85]},
     "utils/publicProfileHandle.ts": {"statements":[18,18],"branches":[15,15],"functions":[4,4],"lines":[13,13]},
     "utils/replyComposerHandoff.ts": {"statements":[36,36],"branches":[29,30],"functions":[7,7],"lines":[30,30]},
     "utils/replyContextRow.ts": {"statements":[8,8],"branches":[12,12],"functions":[1,1],"lines":[6,6]},
