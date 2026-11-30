@@ -164,7 +164,7 @@ export function canonicalProfilePath(
 /**
  * Whether a profile is a copy of an account on another server (a fediverse,
  * Bluesky or bridged account Mention minted when it resolved the actor). Its
- * page repeats the origin's, so search engines are told not to index it.
+ * page is indexed only when its origin allows it (`originAllowsIndexing`).
  */
 export function isFederatedProfile(
   profile: Pick<OxyProfileData, 'username' | 'isFederated' | 'type'>,

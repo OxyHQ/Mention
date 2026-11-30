@@ -24,15 +24,19 @@
  * the leader's first build lands.
  */
 
-import { and, asc, eq, isNotNull, isNull, max, not, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, max, not, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { qualified } from '@oxy.so/db';
 import { normalizeUserIdentity, type User } from '@oxy.so/core';
 import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
 import { getDb, getPostgresClient } from '../../db/postgres';
 import {
+  type FederatedVisibilityOptOuts,
   federatedSearchOptOutExists,
   findFederatedVisibilityOptOuts,
 } from '../../db/federation/actorRepository';
+import { federatedActors } from '../../db/schema/federation';
 import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { discoverySafeSql } from '../../mtn/feed/feedSafety';
@@ -53,9 +57,10 @@ import { canonicalProfilePath, isFederatedProfile } from './webShellRenderer';
 /** Safely below Google's 50,000-URL and 50 MB limits. */
 export const SITEMAP_URL_LIMIT = 40_000;
 /**
- * One bucket. The sitemaps list only Mention's OWN content (a few thousand
- * posts, a few dozen profiles), and 64 hash buckets spread that over 128 child
- * sitemaps of ~50 URLs and 64 of ~1. Within a bucket rows are in id order, and
+ * One bucket. The post sitemaps list only Mention's OWN posts (a few thousand),
+ * and 64 hash buckets spread that over 64 child sitemaps of ~50 URLs; the
+ * remote profiles (a few hundred thousand) page through the one bucket at
+ * {@link SITEMAP_URL_LIMIT} a page. Within a bucket rows are in id order, and
  * post ids are UUIDv7 (time-ordered), so a new post lands on the LAST page and
  * the earlier pages stay as they were — the stability the buckets were for.
  */
@@ -162,8 +167,9 @@ export interface MentionProfileSeoPolicy {
  */
 export async function mentionProfileSeoPolicy(
   oxyUserId: string | undefined,
+  options: { federated?: boolean } = {},
 ): Promise<MentionProfileSeoPolicy> {
-  if (!oxyUserId) return { visible: true, indexable: true };
+  if (!oxyUserId) return { visible: true, indexable: !options.federated };
   const [[settings], federated] = await Promise.all([
     getDb()
       .select({
@@ -178,8 +184,29 @@ export async function mentionProfileSeoPolicy(
   const visible = (!settings || settings.visibility === 'public') && !federated?.requiresSignIn;
   return {
     visible,
-    indexable: visible && (!settings || settings.searchEngineIndexing) && !federated?.searchOptOut,
+    indexable:
+      visible &&
+      (!settings || settings.searchEngineIndexing) &&
+      originAllowsIndexing(Boolean(options.federated), federated),
   };
+}
+
+/**
+ * Whether an account's origin lets search engines index its Mention page — the
+ * ONE rule the profile page's robots and the profile sitemap share.
+ *
+ * A local account has no origin to opt out at. A federated account needs an
+ * actor row Mention holds (without one, nothing says the origin consented, and
+ * Mastodon reads silence as "no"), and none of its rows may opt out
+ * (`federatedSearchOptOutSql`: hidden from signed-out readers, not
+ * `discoverable`, or an ActivityPub actor that did not state `indexable: true`).
+ */
+export function originAllowsIndexing(
+  federated: boolean,
+  optOuts: FederatedVisibilityOptOuts | undefined,
+): boolean {
+  if (!optOuts) return !federated;
+  return !optOuts.requiresSignIn && !optOuts.searchOptOut;
 }
 
 /**
@@ -228,10 +255,11 @@ function publicSeoAuthorPost(): ReturnType<typeof and> {
  * nodeinfo counts by (`posts_local_kind_idx` is partial on exactly this, with
  * public and published, so the sitemap reads walk that index).
  *
- * The sitemaps list only these. A federated post or profile is a copy of a page
- * on another server: it is served `noindex,follow` (the web shell), and listing
- * ~5M of them (271,013 profile URLs, 23 of them local, measured 2026-11-28)
- * spent the crawl budget on other servers' content instead of Mention's.
+ * The post sitemaps list only these. A federated post is a copy of a page on
+ * another server, served `noindex,follow` with its origin's page as canonical
+ * (the web shell); ~10M of them would spend the crawl budget on other servers'
+ * content. Remote PROFILES are listed, from their actor rows
+ * ({@link readRemoteProfilePage}), never from a grouped read of their posts.
  */
 function localPost(): ReturnType<typeof and> {
   return and(isNull(posts.federationActorUri), isNull(posts.federationActivityId));
@@ -474,6 +502,115 @@ async function writeBuckets(
   return shards;
 }
 
+/** Actor rows read per statement while listing remote profiles. */
+export const REMOTE_PROFILE_PAGE_SIZE = 5_000;
+
+/** A remote account's Oxy handle as `federated_actors.network_acct` caches it: `user@host`. */
+const REMOTE_HANDLE_RE = /^[^@\s/]+@[^@\s/]+$/;
+
+/** One remote profile the sitemap may list. */
+export interface RemoteProfileRow {
+  /** The actor row's id: the keyset cursor. */
+  id: string;
+  oxyUserId: string;
+  /** Oxy's handle for the account (`network_acct`), the one its page lives at. */
+  handle: string | null;
+  /** Its newest eligible stored post, or null when it has none. */
+  lastModified: Date | string | null;
+}
+
+/**
+ * One keyset page of the remote accounts whose profiles may be listed, after
+ * `afterId` in id order. A row comes back for every actor in the page that is
+ * linked to an Oxy account, not gone, and whose account no origin row opts out
+ * of search engines ({@link originAllowsIndexing}'s SQL half,
+ * `federatedSearchOptOutExists`) and no Mention setting hides — the rule the
+ * profile page's robots read. Its `lastModified` is null when the account has no
+ * eligible stored post, and the caller lists only those that have one.
+ *
+ * Read from `federated_actors` rather than grouped out of `posts`: one bounded
+ * statement per page (the primary key range, plus per actor one probe of
+ * `posts_owner_chrono_idx` newest-first and one of `federated_actors_oxy_user_id_idx`),
+ * never one read of every eligible post. No Oxy call: the handle is the one Oxy
+ * gave this source (`network_acct`), and a remote account is never a channel, so
+ * the URL is `/@<handle>` (`canonicalProfilePath`).
+ */
+export async function readRemoteProfilePage(
+  afterId: string | null,
+  limit: number = REMOTE_PROFILE_PAGE_SIZE,
+): Promise<RemoteProfileRow[]> {
+  return remoteProfilePageQuery(getDb(), afterId, limit);
+}
+
+/** The statement {@link readRemoteProfilePage} runs, on any query builder (EXPLAIN reads it too). */
+export function remoteProfilePageQuery(
+  db: Pick<ReturnType<typeof getDb>, 'select'>,
+  afterId: string | null,
+  limit: number,
+) {
+  // Aliased: the opt-out test is a subquery over `federated_actors` itself,
+  // correlated on this row's account.
+  const actor = alias(federatedActors, 'listed_actor');
+  // `qualified()`: drizzle prints the columns of a single-table select's fields
+  // WITHOUT their table, which in this correlated subquery made
+  // `oxy_user_id = oxy_user_id` true for every post. `discoverySafeSql`'s
+  // columns are only on `posts`, the innermost scope.
+  const newestPost = sql<Date | string | null>`(select ${qualified(posts.createdAt)} from ${posts}
+    where ${qualified(posts.oxyUserId)} = ${qualified(actor.oxyUserId)}
+      and ${qualified(posts.visibility)} = 'public' and ${qualified(posts.status)} = 'published'
+      and ${discoverySafeSql()}
+    order by ${qualified(posts.createdAt)} desc limit 1)`;
+  return db
+    .select({
+      id: actor.id,
+      oxyUserId: sql<string>`${actor.oxyUserId}`,
+      handle: actor.networkAcct,
+      lastModified: newestPost,
+    })
+    .from(actor)
+    .where(
+      and(
+        afterId === null ? undefined : gt(actor.id, afterId),
+        isNotNull(actor.oxyUserId),
+        eq(actor.suspended, false),
+        not(federatedSearchOptOutExists(actor.oxyUserId)),
+        sql`not exists (select 1 from ${userSettings}
+          where ${userSettings.oxyUserId} = ${actor.oxyUserId}
+            and (${userSettings.privacyProfileVisibility} <> 'public'
+              or ${userSettings.privacySearchEngineIndexing} = false))`,
+      ),
+    )
+    .orderBy(asc(actor.id))
+    .limit(limit);
+}
+
+/**
+ * Every listable remote profile's URL, read page by page. One account may have
+ * several actor rows (two transports of one person); it is listed once.
+ */
+async function remoteProfileUrls(): Promise<{ urls: SitemapUrl[]; actors: number }> {
+  const urls: SitemapUrl[] = [];
+  const seen = new Set<string>();
+  let afterId: string | null = null;
+  let actors = 0;
+  for (;;) {
+    const page = await readRemoteProfilePage(afterId);
+    actors += page.length;
+    for (const row of page) {
+      if (!row.lastModified || !row.handle || !REMOTE_HANDLE_RE.test(row.handle)) continue;
+      if (seen.has(row.oxyUserId)) continue;
+      seen.add(row.oxyUserId);
+      urls.push({
+        loc: `${config.web.origin}${canonicalProfilePath({ username: row.handle, isFederated: true })}`,
+        lastModified: row.lastModified,
+      });
+    }
+    if (page.length < REMOTE_PROFILE_PAGE_SIZE) break;
+    afterId = page[page.length - 1].id;
+  }
+  return { urls, actors };
+}
+
 interface ProfileRow {
   bucket: number;
   oxyUserId: string | null;
@@ -481,14 +618,17 @@ interface ProfileRow {
 }
 
 /**
- * Every profile sitemap, from ONE grouped read of the eligible posts. Returns
- * the pages written and the authors Oxy resolved as publicly listable, which is
- * exactly the author set the post sitemaps may list.
+ * Every profile sitemap: Mention's own profiles, from ONE grouped read of the
+ * eligible LOCAL posts resolved through Oxy, then the remote ones, read page by
+ * page from `federated_actors` ({@link remoteProfileUrls}). Returns the pages
+ * written and the local authors Oxy resolved as publicly listable, which is
+ * exactly the author set the post sitemaps may list (they list local posts only).
  */
 async function buildProfileSitemaps(listed: Map<string, string | undefined>): Promise<{
   pages: SitemapCatalogShard[];
   listable: Set<string>;
   authors: number;
+  remoteProfiles: number;
 }> {
   const bucket = stableBucket(posts.oxyUserId);
   const rows: ProfileRow[] = await getDb()
@@ -505,8 +645,8 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
   if (ids.length > 0 && users.length === 0) {
     throw new Error('Oxy returned no users for a non-empty author set');
   }
-  // Defensive: a local post's author is a local account, but a federated
-  // profile is never listed whatever wrote the row.
+  // Defensive: a local post's author is a local account. A federated profile
+  // is listed from its actor row below, never from here.
   const userById = new Map(
     users
       .filter((user) => user.username && !isFederatedProfile(user))
@@ -528,12 +668,24 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
     urlsByBucket.set(row.bucket, urls);
   }
 
+  // Remote profiles follow Mention's own in the one bucket, in actor id order,
+  // so a newly known account lands on the last page.
+  const remote = await remoteProfileUrls();
+  if (remote.urls.length > 0) {
+    urlsByBucket.set(0, [...(urlsByBucket.get(0) ?? []), ...remote.urls]);
+  }
+
   const buckets: CompressedBucket[] = [];
   for (const bucketId of [...urlsByBucket.keys()].sort((a, b) => a - b)) {
     buckets.push(await compressBucket(bucketId, urlsByBucket.get(bucketId) ?? [], listed));
   }
   const pages = await writeBuckets('profiles', buckets);
-  return { pages, listable: new Set(userById.keys()), authors: ids.length };
+  return {
+    pages,
+    listable: new Set(userById.keys()),
+    authors: ids.length,
+    remoteProfiles: remote.urls.length,
+  };
 }
 
 interface PostStreamRow {
@@ -658,6 +810,8 @@ export interface SitemapBuildReport {
   profilePages: number;
   postPages: number;
   authors: number;
+  /** Remote profiles listed (one per account). */
+  remoteProfiles: number;
   postRows: number;
   durationMs: number;
   /** What IndexNow was sent, when a key is configured (`indexNow.ts`). */
@@ -750,6 +904,7 @@ export async function buildAllSitemaps(): Promise<SitemapBuildReport> {
     profilePages: profiles.pages.length,
     postPages: postSitemaps.pages.length,
     authors: profiles.authors,
+    remoteProfiles: profiles.remoteProfiles,
     postRows: postSitemaps.rows,
     durationMs: Date.now() - startedAt,
     ...(indexNow ? { indexNow } : {}),
