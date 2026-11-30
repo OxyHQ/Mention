@@ -97,7 +97,7 @@ export default function MutedAccountsScreen() {
             <View className="py-4">
               <EmptyState
                 title={t('settings.privacy.mutedAccounts.empty')}
-                sticker="blockedAccounts"
+                illustration="privacy"
               />
             </View>
           ) : (

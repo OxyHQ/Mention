@@ -6,7 +6,7 @@ jest.mock('@oxy.so/bloom/skeleton', () => require('@/test-support/bloomSkeleton'
  * red-iconed error panel in front of readers opening the app. While a retry is
  * still in flight the surface must show the loading state, and once the retries
  * are spent the failure has to read as calm and retryable — with the connection
- * icon reserved for the one case the reader can act on.
+ * illustration reserved for the one case the reader can act on.
  */
 
 import TestRenderer, { act } from 'react-test-renderer';
@@ -81,8 +81,8 @@ function iconNames(tree: TestRenderer.ReactTestRenderer): string[] {
     .map((icon: { displayName?: string; name?: string }) => String(icon.displayName ?? icon.name));
 }
 
-/** The sticker each block draws as its illustration, by catalogue name. */
-function stickerNames(tree: TestRenderer.ReactTestRenderer): string[] {
+/** The bundled illustration each block draws. */
+function illustrationNames(tree: TestRenderer.ReactTestRenderer): string[] {
   return blocks(tree)
     .map((node) => node.props.illustration as { props?: { name?: string } } | undefined)
     .map((illustration) => illustration?.props?.name)
@@ -121,15 +121,15 @@ describe('FeedEmptyState', () => {
     const tree = render({ error: 'Failed to load', errorKind: 'transient' });
     // The retry affordance stays; the tinted warning disc does not.
     expect(iconNames(tree)).toEqual([]);
-    expect(stickerNames(tree)).toEqual(['loadError']);
+    expect(illustrationNames(tree)).toEqual(['unavailable']);
     expect(retryButtons(tree)).toHaveLength(1);
     expect(textContent(tree)).toContain('feed.empty.title');
   });
 
-  it('draws the no-connection sticker and copy for a device with no network', () => {
+  it('draws the no-connection illustration and copy for a device with no network', () => {
     const tree = render({ error: 'Failed to load', errorKind: 'offline' });
     expect(iconNames(tree)).toEqual([]);
-    expect(stickerNames(tree)).toEqual(['offline']);
+    expect(illustrationNames(tree)).toEqual(['offline']);
     expect(textContent(tree)).toContain('No connection. Check your network and try again.');
   });
 

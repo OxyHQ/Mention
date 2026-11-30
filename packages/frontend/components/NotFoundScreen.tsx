@@ -27,7 +27,7 @@ export default function NotFoundScreen() {
       />
       <View className="flex-1 items-center justify-center">
         <EmptyState
-          sticker="notFound"
+          illustration="notFound"
           title={t('notFound.title', { defaultValue: 'This page does not exist' })}
           subtitle={t('notFound.subtitle', {
             defaultValue: 'The link may be broken, or the page may have moved.',

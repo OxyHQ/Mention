@@ -195,7 +195,7 @@ export default function ActivitySubscriptionsScreen() {
             defaultValue:
               "Open someone's profile and tap the bell to get notified whenever they post.",
           })}
-          sticker="subscriptions"
+          illustration="notifications"
         />
       </View>
     ),

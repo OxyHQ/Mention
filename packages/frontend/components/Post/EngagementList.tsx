@@ -263,7 +263,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
         <EmptyState
           title={t('post.engagement.originNotShared', { defaultValue: 'List not available' })}
           subtitle={partialMessage}
-          sticker="postNoEngagement"
+          illustration="conversation"
         />
       );
     }
@@ -279,7 +279,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
                 })
               : truncatedMessage
           }
-          sticker="postNoEngagement"
+          illustration="conversation"
         />
       );
     }
@@ -290,7 +290,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
             ? t('post.engagement.noLikes', { defaultValue: 'No likes yet' })
             : t('post.engagement.noReposts', { defaultValue: 'No reposts yet' })
         }
-        sticker="postNoEngagement"
+        illustration="conversation"
       />
     );
   };

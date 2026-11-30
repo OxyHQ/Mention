@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { experienceService } from '@/services/experienceService';
 import { useState } from 'react';
@@ -237,14 +238,13 @@ export function ProfileExperience({
           </Button>
         </View>
       ) : !query.data?.length ? (
-        <View className="py-10 gap-2">
-          <Text className="text-foreground text-lg font-semibold text-center">
-            {t('profile.experience.empty')}
-          </Text>
-          <Text className="text-muted-foreground text-center">
-            {t(canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor')}
-          </Text>
-        </View>
+        <EmptyState
+          illustration="work"
+          title={t('profile.experience.empty')}
+          subtitle={t(
+            canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor',
+          )}
+        />
       ) : (
         groupExperience(displayEntries).map((group, index, groups) => (
           <View

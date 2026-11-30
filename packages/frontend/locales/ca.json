@@ -1047,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "No hi ha cap organització que coincideixi",
       "add": "Afegeix experiència",
       "edit": "Edita l’experiència",
       "editRole": "Edita {{title}}",
@@ -1701,6 +1702,7 @@
     "cookies": "Galetes"
   },
   "agora": {
+    "noParticipants": "Encara no hi ha participants",
     "title": "Sales en directe",
     "createRoom": "Crea una sala",
     "signInRequired": "Inicia la sessió per unir-te a les sales en directe",
@@ -2730,6 +2732,7 @@
     "moreCollectionProducts": "Carregar-ne més · {{title}}"
   },
   "memberships": {
+    "noReports": "Encara no hi ha denúncies",
     "benefitRead": "Llegir contingut per a membres",
     "benefitDiscuss": "Participar en converses",
     "benefitVote": "Votar en enquestes",

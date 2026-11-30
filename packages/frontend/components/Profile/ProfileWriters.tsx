@@ -61,7 +61,7 @@ export const ProfileWriters = memo(function ProfileWriters({
           defaultValue:
             'This channel names the person who wrote each post. None have been published yet.',
         })}
-        sticker="channelWriters"
+        illustration="people"
         containerStyle={{ minHeight: 200 }}
       />
     );

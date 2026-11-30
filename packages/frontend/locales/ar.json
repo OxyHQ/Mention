@@ -1101,6 +1101,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "لا توجد مؤسسات مطابقة",
       "add": "إضافة خبرة",
       "edit": "تعديل الخبرة",
       "editRole": "تعديل {{title}}",
@@ -1761,6 +1762,7 @@
     "cookies": "ملفات تعريف الارتباط"
   },
   "agora": {
+    "noParticipants": "لا يوجد مشاركون بعد",
     "title": "الغرف المباشرة",
     "createRoom": "إنشاء غرفة",
     "signInRequired": "سجّل الدخول للانضمام إلى الغرف المباشرة",
@@ -2808,6 +2810,7 @@
     "moreCollectionProducts": "تحميل المزيد · {{title}}"
   },
   "memberships": {
+    "noReports": "لا توجد بلاغات بعد",
     "benefitRead": "قراءة محتوى الأعضاء",
     "benefitDiscuss": "المشاركة في النقاشات",
     "benefitVote": "التصويت في الاستطلاعات",

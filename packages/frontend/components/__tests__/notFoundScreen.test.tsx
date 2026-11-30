@@ -1,5 +1,5 @@
 /**
- * The app's one 404: Bloom's empty state with the `notFound` sticker, and a
+ * The app's one 404: Bloom's empty state with the `notFound` illustration, and a
  * single way out that goes home (replacing the broken entry, so Back does not
  * return to it). `+not-found` and `[username]` both render this.
  */
@@ -25,14 +25,14 @@ function emptyStateOf(renderer: TestRenderer.ReactTestRenderer) {
 
 beforeEach(() => mockReplace.mockClear());
 
-it('draws the notFound sticker with the 404 copy, and its one action goes home', () => {
+it('draws the notFound illustration with the 404 copy, and its one action goes home', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(<NotFoundScreen />);
   });
   const empty = emptyStateOf(renderer);
   expect(empty.props).toMatchObject({
-    sticker: 'notFound',
+    illustration: 'notFound',
     title: 'This page does not exist',
     subtitle: 'The link may be broken, or the page may have moved.',
   });

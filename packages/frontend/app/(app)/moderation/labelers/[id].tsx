@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
@@ -276,9 +277,7 @@ const LabelerDetailScreen: React.FC = () => {
           contentView
           contentContainerStyle={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
         >
-          <Text className="text-[15px] text-muted-foreground">
-            {t('labelers.notFound', { defaultValue: 'Labeler not found.' })}
-          </Text>
+          <EmptyState illustration="notFound" title={t('labelers.notFound')} />
         </ScreenScrollView>
       </Screen>
     );

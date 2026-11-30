@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "一致する組織はありません",
       "add": "職歴を追加",
       "edit": "職歴を編集",
       "editRole": "{{title}}を編集",
@@ -1681,6 +1682,7 @@
     "cookies": "クッキー"
   },
   "agora": {
+    "noParticipants": "参加者はまだいません",
     "title": "ライブルーム",
     "createRoom": "ルームを作成",
     "signInRequired": "ライブルームに参加するにはサインインしてください",
@@ -2704,6 +2706,7 @@
     "moreCollectionProducts": "さらに読み込む · {{title}}"
   },
   "memberships": {
+    "noReports": "報告はまだありません",
     "benefitRead": "メンバー向けコンテンツを読む",
     "benefitDiscuss": "ディスカッションに参加する",
     "benefitVote": "アンケートに投票する",

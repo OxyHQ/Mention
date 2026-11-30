@@ -160,7 +160,10 @@ export function ProfileShop({
   };
   if (store.isPending) append('loading', <ListSkeleton />);
   else if (!available || store.data?.state !== 'available')
-    append('unavailable', <EmptyState title={t('commerce.shopUnavailable')} />);
+    append(
+      'unavailable',
+      <EmptyState illustration="unavailable" title={t('commerce.shopUnavailable')} />,
+    );
   else {
     const currentStore = store.data.store;
     append(
@@ -222,7 +225,10 @@ export function ProfileShop({
       </View>,
     );
     if (showCuration && featured.isError)
-      append('featured-error', <EmptyState title={t('commerce.catalogUnavailable')} />);
+      append(
+        'featured-error',
+        <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
+      );
     if (selectedCollections.length)
       append(
         'featured-heading',
@@ -259,13 +265,16 @@ export function ProfileShop({
       else if (shelf.isError)
         append(
           `featured-${collection.ref.id}-error`,
-          <EmptyState title={t('commerce.catalogUnavailable')} />,
+          <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
         );
       else {
         const refs = shelf.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
         if (refs.length) appendCards(refs, `featured-${collection.ref.id}-`);
         else
-          append(`featured-${collection.ref.id}-empty`, <EmptyState title={t('commerce.empty')} />);
+          append(
+            `featured-${collection.ref.id}-empty`,
+            <EmptyState illustration="commerce" title={t('commerce.empty')} />,
+          );
         if (shelf.hasNextPage)
           append(
             `featured-${collection.ref.id}-more`,
@@ -289,9 +298,12 @@ export function ProfileShop({
       products.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
     if (products.isPending) append('products-loading', <ListSkeleton />);
     else if (products.isError)
-      append('products-error', <EmptyState title={t('commerce.catalogUnavailable')} />);
+      append(
+        'products-error',
+        <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
+      );
     else if (!productRefs.length)
-      append('products-empty', <EmptyState title={t('commerce.empty')} />);
+      append('products-empty', <EmptyState illustration="commerce" title={t('commerce.empty')} />);
     else appendCards(productRefs);
     if (products.hasNextPage)
       append(
@@ -317,9 +329,15 @@ export function ProfileShop({
         collections.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
       if (collections.isPending) append('collections-loading', <ListSkeleton />);
       else if (collections.isError)
-        append('collections-error', <EmptyState title={t('commerce.catalogUnavailable')} />);
+        append(
+          'collections-error',
+          <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
+        );
       else if (!collectionRefs.length)
-        append('collections-empty', <EmptyState title={t('commerce.empty')} />);
+        append(
+          'collections-empty',
+          <EmptyState illustration="commerce" title={t('commerce.empty')} />,
+        );
       else appendCards(collectionRefs);
       if (collections.hasNextPage)
         append(

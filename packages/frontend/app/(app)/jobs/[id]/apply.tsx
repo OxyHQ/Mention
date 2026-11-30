@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -159,11 +160,7 @@ export default function JobApplyScreen() {
     return (
       <Screen header={header}>
         <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-muted-foreground text-base text-center">
-            {t('jobs.apply.unavailable', {
-              defaultValue: 'This job cannot be applied to on Mention',
-            })}
-          </Text>
+          <EmptyState illustration="work" title={t('jobs.apply.unavailable')} />
         </View>
       </Screen>
     );
@@ -176,11 +173,7 @@ export default function JobApplyScreen() {
     return (
       <Screen header={header}>
         <View className="flex-1 items-center justify-center px-8">
-          <Text className="text-muted-foreground text-base text-center">
-            {t('jobs.apply.notAccepting', {
-              defaultValue: 'This job is not currently accepting applications',
-            })}
-          </Text>
+          <EmptyState illustration="work" title={t('jobs.apply.notAccepting')} />
         </View>
       </Screen>
     );

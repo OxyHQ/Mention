@@ -102,7 +102,7 @@ export function OperatedAccountSettingsScreen({
   } else if (!readsReady || accountsPending) {
     body = <FormSkeleton />;
   } else if (!node) {
-    body = <EmptyState title={copy.operatorOnly} sticker="operatorOnly" />;
+    body = <EmptyState title={copy.operatorOnly} illustration="privacy" />;
   } else {
     body = <OperatedAccountSettings accountId={node.accountId} kind={kind} />;
   }

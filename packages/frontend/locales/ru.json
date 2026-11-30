@@ -1065,6 +1065,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Подходящих организаций нет",
       "add": "Добавить опыт работы",
       "edit": "Изменить опыт работы",
       "editRole": "Изменить {{title}}",
@@ -1721,6 +1722,7 @@
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "Пока нет участников",
     "title": "Эфиры",
     "createRoom": "Создать комнату",
     "signInRequired": "Войдите, чтобы присоединиться к живым комнатам",
@@ -2756,6 +2758,7 @@
     "moreCollectionProducts": "Загрузить ещё · {{title}}"
   },
   "memberships": {
+    "noReports": "Пока нет жалоб",
     "benefitRead": "Читать материалы для участников",
     "benefitDiscuss": "Участвовать в обсуждениях",
     "benefitVote": "Голосовать в опросах",

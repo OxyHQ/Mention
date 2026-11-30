@@ -407,11 +407,7 @@ export default function RestrictedUsersScreen() {
         )}
 
         {searchQuery.length > 0 && !searching && searchResults.length === 0 && (
-          <View className="py-4 items-center">
-            <Text className="text-sm text-muted-foreground">
-              {t('settings.privacy.noUsersFound')}
-            </Text>
-          </View>
+          <EmptyState compact illustration="search" title={t('settings.privacy.noUsersFound')} />
         )}
 
         <SettingsSection label={t('settings.privacy.restrictedUsers')}>
@@ -422,7 +418,7 @@ export default function RestrictedUsersScreen() {
               <View className="py-4">
                 <EmptyState
                   title={t('settings.privacy.noRestrictedUsers')}
-                  sticker="restrictedAccounts"
+                  illustration="privacy"
                 />
               </View>
             ) : (

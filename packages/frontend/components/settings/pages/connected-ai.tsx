@@ -7,8 +7,6 @@ import { MCP_RESOURCE_URL } from '@/config';
 import { getErrorMessage } from '@/utils/apiError';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { Button } from '@oxy.so/bloom/button';
-import { IconCircle } from '@oxy.so/bloom/icon-circle';
-import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { Loading } from '@oxy.so/bloom/loading';
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
@@ -18,7 +16,7 @@ import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 const logger = createLogger('ConnectedAiSettings');
 
@@ -136,7 +134,7 @@ export default function ConnectedAiScreen() {
           <ListSkeleton />
         ) : isError ? (
           <EmptyState
-            sticker="offline"
+            illustration="offline"
             error={{
               title: t('mcp.connections.loadError', {
                 defaultValue: "Couldn't load connected apps",
@@ -148,20 +146,14 @@ export default function ConnectedAiScreen() {
             }}
           />
         ) : connections.length === 0 ? (
-          <View className="px-6 py-10 items-center gap-3">
-            <IconCircle icon={RiSparklingLine} />
-            <Text className="text-xl font-bold text-foreground text-center">
-              {t('mcp.connections.empty.title', {
-                defaultValue: 'No connected apps',
-              })}
-            </Text>
-            <Text className="text-[15px] text-muted-foreground text-center max-w-[340px]">
-              {t('mcp.connections.empty.description', {
-                defaultValue:
-                  'AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.',
-              })}
-            </Text>
-          </View>
+          <EmptyState
+            illustration="privacy"
+            title={t('mcp.connections.empty.title', { defaultValue: 'No connected apps' })}
+            subtitle={t('mcp.connections.empty.description', {
+              defaultValue:
+                'AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.',
+            })}
+          />
         ) : (
           <SettingsSection
             description={t('mcp.connections.footer', {

@@ -1,5 +1,7 @@
+import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
+import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Switch } from '@oxy.so/bloom/switch';
 import { Card } from '@oxy.so/bloom/card';
@@ -15,7 +17,6 @@ import {
 } from '@mention/shared-types/list';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { toast } from '@oxy.so/bloom/toast';
-import { useAuth } from '@oxy.so/services/ui/client';
 import { listsService } from '@/services/listsService';
 import { useRouter } from '@/lib/navigation/router';
 import { logger } from '@oxy.so/core/logger';
@@ -28,43 +29,20 @@ type MinimalUser = Pick<User, 'id' | 'username' | 'name' | 'avatar'>;
 
 function CreateListScreen() {
   const router = useRouter();
-  const { oxyServices } = useAuth();
   const { t } = useTranslation();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isPublic, setIsPublic] = useState(true);
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<MinimalUser[]>([]);
+  const {
+    search,
+    setSearch,
+    results,
+    loading: loadingSearch,
+    failed: searchFailed,
+    retry: retrySearch,
+  } = useAccountPickerSearch(8);
   const [members, setMembers] = useState<MinimalUser[]>([]);
   const [saving, setSaving] = useState(false);
-
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-    };
-  }, []);
-
-  const doSearch = useCallback(
-    (q: string) => {
-      setSearch(q);
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-      if (!q.trim()) {
-        setResults([]);
-        return;
-      }
-      searchTimer.current = setTimeout(async () => {
-        try {
-          const { data } = await oxyServices.users.search(q.trim(), { limit: 8 });
-          setResults(data);
-        } catch (e) {
-          logger.warn('searchProfiles failed', { error: e });
-        }
-      }, 300);
-    },
-    [oxyServices],
-  );
 
   const addMember = (u: MinimalUser) => {
     if (members.find((m) => m.id === u.id)) return;
@@ -144,13 +122,13 @@ function CreateListScreen() {
               <Search
                 label={t('lists.create.searchUsersPlaceholder')}
                 value={search}
-                onChangeText={doSearch}
-                onClearText={() => doSearch('')}
+                onChangeText={setSearch}
+                onClearText={() => setSearch('')}
               />
             </Field>
           </View>
 
-          {results.length > 0 && (
+          {results.length > 0 ? (
             <Card appearance="outline" radius="radius-12">
               {results.map((u, index) => (
                 <React.Fragment key={u.id}>
@@ -169,6 +147,13 @@ function CreateListScreen() {
                 </React.Fragment>
               ))}
             </Card>
+          ) : (
+            <AccountPickerSearchFeedback
+              search={search}
+              loading={loadingSearch}
+              failed={searchFailed}
+              retry={retrySearch}
+            />
           )}
 
           {members.length > 0 && (

@@ -237,7 +237,7 @@ export default function HiddenWordsScreen() {
                   title={t('settings.privacy.mutedWordsEmpty', {
                     defaultValue: 'No muted words yet',
                   })}
-                  sticker="mutedWords"
+                  illustration="privacy"
                 />
               </View>
             ) : (

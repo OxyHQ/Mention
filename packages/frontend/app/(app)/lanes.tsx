@@ -373,7 +373,7 @@ export default function LanesScreen() {
               <View className="py-4">
                 <EmptyState
                   title={t('lanes.empty', { defaultValue: 'No lanes yet' })}
-                  sticker="lanes"
+                  illustration="collections"
                 />
               </View>
             ) : (

@@ -433,7 +433,7 @@ const DraftsList: React.FC<DraftsListProps> = ({
       <EmptyState
         title={t('compose.noDrafts')}
         subtitle={t('compose.noDraftsDescription')}
-        sticker="drafts"
+        illustration="writing"
         containerStyle={{ flex: 1, justifyContent: 'center' }}
       />
     );

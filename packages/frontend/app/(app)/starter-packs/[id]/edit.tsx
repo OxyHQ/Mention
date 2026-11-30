@@ -1,5 +1,8 @@
-import { FormSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
+import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
+import { EmptyState } from '@/components/common/EmptyState';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { SpinnerIcon } from '@oxy.so/bloom/loading';
@@ -16,7 +19,6 @@ import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiCheckLine } from '@oxy.so/bloom/icons/RiCheckLine';
 import { RiCloseCircleLine } from '@oxy.so/bloom/icons/RiCloseCircleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
-import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { Search } from '@oxy.so/bloom/search';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import {
@@ -34,7 +36,6 @@ import { confirmDestructive } from '@/utils/alerts';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { cn } from '@/lib/utils';
 import { logger } from '@oxy.so/core/logger';
-import type { User } from '@oxy.so/core';
 
 interface MemberProfile {
   id: string;
@@ -45,7 +46,6 @@ interface MemberProfile {
   avatar?: string;
 }
 
-const SEARCH_DEBOUNCE_MS = 300;
 const MAX_MEMBERS = 150;
 
 /**
@@ -73,12 +73,23 @@ export default function EditStarterPackScreen() {
   const [description, setDescription] = useState('');
   const [savingDetails, setSavingDetails] = useState(false);
   const [members, setMembers] = useState<MemberProfile[]>([]);
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<MemberProfile[]>([]);
-  const [searching, setSearching] = useState(false);
+  const {
+    search,
+    setSearch,
+    results: matches,
+    loading: loadingSearch,
+    failed: searchFailed,
+    retry: retrySearch,
+  } = useAccountPickerSearch(10);
+  const results = matches.map((account) => ({
+    id: account.id,
+    username: account.username,
+    name: {
+      displayName: displayNameOrHandle(account.name.displayName, account.username),
+    },
+    avatar: account.avatar ?? undefined,
+  }));
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
-
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const memberIdSet = useMemo(() => new Set(members.map((m) => m.id)), [members]);
   const atCapacity = members.length >= MAX_MEMBERS;
@@ -117,55 +128,6 @@ export default function EditStarterPackScreen() {
   useEffect(() => {
     load();
   }, [load]);
-
-  useEffect(
-    () => () => {
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-    },
-    [],
-  );
-
-  const runSearch = useCallback(
-    (q: string) => {
-      setSearch(q);
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-      const trimmed = q.trim();
-      if (!trimmed) {
-        setResults([]);
-        setSearching(false);
-        return;
-      }
-      setSearching(true);
-      searchTimer.current = setTimeout(async () => {
-        try {
-          const res = await oxyServices.users.search(trimmed, { limit: 10 });
-          setResults(
-            res.data.map((profile: User) => ({
-              id: profile.id,
-              username: profile.username,
-              name: {
-                displayName: displayNameOrHandle(profile.name.displayName, profile.username),
-              },
-              avatar: profile.avatar ?? undefined,
-            })),
-          );
-        } catch (e) {
-          logger.warn('searchProfiles failed', { error: e });
-          setResults([]);
-        } finally {
-          setSearching(false);
-        }
-      }, SEARCH_DEBOUNCE_MS);
-    },
-    [oxyServices],
-  );
-
-  const clearSearch = useCallback(() => {
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    setSearch('');
-    setResults([]);
-    setSearching(false);
-  }, []);
 
   const setPending = useCallback((uid: string, on: boolean) => {
     setPendingIds((prev) => {
@@ -330,21 +292,14 @@ export default function EditStarterPackScreen() {
             <Search
               label="Search people"
               value={search}
-              onChangeText={runSearch}
-              onClearText={clearSearch}
+              onChangeText={setSearch}
+              onClearText={() => setSearch('')}
               editable={!atCapacity}
             />
           </Field>
         </View>
 
-        {searching && (
-          <View className="flex-row items-center gap-2 mt-2.5">
-            <ListSkeleton count={2} />
-            <Text className="text-muted-foreground text-xs font-primary">Searching…</Text>
-          </View>
-        )}
-
-        {results.length > 0 && (
+        {results.length > 0 ? (
           <Card border="thin" elevation="none" radius="radius-16" style={{ marginTop: 10 }}>
             {results.map((u, index) => {
               const already = memberIdSet.has(u.id);
@@ -400,6 +355,13 @@ export default function EditStarterPackScreen() {
               );
             })}
           </Card>
+        ) : (
+          <AccountPickerSearchFeedback
+            search={search}
+            loading={loadingSearch}
+            failed={searchFailed}
+            retry={retrySearch}
+          />
         )}
 
         {/* Current members. */}
@@ -415,12 +377,11 @@ export default function EditStarterPackScreen() {
         </View>
 
         {members.length === 0 ? (
-          <View className="items-center justify-center py-10 gap-3">
-            <RiGroupLine width={40} height={40} fill={theme.colors.textSecondary} />
-            <Text className="text-muted-foreground text-sm text-center font-primary">
-              Search above to add people to this starter pack
-            </Text>
-          </View>
+          <EmptyState
+            compact
+            illustration="people"
+            title="Search above to add people to this starter pack"
+          />
         ) : (
           <Card border="thin" elevation="none" radius="radius-16">
             {members.map((m, index) => {

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import type React from 'react';
@@ -7,7 +8,6 @@ import { Loading } from '@oxy.so/bloom/loading';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Button } from '@oxy.so/bloom/button';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
-import { RiImageLine } from '@oxy.so/bloom/icons/RiImageLine';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Search } from '@oxy.so/bloom/search';
 import { useTranslation } from 'react-i18next';
@@ -187,10 +187,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
           <Button onPress={() => void search.refetch()}>{t('common.retry')}</Button>
         </View>
       ) : gifs.length === 0 ? (
-        <View className="flex-1 justify-center items-center py-12">
-          <RiImageLine width={64} height={64} fill={theme.colors.textSecondary} />
-          <Text className="mt-4 text-base text-muted-foreground">{t('compose.gif.empty')}</Text>
-        </View>
+        <EmptyState compact illustration="media" title={t('compose.gif.empty')} />
       ) : (
         <FlatList
           data={gifs}

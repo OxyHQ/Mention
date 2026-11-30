@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "No matching organizations",
       "add": "Add experience",
       "edit": "Edit experience",
       "editRole": "Edit {{title}}",
@@ -1681,6 +1682,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "No participants yet",
     "title": "Live Rooms",
     "createRoom": "Create Room",
     "signInRequired": "Sign in to join live rooms",
@@ -2704,6 +2706,7 @@
     "moreCollectionProducts": "Load more · {{title}}"
   },
   "memberships": {
+    "noReports": "No reports yet",
     "benefitRead": "Read member content",
     "benefitDiscuss": "Participate in discussions",
     "benefitVote": "Vote in polls",

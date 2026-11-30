@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { Search } from '@oxy.so/bloom/search';
@@ -142,9 +143,13 @@ const LanguagePickerSheet = memo(function LanguagePickerSheet({
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={
-          <Text className="text-center text-sm text-muted-foreground py-6">
-            {t('compose.languages.noResults', { defaultValue: 'No languages match your search' })}
-          </Text>
+          <EmptyState
+            compact
+            illustration="search"
+            title={t('compose.languages.noResults', {
+              defaultValue: 'No languages match your search',
+            })}
+          />
         }
       />
 

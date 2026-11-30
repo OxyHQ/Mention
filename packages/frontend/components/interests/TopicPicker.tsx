@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -113,18 +114,20 @@ export function TopicPicker({ query }: { query: string }) {
 
   if (topics.length === 0) {
     return (
-      <View className="px-4 py-4">
-        <Muted>
-          {trimmedQuery.length > 0
+      <EmptyState
+        compact
+        illustration={trimmedQuery ? 'search' : 'discover'}
+        title={
+          trimmedQuery
             ? t('settings.interests.noMatches', {
                 query: trimmedQuery,
                 defaultValue: 'No topics match “{{query}}”.',
               })
             : t('settings.interests.noTopics', {
                 defaultValue: 'No topics are available yet.',
-              })}
-        </Muted>
-      </View>
+              })
+        }
+      />
     );
   }
 
