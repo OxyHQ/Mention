@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
-import { useAppShell } from '@oxy.so/bloom/app-shell';
+import { type AppShellSidebarProps, useAppShell } from '@oxy.so/bloom/app-shell';
 import { Button } from '@oxy.so/bloom/button';
-import type { SidebarProps } from '@oxy.so/bloom/sidebar';
+import { Sidebar, type SidebarProps } from '@oxy.so/bloom/sidebar';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
 import { ProfileButton, useAuth } from '@oxy.so/services/ui/client';
 import type { AccountDialogMenuItem } from '@oxy.so/services';
@@ -145,15 +145,20 @@ function MentionSidebarFooter({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+function MentionSidebar({ primaryAction, ...props }: SidebarProps) {
+  // The shell applies the active screen's color scope around the sidebar slot.
+  const colors = useMentionNavigationColors();
+  return <Sidebar {...props} primaryAction={primaryAction && { ...primaryAction, colors }} />;
+}
+
 // The chrome around the sidebar's rows. The rows themselves, their selection,
 // badges and the compose action are Mention's destinations, which Bloom's app
 // shell draws (`MentionNavigation`); the drawer closes itself on a choice made
 // in its rows or on the logo.
 export function useMentionSidebar(
   composeAction: NonNullable<SidebarProps['primaryAction']>,
-): SidebarProps {
+): AppShellSidebarProps {
   const { t } = useTranslation();
-  const colors = useMentionNavigationColors();
   const deckAvailable = useDeckAvailable();
   const deckEnabled = useDeckSettings((state) => state.deckEnabled);
   const { selectDestination } = useTabPager();
@@ -162,7 +167,8 @@ export function useMentionSidebar(
     surface: 'plain',
     size: 'md',
     contentAlignment: 'center',
-    primaryAction: { ...composeAction, colors },
+    primaryAction: composeAction,
+    render: (props) => <MentionSidebar {...props} />,
     showSearch: false,
     showThemeToggle: false,
     logo: {
