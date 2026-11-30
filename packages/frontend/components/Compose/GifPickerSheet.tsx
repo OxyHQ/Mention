@@ -180,12 +180,12 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
           <Text className="mt-3 text-sm text-muted-foreground">{t('compose.gif.loading')}</Text>
         </View>
       ) : search.isError ? (
-        <View className="flex-1 items-center justify-center py-12 gap-3">
-          <Text accessibilityRole="alert" className="text-muted-foreground">
-            {t('compose.gif.loadFailed')}
-          </Text>
-          <Button onPress={() => void search.refetch()}>{t('common.retry')}</Button>
-        </View>
+        <EmptyState
+          compact
+          illustration="unavailable"
+          title={t('compose.gif.loadFailed')}
+          action={{ label: t('common.retry'), onPress: () => void search.refetch() }}
+        />
       ) : gifs.length === 0 ? (
         <EmptyState compact illustration="media" title={t('compose.gif.empty')} />
       ) : (

@@ -2254,6 +2254,8 @@
     "thankYou": "Merci de nous aider à garder la communauté sûre."
   },
   "widgets": {
+    "emptyTrends": "Aucun sujet tendance pour le moment",
+    "emptyRooms": "Aucun salon en direct pour le moment",
     "notifications": "Widget Notifications",
     "savedPosts": "Widget Posts enregistrés",
     "profileStats": "Widget Statistiques du profil",

@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSectionItem, GroupedSection } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { LessLikeThisSection } from '@/components/settings/LessLikeThisSection';
@@ -8,7 +9,7 @@ import {
 } from '@mention/shared-types/mtn/feedTuning';
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
@@ -123,7 +124,7 @@ export default function ForYouTuningScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('feed.tuning.signInRequired', {
             defaultValue: 'Sign in to tune your For You feed',
           })}

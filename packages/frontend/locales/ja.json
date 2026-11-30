@@ -2231,6 +2231,8 @@
     "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
   },
   "widgets": {
+    "emptyTrends": "現在トレンドのトピックはありません",
+    "emptyRooms": "現在ライブ配信中のルームはありません",
     "notifications": "通知ウィジェット",
     "savedPosts": "保存した投稿ウィジェット",
     "profileStats": "プロフィール統計ウィジェット",

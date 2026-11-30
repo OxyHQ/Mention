@@ -1,9 +1,10 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { TopicPicker } from '@/components/interests/TopicPicker';
 import { Search } from '@oxy.so/bloom/search';
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -44,7 +45,7 @@ export default function InterestsSettingsScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('settings.interests.signInRequired', {
             defaultValue: 'Sign in to choose your interests',
           })}

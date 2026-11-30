@@ -110,13 +110,9 @@ const PodcastPickerSheet = memo(function PodcastPickerSheet({
         {search.isLoading ? (
           <ListSkeleton />
         ) : search.isError ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {t('compose.podcast.searchError')}
-          </Text>
+          <EmptyState compact illustration="unavailable" title={t('compose.podcast.searchError')} />
         ) : !search.hasQuery ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {t('compose.podcast.searchHint')}
-          </Text>
+          <EmptyState compact illustration="media" title={t('compose.podcast.searchHint')} />
         ) : search.results.length === 0 ? (
           <EmptyState compact illustration="media" title={t('compose.podcast.empty')} />
         ) : (

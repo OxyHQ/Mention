@@ -1,7 +1,8 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import type { ReactNode } from 'react';
 import { ScreenScrollView } from '@oxy.so/bloom/screen';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 
 export interface SignInRequiredProps {
   /** The prompt's title, e.g. "Sign in to create a list". */
@@ -26,7 +27,7 @@ export interface SignInRequiredProps {
  *   * a form skeleton while the SSO restore is still resolving (it can take several
  *     seconds on cold boot, and the prompt must not flash for a signed-in
  *     reader);
- *   * `OxyAuthPrompt` when the private API is unusable — `canUsePrivateApi`,
+ *   * `SignInEmptyState` when the private API is unusable — `canUsePrivateApi`,
  *     never bare `isAuthenticated`, which is true before the session can make a
  *     private call;
  *   * the children otherwise.
@@ -53,7 +54,7 @@ export function SignInRequired({ label, description, children }: SignInRequiredP
   if (!canUsePrivateApi) {
     return (
       <ScreenScrollView contentView contentContainerStyle={{ flexGrow: 1 }}>
-        <OxyAuthPrompt label={label} description={description} />
+        <SignInEmptyState label={label} description={description} />
       </ScreenScrollView>
     );
   }

@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -12,7 +13,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import type { ConnectedMcpClient } from '@oxy.so/core';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -115,7 +116,7 @@ export default function ConnectedAiScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('mcp.connections.signInRequired', {
             defaultValue: 'Sign in to manage connected apps',
           })}

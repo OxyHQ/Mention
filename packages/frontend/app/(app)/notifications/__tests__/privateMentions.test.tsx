@@ -30,7 +30,7 @@ jest.mock('@/hooks/usePrivateMentionConversations', () => ({
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@oxy.so/services/ui/client', () => ({
   ...require('@/test-support/oxyUsers').oxyUsers,
-  OxyAuthPrompt: () => null,
+  OxySignInButton: () => null,
   useAuth: () => ({
     user: { id: 'viewer' },
     isAuthResolved: true,

@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { useOxyIdentityRows } from '@/components/settings/useOxyIdentityRows';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import { BannerSection } from '@/components/Profile/EditProfile/BannerSection';
@@ -9,7 +10,7 @@ import { logger } from '@oxy.so/core/logger';
 import { Button } from '@oxy.so/bloom/button';
 import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal';
 import { COLOR_PRESET_REGISTRY, type AppColorName } from '@oxy.so/bloom/theme';
-import { OxyAuthPrompt, useAccountColorSave, useAuth } from '@oxy.so/services/ui/client';
+import { useAccountColorSave, useAuth } from '@oxy.so/services/ui/client';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -45,7 +46,7 @@ export default function EditProfileSettingsPage() {
 
   if (!isAuthenticated)
     return (
-      <OxyAuthPrompt
+      <SignInEmptyState
         label={t('settings.editProfile.signInRequired')}
         description={t('settings.editProfile.signInRequiredDesc')}
       />

@@ -26,11 +26,8 @@ let mockAuth: AuthState;
 const mockListLists = jest.fn();
 
 jest.mock('@oxy.so/services/ui/client', () => {
-  const { Text: MockText } = jest.requireActual('react-native');
   return {
-    OxyAuthPrompt: ({ label }: { label: string }) => (
-      <MockText testID="auth-prompt">{label}</MockText>
-    ),
+    OxySignInButton: () => null,
     useAuth: () => mockAuth,
   };
 });
@@ -75,8 +72,20 @@ jest.mock('@/components/ListCard', () => ({ ListCard: () => null }));
 jest.mock('@/components/common/EmptyState', () => {
   const { Text: MockText } = jest.requireActual('react-native');
   return {
-    EmptyState: ({ action }: { action?: { label: string } }) =>
-      action ? <MockText testID="empty-create">{action.label}</MockText> : null,
+    EmptyState: ({
+      action,
+      testID,
+      title,
+    }: {
+      action?: { label: string };
+      testID?: string;
+      title?: string;
+    }) =>
+      action ? (
+        <MockText testID="empty-create">{action.label}</MockText>
+      ) : (
+        <MockText testID={testID}>{title}</MockText>
+      ),
   };
 });
 

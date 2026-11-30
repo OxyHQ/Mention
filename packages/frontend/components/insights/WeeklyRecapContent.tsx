@@ -262,7 +262,7 @@ export function WeeklyRecapContent({ stats, summary, topPosts }: WeeklyRecapCont
           ) : (
             <EmptyState
               compact
-              illustration={stats.topPosts.length ? 'unavailable' : 'insights'}
+              illustration={stats.topPosts.length ? 'unavailable' : 'analytics'}
               title={t(
                 stats.topPosts.length
                   ? 'insights.unableToLoadPosts'

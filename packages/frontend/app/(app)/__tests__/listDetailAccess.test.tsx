@@ -11,10 +11,9 @@ let mockAuth = {
 };
 
 jest.mock('@oxy.so/services/ui/client', () => {
-  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     useAuth: () => mockAuth,
-    OxyAuthPrompt: ({ label }: { label: string }) => <Text testID="auth-prompt">{label}</Text>,
+    OxySignInButton: () => null,
   };
 });
 jest.mock('@/components/SupervisedFeatureGate', () => ({
@@ -37,7 +36,6 @@ jest.mock('@/components/ProfileCard', () => ({
 jest.mock('@/components/Feed/Feed', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/EntityFollowButton', () => ({ EntityFollowButton: () => null }));
 jest.mock('@/components/ProfileHoverCard', () => ({ ProfileHoverCard: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
 jest.mock('@/services/listsService', () => ({
   listsService: { get: (...args: unknown[]) => mockGet(...args) },
 }));

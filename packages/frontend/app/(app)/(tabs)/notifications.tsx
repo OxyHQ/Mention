@@ -1,9 +1,10 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import type React from 'react';
 import { useState, useCallback, useMemo } from 'react';
 import { View, TouchableOpacity } from 'react-native';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/lib/navigation/router';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -686,7 +687,7 @@ const NotificationsScreen: React.FC = () => {
       <EmptyState
         title={emptyStateConfig.title}
         subtitle={emptyStateConfig.subtitle}
-        illustration="notifications"
+        illustration="activity"
       />
     ),
     [emptyStateConfig],
@@ -717,7 +718,7 @@ const NotificationsScreen: React.FC = () => {
 
     if (!canUsePrivateApi) {
       return (
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('notification.signInRequired', {
             defaultValue: 'Sign in to see your notifications',
           })}

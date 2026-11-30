@@ -5,7 +5,6 @@ import { useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, FlatList } from 'react-native';
 import { Loading } from '@oxy.so/bloom/loading';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { Button } from '@oxy.so/bloom/button';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { RiEyeLine } from '@oxy.so/bloom/icons/RiEyeLine';
@@ -401,31 +400,27 @@ const DraftsList: React.FC<DraftsListProps> = ({
   // The account half reports beside the rows rather than instead of them: a
   // slow or failed server read must not hide the drafts already on this device.
   const serverStatus = serverError ? (
-    <View className="items-center py-4 px-8 border-b border-border">
-      <Text className="text-sm text-center text-muted-foreground">
-        {t('compose.serverDrafts.loadError', {
-          defaultValue: "We couldn't load the drafts saved to your account",
-        })}
-      </Text>
-      <Button style={{ marginTop: 12 }} onPress={refetchServerDrafts}>
-        {t('common.retry', { defaultValue: 'Retry' })}
-      </Button>
-    </View>
+    <EmptyState
+      compact
+      illustration="unavailable"
+      title={t('compose.serverDrafts.loadError', {
+        defaultValue: "We couldn't load the drafts saved to your account",
+      })}
+      action={{ label: t('common.retry'), onPress: refetchServerDrafts }}
+    />
   ) : serverLoading ? (
     <FeedSkeleton count={2} />
   ) : undefined;
 
   const deviceStatus = deviceError ? (
-    <View className="items-center py-4 px-8 border-b border-border">
-      <Text className="text-sm text-center text-muted-foreground">
-        {t('compose.deviceDrafts.loadError', {
-          defaultValue: "We couldn't load the drafts saved on this device",
-        })}
-      </Text>
-      <Button style={{ marginTop: 12 }} onPress={refetchDeviceDrafts}>
-        {t('common.retry', { defaultValue: 'Retry' })}
-      </Button>
-    </View>
+    <EmptyState
+      compact
+      illustration="unavailable"
+      title={t('compose.deviceDrafts.loadError', {
+        defaultValue: "We couldn't load the drafts saved on this device",
+      })}
+      action={{ label: t('common.retry'), onPress: refetchDeviceDrafts }}
+    />
   ) : undefined;
 
   if (items.length === 0 && serverStatus === undefined && deviceStatus === undefined) {
@@ -433,7 +428,7 @@ const DraftsList: React.FC<DraftsListProps> = ({
       <EmptyState
         title={t('compose.noDrafts')}
         subtitle={t('compose.noDraftsDescription')}
-        illustration="writing"
+        illustration="journal"
         containerStyle={{ flex: 1, justifyContent: 'center' }}
       />
     );

@@ -44,7 +44,7 @@ jest.mock('@oxy.so/services/screens', () => ({
   },
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({
-  OxyAuthPrompt: () => null,
+  OxySignInButton: () => null,
   useAuth: () => ({
     user: { id: 'viewer-1', username: 'operator' },
     oxyServices: { accounts: { list: (...args: unknown[]) => mockListAccounts(...args) } },

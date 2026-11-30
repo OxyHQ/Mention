@@ -1,8 +1,9 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { useAuth, OxyAuthPrompt } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import type { HydratedPost } from '@mention/shared-types';
 import { insightsService } from '@/services/insightsService';
@@ -47,7 +48,11 @@ export default function WeeklyRecapScreen() {
     queryFn: () => insightsService.getWeeklySummary(),
     retry: false,
   });
-  const content = data ? <WeeklyRecapContent {...data} summary={summary?.summary ?? null} /> : null;
+  const content = data ? (
+    <WeeklyRecapContent {...data} summary={summary?.summary ?? null} />
+  ) : (
+    <EmptyState illustration="analytics" title={t('insights.weeklyRecap.noDataAvailable')} />
+  );
   return (
     <Screen
       header={
@@ -62,7 +67,7 @@ export default function WeeklyRecapScreen() {
           <InsightsSkeleton />
         </ScreenScrollView>
       ) : !canUsePrivateApi ? (
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('insights.signInRequired')}
           description={t('insights.signInRequiredDesc')}
         />

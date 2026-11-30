@@ -2231,6 +2231,8 @@
     "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
   },
   "widgets": {
+    "emptyTrends": "Belum ada topik yang sedang tren",
+    "emptyRooms": "Belum ada ruang siaran langsung",
     "notifications": "Widget Notifikasi",
     "savedPosts": "Widget Postingan Tersimpan",
     "profileStats": "Widget Statistik Profil",
