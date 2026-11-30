@@ -786,6 +786,24 @@ const environmentSchema = z
      * `services/media/mediaEdgePurge.ts`
      */
     CLOUDFLARE_MEDIA_PURGE_ZONES: purgeZones,
+    /**
+     * The zones on Cloudflare's Free plan, as comma-separated zone ids. Free
+     * allows 5 tag, prefix or host purges a minute per account, so calls to these
+     * zones share one budget across the fleet
+     * (`services/webshell/freePlanPurgeBudget.ts`). Absent or blank:
+     * mention.earth, Free since 2026-11-28 (oxy-infra runbook 74).
+     */
+    CLOUDFLARE_FREE_PLAN_ZONES: z.preprocess(
+      (value) => {
+        if (value === undefined || value === null) return undefined;
+        const ids = String(value)
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean);
+        return ids.length > 0 ? ids : undefined;
+      },
+      z.array(cloudflareZoneId).default(['6c2a616f72102ee543329c87fa3b5e08']),
+    ),
 
     /**
      * Instagram posts through Meta's Graph API (Business Discovery). OFF by
@@ -1418,6 +1436,8 @@ export const config = {
     /** The zones `/media/*` is cached in (`CLOUDFLARE_MEDIA_PURGE_ZONES`). */
     mediaZones: (environment.CLOUDFLARE_MEDIA_PURGE_ZONES ??
       DEFAULT_MEDIA_PURGE_ZONES) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** Zones on the Free plan, whose purges share one fleet-wide budget (`CLOUDFLARE_FREE_PLAN_ZONES`). */
+    freePlanZoneIds: environment.CLOUDFLARE_FREE_PLAN_ZONES as readonly string[],
   },
   instagramGraph: {
     /**

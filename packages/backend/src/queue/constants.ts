@@ -395,6 +395,15 @@ export const POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP = 5;
  * with the queue's backoff anyway.
  */
 export const MEDIA_EDGE_PURGE_BURST = 10;
+
+/**
+ * Attempts of a media purge job: 1 initial + 14 retries, exponential from 5 s,
+ * about 23 hours in all. A media answer stays at the edge for a day (a poster a
+ * week), not a post page's five minutes, so a purge is worth retrying for as
+ * long as the entry can still be served. Waits for the Free-plan budget
+ * (`freePlanPurgeBudget.ts`) spend no attempt.
+ */
+export const MEDIA_EDGE_PURGE_JOB_ATTEMPTS = 15;
 export const MEDIA_EDGE_PURGE_SPACING_MS = 12 * MS_PER_SECOND;
 
 // --- Queue memory bounds ------------------------------------------------------

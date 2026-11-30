@@ -224,6 +224,26 @@ describe('the job ceiling, enforced', () => {
     await expect(enqueuePostPageEdgePurge(job, { priority: 1, delayMs: 0 })).resolves.toBe(true);
   });
 
+  it('retries a media purge for about a day, a post page for ten minutes', async () => {
+    const queue = standIn('post-page-edge-purge');
+
+    await enqueuePostPageEdgePurge(
+      { kind: 'media', zoneId: 'z', tags: ['t'], reason: 'media_moderation' },
+      { priority: 1, delayMs: 0 },
+    );
+    await enqueuePostPageEdgePurge(
+      { kind: 'posts', postIds: ['p'], reason: 'delete' },
+      { priority: 1, delayMs: 0 },
+    );
+
+    const options = queue.add.mock.calls.map(
+      (call) => (call as unknown[])[2] as { attempts: number; backoff: { delay: number } },
+    );
+    expect(options.map((o) => o.attempts)).toEqual([15, 8]);
+    // 14 exponential waits from 5 s: (2^14 - 1) x 5 s, about 22.7 hours.
+    expect(((2 ** 14 - 1) * options[0].backoff.delay) / 3_600_000).toBeGreaterThan(22);
+  });
+
   it('counts the adds still under way', async () => {
     const queue = standIn('account-erasure', QUEUE_CAPACITY['account-erasure'].maxPending - 1);
     let finish: () => void = () => undefined;

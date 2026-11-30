@@ -7,7 +7,7 @@
  * queues them is `scripts/purgeBlockedDomainContent.test.ts`.
  */
 import type { Job } from 'bullmq';
-import { UnrecoverableError } from 'bullmq';
+import { DelayedError, UnrecoverableError } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -19,6 +19,28 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../queue/producers', () => ({ enqueuePostPageEdgePurge: mocks.enqueue }));
+
+/** The queue's Redis, as the Free-plan budget uses it: one counter per minute. */
+const redis = vi.hoisted(() => {
+  const counters = new Map<string, number>();
+  return {
+    counters,
+    fail: false,
+    incrby: vi.fn(async (key: string, by: number) => {
+      if (redis.fail) throw new Error('redis down');
+      const next = (counters.get(key) ?? 0) + by;
+      counters.set(key, next);
+      return next;
+    }),
+    decrby: vi.fn(async (key: string, by: number) => {
+      const next = (counters.get(key) ?? 0) - by;
+      counters.set(key, next);
+      return next;
+    }),
+    pexpire: vi.fn(async () => 1),
+  };
+});
+vi.mock('../../queue/connection', () => ({ getQueueConnection: () => redis }));
 vi.mock('../../utils/metrics', () => ({ metrics: { incrementCounter: mocks.incrementCounter } }));
 vi.mock('../../utils/logger', () => ({
   logger: { error: mocks.error, warn: mocks.warn, info: vi.fn(), debug: vi.fn() },
@@ -66,6 +88,11 @@ import {
   POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
 } from '../../queue/constants';
 import { QueueFullError } from '../../queue/queueFullError';
+import {
+  FREE_PLAN_PURGES_PER_MINUTE,
+  isFreePlanZone,
+  reserveFreePlanPurges,
+} from '../../services/webshell/freePlanPurgeBudget';
 import type { PostPageEdgePurgeJobData } from '../../queue/types';
 
 const EARTH_ZONE = '6c2a616f72102ee543329c87fa3b5e08';
@@ -118,6 +145,8 @@ beforeEach(() => {
   cloudflareAlwaysSucceeds();
   vi.stubGlobal('fetch', fetchMock);
   resetRefusedMediaEdgePurgeMemory();
+  redis.counters.clear();
+  redis.fail = false;
 });
 
 describe('mediaEdgeTags', () => {
@@ -383,5 +412,67 @@ describe('scheduleRefusedMediaEdgePurge', () => {
     expect(() =>
       scheduleRefusedMediaEdgePurge('https://spam.example/a', 'https://spam.example/a'),
     ).not.toThrow();
+  });
+});
+
+describe('the Free-plan purge budget, shared by the fleet', () => {
+  const MINUTE = 60_000;
+  const t0 = 1_000 * MINUTE + 5_000;
+
+  it('knows mention.earth is Free and mention.org is not', () => {
+    expect(isFreePlanZone(EARTH_ZONE)).toBe(true);
+    expect(isFreePlanZone(ORG_ZONE)).toBe(false);
+  });
+
+  it('allows 4 calls a minute across every task, then names the wait to the next minute', async () => {
+    const answers: number[] = [];
+    // Every task increments the same Redis counter, so this is the fleet's count.
+    for (let call = 0; call < FREE_PLAN_PURGES_PER_MINUTE + 2; call += 1) {
+      answers.push(await reserveFreePlanPurges(1, t0));
+    }
+    expect(answers.slice(0, FREE_PLAN_PURGES_PER_MINUTE)).toEqual([0, 0, 0, 0]);
+    for (const wait of answers.slice(FREE_PLAN_PURGES_PER_MINUTE)) {
+      expect(wait).toBeGreaterThanOrEqual(MINUTE - 5_000);
+      expect(wait).toBeLessThan(MINUTE - 5_000 + 1_000);
+    }
+    // A refused reservation gives its place back, and the next minute starts empty.
+    expect(await reserveFreePlanPurges(1, t0 + MINUTE)).toBe(0);
+    // Inside Cloudflare's 5 a minute, and two windows back to back inside its bucket of 25.
+    expect(FREE_PLAN_PURGES_PER_MINUTE).toBeLessThan(5);
+    expect(2 * FREE_PLAN_PURGES_PER_MINUTE).toBeLessThanOrEqual(25);
+  });
+
+  it('fails open when Redis cannot answer: the call goes ahead and a 429 is retried', async () => {
+    redis.fail = true;
+    expect(await reserveFreePlanPurges(1, t0)).toBe(0);
+  });
+
+  it('puts a Free-zone job back to wait, spending no attempt and calling nobody', async () => {
+    for (let call = 0; call < FREE_PLAN_PURGES_PER_MINUTE; call += 1) {
+      await reserveFreePlanPurges(1);
+    }
+    const moveToDelayed = vi.fn(async () => undefined);
+    const waiting = {
+      ...job({ kind: 'media', zoneId: EARTH_ZONE, tags: ['t'], reason: 'media_domain_block' }, 0),
+      moveToDelayed,
+    } as unknown as Job<PostPageEdgePurgeJobData>;
+
+    await expect(processPostPageEdgePurgeJob(waiting, 'lock-token')).rejects.toBeInstanceOf(
+      DelayedError,
+    );
+    expect(moveToDelayed).toHaveBeenCalledWith(expect.any(Number), 'lock-token');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.error).not.toHaveBeenCalled();
+  });
+
+  it('never holds a Business-zone job', async () => {
+    for (let call = 0; call < FREE_PLAN_PURGES_PER_MINUTE; call += 1) {
+      await reserveFreePlanPurges(1);
+    }
+    await processPostPageEdgePurgeJob(
+      job({ kind: 'media', zoneId: ORG_ZONE, tags: ['t'], reason: 'media_domain_block' }, 0),
+      'lock-token',
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

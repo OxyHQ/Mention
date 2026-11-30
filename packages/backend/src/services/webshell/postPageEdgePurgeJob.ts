@@ -10,20 +10,49 @@
  * GIVING UP is decided here, once: on the last attempt, or at once for an
  * error no retry can change (a revoked or expired token), the purge is logged
  * as `POST_PAGE_PURGE_GAVE_UP_LOG`, which the CloudWatch alarm watches. Every
- * earlier failure is left to BullMQ's backoff.
+ * earlier failure (a 429, a 5xx, a timeout) is left to BullMQ's backoff: the job
+ * stays in Redis and is retried, 8 attempts for a post page, 15 (about a day)
+ * for media.
+ *
+ * PACING: a call to a Free-plan zone waits for a place in the fleet-wide budget
+ * (`freePlanPurgeBudget.ts`) before it is made.
  */
-import { UnrecoverableError, type Job } from 'bullmq';
+import { DelayedError, UnrecoverableError, type Job } from 'bullmq';
 import type { PostPageEdgePurgeJobData } from '../../queue/types';
 import { CloudflarePurgeRejectedError } from './cloudflarePurgeClient';
-import { recordPostPagePurgeFailure, runPostPagePurge } from './postPageEdgePurge';
+import {
+  postPagePurgeTargets,
+  recordPostPagePurgeFailure,
+  runPostPagePurge,
+} from './postPageEdgePurge';
+import { isFreePlanZone, reserveFreePlanPurges } from './freePlanPurgeBudget';
 import { runAuthorPostPagePurge } from './authorPostPagePurge';
 import { runMediaEdgePurge } from '../media/mediaEdgePurge';
 import { logger } from '../../utils/logger';
 
+/** How many of this job's Cloudflare calls go to a Free-plan zone. */
+function freePlanCalls(data: PostPageEdgePurgeJobData): number {
+  if (data.kind === 'media') return isFreePlanZone(data.zoneId) ? 1 : 0;
+  if (data.kind === 'posts') {
+    return postPagePurgeTargets().filter((target) => isFreePlanZone(target.zoneId)).length;
+  }
+  return 0; // An author check queues `posts` jobs; it calls Cloudflare itself never.
+}
+
 export async function processPostPageEdgePurgeJob(
   job: Job<PostPageEdgePurgeJobData>,
+  token?: string,
 ): Promise<void> {
   const data = job.data;
+  // Free-plan zones share 5 calls a minute per account: wait for a place in the
+  // fleet-wide budget first. Waiting is not failing, so it spends no attempt.
+  if (token) {
+    const waitMs = await reserveFreePlanPurges(freePlanCalls(data));
+    if (waitMs > 0) {
+      await job.moveToDelayed(Date.now() + waitMs, token);
+      throw new DelayedError();
+    }
+  }
   try {
     if (data.kind === 'posts') {
       await runPostPagePurge(data.postIds, data.reason);

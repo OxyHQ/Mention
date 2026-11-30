@@ -171,9 +171,12 @@ the rule matches only GET and HEAD (`services/media/mediaEdgeTags.ts`). The call
 go on the post-page purge queue (one zone and up to 100 tags a job, the same
 retries, `post_page_edge_purge_failed_total` and the same alarm, with reasons
 `media_domain_block`, `media_moderation` and `media_erasure`); a confirmed purge is
-counted as `media_edge_purged_total`. A zone's first 10 calls of one purge go at
-once and the rest 12 s apart, inside Free's tag-purge rate (5 a minute, bucket 25).
-A domain purge is one call per zone.
+counted as `media_edge_purged_total`. A media job is retried for about a day (15
+attempts), as long as an answer can stay at the edge. Calls to a Free-plan zone
+(`CLOUDFLARE_FREE_PLAN_ZONES`, by default mention.earth) share one budget of 4 a
+minute across the fleet, held in the queue's Redis, under Free's limit of 5 a
+minute and a bucket of 25 per account. A job that finds the minute spent waits
+for the next one without spending an attempt (`freePlanPurgeBudget.ts`). A domain purge is one call per zone.
 
 The zones are `CLOUDFLARE_MEDIA_PURGE_ZONES` (`host=zoneId` pairs), by default
 `api.mention.earth` in the mention.earth zone and `api.mention.org` in the

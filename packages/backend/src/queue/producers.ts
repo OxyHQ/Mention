@@ -26,6 +26,7 @@ import {
   SUBSCRIBER_NOTIFICATION_BACKOFF_BASE_MS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
+  MEDIA_EDGE_PURGE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS,
   POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
   INBOX_REMOVAL_MAX_DELAYED,
@@ -372,7 +373,8 @@ export async function enqueuePostPageEdgePurge(
         ...(jobId ? { jobId } : {}),
         priority: options.priority,
         delay: options.delayMs,
-        attempts: POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
+        attempts:
+          data.kind === 'media' ? MEDIA_EDGE_PURGE_JOB_ATTEMPTS : POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
         backoff: { type: 'exponential', delay: POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS },
       }),
   );
