@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback } from 'react';
 import { FlatList, Text, View } from 'react-native';
@@ -96,13 +97,15 @@ const JobPickerSheet = memo(function JobPickerSheet({
             {t('compose.job.loadError', { defaultValue: 'Could not load your jobs' })}
           </Text>
         ) : jobs.length === 0 ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10 px-4">
-            {t('compose.job.empty', {
+          <EmptyState
+            compact
+            illustration="work"
+            title={t('compose.job.empty', {
               defaultValue:
                 '{{employer}} has no job listings yet. Create one from your Jobs dashboard first.',
               employer: employerName,
             })}
-          </Text>
+          />
         ) : (
           <FlatList
             data={jobs}

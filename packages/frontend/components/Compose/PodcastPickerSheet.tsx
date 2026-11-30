@@ -1,10 +1,10 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { RiMic2Line } from '@oxy.so/bloom/icons/RiMic2Line';
-import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
 import { Item } from '@oxy.so/bloom/item';
 import { Search } from '@oxy.so/bloom/search';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -118,10 +118,7 @@ const PodcastPickerSheet = memo(function PodcastPickerSheet({
             {t('compose.podcast.searchHint')}
           </Text>
         ) : search.results.length === 0 ? (
-          <View className="items-center justify-center py-10 gap-2">
-            <RiSearchLine size="2xl" fill={colors.textSecondary} />
-            <Text className="text-muted-foreground text-[15px]">{t('compose.podcast.empty')}</Text>
-          </View>
+          <EmptyState compact illustration="media" title={t('compose.podcast.empty')} />
         ) : (
           <FlatList
             data={search.results}

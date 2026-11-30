@@ -1,5 +1,6 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { useEffect } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -93,7 +94,7 @@ export default function WatchRoute() {
       ) : pending ? (
         <WatchVideoSkeleton showDetails={!hasSidebar} />
       ) : (
-        <Text className="p-5 text-muted-foreground">{t('videos.unavailable')}</Text>
+        <EmptyState illustration="notFound" title={t('videos.unavailable')} />
       )}
     </Screen>
   );

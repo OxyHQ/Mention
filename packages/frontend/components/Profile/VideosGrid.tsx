@@ -160,7 +160,7 @@ export default function VideosGrid({
   ) : videos.length === 0 ? (
     <EmptyState
       title={t('profile.videos.empty.title', { defaultValue: 'No videos yet' })}
-      sticker="profileVideos"
+      illustration="media"
       containerStyle={{ flex: 1 }}
     />
   ) : null;

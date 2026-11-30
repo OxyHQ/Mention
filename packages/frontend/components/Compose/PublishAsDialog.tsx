@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback, useMemo } from 'react';
 import { Text, View } from 'react-native';
@@ -147,12 +148,14 @@ const PublishAsDialog = memo(function PublishAsDialog({
       {isLoading ? (
         <ListSkeleton />
       ) : otherAccounts.length === 0 ? (
-        <Text className="text-center text-sm text-muted-foreground py-6 px-6">
-          {t('compose.publishAs.empty', {
+        <EmptyState
+          compact
+          illustration="people"
+          title={t('compose.publishAs.empty', {
             defaultValue:
               'You do not operate any other account yet. A channel is one people follow without following the people who write for it.',
           })}
-        </Text>
+        />
       ) : (
         otherAccounts.map((account) => {
           const handle = getNormalizedUserHandle(account.account) ?? '';

@@ -129,7 +129,7 @@ export default function MutedLanesScreen() {
                   title={t('lanes.muted.empty', {
                     defaultValue: 'No muted lanes',
                   })}
-                  sticker="mutedLanes"
+                  illustration="privacy"
                 />
               </View>
             ) : (

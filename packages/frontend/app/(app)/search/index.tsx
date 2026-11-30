@@ -1359,7 +1359,7 @@ function SearchIndex() {
             <EmptyState
               title={t('search.noResults', 'No results found')}
               subtitle={t('search.tryDifferent', 'Try searching for something else')}
-              sticker="searchNoResults"
+              illustration="search"
             />
           );
 
@@ -1471,7 +1471,7 @@ function SearchIndex() {
       <EmptyState
         title={t('search.startSearching', 'Search Mention')}
         subtitle={t('search.startDescription', 'Find people, posts, hashtags, and more')}
-        sticker="searchIdle"
+        illustration="search"
       />
     ) : null;
 

@@ -216,7 +216,7 @@ export default function MyJobsScreen() {
               label: t('jobs.mine.create', { defaultValue: 'Create job' }),
               onPress: () => router.push('/jobs/create'),
             }}
-            sticker="jobsMine"
+            illustration="work"
             containerStyle={{ paddingTop: 40 }}
           />
         ) : (

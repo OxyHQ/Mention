@@ -72,7 +72,7 @@ export default function PresetFeedViewScreen() {
     if (!preset) {
       return (
         <EmptyState
-          sticker="feedNotFound"
+          illustration="notFound"
           title={t('feeds.view.notFound.title', { defaultValue: 'Feed not found' })}
           subtitle={t('feeds.view.notFound.subtitle', {
             defaultValue: 'This feed is no longer available.',
@@ -89,7 +89,7 @@ export default function PresetFeedViewScreen() {
       }
       return (
         <EmptyState
-          sticker="operatorOnly"
+          illustration="privacy"
           title={t('feeds.view.signInRequired.title', {
             defaultValue: 'Sign in to view this feed',
           })}

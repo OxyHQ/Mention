@@ -1,7 +1,8 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type { Href } from '@/lib/navigation/router';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -60,12 +61,14 @@ function EmployerPickerDialog({
       label={t('jobs.create.employerPickerTitle', { defaultValue: 'Publish as' })}
     >
       {accounts.length === 0 ? (
-        <Text className="text-center text-sm text-muted-foreground py-6 px-6">
-          {t('jobs.create.noEmployers', {
+        <EmptyState
+          compact
+          illustration="work"
+          title={t('jobs.create.noEmployers', {
             defaultValue:
               'You do not operate an organization or project account yet. Create one to publish a job.',
           })}
-        </Text>
+        />
       ) : (
         accounts.map((account) => (
           <Item

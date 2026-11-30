@@ -38,7 +38,7 @@ export function ProfileUnavailable({
           }),
           onRetry,
         }}
-        sticker="offline"
+        illustration="offline"
         containerStyle={{ paddingTop: 60 }}
       />
     );
@@ -46,7 +46,7 @@ export function ProfileUnavailable({
 
   return (
     <EmptyState
-      sticker="profileNotFound"
+      illustration="notFound"
       title={t('profile.notFound.title', { defaultValue: 'Profile not found' })}
       subtitle={
         notFoundMessage ??

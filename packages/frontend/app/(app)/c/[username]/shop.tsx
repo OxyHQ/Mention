@@ -17,7 +17,7 @@ export default function ChannelShopRoute() {
       ) : profileData?.kind === 'channel' ? (
         <LazyProfileShop accountId={profileData.id} />
       ) : (
-        <EmptyState title={t('commerce.shopUnavailable')} />
+        <EmptyState illustration="unavailable" title={t('commerce.shopUnavailable')} />
       )}
     </Screen>
   );

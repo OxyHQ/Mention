@@ -1047,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "No hay organizaciones que coincidan",
       "add": "Añadir experiencia",
       "edit": "Editar experiencia",
       "editRole": "Editar {{title}}",
@@ -1701,6 +1702,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Todavía no hay participantes",
     "title": "Salas en directo",
     "createRoom": "Crear sala",
     "signInRequired": "Inicia sesión para unirte a las salas en directo",
@@ -2730,6 +2732,7 @@
     "moreCollectionProducts": "Cargar más · {{title}}"
   },
   "memberships": {
+    "noReports": "Todavía no hay denuncias",
     "benefitRead": "Leer contenido para miembros",
     "benefitDiscuss": "Participar en conversaciones",
     "benefitVote": "Votar en encuestas",

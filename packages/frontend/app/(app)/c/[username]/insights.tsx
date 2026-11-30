@@ -109,7 +109,7 @@ export default function ChannelInsightsScreen() {
         title={t('channels.insights.operatorOnly', {
           defaultValue: 'Only an operator can see this channel’s insights',
         })}
-        sticker="operatorOnly"
+        illustration="privacy"
       />
     );
   } else {

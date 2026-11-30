@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
+import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
+import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Card } from '@oxy.so/bloom/card';
 import { Divider } from '@oxy.so/bloom/divider';
@@ -33,38 +35,16 @@ export default function CreateStarterPackScreen() {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<MinimalUser[]>([]);
+  const {
+    search,
+    setSearch,
+    results,
+    loading: loadingSearch,
+    failed: searchFailed,
+    retry: retrySearch,
+  } = useAccountPickerSearch(8);
   const [members, setMembers] = useState<MinimalUser[]>([]);
   const [saving, setSaving] = useState(false);
-
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-    };
-  }, []);
-
-  const doSearch = useCallback(
-    (q: string) => {
-      setSearch(q);
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-      if (!q.trim()) {
-        setResults([]);
-        return;
-      }
-      searchTimer.current = setTimeout(async () => {
-        try {
-          const { data } = await oxyServices.users.search(q.trim(), { limit: 8 });
-          setResults(data);
-        } catch (e) {
-          logger.warn('searchProfiles failed', { error: e });
-        }
-      }, 300);
-    },
-    [oxyServices],
-  );
 
   const addMember = (u: MinimalUser) => {
     if (members.find((m) => m.id === u.id)) return;
@@ -139,13 +119,13 @@ export default function CreateStarterPackScreen() {
               <Search
                 label={t('starterPacks.searchUsersPlaceholder')}
                 value={search}
-                onChangeText={doSearch}
-                onClearText={() => doSearch('')}
+                onChangeText={setSearch}
+                onClearText={() => setSearch('')}
               />
             </Field>
           </View>
 
-          {results.length > 0 && (
+          {results.length > 0 ? (
             <Card appearance="outline" radius="radius-12">
               {results.map((u, index) => (
                 <React.Fragment key={u.id}>
@@ -162,6 +142,13 @@ export default function CreateStarterPackScreen() {
                 </React.Fragment>
               ))}
             </Card>
+          ) : (
+            <AccountPickerSearchFeedback
+              search={search}
+              loading={loadingSearch}
+              failed={searchFailed}
+              retry={retrySearch}
+            />
           )}
 
           {members.length > 0 && (

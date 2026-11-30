@@ -111,7 +111,7 @@ export default function PostCorrectionsScreen() {
               title={t('post.corrections.empty', {
                 defaultValue: 'This post has not been corrected.',
               })}
-              sticker="postCorrections"
+              illustration="writing"
               containerStyle={{ paddingTop: 40 }}
             />
           ) : (

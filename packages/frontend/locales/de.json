@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Keine passenden Organisationen",
       "add": "Berufserfahrung hinzufügen",
       "edit": "Berufserfahrung bearbeiten",
       "editRole": "{{title}} bearbeiten",
@@ -1681,6 +1682,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Noch keine Teilnehmenden",
     "title": "Live-Räume",
     "createRoom": "Raum erstellen",
     "signInRequired": "Melde dich an, um Live-Räumen beizutreten",
@@ -2704,6 +2706,7 @@
     "moreCollectionProducts": "Mehr laden · {{title}}"
   },
   "memberships": {
+    "noReports": "Noch keine Meldungen",
     "benefitRead": "Mitgliederinhalte lesen",
     "benefitDiscuss": "An Diskussionen teilnehmen",
     "benefitVote": "An Umfragen teilnehmen",

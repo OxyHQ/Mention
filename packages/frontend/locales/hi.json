@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "कोई मेल खाता संगठन नहीं मिला",
       "add": "अनुभव जोड़ें",
       "edit": "अनुभव संपादित करें",
       "editRole": "{{title}} संपादित करें",
@@ -1681,6 +1682,7 @@
     "cookies": "कुकीज़"
   },
   "agora": {
+    "noParticipants": "अभी कोई प्रतिभागी नहीं है",
     "title": "लाइव रूम",
     "createRoom": "रूम बनाएँ",
     "signInRequired": "लाइव रूम में शामिल होने के लिए साइन इन करें",
@@ -2704,6 +2706,7 @@
     "moreCollectionProducts": "और लोड करें · {{title}}"
   },
   "memberships": {
+    "noReports": "अभी कोई रिपोर्ट नहीं है",
     "benefitRead": "सदस्यों की सामग्री पढ़ें",
     "benefitDiscuss": "चर्चाओं में भाग लें",
     "benefitVote": "मतदान में वोट दें",

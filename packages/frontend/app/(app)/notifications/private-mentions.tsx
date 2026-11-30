@@ -84,7 +84,7 @@ export default function PrivateMentionsScreen() {
           defaultValue:
             'Posts only you and the people mentioned can see will appear here. Start one from the composer by choosing "Private mention".',
         })}
-        sticker="notificationsMentions"
+        illustration="notifications"
       />
     );
   };

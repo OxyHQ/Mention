@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Tidak ada organisasi yang cocok",
       "add": "Tambah pengalaman",
       "edit": "Edit pengalaman",
       "editRole": "Edit {{title}}",
@@ -1681,6 +1682,7 @@
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "Belum ada peserta",
     "title": "Ruang Live",
     "createRoom": "Buat Ruang",
     "signInRequired": "Masuk untuk bergabung ke ruang langsung",
@@ -2704,6 +2706,7 @@
     "moreCollectionProducts": "Muat lagi · {{title}}"
   },
   "memberships": {
+    "noReports": "Belum ada laporan",
     "benefitRead": "Baca konten anggota",
     "benefitDiscuss": "Ikut berdiskusi",
     "benefitVote": "Berikan suara dalam jajak pendapat",

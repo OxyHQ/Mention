@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "কোনো প্রতিষ্ঠানের সঙ্গে মিল পাওয়া যায়নি",
       "add": "অভিজ্ঞতা যোগ করুন",
       "edit": "অভিজ্ঞতা সম্পাদনা করুন",
       "editRole": "{{title}} সম্পাদনা করুন",
@@ -1681,6 +1682,7 @@
     "cookies": "কুকি"
   },
   "agora": {
+    "noParticipants": "এখনও কোনো অংশগ্রহণকারী নেই",
     "title": "লাইভ রুম",
     "createRoom": "রুম তৈরি করুন",
     "signInRequired": "লাইভ রুমে যোগ দিতে সাইন ইন করুন",
@@ -2704,6 +2706,7 @@
     "moreCollectionProducts": "আরও লোড করুন · {{title}}"
   },
   "memberships": {
+    "noReports": "এখনও কোনো প্রতিবেদন নেই",
     "benefitRead": "সদস্যদের কনটেন্ট পড়ুন",
     "benefitDiscuss": "আলোচনায় অংশ নিন",
     "benefitVote": "জরিপে ভোট দিন",

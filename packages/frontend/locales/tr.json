@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Eşleşen kuruluş yok",
       "add": "Deneyim ekle",
       "edit": "Deneyimi düzenle",
       "editRole": "{{title}} görevini düzenle",
@@ -1681,6 +1682,7 @@
     "cookies": "Çerezler"
   },
   "agora": {
+    "noParticipants": "Henüz katılımcı yok",
     "title": "Canlı odalar",
     "createRoom": "Oda oluştur",
     "signInRequired": "Canlı odalara katılmak için giriş yapın",
@@ -2704,6 +2706,7 @@
     "moreCollectionProducts": "Daha fazla yükle · {{title}}"
   },
   "memberships": {
+    "noReports": "Henüz bildirim yok",
     "benefitRead": "Üye içeriklerini oku",
     "benefitDiscuss": "Tartışmalara katıl",
     "benefitVote": "Anketlerde oy kullan",

@@ -308,7 +308,7 @@ const ScheduledPostsList: React.FC<ScheduledPostsListProps> = ({
         subtitle={t('compose.scheduled.emptyDescription', {
           defaultValue: 'Posts you schedule will wait here until it is time to publish them.',
         })}
-        sticker="scheduledPosts"
+        illustration="writing"
         containerStyle={{ flex: 1, justifyContent: 'center' }}
       />
     );

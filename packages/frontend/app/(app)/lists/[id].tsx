@@ -3,7 +3,6 @@ import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import type React from 'react';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, RefreshControl, Platform, TouchableOpacity, Pressable } from 'react-native';
-import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
 import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
 import { RiLinkM } from '@oxy.so/bloom/icons/RiLinkM';
@@ -332,11 +331,11 @@ function ListDetailScreen() {
             gap: 12,
           }}
         >
-          <RiAlertLine size="3xl" fill={theme.colors.textSecondary} />
-          <Text className="text-muted-foreground text-base">{error || 'List not found'}</Text>
-          <TouchableOpacity onPress={loadList}>
-            <Text className="text-primary text-sm font-medium">Try again</Text>
-          </TouchableOpacity>
+          <EmptyState
+            illustration={error ? 'unavailable' : 'notFound'}
+            title={error || 'List not found'}
+            action={{ label: t('common.retry'), onPress: loadList }}
+          />
         </ScreenScrollView>
       </Screen>
     );
@@ -383,7 +382,7 @@ function ListDetailScreen() {
               subtitle={t('lists.emptyPostsSubtext', {
                 defaultValue: 'Add people to this list to see their posts here',
               })}
-              sticker="listPosts"
+              illustration="feed"
               containerStyle={{ minHeight: 200 }}
             />
           </ScreenScrollView>
@@ -498,7 +497,7 @@ function ListMembers({
                 })
               : undefined
           }
-          sticker="listMembers"
+          illustration="people"
           containerStyle={{ minHeight: 200 }}
         />
       ) : (

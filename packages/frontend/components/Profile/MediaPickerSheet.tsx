@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { tokens } from '@oxy.so/bloom/styles';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -441,12 +442,7 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
           </Text>
         ) : isSongTab ? (
           songSearch.results.length === 0 ? (
-            <View className="items-center justify-center py-10 gap-2">
-              <RiSearchLine size="2xl" fill={colors.textSecondary} />
-              <Text className="text-muted-foreground text-[15px]">
-                {t('profile.media.song.empty')}
-              </Text>
-            </View>
+            <EmptyState compact illustration="media" title={t('profile.media.song.empty')} />
           ) : (
             <FlatList
               data={songSearch.results}
@@ -467,12 +463,7 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
             />
           )
         ) : podcastSearch.results.length === 0 ? (
-          <View className="items-center justify-center py-10 gap-2">
-            <RiSearchLine size="2xl" fill={colors.textSecondary} />
-            <Text className="text-muted-foreground text-[15px]">
-              {t('profile.media.podcast.empty')}
-            </Text>
-          </View>
+          <EmptyState compact illustration="media" title={t('profile.media.podcast.empty')} />
         ) : (
           <FlatList
             data={podcastSearch.results}
