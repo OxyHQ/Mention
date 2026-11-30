@@ -361,6 +361,7 @@
     "utils/sheet.ts": {"statements":[3,3],"branches":[2,2],"functions":[3,3],"lines":[3,3]},
     "utils/storage.ts": {"statements":[5,5],"branches":[2,2],"functions":[2,2],"lines":[5,5]},
     "utils/trendGraphTree.ts": {"statements":[32,33],"branches":[21,24],"functions":[4,5],"lines":[27,28]},
+    "utils/trustLevel.ts": {"statements":[2,2],"branches":[6,6],"functions":[2,2],"lines":[2,2]},
     "utils/userEnrichment.ts": {"statements":[7,21],"branches":[3,10],"functions":[5,11],"lines":[7,18]},
     "utils/userPlaceholderColor.ts": {"statements":[2,2],"branches":[4,4],"functions":[1,1],"lines":[2,2]},
     "utils/video-feed-pagination.ts": {"statements":[12,12],"branches":[10,10],"functions":[1,1],"lines":[8,8]},
