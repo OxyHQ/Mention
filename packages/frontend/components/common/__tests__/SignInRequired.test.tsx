@@ -29,7 +29,10 @@ jest.mock('@oxy.so/services/ui/client', () => {
     useAuth: () => mockAuth,
   };
 });
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 
 import { SignInRequired } from '../SignInRequired';
 

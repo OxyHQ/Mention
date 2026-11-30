@@ -36,8 +36,13 @@ jest.mock('expo-camera', () => ({
  * anything — the progress arc only exists while recording.
  */
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   __esModule: true,
-  default: { createAnimatedComponent: (component: unknown) => component, View: 'Animated.View' },
+  default: {
+    ...jest.requireActual('react-native-reanimated').default,
+    createAnimatedComponent: (component: unknown) => component,
+    View: 'Animated.View',
+  },
   useAnimatedProps: () => ({}),
   useSharedValue: (initial: unknown) => ({ value: initial }),
   withTiming: (value: unknown) => value,
@@ -67,14 +72,22 @@ jest.mock('react-i18next', () => ({
  * the screen — are exactly what these cases are about, so stubs that do the
  * same measure the same thing.
  */
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: { error: jest.fn() } }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: { error: jest.fn() },
+}));
 
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text, fontFamilyStyle: () => ({}) };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+    fontFamilyStyle: () => ({}),
+  };
 });
 
 import { GestureHandlerRootView } from 'react-native-gesture-handler';

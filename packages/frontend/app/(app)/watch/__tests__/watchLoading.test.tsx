@@ -21,9 +21,16 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ isAuthResolved: true }),
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ children }: { children: ReactNode }) => children,
   ScreenScrollView: ({
     children,
@@ -37,6 +44,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/chip', () => ({
+  ...jest.requireActual('@oxy.so/bloom/chip'),
   Chip: ({ children, onPress }: { children: string; onPress: () => void }) => {
     if (children === 'videos.clips') mockSelectClips = onPress;
     return null;
@@ -44,6 +52,7 @@ jest.mock('@oxy.so/bloom/chip', () => ({
   ChipRow: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/skeleton', () => ({
+  ...jest.requireActual('@oxy.so/bloom/skeleton'),
   Region: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@/lib/navigation/router', () => ({
@@ -51,7 +60,10 @@ jest.mock('@/lib/navigation/router', () => ({
   useLocalSearchParams: () => ({ id: 'video-1' }),
   useRouter: () => ({}),
 }));
-jest.mock('@oxy.so/bloom/panel-routing', () => ({ useOptionalPanelRouter: () => null }));
+jest.mock('@oxy.so/bloom/panel-routing', () => ({
+  ...jest.requireActual('@oxy.so/bloom/panel-routing'),
+  useOptionalPanelRouter: () => null,
+}));
 jest.mock('@/components/deck/useDeckAvailable', () => ({ useDeckAvailable: () => false }));
 jest.mock('@/components/deck/deckSettings', () => ({ useDeckSettings: () => false }));
 jest.mock('@/hooks/usePostReadAccess', () => ({

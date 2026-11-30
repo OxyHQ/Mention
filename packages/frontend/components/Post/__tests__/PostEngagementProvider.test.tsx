@@ -14,7 +14,10 @@ let mockRoute = '/p/post-1';
 let mockHostId: string | undefined = 'deck-2';
 const mockPush = jest.fn();
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: { id: mockViewer } }) }));
-jest.mock('@oxy.so/bloom/app-shell', () => ({ useAppShellPanel: () => ({ id: mockHostId }) }));
+jest.mock('@oxy.so/bloom/app-shell', () => ({
+  ...jest.requireActual('@oxy.so/bloom/app-shell'),
+  useAppShellPanel: () => ({ id: mockHostId }),
+}));
 jest.mock('@/lib/navigation/router', () => ({
   usePathname: () => mockRoute,
   useRouter: () => ({ push: mockPush }),

@@ -40,6 +40,7 @@ jest.mock('expo-router', () => {
     { Screen: () => React2.createElement('MockStackScreen') },
   );
   return {
+    ...jest.requireActual('expo-router'),
     Slot: MockSlot,
     Stack: MockStack,
     Redirect: ({ href }: { href: string }) => React2.createElement('MockRedirect', { href }),

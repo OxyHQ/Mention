@@ -29,6 +29,7 @@ jest.mock('@/stores/postsStore', () => ({
 }));
 jest.mock('@/db/feedQueries', () => ({ getFeedMeta: (key: string) => mockGetFeedMeta(key) }));
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   useFrontScroller: () => () => ({ offset: () => 0, scrollToOffset: mockScrollToOffset }),
 }));
 

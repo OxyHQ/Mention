@@ -27,6 +27,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: { primary: '#7c3aed', text: '#fff', textTertiary: '#888' },
   }),
@@ -38,6 +39,7 @@ jest.mock('@oxy.so/bloom/item', () => {
   const { Text: RNText, TouchableOpacity: RNTouchable } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/item'),
     Item: ({
       title,
       subtitle,
@@ -63,10 +65,17 @@ jest.mock('@oxy.so/bloom/item', () => {
   };
 });
 
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiAddLine: () => null,
   RiArrowRightSLine: () => null,
   RiCheckboxCircleFill: () => null,

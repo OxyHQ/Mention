@@ -46,15 +46,24 @@ jest.mock('@/components/StarterPackCard', () => {
 });
 jest.mock('@oxy.so/bloom/card', () => {
   const pass = ({ children }: { children?: ReactNode }) => children;
-  return { CardHeader: pass, CardBody: pass, CardTitle: pass, CardDescription: pass };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    CardHeader: pass,
+    CardBody: pass,
+    CardTitle: pass,
+    CardDescription: pass,
+  };
 });
 jest.mock('@oxy.so/bloom/grid', () => ({
+  ...jest.requireActual('@oxy.so/bloom/grid'),
   ResponsiveGrid: ({ children }: { children?: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
   Muted: ({ children }: { children?: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: ({ children, onPress }: { children?: ReactNode; onPress: () => void }) => {
     const { Text } = require('react-native');
     return <Text onPress={onPress}>{children}</Text>;

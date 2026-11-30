@@ -32,13 +32,32 @@ jest.mock('@/hooks/useCachedUser', () => ({ useCachedUserSnapshot: () => undefin
 jest.mock('@/utils/userEnrichment', () => ({
   prewarmUsersByIds: jest.fn(() => Promise.resolve([])),
 }));
-jest.mock('@oxy.so/bloom/screen', () => ({ useScreenReselectHandler: () => {} }));
-jest.mock('expo-router', () => ({ Link: 'profile-link' }));
-jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: 'avatar' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'button' }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'loading' }));
-jest.mock('@oxy.so/bloom/item', () => ({ Item: 'item' }));
+jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
+  useScreenReselectHandler: () => {},
+}));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  Link: 'profile-link',
+}));
+jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
+  Avatar: 'avatar',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'button',
+}));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'loading',
+}));
+jest.mock('@oxy.so/bloom/item', () => ({
+  ...jest.requireActual('@oxy.so/bloom/item'),
+  Item: 'item',
+}));
 jest.mock('@oxy.so/bloom/dialog', () => ({
+  ...jest.requireActual('@oxy.so/bloom/dialog'),
   Dialog: 'dialog',
   useDialogControl: () =>
     require('react').useMemo(
@@ -46,13 +65,18 @@ jest.mock('@oxy.so/bloom/dialog', () => ({
       [],
     ),
 }));
-jest.mock('@oxy.so/bloom/switch', () => ({ Switch: 'switch' }));
+jest.mock('@oxy.so/bloom/switch', () => ({
+  ...jest.requireActual('@oxy.so/bloom/switch'),
+  Switch: 'switch',
+}));
 jest.mock('@oxy.so/bloom/text-field', () => ({
+  ...jest.requireActual('@oxy.so/bloom/text-field'),
   TextField: 'field',
   TextFieldInput: 'input',
   TextFieldLabel: 'label',
 }));
 jest.mock('@oxy.so/bloom/select', () => ({
+  ...jest.requireActual('@oxy.so/bloom/select'),
   Select: 'select',
   SelectContent: 'options',
   SelectItem: 'option',
@@ -145,8 +169,15 @@ const rendered = () => JSON.stringify(renderer.toJSON());
 function button(label: string) {
   return renderer.root.findAllByType('button').find((node) => node.props.children === label);
 }
+/**
+ * The labelled input. A language field hands Bloom's input its change as `onValueChange`, a TS
+ * one as `onChangeText`: either is the input's `onChangeText` here.
+ */
 function input(label: string) {
-  return renderer.root.findAllByType('input').find((node) => node.props.label === label)!;
+  const node = renderer.root.findAllByType('input').find((found) => found.props.label === label)!;
+  return {
+    props: { ...node.props, onChangeText: node.props.onChangeText ?? node.props.onValueChange },
+  };
 }
 async function press(label: string) {
   await act(async () => {

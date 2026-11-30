@@ -6,7 +6,10 @@ import { useRouteThemeMode } from '../useRouteThemeMode';
 
 let mockPathname = '/';
 let mockDeckAvailable = false;
-jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  usePathname: () => mockPathname,
+}));
 jest.mock('@/components/deck/useDeckAvailable', () => ({
   useDeckAvailable: () => mockDeckAvailable,
 }));

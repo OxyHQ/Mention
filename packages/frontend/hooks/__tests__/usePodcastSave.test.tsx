@@ -25,7 +25,10 @@ const mockClient = {
 
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/lib/syraPodcasts', () => ({ getSyraClient: () => Promise.resolve(mockClient) }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: { success: jest.fn(), error: jest.fn() },
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key,

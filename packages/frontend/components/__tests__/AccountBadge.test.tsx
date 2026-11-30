@@ -37,6 +37,7 @@ import { catalogText } from '@/test-support/catalog';
  * be satisfied by a key that was never added to the catalog.
  */
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#666', primary: '#7c3aed' } }),
 }));
 jest.mock('react-i18next', () =>

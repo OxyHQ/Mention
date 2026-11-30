@@ -109,8 +109,14 @@ jest.mock('@/lib/payments/plusCheckoutStorage', () => ({
   getPlusCheckoutKey: (...args: unknown[]) => mockKey(...args),
   clearPlusCheckoutKey: (...args: unknown[]) => mockClearKey(...args),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: (props: object) => <button {...props} /> }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: (props: object) => <button {...props} />,
+}));
 jest.mock('expo-web-browser', () => ({
   openBrowserAsync: (...args: unknown[]) => mockBrowser(...args),
   dismissBrowser: () => mockDismiss(),

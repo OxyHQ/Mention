@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -46,8 +47,14 @@ jest.mock('@/components/Profile/hooks/useOperatesAccount', () => ({
   useOperatesAccount: (params: { accountId: string | null | undefined; accountKind: string }) =>
     mockOperates(params),
 }));
-jest.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: 'AvatarGroup' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/avatar-group', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar-group'),
+  AvatarGroup: 'AvatarGroup',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
 jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: (user: { username?: string } | null) => user?.username ?? null,
 }));

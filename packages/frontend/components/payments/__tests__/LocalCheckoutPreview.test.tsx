@@ -21,6 +21,7 @@ jest.mock('@peable.to/sdk/checkout/ui', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/dialog', () => ({
+  ...jest.requireActual('@oxy.so/bloom/dialog'),
   Dialog: (props: {
     children: React.ReactNode;
     header?: { largeTitle: boolean; showClose: boolean; onBack?: () => void };

@@ -1,5 +1,6 @@
 const mockConfirm = jest.fn();
 jest.mock('@oxy.so/bloom/surfaces', () => ({
+  ...jest.requireActual('@oxy.so/bloom/surfaces'),
   confirm: (...args: unknown[]) => mockConfirm(...args),
 }));
 

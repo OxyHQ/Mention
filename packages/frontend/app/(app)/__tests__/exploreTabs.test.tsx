@@ -28,6 +28,7 @@ type TabsProps = {
 let mockTabsProps: TabsProps | undefined;
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: (href: string) => mockPush(href) },
   usePathname: () => mockPathname,
@@ -36,15 +37,25 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
   Tabs: (props: TabsProps) => {
     mockTabsProps = props;
     return null;
   },
   TabsTrigger: () => null,
 }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ isDark: false }) }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ isDark: false }),
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 
 // The mocks above must be installed first.

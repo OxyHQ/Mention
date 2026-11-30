@@ -1,4 +1,6 @@
+import { StyleSheet } from 'react-native';
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -35,12 +37,23 @@ import PostHeader from '../PostHeader';
  * the nested pair this test exists to forbid.
  */
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiChat3Fill: 'RiChat3Fill', RiMoreFill: 'RiMoreFill' }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiChat3Fill: 'RiChat3Fill',
+  RiMoreFill: 'RiMoreFill',
+}));
 jest.mock('@/components/ui/LiveAvatar', () => ({ LiveAvatar: 'LiveAvatar' }));
-jest.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: 'AvatarGroup' }));
+jest.mock('@oxy.so/bloom/avatar-group', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar-group'),
+  AvatarGroup: 'AvatarGroup',
+}));
 jest.mock('../../UserName', () => ({ __esModule: true, default: 'UserName' }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: () => undefined }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: () => undefined,
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#8899a6' } }),
 }));
 jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
@@ -67,8 +80,12 @@ it('renders one root node carrying both the padding and the row layout', () => {
   const root = renderer.toJSON();
   if (root === null || Array.isArray(root)) throw new Error('expected a single root');
 
-  expect(root.props.style).toEqual({ paddingHorizontal: 12 });
-  expect(root.props.className).toContain('flex-row');
+  // The language writes a horizontal padding as its two logical edges, and the row as its style.
+  expect(StyleSheet.flatten(root.props.style)).toMatchObject({
+    paddingStart: 12,
+    paddingEnd: 12,
+    flexDirection: 'row',
+  });
 
   // The avatar and the content column are the root's OWN children — there is
   // no single-child View between them and the padding.
@@ -95,9 +112,24 @@ it('stacks the focused handle below the name and omits the relative timestamp', 
   const json = JSON.stringify(renderer.toJSON());
   expect(json).toContain('@nate');
   expect(json).not.toContain('·');
-  const column = renderer.root.findAll((node) => node.props.className === 'items-start')[0];
+  const styleOf = (node: { props: { style?: unknown } }) =>
+    StyleSheet.flatten(node.props.style as never) ?? {};
+  // A view's layout as its className names it (JSX) or as its style holds it (the language).
+  const column = renderer.root.findAll(
+    (node) =>
+      node.props.className === 'items-start' ||
+      (typeof node.type === 'string' &&
+        styleOf(node).alignItems === 'flex-start' &&
+        styleOf(node).flexDirection !== 'row'),
+  )[0];
   expect(column).toBeDefined();
-  const nameRow = column.findAll((node) => node.props.className === 'flex-row items-center')[0];
+  const nameRow = column.findAll(
+    (node) =>
+      node.props.className === 'flex-row items-center' ||
+      (typeof node.type === 'string' &&
+        styleOf(node).flexDirection === 'row' &&
+        styleOf(node).alignItems === 'center'),
+  )[0];
   expect(nameRow.findAll((node) => node.props.name === 'Nate Isern').length).toBeGreaterThan(0);
   expect(nameRow.findAll((node) => node.children.includes('@nate'))).toHaveLength(0);
   act(() => renderer?.unmount());

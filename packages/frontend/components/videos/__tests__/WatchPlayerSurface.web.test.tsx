@@ -2,6 +2,7 @@
 
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import {
   WatchBrowseRail,
   WatchPlaybackProvider,
@@ -10,10 +11,15 @@ import {
 } from '../WatchPlayerSurface.web';
 import type { VideoPreview } from '../watchVideo';
 
-jest.mock('react-native', () => ({
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
+// The rest of React Native stays real, read through its own lazy getters (a spread would load
+// every module it exports): the language's views are drawn through it.
+jest.mock('react-native', () =>
+  Object.create(jest.requireActual('react-native'), {
+    View: { value: ({ children }: { children: ReactNode }) => <div>{children}</div> },
+  }),
+);
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ children, bottomBar }: { children: ReactNode; bottomBar: ReactNode }) => (
     <div>
       {children}
@@ -21,10 +27,14 @@ jest.mock('@oxy.so/bloom/screen', () => ({
     </div>
   ),
 }));
-jest.mock('@oxy.so/bloom/app-shell', () => ({ useAppShellPanel: () => ({ active: true }) }));
+jest.mock('@oxy.so/bloom/app-shell', () => ({
+  ...jest.requireActual('@oxy.so/bloom/app-shell'),
+  useAppShellPanel: () => ({ active: true }),
+}));
 const mockPush = jest.fn();
 let mockPanelRouter: object | null = null;
 jest.mock('@oxy.so/bloom/panel-routing', () => ({
+  ...jest.requireActual('@oxy.so/bloom/panel-routing'),
   useOptionalPanelRouter: () => mockPanelRouter,
 }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -74,30 +84,33 @@ afterEach(() => {
 
 function render(pathname = '/watch/one', canContinue = true) {
   act(() => {
+    // Under Bloom's theme, as the app's root has it: the language's views paint from it.
     root.render(
-      <WatchPlaybackProvider pathname={pathname}>
-        {pathname === '/watch/one' ? (
-          <>
-            <WatchPlayerSurface
-              video={video}
-              dockable
-              focused
-              concealed={false}
-              canContinue={canContinue}
-            >
-              null
-            </WatchPlayerSurface>
-            <WatchVideoRailFrame postId="one">Details</WatchVideoRailFrame>
-          </>
-        ) : (
-          <>
-            <main>Another page</main>
-            <div data-testid="right-column">
-              <WatchBrowseRail>Widgets</WatchBrowseRail>
-            </div>
-          </>
-        )}
-      </WatchPlaybackProvider>,
+      <BloomThemeProvider fonts={false}>
+        <WatchPlaybackProvider pathname={pathname}>
+          {pathname === '/watch/one' ? (
+            <>
+              <WatchPlayerSurface
+                video={video}
+                dockable
+                focused
+                concealed={false}
+                canContinue={canContinue}
+              >
+                null
+              </WatchPlayerSurface>
+              <WatchVideoRailFrame postId="one">Details</WatchVideoRailFrame>
+            </>
+          ) : (
+            <>
+              <main>Another page</main>
+              <div data-testid="right-column">
+                <WatchBrowseRail>Widgets</WatchBrowseRail>
+              </div>
+            </>
+          )}
+        </WatchPlaybackProvider>
+      </BloomThemeProvider>,
     );
   });
 }

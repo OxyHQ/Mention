@@ -17,8 +17,12 @@ const mockRouter = {
   back: jest.fn(),
   canGoBack: jest.fn(() => true),
 };
-jest.mock('@oxy.so/bloom/dialog', () => ({ useDialogControl: () => mockControl }));
+jest.mock('@oxy.so/bloom/dialog', () => ({
+  ...jest.requireActual('@oxy.so/bloom/dialog'),
+  useDialogControl: () => mockControl,
+}));
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/settings-modal'),
   SettingsModal: (props: Record<string, any>) => {
     mockModal = props;
     return null;
@@ -27,7 +31,10 @@ jest.mock('@oxy.so/bloom/settings-modal', () => ({
 jest.mock('../settingsPages', () => ({
   useMentionSettingsPages: () => ({ pages: {}, groups: [] }),
 }));
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => mockRouter,
+}));
 // Jest cannot run `import()`, so the provider's lazy dialog renders the real
 // module synchronously; the provider still decides WHEN it mounts.
 jest.mock('react', () => {

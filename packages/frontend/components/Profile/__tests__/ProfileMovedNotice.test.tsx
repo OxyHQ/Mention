@@ -12,6 +12,7 @@ import { ProfileMovedNotice } from '../ProfileMovedNotice';
 const mockPush = jest.fn();
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: (href: string) => mockPush(href) }),
 }));
 
@@ -25,9 +26,13 @@ jest.mock('react-i18next', () => ({
 // `profileRoute` imports `@oxy.so/core` (ESM) for helpers this path never calls.
 jest.mock('@oxy.so/core', () => ({ getNormalizedUserHandle: () => undefined }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
-jest.mock('@oxy.so/bloom/icons/RiArrowRightLine', () => ({ RiArrowRightLine: () => null }));
+jest.mock('@oxy.so/bloom/icons/RiArrowRightLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiArrowRightLine'),
+  RiArrowRightLine: () => null,
+}));
 
 const MOVE = { handle: 'alice@new.example', actorUri: 'https://new.example/users/alice' };
 

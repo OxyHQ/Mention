@@ -14,7 +14,10 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 const mockOpen = jest.fn();
-jest.mock('@oxy.so/bloom/dialog', () => ({ useDialogControl: () => ({ open: mockOpen }) }));
+jest.mock('@oxy.so/bloom/dialog', () => ({
+  ...jest.requireActual('@oxy.so/bloom/dialog'),
+  useDialogControl: () => ({ open: mockOpen }),
+}));
 jest.mock('@/components/common/LazyZoomableGallery', () => ({ LazyZoomableGallery: () => null }));
 jest.mock('../Attachments', () => ({
   PostAttachmentMedia: () => null,
@@ -39,6 +42,7 @@ jest.mock('@/lib/oxyServices', () => ({
 }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@oxy.so/bloom/media-flight', () => ({
+  ...jest.requireActual('@oxy.so/bloom/media-flight'),
   useMediaFlight: () => ({ measureAnchor: jest.fn(), flyTo: jest.fn() }),
 }));
 jest.mock('@/stores/videoPlayerRegistry', () => ({

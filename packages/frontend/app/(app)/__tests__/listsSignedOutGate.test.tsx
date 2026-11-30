@@ -37,6 +37,7 @@ jest.mock('@oxy.so/services/ui/client', () => {
 jest.mock('@oxy.so/bloom/button', () => {
   const { Text: MockText } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({ children }: { children: React.ReactNode }) => (
       <MockText testID="header-new">{children}</MockText>
     ),
@@ -45,10 +46,14 @@ jest.mock('@oxy.so/bloom/button', () => {
 jest.mock('@oxy.so/bloom/page-header', () => {
   const { View: MockView } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/page-header'),
     PageHeader: ({ actions }: { actions?: React.ReactNode }) => <MockView>{actions}</MockView>,
   };
 });
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 jest.mock('@/services/listsService', () => ({
   listsService: {
     list: (...args: unknown[]) => mockListLists(...args),
@@ -61,6 +66,7 @@ jest.mock('@/services/entityFollowService', () => ({
 }));
 jest.mock('@/services/listMutations', () => ({ subscribeToListChanges: () => () => {} }));
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: jest.fn() },
   useFocusEffect: () => {},

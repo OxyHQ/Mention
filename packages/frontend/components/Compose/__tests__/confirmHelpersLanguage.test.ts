@@ -14,15 +14,24 @@ const mockToast = jest.fn();
 jest.mock('@/utils/alerts', () => ({
   confirmDialog: (...args: unknown[]) => mockConfirm(...args),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('@oxy.so/core/logger', () => ({
   logger: { error: jest.fn() },
   createLogger: () => ({ error: jest.fn() }),
 }));
 jest.mock('@/utils/storage', () => ({ Storage: { get: jest.fn(async () => 'en-US') } }));
 // ScheduledPostsList's own UI, which these helpers never draw.
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ FeedSkeleton: () => null }));
 
 const post = { id: 'post-1', scheduledFor: '2099-01-01T00:00:00.000Z' } as unknown as HydratedPost;

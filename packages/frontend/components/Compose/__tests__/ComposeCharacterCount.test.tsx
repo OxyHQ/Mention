@@ -4,7 +4,10 @@ import { MAX_POST_TEXT_LENGTH } from '@mention/shared-types/post';
 import { ComposeCharacterCount } from '../ComposeCharacterCount';
 import { COMPACT_REPLY_TEXT_LIMIT } from '@/components/Post/compactReplyText';
 
-jest.mock('@oxy.so/bloom/stat-bar', () => ({ MeterRing: () => null }));
+jest.mock('@oxy.so/bloom/stat-bar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/stat-bar'),
+  MeterRing: () => null,
+}));
 
 it('keeps the empty ring and distinct compact/full publication limits', () => {
   let renderer!: TestRenderer.ReactTestRenderer;

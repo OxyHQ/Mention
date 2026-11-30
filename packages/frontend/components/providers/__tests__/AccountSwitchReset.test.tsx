@@ -61,6 +61,7 @@ jest.mock('@oxy.so/core', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useBloomTheme: jest.fn(),
 }));
 

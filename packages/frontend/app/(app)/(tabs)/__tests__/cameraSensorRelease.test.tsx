@@ -27,13 +27,17 @@ let previewLive = false;
 let reviewLive = false;
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: jest.fn() },
   useIsFocused: () => mockFocused,
 }));
 
 jest.mock('@/lib/oxyServices', () => ({ oxyServices: { assetUpload: jest.fn() } }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 jest.mock('@/hooks/usePublicationContinuation', () => ({
   usePublicationContinuation: () => ({ capture: () => () => true, isMounted: () => true }),
 }));
@@ -48,10 +52,12 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 jest.mock('@oxy.so/bloom/tab-pager', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tab-pager'),
   useTabPager: () => ({ selectTab: jest.fn() }),
 }));
 

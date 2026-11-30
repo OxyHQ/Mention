@@ -24,7 +24,10 @@ jest.mock('@/lib/payments/embeddedCheckout', () => ({
   prepareEmbeddedCheckout: (...args: unknown[]) => mockPrepare(...args),
   observeEmbeddedSubscription: (...args: unknown[]) => mockObserve(...args),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));

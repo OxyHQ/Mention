@@ -86,11 +86,18 @@ jest.mock('@/lib/navigation/router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 jest.mock('expo-image', () => ({ Image: () => null }));
-jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: () => null }));
+jest.mock('@oxy.so/bloom/avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar'),
+  Avatar: () => null,
+}));
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: ({ children }: { children: ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: () => null }));
+jest.mock('@oxy.so/bloom/skeleton', () => ({
+  ...jest.requireActual('@oxy.so/bloom/skeleton'),
+  Box: () => null,
+}));
 
 const t = ((key: string) => key) as TFunction;
 const horizontal = {

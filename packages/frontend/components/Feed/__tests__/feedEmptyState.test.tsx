@@ -23,17 +23,27 @@ jest.mock('react-i18next', () => ({
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: {} }),
 }));
 
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'Loading',
+}));
 
 // Bloom draws the block now; keep it as a host element so the assertions below
 // read the DECISION (which glyph, which copy, whether a retry is offered)
 // rather than Bloom's internal layout.
-jest.mock('@oxy.so/bloom/empty-state', () => ({ EmptyState: 'BloomEmptyState' }));
+jest.mock('@oxy.so/bloom/empty-state', () => ({
+  ...jest.requireActual('@oxy.so/bloom/empty-state'),
+  EmptyState: 'BloomEmptyState',
+}));
 
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
 
 // NOT mocked: `package.json` maps the barrel AND every `@oxy.so/bloom/icons/Ri*`
 // subpath to the same `test-support/bloomIcons.js`, so a `jest.mock` of the

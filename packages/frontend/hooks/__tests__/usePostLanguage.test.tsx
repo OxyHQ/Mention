@@ -34,7 +34,10 @@ jest.mock('@/utils/api', () => ({
 }));
 
 const mockToast = jest.fn();
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 
 /** The reader's app display language. Flipped per test. */
 let mockReaderLanguage = 'en-US';

@@ -17,16 +17,26 @@ import CollaboratorsList from '../CollaboratorsList';
 
 const mockHeaderTitles: (string | undefined)[] = [];
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: ({ title }: { title?: string }) => {
     mockHeaderTitles.push(title);
     return null;
   },
 }));
 
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/icons', () => ({ RiCloseLine: () => null }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiCloseLine: () => null,
+}));
 jest.mock('@/components/ProfileCard', () => ({ ProfileCard: () => null }));
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: jest.fn() }),
+}));
 jest.mock('@oxy.so/core', () => ({ getNormalizedUserHandle: () => 'nate' }));
 
 // Resolves against the real `en.json` and ignores `defaultValue`, so a deleted

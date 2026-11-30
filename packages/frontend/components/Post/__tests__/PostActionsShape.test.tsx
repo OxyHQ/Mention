@@ -18,6 +18,7 @@ import PostActions from '../PostActions';
 jest.mock('@oxy.so/bloom/engagement-bar', () => {
   const { createElement } = require('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/engagement-bar'),
     EngagementBar: ({ children, trailing, ...props }: { children: unknown; trailing: unknown }) =>
       createElement('EngagementBar', props, children, trailing),
     EngagementAction: 'EngagementAction',
@@ -26,12 +27,16 @@ jest.mock('@oxy.so/bloom/engagement-bar', () => {
 });
 
 jest.mock('@oxy.so/bloom/dropdown-menu', () => ({
+  ...jest.requireActual('@oxy.so/bloom/dropdown-menu'),
   DropdownMenu: 'DropdownMenu',
   DropdownMenuContent: 'DropdownMenuContent',
   DropdownMenuItem: 'DropdownMenuItem',
   DropdownMenuTrigger: 'DropdownMenuTrigger',
 }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
 
 let mockVoteStyle = 'icons';
 jest.mock('@/hooks/useVoteStyle', () => ({ useVoteStyle: () => mockVoteStyle }));

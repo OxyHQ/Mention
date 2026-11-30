@@ -4,7 +4,10 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   useScreenBack: () => mockBack,
 }));
 jest.mock('@/utils/shareLink', () => ({ shareLink: jest.fn() }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 jest.mock('@/hooks/useSupervisionState', () => ({
   useSupervisionState: () => ({ ready: true, supervised: false, isError: false }),
 }));
@@ -44,6 +47,7 @@ const mockBack = jest.fn();
 let mockPathname = '/@qa_missing/followers';
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   useLocalSearchParams: () => ({ username: '@qa_missing' }),
   usePathname: () => mockPathname,
@@ -156,16 +160,36 @@ jest.mock('@/components/Error', () => {
     ),
   };
 });
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text: RNText };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text: RNText,
+  };
 });
-jest.mock('@oxy.so/bloom/icons/RiArrowRightSLine', () => ({ RiArrowRightSLine: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiGroupFill', () => ({ RiGroupFill: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiGroupLine', () => ({ RiGroupLine: () => null }));
-jest.mock('@oxy.so/bloom/tabs', () => ({ Tabs: () => null, TabsTrigger: () => null }));
+jest.mock('@oxy.so/bloom/icons/RiArrowRightSLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiArrowRightSLine'),
+  RiArrowRightSLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiGroupFill', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiGroupFill'),
+  RiGroupFill: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiGroupLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiGroupLine'),
+  RiGroupLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
+  Tabs: () => null,
+  TabsTrigger: () => null,
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
   useTheme: () => ({ colors: { card: '#fff', textSecondary: '#666' } }),
@@ -174,6 +198,7 @@ jest.mock('@oxy.so/bloom/list', () => {
   const { Text: RNText, View: RNView } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/list'),
     VirtualList: ({
       data,
       renderItem,

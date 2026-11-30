@@ -21,7 +21,10 @@ jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: ({ username, instance }: { username?: string; instance?: string }) =>
     username && !username.includes('@') && instance ? `${username}@${instance}` : username,
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: 'PageHeader',
+}));
 jest.mock('@/components/ZoomableAvatar', () => ({ ZoomableAvatar: 'ZoomableAvatar' }));
 jest.mock('@oxy.so/bloom/screen', () => ({
   ...jest.requireActual('@oxy.so/bloom/screen'),
@@ -29,15 +32,23 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   ScreenScrollView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => ({
+  ...jest.requireActual('@oxy.so/bloom/grouped-section'),
   GroupedSection: 'GroupedSection',
   GroupedSectionItem: 'GroupedSectionItem',
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
-jest.mock('expo-router', () => ({ Redirect: 'Redirect' }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'Loading',
+}));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  Redirect: 'Redirect',
+}));
 jest.mock('@/hooks/useAccountCategoryLabel', () => ({
   useAccountCategoryLabel: () => (id: string) => id,
 }));

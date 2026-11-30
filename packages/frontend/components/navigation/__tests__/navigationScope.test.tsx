@@ -15,6 +15,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => mockSession,
 }));
 jest.mock('@oxy.so/bloom/tab-pager/expo-router', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tab-pager/expo-router'),
   TabPagerProvider: ({
     navigationScopeKey,
     destinations,
@@ -28,7 +29,10 @@ jest.mock('@oxy.so/bloom/tab-pager/expo-router', () => ({
   },
 }));
 jest.mock('@/components/ui/AccountAvatar', () => ({ AccountAvatar: () => null }));
-jest.mock('@oxy.so/bloom/hooks', () => ({ useHaptics: () => jest.fn() }));
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
+  useHaptics: () => jest.fn(),
+}));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/hooks/useUnreadCount', () => ({ useUnreadCount: () => 0 }));
 jest.mock('@/hooks/useCommunitiesPreview', () => ({ useCommunitiesPreview: () => false }));

@@ -5,6 +5,7 @@ import type { MentionUser } from '@/utils/mentionSearch';
 
 let mockListProps: Record<string, unknown> | null = null;
 jest.mock('@oxy.so/bloom/chat-composer', () => ({
+  ...jest.requireActual('@oxy.so/bloom/chat-composer'),
   SuggestionList: (props: Record<string, unknown>) => {
     mockListProps = props;
     return null;

@@ -61,8 +61,17 @@
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
     ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/test-support/bloomStrings.setup.ts",
+      "<rootDir>/test-support/bloomFonts.setup.ts",
+      "<rootDir>/test-support/bloomThemeHost.setup.ts"
+    ],
     "resolver": "react-native-reanimated/jest/resolver",
     "moduleNameMapper": {
+      "^@oxy\\.so/bloom-language$": "<rootDir>/../../node_modules/@oxy.so/bloom-language/src/index.ts",
+      "^@oxy\\.so/bloom-language/router$": "<rootDir>/../../node_modules/@oxy.so/bloom-language/src/router/index.ts",
+      "^@oxy\\.so/bloom-language/screen-host$": "<rootDir>/../../node_modules/@oxy.so/bloom-language/src/screen-host.ts",
+      "^@oxy\\.so/bloom-language/([a-z-]+)$": "<rootDir>/../../node_modules/@oxy.so/bloom-language/src/entries/$1.ts",
       "^@/(.*)$": "<rootDir>/$1",
       "^@oxy.so/services/ui/client$": "<rootDir>/../../node_modules/@oxy.so/services/lib/commonjs/ui/client.js",
       "^@oxy.so/services/runtime$": "<rootDir>/../../node_modules/@oxy.so/services/lib/commonjs/runtime.js",
@@ -95,6 +104,7 @@
       "!test-support/perf*",
       "!**/*.test.{ts,tsx}",
       "!**/*.d.ts",
+      "!**/*.d.bloom.ts",
       "!android/**",
       "!ios/**",
       "!dist/**",

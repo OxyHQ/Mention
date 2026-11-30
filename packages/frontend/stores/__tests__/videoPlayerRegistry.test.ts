@@ -37,6 +37,7 @@ const mockVideo = {
 };
 
 jest.mock('expo-video', () => ({
+  ...jest.requireActual('expo-video'),
   createVideoPlayer: (source: string): FakePlayer => {
     const player: FakePlayer = {
       id: mockVideo.created.length,

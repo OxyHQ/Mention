@@ -19,6 +19,7 @@ jest.mock(
 jest.mock('@oxy.so/bloom/zoomable-media-gallery', () => {
   const { forwardRef, useImperativeHandle, useEffect } = require('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/zoomable-media-gallery'),
     ZoomableMediaGallery: forwardRef(function MockZoomableMediaGallery(
       _props: object,
       ref: React.Ref<ZoomableMediaGalleryHandle>,
@@ -29,10 +30,19 @@ jest.mock('@oxy.so/bloom/zoomable-media-gallery', () => {
     }),
   };
 });
-jest.mock('@oxy.so/bloom/image-resolver', () => ({ useImageResolver: () => undefined }));
+jest.mock('@oxy.so/bloom/image-resolver', () => ({
+  ...jest.requireActual('@oxy.so/bloom/image-resolver'),
+  useImageResolver: () => undefined,
+}));
 jest.mock('react-native-reanimated', () => ({
+  // Reanimated's real exports for what the Bloom language's motion layer reads at load
+  // (Easing and the rest); the component's own animation stays inert.
+  ...jest.requireActual('react-native-reanimated'),
   __esModule: true,
-  default: { View: require('react-native').View },
+  default: {
+    ...jest.requireActual('react-native-reanimated').default,
+    View: require('react-native').View,
+  },
   Extrapolation: { CLAMP: 'clamp' },
   interpolate: (value: number) => value,
   useAnimatedStyle: (callback: () => object) => callback(),
@@ -43,6 +53,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 
 import { ZoomableAvatar } from '../ZoomableAvatar';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 
 it('opens the measured avatar on the first press without mounting a viewer beforehand', async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -50,7 +61,9 @@ it('opens the measured avatar on the first press without mounting a viewer befor
   const rendered: { current: TestRenderer.ReactTestRenderer | null } = { current: null };
   act(() => {
     rendered.current = TestRenderer.create(
-      <ZoomableAvatar source="https://example.test/avatar.jpg" />,
+      <BloomThemeProvider fonts={false}>
+        <ZoomableAvatar source="https://example.test/avatar.jpg" />
+      </BloomThemeProvider>,
       {
         createNodeMock: () => ({
           measureInWindow: (

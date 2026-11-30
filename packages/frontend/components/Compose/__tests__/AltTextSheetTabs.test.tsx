@@ -23,6 +23,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -35,16 +36,31 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Button: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button: TouchableOpacity,
+  };
 });
-jest.mock('@oxy.so/bloom/icons', () => ({ RiCloseLine: () => null }));
-jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiCloseLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/textarea', () => ({
+  ...jest.requireActual('@oxy.so/bloom/textarea'),
+  Textarea: () => null,
+}));
 jest.mock('@oxy.so/bloom/card', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+  };
 });
 
 jest.mock('@/constants/contentLanguages', () => ({

@@ -14,6 +14,7 @@ const mockViewHandle = { nativeRef: { current: null as HTMLVideoElement | null }
 jest.mock('@oxy.so/bloom/video-view', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/video-view'),
     VideoView: React.forwardRef<VideoViewHandle>(function MockVideoView(_props, ref) {
       React.useImperativeHandle(ref, () => ({ ...mockViewHandle }) as unknown as VideoViewHandle);
       return null;
@@ -46,9 +47,13 @@ jest.mock('@/lib/hlsPlayback', () => {
 });
 const mockCreateVideoPlayer = jest.fn();
 jest.mock('expo-video', () => ({
+  ...jest.requireActual('expo-video'),
   createVideoPlayer: (...args: unknown[]) => mockCreateVideoPlayer(...args),
 }));
-jest.mock('expo', () => ({ useEventListener: jest.fn() }));
+jest.mock('expo', () => ({
+  ...jest.requireActual('expo'),
+  useEventListener: jest.fn(),
+}));
 jest.mock('@oxy.so/core/logger', () => ({
   createLogger: () => ({ error: jest.fn(), warn: jest.fn() }),
 }));

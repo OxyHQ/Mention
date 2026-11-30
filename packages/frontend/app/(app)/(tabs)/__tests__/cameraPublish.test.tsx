@@ -36,6 +36,7 @@ const mockSetPendingShareMedia = jest.fn();
 let mockResolveUpload: ((value: unknown) => void) | undefined;
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   router: { push: jest.fn() },
   useIsFocused: () => true,
@@ -65,7 +66,10 @@ jest.mock('@oxy.so/services/ui/client', () => ({
     },
   }),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 
 jest.mock('@/stores/postsStore', () => ({
   usePostsStore: (selector: (state: unknown) => unknown) =>
@@ -78,10 +82,12 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 jest.mock('@oxy.so/bloom/tab-pager', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tab-pager'),
   useTabPager: () => ({ selectTab: mockSelectTab }),
 }));
 

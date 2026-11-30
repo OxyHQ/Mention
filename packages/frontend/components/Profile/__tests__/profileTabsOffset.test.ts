@@ -4,7 +4,10 @@ import {
   profileTabsOffset,
 } from '../ProfilePageHeader';
 
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: () => null }));
 
 // The stats row and a tab reselect scroll here. The summary starts

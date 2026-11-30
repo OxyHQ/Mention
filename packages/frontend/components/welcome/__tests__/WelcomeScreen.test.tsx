@@ -20,7 +20,13 @@ jest.mock('../WelcomeStarterPacks', () => ({ WelcomeStarterPacks: () => null }))
 
 jest.mock('@oxy.so/bloom/card', () => {
   const pass = ({ children }: { children?: ReactNode }) => children;
-  return { CardHeader: pass, CardBody: pass, CardTitle: pass, CardDescription: pass };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    CardHeader: pass,
+    CardBody: pass,
+    CardTitle: pass,
+    CardDescription: pass,
+  };
 });
 jest.mock('@oxy.so/bloom/button', () => {
   const press = ({ children, onPress }: { children: ReactNode; onPress: () => void }) => {
@@ -28,16 +34,22 @@ jest.mock('@oxy.so/bloom/button', () => {
     return <Text onPress={onPress}>{children}</Text>;
   };
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: Object.assign(press, { Group: ({ children }: { children: ReactNode }) => children }),
   };
 });
 jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
   Title: ({ children }: { children: ReactNode }) => children,
   Text: ({ children }: { children: ReactNode }) => children,
   Muted: ({ children }: { children: ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/icons/RiArrowLeftLine', () => ({ RiArrowLeftLine: () => null }));
+jest.mock('@oxy.so/bloom/icons/RiArrowLeftLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiArrowLeftLine'),
+  RiArrowLeftLine: () => null,
+}));
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ header, bottomBar, children }: Record<string, ReactNode>) => (
     <>
       {header}
@@ -48,6 +60,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   ScreenScrollView: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: ({
     leading,
     actions,
@@ -65,9 +78,11 @@ jest.mock('@oxy.so/bloom/page-header', () => ({
   ),
 }));
 jest.mock('@oxy.so/bloom/wizard', () => ({
+  ...jest.requireActual('@oxy.so/bloom/wizard'),
   WizardProgress: ({ current }: { current: number }) => `step-${current}`,
 }));
 jest.mock('@oxy.so/bloom/page-footer', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-footer'),
   PageFooter: ({ children, actions }: { children: ReactNode; actions: ReactNode }) => (
     <>
       {children}

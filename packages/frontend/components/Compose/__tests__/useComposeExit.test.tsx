@@ -12,11 +12,15 @@ import { useComposeExit, type ComposeExit, type ComposePresentation } from '../u
  */
 
 const mockBack = jest.fn();
-jest.mock('@oxy.so/bloom/screen', () => ({ useScreenBack: () => mockBack }));
+jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
+  useScreenBack: () => mockBack,
+}));
 
 const mockSelectTab = jest.fn();
 const mockLeaveTab = jest.fn();
 jest.mock('@oxy.so/bloom/tab-pager', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tab-pager'),
   useTabPager: () => ({ selectTab: mockSelectTab, leaveTab: mockLeaveTab }),
 }));
 

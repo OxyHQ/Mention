@@ -5,13 +5,26 @@ const mockCreateAccount = jest.fn();
 const mockSignInAccount = jest.fn();
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ EdgeScrim: 'EdgeScrim' }));
-jest.mock('@oxy.so/bloom/styles', () => ({ useSurfaceFill: () => '#fff' }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  EdgeScrim: 'EdgeScrim',
+}));
+jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'),
+  useSurfaceFill: () => '#fff',
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { text: '#111', textSecondary: '#666', background: '#fff' } }),
 }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'Text',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
 jest.mock('@/components/auth/useAccountEntry', () => ({
   useAccountEntry: () => ({
     createAccount: mockCreateAccount,

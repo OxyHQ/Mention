@@ -48,9 +48,14 @@ describe('the composer footer', () => {
     // It used to float outside it, absolutely positioned — behind the keyboard,
     // and over the last pill once the keyboard was down.
     const body = keyboardAvoidingBody();
-    expect(body).toContain('testID="compose-submit"');
+    // The submit button's id, as JSX writes it or as the language's `.testID(…)` does.
+    const submit = Math.max(
+      body.indexOf('testID="compose-submit"'),
+      body.indexOf(".testID('compose-submit')"),
+    );
+    expect(submit).toBeGreaterThan(-1);
     expect(body).toContain('<ChipRow');
-    expect(body.indexOf('<ChipRow')).toBeLessThan(body.indexOf('testID="compose-submit"'));
+    expect(body.indexOf('<ChipRow')).toBeLessThan(submit);
     expect(screen).not.toContain('floatingPostButton');
   });
 
@@ -72,7 +77,8 @@ describe('the composer header', () => {
   it('gives the composer TAB a close control, not just the pushed composer', () => {
     // "New post" (the tab) had no way out; "Reply" (pushed) had a back arrow.
     const header = screen.slice(
-      screen.indexOf('{/* Header */}'),
+      // The header's marker comment, as JSX holds it or as the language's first child does.
+      Math.max(screen.indexOf('{/* Header */}'), screen.indexOf('/* Header */ Embed(')),
       screen.indexOf('styles.headerTitle'),
     );
     expect(header).toMatch(/presentation === 'tab' \?/);

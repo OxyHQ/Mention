@@ -18,12 +18,14 @@ jest.mock('@oxy.so/bloom/card-form', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
   Button: (props: typeof mockButton) => {
     mockButton = props;
     return null;
   },
 }));
 jest.mock('@oxy.so/bloom/checkbox', () => ({
+  ...jest.requireActual('@oxy.so/bloom/checkbox'),
   Checkbox: (props: typeof mockCheckbox) => {
     mockCheckbox = props;
     return null;

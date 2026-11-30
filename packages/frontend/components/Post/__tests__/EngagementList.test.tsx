@@ -59,7 +59,10 @@ jest.mock('@oxy.so/core', () => ({
 }));
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: mockPush }),
+}));
 
 const mockGetPostLikes = jest.fn();
 const mockGetPostReposts = jest.fn();
@@ -77,9 +80,11 @@ jest.mock('@oxy.so/core/logger', () => ({
 
 // Header/close/loading/empty-state are chrome — render nothing.
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/list', () => ({
+  ...jest.requireActual('@oxy.so/bloom/list'),
   VirtualList: ({
     data,
     renderItem,
@@ -90,10 +95,22 @@ jest.mock('@oxy.so/bloom/list', () => ({
     ListEmptyComponent: React.ReactNode;
   }) => (data.length ? data.map((item) => renderItem({ item })) : ListEmptyComponent),
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/icons', () => ({ RiCloseLine: () => null }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiCloseLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 const mockEmptyState = jest.fn();
 jest.mock('@/components/common/EmptyState', () => ({
   EmptyState: (props: unknown) => {

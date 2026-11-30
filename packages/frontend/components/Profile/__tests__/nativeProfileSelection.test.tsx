@@ -13,6 +13,7 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 jest.mock('@oxy.so/bloom/tabs', () => {
   const React = require('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/tabs'),
     Tabs: (props: Record<string, unknown>) =>
       React.createElement('ProfileTabStrip', { ...props, testID: 'profile-tab-strip' }),
     TabsTrigger: () => null,

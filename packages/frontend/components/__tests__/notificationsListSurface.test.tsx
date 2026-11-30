@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 const mockListProps: Record<string, unknown>[] = [];
 
 jest.mock('@oxy.so/bloom/list', () => ({
+  ...jest.requireActual('@oxy.so/bloom/list'),
   VirtualList: (props: Record<string, unknown>) => {
     mockListProps.push(props);
     return null;

@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -91,12 +92,16 @@ function mockTranslate(key: string, vars?: Record<string, string>): string {
   return value.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => vars[name] ?? '');
 }
 
-jest.mock('@oxy.so/bloom/chart-cards/sparkline', () => ({ Sparkline: () => null }));
+jest.mock('@oxy.so/bloom/chart-cards/sparkline', () => ({
+  ...jest.requireActual('@oxy.so/bloom/chart-cards/sparkline'),
+  Sparkline: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/media-header', () => {
   const { TouchableOpacity: RNTouchable, Text: RNText } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/media-header'),
     FollowButton: ({
       following,
       onFollowChange,
@@ -130,6 +135,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   router: { push: jest.fn() },
   useRouter: () => ({ push: jest.fn() }),
 }));
@@ -275,12 +281,18 @@ jest.mock('@oxy.so/core', () => ({
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <View testID="avatar" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <View testID="avatar" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/avatar-group', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { AvatarGroup: () => <View testID="avatar-group" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar-group'),
+    AvatarGroup: () => <View testID="avatar-group" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/skeleton', () => {
@@ -288,7 +300,15 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
   const Box = ({ children }: { children?: React.ReactNode }) => (
     <View testID="skeleton">{children}</View>
   );
-  return { Row: Box, Col: Box, Text: Box, Circle: Box, Pill: Box, Box };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/skeleton'),
+    Row: Box,
+    Col: Box,
+    Text: Box,
+    Circle: Box,
+    Pill: Box,
+    Box,
+  };
 });
 
 // Bloom's carousel, reduced to what the band hands it: the header row (title,
@@ -297,6 +317,7 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
 jest.mock('@oxy.so/bloom/carousel', () => {
   const { ScrollView, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/carousel'),
     Carousel: ({
       children,
       header,
@@ -338,42 +359,65 @@ jest.mock('@oxy.so/bloom/carousel', () => {
 
 jest.mock('@oxy.so/bloom/pressable-scale', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PressableScale: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/pressable-scale'),
+    PressableScale: TouchableOpacity,
+  };
 });
 
 // StarterPackCard's surface and pack-mark disc.
 jest.mock('@oxy.so/bloom/card', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+  };
 });
 
-jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: () => null }));
+jest.mock('@oxy.so/bloom/icon-circle', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icon-circle'),
+  IconCircle: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { primary: '#0000ff' } }),
 }));
 
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { SpinnerIcon: () => <View testID="spinner" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
+    SpinnerIcon: () => <View testID="spinner" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: Object.assign(TouchableOpacity, {
       Group: ({ children }: { children?: React.ReactNode }) => {
         const React = require('react');
