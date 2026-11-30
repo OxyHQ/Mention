@@ -17,6 +17,9 @@ module.exports = {
   ...base,
   transform: {
     ...preset.transform,
+    // `.bloom` modules (the setup files load Bloom's string catalogs through one) compile as
+    // they do in the unit-test config.
+    '\\.bloom$': base.transform['\\.bloom$'],
     '\\.[jt]sx?$': [
       babelJest,
       {
