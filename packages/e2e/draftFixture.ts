@@ -1,6 +1,7 @@
 /** Synthetic session and API for local-draft browser regressions. */
 import type { BrowserContext } from '@playwright/test';
 import { APP_ORIGIN, FIXTURE_VIEWER_SETTINGS } from './environment';
+import { guardSyntheticSession } from './syntheticSession';
 
 export const DRAFT_VIEWER_ID = 'draft-fixture-viewer';
 export const DRAFT_KEY = `@mention_drafts:v2:${DRAFT_VIEWER_ID}`;
@@ -85,7 +86,7 @@ export async function installDraftFixture(
     },
     { user, token, expiresAt, draftKey: DRAFT_KEY, seedDrafts: options.seedDrafts !== false },
   );
-  await context.routeWebSocket('**/*', (socket) => socket.close());
+  await guardSyntheticSession(context);
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());

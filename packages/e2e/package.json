@@ -8,8 +8,9 @@
   "scripts": {
     "test": "playwright test",
     "install-browser": "playwright install --with-deps chromium",
-    "lint": "tsc --noEmit && bun run test:identity-evidence",
+    "lint": "tsc --noEmit && bun run test:identity-evidence && bun run test:synthetic-session",
     "test:identity-evidence": "node --test coldIdentityEvidence.test.mjs",
+    "test:synthetic-session": "node --test syntheticSession.test.mjs",
     "clean": "rm -rf playwright-report test-results"
   },
   "devDependencies": {

@@ -18,6 +18,7 @@
 import { test as base, expect } from '@playwright/test';
 import { APP_ORIGIN, CANDIDATE_ORIGIN } from './environment';
 import { closeContractPages, installContractApi } from './contractApi';
+import { closePages } from './syntheticSession';
 import { withTransientTransportRetry } from './transientNetwork';
 
 /**
@@ -123,7 +124,16 @@ export const test = base.extend<{ candidate: CandidateBuild }>({
     // context — which surfaces as a spurious "Response has been disposed"
     // failure on an otherwise green test. Draining the routes first is the
     // supported way to close that race rather than letting it flake.
-    await closeContractPages(context);
+    //
+    // Every page is closed BEFORE the routes go, in every test. A page left
+    // running after `unrouteAll` sends whatever it does next (a refetch, a
+    // request still waiting for its handler, a page route's `fallback()`, a
+    // navigation) to the real network: to the real `https://mention.org`, and to
+    // the production API with a synthetic fixture's bearer, which production
+    // Mention then validates against production Oxy: ~1,550 failed
+    // `validate-header/<fixture>` Oxy calls a day, the sampled ones arriving
+    // within 0.2 s before a synthetic-session test finished (2026-11-30).
+    await closePages(context);
     await context.unrouteAll({ behavior: 'ignoreErrors' });
 
     // Vacuity floor. Every way the routing above can silently stop working — a

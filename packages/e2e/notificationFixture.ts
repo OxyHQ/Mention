@@ -1,5 +1,6 @@
 import type { BrowserContext, Request } from '@playwright/test';
 import { APP_ORIGIN, FIXTURE_VIEWER_SETTINGS } from './environment';
+import { guardSyntheticSession } from './syntheticSession';
 
 export const user = {
   id: 'notification-navigation-viewer',
@@ -63,6 +64,7 @@ export async function installNotificationFixture(
     },
     { user, token, expiresAt },
   );
+  await guardSyntheticSession(context);
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());

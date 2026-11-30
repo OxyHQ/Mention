@@ -1,5 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 import { APP_ORIGIN, FIXTURE_VIEWER_SETTINGS } from '../environment';
+import { guardSyntheticSession } from '../syntheticSession';
 
 const viewer = {
   id: 'account-flow-fixture-user',
@@ -40,10 +41,7 @@ export async function installReplySession(context: BrowserContext) {
     { viewer, token, expiresAt },
   );
 
-  await context.routeWebSocket(
-    (url) => url.origin !== APP_ORIGIN.replace(/^http/, 'ws'),
-    (socket) => void socket.close(),
-  );
+  await guardSyntheticSession(context);
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
