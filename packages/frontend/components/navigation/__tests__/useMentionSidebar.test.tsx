@@ -1,6 +1,6 @@
 import { isValidElement } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import type { SidebarProps } from '@oxy.so/bloom/sidebar';
+import type { AppShellSidebarProps } from '@oxy.so/bloom/app-shell';
 import { ProfileButton } from '@oxy.so/services/ui/client';
 
 const mockSelectDestination = jest.fn();
@@ -24,6 +24,7 @@ const mockAuth = {
 
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => mockTheme }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/sidebar', () => ({ Sidebar: 'Sidebar' }));
 jest.mock('@oxy.so/bloom/tab-pager', () => ({
   useTabPager: () => ({ selectDestination: mockSelectDestination }),
 }));
@@ -42,7 +43,7 @@ jest.mock('@oxy.so/bloom/app-shell', () => ({
 // The mocks above must be installed first.
 import { useMentionSidebar } from '../useMentionSidebar';
 
-let sidebar!: SidebarProps;
+let sidebar!: AppShellSidebarProps;
 function Probe() {
   sidebar = useMentionSidebar({ label: 'New post', icon: () => null, onPress: jest.fn() });
   return null;
@@ -86,16 +87,25 @@ it.each([
   ['light', '#191919', '#fafafa'],
   ['dark', '#c9ff63', '#182500'],
 ])('uses the logo color for the compose button in %s mode', (mode, background, foreground) => {
-  mockTheme.mode = mode;
-  let logo!: TestRenderer.ReactTestRenderer;
   act(() => {
     TestRenderer.create(<Probe />);
   });
+
+  mockTheme.mode = mode;
+  const sidebarElement = sidebar.render?.(sidebar);
+  if (!isValidElement(sidebarElement)) throw new Error('Expected a sidebar element');
+  let rendered!: TestRenderer.ReactTestRenderer;
   act(() => {
-    logo = TestRenderer.create(<>{sidebar.logo?.icon}</>);
+    rendered = TestRenderer.create(sidebarElement);
   });
-  expect(logo.root.findByType('LogoIcon' as never).props.color).toBe(background);
-  expect(sidebar.primaryAction?.colors).toEqual({ background, foreground });
+
+  const { logo, primaryAction } = rendered.root.findByType('Sidebar' as never).props;
+  let renderedLogo!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderedLogo = TestRenderer.create(logo.icon);
+  });
+  expect(renderedLogo.root.findByType('LogoIcon' as never).props.color).toBe(background);
+  expect(primaryAction.colors).toEqual({ background, foreground });
 });
 
 it('closes the drawer before the Oxy shared add-account flow', () => {
