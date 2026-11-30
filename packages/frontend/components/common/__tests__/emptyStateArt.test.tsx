@@ -1,5 +1,9 @@
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { SvgXml } from 'react-native-svg';
+import {
+  EMPTY_STATE_ILLUSTRATIONS,
+  type EmptyStateIllustration,
+} from '@/lib/emptyStateIllustrations';
 import { EmptyStateArt } from '../EmptyState';
 
 jest.mock('react-native-svg', () => ({ SvgXml: 'SvgXml' }));
@@ -20,5 +24,22 @@ it('draws bundled offline SVG as decoration at the compact dialog size', async (
     width: 76,
     height: 76,
   });
+  act(() => tree.unmount());
+});
+
+it('loads distinct SVGs with marked fills for every empty-state entry', async () => {
+  const names = Object.keys(EMPTY_STATE_ILLUSTRATIONS) as EmptyStateIllustration[];
+  let tree!: ReactTestRenderer;
+  await act(async () => {
+    tree = TestRenderer.create(names.map((name) => <EmptyStateArt key={name} name={name} />));
+  });
+
+  const images = tree.root.findAllByType(SvgXml);
+  expect(images).toHaveLength(names.length);
+  const sources = images.map(({ props }) => {
+    expect(props.xml).toMatch(/<svg.*<path.*fill="rgb\(/);
+    return props.xml;
+  });
+  expect(new Set(sources).size).toBe(names.length);
   act(() => tree.unmount());
 });
