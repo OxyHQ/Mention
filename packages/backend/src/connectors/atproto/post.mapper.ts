@@ -61,6 +61,7 @@ import {
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
+  loadImportHistories,
   type ImportOrigin,
   resolveMentionAccount,
   type UnrequestedImport,
@@ -1240,6 +1241,7 @@ async function importPostViewBatch(
     const nobodyAsked: UnrequestedImport | undefined =
       unrequested.size > 0 ? { road: 'atproto', origin } : undefined;
     unrequestedOf = ({ did }) => (unrequested.has(did) ? nobodyAsked : undefined);
+    const storedHistories = await loadImportHistories(origin, unrequested);
     candidates = admitImports(
       candidates.map((candidate) => ({
         ...candidate,
@@ -1248,7 +1250,13 @@ async function importPostViewBatch(
         isReply: candidate.view.record?.reply !== undefined,
         read: () => qualityPostOfView(candidate.view, candidate.did),
       })),
-      { road: 'atproto', origin, unrequested, alreadyRead: options.alreadyRead },
+      {
+        road: 'atproto',
+        origin,
+        unrequested,
+        alreadyRead: options.alreadyRead,
+        storedHistories,
+      },
     ).slice();
 
     const reposted = reader?.reposted ?? new Set<string>();
