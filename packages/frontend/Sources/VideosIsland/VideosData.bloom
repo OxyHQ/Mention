@@ -38,6 +38,10 @@ public struct VideoReel: Codable, Identifiable, Equatable {
   public var isFollowing: Bool = false
   /// The follow is not known yet, or a follow or unfollow is on its way: the button waits.
   public var followBusy: Bool = false
+  /// Behind the post's warning (`ReelMediaGate`): the cover, and no video at all, until revealed.
+  public var concealed: Bool = false
+  /// The post's content warning, the cover's title (empty: "Sensitive content").
+  public var warning: String = ""
 }
 
 /// The strings the reel draws (`videos.*`), in the reader's language.
@@ -54,4 +58,7 @@ public struct VideoLabels: Codable, Equatable {
   public var share: String = "Share"
   public var follow: String = "Follow"
   public var following: String = "Following"
+  /// The cover of a reel behind its warning (`SensitiveMediaCover`).
+  public var sensitive: String = "Sensitive content"
+  public var tapToReveal: String = "Tap to reveal"
 }
