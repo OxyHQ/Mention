@@ -600,6 +600,8 @@ export const popularSource: SourceModule = {
 interface PopularScope {
   /** Which popular lane this is (`EngagementRankScan.lane`). */
   lane: EngagementRankLane;
+  /** Every post the predicate accepts has a video row (`EngagementRankScan.hasVideo`). */
+  hasVideo?: true;
   isReply?: boolean;
   languages?: string[];
   /** The frozen ceiling of a pagination session. */
@@ -634,6 +636,7 @@ function selectPopularRows(
     window: { since, until: scope.until },
     isReply: scope.isReply,
     languages: scope.languages,
+    hasVideo: scope.hasVideo,
     after,
     tiebreak: 'createdAt',
     limit: cap,
@@ -709,6 +712,9 @@ function popularContinuation(
     where: and(...conditions) as SQL,
     scope: {
       lane,
+      // Both video predicates (the exact EXISTS and #2141's window) require a
+      // `post_media` row of type video, so the side table may skip non-videos.
+      hasVideo: lane === 'popularVideos' ? true : undefined,
       languages: viewerLanguageFilter(ctx.viewerBaseLanguages),
       until: ctx.paginationSession && ctx.rankingAsOf ? new Date(ctx.rankingAsOf) : undefined,
     },

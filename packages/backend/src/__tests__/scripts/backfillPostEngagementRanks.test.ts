@@ -14,6 +14,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../../db/schema/posts';
+import { postMedia } from '../../db/schema/postContent';
 import { backfillPostEngagementRanks } from '../../scripts/backfillPostEngagementRanks';
 import { fixedPauseThrottle } from '../../scripts/lib/backfillThrottle';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
@@ -72,6 +73,7 @@ async function expectInStep(): Promise<void> {
       languages: sql<
         string[]
       >`coalesce(${posts.classificationLanguages}, '{}') || coalesce(${posts.translatedLanguages}, '{}')`,
+      hasVideo: sql<boolean>`exists (select 1 from post_media m where m.post_id = "posts"."id" and m.type = 'video')`,
     })
     .from(posts)
     .where(
@@ -168,6 +170,65 @@ describe('backfillPostEngagementRanks', () => {
       throttle: fixedPauseThrottle(0),
     });
     expect(again.missing).toBeGreaterThanOrEqual(1);
+    await expectInStep();
+  });
+
+  it('sets has_video on rows that predate its triggers, and verify repairs the flag both ways', async () => {
+    const video = await seedListed(3);
+    const image = await seedListed(4);
+    const stale = await seedListed(5);
+    const addMedia = (postId: string, type: 'image' | 'video') =>
+      getDb()
+        .insert(postMedia)
+        .values({ postId, position: 0, mediaId: `${scope.name}-${postId}`, type });
+    await addMedia(video, 'video');
+    await addMedia(image, 'image');
+    // As if the rows predate 0155: the flag is false whatever the media says.
+    // And a stale `true` on a post with no video.
+    await getDb()
+      .update(postEngagementRanks)
+      .set({ hasVideo: false })
+      .where(eq(postEngagementRanks.postId, video));
+    await getDb()
+      .update(postEngagementRanks)
+      .set({ hasVideo: true })
+      .where(eq(postEngagementRanks.postId, stale));
+
+    const dry = await backfillPostEngagementRanks({
+      mode: 'video',
+      dryRun: true,
+      throttle: fixedPauseThrottle(0),
+      batchSize: 7,
+    });
+    expect(dry.postsListed).toBeGreaterThanOrEqual(1);
+    expect(dry.rowsWritten).toBe(0);
+    expect((await rowOf(video))?.hasVideo).toBe(false);
+
+    const flag = await backfillPostEngagementRanks({
+      mode: 'video',
+      dryRun: false,
+      throttle: fixedPauseThrottle(0),
+      batchSize: 7,
+    });
+    expect(flag.rowsWritten).toBeGreaterThanOrEqual(1);
+    expect((await rowOf(video))?.hasVideo).toBe(true);
+    expect((await rowOf(image))?.hasVideo).toBe(false);
+    // It only ever sets the flag: the stale `true` is verify's to clear.
+    expect((await rowOf(stale))?.hasVideo).toBe(true);
+
+    const check = await backfillPostEngagementRanks({
+      mode: 'verify',
+      dryRun: true,
+      throttle: fixedPauseThrottle(0),
+    });
+    expect(check.mismatched).toBeGreaterThanOrEqual(1);
+    const repair = await backfillPostEngagementRanks({
+      mode: 'verify',
+      dryRun: false,
+      throttle: fixedPauseThrottle(0),
+    });
+    expect(repair.repaired).toBeGreaterThanOrEqual(1);
+    expect((await rowOf(stale))?.hasVideo).toBe(false);
     await expectInStep();
   });
 

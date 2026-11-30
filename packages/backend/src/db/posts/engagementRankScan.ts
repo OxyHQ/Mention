@@ -160,6 +160,15 @@ export interface EngagementRankScan {
    */
   languages?: readonly string[];
   /**
+   * The caller's predicate accepts only posts with a `post_media` row of type
+   * `video` (the video lane's exact and window predicates both do). The side runs
+   * then read only `has_video` rows, through `post_engagement_ranks_video_rank_idx`.
+   * The single query ignores it: its predicate already says so. Never set it for a
+   * predicate that can accept a post without a video row, or the banded read would
+   * drop that post.
+   */
+  hasVideo?: true;
+  /**
    * `'createdAt'`: `(rank desc, created_at desc, id desc)`, the popular order.
    * `'id'`: `(rank desc, id desc)`, `topReplies`'.
    */
@@ -219,6 +228,8 @@ function sidePrefilters(scan: EngagementRankScan): SQL[] {
   if (scan.languages) {
     conditions.push(arrayOverlaps(postEngagementRanks.languages, [...scan.languages]));
   }
+  // Bare, so it matches the partial index's `WHERE has_video` and the planner can use it.
+  if (scan.hasVideo) conditions.push(sql`${postEngagementRanks.hasVideo}`);
   return conditions;
 }
 
