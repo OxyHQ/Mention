@@ -8,7 +8,8 @@ import { eventAttendance } from '../../db/schema/events';
  * {@link PostReferenceProbeName} enumerates the ways a row can name a post.
  * **Most of them are `ON DELETE CASCADE` on `posts.id`** — `polls`, `articles`,
  * `likes`, `bookmarks`, `post_recent_repliers`, `engagement_outbox`,
- * `post_evaluations`, `post_corrections` and `post_origin_engagement` (plus more
+ * `post_evaluations`, `post_corrections`, `post_origin_engagement`,
+ * `post_quality` and `quality_signals` (plus more
  * child tables nothing probes) — so Postgres removes them inside the same
  * `DELETE` statement that removes the post. Writing a leg for those would
  * re-implement work the database has already done, and it would be **permanently
@@ -150,6 +151,9 @@ const POST_REFERENCE_DISPOSITION: Record<PostReferenceProbeName, ReferenceDispos
   'bookmarks.post_id': 'database',
   // The origin's totals for a post that is gone describe nothing.
   'post_origin_engagement.post_id': 'database',
+  // So do the verdict on it and what was said about it.
+  'post_quality.post_id': 'database',
+  'quality_signals.post_id': 'database',
   'post_recent_repliers.post_id': 'database',
   'engagement_outbox.payload_post_id': 'database',
   /**

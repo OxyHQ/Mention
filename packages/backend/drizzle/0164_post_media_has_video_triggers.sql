@@ -1,6 +1,6 @@
 -- oxy:deploy-phase=pre
 -- `post_media` is hot, so these are alone in their file. They keep
--- `post_engagement_ranks.has_video` (0160) in step with a post's video media,
+-- `post_engagement_ranks.has_video` (0163) in step with a post's video media,
 -- inside the writing transaction.
 --
 -- CREATE TRIGGER takes SHARE ROW EXCLUSIVE on `post_media` until commit: it waits
@@ -14,7 +14,7 @@
 --    video before or after (both posts are recomputed).
 --  - TRUNCATE clears every flag.
 -- The function locks the post's `posts` row FOR SHARE before it recomputes (see
--- 0160 for why), and does nothing for a post that has no side row.
+-- 0163 for why), and does nothing for a post that has no side row.
 CREATE TRIGGER "post_media_engagement_rank_video_insert"
 AFTER INSERT ON "post_media"
 FOR EACH ROW

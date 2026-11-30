@@ -1,5 +1,5 @@
 {
-  "id": "23e0cb69-d3cf-4405-9fe1-da3bc718be86",
+  "id": "27407c62-b4ee-4547-81b0-4b604fb11995",
   "prevId": "42433098-5fd6-4a1b-81b0-6287b6dd79a9",
   "version": "7",
   "dialect": "postgresql",
@@ -4986,6 +4986,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "federated_media_cache_oxy_file_id_idx": {
+          "name": "federated_media_cache_oxy_file_id_idx",
+          "columns": [
+            {
+              "expression": "oxy_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"federated_media_cache\".\"oxy_file_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "federated_media_cache_poster_file_id_idx": {
+          "name": "federated_media_cache_poster_file_id_idx",
+          "columns": [
+            {
+              "expression": "poster_file_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"federated_media_cache\".\"poster_file_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -13634,13 +13666,6 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true
-        },
-        "has_video": {
-          "name": "has_video",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -13679,46 +13704,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "post_engagement_ranks_video_rank_idx": {
-          "name": "post_engagement_ranks_video_rank_idx",
-          "columns": [
-            {
-              "expression": "engagement_rank",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "post_id",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "is_reply",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "languages",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"post_engagement_ranks\".\"has_video\"",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15505,6 +15490,337 @@
       },
       "isRLSEnabled": false
     },
+    "public.post_boost_contributions": {
+      "name": "post_boost_contributions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contributor_oxy_user_id": {
+          "name": "contributor_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount_fair": {
+          "name": "amount_fair",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending_payment'"
+        },
+        "payment_ref": {
+          "name": "payment_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "post_boost_contributions_post_idx": {
+          "name": "post_boost_contributions_post_idx",
+          "columns": [
+            {
+              "expression": "post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "post_boost_contributions_contributor_idx": {
+          "name": "post_boost_contributions_contributor_idx",
+          "columns": [
+            {
+              "expression": "contributor_oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "post_boost_contributions_payment_ref_key": {
+          "name": "post_boost_contributions_payment_ref_key",
+          "columns": [
+            {
+              "expression": "payment_ref",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"post_boost_contributions\".\"payment_ref\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "post_boost_contributions_post_id_posts_id_fk": {
+          "name": "post_boost_contributions_post_id_posts_id_fk",
+          "tableFrom": "post_boost_contributions",
+          "tableTo": "posts",
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "post_boost_contributions_status_check": {
+          "name": "post_boost_contributions_status_check",
+          "value": "\"post_boost_contributions\".\"status\" in ('pending_payment', 'paid', 'canceled')"
+        },
+        "post_boost_contributions_amount_check": {
+          "name": "post_boost_contributions_amount_check",
+          "value": "\"post_boost_contributions\".\"amount_fair\" > 0"
+        },
+        "post_boost_contributions_paid_check": {
+          "name": "post_boost_contributions_paid_check",
+          "value": "\"post_boost_contributions\".\"status\" <> 'paid' or \"post_boost_contributions\".\"payment_ref\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.post_boost_impressions": {
+      "name": "post_boost_impressions",
+      "schema": "",
+      "columns": {
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "viewer_oxy_user_id": {
+          "name": "viewer_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        }
+      },
+      "indexes": {
+        "post_boost_impressions_viewer_idx": {
+          "name": "post_boost_impressions_viewer_idx",
+          "columns": [
+            {
+              "expression": "viewer_oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "post_boost_impressions_post_day_idx": {
+          "name": "post_boost_impressions_post_day_idx",
+          "columns": [
+            {
+              "expression": "post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "post_boost_impressions_post_id_posts_id_fk": {
+          "name": "post_boost_impressions_post_id_posts_id_fk",
+          "tableFrom": "post_boost_impressions",
+          "tableTo": "posts",
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "post_boost_impressions_pk": {
+          "name": "post_boost_impressions_pk",
+          "columns": [
+            "post_id",
+            "viewer_oxy_user_id",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.post_boost_pots": {
+      "name": "post_boost_pots",
+      "schema": "",
+      "columns": {
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "funded_fair": {
+          "name": "funded_fair",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "spent_fair": {
+          "name": "spent_fair",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "delivery_paused": {
+          "name": "delivery_paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "post_boost_pots_post_id_posts_id_fk": {
+          "name": "post_boost_pots_post_id_posts_id_fk",
+          "tableFrom": "post_boost_pots",
+          "tableTo": "posts",
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "post_boost_pots_funded_check": {
+          "name": "post_boost_pots_funded_check",
+          "value": "\"post_boost_pots\".\"funded_fair\" >= 0"
+        },
+        "post_boost_pots_spent_check": {
+          "name": "post_boost_pots_spent_check",
+          "value": "\"post_boost_pots\".\"spent_fair\" >= 0 and \"post_boost_pots\".\"spent_fair\" <= \"post_boost_pots\".\"funded_fair\""
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.post_promotion_impressions": {
       "name": "post_promotion_impressions",
       "schema": "",
@@ -15767,6 +16083,347 @@
         "post_promotions_active_paid_check": {
           "name": "post_promotions_active_paid_check",
           "value": "\"post_promotions\".\"status\" <> 'active' or (\"post_promotions\".\"starts_at\" is not null and \"post_promotions\".\"ends_at\" is not null and \"post_promotions\".\"payment_ref\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.account_quality": {
+      "name": "account_quality",
+      "schema": "",
+      "columns": {
+        "oxy_user_id": {
+          "name": "oxy_user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sample": {
+          "name": "sample",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "short_caption_images": {
+          "name": "short_caption_images",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "junk": {
+          "name": "junk",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "account_quality_reviewed_at_idx": {
+          "name": "account_quality_reviewed_at_idx",
+          "columns": [
+            {
+              "expression": "reviewed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_quality_review_due_idx": {
+          "name": "account_quality_review_due_idx",
+          "columns": [
+            {
+              "expression": "reviewed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"account_quality\".\"junk\" > 0",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "account_quality_counts_check": {
+          "name": "account_quality_counts_check",
+          "value": "\"account_quality\".\"sample\" >= 0 and \"account_quality\".\"short_caption_images\" between 0 and \"account_quality\".\"sample\" and \"account_quality\".\"junk\" between 0 and \"account_quality\".\"sample\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.post_quality": {
+      "name": "post_quality",
+      "schema": "",
+      "columns": {
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "judge": {
+          "name": "judge",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "judged_at": {
+          "name": "judged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "post_quality_post_id_posts_id_fk": {
+          "name": "post_quality_post_id_posts_id_fk",
+          "tableFrom": "post_quality",
+          "tableTo": "posts",
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "post_quality_pkey": {
+          "name": "post_quality_pkey",
+          "columns": [
+            "post_id",
+            "judge"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "post_quality_judge_check": {
+          "name": "post_quality_judge_check",
+          "value": "\"post_quality\".\"judge\" in ('rules', 'vision')"
+        },
+        "post_quality_verdict_check": {
+          "name": "post_quality_verdict_check",
+          "value": "\"post_quality\".\"verdict\" in ('junk', 'keep')"
+        },
+        "post_quality_rules_exception_check": {
+          "name": "post_quality_rules_exception_check",
+          "value": "\"post_quality\".\"judge\" <> 'rules' or \"post_quality\".\"verdict\" = 'junk'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.quality_signals": {
+      "name": "quality_signals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_ref": {
+          "name": "source_ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verdict": {
+          "name": "verdict",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "post_id": {
+          "name": "post_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_oxy_user_id": {
+          "name": "subject_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_oxy_user_id": {
+          "name": "actor_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        }
+      },
+      "indexes": {
+        "quality_signals_post_id_idx": {
+          "name": "quality_signals_post_id_idx",
+          "columns": [
+            {
+              "expression": "post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"quality_signals\".\"post_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "quality_signals_subject_idx": {
+          "name": "quality_signals_subject_idx",
+          "columns": [
+            {
+              "expression": "subject_oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"quality_signals\".\"subject_oxy_user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "quality_signals_actor_idx": {
+          "name": "quality_signals_actor_idx",
+          "columns": [
+            {
+              "expression": "actor_oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"quality_signals\".\"actor_oxy_user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "quality_signals_post_id_posts_id_fk": {
+          "name": "quality_signals_post_id_posts_id_fk",
+          "tableFrom": "quality_signals",
+          "tableTo": "posts",
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "quality_signals_source_key": {
+          "name": "quality_signals_source_key",
+          "nullsNotDistinct": true,
+          "columns": [
+            "source",
+            "source_ref",
+            "actor_oxy_user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "quality_signals_source_check": {
+          "name": "quality_signals_source_check",
+          "value": "\"quality_signals\".\"source\" in ('jury', 'viewer')"
+        },
+        "quality_signals_verdict_check": {
+          "name": "quality_signals_verdict_check",
+          "value": "\"quality_signals\".\"verdict\" in ('junk', 'keep')"
+        },
+        "quality_signals_subject_check": {
+          "name": "quality_signals_subject_check",
+          "value": "\"quality_signals\".\"post_id\" is not null or \"quality_signals\".\"subject_oxy_user_id\" is not null"
+        },
+        "quality_signals_actor_check": {
+          "name": "quality_signals_actor_check",
+          "value": "(\"quality_signals\".\"source\" = 'viewer') = (\"quality_signals\".\"actor_oxy_user_id\" is not null)"
         }
       },
       "isRLSEnabled": false

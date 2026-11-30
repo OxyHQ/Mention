@@ -235,6 +235,27 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
       '`ON DELETE CASCADE` from `posts` removes it when the posts phase deletes that post.',
   },
   {
+    table: 'account_quality',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The quality judge's note of what the account's posts look like. It goes with the account.",
+  },
+  {
+    table: 'quality_signals',
+    column: 'subjectOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'A judgement about the account or its posts says nothing once both are gone. The moderation record of a decision is kept where it was made.',
+  },
+  {
+    table: 'quality_signals',
+    column: 'actorOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'What the person said they want less of is their own opinion, and goes with them.',
+  },
+  {
     table: 'author_post_counts',
     column: 'oxyUserId',
     disposition: 'delete-row',

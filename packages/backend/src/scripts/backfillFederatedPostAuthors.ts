@@ -112,7 +112,11 @@ import { assertSafePublicUrl } from '@oxy.so/core/server';
 import { buildAuthorship } from '../utils/postAuthorship';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
-import { DeletionPreflightError, assertPostsSafeToDelete } from './lib/adminDeletionPreflight';
+import {
+  DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
+  assertPostsSafeToDelete,
+} from './lib/adminDeletionPreflight';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 /**
@@ -321,8 +325,8 @@ async function processOrphan(orphan: OrphanRow): Promise<keyof Omit<Counters, 's
           ),
         },
       ],
-      // The origin's totals describe only this post and cascade with it.
-      { removedByCascade: ['post_origin_engagement.post_id'] },
+      // What only describes this post cascades with it.
+      { removedByCascade: POST_DESCRIPTION_REFERENCES },
     );
     await deletePostRecord(orphan.id, undefined);
     return 'deleted';

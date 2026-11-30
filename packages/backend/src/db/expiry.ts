@@ -114,6 +114,7 @@ import {
   oxyFileReferenceSync,
   oxyFileStates,
 } from './schema/oxyFiles';
+import { ACCOUNT_QUALITY_RETENTION_SECONDS, accountQuality } from './schema/quality';
 
 /**
  * Every table whose rows expire. A table with an expiry column but no
@@ -266,6 +267,15 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'Set only when a file stops being withheld (a CHECK forbids it on a ' +
       'withholding row), so a withheld file is never forgotten. A released row ' +
       'is kept a month to order a late redelivery against it.',
+  },
+  {
+    table: accountQuality,
+    column: accountQuality.reviewedAt,
+    retentionSeconds: ACCOUNT_QUALITY_RETENTION_SECONDS,
+    reason:
+      "A cache of what an account's recent posts look like. A note nobody has " +
+      'recomputed in thirty days belongs to an account nobody asks about, and the ' +
+      'next reader computes it again from the posts.',
   },
   {
     table: engagementOutbox,

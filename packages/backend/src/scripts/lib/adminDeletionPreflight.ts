@@ -61,6 +61,7 @@ import {
   postRecentRepliers,
 } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
+import { postQuality, qualitySignals } from '../../db/schema/quality';
 import { postEvaluations } from '../../db/schema/postEvaluations';
 import { laneMutes, lanes } from '../../db/schema/channels';
 import { mcpConnections } from '../../db/schema/mcp';
@@ -190,9 +191,22 @@ export const POST_REFERENCE_PROBE_NAMES = [
   'bookmarks.post_id',
   'post_corrections.post_id',
   'post_origin_engagement.post_id',
+  'post_quality.post_id',
+  'quality_signals.post_id',
 ] as const;
 
 export type PostReferenceProbeName = (typeof POST_REFERENCE_PROBE_NAMES)[number];
+
+/**
+ * The references that only describe the post (its network's totals, what was
+ * judged and said about it) and cascade with it, so any caller that has decided a
+ * post goes has decided they go too.
+ */
+export const POST_DESCRIPTION_REFERENCES = [
+  'post_origin_engagement.post_id',
+  'post_quality.post_id',
+  'quality_signals.post_id',
+] as const satisfies readonly PostReferenceProbeName[];
 
 /** What a caller's own cascade covers, so the preflight can stop demanding it. */
 export interface PostDeletionAcknowledgements {
@@ -320,6 +334,10 @@ function buildPostReferenceProbes(
         postOriginEngagement.postId,
         inArray(postOriginEngagement.postId, idStrings),
       ),
+    'post_quality.post_id': () =>
+      anyRow(postQuality, postQuality.postId, inArray(postQuality.postId, idStrings)),
+    'quality_signals.post_id': () =>
+      anyRow(qualitySignals, qualitySignals.id, inArray(qualitySignals.postId, idStrings)),
   };
 }
 

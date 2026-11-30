@@ -24,7 +24,7 @@
 --  - The `posts` triggers compute it only when they INSERT a side row (a post's
 --    first engagement, or its return to the listed set). The UPDATE that every
 --    like runs leaves it alone, so a like pays nothing more.
---  - The `post_media` triggers (0161) recompute it for the post whose video media
+--  - The `post_media` triggers (0164) recompute it for the post whose video media
 --    changed. They first take FOR SHARE on that `posts` row. A post's first
 --    engagement holds that row's lock while its trigger inserts the side row, so
 --    either the media writer waits and then finds the side row, or the first
