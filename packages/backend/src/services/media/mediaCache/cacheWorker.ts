@@ -11,6 +11,8 @@ import { randomBytes } from 'node:crypto';
 import { pipeline } from 'node:stream/promises';
 import type { IncomingMessage } from 'node:http';
 
+import { findHeldCacheFileIds } from '../../../db/federation/mediaCacheHolders';
+import { getDb } from '../../../db/postgres';
 import {
   findDueMediaCacheEntries,
   incrementMediaCacheFailCount,
@@ -330,9 +332,13 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
       await applyFailureBackoff(remoteUrl);
     }
 
-    // Clean up an orphaned media upload if a later step threw.
+    // Clean up an orphaned media upload if a later step threw — unless another
+    // record holds the same file: Oxy keeps one cache row per content hash, so
+    // this upload may have been handed an id another entry (or a GIF) already
+    // shows. A cleanup that fails, or is skipped, leaves at worst an orphan
+    // nothing holds, which Oxy's retention collects (`mediaCacheHolders.ts`).
     if (uploadedMediaFileId) {
-      await deleteCachedMedia(uploadedMediaFileId).catch((cleanupError: unknown) => {
+      await releaseUnheldUpload(uploadedMediaFileId, remoteUrl).catch((cleanupError: unknown) => {
         logger.warn('[MediaCache] Failed to clean up orphaned media upload', {
           oxyFileId: uploadedMediaFileId,
           reason: cleanupError instanceof Error ? cleanupError.message : 'unknown',
@@ -348,6 +354,13 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
   }
 
   return budgetSpent ? 'budget-spent' : 'done';
+}
+
+/** Delete an upload this entry will not record, if no other record holds its file. */
+async function releaseUnheldUpload(oxyFileId: string, remoteUrl: string): Promise<void> {
+  const held = await findHeldCacheFileIds(getDb(), [oxyFileId], { excludeRemoteUrls: [remoteUrl] });
+  if (held.has(oxyFileId)) return;
+  await deleteCachedMedia(oxyFileId);
 }
 
 /**
