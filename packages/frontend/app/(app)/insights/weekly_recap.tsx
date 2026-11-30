@@ -9,12 +9,24 @@ import { insightsService } from '@/services/insightsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { usePostsStore } from '@/stores/postsStore';
 import { EmptyState } from '@/components/common/EmptyState';
-import { WeeklyRecapContent } from '@/components/insights/WeeklyRecapContent';
+import { loadInsightsScreens } from '@/components/insights/loadInsightsScreens';
+import { lazy, Suspense, useEffect } from 'react';
+
+// The recap draws with the chart cards, which load with every insights surface
+// in one chunk (`components/insights/insightsScreens`), never at startup. The
+// screen asks for that chunk when it mounts, alongside the recap's own data, so
+// it is there by the time the data is.
+const WeeklyRecapContent = lazy(() =>
+  loadInsightsScreens().then((module) => ({ default: module.WeeklyRecapContent })),
+);
 
 export default function WeeklyRecapScreen() {
   const { t } = useTranslation();
   const { user, canUsePrivateApi, isPrivateApiPending } = useAuth();
   const getPostsByIds = usePostsStore((state) => state.getPostsByIds);
+  useEffect(() => {
+    loadInsightsScreens().catch(() => undefined);
+  }, []);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: viewerQueryKeys.weeklyRecapPosts(user?.id),
     enabled: canUsePrivateApi,
@@ -66,7 +78,9 @@ export default function WeeklyRecapScreen() {
           }}
         />
       ) : (
-        <ScreenScrollView>{content}</ScreenScrollView>
+        <ScreenScrollView>
+          <Suspense fallback={<InsightsSkeleton />}>{content}</Suspense>
+        </ScreenScrollView>
       )}
     </Screen>
   );
