@@ -1,14 +1,14 @@
 import type React from 'react';
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
-import { Textarea } from '@oxy.so/bloom/textarea';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { REPORT_CATEGORIES } from '@/services/reportService';
-
 import { Divider as LDivider, Embed, HStack, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+
 import { Checkbox as LCheckbox, Field as LField } from '@oxy.so/bloom-language/inputs';
+import { TextEditor } from '@oxy.so/bloom-language/inputs';
 
 interface ReportModalProps {
   visible: boolean;
@@ -77,16 +77,7 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
     }))).spacing('sm').margin('bottom', '2xl'))}
 
     {/* Details Input */}
-    {toElement(LField('Additional details (optional)', Embed(<Textarea
-      placeholder={t('report.contextPlaceholder')}
-      value={details}
-      onChangeText={setDetails}
-      rows={5}
-      autoResize
-      maxRows={7}
-      maxLength={500}
-      showCount
-    />)).margin('bottom', 'lg'))}
+    {toElement(LField('Additional details (optional)', Embed(toElement(TextEditor([details, setDetails]).placeholder(t('report.contextPlaceholder')).rows(5).autoResize(7).maxLength(500).showCount()))).margin('bottom', 'lg'))}
   </ScrollView>), /* Action Buttons */ LDivider(), Embed(<View className="flex-row gap-3 px-4 py-4 pb-5">
     <TouchableOpacity
       className="flex-1 items-center justify-center rounded-xl border border-border bg-card"

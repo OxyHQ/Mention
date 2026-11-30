@@ -1,15 +1,7 @@
 import { chunk } from '@oxy.so/utils/text';
 import type React from 'react';
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Platform,
-  type ScrollViewInstance,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, type ScrollViewInstance } from 'react-native';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { useTranslation } from 'react-i18next';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -107,16 +99,7 @@ const EmojiPickerSheet: React.FC<EmojiPickerSheetProps> = ({ onClose, onSelectEm
         className="border-b border-border max-h-[48px]"
       >
         {categories.map((cat) => (
-          <TouchableOpacity
-            key={cat.id}
-            className={cn(
-              'px-2.5 py-2.5 border-b-2',
-              activeCategory === cat.id ? 'border-primary' : 'border-transparent',
-            )}
-            onPress={() => handleCategoryPress(cat.id)}
-          >
-            {toElement(RawText(cat.icon).font('xl').leading('28px'))}
-          </TouchableOpacity>
+          toElement(VStack(RawText(cat.icon).font('xl').leading('28px')).padding('horizontal', '10').padding('vertical', '10').border(activeCategory === cat.id ? 'primary' : 'transparent', 'thick', 'bottom').onPress(() => handleCategoryPress(cat.id)).pressFade(), cat.id)
         ))}
       </ScrollView>
       {/* Emoji grid */}

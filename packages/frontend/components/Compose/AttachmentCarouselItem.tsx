@@ -1,7 +1,7 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import type React from 'react';
 import type { ReactNode } from 'react';
-import { View, TouchableOpacity, type ViewStyle, type StyleProp } from 'react-native';
+import { View, type ViewStyle, type StyleProp } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
@@ -36,19 +36,7 @@ const AttachmentCarouselItem: React.FC<AttachmentCarouselItemProps> = ({
   return (
     <View style={wrapperStyle}>
       {total > 1 ? (
-        toElement(HStack(Embed(<TouchableOpacity
-          onPress={() => onMove(attachmentKey, 'left')}
-          disabled={!canMoveLeft}
-          className={cn('rounded-full p-1.5 bg-background', !canMoveLeft && 'opacity-40')}
-        >
-          {toElement(Icon(RiArrowLeftLine).size('14').foreground('muted'))}
-        </TouchableOpacity>), Embed(<TouchableOpacity
-          onPress={() => onMove(attachmentKey, 'right')}
-          disabled={!canMoveRight}
-          className={cn('rounded-full p-1.5 bg-background', !canMoveRight && 'opacity-40')}
-        >
-          {toElement(Icon(RiArrowRightSLine).size('14').foreground('muted'))}
-        </TouchableOpacity>)).justify('between').align('center').zIndex('2').position({ left: 'sm', right: 'sm', bottom: 'sm' }).when('native', (v) => v.allowsHitTesting('children')))
+        toElement(HStack(Embed(toElement(VStack(Icon(RiArrowLeftLine).size('14').foreground('muted')).padding('all', '6').background('background').corner('infinite').when(!canMoveLeft, (v) => v.opacity('40')).onPress(() => onMove(attachmentKey, 'left')).disabled(!canMoveLeft).pressFade())), Embed(toElement(VStack(Icon(RiArrowRightSLine).size('14').foreground('muted')).padding('all', '6').background('background').corner('infinite').when(!canMoveRight, (v) => v.opacity('40')).onPress(() => onMove(attachmentKey, 'right')).disabled(!canMoveRight).pressFade()))).justify('between').align('center').zIndex('2').position({ left: 'sm', right: 'sm', bottom: 'sm' }).when('native', (v) => v.allowsHitTesting('children')))
       ) : null}
       {children}
       {toElement(VStack(Icon(RiCloseLine).size('sm').foreground('foreground')).padding('all', '6').background('background').corner('infinite').position({ top: 'sm', right: 'sm' }).onPress((e) => {

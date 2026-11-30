@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Screen } from '@oxy.so/bloom/screen';
 import { RiShieldCheckLine } from '@oxy.so/bloom/icons/RiShieldCheckLine';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -67,16 +67,9 @@ const LabelerCard = React.memo(({ labeler, onSubscribeToggle, subscribing }: Lab
     {subscribing ? (
       toElement(LLoading().style('inline').size('sm'))
     ) : (
-      <Text
-        className={cn(
-          'text-[13px] font-semibold',
-          labeler.isSubscribed ? 'text-foreground' : 'text-white',
-        )}
-      >
-        {labeler.isSubscribed
-          ? t('labelers.unsubscribe', { defaultValue: 'Unsubscribe' })
-          : t('labelers.subscribe', { defaultValue: 'Subscribe' })}
-      </Text>
+      toElement(RawText(labeler.isSubscribed
+        ? t('labelers.unsubscribe', { defaultValue: 'Unsubscribe' })
+        : t('labelers.subscribe', { defaultValue: 'Subscribe' })).font('sm').weight('semibold').foreground(labeler.isSubscribed ? 'foreground' : 'white'))
     )}
   </TouchableOpacity>)).align('start').justify('between').spacing('md'), !!labeler.description ? RawText(labeler.description).font('14').leading('20px').foreground('muted').lines(2) : null, HStack(RawText(t('labelers.subscriberCount', {
     count: labeler.subscriberCount,

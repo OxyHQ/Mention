@@ -6,7 +6,6 @@ import { Card } from '@oxy.so/bloom/card';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { RiLinkM } from '@oxy.so/bloom/icons/RiLinkM';
-import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -107,19 +106,9 @@ const SourcesSheet: React.FC<SourcesSheetProps> = ({
             {toElement(TextField([source.title, (value) => onUpdate(source.id, 'title', value)], t('compose.sources.titlePlaceholder', {
               defaultValue: 'Source title (optional)',
             })).maxLength(200).autocapitalize('sentences').autocorrect(true))}
-            {toElement(LField(undefined, Embed(<TextFieldInput
-              label={t('compose.sources.urlPlaceholder', {
-                defaultValue: 'https://example.com/article',
-              })}
-              value={source.url}
-              onChangeText={(value) => onUpdate(source.id, 'url', value)}
-              invalid={isUrlInvalid}
-              keyboardType="url"
-              autoCapitalize="none"
-              autoCorrect={false}
-              textContentType="URL"
-              returnKeyType="done"
-            />)).error(isUrlInvalid
+            {toElement(LField(undefined, Embed(toElement(TextField([source.url, (value) => onUpdate(source.id, 'url', value)], t('compose.sources.urlPlaceholder', {
+              defaultValue: 'https://example.com/article',
+            })).invalid(isUrlInvalid).keyboard('url').autocapitalize('none').autocorrect(false).textContentType('URL').submitLabel('done')))).error(isUrlInvalid
               ? t('compose.sources.invalidUrl', { defaultValue: 'Enter a valid URL.' })
               : null))}
           </Card>

@@ -306,22 +306,12 @@ const AvatarStrip: React.FC<{ actors: ResolvedActor[]; totalActors: number }> = 
     // `zIndex` is the only per-item dynamic value (stack order) — everything
     // else is NativeWind. The -8px overlap for every avatar after the first
     // is `-ml-2`.
-    (<View
-      // Position, not identity: an actor with no id shares `undefined` with
-      // every other, and two such actors in one strip would collide on the
-      // key. The strip is a fixed slice of a stable array, so the index IS
-      // the stable identity here.
-      key={actor.id ?? `slot-${index}`}
-      className={cn(index > 0 && '-ml-2')}
-      style={{ zIndex: shown.length - index }}
-    >
-      {toElement(VStack(Embed(<AccountAvatar
-        account={actor}
-        source={actor.avatar}
-        size={STACK_AVATAR_SIZE}
-        variant={MEDIA_VARIANT_AVATAR}
-      />)).border('background', 'thick').corner('infinite'))}
-    </View>)
+    (toElement(VStack(VStack(Embed(<AccountAvatar
+    account={actor}
+    source={actor.avatar}
+    size={STACK_AVATAR_SIZE}
+    variant={MEDIA_VARIANT_AVATAR}
+  />)).border('background', 'thick').corner('infinite')).zIndex(shown.length - index).when(index > 0, (v) => v.margin('left', '-sm')), actor.id ?? `slot-${index}`))
   ))), extra > 0 ? VStack(VStack(RawText('+', extra).foreground('onPrimary').font('9').weight('bold')).frame({ width: '28', height: '28' }).background('primary').border('background', 'thick').corner('infinite').align('center').justify('center')).margin('left', '-sm') : null).align('center'));
 };
 

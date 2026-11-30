@@ -100,14 +100,7 @@ const ActionChips = React.memo(
           onPress={() => onActionChange(labelSlug, value)}
           activeOpacity={0.7}
         >
-          <Text
-            className={cn(
-              'text-xs font-semibold',
-              isActive ? 'text-primary' : 'text-muted-foreground',
-            )}
-          >
-            {t(labelKey)}
-          </Text>
+          {toElement(RawText(t(labelKey)).font('xs').leading('16px').weight('semibold').foreground(isActive ? 'primary' : 'muted'))}
         </TouchableOpacity>
       );
     }))).spacing('6').margin('top', 'xs').wrap());
@@ -287,16 +280,9 @@ const LabelerDetailScreen: React.FC = () => {
         {subscribing ? (
           toElement(LLoading().style('inline').size('sm'))
         ) : (
-          <Text
-            className={cn(
-              'text-[15px] font-semibold',
-              labeler.isSubscribed ? 'text-foreground' : 'text-white',
-            )}
-          >
-            {labeler.isSubscribed
-              ? t('labelers.unsubscribe', { defaultValue: 'Unsubscribe' })
-              : t('labelers.subscribe', { defaultValue: 'Subscribe' })}
-          </Text>
+          toElement(RawText(labeler.isSubscribed
+            ? t('labelers.unsubscribe', { defaultValue: 'Unsubscribe' })
+            : t('labelers.subscribe', { defaultValue: 'Subscribe' })).font('md').weight('semibold').foreground(labeler.isSubscribed ? 'foreground' : 'white'))
         )}
       </TouchableOpacity>)).padding('all', 'lg').background('mutedFill').corner('lg').spacing('md'))}
 

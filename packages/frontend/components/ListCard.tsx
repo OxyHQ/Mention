@@ -1,4 +1,4 @@
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
@@ -121,21 +121,18 @@ export function ListCard({
         </Text>
       )}
       {(list.itemCount !== undefined || list.subscriberCount !== undefined) && (
-        <View className={cn('flex-row items-center gap-3', !isRow && 'mt-1')}>
-          {list.itemCount !== undefined && (
-            <Text style={textStyles.stat}>
-              {list.itemCount} {list.itemCount === 1 ? 'item' : 'items'}
-            </Text>
-          )}
-          {list.subscriberCount !== undefined && (
-            <Text style={textStyles.stat}>
-              {t('lists.subscriberCount', {
-                count: list.subscriberCount,
-                defaultValue: '{{count}} subscribers',
-              })}
-            </Text>
-          )}
-        </View>
+        toElement(HStack(Embed(list.itemCount !== undefined && (
+          <Text style={textStyles.stat}>
+            {list.itemCount} {list.itemCount === 1 ? 'item' : 'items'}
+          </Text>
+        )), Embed(list.subscriberCount !== undefined && (
+          <Text style={textStyles.stat}>
+            {t('lists.subscriberCount', {
+              count: list.subscriberCount,
+              defaultValue: '{{count}} subscribers',
+            })}
+          </Text>
+        ))).align('center').spacing('md').when(!isRow, (v) => v.margin('top', 'xs')))
       )}
     </PressableScale>
   );

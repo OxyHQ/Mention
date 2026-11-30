@@ -9,7 +9,6 @@ import type { OxyServices, User } from '@oxy.so/core';
 import { toast } from '@oxy.so/bloom/toast';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { type AvatarGroupItem } from '@oxy.so/bloom/avatar-group';
-import { Button } from '@oxy.so/bloom/button';
 import { Divider } from '@oxy.so/bloom/divider';
 import { RiBroadcastLine } from '@oxy.so/bloom/icons/RiBroadcastLine';
 import { RiCalendarLine } from '@oxy.so/bloom/icons/RiCalendarLine';
@@ -278,13 +277,7 @@ const RoomDetailScreen = () => {
                 asChild
                 label={t('common.options', { defaultValue: 'Options' })}
               >
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  leadingIcon={RiMoreFill}
-                  accessibilityLabel={t('common.options', { defaultValue: 'Options' })}
-                />
+                {toElement(LButton(Icon(RiMoreFill)).shape('circle').style('subtle').tint('neutral').label(t('common.options', { defaultValue: 'Options' })))}
               </DropdownMenuTrigger>
               <DropdownMenuContent label={t('common.options', { defaultValue: 'Options' })}>
                 <DropdownMenuItem

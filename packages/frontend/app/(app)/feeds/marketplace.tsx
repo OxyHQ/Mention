@@ -1,7 +1,7 @@
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import {
   useInfiniteQuery,
   useQuery,
@@ -312,25 +312,14 @@ const FeedMarketplaceScreen = Lscreen(function FeedMarketplaceScreen() {
               onPress={() => handleCategoryPress(cat)}
               activeOpacity={0.7}
             >
-              <Text
-                className={cn('text-sm font-medium', active ? 'text-white' : 'text-foreground')}
-              >
-                {cat}
-              </Text>
+              {toElement(RawText(cat).font('14').leading('20px').weight('medium').foreground(active ? 'white' : 'foreground'))}
             </TouchableOpacity>
           );
         })}
       </ScrollView>), Embed(<View style={[styles.sortRow, { borderBottomColor: theme.colors.border }]}>
         {SORT_OPTIONS_CONFIG.map((opt) => {
           const active = opt.id === sortBy;
-          return toElement(VStack(Embed(<Text
-            className={cn(
-              'text-sm',
-              active ? 'font-bold text-primary' : 'font-medium text-muted-foreground',
-            )}
-          >
-            {t(opt.labelKey)}
-          </Text>), Embed(active && toElement(VStack().frame({ height: '2xs' }).background('primary').corner('xs', 'top-left').corner('xs', 'top-right').position({ bottom: 'none', left: '25%', right: '25%' })))).padding('vertical', '10').flex('1').align('center').onPress(() => handleSortPress(opt.id)).pressFade('70'), opt.id);
+          return toElement(VStack(Embed(toElement(RawText(t(opt.labelKey)).font('14').leading('20px').weight(active ? 'bold' : 'medium').foreground(active ? 'primary' : 'muted'))), Embed(active && toElement(VStack().frame({ height: '2xs' }).background('primary').corner('xs', 'top-left').corner('xs', 'top-right').position({ bottom: 'none', left: '25%', right: '25%' })))).padding('vertical', '10').flex('1').align('center').onPress(() => handleSortPress(opt.id)).pressFade('70'), opt.id);
         })}
       </View>)))
     ),

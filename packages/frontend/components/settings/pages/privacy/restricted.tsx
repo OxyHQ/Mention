@@ -4,7 +4,6 @@ import { actorWriter } from '@/lib/actorCache';
 import { refreshPrivacyLists } from '@/services/privacyService';
 import { searchService } from '@/services/searchService';
 import { setPrivacyListMembership } from '@/hooks/usePrivacyControls';
-import { Button } from '@oxy.so/bloom/button';
 import { RiAddCircleLine } from '@oxy.so/bloom/icons/RiAddCircleLine';
 import { RiInformationFill } from '@oxy.so/bloom/icons/RiInformationFill';
 import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
@@ -332,20 +331,11 @@ export default function RestrictedUsersScreen() {
     if (!userId || !user.name?.displayName) return null;
 
     return toElement(LGroupedSectionItem(user.name.displayName).wrapControl().description(`@${handle}`).trailing(Embed(<>
-      <Button
-        size="sm"
-        appearance="subtle"
-        tone="neutral"
-        onPress={() => !isRestricting && handleRestrict(user)}
-        disabled={isRestricting}
-        accessibilityLabel={user.name.displayName}
-      >
-        {isRestricting ? (
-          toElement(LLoading().style('inline').size('sm'))
-        ) : (
-          toElement(Icon(RiAddCircleLine).size('22').foreground('primary'))
-        )}
-      </Button>
+      {toElement(LButton(LText(isRestricting ? (
+        toElement(LLoading().style('inline').size('sm'))
+      ) : (
+        toElement(Icon(RiAddCircleLine).size('22').foreground('primary'))
+      ))).size('sm').style('subtle').tint('neutral').onPress(() => !isRestricting && handleRestrict(user)).disabled(isRestricting).label(user.name.displayName))}
     </>)), userId);
   })))) : null, searchQuery.length > 0 && !searching && searchResults.length === 0 ? VStack(RawText(t('settings.privacy.noUsersFound')).font('14').leading('20px').foreground('muted')).padding('vertical', 'lg').align('center') : null, LSettingsSection(t('settings.privacy.restrictedUsers'), LGroupedSection(Embed(loading ? (
     <ListSkeleton />
