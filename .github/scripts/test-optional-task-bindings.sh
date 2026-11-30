@@ -93,6 +93,22 @@ expect 'engagement-ranks-unset' '.environmentRemovals == ["ATPROTO_ENABLED","FEE
 expect_refusal 'engagement-ranks-boolean' OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=true
 expect_refusal 'engagement-ranks-case' OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=ON
 
+# The nightly federated retention's cap and hours: removed unless set, and only
+# values the backend accepts.
+retention='FEDERATION_RETENTION_NIGHTLY_MAX_DELETES FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC'
+expect 'retention-set' '
+  .environment.FEDERATION_RETENTION_NIGHTLY_MAX_DELETES == "100000"
+  and .environment.FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC == "02-07"' \
+  OPTIONAL_TASK_ENV="$retention" \
+  OPTIONAL_ENV_FEDERATION_RETENTION_NIGHTLY_MAX_DELETES=100000 \
+  OPTIONAL_ENV_FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC=02-07
+expect 'retention-unset' '.environmentRemovals == ["ATPROTO_ENABLED","FEDERATION_RETENTION_NIGHTLY_MAX_DELETES","FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC"]' \
+  OPTIONAL_TASK_ENV="$retention"
+expect_refusal 'retention-cap-too-high' OPTIONAL_TASK_ENV="$retention" OPTIONAL_ENV_FEDERATION_RETENTION_NIGHTLY_MAX_DELETES=100001
+expect_refusal 'retention-cap-zero' OPTIONAL_TASK_ENV="$retention" OPTIONAL_ENV_FEDERATION_RETENTION_NIGHTLY_MAX_DELETES=0
+expect_refusal 'retention-window-empty' OPTIONAL_TASK_ENV="$retention" OPTIONAL_ENV_FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC=2-02
+expect_refusal 'retention-window-shape' OPTIONAL_TASK_ENV="$retention" OPTIONAL_ENV_FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC=always
+
 # App link identities reach the running task through the same optional path.
 fingerprint='AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB'
 expect 'app-identities-set' '.environment.APPLE_TEAM_ID == "ABCDE12345" and (.environment.ANDROID_APP_SIGNING_SHA256 | contains(","))' \
@@ -130,6 +146,9 @@ expect 'switch-defaults' '
   }
   and .environmentRemovals == ["ATPROTO_ENABLED"]' \
   OPTIONAL_TASK_ENV= SWITCH_TASK_ENV="$switches" SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF=
+# The nightly retention deletes when `enforce`: off unless its variable says so.
+expect 'switch-retention-default' '.environment.FEDERATION_RETENTION_NIGHTLY == "off"' \
+  OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=FEDERATION_RETENTION_NIGHTLY
 expect 'switches-set' '
   .environment.FEDERATION_FOLLOWED_POLL_BACKOFF == "enforce"
   and .environment.FEDERATION_ORIGIN_TOTALS_DISPLAY == "on"
@@ -156,6 +175,7 @@ refuse_switch 'switch-newline' FEDERATION_INBOUND_GATE $'shadow\nenforce'
 refuse_switch 'switch-other-vocabulary' FEDERATION_SIGNATURE_POLICY shadow
 refuse_switch 'switch-display-enforce' FEDERATION_ORIGIN_TOTALS_DISPLAY enforce
 refuse_switch 'switch-boolean-yes' QUALITY_ACCOUNT_REVIEW yes
+refuse_switch 'switch-retention-on' FEDERATION_RETENTION_NIGHTLY on
 expect_refusal 'switch-without-rule' OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=SOMETHING_NEW SWITCH_ENV_SOMETHING_NEW=off
 expect_refusal 'switch-also-fixed' OPTIONAL_TASK_ENV= SWITCH_TASK_ENV=QUALITY_STORE \
   TASK_ENV_OVERRIDES_JSON='{"QUALITY_STORE":"off"}'
