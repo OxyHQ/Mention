@@ -250,6 +250,7 @@ section of each switch's own document says what it does and what to measure.
 | `QUALITY_STORE`                    | `off`     | `shadow`, `enforce` | `shadow` and `enforce` write quality rows, which stay.                                                                                                                                            |
 | `QUALITY_ACCOUNT_REVIEW`           | `true`    | `false`             | Only acts while `QUALITY_STORE` is not `off`.                                                                                                                                                     |
 | `QUALITY_SIGNALS`                  | `off`     | `shadow`, `enforce` | Little to consult unless `QUALITY_STORE` has been writing. `enforce` changes what is recommended and ranked and what the discovery backfill keeps; a post it dropped comes in only if read again. |
+| `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
 
 A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
