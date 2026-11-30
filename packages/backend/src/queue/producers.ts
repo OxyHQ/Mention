@@ -167,6 +167,14 @@ export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
     ? `delivery-${shortHash(`${data.targetInbox}|${activityId}`)}`
     : undefined;
 
+  // A Follow keeps one activity id for its pair of accounts, and BullMQ ignores
+  // an add for an id it holds: a retained finished job would swallow the Follow
+  // sent again (after a failure, a rejection or an unfollow).
+  if (jobId && data.activityJson.type === 'Follow') {
+    const held = await queue.getJob(jobId);
+    if (held && ((await held.isCompleted()) || (await held.isFailed()))) await held.remove();
+  }
+
   const enforced = queueAdmissionMode() === 'enforce';
   if (enforced && (await isDeliveryOverflowing(queue))) {
     return Boolean(jobId && (await queue.getJob(jobId)));

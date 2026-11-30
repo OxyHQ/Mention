@@ -93,9 +93,15 @@ const uriOf = (name: string) => `${scope.origin}/users/${name}`;
 
 type FollowStatus = 'pending' | 'accepted' | 'rejected';
 
-async function seedOutbound(actorUri: string, status: FollowStatus, ageMs = 0): Promise<void> {
+async function seedOutbound(
+  actorUri: string,
+  status: FollowStatus,
+  ageMs = 0,
+  network: 'activitypub' | 'instagram-graph' = 'activitypub',
+): Promise<void> {
   const at = new Date(Date.now() - ageMs);
   await seedFollow(scope, {
+    network,
     remoteActorUri: actorUri,
     direction: 'outbound',
     status,
@@ -190,6 +196,24 @@ describe('POST /federation/follow — repeating a follow', () => {
     expect(mocks.deliver).toHaveBeenCalledTimes(sent);
   });
 
+  it('sends a pending Follow again at once when its actor was never stored', async () => {
+    const uri = uriOf('never-fetched');
+    await seedOutbound(uri, 'pending');
+
+    await follow(uri).expect(200);
+
+    expect(sentTargets()).toEqual([uri]);
+  });
+
+  it('leaves an accepted ActivityPub follow alone even with no stored actor', async () => {
+    const uri = uriOf('purged');
+    await seedOutbound(uri, 'accepted');
+
+    await follow(uri).expect(200);
+
+    expect(mocks.deliver).not.toHaveBeenCalled();
+  });
+
   it('recognises a follow repeated by handle, and answers the stored URI', async () => {
     const { uri } = await seedActor(scope, { username: 'bob' });
     await seedOutbound(uri, 'accepted');
@@ -206,6 +230,7 @@ describe('POST /federation/follow — repeating a follow', () => {
     const accepted = uriOf('accepted');
     const missing = uriOf('missing');
     const stale = uriOf('stale');
+    await seedActor(scope, { username: 'stale', uri: stale });
     await seedOutbound(named, 'accepted');
     await seedOutbound(accepted, 'accepted');
     await seedOutbound(stale, 'pending', 25 * HOUR_MS);
@@ -229,9 +254,12 @@ describe('POST /federation/follow — repeating a follow', () => {
 });
 
 describe('ensureTransportFollow without an explicit trigger', () => {
-  it('leaves a stale pending Follow alone', async () => {
+  it.each([
+    ['stale', 25 * HOUR_MS],
+    ['never delivered', 0],
+  ])('leaves a %s pending Follow alone', async (_label, age) => {
     const uri = uriOf('quiet');
-    await seedOutbound(uri, 'pending', 25 * HOUR_MS);
+    await seedOutbound(uri, 'pending', age);
 
     await expect(ensureTransportFollow(follower, uri)).resolves.toEqual({
       sent: false,
@@ -250,6 +278,27 @@ describe('ensureTransportFollow without an explicit trigger', () => {
     });
     expect(mocks.deliverDurably).toHaveBeenCalledTimes(1);
     expect(mocks.deliver).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no stored actor', null],
+    ['an actor with no Oxy account', ''],
+    ['a stored actor', 'oxy-instagram-person'],
+  ])('treats an Instagram subscription with %s accordingly', async (_label, oxyUserId) => {
+    const uri = `instagram-graph:${scope.localUserId}`;
+    await seedOutbound(uri, 'accepted', 0, 'instagram-graph');
+    if (oxyUserId !== null) {
+      await seedActor(scope, {
+        uri,
+        protocol: 'instagram-graph',
+        oxyUserId: oxyUserId || null,
+      });
+    }
+
+    const result = await ensureTransportFollow(follower, uri);
+
+    expect(result.sent).toBe(!oxyUserId);
+    expect(mocks.deliver).toHaveBeenCalledTimes(oxyUserId ? 0 : 1);
   });
 
   it('counts only the transports it sent', async () => {

@@ -1,5 +1,9 @@
 import { authorizeFederationDelivery } from '../../services/federation/publicationPolicy';
-import { createDeliveryService, type DeliveryService } from '@oxy.so/federation/node';
+import {
+  createDeliveryService,
+  type DeliveryService,
+  type DeliveryServiceConfig,
+} from '@oxy.so/federation/node';
 import { assertSafePublicUrl, safeFetch } from '@oxy.so/core/server';
 import { logger } from '../../utils/logger';
 import { withEngineId, type EngineFederatedActorRecord } from '../../db/federation/actorRecord';
@@ -42,7 +46,7 @@ import { isFediverseSharingEnabled } from '../../services/federation/fediverseSh
  * `follow.service.ts`) keep building their Notes/boosts/likes and call
  * `deliveryService.deliverToFollowers` / `queueDelivery` / `resolveActorInbox`.
  */
-export const deliveryService: DeliveryService = createDeliveryService<EngineFederatedActorRecord>({
+const deliveryConfig: DeliveryServiceConfig<EngineFederatedActorRecord> = {
   federationEnabled: FEDERATION_ENABLED,
   authorizeDelivery: authorizeFederationDelivery,
   userAgent: USER_AGENT,
@@ -122,6 +126,55 @@ export const deliveryService: DeliveryService = createDeliveryService<EngineFede
     error: (message, detail) =>
       detail === undefined ? logger.error(message) : logger.error(message, detail),
   },
-});
+};
+
+export const deliveryService: DeliveryService = createDeliveryService(deliveryConfig);
+
+/**
+ * Send a Follow through a delivery queue, or reject with the follow row
+ * untouched, so that a retry sends it again.
+ *
+ * The engine's `sendFollow({ durable: true })` writes the pending row before it
+ * queues, and resolves even when it queued nothing (an inbox the safety check
+ * refuses). So it runs here over adapters that record whether a queue took the
+ * Follow, and that hold the row back until one has.
+ */
+export async function sendQueuedFollow(
+  localOxyUserId: string,
+  localUsername: string,
+  remoteActorUri: string,
+): Promise<void> {
+  const { transport, follows } = deliveryConfig;
+  let queued = false;
+  let pendingRow: Parameters<typeof follows.upsertOutboundPending> | undefined;
+  const engine = createDeliveryService<EngineFederatedActorRecord>({
+    ...deliveryConfig,
+    transport: {
+      enqueueDelivery: async (job) => {
+        const taken = await transport.enqueueDelivery(job);
+        queued ||= taken;
+        return taken;
+      },
+      fallbackQueue: {
+        ...transport.fallbackQueue,
+        create: async (job) => {
+          await transport.fallbackQueue.create(job);
+          queued = true;
+        },
+      },
+    },
+    follows: {
+      ...follows,
+      upsertOutboundPending: async (...row) => {
+        pendingRow = row;
+      },
+    },
+  });
+  const { success } = await engine.sendFollow(localOxyUserId, localUsername, remoteActorUri, {
+    durable: true,
+  });
+  if (!success || !queued || !pendingRow) throw new Error('ActivityPub Follow was not queued');
+  await follows.upsertOutboundPending(...pendingRow);
+}
 
 export default deliveryService;

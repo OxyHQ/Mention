@@ -66,9 +66,17 @@ background after the one the caller named. Another account the same person
 holds on another network is a different account and is not followed.
 
 A repeated follow sends nothing (`ensureTransportFollow`). A transport is sent a
-Follow, and its history backfilled, only when the follower has no row for it or
-the row is `rejected`, or when `POST /federation/follow` is called and the row
-has been `pending` for over 24 hours.
+Follow, and its history backfilled, only when the follower's follow of it does
+not stand:
+
+- there is no row, or the row is `rejected`;
+- it is an atproto or Instagram subscription whose actor is not stored (it was
+  recorded while the account could not be read, so nothing syncs it);
+- `POST /federation/follow` is called and an ActivityPub row is `pending` for
+  over 24 hours, or its actor is not stored (the Follow never left).
+
+An `accepted` ActivityPub follow that the remote server has dropped is repaired
+by unfollowing and following again.
 
 Existing follows get their missing transports from the
 `followAccountTransports` one-shot (`DRY_RUN=true` first).
