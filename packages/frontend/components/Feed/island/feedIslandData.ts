@@ -25,6 +25,13 @@ import { parsePostInlineMarkdown } from '@/utils/postInlineMarkdown';
 import { truncateInlineMarkdown } from '@oxy.so/bloom/markdown/inline';
 import type { MarkdownInline } from '@oxy.so/bloom/markdown';
 import type { FeedRow } from '../feedRows';
+import { isMediaConcealed, postContentWarning, type WarningReader } from '@/utils/postWarning';
+import i18n from '@/lib/i18n';
+
+/** A string in the reader's language; English when the catalogue has none. */
+function says(key: string, english: string): string {
+  return i18n.t(key, { defaultValue: english }) || english;
+}
 
 export interface FeedIslandAuthor {
   id: string;
@@ -67,6 +74,20 @@ export interface FeedIslandMedia {
   aspect: number;
   /** A video's stream: the adaptive one when the server has it, else the original. */
   video?: string;
+  /** Behind the sensitive-media cover (`PostAttachmentMedia`'s), until the reader reveals it. */
+  concealed?: boolean;
+  /** The key it is revealed under (`readerStateStore`): the media's id. */
+  key?: string;
+  /** The cover's words (`SensitiveMediaCover`), sent with a covered item only. */
+  coverTitle?: string;
+  coverTap?: string;
+}
+
+/** `ContentWarning`'s words, sent with a warned post only. */
+export interface FeedIslandWarningLabels {
+  label: string;
+  show: string;
+  hide: string;
 }
 
 export interface FeedIslandQuote {
@@ -103,6 +124,11 @@ export interface FeedIslandPost {
   canReply: boolean;
   /** "Replying to @…": the parent's author, when the parent is not drawn above the row. */
   replyingTo?: string;
+  /** The author's content warning (`ContentWarning`): while closed it stands for the body. */
+  warning?: string;
+  /** The reader opened the warning. */
+  warningOpen?: boolean;
+  warningLabels?: FeedIslandWarningLabels;
 }
 
 /** What the island sends back (`FeedIntent`). */
@@ -260,20 +286,43 @@ function linkCard(post: HydratedPostSummary): FeedIslandLink | undefined {
   };
 }
 
-function media(post: HydratedPostSummary): FeedIslandMedia[] {
+/**
+ * The post's media; with `covered`, each item behind the sensitive-media cover until the reader
+ * revealed it, under its own key (`PostAttachmentMedia`: `mediaId ?? src`).
+ */
+function media(post: HydratedPostSummary, covered?: (key: string) => boolean): FeedIslandMedia[] {
   const items = (post.attachments?.media ?? post.content?.media ?? []) as MediaItem[];
   const out: FeedIslandMedia[] = [];
   for (const item of items) {
     const aspect = readMediaAspectRatio(item) || FALLBACK_MEDIA_ASPECT_RATIO;
+    const id = (item as { id?: unknown }).id;
+    const cover = (src: string) => {
+      const key = id != null && id !== '' ? String(id) : src;
+      return covered?.(key)
+        ? {
+            concealed: true,
+            key,
+            coverTitle: says('post.sensitiveContent', 'Sensitive content'),
+            coverTap: says('post.sensitiveContentTap', 'Tap to reveal'),
+          }
+        : {};
+    };
     if (item.type === 'video') {
       const poster = feedVideoPoster(item);
       // The adaptive stream first, as the row's player prefers it.
       const stream = (item as { hlsUrl?: string }).hlsUrl || feedMediaSrc(item, 'playable');
       if (poster)
-        out.push({ kind: 'video', url: poster, aspect, ...(stream ? { video: stream } : {}) });
+        out.push({
+          kind: 'video',
+          url: poster,
+          aspect,
+          ...(stream ? { video: stream } : {}),
+          ...cover(stream || poster),
+        });
     } else {
       const url = feedImageSrc(item);
-      if (url) out.push({ kind: item.type === 'gif' ? 'gif' : 'image', url, aspect });
+      if (url)
+        out.push({ kind: item.type === 'gif' ? 'gif' : 'image', url, aspect, ...cover(url) });
     }
   }
   return out;
@@ -320,37 +369,75 @@ export interface IslandPostOptions {
   parentShownAbove?: boolean;
   /** The whole body, uncut (the focused post of Post detail). */
   whole?: boolean;
+  /**
+   * What the reader has opened on a post (`readerStateStore`): its content warning and the media
+   * it revealed. None: every warning closed, every sensitive item covered.
+   */
+  reader?: (postId: string) => WarningReader | undefined;
 }
 
 /** One post as an island row draws it (`FeedPost`). */
 export function islandPost(shown: HydratedPost, options: IslandPostOptions = {}): FeedIslandPost {
-  const { reposter, pair, isBoost = false, parentShownAbove = false, whole = false } = options;
+  const {
+    reposter,
+    pair,
+    isBoost = false,
+    parentShownAbove = false,
+    whole = false,
+    reader,
+  } = options;
+  // PostItem's gate: while the author's content warning is closed it stands for the body and every
+  // block under the header (media, link, quote). Opened, it is the reader's consent: no per-item
+  // cover asks again. A sensitive post with no written warning covers each media item instead, and
+  // its link card loses its picture (#2250).
+  const warning = postContentWarning(shown);
+  const entry = reader?.(shown.id);
+  const gated = warning.length > 0 && !entry?.contentWarningOpen;
+  const sensitive = (shown.metadata as { isSensitive?: unknown } | undefined)?.isSensitive === true;
+  const covered = sensitive && !warning ? (key: string) => !entry?.revealedMedia?.[key] : undefined;
   // PostAttachmentsRow's order: the media, then the link's card, one more cell of the carousel.
-  const link = !shown.quotedPost ? linkCard(shown) : undefined;
-  const quoted = shown.quotedPost;
+  const card = !shown.quotedPost && !gated ? linkCard(shown) : undefined;
+  const link = card && covered ? { ...card, image: undefined } : card;
+  const quoted = gated ? undefined : shown.quotedPost;
+  // The quoted post's own media, covered while it is warned and not revealed; its warning stands
+  // for its text. Pressed, the card opens the quoted post, where the reader decides.
+  const quotedWarning = quoted ? postContentWarning(quoted) : '';
+  const quotedEntry = quoted ? reader?.(quoted.id) : undefined;
+  const quotedGated = quotedWarning.length > 0 && !quotedEntry?.contentWarningOpen;
   const engagement = shown.engagement;
   const viewer = shown.viewerState;
   const text = shown.content?.text ?? '';
   return {
     id: shown.id,
     author: islandAuthor(shown.user),
-    text: whole ? text : body(shown),
-    runs: bodyRuns(shown, link !== undefined, whole),
+    text: gated ? '' : whole ? text : body(shown),
+    runs: gated ? [] : bodyRuns(shown, link !== undefined, whole),
     link,
     isEdited: Boolean((shown.metadata as { isEdited?: boolean } | undefined)?.isEdited),
     isBoost,
     boosterAvatar: pair ? (avatarUrl(pair.avatar) ?? '') : undefined,
     time: time(shown),
-    media: media(shown),
+    media: gated ? [] : media(shown, covered),
     quote: quoted
       ? {
           id: quoted.id,
           author: islandAuthor(quoted.user),
-          text: body(quoted),
+          text: quotedGated ? quotedWarning : body(quoted),
           time: time(quoted),
-          media: media(quoted),
+          media: media(quoted, (key) => isMediaConcealed(quoted, key, quotedEntry)),
         }
       : undefined,
+    ...(warning
+      ? {
+          warning,
+          warningOpen: !gated,
+          warningLabels: {
+            label: says('post.contentWarning', 'Content warning'),
+            show: says('post.contentWarningShow', 'Show'),
+            hide: says('post.contentWarningHide', 'Hide'),
+          },
+        }
+      : {}),
     repostedBy: reposter ? displayName(reposter) : undefined,
     replies: engagement?.replies ?? 0,
     reposts: engagement?.reposts ?? 0,
@@ -370,7 +457,10 @@ function time(post: HydratedPostSummary): string {
 }
 
 /** The island's posts: the feed's post rows, a repost drawn as its original. */
-export function feedIslandPosts(rows: readonly FeedRow[]): FeedIslandPost[] {
+export function feedIslandPosts(
+  rows: readonly FeedRow[],
+  reader?: IslandPostOptions['reader'],
+): FeedIslandPost[] {
   const posts: FeedIslandPost[] = [];
   const seen = new Set<string>();
   for (const row of rows) {
@@ -391,6 +481,7 @@ export function feedIslandPosts(rows: readonly FeedRow[]): FeedIslandPost[] {
         pair,
         isBoost: Boolean(boost?.originalPost),
         parentShownAbove: row.isThreadChild,
+        reader,
       }),
     );
   }

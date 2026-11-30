@@ -22,6 +22,7 @@ import {
   islands,
   openIslandLink,
   useIslandIntents,
+  useIslandReader,
   useIslandTheme,
 } from '@/components/Feed/island/islandHost';
 import { sendPostDetailFocal } from '@/components/Post/island/PostDetailIslandList';
@@ -92,10 +93,15 @@ export function ProfileIslandList({
   const { colorPreset, scheme, colors } = useIslandTheme(key);
   const videoMuted = useVideoMuteStore((s) => s.isMuted);
 
-  const pinned = useMemo(() => profileIslandPinned(profile.pinned), [profile.pinned]);
+  // The reader's content warnings and revealed media: the rows are rebuilt as they change.
+  const reader = useIslandReader();
+  const pinned = useMemo(
+    () => profileIslandPinned(profile.pinned, reader),
+    [profile.pinned, reader],
+  );
   const posts = useMemo(
-    () => profileIslandPosts(rows, profile.pinned?.id),
-    [rows, profile.pinned?.id],
+    () => profileIslandPosts(rows, profile.pinned?.id, reader),
+    [rows, profile.pinned?.id, reader],
   );
   // The island's props go to it from this render, not the commit after it.
   const json = useMemo(() => {

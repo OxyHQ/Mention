@@ -26,6 +26,7 @@ import {
   islands,
   openIslandLink,
   useIslandIntents,
+  useIslandReader,
   useIslandTheme,
 } from '@/components/Feed/island/islandHost';
 import {
@@ -104,12 +105,14 @@ export function PostDetailIslandList({
   lastInsets.top = topInset;
   lastInsets.bottom = bottomInset;
 
+  // The reader's content warnings and revealed media: the rows are rebuilt as they change.
+  const reader = useIslandReader();
   const focal = useMemo(
-    () => islandFocalPost(post, t, ancestors.length > 0),
-    [post, t, ancestors.length],
+    () => islandFocalPost(post, t, ancestors.length > 0, reader),
+    [post, t, ancestors.length, reader],
   );
-  const above = useMemo(() => islandAncestors(ancestors), [ancestors]);
-  const replies = useMemo(() => islandReplies(rows, t), [rows, t]);
+  const above = useMemo(() => islandAncestors(ancestors, reader), [ancestors, reader]);
+  const replies = useMemo(() => islandReplies(rows, t, reader), [rows, t, reader]);
   // The island's props go to it from this render, not the commit after it.
   const json = useMemo(() => {
     const props: PostDetailIslandProps = {

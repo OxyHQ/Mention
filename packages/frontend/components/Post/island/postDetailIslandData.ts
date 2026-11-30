@@ -10,7 +10,11 @@ import type { TFunction } from 'i18next';
 import { formatFullTimestamp } from '@/utils/dateUtils';
 import { reportableReplyPermission } from '@/utils/postReplies';
 import { feedRowKey, type FeedRow } from '@/components/Feed/feedRows';
-import { islandPost, type FeedIslandPost } from '@/components/Feed/island/feedIslandData';
+import {
+  islandPost,
+  type FeedIslandPost,
+  type IslandPostOptions,
+} from '@/components/Feed/island/feedIslandData';
 
 export interface IslandRowThread {
   fromAbove: boolean;
@@ -65,6 +69,7 @@ export function islandFocalPost(
   post: HydratedPost,
   t: TFunction,
   hasAncestors: boolean,
+  reader?: IslandPostOptions['reader'],
 ): IslandFocalPost {
   const shown = post;
   const engagement = shown.engagement as PostEngagementSummary | undefined;
@@ -90,6 +95,7 @@ export function islandFocalPost(
       isBoost: false,
       parentShownAbove: hasAncestors,
       whole: true,
+      reader,
     }),
     timestamp: formatFullTimestamp(metadata?.createdAt ?? ''),
     stats,
@@ -102,12 +108,15 @@ export function islandFocalPost(
  * draws its line down from its avatar (`isThreadParent`), each below the root takes the line from
  * above (`isThreadChild`), and all close onto the next (`attachedBelow`).
  */
-export function islandAncestors(ancestors: readonly HydratedPost[]): IslandThreadRow[] {
+export function islandAncestors(
+  ancestors: readonly HydratedPost[],
+  reader?: IslandPostOptions['reader'],
+): IslandThreadRow[] {
   return ancestors.map((ancestor, index) => {
     const shown = shownOf(ancestor);
     return {
       id: `ancestor:${shown.id}`,
-      post: islandPost(shown, { parentShownAbove: index > 0 }),
+      post: islandPost(shown, { parentShownAbove: index > 0, reader }),
       thread: { fromAbove: index > 0, below: true, closed: true, separator: false },
       depth: 0,
       continuing: [],
@@ -117,7 +126,11 @@ export function islandAncestors(ancestors: readonly HydratedPost[]): IslandThrea
 }
 
 /** The replies under the focused post: the feed's rows (`buildFeedRows`, threaded or not). */
-export function islandReplies(rows: readonly FeedRow[], t: TFunction): IslandThreadRow[] {
+export function islandReplies(
+  rows: readonly FeedRow[],
+  t: TFunction,
+  reader?: IslandPostOptions['reader'],
+): IslandThreadRow[] {
   const out: IslandThreadRow[] = [];
   for (const row of rows) {
     if (row.kind !== 'post' || !row.item?.id) continue;
@@ -140,6 +153,7 @@ export function islandReplies(rows: readonly FeedRow[], t: TFunction): IslandThr
         reposter: row.repostShownAbove ? undefined : reposter,
         isBoost: Boolean(boost?.originalPost),
         parentShownAbove: row.isThreadChild,
+        reader,
       }),
       thread: {
         fromAbove: row.isThreadChild,

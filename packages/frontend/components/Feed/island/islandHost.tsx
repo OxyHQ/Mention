@@ -7,7 +7,16 @@
  * are its hosts.
  */
 import { BLOOM_BENCH } from '@/config';
-import { lazy, Suspense, type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { DeviceEventEmitter, View, type ViewInstance } from 'react-native';
 import { useBloomTheme, useColorTokens, useTheme } from '@oxy.so/bloom/theme';
 import { resolveAvatarTint, type AvatarColor } from '@oxy.so/bloom/avatar';
@@ -23,6 +32,8 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { presentSheet } from '@/utils/sheet';
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
+import { patchPostReader, revealMedia, useReaderStateStore } from '@/stores/readerStateStore';
+import type { WarningReader } from '@/utils/postWarning';
 import { type FeedIslandIntent, islandAuthor } from './feedIslandData';
 import { rememberPreparedProfile } from '@/components/Profile/island/preparedProfiles';
 import { islands } from './islandChannel';
@@ -92,6 +103,15 @@ export function useIslandTheme(key: string, scheme?: 'light' | 'dark') {
     [key, colorPreset, drawn, colors],
   );
   return { colorPreset, scheme: drawn, colors };
+}
+
+/**
+ * What the reader has opened on each post (`readerStateStore`: content warnings, revealed media),
+ * for an island's rows; a new function whenever any of it changes, so the rows are rebuilt.
+ */
+export function useIslandReader(): (postId: string) => WarningReader | undefined {
+  const posts = useReaderStateStore((state) => state.posts);
+  return useCallback((postId: string) => posts.get(postId), [posts]);
 }
 
 /** The key's island intents (`onIntent`), read through a ref: the listener is added once per key. */
@@ -285,6 +305,17 @@ export function carryOutPostIntent(
       break;
     case 'parent':
       go(post.parentPostId ? `/p/${post.parentPostId}` : null);
+      break;
+    case 'warning':
+      // `ContentWarning`'s toggle: the answer belongs to the post, as PostItem keeps it.
+      patchPostReader(post.id, (entry) => ({
+        ...entry,
+        contentWarningOpen: !entry.contentWarningOpen,
+      }));
+      break;
+    case 'reveal':
+      // One media item uncovered (`PostAttachmentMedia`), under the key the row sent.
+      if (intent.href) revealMedia(post.id, intent.href);
       break;
     case 'stat':
       if (intent.href === 'quotes') go(`/p/${post.id}/quotes`);

@@ -34,6 +34,7 @@ import {
   islands,
   openIslandLink,
   useIslandIntents,
+  useIslandReader,
   useIslandTheme,
 } from './islandHost';
 import { sendPostDetailFocal } from '@/components/Post/island/PostDetailIslandList';
@@ -111,7 +112,9 @@ export function FeedIslandList({
   // The ⋯ menu a row of the island asked for, and the glyph it grows out of.
   const [menu, setMenu] = useState<{ post: HydratedPost; anchor: IslandAnchor } | null>(null);
   const hostRef = useRef<ViewInstance>(null);
-  const posts = useMemo(() => feedIslandPosts(rows), [rows]);
+  // The reader's content warnings and revealed media: the rows are rebuilt as they change.
+  const reader = useIslandReader();
+  const posts = useMemo(() => feedIslandPosts(rows, reader), [rows, reader]);
   const { user } = useAuth();
   const { t } = useTranslation();
   // The rows above the first post, as Feed's own list draws them: the tabs, then the composer.

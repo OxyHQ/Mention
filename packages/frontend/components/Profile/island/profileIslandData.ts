@@ -9,6 +9,7 @@ import type { FeedRow } from '@/components/Feed/feedRows';
 import {
   type FeedIslandPost,
   type FeedIslandRun,
+  type IslandPostOptions,
   feedIslandAvatar,
   feedIslandPosts,
   islandLinkifiedRuns,
@@ -94,13 +95,18 @@ export function profileIslandBio(
 export { feedIslandAvatar };
 
 /** The posts tab's rows, the pinned post left out (it is drawn first, as `leadingPostId` does). */
-export function profileIslandPosts(rows: readonly FeedRow[], pinnedId?: string): FeedIslandPost[] {
-  const posts = feedIslandPosts(rows);
+export function profileIslandPosts(
+  rows: readonly FeedRow[],
+  pinnedId?: string,
+  reader?: IslandPostOptions['reader'],
+): FeedIslandPost[] {
+  const posts = feedIslandPosts(rows, reader);
   return pinnedId ? posts.filter((p) => p.id !== pinnedId) : posts;
 }
 
 export function profileIslandPinned(
   post: HydratedPost | null | undefined,
+  reader?: IslandPostOptions['reader'],
 ): FeedIslandPost | undefined {
-  return post ? islandPost(post) : undefined;
+  return post ? islandPost(post, { reader }) : undefined;
 }
