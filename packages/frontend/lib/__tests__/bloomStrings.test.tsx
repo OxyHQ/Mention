@@ -153,14 +153,17 @@ describe('Resources/Localizable', () => {
     const generated = join(root, 'Resources', 'Localizable');
     const used = new Set<string>();
     for (const file of bloomModules(root))
+      // A key built at run time (`"deck.sources.\\(value)"`) is not a catalog key to look up here.
       for (const [, key] of readFileSync(file, 'utf8').matchAll(/String\(localized:\s*"([^"]+)"/g))
-        // A key built at run time (`"deck.sources.\\(value)"`) is not a catalog key to look up here.
         if (!key.includes('\\(')) used.add(key);
     expect(used.size).toBeGreaterThan(0);
     const missing: string[] = [];
     for (const file of FILES) {
       const want = toBloomCatalog(JSON.parse(readFileSync(join(LOCALES, file), 'utf8')));
-      const have = JSON.parse(readFileSync(join(generated, file), 'utf8')) as Record<string, unknown>;
+      const have = JSON.parse(readFileSync(join(generated, file), 'utf8')) as Record<
+        string,
+        unknown
+      >;
       for (const key of used) {
         if (file === 'en.json' && !(key in want)) missing.push(`locales/${file}: ${key}`);
         if (key in want && !(key in have)) missing.push(`Resources/Localizable/${file}: ${key}`);
