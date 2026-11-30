@@ -227,7 +227,7 @@ export function prepareProfileIsland(user: HydratedPost['user'] | undefined): vo
       summary: {
         name: a.name,
         handle: a.handle,
-        verified: a.isVerified,
+        trustLevel: a.trustLevel,
         isFederated: a.isFederated,
         avatar: a.avatar,
       },

@@ -35,7 +35,8 @@ public struct ProfileLabels: Codable, Equatable {
 public struct ProfileSummary: Codable, Equatable {
   public let name: String
   public let handle: String
-  public var verified: Bool = false
+  /// Oxy's reputation level, 0 to 4 (`TrustBadge`, #2217).
+  public var trustLevel: Int = 0
   public var isFederated: Bool = false
   public var avatar: String? = none
   public var banner: String? = none

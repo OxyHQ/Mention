@@ -40,7 +40,8 @@ export interface ProfileIslandLabels {
 export interface ProfileIslandSummary {
   name: string;
   handle: string;
-  verified: boolean;
+  /** Oxy's reputation level, 0 to 4 (`TrustBadge`). */
+  trustLevel: number;
   isFederated: boolean;
   avatar?: string;
   banner?: string;

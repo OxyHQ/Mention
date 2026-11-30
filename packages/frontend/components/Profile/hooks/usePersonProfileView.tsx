@@ -482,7 +482,7 @@ export function usePersonProfileView({
     return {
       name: profileData.design.displayName || `@${handle}`,
       handle,
-      verified: Boolean(profileData.verified),
+      trustLevel: profileTrustLevel ?? 0,
       isFederated: Boolean(isFederated),
       avatar: feedIslandAvatar(avatarUri),
       banner: feedIslandAvatar(bannerUri),

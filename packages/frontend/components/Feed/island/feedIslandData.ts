@@ -27,6 +27,7 @@ import type { MarkdownInline } from '@oxy.so/bloom/markdown';
 import type { FeedRow } from '../feedRows';
 import { isMediaConcealed, postContentWarning, type WarningReader } from '@/utils/postWarning';
 import i18n from '@/lib/i18n';
+import { trustLevelOf } from '@/utils/trustLevel';
 
 /** A string in the reader's language; English when the catalogue has none. */
 function says(key: string, english: string): string {
@@ -38,7 +39,8 @@ export interface FeedIslandAuthor {
   name: string;
   handle: string;
   avatar?: string;
-  isVerified: boolean;
+  /** Oxy's reputation level, 0 to 4 (`TrustBadge`): none at 0. */
+  trustLevel: number;
   /** A fediverse account (its mark after the handle). */
   isFederated: boolean;
   /** A local channel (its megaphone after the handle). */
@@ -173,7 +175,7 @@ export function islandAuthor(user: PostUser | undefined): FeedIslandAuthor {
     name: displayName(user),
     handle: user?.username ?? '',
     avatar: avatarUrl(user?.avatar),
-    isVerified: Boolean(user?.verified),
+    trustLevel: trustLevelOf(user) ?? 0,
     isFederated: Boolean(user?.isFederated),
     isChannel: (user as { kind?: string } | undefined)?.kind === 'channel' && !user?.isFederated,
   };

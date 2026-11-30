@@ -189,8 +189,8 @@ struct NotificationItemRow: View, Equatable {
         HStack(alignment: .bottom, spacing: .sm) {
           HStack(spacing: .none) {
             Text(row.name).font(.md).leading("20px").weight(.bold).lineLimit(1)
-            if row.verified {
-              Icon(.verifiedBadgeFill).size("15").foregroundStyle(.info).padding(.leading, .xs)
+            if row.trustLevel > 0 {
+              TrustBadge(row.trustLevel).size(.sm).padding(.leading, .xs)
             }
             if let h = row.handle {
               Text(" @\(h)").font(.md).leading("20px").foregroundStyle(.muted).lineLimit(1).shrink(.first)

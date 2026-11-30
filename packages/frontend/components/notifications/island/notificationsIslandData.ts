@@ -38,7 +38,7 @@ export interface NotificationsIslandRow {
   type?: string;
   name?: string;
   handle?: string;
-  verified?: boolean;
+  trustLevel?: number;
   avatar?: string;
   time?: string;
   channel?: string;
@@ -173,9 +173,8 @@ export function notificationsIslandRows(
       type: item.type,
       name,
       handle: single && primary.displayName && primary.handle ? primary.handle : undefined,
-      // Main draws Oxy's trust badge (levels 1–4, #2217); the island's mark stands for any level
-      // until the islands draw the badge's levels.
-      verified: single && (primary.trustLevel ?? 0) > 0,
+      // Oxy's trust badge, levels 1–4 (#2217); a group's byline has none.
+      trustLevel: single ? (primary.trustLevel ?? 0) : 0,
       avatar: feedIslandAvatar(primary.avatar ?? undefined),
       time: relativeTime(new Date(item.createdAt)),
       channel: channelText(item, t),

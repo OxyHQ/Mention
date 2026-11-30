@@ -177,8 +177,9 @@ struct ReelCaption: View {
           VStack(alignment: .leading, spacing: .none) {
             HStack(alignment: .center, spacing: .xs) {
               Text(reel.author.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
-              if reel.author.isVerified {
-                Icon(.verifiedBadgeFill).size("14").foregroundStyle(.info).padding(.leading, .xxs)
+              // `VideoItem`'s `TrustBadge` at xs.
+              if reel.author.trustLevel > 0 {
+                TrustBadge(reel.author.trustLevel).size(.xs).padding(.leading, .xxs)
               }
             }
             HStack(alignment: .center, spacing: "6") {
