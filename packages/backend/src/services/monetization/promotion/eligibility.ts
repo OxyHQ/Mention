@@ -4,8 +4,9 @@
  * Pure: the caller supplies the facts it already loaded, so every rule is one
  * line a test can hold. The rules follow what a paid distribution must never
  * be able to buy:
- *  - only the author's OWN, ORIGINAL, public post (not a repost, a quote or a
- *    reply: promoting those would spend money on someone else's words);
+ *  - an ORIGINAL, public post (not a repost, a quote or a reply: promoting those would spend
+ *    money on someone else's words); `promotionIneligibility` adds that it be the buyer's own,
+ *    `boostIneligibility` lets anyone add to a post's pot;
  *  - nothing the feed itself keeps out of discovery (sensitive, NSFW, or
  *    behind a content warning) — payment does not widen a gate;
  *  - nothing from an account that keeps its posts inside an audience;
@@ -61,13 +62,9 @@ export interface PromotionContext {
   hasOpenPromotion: boolean;
 }
 
-/** Every rule the post breaks, in a stable order; empty means it may be promoted. */
-export function promotionIneligibility(
-  post: PromotablePost,
-  context: PromotionContext,
-): PromotionIneligibility[] {
+/** What the post itself must be, whoever pays: original, public, published, and nothing the feed keeps out of discovery. */
+function postRestrictions(post: PromotablePost): PromotionIneligibility[] {
   const reasons: PromotionIneligibility[] = [];
-  if (post.oxyUserId !== context.buyerOxyUserId) reasons.push('not-owner');
   if (
     isRepostType(post.type) ||
     post.type === PostType.QUOTE ||
@@ -82,9 +79,38 @@ export function promotionIneligibility(
   if (requiresContentWarning(post)) reasons.push('content-restricted');
   if (post.classification?.status === 'pending') reasons.push('not-classified');
   if (excludedPostCategory(post) !== null) reasons.push('category-excluded');
+  return reasons;
+}
+
+/** Every rule the post breaks, in a stable order; empty means it may be promoted. */
+export function promotionIneligibility(
+  post: PromotablePost,
+  context: PromotionContext,
+): PromotionIneligibility[] {
+  const reasons: PromotionIneligibility[] = [];
+  if (post.oxyUserId !== context.buyerOxyUserId) reasons.push('not-owner');
+  reasons.push(...postRestrictions(post));
   if (context.authorAudienceClosed) reasons.push('audience-closed');
   if (context.buyerIsProtected) reasons.push('buyer-protected');
   if (context.hasOpenPromotion) reasons.push('already-promoted');
+  return reasons;
+}
+
+/** The reasons that can stop anyone, not only the author, from adding to a post's pot. */
+export type BoostIneligibility = Exclude<PromotionIneligibility, 'not-owner' | 'already-promoted'>;
+
+/**
+ * Whether anyone may add to the post's pot. The author's consent is not needed (owner's rule:
+ * more reach for a post harms no one), so the owner and open-promotion rules do not apply;
+ * every rule about the post itself and about the contributor does.
+ */
+export function boostIneligibility(
+  post: PromotablePost,
+  context: Pick<PromotionContext, 'buyerIsProtected' | 'authorAudienceClosed'>,
+): BoostIneligibility[] {
+  const reasons = postRestrictions(post) as BoostIneligibility[];
+  if (context.authorAudienceClosed) reasons.push('audience-closed');
+  if (context.buyerIsProtected) reasons.push('buyer-protected');
   return reasons;
 }
 

@@ -1521,6 +1521,11 @@ export const MtnConfig = {
      * are approved.
      */
     enabled: false,
+    /**
+     * The least one contribution to a post's pot may be, as a fiat amount: it is converted to FAIR
+     * (Oxy's base currency) at the rate of the moment, never stored as a fixed FAIR number.
+     */
+    minimumContribution: { currency: 'EUR', amount: 5 } as MtnPromotionMinimum,
     /** What can be bought. `impressions` are views spent over `durationHours` at most. */
     tiers: [
       { id: 'day', impressions: 2_000, durationHours: 24 },
@@ -1654,6 +1659,11 @@ export interface MtnTrendNameFragmentConfig {
   minSharedPosts: number;
   minContainerShare: number;
   ambiguityRatio: number;
+}
+
+export interface MtnPromotionMinimum {
+  currency: string;
+  amount: number;
 }
 
 export interface MtnPromotionTier {

@@ -3,6 +3,7 @@ import { PostType, PostVisibility } from '@mention/shared-types';
 import {
   type PromotablePost,
   type PromotionContext,
+  boostIneligibility,
   promotionIneligibility,
 } from '../../services/monetization/promotion/eligibility';
 
@@ -80,5 +81,26 @@ describe('promotionIneligibility', () => {
         context({ hasOpenPromotion: true }),
       ),
     ).toEqual(['not-owner', 'not-original', 'not-published', 'already-promoted']);
+  });
+});
+
+describe('boostIneligibility', () => {
+  const open = { buyerIsProtected: false, authorAudienceClosed: false };
+
+  it("lets anyone add to someone else's original, public post", () => {
+    expect(boostIneligibility(post({ oxyUserId: 'someone-else' }), open)).toEqual([]);
+  });
+
+  it('keeps every rule about the post and the contributor', () => {
+    expect(boostIneligibility(post({ type: PostType.QUOTE }), open)).toEqual(['not-original']);
+    expect(boostIneligibility(post({ visibility: PostVisibility.PRIVATE }), open)).toEqual([
+      'not-public',
+    ]);
+    expect(boostIneligibility(post(), { ...open, authorAudienceClosed: true })).toEqual([
+      'audience-closed',
+    ]);
+    expect(boostIneligibility(post(), { ...open, buyerIsProtected: true })).toEqual([
+      'buyer-protected',
+    ]);
   });
 });
