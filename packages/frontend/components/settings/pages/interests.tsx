@@ -46,6 +46,7 @@ export default function InterestsSettingsScreen() {
     return (
       <View className="gap-4">
         <SignInEmptyState
+          illustration="discovery"
           label={t('settings.interests.signInRequired', {
             defaultValue: 'Sign in to choose your interests',
           })}

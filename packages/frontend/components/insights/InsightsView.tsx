@@ -119,6 +119,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
         <InsightsSkeleton />
       ) : !canUsePrivateApi ? (
         <SignInEmptyState
+          illustration="analytics"
           label={t('insights.signInRequired', { defaultValue: 'Sign in to see your insights' })}
           description={t('insights.signInRequiredDesc', {
             defaultValue:

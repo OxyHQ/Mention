@@ -55,6 +55,7 @@ export default function PrivateMentionsScreen() {
     if (!canUsePrivateApi) {
       return (
         <SignInEmptyState
+          illustration="activity"
           label={t('privateMentions.signIn', {
             defaultValue: 'Sign in to see your private mentions',
           })}

@@ -139,6 +139,7 @@ export default function FeedSettingsScreen() {
     return (
       <View className="gap-4">
         <SignInEmptyState
+          illustration="discovery"
           label={t('settings.feed.signInRequired', {
             defaultValue: 'Sign in to customize your feed',
           })}

@@ -68,6 +68,7 @@ export default function WeeklyRecapScreen() {
         </ScreenScrollView>
       ) : !canUsePrivateApi ? (
         <SignInEmptyState
+          illustration="analytics"
           label={t('insights.signInRequired')}
           description={t('insights.signInRequiredDesc')}
         />

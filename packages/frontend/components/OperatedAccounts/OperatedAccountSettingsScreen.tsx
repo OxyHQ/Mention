@@ -99,7 +99,13 @@ export function OperatedAccountSettingsScreen({
 
   let body: ReactNode;
   if (!isAuthenticated) {
-    body = <SignInEmptyState label={copy.signInRequired} description={copy.signInRequiredDesc} />;
+    body = (
+      <SignInEmptyState
+        illustration="people"
+        label={copy.signInRequired}
+        description={copy.signInRequiredDesc}
+      />
+    );
   } else if (!readsReady || accountsPending) {
     body = <FormSkeleton />;
   } else if (!node) {

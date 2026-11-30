@@ -268,6 +268,7 @@ export default function LanesScreen() {
     return (
       <Screen header={header}>
         <SignInEmptyState
+          illustration="discovery"
           label={t('lanes.signInRequired', { defaultValue: 'Sign in to manage your lanes' })}
           description={t('lanes.signInRequiredDesc', {
             defaultValue:

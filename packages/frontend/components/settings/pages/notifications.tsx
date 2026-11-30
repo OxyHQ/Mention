@@ -80,6 +80,7 @@ export default function NotificationSettingsScreen() {
     return (
       <View className="gap-4">
         <SignInEmptyState
+          illustration="activity"
           label={t('settings.notifications.signInRequired', {
             defaultValue: 'Sign in to manage notifications',
           })}

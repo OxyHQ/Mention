@@ -4535,6 +4535,7 @@ const ComposeScreen = ({ presentation = 'pushed' }: ComposeScreenProps) => {
           backLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
         />
         <SignInEmptyState
+          illustration="journal"
           label={t('compose.signInRequired', { defaultValue: 'Sign in to post' })}
           description={t('compose.signInRequiredDesc', {
             defaultValue: 'You need to be signed in to write and publish a post.',

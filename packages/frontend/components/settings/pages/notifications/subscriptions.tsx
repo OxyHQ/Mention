@@ -218,6 +218,7 @@ export default function ActivitySubscriptionsScreen() {
     if (!canUsePrivateApi) {
       return (
         <SignInEmptyState
+          illustration="activity"
           label={t('subscription.list.signInRequired', {
             defaultValue: 'Sign in to manage activity notifications',
           })}

@@ -719,6 +719,7 @@ const NotificationsScreen: React.FC = () => {
     if (!canUsePrivateApi) {
       return (
         <SignInEmptyState
+          illustration="activity"
           label={t('notification.signInRequired', {
             defaultValue: 'Sign in to see your notifications',
           })}

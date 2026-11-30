@@ -95,6 +95,7 @@ export default function ChannelInsightsScreen() {
   if (!isAuthenticated) {
     content = (
       <SignInEmptyState
+        illustration="analytics"
         label={t('channels.signInRequired', { defaultValue: 'Sign in to manage your channels' })}
         description={t('channels.signInRequiredDesc', {
           defaultValue:

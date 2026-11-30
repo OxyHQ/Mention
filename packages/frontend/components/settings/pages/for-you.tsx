@@ -125,6 +125,7 @@ export default function ForYouTuningScreen() {
     return (
       <View className="gap-4">
         <SignInEmptyState
+          illustration="discovery"
           label={t('feed.tuning.signInRequired', {
             defaultValue: 'Sign in to tune your For You feed',
           })}

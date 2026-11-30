@@ -45,6 +45,7 @@ export default function YouTab() {
   if (!isAuthenticated || !user?.username) {
     return (
       <SignInEmptyState
+        illustration="people"
         label={t('profile.signInRequired', { defaultValue: 'Sign in to see your profile' })}
         description={t('profile.signInRequiredDesc', {
           defaultValue: 'Your posts, replies and saved items live here once you sign in.',

@@ -47,6 +47,7 @@ export default function EditProfileSettingsPage() {
   if (!isAuthenticated)
     return (
       <SignInEmptyState
+        illustration="people"
         label={t('settings.editProfile.signInRequired')}
         description={t('settings.editProfile.signInRequiredDesc')}
       />
