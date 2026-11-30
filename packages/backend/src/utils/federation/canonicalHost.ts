@@ -14,5 +14,12 @@ export function canonicalHost(host: string): string {
   if (value && !/[/\\@?#]/.test(value) && URL.canParse(`https://${value}`)) {
     parsed = new URL(`https://${value}`).hostname;
   }
-  return parsed.toLowerCase().replace(/\.+$/, '');
+  return withoutTrailingDots(parsed.toLowerCase());
+}
+
+/** A loop, not `/\.+$/`: that expression is quadratic on a long run of dots. */
+function withoutTrailingDots(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '.') end -= 1;
+  return value.slice(0, end);
 }

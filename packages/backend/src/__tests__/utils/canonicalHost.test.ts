@@ -44,6 +44,11 @@ describe('canonicalHost', () => {
     }
   });
 
+  it('reads a long run of dots in the middle in one pass', () => {
+    const value = `not a host${'.'.repeat(200_000)}x`;
+    expect(canonicalHost(value)).toBe(value);
+  });
+
   it.each(['', 'evil.example/path', 'a@evil.example', 'not a host'])(
     'never reads another host out of %j',
     (value) => {
