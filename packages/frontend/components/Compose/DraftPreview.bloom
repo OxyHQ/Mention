@@ -2,6 +2,7 @@ import { default as PostPreviewSurface } from "./PostPreviewSurface"
 import { type Draft } from "@/hooks/useDrafts"
 import { usePrivateMediaUrls } from "@/hooks/usePrivateMediaUrls"
 import { draftToPreviewPost } from "@/utils/draftPreview"
+import { type PostUser } from "@mention/shared-types"
 import { getNormalizedUserHandle } from "@oxy.so/core"
 import { useAuth } from "@oxy.so/services/ui/client"
 
@@ -30,7 +31,7 @@ public struct DraftPreview: View {
   let onEdit: () -> Unit
   let { user } = useAuth()
 
-  let author = ({
+  let author: PostUser = ({
     id: user?.id ?? "",
     username: getNormalizedUserHandle(user) ?? "",
     name: { displayName: user?.name?.displayName },

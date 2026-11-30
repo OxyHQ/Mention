@@ -3,6 +3,7 @@ import { useMutualFollowers } from "@/hooks/useMutualFollowers"
 import { useRouter } from "@/lib/navigation/router"
 import { displayNameOrHandle } from "@/utils/displayName"
 import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
+import { type AvatarGroupItem } from "@oxy.so/bloom/avatar-group"
 
 // Id of the profile being viewed.
 // Normalized handle of the profile (drives navigation to the connections screen).
@@ -21,7 +22,7 @@ public struct FollowedByRow: View {
   let router = useRouter()
   let { mutuals, total, isPending } = useMutualFollowers(profileId)
 
-  let avatarItems = mutuals.map {
+  let avatarItems: [AvatarGroupItem] = mutuals.map {
     mutual in
     ({
       id: mutual.id,

@@ -2,7 +2,7 @@
 # The corpus harness (Bloom #1007's `bloom migrate`) reads this list: a file here is real Mention
 # source, out of the corpus it measures. A batch adds its files when it merges.
 #
-# Batch 1 (compiler 1.12.0): migrated from main's TS (JS codemod 0.8.0, then `bloom migrate`).
+# Batch 1 (compiler 1.13.0): migrated from main's TS (JS codemod 0.8.1, then `bloom migrate`).
 components/Compose/DraftPreview.bloom
 components/Profile/FollowedByRow.bloom
 components/Profile/ProfileMovedNotice.bloom
@@ -18,5 +18,4 @@ components/settings/pages/deck.bloom
 components/settings/pages/external-media.bloom
 components/settings/pages/privacy/hide-counts.bloom
 components/settings/pages/privacy/tags-mentions.bloom
-components/settings/pages/thread-preferences.bloom
 components/widgets/WhoToFollowWidget.bloom
