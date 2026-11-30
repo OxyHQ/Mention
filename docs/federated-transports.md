@@ -65,6 +65,11 @@ never derives a transport itself. The other transports are followed in the
 background after the one the caller named. Another account the same person
 holds on another network is a different account and is not followed.
 
+A repeated follow sends nothing (`ensureTransportFollow`). A transport is sent a
+Follow, and its history backfilled, only when the follower has no row for it or
+the row is `rejected`, or when `POST /federation/follow` is called and the row
+has been `pending` for over 24 hours.
+
 Existing follows get their missing transports from the
 `followAccountTransports` one-shot (`DRY_RUN=true` first).
 
