@@ -43,7 +43,7 @@ import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/prof
 import Page21 from './pages/privacy/restricted';
 import { TagsMentionsScreen as Page22 } from './pages/privacy/tags-mentions.bloom';
 import Page23 from './pages/privacy';
-import { ThreadPreferencesScreen as Page24 } from './pages/thread-preferences.bloom';
+import Page24 from './pages/thread-preferences';
 import EditProfilePage from './pages/edit-profile';
 import { toElement } from '@oxy.so/bloom-language';
 
@@ -182,7 +182,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.threadPreferences.title', {
         defaultValue: 'Thread preferences',
       }),
-      content: toElement(Page24()),
+      content: <Page24 />,
     },
   };
   const groups: SettingsNavGroup[] = [
