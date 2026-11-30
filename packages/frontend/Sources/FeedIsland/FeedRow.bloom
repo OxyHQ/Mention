@@ -186,8 +186,8 @@ public struct MediaBox: View, Equatable {
   /// Whether the mute button is drawn (a quote card's video has none).
   var mutable: Bool = false
   var onMute: () -> Void = {}
-  /// The cover pressed: the reader reveals this item (none: a press opens the post).
-  var onReveal: (() -> Void)? = none
+  /// The cover pressed: the reader reveals this item.
+  var onReveal: () -> Void = {}
 
   var body: some View {
     let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
@@ -245,15 +245,15 @@ struct MuteButton: View, Equatable {
 }
 
 /// `SensitiveMediaCover` as Android draws it (no blur there: opaque #191919), the media's own size:
-/// the eye, "Sensitive content" and "Tap to reveal". Its press reveals the item; with none, it takes
-/// no press of its own and the cell's opens the post.
+/// the eye, "Sensitive content" and "Tap to reveal". Its press reveals the item (in a quoted post's
+/// card, it opens the quoted post, where the reader decides).
 struct MediaCover: View {
   let title: String
   let tap: String
-  var onReveal: (() -> Void)? = none
+  let onReveal: () -> Void
 
   var body: some View {
-    let cover = VStack(alignment: .center, spacing: .xs) {
+    VStack(alignment: .center, spacing: .xs) {
       Icon(.eyeOff).size(.lg).foregroundStyle(.white)
       Text(title).font(.md).weight(.semibold).foregroundStyle(.white).textAlign(.center)
       Text(tap).font(.sm).foregroundStyle(.white.opacity(0.6))
@@ -264,11 +264,7 @@ struct MediaCover: View {
     .background(.white.opacity(0.098))
     .background(.black)
     .label(tap)
-    if let reveal = onReveal {
-      cover.onPress { reveal() }
-    } else {
-      cover
-    }
+    .onPress { onReveal() }
   }
 }
 
@@ -374,7 +370,7 @@ public struct QuoteCard: View, Equatable {
         Text(quote.text).font(.md).padding(.horizontal, .md)
       }
       if let first = quote.media.first {
-        MediaBox(media: first).padding(.horizontal, .md).padding(.top, .sm)
+        MediaBox(media: first, onReveal: { onOpen() }).padding(.horizontal, .md).padding(.top, .sm)
       }
     }
     .padding(.vertical, .md)
