@@ -5,6 +5,13 @@ import { homiioCases } from '@/lib/references/homiioCases';
 
 const mockLoad = jest.fn();
 let mockVisible = true;
+// Visibility is a subscription in the app (the viewability store), so a change reaches the card
+// however its parent draws it, a memoized card included: a subscription here too.
+const mockVisibleListeners = new Set<() => void>();
+function setMockVisible(next: boolean) {
+  mockVisible = next;
+  for (const listener of mockVisibleListeners) listener();
+}
 jest.mock('@/lib/references/homiioCases', () => {
   const { VisibleReferenceStore } = jest.requireActual('@/lib/references/VisibleReferenceStore');
   return {
@@ -15,7 +22,14 @@ jest.mock('@/lib/references/homiioCases', () => {
 });
 jest.mock('@oxy.so/bloom/video-playback', () => ({
   ...jest.requireActual('@oxy.so/bloom/video-playback'),
-  useViewableVisible: () => mockVisible,
+  useViewableVisible: () =>
+    jest.requireActual<typeof import('react')>('react').useSyncExternalStore(
+      (listener: () => void) => {
+        mockVisibleListeners.add(listener);
+        return () => mockVisibleListeners.delete(listener);
+      },
+      () => mockVisible,
+    ),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -37,7 +51,7 @@ const box = () => renderer.root.findByProps({ testID: 'homiio-case-card' }).prop
 beforeEach(() => {
   jest.useFakeTimers();
   mockLoad.mockReset();
-  mockVisible = true;
+  setMockVisible(true);
 });
 afterEach(() => {
   act(() => renderer?.unmount());
@@ -90,7 +104,7 @@ it('shows only current public fields and clears them on withdrawal', async () =>
 });
 
 it('does not resolve a hidden card until it becomes visible', async () => {
-  mockVisible = false;
+  setMockVisible(false);
   mockLoad.mockResolvedValue({ items: [publicCase], unavailableIds: [] });
   act(() => {
     renderer = TestRenderer.create(<HomiioCaseCard caseId="case-1" />);
@@ -99,8 +113,8 @@ it('does not resolve a hidden card until it becomes visible', async () => {
     await jest.advanceTimersByTimeAsync(16);
   });
   expect(mockLoad).not.toHaveBeenCalled();
-  mockVisible = true;
   act(() => {
+    setMockVisible(true);
     renderer.update(<HomiioCaseCard caseId="case-1" />);
   });
   await act(async () => {

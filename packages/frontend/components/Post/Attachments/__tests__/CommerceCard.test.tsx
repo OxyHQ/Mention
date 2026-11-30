@@ -4,7 +4,32 @@ import { CommerceCard } from '../CommerceCard';
 import { commerceService } from '@/services/commerceService';
 
 let mockSnapshot: { status: string; value?: unknown } = { status: 'loading' };
-jest.mock('@/hooks/useVisibleReference', () => ({ useVisibleReference: () => mockSnapshot }));
+// The reference's state is a store subscription in the app (`useVisibleReference` is
+// `useSyncExternalStore`), so a change reaches the card however its parent draws it, a memoized
+// card included: a subscription here too.
+const mockSnapshotListeners = new Set<() => void>();
+function setMockSnapshot(next: typeof mockSnapshot) {
+  mockSnapshot = next;
+  if (mockSnapshotListeners.size > 0)
+    act(() => {
+      for (const listener of mockSnapshotListeners) listener();
+    });
+}
+jest.mock('@/hooks/useVisibleReference', () => ({
+  useVisibleReference: () =>
+    jest.requireActual<typeof import('react')>('react').useSyncExternalStore(
+      (listener: () => void) => {
+        mockSnapshotListeners.add(listener);
+        return () => mockSnapshotListeners.delete(listener);
+      },
+      () => mockSnapshot,
+    ),
+}));
+// The app's language is Bloom's locale too (BloomProvider's `locale`): the same `es` i18next has.
+jest.mock('@oxy.so/bloom/locale', () => ({
+  ...jest.requireActual('@oxy.so/bloom/locale'),
+  useBloomLocale: () => 'es',
+}));
 jest.mock('@oxy.so/bloom/video-playback', () => ({
   ...jest.requireActual('@oxy.so/bloom/video-playback'),
   useViewableVisible: () => true,
@@ -32,7 +57,7 @@ const links = () =>
     (node) => node.props.accessibilityRole === 'link' && typeof node.props.onPress === 'function',
   );
 beforeEach(() => {
-  mockSnapshot = { status: 'loading' };
+  setMockSnapshot({ status: 'loading' });
   jest.clearAllMocks();
 });
 afterEach(() => {
@@ -54,14 +79,14 @@ it('reserves space but offers no outgoing action until current facts are ready',
 
 it('uses the canonical formatter, shows sold state, and removes both price and handoff on expiry', () => {
   const formatPrice = jest.fn(() => '129,00 €');
-  mockSnapshot = {
+  setMockSnapshot({
     status: 'ready',
     value: {
       product: { title: 'Current item', availability: 'sold', primaryImage: null },
       url: 'https://mercaria.co/products/p1',
       formatPrice,
     },
-  };
+  });
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   act(() => {
     renderer = TestRenderer.create(
@@ -77,24 +102,24 @@ it('uses the canonical formatter, shows sold state, and removes both price and h
   expect(stopPropagation).toHaveBeenCalled();
   expect(open).toHaveBeenCalledWith('https://mercaria.co/products/p1');
   expect(commerceService.recordMetric).toHaveBeenCalledWith('posts', 'post-1', 'handoff');
-  mockSnapshot = { status: 'loading' };
+  setMockSnapshot({ status: 'loading' });
   act(() => renderer.update(<CommerceCard referenceId="mercaria:product:p1" postId="post-1" />));
   expect(screen()).not.toContain('129,00 €');
   expect(screen()).not.toContain('Current item');
   expect(links()).toHaveLength(0);
-  mockSnapshot = { status: 'unavailable' };
+  setMockSnapshot({ status: 'unavailable' });
   act(() => renderer.update(<CommerceCard referenceId="mercaria:product:p1" postId="post-1" />));
   expect(screen()).toContain('currently unavailable');
 });
 
 it('renders collection handoff without fabricating product pricing', () => {
-  mockSnapshot = {
+  setMockSnapshot({
     status: 'ready',
     value: {
       collection: { title: 'A collection', image: null },
       url: 'https://mercaria.co/collections/c1',
     },
-  };
+  });
   act(() => {
     renderer = TestRenderer.create(<CommerceCard referenceId="mercaria:collection:c1" />);
   });
