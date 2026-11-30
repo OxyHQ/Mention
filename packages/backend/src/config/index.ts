@@ -469,6 +469,17 @@ const environmentSchema = z
      */
     FEDERATION_HANDLE_DOMAIN: optionalDomain,
     FEDERATION_HANDLE_DOMAIN_ACCOUNTS: handleDomainAccounts,
+    /**
+     * An ActivityPub `Move` between two identities of this instance
+     * (`connectors/activitypub/federationMove.ts`). On the NEW identity,
+     * `FEDERATION_ALSO_KNOWN_AS_DOMAIN` is the old domain every actor lists in
+     * `alsoKnownAs`. On the OLD identity, `FEDERATION_MOVED_TO_DOMAIN` is the new
+     * domain the accounts in `FEDERATION_MOVED_TO_ACCOUNTS` (usernames or `all`)
+     * publish as `movedTo`. All off by default.
+     */
+    FEDERATION_ALSO_KNOWN_AS_DOMAIN: optionalDomain,
+    FEDERATION_MOVED_TO_DOMAIN: optionalDomain,
+    FEDERATION_MOVED_TO_ACCOUNTS: handleDomainAccounts,
     OXY_IDENTITY_APEX: optionalDomain,
     FEDERATION_ENABLED: booleanFromEnv(true),
     FEDERATION_MAX_CONTENT_LENGTH: integerFromEnv(50_000, {
@@ -1228,6 +1239,9 @@ export const config = {
      */
     handleDomain: environment.FEDERATION_HANDLE_DOMAIN ?? environment.FEDERATION_DOMAIN,
     handleDomainAccounts: environment.FEDERATION_HANDLE_DOMAIN_ACCOUNTS,
+    alsoKnownAsDomain: environment.FEDERATION_ALSO_KNOWN_AS_DOMAIN,
+    movedToDomain: environment.FEDERATION_MOVED_TO_DOMAIN,
+    movedToAccounts: environment.FEDERATION_MOVED_TO_ACCOUNTS,
     oxyIdentityApex: environment.OXY_IDENTITY_APEX,
     enabled: environment.FEDERATION_ENABLED,
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
