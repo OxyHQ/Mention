@@ -23,7 +23,13 @@ import { and, sql, type SQL } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
 import { postMedia } from '../../../../db/schema/postContent';
 import { postEngagementRanks, posts } from '../../../../db/schema/posts';
-import { FeedQueryBuilder, excludeSeenSql } from '../../../../utils/feedQueryBuilder';
+import {
+  FeedQueryBuilder,
+  excludeSeenSql,
+  notARepostSql,
+  notCollapsedCrosspostSql,
+} from '../../../../utils/feedQueryBuilder';
+import { discoverySafeSql } from '../../feedSafety';
 import { logger } from '../../../../utils/logger';
 import { isStatementTimeout, withStatementTimeout } from '../../../../utils/withStatementTimeout';
 import type { FeedEngineContext } from '../types';
@@ -193,10 +199,11 @@ export function popularVideoScanKey(ctx: FeedEngineContext): string {
  * cheaper of two equal pages.
  *
  * The rows counted are the side table's (listed, positively ranked, `has_video`)
- * joined to their video media under the lane's media rule (width, height,
- * withheld, the duration floor). What it cannot see (a sensitive or collapsed
- * post, a reader's seen set) only removes rows, which is what the margin of
- * four pages is for.
+ * that the lane can serve: joined to `posts` for its own conditions (not a
+ * collapsed crosspost, not a repost, discovery-safe) and to their video media
+ * under the lane's media rule (width, height, withheld, the duration floor).
+ * What it cannot see (a reader's seen set) only removes rows, which is what the
+ * margin of four pages is for.
  */
 const TAIL_ROWS = 124;
 /** The page size the margin is measured in; a bigger page reads with the single query. */
@@ -245,9 +252,11 @@ function tailModelSql(): SQL {
   return sql`with v as (
       select r.post_id, r.engagement_rank as rank, r.languages, ${flags}
       from ${ranks} r
+      join ${posts} on ${posts.id} = r.post_id
       join post_media m on m.post_id = r.post_id and m.type = 'video'
         and m.width > 0 and m.height > 0 and m.withheld is null
       where r.has_video and r.engagement_rank > 0
+        and ${notCollapsedCrosspostSql()} and ${notARepostSql()} and ${discoverySafeSql()}
       group by r.post_id, r.engagement_rank, r.languages
     )
     select * from (${tails}) t where t.tail is not null`;
