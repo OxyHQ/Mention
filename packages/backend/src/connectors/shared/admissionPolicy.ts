@@ -23,7 +23,7 @@
 import { config } from '../../config';
 import { distinctRemoteActorUris, type FollowStatus } from '../../db/federation/followRepository';
 import type { FederationImportReason } from '../../db/schema/federationImports';
-import { judgeBatch } from '../../services/quality/batch';
+import { judgeImports, type StoredHistories } from '../../services/quality/consume/importHistory';
 import type { JunkReason, QualityPost } from '../../services/quality/judge';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
@@ -186,19 +186,23 @@ export function admitImports<T extends AdmissionCandidate>(
     origin: ImportOrigin;
     unrequested: ReadonlySet<string>;
     alreadyRead?: number;
+    /** Account notes held for these authors (`QUALITY_SIGNALS`). */
+    storedHistories?: StoredHistories;
   },
 ): readonly T[] {
   const mode = config.federation.importAdmission;
   if (mode === 'off') return candidates;
-  const { road, origin, unrequested, alreadyRead = 0 } = context;
+  const { road, origin, unrequested, alreadyRead = 0, storedHistories } = context;
 
   const judged = candidates.filter((candidate) => unrequested.has(candidate.authorUri));
-  const verdicts = judgeBatch(
+  const verdicts = judgeImports(
     judged.map((candidate) => ({
       authorKey: candidate.authorUri,
       isReply: candidate.isReply,
       post: readCandidate(candidate),
     })),
+    storedHistories,
+    (index) => !judged[index].stored,
   );
   const verdictOf = new Map(judged.map((candidate, index) => [candidate, verdicts[index]]));
   const readOf = new Map<string, number>();

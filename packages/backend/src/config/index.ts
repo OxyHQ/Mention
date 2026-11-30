@@ -633,6 +633,17 @@ const environmentSchema = z
     ),
     /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
     QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
+    /**
+     * Whether recommendations, ranking, search and import consult what the judge
+     * and outside signals hold (`services/quality/consume/`): `off` (default)
+     * reads nothing, `shadow` reads and counts what would change, `enforce`
+     * applies it. Rows exist only while `QUALITY_STORE` or another writer made
+     * them.
+     */
+    QUALITY_SIGNALS: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -1417,6 +1428,8 @@ export const config = {
     /** See `QUALITY_STORE` above. */
     store: environment.QUALITY_STORE,
     accountReview: environment.QUALITY_ACCOUNT_REVIEW,
+    /** See `QUALITY_SIGNALS` above. */
+    signals: environment.QUALITY_SIGNALS,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,

@@ -286,8 +286,7 @@ current rules.
   `QUALITY_ACCOUNT_REVIEW=false` stops it.
 - **`quality_signals`** holds revocable outside judgements (`jury`, `viewer`).
   Nothing records one yet.
-- Nothing consumes verdicts, grades or signals yet. Whatever does must keep the
-  rule of the screen: a note never hides what a reader chose to see.
+- Who reads them: [consulting the evidence](#consulting-the-evidence-quality_signals).
 
 Writes wait 30 s in memory, are compared with what is held, and are dropped
 rather than queued past a per-task hourly budget of rows written
@@ -320,6 +319,57 @@ asks for the tables to be dropped. Without this code nothing erases
 expires the notes, so empty both after the revert is deployed:
 `truncate table account_quality, quality_signals;`. `post_quality` names no
 account and its rows still go with their posts.
+
+### Consulting the evidence (`QUALITY_SIGNALS`)
+
+`packages/backend/src/services/quality/standing.ts` reads the stored rows into
+one answer for every consumer; `services/quality/consume/` fetches them.
+
+| Value           | Read                     | Applied                                           |
+| --------------- | ------------------------ | ------------------------------------------------- |
+| `off` (default) | nothing                  | nothing                                           |
+| `shadow`        | the evidence of each use | nothing: `quality_signals_effect_total` counts it |
+| `enforce`       | the same                 | the table below                                   |
+
+**Precedence.** A standing jury ruling beats a model's verdict (`vision` rows of
+`post_quality`), which beats the rules', in both directions: a model's `keep`
+overrules them. A stored verdict older than seven days, or of another revision,
+says nothing.
+
+| Consumer        | Under `enforce`                                                                                                                                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recommendations | A stranger's post a jury or a model holds as junk is left out; one a model cleared passes. When an account's history cannot be read in time, a stored rules verdict answers for its picture.                                                                               |
+| Ranking         | A stranger's post ranks lower by its account: linearly from half of the account note being junk, down to 0.6 when all of it is; times 0.5 for an account a jury ruled against whole or on two posts. Never removed for it. An account without a note or a ruling weighs 1. |
+| Search          | Nothing is removed. On a plain word search, posts held as junk move below the rest of the same page. `from:`, `to:`, a quoted phrase, the reader's own posts and followed authors and communities are left in order; so is the page when follows cannot be read.           |
+| Import          | Only posts on probation, as before. When a read is too small to show an account's image history, its stored note answers. A ruling against an account drops none of its posts: each is judged by what it is.                                                               |
+
+**What is never touched.** Everything the screen exempts stays exempt
+(`mtn/feed/recommendation/viewerChoice.ts`): a note or a signal never hides or
+lowers what a reader chose. Following, profiles, lists, saved, direct links,
+threads and notifications consult nothing.
+
+**Where ranking weighs.** Ranked pages and ranked sessions, whose order the
+engine decides. The popular fallback and a pre-scored page served without a
+session keep their order: their cursor is the score.
+
+**Expected effect on the labelled set.** None of the three rules changes, and
+the screen leaves out at least what it left out before: stored evidence only adds
+rejections, except a model's `keep`, and no model writes one yet. The weights are
+not measured against the labels and move order, not membership: read `shadow`
+(`effect="weigh"`) and sample what they would lower before `enforce`.
+
+**Cost and failure.** One transaction per screened page with two primary-key
+lookups (`post_quality` by the page's posts, `account_quality` by their
+authors); jury rulings are read whole, at most 5,000, once a minute per task, so
+an appeal is felt within a minute; a search adds the same lookup of its page; an
+import read adds one join of `federated_actors.uri` to `account_quality`. Every
+statement has a 500 ms timeout. A failed read leaves the decision as it is with
+the switch `off`, is counted in `quality_evidence_unavailable_total{consumer}`,
+and rests that task's reads, longer each time in a row.
+
+**Switching.** As `QUALITY_STORE`: name `QUALITY_SIGNALS` in
+`TASK_ENV_OVERRIDES_JSON` and deploy. There is little to consult unless
+`QUALITY_STORE` has been writing.
 
 **Search is Postgres full-text.**
 `postContentVariants.searchVector` is a generated `tsvector` column,

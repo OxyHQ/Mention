@@ -1,7 +1,8 @@
 /** The rows of `account_quality`: one note per account the judge has read. */
 
-import { and, eq, inArray, lt, notInArray, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, lt, notInArray, sql } from 'drizzle-orm';
 import type { DatabaseOrTransaction } from '../postgres';
+import { federatedActors } from '../schema/federation';
 import { posts } from '../schema/posts';
 import { accountQuality } from '../schema/quality';
 
@@ -16,6 +17,32 @@ export async function findAccountNotes(
     .select()
     .from(accountQuality)
     .where(inArray(accountQuality.oxyUserId, [...oxyUserIds]));
+}
+
+/**
+ * The notes of remote accounts, by the actor URI (or DID) an import knows them
+ * by: one unique-index probe of `federated_actors` and one of this table's key
+ * per URI.
+ */
+export function actorAccountNotesQuery(
+  input: { actorUris: readonly string[]; revision: number; reviewedAfter: Date },
+  executor: DatabaseOrTransaction,
+) {
+  return executor
+    .select({
+      uri: federatedActors.uri,
+      sample: accountQuality.sample,
+      shortCaptionImages: accountQuality.shortCaptionImages,
+    })
+    .from(federatedActors)
+    .innerJoin(accountQuality, eq(accountQuality.oxyUserId, federatedActors.oxyUserId))
+    .where(
+      and(
+        inArray(federatedActors.uri, [...input.actorUris]),
+        eq(accountQuality.revision, input.revision),
+        gt(accountQuality.reviewedAt, input.reviewedAfter),
+      ),
+    );
 }
 
 /**

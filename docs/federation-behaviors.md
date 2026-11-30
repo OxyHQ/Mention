@@ -668,6 +668,9 @@ is `enforce`.
   their own non-reply notes in the same page; fewer than `imageFarm.minSample` rejects
   nothing.
 
+**A stored account note** can answer a read too small to show an account's image history, under
+`QUALITY_SIGNALS` ([feed ranking](./feed-ranking.md#consulting-the-evidence-quality_signals)).
+
 **A note the judge cannot read** (its reading throws) is kept under `enforce`: unknown is
 never junk, and the importer still decides about it.
 

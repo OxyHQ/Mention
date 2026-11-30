@@ -60,6 +60,7 @@ import { isVariedPage, screensRecommendations, varietyUnitOf } from '../recommen
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
+import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
 import { feedModuleRegistry, type FeedModuleRegistry } from './FeedModuleRegistry';
 import type {
@@ -693,6 +694,8 @@ export class FeedEngine {
         }
         const body = screen.bodies.get(id);
         if (body !== undefined) post._recommendationText = body;
+        const weight = screen.weights.get(id);
+        if (weight !== undefined) post._qualityWeight = weight;
 
         if (!isTrusted) post._discovery = true;
         if (applyGate) {
@@ -963,7 +966,9 @@ export class FeedEngine {
         state.scannedIds = [
           ...new Set([...state.scannedIds, ...batch.scanned.map((post) => post.id)]),
         ];
-        candidates.push(...ranked.filter((post) => !delivered.has(post.id)));
+        candidates.push(
+          ...ranked.filter((post) => !delivered.has(post.id)).map(applyQualityWeight),
+        );
       } catch (error) {
         // A further window only refills: losing it must not lose the page a
         // recommendation surface already holds. The window is offered again.
@@ -1293,7 +1298,7 @@ export class FeedEngine {
       });
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
-        const candidate = toRankedCandidate(post);
+        const candidate = toRankedCandidate(applyQualityWeight(post));
         if (candidate) ranked.push(candidate);
       }
 

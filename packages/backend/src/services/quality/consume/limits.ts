@@ -1,0 +1,9 @@
+/** Every bound on what consulting the stored evidence costs the shared database. */
+export const QUALITY_CONSUME_LIMITS = {
+  /** `statement_timeout` of every read: a page waits for it, so it is short. */
+  readTimeoutMs: 500,
+  /** How long a task keeps the jury rulings it read. */
+  juryTtlMs: 60 * 1000,
+  /** The newest rulings read; older ones past this say nothing. */
+  maxRulings: 5000,
+} as const;
