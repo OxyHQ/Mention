@@ -17,6 +17,8 @@ const CRAWLERS = [
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)',
   'Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)',
   'Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)',
+  'Mozilla/5.0 (compatible; Baiduspider-render/2.0; +http://www.baidu.com/search/spider.html)',
+  'Baiduspider-image+(+http://www.baidu.com/search/spider.htm)',
   'DuckDuckBot/1.1; (+http://duckduckgo.com/duckduckbot.html)',
   'Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)',
   'Mozilla/5.0 (compatible; Qwantbot/1.0; +https://help.qwant.com/bot/)',
