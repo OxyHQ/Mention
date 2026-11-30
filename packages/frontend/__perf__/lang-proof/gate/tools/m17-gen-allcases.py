@@ -1342,11 +1342,15 @@ async function traceOf(renderer: TestRenderer.ReactTestRenderer, label: string, 
     const p = list.props as Record<string, unknown>;
     const data = (p.data as unknown[] | undefined) ?? [];
     const keyOf = p.keyExtractor as ((item: unknown, index: number) => string) | undefined;
-    out.push(`list ${n}: ${data.length} items, keyboardShouldPersistTaps ${String(p.keyboardShouldPersistTaps)}`);
+    // Each engine setting as the engine applies it: React Native's default where the prop is unset
+    // (ScrollView's keyboardShouldPersistTaps 'never' and showsVerticalScrollIndicator true,
+    // VirtualizedList's onEndReachedThresholdOrDefault 2), so `undefined` and an explicit default
+    // compare equal and any other value shows as itself (lang-mention-26).
+    out.push(`list ${n}: ${data.length} items, keyboardShouldPersistTaps ${String(p.keyboardShouldPersistTaps ?? 'never')}`);
     // The engine's settings a list's extras map to (lang-mention-26): its end threshold and its
     // indicator, and the box it is laid out in: the scroll host's own sizing and each ancestor
     // host's, up to the case's root (a class the TS gave, or a Bloom frame the .bloom gave).
-    out.push(`onEndReachedThreshold ${String(p.onEndReachedThreshold)}, showsVerticalScrollIndicator ${String(p.showsVerticalScrollIndicator)}`);
+    out.push(`onEndReachedThreshold ${String(p.onEndReachedThreshold ?? 2)}, showsVerticalScrollIndicator ${String(p.showsVerticalScrollIndicator ?? true)}`);
     out.push(`box: ${boxOf(list)}`);
     out.push(`keys: ${data.map((item, i) => (keyOf ? keyOf(item, i) : String(i))).join(' ')}`);
     const cells = cellsOf(list);
