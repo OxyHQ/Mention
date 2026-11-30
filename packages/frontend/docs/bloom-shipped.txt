@@ -19,3 +19,7 @@ components/settings/pages/external-media.bloom
 components/settings/pages/privacy/hide-counts.bloom
 components/settings/pages/privacy/tags-mentions.bloom
 components/widgets/WhoToFollowWidget.bloom
+
+# Route proof (compiler 1.14.0): one route file, migrated from the TS (JS codemod 0.9.0, then
+# `bloom migrate`). Expo Router finds it through `app/(app)/insights.tsx` beside it.
+app/(app)/insights.bloom

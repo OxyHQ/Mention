@@ -1,38 +1,12 @@
-import type React from 'react';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen } from '@oxy.so/bloom/screen';
-import { useTranslation } from 'react-i18next';
-import { SEO } from '@/components/SEO';
-import LazyInsightsView from '@/components/insights/LazyInsightsView';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { InsightsScreen } from './insights.bloom';
 
 /**
- * The VIEWER's own insights.
- *
- * The dashboard itself lives in `InsightsView`, loaded on demand through
- * `LazyInsightsView`, which a channel's operators render too at
- * `/c/<handle>/insights`. This route is the difference between the two: it
- * names no subject, so every read is about the signed-in account.
+ * The `/insights` route. The screen is `insights.bloom`, beside this file; this file is only what
+ * Expo Router needs to find it: expo-router's route discovery (`expo-router/_ctx*`) matches
+ * `.[tj]sx?` files only, so a `.bloom` module under `app/` is not a route by itself, and a route's
+ * default export must be a React component, where a Bloom view is a node factory.
  */
-const InsightsScreen: React.FC = () => {
-  const { t } = useTranslation();
-
-  return (
-    <>
-      <SEO title={t('seo.insights.title')} description={t('seo.insights.description')} />
-      <Screen
-        scroll="auto"
-        header={
-          <PageHeader
-            title={t('insights.title')}
-            presentation="floating"
-            backLabel={t('common.back', { defaultValue: 'Back' })}
-          />
-        }
-      >
-        <LazyInsightsView />
-      </Screen>
-    </>
-  );
-};
-
-export default InsightsScreen;
+export default function InsightsRoute() {
+  return toElement(InsightsScreen());
+}
