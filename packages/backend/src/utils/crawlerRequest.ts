@@ -56,6 +56,11 @@ const NAMED_CRAWLERS = [
   'duckduckbot',
   'duckassistbot',
   'seznambot',
+  // Naver's crawler; with its `/` so the word itself matches nothing else.
+  'yeti/',
+  'qwant-news',
+  // Yahoo's `Slurp` carries no version.
+  'slurp',
   // Link unfurlers.
   'facebookexternalhit',
   'facebookcatalog',
