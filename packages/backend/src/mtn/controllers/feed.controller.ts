@@ -54,7 +54,7 @@ import { UserPrivacyManager } from '../UserPrivacyManager';
 import { trackFeedInteractions } from '../feed/FeedInteractionTracker';
 import { parseFeedInteractionBatch } from '../feed/interactionTelemetry';
 import { federatedProfileSync } from '../../connectors/federatedProfileSync';
-import type { ProfileViewer } from '../../connectors/profileViewAdmission';
+import { type ProfileViewer, profileViewerOf } from '../../connectors/profileViewAdmission';
 import { ownerHasProfileAffectingLane } from '../../services/feed/laneVisibility';
 import { logger } from '../../utils/logger';
 import { recordFeedFailure } from '../feed/feedMetrics';
@@ -299,6 +299,16 @@ async function readPreviousRulesPage(key: string, requestLanguages: RequestLangu
   }
 }
 
+/** The author whose profile's FIRST page this request is, or undefined for any other page. */
+function firstAuthorPageOf(
+  descriptor: FeedDescriptor,
+  cursor: string | undefined,
+): string | undefined {
+  if (cursor) return undefined;
+  const { source, params } = parseFeedDescriptor(descriptor);
+  return source === 'author' ? params[0] || undefined : undefined;
+}
+
 /**
  * An author feed served EMPTY on its FIRST page is how a federated profile gets
  * discovered: nobody has imported that actor's posts yet. Hand the author to the
@@ -327,10 +337,7 @@ async function resolveAuthorFeedPending(
   response: SlicedFeedResponse,
   viewer: ProfileViewer,
 ): Promise<boolean> {
-  if (cursor) return false;
-  const { source, params } = parseFeedDescriptor(descriptor);
-  if (source !== 'author') return false;
-  const authorId = params[0];
+  const authorId = firstAuthorPageOf(descriptor, cursor);
   if (!authorId) return false;
   if (response.items.length > 0) {
     // A profile that already has posts is refreshed in the background, so an
@@ -726,12 +733,17 @@ class MtnFeedController {
       // imported yet — hand it to the federation layer (background sync) and
       // report `pending` so the client polls rather than showing an empty
       // profile. No-op for every other descriptor and for pages that have items.
-      const pending = await resolveAuthorFeedPending(descriptor, cursor, response, {
-        signedIn: Boolean(currentUserId),
-      });
+      const viewer = profileViewerOf(req);
+      const pending = await resolveAuthorFeedPending(descriptor, cursor, response, viewer);
       if (pending) {
         response.pending = true;
       }
+      // A crawler's view of an empty profile imports nothing, so its page is not
+      // kept for people: the next signed-out reader builds one and starts the import.
+      const crawlerEmptyProfile =
+        viewer.crawler &&
+        response.items.length === 0 &&
+        firstAuthorPageOf(descriptor, cursor) !== undefined;
 
       // Plan this page's recommendation-card placements. Pure, synchronous, and
       // I/O-free (it reads the already-truncated slices and the follow count the
@@ -777,7 +789,7 @@ class MtnFeedController {
       // resort, unless a clean one is already kept. While Oxy was unwell most
       // builds came out like this, nothing was ever kept, and every anonymous
       // reader waited for a build of their own.
-      if (anonCacheKey && !response.pending) {
+      if (anonCacheKey && !response.pending && !crawlerEmptyProfile) {
         const entry: AnonFeedEntry = {
           page: response,
           revisions: hydrationRevisions?.revisions ?? {},

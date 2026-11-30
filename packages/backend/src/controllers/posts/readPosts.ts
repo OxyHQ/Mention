@@ -30,6 +30,7 @@ import { listPostCorrections } from '../../db/posts/postCorrectionsRepository';
 import { POST_PAGE_LIMIT } from './postPageBounds';
 import { resolveViewerPrivacyAndGraph } from '../../utils/privacyHelpers';
 import { getOrLoadPostRecord } from '../../services/posts/postDetailCache';
+import { profileViewerOf } from '../../connectors/profileViewAdmission';
 import { importRemoteEngagementOnView } from '../../connectors/remoteEngagementImport';
 
 // Get all posts
@@ -115,8 +116,9 @@ export const getPostById = async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ message: 'Post not available' });
     }
 
-    // A viewed Bluesky post learns which known accounts engaged with it (detached).
-    importRemoteEngagementOnView(post);
+    // A viewed Bluesky post learns which known accounts engaged with it (detached);
+    // a crawler's view imports nothing.
+    if (!profileViewerOf(req).crawler) importRemoteEngagementOnView(post);
 
     res.json(hydratedPost);
   } catch (error) {

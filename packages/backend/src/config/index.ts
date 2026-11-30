@@ -520,6 +520,21 @@ const environmentSchema = z
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
     /**
+     * The request header the edge sets to `1` (or `true`) for a verified bot,
+     * e.g. a Cloudflare Transform Rule on `cf.client.bot`. A crawler's profile
+     * view serves what is stored and imports nothing, in every policy mode
+     * (`utils/crawlerRequest.ts`), so the header can only ever reduce work.
+     */
+    CRAWLER_SIGNAL_HEADER: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9-]+$/, 'CRAWLER_SIGNAL_HEADER must be a header name')
+        .default('x-verified-bot'),
+    ),
+    /**
      * The minimum an inbound HTTP Signature must cover at the `/ap` inboxes:
      * `off` applies none, `report` (default) gives the same verdicts as `off`
      * and counts what falls short, `enforce` refuses it. `enforce` needs at
@@ -1285,6 +1300,7 @@ export const config = {
     importAdmission: environment.FEDERATION_IMPORT_ADMISSION,
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     profileViewPolicy: environment.FEDERATION_PROFILE_VIEW_POLICY,
+    crawlerSignalHeader: environment.CRAWLER_SIGNAL_HEADER,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     originTotals: environment.FEDERATION_ORIGIN_TOTALS,
     originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,

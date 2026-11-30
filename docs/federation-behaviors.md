@@ -876,13 +876,20 @@ Thresholds: `MtnConfig.federation.profileView`.
 - **`GET /federation/actor/posts`** keeps the cooldown in every mode: the sync stamp, which its
   sync now writes, and the claim. `syncing` is true only for a sync starting or running. The
   signed-out budget applies under `enforce`.
+- **A known crawler** (`utils/crawlerRequest.ts`), in every mode: a signed-out request whose
+  User-Agent names a search, SEO, AI crawler or link unfurler, or that carries
+  `CRAWLER_SIGNAL_HEADER` (default `x-verified-bot`, set by a Cloudflare Transform Rule on
+  `cf.client.bot`) as `1` or `true`. It gets the stored profile and posts and starts none of the
+  work above, nor a Bluesky post's engagement import; it is never `pending` or `syncing`, and its
+  empty profile page is not kept in the anonymous feed cache. A spoofed match only costs its
+  sender freshness.
 - Unchanged: the inbox's crawl of an account that interacts with local content, the periodic
   sweep and syncs of followed accounts, and the discovery backfill.
 
 **Measuring.** `federation_profile_view_total` (CloudWatch EMF) counts each question with `mode`,
-`work` (`posts`, `graph_profile`, `graph_connections`, `starter_feeds`, `history`), `viewer` and
-`decision` (`run`, `running`, `cooling`, `over_global`, `over_host`, `unavailable`,
-`not_requested`). In `shadow` a refused view still reads and stamps the account, so refusals are
+`work` (`posts`, `graph_profile`, `graph_connections`, `starter_feeds`, `history`), `viewer`
+(`signed_in`, `signed_out`, `crawler`) and `decision` (`run`, `running`, `cooling`, `over_global`,
+`over_host`, `unavailable`, `not_requested`, `crawler`). In `shadow` a refused view still reads and stamps the account, so refusals are
 counted once where `enforce` would count every later view of it.
 
 ```
