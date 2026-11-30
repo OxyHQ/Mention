@@ -101,6 +101,7 @@ import {
   seedFollow,
 } from '../helpers/federationFixtures';
 import { createMemoryRedis } from '../helpers/memoryRedis';
+import { drainBackgroundWork, trackedBackgroundWorkCount } from '../../runtime/backgroundWork';
 
 const scope = federationScope('profile-view-policy');
 const redis = createMemoryRedis();
@@ -189,8 +190,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await settle();
+  // Every read a test's views started has ended before the next test: they are
+  // tracked (`trackBackgroundWork`), so this waits for exactly them rather than
+  // for a fixed time a slow runner can outlast.
   vi.useRealTimers();
+  await drainBackgroundWork(10_000);
   Object.assign(config.federation, configured);
 });
 
@@ -332,6 +336,34 @@ describe('an enforced profile view', () => {
       importReason: 'requested_profile',
       anonymousViewer: false,
     });
+  });
+
+  it('tracks the read a view starts until it ends, so a drain waits for it', async () => {
+    await seedRemote();
+    let release: (() => void) | undefined;
+    mocks.syncProfileOutbox.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(outboxRead);
+        }),
+    );
+
+    expect(await view('remote', SIGNED_OUT)).toBe(true);
+    await settle(() => expect(release).toBeDefined());
+    expect(trackedBackgroundWorkCount()).toBeGreaterThan(0);
+
+    let drained = false;
+    const drain = drainBackgroundWork(10_000).then((complete) => {
+      drained = true;
+      return complete;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(drained).toBe(false);
+
+    release?.();
+    await expect(drain).resolves.toBe(true);
+    expect(trackedBackgroundWorkCount()).toBe(0);
+    expect(await view('remote', SIGNED_OUT)).toBe(false);
   });
 
   it('is pending while the admitted read runs', async () => {
