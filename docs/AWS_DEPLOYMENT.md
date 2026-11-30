@@ -156,12 +156,12 @@ or the remote bytes themselves. When a Cache Rule caches them at the edge,
 federated media Mention stops serving for a policy reason leaves the edge at once,
 on both API hosts (`packages/backend/src/services/media/mediaEdgePurge.ts`):
 
-| Removal                                                                        | Where                                              |
-| ------------------------------------------------------------------------------ | -------------------------------------------------- |
-| A blocked domain's content purged (the domain, and the off-domain media of its posts) | `scripts/purgeBlockedDomainContent.ts` (manual and automatic) |
-| The proxy refusing a blocked host (`media_proxy_blocked_host_total`), once a day per host | `routes/media.ts`                                  |
-| A moderation restrict of a post                                                | `ModerationEnforcementService.ts`                  |
-| An account erased or a channel deleted, batch by batch                         | `erasePosts.ts`, `channelCascadeQueries.ts`        |
+| Removal                                                                                   | Where                                                         |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A blocked domain's content purged (the domain, and the off-domain media of its posts)     | `scripts/purgeBlockedDomainContent.ts` (manual and automatic) |
+| The proxy refusing a blocked host (`media_proxy_blocked_host_total`), once a day per host | `routes/media.ts`                                             |
+| A moderation restrict of a post                                                           | `ModerationEnforcementService.ts`                             |
+| An account erased or a channel deleted, batch by batch                                    | `erasePosts.ts`, `channelCascadeQueries.ts`                   |
 
 It purges by cache tag, not by URL. Each response carries `Cache-Tag:
 mention-media-url:<hash of the remote URL>` and `mention-media-host:<host>` for the
