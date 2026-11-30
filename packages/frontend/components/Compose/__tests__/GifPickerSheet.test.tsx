@@ -113,11 +113,9 @@ it('shows a failed search with a retry action instead of stale trending results'
     tree.root.findAllByType(Text).some((node) => node.props.children === 'compose.gif.loadFailed'),
   ).toBe(true);
   mockGet.mockResolvedValue(result('frog'));
-  const retry = tree.root
-    .findAllByType(Text)
-    .find((node) => node.props.children === 'common.retry');
+  const retry = tree.root.find((node) => node.props.action?.label === 'common.retry');
   await act(async () => {
-    retry?.props.onPress();
+    retry.props.action.onPress();
   });
   await settle();
   expect(ids()).toEqual(['frog']);
