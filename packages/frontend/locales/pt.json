@@ -1131,8 +1131,8 @@
       "usernameChanges": "Alterações do nome de utilizador",
       "website": "Site",
       "trust": "Confiança",
-      "trustLevel": "Nível de confiança",
-      "trustLevelValue": "Nível {{level}} de 4"
+      "trustScore": "Percentual de confiança",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Quem podes conhecer"
@@ -3656,12 +3656,12 @@
   "trust": {
     "explainer": {
       "title": "Selo de confiança",
-      "thisAccount": "Esta conta está no nível {{level}} de 4.",
+      "thisAccount": "Esta conta conquistou {{score}}% de confiança.",
       "meaning": "O selo mostra a reputação que uma conta conquistou: por ser recomendada por pessoas de confiança, por ser uma pessoa real verificada e por ajudar a moderar.",
-      "levels": "Os níveis 1 a 4 são tons do mesmo selo, do cinza ao azul. Quanto mais azul, mais reputação a conta conquistou.",
+      "scale": "O selo mostra um percentual de 1% a 100% conquistado com a reputação. Quanto mais alto, mais azul o selo.",
       "notForSale": "Ninguém pode comprar este selo nem recebê-lo de presente. Ele não está à venda e a equipe não pode concedê-lo. Reflete apenas a reputação conquistada.",
       "noBadge": "Sem selo significa que ainda não há reputação. Não é sinal de má reputação.",
-      "yourLevel": "Para ver o seu nível, olhe o selo ao lado do seu nome no perfil ou abra Confiança em Sobre. Ele sobe à medida que você ganha reputação.",
+      "yourScore": "Para ver o seu percentual, olhe o selo ao lado do seu nome no perfil ou abra Confiança em Sobre. Ele sobe à medida que você ganha reputação.",
       "earnTitle": "O que dá reputação",
       "done": "Entendi"
     }

@@ -66,7 +66,7 @@ export const ChannelHeader = memo(function ChannelHeader({
   username,
   avatarUri,
   galleryShareUrl,
-  trustLevel,
+  trustScore,
   isPrivate,
   privacySettings,
   accountCategories,
@@ -102,7 +102,7 @@ export const ChannelHeader = memo(function ChannelHeader({
         // avatar's left edge — coherent only while the avatar sat at the right
         // end of a row. Inline puts the trust badge beside the channel marker
         // below, so the two facts about this identity read as one cluster.
-        trustLevel={trustLevel}
+        trustScore={trustScore}
         // Not a guess and not a conditional: this component only ever draws a
         // channel (the route canonicalizes anything else away before it
         // renders), so the marker states what the page is.

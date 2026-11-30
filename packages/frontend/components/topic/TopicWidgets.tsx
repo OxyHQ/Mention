@@ -35,7 +35,7 @@ function toProfileCard(user: PostUser): ProfileCardData {
     username: user.username,
     name: user.name,
     avatar: user.avatar,
-    trustLevel: user.trustLevel,
+    trustScore: user.trustScore,
     isFederated: user.isFederated,
     kind: user.kind,
     character: user.character,
