@@ -2164,6 +2164,11 @@
       "threshold": "Threshold",
       "signInRequired": "Sign in to tune your For You feed",
       "signInRequiredDesc": "Adjust which quality, engagement, and content filters shape your discovery feed.",
+      "lessLikeThis": {
+        "title": "Posts you asked to see less of",
+        "unavailable": "This post is no longer available",
+        "loadFailed": "Could not load them"
+      },
       "categories": {
         "quality": "Quality",
         "engagement": "Engagement",
@@ -2401,6 +2406,12 @@
     "deletePost": "Delete post",
     "deleteConfirmMessage": "Are you sure you want to delete this post? This action cannot be undone.",
     "cancel": "Cancel",
+    "lessLikeThis": "Show less like this",
+    "lessLikeThisDone": "Got it. Thanks for telling us.",
+    "lessLikeThisUndo": "Undo",
+    "lessLikeThisUndone": "Undone. The post returns when the feed refreshes.",
+    "lessLikeThisFailed": "Could not save that. Try again.",
+    "lessLikeThisUndoFailed": "Could not undo that. Try again.",
     "reportPost": "Report post",
     "copyLink": "Copy link",
     "muteUser": "Mute @{{username}}",

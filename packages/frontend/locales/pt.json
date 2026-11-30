@@ -2187,6 +2187,11 @@
       "threshold": "Limiar",
       "signInRequired": "Inicia sessão para ajustares o teu feed Para ti",
       "signInRequiredDesc": "Ajusta que filtros de qualidade, interação e conteúdo moldam o teu feed de descoberta.",
+      "lessLikeThis": {
+        "title": "Publicações que pediu para ver menos",
+        "unavailable": "Esta publicação já não está disponível",
+        "loadFailed": "Não foi possível carregá-las"
+      },
       "categories": {
         "quality": "Qualidade",
         "engagement": "Interação",
@@ -2427,6 +2432,12 @@
     "deletePost": "Eliminar publicação",
     "deleteConfirmMessage": "Tens a certeza de que queres eliminar esta publicação? Esta ação não pode ser anulada.",
     "cancel": "Cancelar",
+    "lessLikeThis": "Mostrar menos como isto",
+    "lessLikeThisDone": "Entendido. Obrigado por nos dizer.",
+    "lessLikeThisUndo": "Anular",
+    "lessLikeThisUndone": "Anulado. A publicação volta quando o feed for atualizado.",
+    "lessLikeThisFailed": "Não foi possível guardar. Tente novamente.",
+    "lessLikeThisUndoFailed": "Não foi possível anular. Tente novamente.",
     "reportPost": "Denunciar publicação",
     "copyLink": "Copiar ligação",
     "muteUser": "Silenciar @{{username}}",

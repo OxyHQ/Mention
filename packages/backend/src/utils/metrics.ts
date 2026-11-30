@@ -262,6 +262,11 @@ const DEFINITIONS = {
     help: 'What applied CrowdSource decisions did to the jury quality signals, by outcome',
     labelNames: ['outcome'],
   },
+  quality_viewer_signal_total: {
+    kind: 'counter',
+    help: '"Show less like this" said or taken back, and how many people stand behind the post it was said about',
+    labelNames: ['op', 'people'],
+  },
   quality_signals_effect_total: {
     kind: 'counter',
     help: 'What consulting stored notes and signals changed, or in shadow would change, by consumer',

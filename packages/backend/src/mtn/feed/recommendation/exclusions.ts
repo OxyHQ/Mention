@@ -1,15 +1,16 @@
 /**
- * What a recommendation page must not bring back after the screen has run: a post
- * the slicer fetches as thread context, and a post a ranked session still holds
- * from before a ruling. The same exclusions the pool is held to, on the same
- * surfaces and never about an author the reader chose. Every other surface shows
- * whole threads.
+ * What a recommendation page must not show, beyond what the screen left out: a
+ * post the slicer fetches as thread context, and a post a ranked session still
+ * holds from before a ruling or the reader's "less like this". The same
+ * exclusions the pool is held to, on the same surfaces; a ruling never about an
+ * author the reader chose. Every other surface shows whole threads.
  */
 
 import { ruledPostIds } from '../../../services/quality/consume/evidence';
 import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
 import { screensRecommendations } from './policy';
 import { isViewerChoiceUnknown, viewerChoicePredicate } from './viewerChoice';
+import { NO_PREFERENCE, viewerPreferenceFor } from './viewerPreference';
 
 export type PostExclusion = (post: CandidatePost) => boolean;
 
@@ -19,9 +20,13 @@ export async function recommendationExclusion(
   ctx: FeedEngineContext,
 ): Promise<PostExclusion | undefined> {
   if (!screensRecommendations(definition) || isViewerChoiceUnknown(ctx)) return undefined;
-  const ruled = await ruledPostIds();
-  if (ruled.size === 0) return undefined;
+  const [ruled, preference] = await Promise.all([
+    ruledPostIds(),
+    viewerPreferenceFor(definition, ctx),
+  ]);
+  if (ruled.size === 0 && preference === NO_PREFERENCE) return undefined;
   const chosen = viewerChoicePredicate(ctx);
   return (post) =>
-    !chosen(post) && (ruled.has(post.id) || Boolean(post.boostOf && ruled.has(post.boostOf)));
+    preference.excludes(post) ||
+    (!chosen(post) && (ruled.has(post.id) || Boolean(post.boostOf && ruled.has(post.boostOf))));
 }

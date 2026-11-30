@@ -653,6 +653,17 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('off'),
     ),
+    /**
+     * "Show less like this" (`services/quality/store/viewerSignals.ts`): `off`
+     * (default) offers nothing and reads nothing, `shadow` is not offered by the
+     * app but keeps the taps sent and counts what they would change, `enforce`
+     * offers it and applies it to that reader's recommendations. It never changes
+     * anybody else's.
+     */
+    QUALITY_FEEDBACK: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -1475,6 +1486,8 @@ export const config = {
     accountReview: environment.QUALITY_ACCOUNT_REVIEW,
     /** See `QUALITY_SIGNALS` above. */
     signals: environment.QUALITY_SIGNALS,
+    /** See `QUALITY_FEEDBACK` above. */
+    feedback: environment.QUALITY_FEEDBACK,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,

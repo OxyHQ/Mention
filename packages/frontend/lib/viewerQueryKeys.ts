@@ -284,6 +284,12 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.communityNotesRoot(viewerId), 'written'] as const,
   communityNotesRated: (viewerId: ViewerId) =>
     [...viewerQueryKeys.communityNotesRoot(viewerId), 'rated'] as const,
+  /** Whether "show less like this" is offered to this viewer. */
+  lessLikeThisAvailability: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'less-like-this', 'availability'] as const,
+  /** The posts this viewer asked to see less of. */
+  lessLikeThisList: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'less-like-this', 'mine'] as const,
   feedsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'feeds'] as const,
   /**
    * One `<Feed>`'s loaded pages (`hooks/useFeedQuery`): a feed type, the

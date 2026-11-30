@@ -2187,6 +2187,11 @@
       "threshold": "Llindar",
       "signInRequired": "Inicia la sessió per ajustar el teu flux Per a tu",
       "signInRequiredDesc": "Ajusta quins filtres de qualitat, interacció i contingut donen forma al teu flux de descoberta.",
+      "lessLikeThis": {
+        "title": "Publicacions de les quals has demanat veure'n menys",
+        "unavailable": "Aquesta publicació ja no està disponible",
+        "loadFailed": "No s'han pogut carregar"
+      },
       "categories": {
         "quality": "Qualitat",
         "engagement": "Interacció",
@@ -2427,6 +2432,12 @@
     "deletePost": "Suprimeix la publicació",
     "deleteConfirmMessage": "Segur que vols suprimir aquesta publicació? Aquesta acció no es pot desfer.",
     "cancel": "Cancel·la",
+    "lessLikeThis": "Mostra'n menys com aquesta",
+    "lessLikeThisDone": "Entesos. Gràcies per dir-nos-ho.",
+    "lessLikeThisUndo": "Desfés",
+    "lessLikeThisUndone": "Desfet. La publicació torna en actualitzar el canal.",
+    "lessLikeThisFailed": "No s'ha pogut desar. Torna-ho a provar.",
+    "lessLikeThisUndoFailed": "No s'ha pogut desfer. Torna-ho a provar.",
     "reportPost": "Denuncia la publicació",
     "copyLink": "Copia l'enllaç",
     "muteUser": "Silencia @{{username}}",

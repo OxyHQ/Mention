@@ -2164,6 +2164,11 @@
       "threshold": "Eşik",
       "signInRequired": "Sana özel akışını ayarlamak için giriş yap",
       "signInRequiredDesc": "Keşif akışını hangi kalite, etkileşim ve içerik filtrelerinin şekillendireceğini ayarla.",
+      "lessLikeThis": {
+        "title": "Daha az görmek istediğin gönderiler",
+        "unavailable": "Bu gönderi artık kullanılamıyor",
+        "loadFailed": "Yüklenemediler"
+      },
       "categories": {
         "quality": "Kalite",
         "engagement": "Etkileşim",
@@ -2401,6 +2406,12 @@
     "deletePost": "Gönderiyi sil",
     "deleteConfirmMessage": "Bu gönderiyi silmek istediğine emin misin? Bu işlem geri alınamaz.",
     "cancel": "İptal",
+    "lessLikeThis": "Bunun gibilerini daha az göster",
+    "lessLikeThisDone": "Anlaşıldı. Bildirdiğin için teşekkürler.",
+    "lessLikeThisUndo": "Geri al",
+    "lessLikeThisUndone": "Geri alındı. Akış yenilendiğinde gönderi geri gelir.",
+    "lessLikeThisFailed": "Kaydedilemedi. Tekrar dene.",
+    "lessLikeThisUndoFailed": "Geri alınamadı. Tekrar dene.",
     "reportPost": "Gönderiyi bildir",
     "copyLink": "Bağlantıyı kopyala",
     "muteUser": "@{{username}} kullanıcısını sustur",

@@ -2164,6 +2164,11 @@
       "threshold": "阈值",
       "signInRequired": "登录后即可调整“为你推荐”信息流",
       "signInRequiredDesc": "调整哪些质量、互动和内容筛选条件塑造你的发现型信息流。",
+      "lessLikeThis": {
+        "title": "你要求减少显示的帖子",
+        "unavailable": "该帖子已无法查看",
+        "loadFailed": "无法加载"
+      },
       "categories": {
         "quality": "质量",
         "engagement": "互动",
@@ -2401,6 +2406,12 @@
     "deletePost": "删除帖子",
     "deleteConfirmMessage": "确定要删除这条帖子吗？此操作无法撤销。",
     "cancel": "取消",
+    "lessLikeThis": "减少此类内容",
+    "lessLikeThisDone": "好的，感谢你的反馈。",
+    "lessLikeThisUndo": "撤销",
+    "lessLikeThisUndone": "已撤销。刷新信息流后该帖子会重新出现。",
+    "lessLikeThisFailed": "保存失败，请重试。",
+    "lessLikeThisUndoFailed": "撤销失败，请重试。",
     "reportPost": "举报帖子",
     "copyLink": "复制链接",
     "muteUser": "屏蔽 @{{username}}",

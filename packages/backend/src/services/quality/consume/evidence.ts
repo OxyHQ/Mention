@@ -36,7 +36,7 @@ export interface QualityEvidence {
 }
 
 /** Who asked, for the metrics. */
-export type QualityConsumer = 'recommendation' | 'search' | 'import';
+export type QualityConsumer = 'recommendation' | 'search' | 'import' | 'preference';
 
 const reads = new Backoff();
 const rulings = new LocalTtlCache<JuryStanding>({ ttlMs: limits.juryTtlMs, maxEntries: 1 });

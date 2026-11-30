@@ -400,6 +400,7 @@ jobs:
             QUALITY_STORE
             QUALITY_ACCOUNT_REVIEW
             QUALITY_SIGNALS
+            QUALITY_FEEDBACK
             QUEUE_ADMISSION_MODE
           SWITCH_ENV_FEDERATION_DISCOVERY_ADMISSION: ${{ vars.FEDERATION_DISCOVERY_ADMISSION }}
           SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF: ${{ vars.FEDERATION_FOLLOWED_POLL_BACKOFF }}
@@ -416,6 +417,7 @@ jobs:
           SWITCH_ENV_QUALITY_STORE: ${{ vars.QUALITY_STORE }}
           SWITCH_ENV_QUALITY_ACCOUNT_REVIEW: ${{ vars.QUALITY_ACCOUNT_REVIEW }}
           SWITCH_ENV_QUALITY_SIGNALS: ${{ vars.QUALITY_SIGNALS }}
+          SWITCH_ENV_QUALITY_FEEDBACK: ${{ vars.QUALITY_FEEDBACK }}
           SWITCH_ENV_QUEUE_ADMISSION_MODE: ${{ vars.QUEUE_ADMISSION_MODE }}
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise

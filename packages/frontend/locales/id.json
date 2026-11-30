@@ -2164,6 +2164,11 @@
       "threshold": "Ambang batas",
       "signInRequired": "Masuk untuk mengatur feed Untuk Kamu",
       "signInRequiredDesc": "Atur filter kualitas, interaksi, dan konten mana yang membentuk feed penemuanmu.",
+      "lessLikeThis": {
+        "title": "Postingan yang ingin Anda lihat lebih sedikit",
+        "unavailable": "Postingan ini sudah tidak tersedia",
+        "loadFailed": "Tidak dapat memuatnya"
+      },
       "categories": {
         "quality": "Kualitas",
         "engagement": "Interaksi",
@@ -2401,6 +2406,12 @@
     "deletePost": "Hapus postingan",
     "deleteConfirmMessage": "Yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan.",
     "cancel": "Batal",
+    "lessLikeThis": "Tampilkan lebih sedikit yang seperti ini",
+    "lessLikeThisDone": "Dimengerti. Terima kasih sudah memberi tahu kami.",
+    "lessLikeThisUndo": "Urungkan",
+    "lessLikeThisUndone": "Diurungkan. Postingan kembali saat feed disegarkan.",
+    "lessLikeThisFailed": "Tidak dapat menyimpan. Coba lagi.",
+    "lessLikeThisUndoFailed": "Tidak dapat mengurungkan. Coba lagi.",
     "reportPost": "Laporkan postingan",
     "copyLink": "Salin tautan",
     "muteUser": "Bisukan @{{username}}",

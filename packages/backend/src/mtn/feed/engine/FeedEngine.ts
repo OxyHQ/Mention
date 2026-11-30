@@ -61,6 +61,7 @@ import { isVariedPage, screensRecommendations, varietyUnitOf } from '../recommen
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
+import { viewerPreferenceFor, type ViewerPreference } from '../recommendation/viewerPreference';
 import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
 import { feedModuleRegistry, type FeedModuleRegistry } from './FeedModuleRegistry';
@@ -607,7 +608,7 @@ export class FeedEngine {
     const poolNeedsTextMedia = this.needsTextMedia(definition.filters, ctx);
     const gateNeedsTextMedia = this.needsTextMedia(definition.discoveryFilters ?? [], ctx);
     // Independent reads over the same raw window: one wave of round trips.
-    const [bellMatches, gateViews, numberIds, screen] = await Promise.all([
+    const [bellMatches, gateViews, numberIds, screen, preference] = await Promise.all([
       definition.id === 'for_you'
         ? activitySubscriptionMatches(raw, ctx)
         : new Map<string, string[]>(),
@@ -638,6 +639,7 @@ export class FeedEngine {
             definition.id,
           )
         : EMPTY_SCREEN,
+      viewerPreferenceFor(definition, ctx),
     ]);
     const chronological = definition.mode === 'chronological' && !exec.ordered;
     const scanned = chronological ? raw.sort(compareChronological).slice(0, cap - 1) : raw;
@@ -686,6 +688,7 @@ export class FeedEngine {
         if (definition.mode === 'ranked' && cursorExcluded.has(id)) continue;
         const gateView = gateViews.get(id) ?? post;
         if (poolKeeps.some((keep) => !keep(gateView))) continue;
+        if (preference.excludes(post)) continue;
         // Before the candidate takes a pool slot, so a rejection backfills.
         const rejection = screen.rejected.get(id);
         if (rejection) {
@@ -883,6 +886,7 @@ export class FeedEngine {
     );
     const delivered = new Set(state.deliveredIds);
     const excluded = await recommendationExclusion(definition, ctx);
+    const preference = await viewerPreferenceFor(definition, ctx);
     candidates = candidates.filter(
       (post) =>
         !delivered.has(post.id) &&
@@ -985,9 +989,7 @@ export class FeedEngine {
         break;
       }
     }
-    candidates.sort(
-      (a, b) => (b.finalScore ?? 0) - (a.finalScore ?? 0) || b.id.localeCompare(a.id),
-    );
+    candidates = this.orderForReader(candidates, preference);
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
 
     // Slice the bounded pool, then select from the whole result. Deferred
@@ -1070,6 +1072,23 @@ export class FeedEngine {
       hasMore,
       nextCursor,
     };
+  }
+
+  /**
+   * A session's candidates in the order this reader is served them. Their own
+   * preference weighs the ORDER alone and never the score kept in the session, so
+   * a post they were shown less of ranks by what they say today.
+   */
+  private orderForReader(
+    candidates: CandidatePost[],
+    preference: ViewerPreference,
+  ): CandidatePost[] {
+    const ranks = new Map(
+      candidates.map((post) => [post, (post.finalScore ?? 0) * preference.weight(post)]),
+    );
+    return candidates.sort(
+      (a, b) => (ranks.get(b) ?? 0) - (ranks.get(a) ?? 0) || b.id.localeCompare(a.id),
+    );
   }
 
   /**
@@ -1300,9 +1319,13 @@ export class FeedEngine {
               ref.enabled && ref.module === 'safety' && ref.params?.allowViewerPreference === true,
           ),
       });
+      // Read with the pool (`gatherPool`); this is the same answer.
+      const preference = await viewerPreferenceFor(definition, ctx);
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
-        const candidate = toRankedCandidate(applyQualityWeight(post));
+        const weighed = applyQualityWeight(post);
+        if (weighed.finalScore !== undefined) weighed.finalScore *= preference.weight(weighed);
+        const candidate = toRankedCandidate(weighed);
         if (candidate) ranked.push(candidate);
       }
 
@@ -1716,6 +1739,7 @@ export class FeedEngine {
     // lanes have to be applied here too — `neverBlank` reaches it from an
     // authenticated ranked feed, which is exactly the reader who has mutes.
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
+    const preference = await viewerPreferenceFor(definition, ctx);
     const page: CandidatePost[] = [];
     /** Over a variety cap: they fill the page only if nothing else can. */
     const deferred: CandidatePost[] = [];
@@ -1771,6 +1795,7 @@ export class FeedEngine {
         scanned += 1;
         if (numberIds.has(post.id)) continue;
         if (mutedLaneKeep && !mutedLaneKeep(post)) continue;
+        if (preference.excludes(post)) continue;
         const rejection = screen.rejected.get(post.id);
         if (rejection) {
           recordRecommendationRejected(rejection, definition.id);
@@ -1834,7 +1859,11 @@ export class FeedEngine {
         )
       : undefined;
     // Spacing only: the page is the same set, with an author's posts apart.
-    const ordered = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
+    const spaced = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
+    // This path pages on the source's keyset, so what the reader wants less of
+    // moves to the end of ITS page: held back, it would fall behind the cursor.
+    const lowered = new Set(spaced.filter((post) => preference.weight(post) < 1));
+    const ordered = [...spaced.filter((post) => !lowered.has(post)), ...lowered];
 
     const hydrated = await postHydrationService.hydratePosts(ordered, {
       // The authenticated never-blank path reaches here too, and hydrating it as

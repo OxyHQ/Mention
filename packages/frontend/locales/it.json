@@ -2187,6 +2187,11 @@
       "threshold": "Soglia",
       "signInRequired": "Accedi per regolare il tuo feed Per te",
       "signInRequiredDesc": "Regola quali filtri di qualità, interazioni e contenuto modellano il tuo feed di scoperta.",
+      "lessLikeThis": {
+        "title": "Post di cui hai chiesto di vedere meno",
+        "unavailable": "Questo post non è più disponibile",
+        "loadFailed": "Impossibile caricarli"
+      },
       "categories": {
         "quality": "Qualità",
         "engagement": "Interazioni",
@@ -2427,6 +2432,12 @@
     "deletePost": "Elimina post",
     "deleteConfirmMessage": "Sei sicuro di voler eliminare questo post? Questa azione non può essere annullata.",
     "cancel": "Annulla",
+    "lessLikeThis": "Mostra meno contenuti simili",
+    "lessLikeThisDone": "Ricevuto. Grazie per avercelo detto.",
+    "lessLikeThisUndo": "Annulla",
+    "lessLikeThisUndone": "Annullato. Il post ritorna quando il feed si aggiorna.",
+    "lessLikeThisFailed": "Impossibile salvare. Riprova.",
+    "lessLikeThisUndoFailed": "Impossibile annullare. Riprova.",
     "reportPost": "Segnala post",
     "copyLink": "Copia link",
     "muteUser": "Silenzia @{{username}}",
