@@ -879,6 +879,9 @@ const environmentSchema = z
     // An account many people are mentioning may appear in the trends, unless it is a
     // minor or private (Oxy decides) or the person switched it off. The off switch.
     TREND_PEOPLE_ENABLED: booleanFromEnv(true),
+    // Reports which topics a published post carries to Oxy's shared topic
+    // catalogue (ADR 0060), which learns relations from it. The off switch.
+    TOPIC_OBSERVATIONS_ENABLED: booleanFromEnv(true),
 
     DISCOVERY_GATE_ROLLOUT: z.preprocess(
       emptyAsUndefined,
@@ -1578,6 +1581,9 @@ export const config = {
   },
   trendPeople: {
     enabled: environment.TREND_PEOPLE_ENABLED,
+  },
+  topicObservations: {
+    enabled: environment.TOPIC_OBSERVATIONS_ENABLED,
   },
   crowdSource: {
     baseUrl: environment.CROWDSOURCE_BASE_URL,

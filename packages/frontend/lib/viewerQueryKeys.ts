@@ -68,6 +68,8 @@ export const publicQueryKeys = {
    * of it is a separate, viewer-scoped key.
    */
   topicCatalogue: (query: string) => [...PUBLIC_ROOT, 'topic-catalogue', query] as const,
+  /** What the shared catalogue has learned is related to one topic; the same for every reader. */
+  topicRelated: (slug: string) => [...PUBLIC_ROOT, 'topic-related', slug] as const,
   trendingHistory: () => [...PUBLIC_ROOT, 'trending-history'] as const,
   /**
    * The generated summary of one trend, keyed by its TERM (the stable identity)

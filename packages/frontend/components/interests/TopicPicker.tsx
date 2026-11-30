@@ -8,13 +8,18 @@ import {
   type FollowedTopic,
 } from '@/hooks/useTopicFollows';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
-import { topicFollowUri } from '@/services/followGraph';
+import { topicFollowUri, topicSlugFromFollowUri } from '@/services/followGraph';
+import { mergeRelatedTopics } from './relatedTopics';
 import { topicService } from '@/services/topicService';
 import { Button } from '@oxy.so/bloom/button';
 import { Muted } from '@oxy.so/bloom/typography';
 import type { TopicData } from '@oxy.so/core';
 import { resolveFollowPrimaryAction, useAuth, useFollowTarget } from '@oxy.so/services/ui/client';
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
+
+/** How many of the chosen topics are asked for related ones, and how many chips that adds. */
+const MAX_RELATED_SEEDS = 5;
+const MAX_RELATED_CHIPS = 24;
 
 /**
  * The topic grid where selecting a chip FOLLOWS the topic in the user-owned
@@ -53,6 +58,39 @@ export function TopicPicker({ query }: { query: string }) {
 
   const followed = useFollowedTopics();
   const topics = useMemo(() => catalogue.data ?? [], [catalogue.data]);
+
+  // What the shared catalogue has learned is related to the topics already
+  // chosen, offered beside the grid (not while searching, where the person asked
+  // for something specific). Asked for a handful of the chosen topics, not all.
+  const chosenSlugs = useMemo(
+    () =>
+      [...followed.byUri.keys()]
+        .map(topicSlugFromFollowUri)
+        .filter((slug): slug is string => slug !== null)
+        .slice(0, MAX_RELATED_SEEDS),
+    [followed.byUri],
+  );
+  const relatedAnswers = useQueries({
+    queries: chosenSlugs.map((slug) => ({
+      queryKey: publicQueryKeys.topicRelated(slug),
+      queryFn: () => topicService.getRelated(slug),
+      enabled: trimmedQuery.length === 0 && followed.isReady,
+      staleTime: 10 * 60 * 1000,
+      // A topic nothing is learned about yet, or an Oxy that is down, only means
+      // no extra chips: the catalogue grid above is the picker.
+      retry: false,
+    })),
+  });
+  const related = useMemo(() => {
+    if (trimmedQuery.length > 0) return [];
+    const chosen = new Set(chosenSlugs);
+    const shown = new Set(topics.map((topic) => topic.slug));
+    return mergeRelatedTopics(
+      relatedAnswers.map((answer) => answer.data ?? []),
+      new Set([...chosen, ...shown]),
+      MAX_RELATED_CHIPS,
+    );
+  }, [relatedAnswers, chosenSlugs, topics, trimmedQuery]);
 
   if (catalogue.isLoading) return <SettingsSkeleton />;
 
@@ -104,7 +142,7 @@ export function TopicPicker({ query }: { query: string }) {
         </View>
       ) : null}
       <View className="flex-row flex-wrap gap-2 px-4 py-4">
-        {topics.map((topic) => (
+        {[...topics, ...related].map((topic) => (
           <TopicChip
             key={topic.slug}
             topic={topic}
@@ -121,8 +159,11 @@ export function TopicPicker({ query }: { query: string }) {
   );
 }
 
+/** What a chip needs of a topic; a related topic carries no more than this. */
+type ChipTopic = Pick<TopicData, 'slug' | 'displayName'>;
+
 interface TopicChipProps {
-  topic: TopicData;
+  topic: ChipTopic;
   seeded: FollowedTopic | undefined;
   followsReady: boolean;
   onUnavailable: (slug: string) => void;
@@ -134,8 +175,6 @@ function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProp
 
   const { targetId, error } = useTopicFollowTarget({
     slug: topic.slug,
-    displayName: topic.displayName,
-    ...(topic.icon ? { icon: topic.icon } : {}),
     ...(seeded ? { seededTargetId: seeded.targetId } : {}),
   });
 
