@@ -174,6 +174,45 @@ describe('feedWidgetHandoffFor', () => {
 });
 
 describe('toWidgetFeedPosts', () => {
+  const pictured = (metadata: Partial<HydratedPost['metadata']>) =>
+    toWidgetFeedPosts([
+      post({
+        metadata: metadata as HydratedPost['metadata'],
+        attachments: {
+          media: [
+            {
+              id: 'file',
+              type: 'image',
+              url: 'https://cloud.oxy.so/file',
+              thumbUrl: 'https://cloud.oxy.so/file?variant=w320',
+              alt: 'Alt text',
+            },
+          ],
+        },
+        documents: [document('https://example.test', 'Headline', 'https://img.test/1.jpg')],
+      }),
+    ])[0];
+
+  it('sends no picture of a sensitive post to a home screen', () => {
+    expect(pictured({ isSensitive: true })).toMatchObject({
+      thumbUrl: '',
+      url: '',
+      alt: '',
+      image: '',
+      text: 'A post',
+    });
+  });
+
+  it('lets a content warning stand for the words and the pictures', () => {
+    expect(pictured({ spoilerText: 'injury' })).toMatchObject({
+      thumbUrl: '',
+      url: '',
+      image: '',
+      text: 'injury',
+      title: '',
+    });
+  });
+
   it('carries every field the card rules read', () => {
     const projected = toWidgetFeedPosts([
       post({
