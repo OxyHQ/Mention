@@ -317,6 +317,17 @@ FIXTURES = {
         "'Ask me about looms, cards and why a machine might compose music one day. More at https://example.com/ada and in the notes.', "
         "createdAt: '2024-03-01T00:00:00.000Z', postsCount: 12, boostsCount: 3, repliesCount: 5, "
         "primaryLocation: 'London', links: ['https://ada.example'], design: { displayName: 'Ada Lovelace' } }")},
+    # lang-mention-render-2: what each of these draws only when given it (they drew nothing).
+    'components/Profile/ProfileMeta.tsx': {'location': "'London'", 'createdAt': "'2024-03-01T00:00:00.000Z'",
+                                           'aboutHref': "'/@ada/about'"},
+    'components/Profile/ProfileCommunities.tsx': {'communities': (
+        "[{ id: 'community-1', name: 'Cartographers', description: 'Maps and the people who draw them', memberCount: 1280 }, "
+        "{ id: 'community-2', name: 'Night walks', memberCount: 42 }]")},
+    'components/Compose/QuoteCard.tsx': {'post': "require('@/components/Feed/__perf__/fixtures').makeRow('text', 'case-quote')"},
+    'components/Compose/PublishAsDialog.tsx': {'open': 'true', 'selectedOxyUserId': 'null'},
+    # A name in a post: on a device with no hovering pointer, the target alone.
+    'components/ProfileHoverCard/index.web.tsx': {'username': "'ada'", 'children': "createElement(Text, null, '@ada')"},
+    'components/Profile/FollowedByRow.tsx': {'profileId': "'person-1'", 'username': "'ada'"},
     'components/Jobs/JobApplicationDetailSheet.tsx': {
         'application': "{ id: 'application-1', jobId: 'x', applicantOxyUserId: 'person-1', displayName: 'Ada', "
                        "status: 'new', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }"},
@@ -324,6 +335,9 @@ FIXTURES = {
 
 # Cases the harness cannot draw yet in either form, with what each needs (lang-render-1).
 NEEDS = {
+    # lang-mention-render-2: `if (Platform.OS !== 'web') return null`; a native render draws nothing
+    # in both forms by design. It needs the web render pass, not a fixture.
+    'components/KeyboardShortcutsModal.tsx': 'the web (it draws nothing on native)',
     # DeckColumnHeaderActions reads `usePanelNavigation()`, which only a deck panel's
     # PanelNavigation provides (its context is not exported): the TS form throws too.
 }
@@ -334,7 +348,53 @@ NEEDS = {
 # - 'mocks' / 'services': module mocks and services-mock entries for this case alone: the case
 #   gets a test file of its own, so no other case meets them.
 SVC = '../../../../../node_modules/@oxy.so/services/lib/commonjs/ui'
+# A signed-in viewer (lang-mention-render-2): the services mock's useAuth/useOxy while a case draws.
+VIEWER = ("{ isAuthenticated: true, isReady: true, canUsePrivateApi: true, currentLanguage: 'en-US', currentLanguages: [], "
+          "isLanguageReady: true, user: { id: 'viewer-1', username: 'grace', name: { displayName: 'Grace Hopper' } } }")
+# People as the SDK's `User` (served avatars: Jest gives a bundled one no URI).
+PEOPLE = ("[{ id: 'person-2', username: 'alan', name: { displayName: 'Alan Turing' }, avatar: 'https://example.com/alan.png' }, "
+          "{ id: 'person-3', username: 'katherine', name: { displayName: 'Katherine Johnson' }, avatar: 'https://example.com/katherine.png' }]")
+# Recommendations as the app caches them (hooks/useRecommendations): the default filters, then a page
+# of people under the key those filters give. Signed out the viewer key is `anon`.
+RECOMMENDED = ("[{ id: 'person-2', username: 'alan', name: { displayName: 'Alan Turing' }, avatar: 'https://example.com/alan.png', bio: 'Computing machinery' }, "
+               "{ id: 'person-3', username: 'katherine', name: { displayName: 'Katherine Johnson' }, avatar: 'https://example.com/katherine.png' }, "
+               "{ id: 'person-4', username: 'grace', name: { displayName: 'Grace Hopper' }, avatar: 'https://example.com/grace.png', verified: true }]")
+SEED_RECOMMENDATIONS = (
+    "(qc: QueryClient) => { const keys = require('@/lib/viewerQueryKeys').viewerQueryKeys; "
+    "const filters = require('@/lib/recommendationFilters').DEFAULT_RECOMMENDATION_FILTERS; "
+    "const csv = require('@/lib/recommendations').deriveExcludeTypes(filters).join(','); "
+    "qc.setQueryData(keys.recommendationFilters('anon'), filters); "
+    f"qc.setQueryData(keys.recommendations('anon', csv), {RECOMMENDED}); }}")
 SPECIAL = {
+    'components/widgets/WhoToFollowWidget.tsx': {'seed': SEED_RECOMMENDATIONS},
+    'components/suggestions/SuggestedUsers.tsx': {'seed': SEED_RECOMMENDATIONS},
+    # Signed in, with two rooms live: Syra's rooms service (lib/syraApi's getLiveRooms) answers them.
+    'components/widgets/LiveRoomsWidget.tsx': {
+        'viewer': VIEWER,
+        'mocks': (
+            "jest.mock('@/lib/syraApi', () => ({\n"
+            "  ...jest.requireActual('@/lib/syraApi'),\n"
+            "  getLiveRooms: async () => [\n"
+            "    { _id: 'room-1', title: 'Mapping the night sky', host: 'person-2', type: 'talk', status: 'live', participants: ['person-2', 'person-3'], speakers: ['person-2'], startedAt: '2026-11-29T20:00:00.000Z' },\n"
+            "    { _id: 'room-2', title: 'Office hours', host: 'person-3', type: 'stage', status: 'live', participants: ['person-3'], speakers: ['person-3'], startedAt: '2026-11-29T21:00:00.000Z' },\n"
+            "  ],\n"
+            "}));\n"),
+    },
+    # Signed in, looking at Ada's profile: two of the people Grace follows follow Ada, of five in all.
+    'components/Profile/FollowedByRow.tsx': {
+        'viewer': VIEWER,
+        'seed': ("(qc: QueryClient) => qc.setQueryData(require('@/lib/viewerQueryKeys').viewerQueryKeys.mutualFollowers('viewer-1', 'person-1'), "
+                 f"{{ mutuals: {PEOPLE}, total: 5 }})"),
+    },
+    # A trend in the current batch (shared-types' TrendTopicResponse): its people, curve and related trends.
+    'components/topic/TopicWidgets.tsx': {
+        'parts': [('TopicRailWidgets', "{ term: 'cartography' }"), ('TopicInlineWidgets', "{ term: 'cartography' }")],
+        'seed': ("(qc: QueryClient) => qc.setQueryData(require('@/lib/viewerQueryKeys').publicQueryKeys.trendTopic('cartography'), "
+                 "{ term: 'cartography', displayName: 'Cartography', updatedAt: '2026-11-29T12:00:00.000Z', windowHours: 24, "
+                 "volume: 1840, authorCount: 312, momentum: 0.42, series: [3, 5, 8, 13, 21, 18, 25], "
+                 "topAuthors: [{ id: 'person-2', username: 'alan', name: { displayName: 'Alan Turing' }, avatar: 'https://example.com/alan.png' }], "
+                 "related: [{ term: 'maps', displayName: 'Maps', volume: 920, authorCount: 150, strength: 0.6 }] })"),
+    },
     # The tabs group's layout as expo-router draws it (lang-mention-render-2): the layout module of
     # each form as the root `_layout` of an in-memory route tree with one page, in expo-router's
     # own root (its testing context), so NativeTabs has the route context the stand-in lacked.
@@ -485,6 +545,10 @@ for f in files:
         extra += f", wrap: {sp['wrap']}"
     if 'route' in sp:
         extra += f", route: {sp['route']}"
+    if 'viewer' in sp:
+        extra += f", viewer: {sp['viewer']}"
+    if 'seed' in sp:
+        extra += f", seed: {sp['seed']}"
     line = (f"  {{ file: {json.dumps(f)}, name: {json.dumps(exp)}, bloomName: {json.dumps(fn or exp)}, ts: () => require('./ts/{name}'), "
             f"bloom: () => require('@/{m}.bloom'), props: {p}{extra} }},")
     if 'mocks' in sp or 'services' in sp or sp.get('real_expo_router'):
@@ -602,8 +666,9 @@ jest.mock('@oxy.so/services/ui/client', () => {
   // Every other export: a hook or function answering nothing (the real module loads Oxy's ESM core).
   const known: Record<string, unknown> = {
     __esModule: true,
-    useAuth: () => ({ ...signedOut, oxyServices: call }),
-    useOxy: () => ({ ...signedOut, oxyServices: call }),
+    // A case may draw for a signed-in viewer (`viewer`, set while it draws; lang-mention-render-2).
+    useAuth: () => ({ ...((globalThis as { __renderViewer?: object }).__renderViewer ?? signedOut), oxyServices: call }),
+    useOxy: () => ({ ...((globalThis as { __renderViewer?: object }).__renderViewer ?? signedOut), oxyServices: call }),
     // A person read (`@oxy.so/bloom-data`'s `useRecord`): skipped with no handle, else loading (signed
     // out, no service call answers). The real hook's shape; `() => undefined` crashed both forms.
     useUserByUsername: (name: unknown) => record(name),
@@ -737,8 +802,14 @@ function lines(node: Json | Json[] | string | null, depth = 0, out: string[] = [
   for (const child of children) lines(child, depth + 1, out);
   return out;
 }
-async function draw(element: () => ReactElement, interact?: (renderer: TestRenderer.ReactTestRenderer) => void): Promise<string[]> {
+async function draw(
+  element: () => ReactElement,
+  interact?: (renderer: TestRenderer.ReactTestRenderer) => void,
+  seed?: (queryClient: QueryClient) => void,
+): Promise<string[]> {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // What a case's data reads find already loaded (lang-mention-render-2), as a cache the app filled.
+  seed?.(queryClient);
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
@@ -797,6 +868,10 @@ interface Case {
   props: Record<string, unknown>;
   parts?: [string, Record<string, unknown>][];
   wrap?: (drawn: ReactElement) => ReactElement;
+  /** A signed-in viewer for this case's draws (the services mock's useAuth and useOxy). */
+  viewer?: object;
+  /** Query data the case's reads find loaded, and any store state, set before each draw. */
+  seed?: (queryClient: QueryClient) => void;
   /** A route module's export drawn as the route it is (a layout in expo-router's root). */
   route?: (component: never) => ReactElement;
 }
@@ -872,8 +947,16 @@ __CASES__
 
 describe.each(CASES.map((c) => [c.file, c] as const))('%s', (_file, c) => {
   it('draws the same host tree as the TypeScript', async () => {
-    const ts = await draw(() => element('ts', c));
-    const bloom = await draw(() => element('bloom', c));
+    const viewerHolder = globalThis as { __renderViewer?: object };
+    viewerHolder.__renderViewer = c.viewer;
+    let ts: string[];
+    let bloom: string[];
+    try {
+      ts = await draw(() => element('ts', c), undefined, c.seed);
+      bloom = await draw(() => element('bloom', c), undefined, c.seed);
+    } finally {
+      viewerHolder.__renderViewer = undefined;
+    }
     if (process.env.PROOF_DUMP) console.log(`${c.file}\n${ts.join('\n')}\n=====\n${bloom.join('\n')}`);
     dumpTrees(c.file, ts, bloom);
     // Vacuity floor: something the file drew, past the harness's own providers. lang-mention-render-2:
@@ -1069,6 +1152,11 @@ for key, name in ({} if STANDIN_REF == 'none' else STANDINS).items():
     text = subprocess.run(['git', 'show', f'{STANDIN_REF}:packages/frontend/test-support/{name}'], cwd=FE,
                           capture_output=True, text=True, check=True).stdout
     os.makedirs(f'{OUT}/support', exist_ok=True)
+    # The old dialog stand-in predates `useDialogContext`: it is Bloom's own (dialog/context.ts, a plain
+    # React context, outside a dialog `isWithinDialog: false`), for VideoReplies.
+    if name == 'bloomDialog.js' and 'useDialogContext' not in text:
+        text += ("\nmodule.exports.useDialogContext =\n"
+                 "  require('../../../../../../node_modules/@oxy.so/bloom/src/dialog/context').useDialogContext;\n")
     open(f'{OUT}/support/{name}', 'w').write(f'// DEV ONLY: {STANDIN_REF}\'s test-support/{name} (render harness, lang-mention-render-2).\n' + text)
     standin_map[key] = f'<rootDir>/__perf__/lang-proof/all/support/{name}'
 open(f'{OUT}/jest.render.config.js', 'w').write(r'''const path = require('path');
