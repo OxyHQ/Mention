@@ -212,7 +212,7 @@ export async function backfillRepostValues(
       await withDeadlockRetry(() =>
         db.execute(sql`
           update ${table} set ${column} = ${target.to}
-          where ${idColumn} in (
+          where ${column} = ${target.from} and ${idColumn} in (
             select ${idColumn} from ${table}
             where ${idColumn} in (${idList(ids)}) and ${column} = ${target.from}
               ${twinGuard}
