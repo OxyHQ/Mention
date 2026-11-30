@@ -42,6 +42,7 @@ import {
 } from './feedRows';
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
 import { FeedIslandList } from './island/FeedIslandList';
+import { PostDetailIslandList } from '@/components/Post/island/PostDetailIslandList';
 import { benchLog } from '@/lib/bench';
 
 /**
@@ -313,6 +314,8 @@ const Feed = (props: FeedProps) => {
       listContentHeaderComponent,
       listStickyHeaderComponent,
       islandTabs,
+      islandDetail,
+      listHeaderComponent,
       showComposeButton,
       onComposePress,
     },
@@ -701,10 +704,30 @@ const Feed = (props: FeedProps) => {
   const renderedFooterComponent =
     feedRows.length === 0 && hasAuxiliaryRows ? core.emptyState : core.footer;
 
+  // Post detail's thread: the focused post and the thread above it in the island's header slot,
+  // the replies its rows.
+  if (ISLAND_FEED && scrollEnabled !== false && islandDetail) {
+    return (
+      <FeedErrorBoundary>
+        <View style={[FEED_CONTAINER_BASE_STYLE, FEED_CONTAINER_FILL_STYLE, containerStyle]}>
+          <PostDetailIslandList
+            post={islandDetail.post}
+            ancestors={islandDetail.ancestors}
+            rows={feedRows}
+            router={router}
+            feedDescriptor={feedDescriptor}
+            onLoadMore={handleLoadMore}
+            topInset={ownsScroll ? screenScroll.contentInsets.top : 0}
+            bottomInset={ownsScroll ? screenScroll.contentInsets.bottom : 0}
+          />
+        </View>
+      </FeedErrorBoundary>
+    );
+  }
+
   // The island draws the feed's rows and its own tabs and composer; a list with React Native
-  // rows above it (Post detail's focal post, Profile's header) stays React Native's until the
-  // island takes a header.
-  const islandDrawsHeader = !hasAuxiliaryRows || islandTabs !== undefined;
+  // rows above it (Profile's header) stays React Native's until the island takes a header.
+  const islandDrawsHeader = (!hasAuxiliaryRows && !listHeaderComponent) || islandTabs !== undefined;
   if (ISLAND_FEED && scrollEnabled !== false && islandDrawsHeader) {
     return (
       <FeedErrorBoundary>

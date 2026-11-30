@@ -4,7 +4,7 @@ import { useFeedLiveUpdates } from './FeedUpdatePolicy';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import type { View } from 'react-native';
-import type { FeedType } from '@mention/shared-types';
+import type { FeedType, HydratedPost } from '@mention/shared-types';
 import { useTabPageContentPainted } from '@oxy.so/bloom/tab-pager';
 import { ErrorBoundary } from '@oxy.so/bloom/error-boundary';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -74,6 +74,15 @@ export interface FeedProps {
     tabs: readonly { key: string; label: string }[];
     active: string;
     onSelect: (key: string) => void;
+  };
+  /**
+   * Post detail's thread for a feed drawn natively (the `PostDetailIsland` Compose island, Bloom
+   * ADR 0003): the focused post and the thread above it, drawn in the island's header slot over
+   * this feed's rows (the replies), where `listHeaderComponent` would be.
+   */
+  islandDetail?: {
+    post: HydratedPost;
+    ancestors: readonly HydratedPost[];
   };
   /** A normal row rendered before the sticky row. */
   listContentHeaderComponent?: React.ReactElement | null;
@@ -454,6 +463,7 @@ export function areFeedPropsEqual(prevProps: FeedProps, nextProps: FeedProps): b
     prevProps.threaded !== nextProps.threaded ||
     prevProps.threadPostId !== nextProps.threadPostId ||
     prevProps.listHeaderComponent !== nextProps.listHeaderComponent ||
+    prevProps.islandDetail !== nextProps.islandDetail ||
     prevProps.listTopComponent !== nextProps.listTopComponent ||
     prevProps.listContentHeaderComponent !== nextProps.listContentHeaderComponent ||
     prevProps.listStickyHeaderComponent !== nextProps.listStickyHeaderComponent ||

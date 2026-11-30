@@ -1,0 +1,101 @@
+// A thread's rows on Post detail: a reply at its depth in the reply tree (the branch's elbow from
+// its parent's line, the lines of the levels above that go on past it), and the focused post.
+
+import FeedIsland
+
+/// A level of the reply tree is 32 in (`REPLY_BRANCH_INDENT`); a level's line is 29 into it,
+/// down the middle of its avatar (12 + 36 / 2 - 2 / 2).
+let BRANCH = 32.0
+let BRANCH_LINE = 29.0
+/// The elbow from the parent's line to a reply's avatar: 11 wide (32 - 36 / 2 - 3), down to the
+/// avatar's middle.
+let ELBOW_WIDTH = 11.0
+/// "View conversation": 10 above and below, its text at the gutter.
+let MORE_PAD = 10.0
+
+/// One level of a reply's nesting, a 32 column: for the reply's own parent, the elbow from its
+/// line into the reply's avatar; and the level's line when it goes on past the reply (under the
+/// elbow, which draws the line's top).
+struct BranchLevel: View, Equatable {
+  let line: Bool
+  /// The elbow's height (none for a level above the parent's).
+  var elbow: Double = 0.0
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if elbow > 0.0 {
+        VStack(spacing: .none) {}
+        .frame(width: ELBOW_WIDTH, height: elbow)
+        .border(.border, .thick, .left)
+        .border(.border, .thick, .bottom)
+        // Rounded where its two lines meet (PostItem's `BranchElbow`, `borderBottomLeftRadius: 8`).
+        .corner(.sm, .bottomLeading)
+        .offset(x: BRANCH_LINE)
+      }
+      if line {
+        VStack(spacing: .none) {}
+        .frame(width: THREAD_LINE)
+        .grow()
+        .background(.border)
+        .offset(x: BRANCH_LINE)
+      }
+    }
+    .frame(width: BRANCH)
+    .alignSelf(.stretch)
+  }
+}
+
+/// A reply or an ancestor, at its depth (`renderFeedRow`'s branch wrapper and `PostItem`'s
+/// `replyBranch`), with "View conversation" under it when it has replies the tree leaves out.
+public struct ThreadRowView: View, Equatable {
+  let row: ThreadRow
+  /// Whether videos play without sound (React Native's `useVideoMuteStore`).
+  var muted: Bool = true
+  let onIntent: (FeedIntent) -> Void
+
+  public var body: some View {
+    let top = row.thread.fromAbove ? THREAD_PAD : ROW_PAD
+    HStack(alignment: .top, spacing: .none) {
+      for level in 0..<row.depth {
+        BranchLevel(
+          line: row.continuing.contains(level),
+          elbow: level + 1 == row.depth ? top +
+            CONTEXT_DROP * Double(contextLines(row.post)) +
+            AVATAR / 2.0 : 0.0,
+        )
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        FeedRow(post: row.post, thread: row.thread, muted: muted, onIntent: onIntent)
+        if let more = row.more {
+          // The parent's line goes on through the link.
+          HStack(alignment: .top, spacing: .none) {
+            VStack(alignment: .leading, spacing: .none) {
+              if row.thread.below {
+                VStack(spacing: .none) {}
+                .frame(width: THREAD_LINE)
+                .grow()
+                .background(.border)
+                .offset(x: BRANCH_LINE)
+              }
+            }
+            .frame(width: GUTTER)
+            .alignSelf(.stretch)
+            Text(more)
+            .font("14")
+            .leading("20px")
+            .weight(.medium)
+            .foregroundStyle(.primary)
+            .padding(.vertical, MORE_PAD)
+            .padding(.trailing, .md)
+            .grow()
+          }
+          .onPress { onIntent(FeedIntent(kind: "open", postId: row.post.id)) }
+        }
+      }
+      .grow()
+    }
+    .border(row.endsGroup ? .border : .transparent, .hairline, .bottom)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.row == b.row && a.muted == b.muted }
+}

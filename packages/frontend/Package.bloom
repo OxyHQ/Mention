@@ -61,5 +61,8 @@ let package = Package(
   // native backend into the build's `:bloom-islands` library. Its sources are pure Bloom.
   targets: [
     .module("FeedIsland", native: .island),
+    // `PostDetailIsland`: Post detail's thread (the focused post in the list's header slot, its
+    // replies as rows), on FeedIsland's rows.
+    .module("PostDetailIsland", dependencies: ["FeedIsland"], native: .island),
   ]
 )

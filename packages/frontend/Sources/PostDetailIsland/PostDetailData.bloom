@@ -1,0 +1,54 @@
+// What crosses from React Native's Post detail into the island, as JSON (`Codable`): the
+// focused post, the thread above it and its replies, flattened to what the rows draw.
+// `components/Post/island/postDetailIslandData.ts` writes the same shapes. The intents are the
+// feed's (`FeedIntent`), carried out by the same interactions.
+
+import FeedIsland
+
+/// One of the focused post's counts under its action bar (`PostDetailStats`): the count and its
+/// word ("likes"), already in the reader's language. `key` is what a press opens (`likes`,
+/// `boosts`, `quotes`; `saves` opens nothing).
+public struct FocalStat: Codable, Equatable {
+  public let key: String
+  public let count: Int
+  public let label: String
+}
+
+/// The focused post (PostItem's `isPostDetail`): its whole body, its absolute time and its
+/// counts, under the thread above it.
+public struct FocalPost: Codable, Equatable {
+  /// The post; its runs are its whole body (a detail page never cuts it).
+  public var post: FeedPost
+  /// "9:20 PM · Jun 11, 2026" (`formatFullTimestamp`).
+  public let timestamp: String
+  public var stats: [FocalStat] = []
+  /// What the author restricted, in the reader's words ("Replies off").
+  public var restrictions: [String] = []
+}
+
+/// A row of the thread: an ancestor above the focused post, or a reply under it, at its depth in
+/// the reply tree (`buildFeedRows`' threaded rows), with the lines it draws.
+public struct ThreadRow: Codable, Identifiable, Equatable {
+  /// The row's key (`feedRowKey`).
+  public let id: String
+  public var post: FeedPost
+  public var thread: RowThread = RowThread()
+  /// How deep in the reply tree (each level 32 in), and the levels above whose line goes on past
+  /// this row to a later sibling.
+  public var depth: Int = 0
+  public var continuing: [Int] = []
+  /// The hairline under the row and its nesting, closing a top-level reply's group.
+  public var endsGroup: Bool = false
+  /// "View conversation": the row has replies the tree does not show.
+  public var more: String? = none
+}
+
+/// What the island is drawn from.
+public struct PostDetailIslandProps: Codable, Equatable {
+  public var focal: FocalPost? = none
+  public var ancestors: [ThreadRow] = []
+  public var replies: [ThreadRow] = []
+  /// The room the screen's chrome takes over the list: its header and the reply prompt.
+  public var topInset: Double = 0.0
+  public var bottomInset: Double = 0.0
+}

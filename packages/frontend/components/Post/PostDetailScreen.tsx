@@ -67,6 +67,13 @@ type PostDetailEntity = HydratedPost | Reply | Boost;
 
 const postDetailLogger = createLogger('PostDetail');
 
+/**
+ * Post detail drawn by the `PostDetailIsland` Compose island (Bloom ADR 0003): a bundle built
+ * with `EXPO_PUBLIC_BLOOM_ISLAND_FEED=1` only. Inlined at bundle time; without it the branch is
+ * dead.
+ */
+const ISLAND_FEED = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_BLOOM_ISLAND_FEED === '1';
+
 /** Breathing room (px) below the last reply, before the pinned composer / screen edge. */
 const FEED_BOTTOM_PADDING = 16;
 
@@ -612,6 +619,16 @@ const PostDetailScreen = screen(function PostDetailScreen({
     openPostEngagement,
   ]);
 
+  // Under the island build, the focused post and the thread above it go to the island's header
+  // slot, in place of `listHeader` (React Native's rows).
+  const islandDetail = useMemo(
+    () =>
+      ISLAND_FEED && post
+        ? { post: post as HydratedPost, ancestors: ancestors as HydratedPost[] }
+        : undefined,
+    [post, ancestors],
+  );
+
   /** The screen's chrome around one of its bodies. */
   const chrome = (content: ReactNode) => {
     const screenNode = Embed(content)
@@ -720,7 +737,8 @@ const PostDetailScreen = screen(function PostDetailScreen({
           type={'replies' as FeedType}
           filters={feedFilters}
           reloadKey={repliesReloadKey}
-          listHeaderComponent={listHeader}
+          listHeaderComponent={islandDetail ? undefined : listHeader}
+          islandDetail={islandDetail}
           hideHeader
           threaded={treeView}
           threadPostId={repliesQueryTargetId}

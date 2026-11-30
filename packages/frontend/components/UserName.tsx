@@ -13,7 +13,7 @@ import {
   Embed,
   HStack,
   Icon,
-  RawText,
+  Text,
   view,
   VStack,
   type FontSizeName,
@@ -109,7 +109,7 @@ const UserName = view(function UserName({
   // trailing element the handle sits in a row, which takes the caller's
   // `handleLook` (its bottom margin keeps the tag centred with the handle text),
   // and the handle shrinks first so it stays primary.
-  const handleRun = RawText('@', handle).foreground('muted');
+  const handleRun = Text('@', handle).foreground('muted');
   const handleAligned = isCentered ? handleRun.textAlign('center') : handleRun;
   const handleText = (
     handleTrailing != null
@@ -148,7 +148,7 @@ const UserName = view(function UserName({
   // the role's tag, and an `<h1 href>` is not a link). The link takes the
   // name's style from the Text around it. The click stops at the link: a
   // name inside a pressable row must not also press the row.
-  const nameRun = RawText(
+  const nameRun = Text(
     href
       ? // The link's child is the text's own host (Embed's render), so `asChild` hands it the
         // href, role and press: a boundary component in between would drop them.
@@ -162,7 +162,7 @@ const UserName = view(function UserName({
               onPress?.();
             }}
           >
-            {render(RawText(primaryText))}
+            {render(Text(primaryText))}
           </Link>
         ))
       : primaryText,
