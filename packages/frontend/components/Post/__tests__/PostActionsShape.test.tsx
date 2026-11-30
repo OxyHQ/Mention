@@ -1,6 +1,5 @@
 import type React from 'react';
-import { createInstance, type i18n as I18n } from 'i18next';
-import { I18nextProvider } from 'react-i18next';
+import { createInstance } from 'i18next';
 import en from '@/locales/en.json';
 import es from '@/locales/es.json';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -45,24 +44,20 @@ void translations.init({
   initAsync: false,
 });
 
-function renderBar(
-  props: Partial<React.ComponentProps<typeof PostActions>> = {},
-  language: I18n = translations,
-) {
+function renderBar(props: Partial<React.ComponentProps<typeof PostActions>> = {}) {
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     renderer = TestRenderer.create(
-      <I18nextProvider i18n={language}>
-        <PostActions
-          engagement={{ replies: 2, likes: 3, boosts: 1, saves: 0 }}
-          onReply={noop}
-          onRepost={noop}
-          onLike={noop}
-          onSave={noop}
-          onShare={noop}
-          {...props}
-        />
-      </I18nextProvider>,
+      <PostActions
+        t={translations.t}
+        engagement={{ replies: 2, likes: 3, boosts: 1, saves: 0 }}
+        onReply={noop}
+        onRepost={noop}
+        onLike={noop}
+        onSave={noop}
+        onShare={noop}
+        {...props}
+      />,
     );
   });
   if (!renderer) throw new Error('render produced no tree');
@@ -108,14 +103,14 @@ describe('PostActions', () => {
     expect(down.props).toMatchObject({ accessibilityLabel: 'Downvote', active: true });
     act(() => renderer.unmount());
   });
-  it('labels its actions for screen readers in the app language', () => {
+  it('uses the caller locale for screen-reader labels without another per-row subscription', () => {
     const spanish = createInstance();
     void spanish.init({
       lng: 'es-ES',
       resources: { 'es-ES': { translation: es } },
       initAsync: false,
     });
-    const renderer = renderBar({}, spanish);
+    const renderer = renderBar({ t: spanish.t });
     expect(action(renderer, 'Me gusta').count).toBe(3);
     expect(action(renderer, 'Compartir').onPress).toBe(noop);
     expect(renderer.root.findAll((node) => node.props.accessibilityLabel === 'Like')).toHaveLength(
