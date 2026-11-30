@@ -15,7 +15,7 @@
 
 import { chunk } from '@oxy.so/utils/text';
 import { sql } from 'drizzle-orm';
-import { isOwnDomain } from '../../../connectors/activitypub/ownDomain';
+import { activityPubConnector } from '../../../connectors/activitypub/ActivityPubConnector';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
 import {
   isNative,
@@ -40,15 +40,6 @@ export interface ConversationRules {
 export type ConversationReader = (
   candidates: readonly PostFacts[],
 ) => Promise<Map<string, ConversationReason>>;
-
-/** Whether a URI names something on this server. */
-function isOurs(uri: string): boolean {
-  try {
-    return isOwnDomain(new URL(uri).hostname);
-  } catch {
-    return false;
-  }
-}
 
 /** The parents of replies that were never linked, found by the URI they named. */
 async function findUnlinkedParents(uris: readonly string[]): Promise<Map<string, string>> {
@@ -118,7 +109,7 @@ export function createConversationReader(rules: ConversationRules): Conversation
     const linkUnlinked = async (posts: readonly PostFacts[]): Promise<void> => {
       const unlinked = posts.filter((post) => !post.parentPostId && post.inReplyTo);
       const remote = unlinked.filter((post) => {
-        if (!isOurs(post.inReplyTo ?? '')) return true;
+        if (!activityPubConnector.isOwnUri(post.inReplyTo ?? '')) return true;
         answersUs.add(post.id);
         return false;
       });

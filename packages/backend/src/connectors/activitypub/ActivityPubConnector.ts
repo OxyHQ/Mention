@@ -13,6 +13,7 @@ import type {
 import { withEngineId, type FederatedActorRecord } from '../../db/federation/actorRecord';
 import { findActorByUriOrAcct } from '../../db/federation/actorRepository';
 import { isAbsoluteHttpUrl } from '../shared/url';
+import { isOwnActorUri } from './ownDomain';
 import { actorService } from './actor.service';
 import { deliveryService } from './delivery.service';
 import {
@@ -148,6 +149,11 @@ class ActivityPubConnector implements NetworkConnector<PostContent> {
       }
     }
     return false;
+  }
+
+  /** Whether a URI is served by one of this server's own hosts: something of ours. */
+  isOwnUri(uri: string): boolean {
+    return isOwnActorUri(uri);
   }
 
   /**
