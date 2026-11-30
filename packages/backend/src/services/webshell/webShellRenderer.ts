@@ -164,7 +164,7 @@ export function canonicalProfilePath(
 /**
  * Whether a profile is a copy of an account on another server (a fediverse,
  * Bluesky or bridged account Mention minted when it resolved the actor). Its
- * page repeats the origin's, so search engines are told not to index it.
+ * page is indexed only when its origin allows it (`originAllowsIndexing`).
  */
 export function isFederatedProfile(
   profile: Pick<OxyProfileData, 'username' | 'isFederated' | 'type'>,
@@ -611,8 +611,10 @@ export function mapPostOg(
 
   // A boost has an intentionally empty body — its renderable text and media
   // live on the boosted original (embedded at maxDepth:1), so a boost's card
-  // describes that.
-  const original = post.originalPost?.content;
+  // describes that. A quote's card never borrows from the post it quotes: those
+  // are another author's words and media, which the quote's own safety verdict
+  // says nothing about.
+  const original = post.quotedPost ? undefined : post.originalPost?.content;
   const bodyText = cardText(post.content?.text?.trim() || original?.text);
   const media = (post.content?.media?.length ? post.content.media : original?.media) ?? [];
 

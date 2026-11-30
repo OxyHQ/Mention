@@ -672,10 +672,12 @@ router.get('/', async (req, res, next) => {
  * tools. Each of these is already `noindex` (`appRoutePolicy`, the profile
  * route); this stops crawlers spending their budget fetching them.
  *
- * Deliberately NOT disallowed: federated profiles (`/@*@*`) and posts. They are
- * served `noindex` now, and a crawler that may not fetch a page cannot see its
- * `noindex` and keeps it indexed without content. Block them once Search
- * Console shows them dropped (docs/seo.md).
+ * Deliberately NOT disallowed: federated profiles (`/@*@*`), which are indexed
+ * unless their origin opted out, and federated posts, which are `noindex`: a
+ * crawler that may not fetch a page cannot see its `noindex` and keeps it
+ * indexed without content. No search engine has a group of its own; every one
+ * reads `*` (docs/seo.md). The SEO tools (`SEO_TOOL_AGENTS`) index nothing for
+ * anyone, so their group drops `/@*@*`.
  *
  * No `Content-Signal` line here: Cloudflare's managed robots.txt (on for
  * mention.earth and mention.org) prepends the account's own signal
@@ -683,24 +685,46 @@ router.get('/', async (req, res, next) => {
  * second copy was a duplicate directive. The AI-training `Disallow`s below stay
  * as the fallback for a deployment not behind that zone setting.
  */
-const ROBOTS_TXT = `User-agent: *
+const UNBOUNDED_PATHS = [
+  '/search',
+  '/p/*/reposts',
+  '/p/*/quotes',
+  '/p/*/boost',
+  '/p/*/corrections',
+  '/@*/followers',
+  '/@*/following',
+  '/@*/in-common',
+  '/@*/who-may-know',
+  '/@*/connections',
+  '/compose',
+  '/settings',
+  '/notifications',
+  '/saved',
+  '/deck',
+  '/insights',
+] as const;
+
+const disallow = (paths: readonly string[]) => paths.map((path) => `Disallow: ${path}`).join('\n');
+
+/**
+ * SEO tools that are not search engines. Each one rendering a federated
+ * profile (`/@*@*`) used to make Mention read that account from its server: on
+ * 2026-11-30 AhrefsBot moved from posts onto those profiles at 01:40 UTC and the
+ * profile syncs went from ~15 to ~350 per 20 minutes, doubling the load on the
+ * shared database. Those pages are already `noindex`, so nothing is lost. A
+ * crawler obeys only the most specific group naming it, so the group repeats
+ * every `*` rule. Search engines keep the `*` group and the stored pages.
+ */
+const SEO_TOOL_AGENTS = ['AhrefsBot', 'AhrefsSiteAudit'] as const;
+
+const seoToolGroup = (rules: string) =>
+  `${SEO_TOOL_AGENTS.map((agent) => `User-agent: ${agent}`).join('\n')}\n${rules}`;
+
+const robotsTxt = (seoToolRules: string) => `User-agent: *
 Allow: /
-Disallow: /search
-Disallow: /p/*/reposts
-Disallow: /p/*/quotes
-Disallow: /p/*/boost
-Disallow: /p/*/corrections
-Disallow: /@*/followers
-Disallow: /@*/following
-Disallow: /@*/in-common
-Disallow: /@*/who-may-know
-Disallow: /@*/connections
-Disallow: /compose
-Disallow: /settings
-Disallow: /notifications
-Disallow: /saved
-Disallow: /deck
-Disallow: /insights
+${disallow(UNBOUNDED_PATHS)}
+
+${seoToolGroup(seoToolRules)}
 
 User-agent: Amazonbot
 Disallow: /
@@ -721,6 +745,24 @@ Disallow: /
 
 Sitemap: ${config.web.origin}/sitemap.xml
 `;
+
+const ROBOTS_TXT = robotsTxt(`Allow: /\n${disallow([...UNBOUNDED_PATHS, '/@*@*'])}`);
+
+/**
+ * The API hosts answer the app, not readers: nothing on them is a page. Search
+ * engines keep them, since rendering a page calls them; the SEO tools do not.
+ */
+const API_ROBOTS_TXT = robotsTxt('Disallow: /');
+
+const API_HOSTS: ReadonlySet<string> = new Set(
+  [config.web.apiOrigin, ...config.web.apiAliasOrigins].flatMap((origin) => {
+    try {
+      return [new URL(origin).hostname.toLowerCase()];
+    } catch {
+      return [];
+    }
+  }),
+);
 
 /**
  * Sitemaps are rebuilt every six hours (`scripts/buildSitemaps.ts`), so a crawler or a
@@ -749,9 +791,25 @@ function sitemapNotReady(res: Response): void {
   res.status(503).setHeader('Retry-After', '900').end();
 }
 
-router.get('/robots.txt', (_req, res) => {
+router.get('/robots.txt', (req, res) => {
   res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600, s-maxage=14400');
-  res.send(ROBOTS_TXT);
+  res.send(API_HOSTS.has(req.hostname.toLowerCase()) ? API_ROBOTS_TXT : ROBOTS_TXT);
+});
+
+/**
+ * The IndexNow key file, `/<key>.txt`: the key itself, which IndexNow fetches to
+ * check a submission names this host (`services/webshell/indexNow.ts`). The key
+ * is public by design. Only that one path answers; any other `.txt` falls
+ * through to the app's routes (a 404). Without a key nothing is served.
+ */
+router.get(/^\/[A-Za-z0-9-]{8,128}\.txt$/, (req, res, next) => {
+  const key = config.indexNow.key;
+  if (!key || req.path !== `/${key}.txt`) {
+    next();
+    return;
+  }
+  res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(key);
 });
 
 router.get('/sitemap.xml', async (_req, res) => {
@@ -864,7 +922,9 @@ router.get(
     let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
     try {
       if (profile) {
-        policy = await mentionProfileSeoPolicy(profile.id);
+        policy = await mentionProfileSeoPolicy(profile.id, {
+          federated: isFederatedProfile(profile),
+        });
         if (!policy.visible) profile = null;
       }
     } catch (error) {
@@ -906,12 +966,10 @@ router.get(
     const facts = await profileSeoFacts(profile.id);
     const mapped = mapProfileOg(profile, facts);
     // A sub-tab repeats the profile, so only the root is indexed. A federated
-    // profile repeats its origin's page, so it is not indexed either: listing
-    // copies of other servers' accounts spent the crawl on them, not on Mention.
-    const og =
-      mapped && (!isProfileRoot || !policy.indexable || isFederatedProfile(profile))
-        ? withoutIndexing(mapped)
-        : mapped;
+    // profile's root is indexed like a local one, self-canonical, unless its
+    // origin keeps it out of search engines (`originAllowsIndexing`, inside
+    // `policy.indexable`): the same rule the profile sitemap lists it by.
+    const og = mapped && (!isProfileRoot || !policy.indexable) ? withoutIndexing(mapped) : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.

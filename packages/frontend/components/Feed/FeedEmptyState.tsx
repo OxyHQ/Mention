@@ -77,11 +77,11 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
       );
     }
 
-    const copy = emptyCopy(t, type, { isThread });
+    const copy = emptyCopyKeys(type, { isThread });
     return (
       <EmptyState
-        title={copy.title}
-        subtitle={copy.subtitle}
+        title={t(copy.title)}
+        subtitle={t(copy.subtitle)}
         sticker={emptySticker(type, { isThread })}
       />
     );
@@ -92,7 +92,7 @@ FeedEmptyState.displayName = 'FeedEmptyState';
 
 /**
  * Which catalogue sticker an empty feed shows, per kind of feed — chosen with
- * the same cases as {@link emptyCopy}, so a feed's picture and its words agree.
+ * the same cases as {@link emptyCopyKeys}, so a feed's picture and its words agree.
  * Names resolve in `lib/stickers.ts`.
  */
 export function emptySticker(
@@ -129,8 +129,6 @@ export function emptySticker(
   }
 }
 
-type Translate = ReturnType<typeof useTranslation>['t'];
-
 /**
  * What an empty feed says, as ONE title and subtitle pair per kind of feed.
  *
@@ -140,72 +138,74 @@ type Translate = ReturnType<typeof useTranslation>['t'];
  * only (OxyHQ/Mention#1140). Each pair is written together now, and translated.
  * A thread's replies and a profile's Replies tab are both `replies` feeds, and
  * only the thread can invite a reply.
+ *
+ * The pair is catalogue keys, which the view localizes: the words are chosen
+ * here and drawn in the language the view is drawn in.
  */
-export function emptyCopy(
-  t: Translate,
+export function emptyCopyKeys(
   type: FeedType,
   { isThread }: { isThread?: boolean } = {},
 ): { title: string; subtitle: string } {
   switch (type) {
     case 'posts':
       return {
-        title: t('feed.emptyState.posts.title'),
-        subtitle: t('feed.emptyState.posts.subtitle'),
+        title: 'feed.emptyState.posts.title',
+        subtitle: 'feed.emptyState.posts.subtitle',
       };
     case 'media':
       return {
-        title: t('feed.emptyState.media.title'),
-        subtitle: t('feed.emptyState.media.subtitle'),
+        title: 'feed.emptyState.media.title',
+        subtitle: 'feed.emptyState.media.subtitle',
       };
     case 'replies':
       return isThread
         ? {
-            title: t('feed.emptyState.thread.title'),
-            subtitle: t('feed.emptyState.thread.subtitle'),
+            title: 'feed.emptyState.thread.title',
+            subtitle: 'feed.emptyState.thread.subtitle',
           }
         : {
-            title: t('feed.emptyState.replies.title'),
-            subtitle: t('feed.emptyState.replies.subtitle'),
+            title: 'feed.emptyState.replies.title',
+            subtitle: 'feed.emptyState.replies.subtitle',
           };
     case 'reposts':
       return {
-        title: t('feed.emptyState.reposts.title'),
-        subtitle: t('feed.emptyState.reposts.subtitle'),
+        title: 'feed.emptyState.reposts.title',
+        subtitle: 'feed.emptyState.reposts.subtitle',
       };
     case 'mentions':
       return {
-        title: t('feed.emptyState.mentions.title'),
-        subtitle: t('feed.emptyState.mentions.subtitle'),
+        title: 'feed.emptyState.mentions.title',
+        subtitle: 'feed.emptyState.mentions.subtitle',
       };
     case 'likes':
       return {
-        title: t('feed.emptyState.likes.title'),
-        subtitle: t('feed.emptyState.likes.subtitle'),
+        title: 'feed.emptyState.likes.title',
+        subtitle: 'feed.emptyState.likes.subtitle',
       };
     case 'explore':
       return {
-        title: t('feed.emptyState.explore.title'),
-        subtitle: t('feed.emptyState.explore.subtitle'),
+        title: 'feed.emptyState.explore.title',
+        subtitle: 'feed.emptyState.explore.subtitle',
       };
     case 'for_you':
       return {
-        title: t('feed.emptyState.forYou.title'),
-        subtitle: t('feed.emptyState.forYou.subtitle'),
+        title: 'feed.emptyState.forYou.title',
+        subtitle: 'feed.emptyState.forYou.subtitle',
       };
     case 'custom':
       return {
-        title: t('feed.emptyState.custom.title'),
-        subtitle: t('feed.emptyState.custom.subtitle'),
+        title: 'feed.emptyState.custom.title',
+        subtitle: 'feed.emptyState.custom.subtitle',
       };
     case 'saved':
       return {
-        title: t('feed.emptyState.saved.title'),
-        subtitle: t('feed.emptyState.saved.subtitle'),
+        title: 'feed.emptyState.saved.title',
+        subtitle: 'feed.emptyState.saved.subtitle',
       };
     default:
       return {
-        title: t('feed.emptyState.following.title'),
-        subtitle: t('feed.emptyState.following.subtitle'),
+        title: 'feed.emptyState.following.title',
+        subtitle: 'feed.emptyState.following.subtitle',
       };
   }
 }

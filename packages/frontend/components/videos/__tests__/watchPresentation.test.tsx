@@ -361,3 +361,33 @@ it('routes landscape cards to Watch and clips to the feed while keeping titles a
   expect(output()).toContain('A short clip');
   expect(output()).toContain('videos.reel');
 });
+
+it('never draws a warned video behind its card, sharp or blurred', () => {
+  const portrait = { ...horizontal, width: 720, height: 1280 };
+  const warned = post('warned', {
+    content: { title: 'Hidden', media: [portrait] },
+    metadata: { ...post().metadata, isSensitive: true },
+  });
+  const shown = post('shown', { content: { title: 'Shown', media: [portrait] } });
+  const video = watchVideo(warned, null, 0);
+  const visible = watchVideo(shown, null, 0);
+  if (!video || !visible) throw new Error('The fixtures hold a video');
+  const loadEverything = (root: ReactTestRenderer['root']) => {
+    act(() => {
+      for (const image of root.findAllByType(Image)) {
+        image.props.onLoad?.({ source: { width: 720, height: 1280 } });
+      }
+    });
+    return root.findAllByType(Image);
+  };
+
+  // The control: the same shape, unwarned, is drawn twice.
+  const open = render(<VideoPreviewCard video={visible} locale="en" t={t} />);
+  expect(loadEverything(open)).toHaveLength(2);
+  const card = render(<VideoPreviewCard video={video} locale="en" t={t} />);
+  expect(loadEverything(card)).toHaveLength(0);
+
+  mockQueryResult = { data: { items: [warned] } };
+  const rail = render(<VideoRecommendations current={post('current')} />);
+  expect(loadEverything(rail)).toHaveLength(0);
+});

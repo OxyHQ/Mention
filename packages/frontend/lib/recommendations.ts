@@ -11,6 +11,7 @@
 
 import { api } from '@/utils/api';
 import { getRecommendationFilters, type RecommendationFilters } from '@/lib/recommendationFilters';
+import type { TrustLevel } from '@oxy.so/contracts';
 
 /** A user type the recommendations endpoint can exclude via `excludeTypes`. */
 export type RecommendationExcludeType = 'federated' | 'agent' | 'automated';
@@ -21,7 +22,7 @@ export type RecommendationExcludeType = 'federated' | 'agent' | 'automated';
  * Mirrors the element shape of the SDK's `getProfileRecommendations()` (id,
  * canonical `name.displayName`, optional federation/automation metadata,
  * `_count`) intersected with the extra fields `formatProfileResult` actually
- * returns (`avatar`, `bio`/`description`, `verified`). The index signature keeps
+ * returns (`avatar`, `bio`/`description`, `trustLevel`). The index signature keeps
  * it assignable to the actor-cache upsert (`cacheActors`, whose
  * `CacheableUser`) and to `enrichMissingAvatars`, and to the surfaces' card
  * shapes, without enumerating every passthrough field.
@@ -40,7 +41,7 @@ export interface ProfileData {
   color?: string;
   bio?: string;
   description?: string;
-  verified?: boolean;
+  trustLevel?: TrustLevel;
   isFederated?: boolean;
   instance?: string;
   federation?: {

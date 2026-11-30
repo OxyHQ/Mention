@@ -15,6 +15,7 @@ import { FeedQueryBuilder } from '../../../utils/feedQueryBuilder';
 import {
   clearFederationScope,
   federationScope,
+  seedActor,
   seedFollow,
 } from '../../helpers/federationFixtures';
 
@@ -33,6 +34,15 @@ vi.mock('@oxy.so/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@oxy.so/core/server')>()),
   safeFetch: mocks.safeFetch,
   assertSafePublicUrl: async () => ({ ok: true, ip: '93.184.216.34', family: 4 }),
+}));
+// Who owns a post a removal or an edit names (`isAccountHere`).
+vi.mock('../../../utils/oxyUserLookup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/oxyUserLookup')>()),
+  lookupOxyUsers: async (ids: string[]) => ({
+    found: ids.map((id) => ({ id, type: 'federated' })),
+    missing: [],
+    failed: [],
+  }),
 }));
 vi.mock('../../../services/media/mediaCache/cacheWorker', () => ({
   persistRemoteMediaForFederatedOwnerDetailed: mocks.persist,
@@ -263,6 +273,83 @@ describe('FEDERATION_UNREQUESTED_MEDIA on the discovery backfill of a stranger',
     expect(await videoLane()).toEqual(['clip']);
   });
 
+  it('enforce copies the media of an account a follow is pending for', async () => {
+    federation.unrequestedMedia = 'enforce';
+    await seedFollow(scope, {
+      remoteActorUri: ACTOR_URI,
+      direction: 'outbound',
+      status: 'pending',
+    });
+
+    await sync();
+
+    expect(copied()).toHaveLength(4);
+  });
+
+  it('enforce copies what a followed member of a stranger community replies to', async () => {
+    federation.unrequestedMedia = 'enforce';
+    const member = `${scope.origin}/users/member`;
+    const parentUri = `${scope.origin}/users/other/statuses/parent`;
+    const parent = {
+      ...note('parent', { ...PHOTO_ATTACHMENT, url: `${FILES}/parent.jpg` }),
+      id: parentUri,
+      attributedTo: `${scope.origin}/users/other`,
+    };
+    // The community relays its member's reply; neither it nor the parent's author
+    // is followed.
+    const reply = {
+      ...note('reply', { ...PHOTO_ATTACHMENT, url: `${FILES}/reply.jpg` }),
+      id: `${member}/statuses/reply`,
+      attributedTo: member,
+      inReplyTo: parentUri,
+    };
+    await seedFollow(scope, { remoteActorUri: member, direction: 'outbound', status: 'accepted' });
+    await seedActor(scope, { username: 'member', uri: member, oxyUserId: scope.user('member') });
+    vi.spyOn(actorService, 'getOrFetchActor').mockImplementation(
+      async (uri: string) => ({ uri, oxyUserId: scope.user(uri.split('/').at(-1) ?? '') }) as never,
+    );
+    mocks.safeFetch.mockImplementation(async (url: string) => {
+      const body =
+        url === OUTBOX_URL
+          ? { type: 'OrderedCollection', totalItems: 1, first: PAGE_URL }
+          : url === PAGE_URL
+            ? {
+                type: 'OrderedCollectionPage',
+                id: PAGE_URL,
+                orderedItems: [
+                  {
+                    id: `${ACTOR_URI}/announces/1`,
+                    type: 'Announce',
+                    actor: ACTOR_URI,
+                    object: {
+                      id: `${reply.id}/activity`,
+                      type: 'Create',
+                      actor: member,
+                      object: reply,
+                    },
+                  },
+                ],
+              }
+            : url === parentUri
+              ? parent
+              : undefined;
+      const stream = new PassThrough();
+      stream.end(Buffer.from(JSON.stringify(body ?? {})));
+      return {
+        response: stream,
+        status: body ? 200 : 404,
+        headers: { 'content-type': 'application/activity+json' },
+      };
+    });
+
+    await sync();
+
+    expect(copied()).toEqual([`${FILES}/parent.jpg`, `${FILES}/reply.jpg`]);
+    await getDb()
+      .delete(posts)
+      .where(like(posts.federationActivityId, `${scope.origin}/%`));
+  });
+
   it('enforce copies a followed account’s media', async () => {
     federation.unrequestedMedia = 'enforce';
     await follow();
@@ -312,6 +399,36 @@ describe('FEDERATION_UNREQUESTED_MEDIA on the discovery backfill of a stranger',
 describe('media left at the origin, afterwards', () => {
   beforeEach(() => {
     federation.unrequestedMedia = 'enforce';
+  });
+
+  it('is the proxy’s to copy once a follow is asked for, accepted or not', async () => {
+    await sync();
+
+    await seedFollow(scope, {
+      remoteActorUri: ACTOR_URI,
+      direction: 'outbound',
+      status: 'pending',
+    });
+
+    expect(await isServedFromOriginOnly(PHOTO)).toBe(false);
+  });
+
+  it('is released once a signed-in person opens the profile', async () => {
+    await sync();
+    expect(await isServedFromOriginOnly(PHOTO)).toBe(true);
+
+    // A signed-out view asks for nothing.
+    await sync({ importReason: 'requested_profile', anonymousViewer: true });
+    expect(await isServedFromOriginOnly(PHOTO)).toBe(true);
+
+    await sync({ importReason: 'requested_profile' });
+
+    expect(await isServedFromOriginOnly(PHOTO)).toBe(false);
+    const photo = (await stored()).get('photo');
+    expect(photo).toMatchObject({ id: PHOTO, remoteUrl: PHOTO });
+    expect(photo?.cachedFromFederation).toBeUndefined();
+    // What was hosted stays hosted.
+    expect((await stored()).get('signed')).toMatchObject({ cachedFromFederation: true });
   });
 
   it('is not for the proxy to copy until the author is followed', async () => {

@@ -83,6 +83,7 @@ import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
+import { trustLevelOf } from '@/utils/trustLevel';
 
 type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
 type SearchTab = 'all' | ResultTab;
@@ -348,7 +349,7 @@ function toProfileCardData(user: SearchUserResult): ProfileCardData | null {
     kind: user.kind,
     character: user.character,
     color: user.color,
-    verified: Boolean(user.verified),
+    trustLevel: trustLevelOf(user),
     description: user.bio,
     isFederated: user.isFederated || user.type === 'federated',
     instance: user.instance || user.federation?.domain,

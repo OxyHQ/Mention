@@ -349,6 +349,27 @@ describe('mapPostOg', () => {
     expect(mapPostOg(repost, 'b1', SAFE).description).toBe('the boosted original body');
   });
 
+  it('never borrows the quoted post’s words or media for a quote’s card', () => {
+    const quoted = {
+      id: 'orig',
+      content: {
+        text: 'the quoted words',
+        media: [{ id: 'm', type: 'image', url: 'https://m/quoted.jpg' }],
+      },
+    };
+    const quote = {
+      ...base,
+      content: { text: '' },
+      originalPost: quoted,
+      quotedPost: quoted,
+    } as unknown as HydratedPost;
+
+    const og = mapPostOg(quote, 'q1', SAFE);
+
+    expect(JSON.stringify(og)).not.toContain('quoted.jpg');
+    expect(JSON.stringify(og)).not.toContain('the quoted words');
+  });
+
   it('prefers media url over thumb/poster/documents/avatar', () => {
     const post = {
       ...base,

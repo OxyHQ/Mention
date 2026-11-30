@@ -20,7 +20,9 @@ import type {
   PostDocumentsRequest,
   PostDocumentsResponse,
   PostEditSource,
+  PostEngagementListKind,
   PostListResponse,
+  PostOriginPeopleResponse,
   PostUser,
   LinkPreviewRequest,
   LinkPreviewResponse,
@@ -187,7 +189,7 @@ interface PublicReadRequestConfig {
   /**
    * Transport-level retry (`@oxy.so/core`'s linked client). Feed reads pass
    * `false` and keep one policy of their own — see {@link readFeedPage}. Inert
-   * on the anonymous axios path, which has no retry to turn off.
+   * on the anonymous public client (`utils/publicHttp`), which has no retry to turn off.
    */
   retry?: boolean;
 }
@@ -205,6 +207,8 @@ interface PostEngagementUsersResponse {
   hasMore: boolean;
   nextCursor?: string;
   totalCount: number;
+  /** The post's own network can add people to this list: {@link FeedService.getPostOriginPeople}. */
+  origin?: boolean;
 }
 
 /**
@@ -1055,6 +1059,24 @@ class FeedService {
     const response = await authenticatedClient.get<PostEngagementUsersResponse>(
       `/posts/${postId}/reposts`,
       { params },
+    );
+    return response.data;
+  }
+
+  /**
+   * The people an imported post's own network lists as having liked or reposted
+   * it (`GET /posts/:id/likes/origin`, `.../reposts/origin`), to follow the list
+   * Mention holds. Ask only for a list that answered `origin: true`.
+   */
+  async getPostOriginPeople(
+    postId: string,
+    kind: PostEngagementListKind,
+    cursor?: string,
+  ): Promise<PostOriginPeopleResponse> {
+    const response = await authenticatedClient.get<PostOriginPeopleResponse>(
+      `/posts/${postId}/${kind}/origin`,
+      // The list offers its own retry; a page may cost another network a request.
+      { params: cursor ? { cursor } : {}, retry: false },
     );
     return response.data;
   }

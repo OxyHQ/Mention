@@ -1,6 +1,6 @@
 /**
  * Which catalogue sticker each empty feed shows (`emptySticker`), next to the
- * words it shows (`emptyCopy`). The choices themselves were made screen by
+ * words it shows (`emptyCopyKeys`). The choices themselves were made screen by
  * screen; this pins them so a refactor of the feed switch cannot quietly move
  * a profile tab onto another tab's sticker, and every name must resolve to a
  * catalogue id in `lib/stickers.ts`.

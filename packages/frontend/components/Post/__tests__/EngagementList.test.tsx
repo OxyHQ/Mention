@@ -75,6 +75,14 @@ jest.mock('@oxy.so/core/logger', () => ({
   logger: { warn: jest.fn(), error: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
 
+// A listed person nobody has resolved is drawn by `OriginPersonRow`
+// (`EngagementListOrigin.test.tsx`); its follow control needs the SDK.
+jest.mock('@/components/search/ExternalActorFollowButton', () => ({
+  ExternalActorFollowButton: () => null,
+}));
+jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/typography', () => ({ Text: () => null }));
+
 // Header/close/loading/empty-state are chrome — render nothing.
 jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: React.ReactNode }) => children,

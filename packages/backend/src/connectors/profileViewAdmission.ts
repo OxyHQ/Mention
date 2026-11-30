@@ -16,6 +16,10 @@
  *  - post history is read for a followed account only: no view reads more than
  *    that one page.
  *
+ * A known crawler's view (`utils/crawlerRequest.ts`) starts none of it, in every
+ * mode: it serves what is stored and is never `pending`. It is counted as
+ * `viewer: crawler`, `decision: crawler`.
+ *
  * `shadow` (default) changes nothing and counts in
  * `federation_profile_view_total` what `enforce` would answer.
  *
@@ -27,17 +31,35 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
+import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { config } from '../config';
 import { existsFollow } from '../db/federation/followRepository';
+import { isCrawlerRequest } from '../utils/crawlerRequest';
 import { logger } from '../utils/logger';
 import { metrics } from '../utils/metrics';
 import { getRedisClient } from '../utils/redis';
 import { withRedisFallback } from '../utils/redisHelpers';
 import { crawlRemoteGraphInBackground } from './remoteGraphMirror';
 
-/** Who is looking: only whether somebody is signed in matters here. */
+/**
+ * Who is looking: whether somebody is signed in, and whether a signed-out
+ * request is a known crawler's, which starts no remote read at all.
+ */
 export interface ProfileViewer {
   signedIn: boolean;
+  crawler: boolean;
+}
+
+/**
+ * The viewer of this request. A signed-in request is a person's, whatever its
+ * User-Agent says.
+ */
+export function profileViewerOf(req: AuthRequest): ProfileViewer {
+  const signedIn = Boolean(req.user?.id);
+  return {
+    signedIn,
+    crawler: !signedIn && isCrawlerRequest(req, config.federation.crawlerSignalHeader),
+  };
 }
 
 /** The kinds of remote work a view can ask for. */
@@ -55,6 +77,7 @@ export type ProfileViewWork =
  * - `over_global`, `over_host`: the signed-out budget of this window is spent.
  * - `unavailable`: the budget cannot be counted.
  * - `not_requested`: nobody follows the account and nobody signed in asked.
+ * - `crawler`: a known crawler asked; it gets what is stored.
  */
 export type ProfileViewDecision =
   | 'run'
@@ -63,7 +86,8 @@ export type ProfileViewDecision =
   | 'over_global'
   | 'over_host'
   | 'unavailable'
-  | 'not_requested';
+  | 'not_requested'
+  | 'crawler';
 
 const claimKey = (subject: string) => `federation:view:claim:${subject}`;
 const budgetKey = (window: number) => `federation:view:budget:${window}`;
@@ -80,7 +104,7 @@ export function countProfileView(
   metrics.incrementCounter('federation_profile_view_total', 1, {
     mode: config.federation.profileViewPolicy,
     work,
-    viewer: viewer.signedIn ? 'signed_in' : 'signed_out',
+    viewer: viewer.signedIn ? 'signed_in' : viewer.crawler ? 'crawler' : 'signed_out',
     decision,
   });
 }
@@ -218,13 +242,17 @@ export async function isFollowedHere(actorUri: string): Promise<boolean> {
  * Start the follow-graph crawl a view asks for, off the request path: of a
  * profile (`graph_profile`) for a followed account, of its connections for a
  * followed account or a signed-in viewer. The crawl keeps its own daily
- * cooldown and lease.
+ * cooldown and lease. A crawler's view starts none.
  */
 export function crawlGraphForView(
   actor: Parameters<typeof crawlRemoteGraphInBackground>[0],
   work: 'graph_profile' | 'graph_connections',
   viewer: ProfileViewer,
 ): void {
+  if (viewer.crawler) {
+    countProfileView(work, viewer, 'crawler');
+    return;
+  }
   const mode = config.federation.profileViewPolicy;
   if (mode !== 'enforce') crawlRemoteGraphInBackground(actor);
   if (mode === 'off') return;

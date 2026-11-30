@@ -22,7 +22,8 @@
  * What a view may start depends on who is looking and on whether anybody here
  * follows the account: `profileViewAdmission.ts`. With the policy enforced,
  * `pending` is only ever reported while a read is starting or running, so a
- * refused or finished view serves what is stored.
+ * refused or finished view serves what is stored. A known crawler's view starts
+ * nothing in any mode and is never `pending`.
  */
 
 import { getErrorStatus, type User } from '@oxy.so/core';
@@ -61,6 +62,7 @@ import { instagramGraphConnector } from './instagram/InstagramGraphConnector';
 import { INSTAGRAM_IDENTITY_DOMAIN } from './instagram/constants';
 import { identityDomainOfActor } from './activitypub/identityDomain';
 import { connectorRegistry } from './index';
+import { trackBackgroundWork } from '../runtime/backgroundWork';
 import {
   admitViewRead,
   countProfileView,
@@ -183,6 +185,12 @@ class FederatedProfileSync {
       return false;
     }
 
+    // A crawler gets what is stored: no sync, no Oxy lookup, no poll.
+    if (viewer.crawler) {
+      if (cachedActor) countProfileView('posts', viewer, 'crawler');
+      return false;
+    }
+
     if (cachedActor) {
       // Known federated user with no local posts yet → kick off the background
       // outbox sync + actor refresh and tell the client the feed is being
@@ -210,7 +218,7 @@ class FederatedProfileSync {
     // the identity in the background (a single Oxy lookup, off the request
     // path); if it turns out to be federated, the background task creates the
     // actor row and syncs, and the next fetch sees `pending`/posts.
-    void this.runInBackground(oxyUserId, undefined, viewer);
+    trackBackgroundWork(this.runInBackground(oxyUserId, undefined, viewer));
     return false;
   }
 
@@ -229,18 +237,24 @@ class FederatedProfileSync {
    */
   refreshOnProfileView(oxyUserId: string, viewer: ProfileViewer): void {
     if (!FEDERATION_ENABLED && !ATPROTO_ENABLED && !instagramGraphConnector.enabled) return;
-    void findActorByOxyUserId(oxyUserId)
-      .then((actor) => {
-        if (!actor) return;
-        if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) {
-          this.readRequestedExtras(actor, viewer);
-          return;
-        }
-        void this.startForKnownActor(oxyUserId, actor, viewer);
-      })
-      .catch((error) => {
-        logger.warn('[FedSync] actor lookup for profile refresh failed', error);
-      });
+    trackBackgroundWork(
+      findActorByOxyUserId(oxyUserId)
+        .then((actor) => {
+          if (!actor) return;
+          if (viewer.crawler) {
+            countProfileView('posts', viewer, 'crawler');
+            return;
+          }
+          if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) {
+            this.readRequestedExtras(actor, viewer);
+            return;
+          }
+          return this.startForKnownActor(oxyUserId, actor, viewer);
+        })
+        .catch((error) => {
+          logger.warn('[FedSync] actor lookup for profile refresh failed', error);
+        }),
+    );
   }
 
   /**
@@ -248,13 +262,18 @@ class FederatedProfileSync {
    * stored. It keeps the profile view cooldown in every mode: the stamp of the
    * last sync, and one claim per account across the fleet. Under an enforced
    * policy it draws the signed-out budget like a profile view. `read` runs
-   * detached and answers whether the attempt may stamp the cooldown.
+   * detached and answers whether the attempt may stamp the cooldown. A crawler's
+   * request is refused in every mode.
    */
   async readForActorPosts(
     actor: FederatedActorRecord,
     viewer: ProfileViewer,
     read: () => Promise<boolean>,
   ): Promise<ActorPostsRead> {
+    if (viewer.crawler) {
+      countProfileView('posts', viewer, 'crawler');
+      return 'refused';
+    }
     if (isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS)) {
       this.readRequestedExtras(actor, viewer);
       return 'cooling';
@@ -270,14 +289,16 @@ class FederatedProfileSync {
     if (decision === 'running') return 'running';
     if (decision === 'cooling') return 'cooling';
     if (decision !== 'run') return 'refused';
-    void read()
-      .then(async (stamp) => {
-        if (stamp) await stampLastOutboxSyncAt(actor.id);
-      })
-      .catch((error) => {
-        logger.warn('[FedSync] actor posts sync failed', { error: String(error) });
-      })
-      .finally(() => finishViewRead(subject));
+    trackBackgroundWork(
+      read()
+        .then(async (stamp) => {
+          if (stamp) await stampLastOutboxSyncAt(actor.id);
+        })
+        .catch((error) => {
+          logger.warn('[FedSync] actor posts sync failed', { error: String(error) });
+        })
+        .finally(() => finishViewRead(subject)),
+    );
     return 'started';
   }
 
@@ -310,7 +331,7 @@ class FederatedProfileSync {
   ): Promise<ProfileViewDecision> {
     const mode = config.federation.profileViewPolicy;
     if (mode === 'off') {
-      void this.runInBackground(oxyUserId, actor, viewer);
+      trackBackgroundWork(this.runInBackground(oxyUserId, actor, viewer));
       return 'run';
     }
     // Inside the cooldown there are no posts to admit: the run below stops at it.
@@ -319,7 +340,7 @@ class FederatedProfileSync {
       isWithinOutboxSyncCooldown(actor.lastOutboxSyncAt, OUTBOX_SYNC_MIN_INTERVAL_MS);
     if (cooling) {
       countProfileView('posts', viewer, 'cooling');
-      void this.runInBackground(oxyUserId, actor, viewer);
+      trackBackgroundWork(this.runInBackground(oxyUserId, actor, viewer));
       this.readRequestedExtras(actor, viewer);
       return mode === 'enforce' ? 'cooling' : 'run';
     }
@@ -331,19 +352,23 @@ class FederatedProfileSync {
     });
     if (mode === 'shadow') {
       const run = this.runInBackground(oxyUserId, actor, viewer);
-      void admission.then(async (decision) => {
-        countProfileView('posts', viewer, decision);
-        if (decision !== 'run') return;
-        await run;
-        await finishViewRead(oxyUserId);
-      });
+      trackBackgroundWork(
+        admission.then(async (decision) => {
+          countProfileView('posts', viewer, decision);
+          if (decision !== 'run') return;
+          await run;
+          await finishViewRead(oxyUserId);
+        }),
+      );
       return 'run';
     }
 
     const decision = await admission;
     countProfileView('posts', viewer, decision);
     if (decision === 'run') {
-      void this.runInBackground(oxyUserId, actor, viewer).finally(() => finishViewRead(oxyUserId));
+      trackBackgroundWork(
+        this.runInBackground(oxyUserId, actor, viewer).finally(() => finishViewRead(oxyUserId)),
+      );
     } else {
       this.readRequestedExtras(actor, viewer);
     }
@@ -358,9 +383,11 @@ class FederatedProfileSync {
   private readRequestedExtras(actor: FederatedActorRecord, viewer: ProfileViewer): void {
     if (config.federation.profileViewPolicy !== 'enforce' || !viewer.signedIn) return;
     if (actor.protocol !== 'atproto') return;
-    void this.readAtprotoExtras(actor, viewer).catch((error) => {
-      logger.warn('[FedSync] requested profile extras failed', { error: String(error) });
-    });
+    trackBackgroundWork(
+      this.readAtprotoExtras(actor, viewer).catch((error) => {
+        logger.warn('[FedSync] requested profile extras failed', { error: String(error) });
+      }),
+    );
   }
 
   /**
@@ -734,19 +761,21 @@ class FederatedProfileSync {
 
     const graphDid = actor.uri;
     const graphOwner = actor.oxyUserId;
-    void (async () => {
-      // The lease is released on BOTH paths. Leaving it held after a throw would
-      // wedge this actor for the full `ATPROTO_GRAPH_SYNC_LOCK_TTL_MS` on an
-      // error the next view could simply have retried.
-      try {
-        await syncAtprotoProfileGraph(graphDid, graphOwner);
-        await releaseAtprotoGraphSync(actor.id, now, true);
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        logger.warn('[FedSync] atproto graph sync failed', { acct: actor.acct, error: message });
-        await releaseAtprotoGraphSync(actor.id, now, false);
-      }
-    })();
+    trackBackgroundWork(
+      (async () => {
+        // The lease is released on BOTH paths. Leaving it held after a throw would
+        // wedge this actor for the full `ATPROTO_GRAPH_SYNC_LOCK_TTL_MS` on an
+        // error the next view could simply have retried.
+        try {
+          await syncAtprotoProfileGraph(graphDid, graphOwner);
+          await releaseAtprotoGraphSync(actor.id, now, true);
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          logger.warn('[FedSync] atproto graph sync failed', { acct: actor.acct, error: message });
+          await releaseAtprotoGraphSync(actor.id, now, false);
+        }
+      })(),
+    );
   }
 
   private shouldRefreshActorBeforeOutboxSync(actor: FederatedActorRecord): boolean {

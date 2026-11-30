@@ -10,15 +10,15 @@
       "packages/*"
     ],
     "catalog": {
-      "@oxy.so/bloom": "23.11.1",
+      "@oxy.so/bloom": "23.13.1",
       "@oxy.so/bloom-data": "0.1.2",
-      "@oxy.so/contracts": "7.5.0",
-      "@oxy.so/core": "7.55.0",
+      "@oxy.so/contracts": "7.9.0",
+      "@oxy.so/core": "7.63.0",
       "@oxy.so/mcp": "1.4.3",
-      "@oxy.so/services": "15.0.0",
+      "@oxy.so/services": "15.1.1",
       "@oxy.so/utils": "^1.5.2",
       "@peable.to/sdk": "7.0.0",
-      "@syra.fm/sdk": "0.27.0",
+      "@syra.fm/sdk": "0.27.1",
       "@types/bun": "1.4.4",
       "@vibbr.co/sdk": "0.1.2",
       "@types/jsonwebtoken": "^9.0.10",
@@ -31,6 +31,8 @@
     }
   },
   "scripts": {
+    "prepare": "node scripts/install-git-hooks.mjs || true",
+    "verify": "bun scripts/pre-push.mjs --all",
     "dev": "bun run --no-orphans --filter '*' dev",
     "dev:frontend": "bun run --no-orphans --cwd packages/frontend dev",
     "dev:backend": "bun run --no-orphans --cwd packages/backend dev",
@@ -136,8 +138,8 @@
     "metro-transform-worker": "0.87.1",
     "ob1": "0.87.1",
     "@oxy.so/bloom": "catalog:",
-    "@oxy.so/core": "7.55.0",
-    "@oxy.so/services": "15.0.0",
+    "@oxy.so/core": "7.63.0",
+    "@oxy.so/services": "15.1.1",
     "fast-uri": "3.1.9",
     "fast-xml-parser": "5.12.0",
     "ioredis": "6.0.0",
@@ -169,7 +171,6 @@
     "react-native@0.88.1": "patches/react-native@0.88.1.patch",
     "react-native-gesture-handler@3.4.0": "patches/react-native-gesture-handler@3.4.0.patch",
     "expo-video@58.0.13": "patches/expo-video@58.0.13.patch",
-    "expo-router@58.0.30": "patches/expo-router@58.0.30.patch",
-    "@oxy.so/bloom@23.11.1": "patches/@oxy.so%2Fbloom@23.11.1.patch"
+    "expo-router@58.0.30": "patches/expo-router@58.0.30.patch"
   }
 }

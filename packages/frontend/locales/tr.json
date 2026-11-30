@@ -714,7 +714,14 @@
       "loadError": "Liste yüklenemedi",
       "loadErrorMessage": "Bağlantını kontrol edip tekrar dene.",
       "noReposts": "Henüz yeniden paylaşım yok",
-      "noLikes": "Henüz beğeni yok"
+      "noLikes": "Henüz beğeni yok",
+      "originPartial": "Bu ağ listenin tamamını paylaşmıyor, bu yüzden bazı kişiler eksik olabilir.",
+      "originUnavailable": "Diğer ağlardaki kişiler yüklenemedi.",
+      "originTruncated": "Kişilerin yalnızca bir kısmı gösteriliyor.",
+      "originNotShared": "Liste kullanılamıyor",
+      "openFailed": "Bu profil açılamadı",
+      "originNoneShown": "Gösterilecek kimse yok",
+      "originFiltered": "Bazı kişiler size gösterilmiyor."
     },
     "pinned": "Sabitlenmiş",
     "replyingTo": "Yanıtlanan",
@@ -949,9 +956,6 @@
     "communityLabel": "Topluluk",
     "memorial": "Anısına",
     "locked": "Takipçileri onaylar",
-    "fields": {
-      "verified": "Doğrulandı"
-    },
     "activity": "Etkinlik",
     "followedBy": {
       "one": "{{name1}} takip ediyor",
@@ -1103,11 +1107,11 @@
       "details": "Hesap ayrıntıları",
       "connectedVia": "Bağlantı yöntemi",
       "dateJoined": "Katılma tarihi",
-      "since": "{{date}} tarihinden beri",
       "usernameChanges": "Kullanıcı adı değişiklikleri",
-      "verification": "Doğrulama",
-      "verifiedAccount": "Doğrulanmış hesap",
-      "website": "Web sitesi"
+      "website": "Web sitesi",
+      "trust": "Güven",
+      "trustLevel": "Güven seviyesi",
+      "trustLevelValue": "4 üzerinden {{level}}. seviye"
     },
     "connections": {
       "whoMayKnow": "Tanıyor olabileceğin kişiler"
@@ -1208,6 +1212,8 @@
       "searchEnginesDesc": "Google gibi arama motorlarının profilini ve gönderilerini sonuçlarında göstermesine izin ver. Kapalıyken Mention'da herkese açık kalmaya devam eder.",
       "showLikes": "Beğenilerimi profilimde göster",
       "showLikesDesc": "Beğendiğin gönderileri profilindeki Beğeniler sekmesinde göster. Beğenin her gönderide görünmeye devam eder.",
+      "showInTrends": "Trendlerde görün",
+      "showInTrendsDesc": "Çok sayıda kişi hesabından bahsettiğinde hesabının trendlerde görünmesine izin ver. Gizli hesaplar ve 18 yaşından küçüklerin hesapları asla görünmez.",
       "allowTags": "Etiketlemeye izin ver",
       "allowTagsDesc": "Başkaları seni gönderilerde etiketleyebilsin",
       "allowMentions": "Bahsetmeye izin ver",
@@ -2994,7 +3000,6 @@
     "external": {
       "follow": "Takip et",
       "following": "Takip ediliyor",
-      "requested": "İstek gönderildi",
       "followFailed": "Bu hesap takip edilemedi"
     },
     "error": {
@@ -3063,6 +3068,10 @@
       "daysAgo": "{{count}}g"
     },
     "peopleCount": "{{formatted}} kişi",
+    "person": {
+      "kind": "Kişi",
+      "mentionedBy": "{{formatted}} kişi tarafından anıldı"
+    },
     "postCount": "{{formatted}} gönderi",
     "category": {
       "news": "Haberler",
@@ -3592,6 +3601,19 @@
     "empty": {
       "title": "Henüz özel bahsetme yok",
       "subtitle": "Yalnızca senin ve bahsedilen kişilerin görebildiği gönderiler burada görünür. Düzenleyicide \"Özel bahsetme\"yi seçerek bir tane başlat."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Güven rozeti",
+      "thisAccount": "Bu hesap 4 üzerinden {{level}}. seviyede.",
+      "meaning": "Rozet, bir hesabın kazandığı itibarı gösterir: güvenilen kişilerce onaylanarak, doğrulanmış gerçek bir kişi olarak ve moderasyona yardım ederek.",
+      "levels": "1 ile 4 arasındaki seviyeler aynı rozetin tonlarıdır, griden maviye. Ne kadar maviyse hesap o kadar çok itibar kazanmıştır.",
+      "notForSale": "Bu rozeti kimse satın alamaz ya da hediye olarak alamaz. Satılık değildir ve ekip tarafından verilemez. Yalnızca kazanılmış itibarı yansıtır.",
+      "noBadge": "Rozet olmaması henüz itibar olmadığı anlamına gelir. Kötü bir durumun işareti değildir.",
+      "yourLevel": "Kendi seviyeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. İtibar kazandıkça yükselir.",
+      "earnTitle": "İtibar kazandıranlar",
+      "done": "Anladım"
     }
   }
 }

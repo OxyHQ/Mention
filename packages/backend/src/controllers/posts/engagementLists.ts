@@ -1,4 +1,15 @@
-import { loadPostEngagementAudience } from '../../services/engagement/postEngagementAudience';
+import {
+  loadPostEngagementAudience,
+  type PostEngagementAudience,
+} from '../../services/engagement/postEngagementAudience';
+import { originListTarget, presentOriginPeople } from '../../services/engagement/originPeople';
+import {
+  decodeOriginCursor,
+  encodeOriginCursor,
+  readOriginPeople,
+} from '../../connectors/originEngagement/people';
+import { checkOriginPost } from '../../connectors/originEngagement/postCheck';
+import type { PostRecord } from '../../db/posts/postRecord';
 import { safetyRequesterFor } from '../../utils/safetyRequester';
 /**
  * The engagement READ lists — who liked a post, which of the people you follow
@@ -24,7 +35,11 @@ import { posts as postsTable } from '../../db/schema/posts';
 import { chronoCursorSql, chronoOrderBy } from '../../mtn/feed/CursorBuilder';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../../utils/chronoCursor';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
-import type { PostUser } from '@mention/shared-types';
+import type {
+  PostEngagementListKind,
+  PostOriginPeopleResponse,
+  PostUser,
+} from '@mention/shared-types';
 import { logger } from '../../utils/logger';
 import {
   resolveUserSummaries,
@@ -61,7 +76,10 @@ const mapActorSummary = (userId: string, user: PostUser | undefined): PostUser =
   user ?? degradedActorSummary(userId);
 
 /** Adapt the verified HTTP requester; the service owns subject authorization and storage. */
-async function engagementAudience(req: AuthRequest, postId: string): Promise<Set<string> | null> {
+async function engagementAudience(
+  req: AuthRequest,
+  postId: string,
+): Promise<PostEngagementAudience | null> {
   return loadPostEngagementAudience(postId, {
     viewerId: req.user?.id,
     oxyClient: createScopedOxyClient(req),
@@ -85,8 +103,9 @@ export const getPostLikes = async (req: AuthRequest, res: Response) => {
     // is neither a live entity id (a cursor cannot carry it) nor chronological.
     // `(user_id, post_id)` is unique, so within one post `user_id` is a total,
     // stable tiebreak that is always a live Oxy id.
-    const excluded = await engagementAudience(req, String(id));
-    if (!excluded) return res.status(404).json({ message: 'Post not found' });
+    const audience = await engagementAudience(req, String(id));
+    if (!audience) return res.status(404).json({ message: 'Post not found' });
+    const { excluded } = audience;
     const conditions: SQL[] = [eq(likesTable.postId, String(id)), eq(likesTable.value, 1)];
     if (excluded.size) conditions.push(notInArray(likesTable.userId, [...excluded]));
     const anchor = decodeChronoCursor(cursor);
@@ -121,12 +140,81 @@ export const getPostLikes = async (req: AuthRequest, res: Response) => {
       hasMore,
       nextCursor,
       totalCount: likesToReturn.length,
+      ...(await originHint(audience.post, 'likes', !cursor, req.user?.id)),
     });
   } catch (error) {
     logger.error('Error fetching post likes', error);
     res.status(500).json({ message: 'Error fetching post likes' });
   }
 };
+
+/**
+ * `origin: true` on a list whose post's own network can add people to it
+ * (`GET .../likes/origin`). Absent otherwise, so a client asks nothing more.
+ * In `shadow` the first page only measures what that read would cost.
+ */
+async function originHint(
+  post: PostRecord,
+  kind: PostEngagementListKind,
+  firstPage: boolean,
+  viewerId: string | undefined,
+): Promise<{ origin?: true }> {
+  const target = await originListTarget(post, kind);
+  if (!target) return {};
+  if (config.federation.originPeople === 'enforce') return { origin: true };
+  if (firstPage && viewerId) {
+    void readOriginPeople({ postId: post.id, target, kind, page: { page: 0 }, viewerId });
+  }
+  return {};
+}
+
+/**
+ * The people the post's own network lists, a page at a time, to follow the list
+ * Mention holds. Same audience rules as that list.
+ */
+const originList = (kind: PostEngagementListKind) => async (req: AuthRequest, res: Response) => {
+  const answer = (body: PostOriginPeopleResponse) => res.json(body);
+  try {
+    const viewerId = req.user?.id;
+    if (!viewerId) return res.status(401).json({ message: 'Unauthorized' });
+    const id = String(req.params.id ?? '');
+    const audience = await engagementAudience(req, id);
+    if (!audience) return res.status(404).json({ message: 'Post not found' });
+    const target =
+      config.federation.originPeople === 'enforce'
+        ? await originListTarget(audience.post, kind)
+        : undefined;
+    if (!target) return answer({ status: 'none', people: [] });
+    const list = { postId: audience.post.id, kind };
+    const page = decodeOriginCursor(list, target.source, queryString(req.query.cursor));
+    if (!page) return res.status(400).json({ message: 'Invalid cursor' });
+
+    const read = await readOriginPeople({ ...list, target, page, viewerId });
+    // After the list, which a person is waiting for, has taken its budget.
+    if (page.page === 0) checkOriginPost(audience.post, target, viewerId);
+    if (read.status !== 'ok') return answer({ status: read.status, people: [] });
+
+    const presented = await presentOriginPeople({
+      ...list,
+      records: read.people,
+      excluded: audience.excluded,
+    });
+    if (!presented) return answer({ status: 'unavailable', people: [] });
+    return answer({
+      status: 'ok',
+      people: presented.people,
+      nextCursor: read.next && encodeOriginCursor(list, read.next),
+      truncated: read.truncated,
+      partial: read.omitted || presented.omitted || undefined,
+    });
+  } catch (error) {
+    logger.error('Error reading a post list from its origin', error);
+    return res.status(500).json({ message: 'Error reading the list' });
+  }
+};
+
+export const getPostOriginLikers = originList('likes');
+export const getPostOriginReposters = originList('reposts');
 
 /**
  * Avatars shown in the known-likers row. Deliberately tiny: this is a face pile,
@@ -193,8 +281,9 @@ export const getKnownPostLikers = async (req: AuthRequest, res: Response) => {
       return res.json({ likers: [], total: 0 });
     }
 
-    const excluded = await engagementAudience(req, id);
-    if (!excluded) return res.status(404).json({ message: 'Post not found' });
+    const audience = await engagementAudience(req, id);
+    if (!audience) return res.status(404).json({ message: 'Post not found' });
+    const { excluded } = audience;
     const followingIds = extractFollowingIds(await oxyClient.follows.viewerGraph())
       .filter((actorId) => !excluded.has(actorId))
       .slice(0, MAX_KNOWN_LIKER_CANDIDATES);
@@ -251,8 +340,9 @@ export const getPostReposts = async (req: AuthRequest, res: Response) => {
     // ObjectId encoded its creation time; with `posts.id` holding an ObjectId hex
     // for pre-cutover rows and a uuid v7 after, `id` order is neither
     // chronological nor stable across the boundary.
-    const excluded = await engagementAudience(req, String(id));
-    if (!excluded) return res.status(404).json({ message: 'Post not found' });
+    const audience = await engagementAudience(req, String(id));
+    if (!audience) return res.status(404).json({ message: 'Post not found' });
+    const { excluded } = audience;
     const keyset = await chronoCursorSql(cursor);
     const conditions: SQL[] = [
       eq(postsTable.repostOf, String(id)),
@@ -298,6 +388,7 @@ export const getPostReposts = async (req: AuthRequest, res: Response) => {
       hasMore,
       nextCursor,
       totalCount: repostsToReturn.length,
+      ...(await originHint(audience.post, 'reposts', !cursor, req.user?.id)),
     });
   } catch (error) {
     logger.error('Error fetching post boosts', error);

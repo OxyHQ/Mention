@@ -92,7 +92,6 @@ it('keeps the toolbar mounted and wires the active rendition input', () => {
         sharedMedia={[{ id: 'shared-image', type: 'image' }]}
         hasArticle
         userAvatar={undefined}
-        userVerified={false}
         isFocused
         isPosting={false}
         isTranslating={false}

@@ -6,6 +6,7 @@ import { logger } from '../../utils/logger';
 import { findActorByUri } from '../../db/federation/actorRepository';
 import {
   isProfileLikeHref,
+  lookupExistingActorByProfileHref,
   resolveHrefIdentity,
   resolveProfileLinkIdentity,
   type MentionActorResolution,
@@ -193,7 +194,7 @@ function ingestMentionResolver(unrequested: UnrequestedImport | undefined): Remo
   return (href) =>
     resolveMentionAccount(
       unrequested,
-      () => lookupExistingRemoteActorOxyId(href),
+      () => lookupHeldRemoteActorOxyId(href),
       () => fetchOrCreateRemoteActorOxyId(href),
     );
 }
@@ -211,6 +212,14 @@ const lookupExistingRemoteActorOxyId: RemoteMentionResolver = async (href) => {
   const actor = await findActorByUri(href);
   return actor?.oxyUserId ?? null;
 };
+
+/**
+ * Whether an account a tag names is already held, under any spelling of it: the
+ * actor URI, or a profile URL of it (`/@user`). What a post nobody asked for
+ * resolves a mention against, so an account held here stays a mention.
+ */
+const lookupHeldRemoteActorOxyId: RemoteMentionResolver = async (href) =>
+  (await lookupExistingRemoteActorOxyId(href)) ?? (await lookupExistingActorByProfileHref(href));
 
 /**
  * The distinct profile-shaped anchor hrefs of a note's HTML bodies that no

@@ -1,6 +1,7 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import type { FeedInterstitialKind } from '@mention/shared-types';
+import { isMediaConcealed, type WarnablePost } from '@/utils/postWarning';
 
 /**
  * What the reader did to things on screen this session — a post they
@@ -185,6 +186,30 @@ export function useMediaRevealed(
   return usePostReader(postId, (entry) =>
     mediaKey ? entry.revealedMedia?.[mediaKey] === true : false,
   );
+}
+
+/** Whether a warned post's media item is still covered for this reader. */
+export function useMediaConcealed(post: WarnablePost & { id: string }, mediaKey: string): boolean {
+  return useReaderSelect((state) => isMediaConcealed(post, mediaKey, state.posts.get(post.id)));
+}
+
+/**
+ * The posts of a list whose media, at the key `mediaKeyOf` names, is still
+ * covered for this reader. The snapshot is one string, so a reader write that
+ * changes none of them does not re-render the caller.
+ */
+export function useConcealedPostIds<T extends WarnablePost & { id: string }>(
+  posts: readonly T[],
+  mediaKeyOf: (post: T) => string,
+): ReadonlySet<string> {
+  const joined = useReaderSelect((state) =>
+    JSON.stringify(
+      posts
+        .filter((post) => isMediaConcealed(post, mediaKeyOf(post), state.posts.get(post.id)))
+        .map((post) => post.id),
+    ),
+  );
+  return useMemo(() => new Set<string>(JSON.parse(joined) as string[]), [joined]);
 }
 
 export function revealMedia(postId: string | undefined, mediaKey: string): void {

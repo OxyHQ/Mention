@@ -4,8 +4,8 @@
  * from being judged by one wordless picture.
  *
  * Pure. Each caller gathers the posts its own way: recommendation reads them
- * (`mtn/feed/recommendation/authorImageHistory.ts`), import counts the notes it
- * already holds (`connectors/activitypub/importAdmission.ts`).
+ * (`./store/accountHistory.ts`), import counts the notes it already holds
+ * (`connectors/activitypub/importAdmission.ts`).
  */
 
 import { MtnConfig } from '@mention/shared-types';

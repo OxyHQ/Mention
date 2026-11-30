@@ -16,7 +16,9 @@
  *  - a shard the catalog does not list is a 404, not a build;
  *  - a fresh catalog is not rebuilt by the job;
  *  - only Mention's own posts are listed, never a federated copy, with their
- *    images and an honest lastmod.
+ *    images and an honest lastmod;
+ *  - remote profiles are listed from their actor rows, once per account, at
+ *    their Oxy handle and with no Oxy call, unless their origin opted out.
  *
  * Redis is replaced by an in-memory store: `__tests__/setup.ts` mocks the real
  * client as never ready, which would make every read a miss.
@@ -64,7 +66,8 @@ vi.mock('../utils/cache', () => ({
 }));
 
 import webShellRoutes from '../routes/webShell.routes';
-import { eq } from 'drizzle-orm';
+import { config } from '../config';
+import { eq, sql } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, posts, userSettings } from '../db/schema';
 import {
@@ -301,12 +304,131 @@ describe('SEO sitemaps', () => {
         ([, , body]) => (body as { ids: string[] }).ids,
       );
       expect(resolved).not.toContain(FEDERATED);
+      // Nor its profile: the page serves it `noindex`, by the same rule.
+      const profiles = await request(app).get('/sitemaps/profiles-00-0.xml');
+      expect(profiles.text).not.toContain(`/@${FEDERATED}@origin.example`);
     } finally {
       await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
     }
   });
 
-  it("lists only Mention's own posts and profiles, never a federated copy", async () => {
+  describe('remote profiles', () => {
+    const origin = `https://${scope.name}.remote.example`;
+    const handleOf = (local: string) => `${local}@${scope.name}.remote.example`;
+
+    /** An actor row; the defaults are an account its origin lets search engines index. */
+    async function seedActor(local: string, values: Partial<typeof federatedActors.$inferInsert>) {
+      await getDb()
+        .insert(federatedActors)
+        .values({
+          uri: `${origin}/users/${local}`,
+          username: local,
+          domain: `${scope.name}.remote.example`,
+          acct: handleOf(local),
+          networkAcct: handleOf(local),
+          oxyUserId: scope.user(local),
+          discoverable: true,
+          indexable: true,
+          ...values,
+        });
+    }
+
+    async function seedRemotePost(local: string) {
+      return seedPost(scope, {
+        oxyUserId: scope.user(local),
+        authorship: [{ oxyUserId: scope.user(local), role: 'owner', status: 'accepted' }],
+        federation: {
+          activityId: `${origin}/activities/${local}`,
+          url: `${origin}/@${local}/1`,
+          actorUri: `${origin}/users/${local}`,
+        },
+      });
+    }
+
+    async function profileSitemap(): Promise<string> {
+      await buildAllSitemaps();
+      const app = makeApp();
+      const index = await request(app).get('/sitemap.xml');
+      const shards = [...index.text.matchAll(/<loc>([^<]+\/profiles-[^<]+)<\/loc>/g)].map(
+        (match) => new URL(match[1]).pathname,
+      );
+      const bodies = await Promise.all(shards.map((path) => request(app).get(path)));
+      return bodies.map((body) => body.text).join('');
+    }
+
+    afterEach(async () => {
+      await getDb()
+        .delete(federatedActors)
+        .where(sql`${federatedActors.uri} like ${`${origin}/%`}`);
+    });
+
+    it('lists an indexable account once, at its Oxy handle, without asking Oxy', async () => {
+      await seedActor('listed', {});
+      // A second transport of the same person: one URL, not two.
+      await seedActor('listed-mirror', {
+        oxyUserId: scope.user('listed'),
+        networkAcct: handleOf('listed'),
+      });
+      const post = await seedRemotePost('listed');
+
+      const xml = await profileSitemap();
+
+      const url = `https://mention.earth/@${handleOf('listed')}`;
+      expect(xml.split(`<loc>${url}</loc>`)).toHaveLength(2);
+      expect(xml).toContain(`<lastmod>${post.createdAt.toISOString()}</lastmod>`);
+      const resolved = serviceRequest.mock.calls.flatMap(
+        ([, , body]) => (body as { ids: string[] }).ids,
+      );
+      expect(resolved).not.toContain(scope.user('listed'));
+    });
+
+    it('leaves out an account its origin keeps out of search engines, by any of its rows', async () => {
+      await seedActor('silent', { indexable: null });
+      await seedActor('hidden', { discoverable: false });
+      await seedActor('members', { protocol: 'atproto', indexable: null, requiresSignIn: true });
+      await seedActor('split', {});
+      // The same person through another transport that opted out.
+      await seedActor('split-mirror', { oxyUserId: scope.user('split'), indexable: false });
+      await seedActor('gone', { suspended: true });
+      // Opted out on Mention itself, as the page's policy also reads.
+      await seedActor('unlisted', {});
+      await getDb()
+        .insert(userSettings)
+        .values({ oxyUserId: scope.user('unlisted'), privacySearchEngineIndexing: false });
+      const locals = ['silent', 'hidden', 'members', 'split', 'gone', 'unlisted'];
+      try {
+        for (const local of locals) await seedRemotePost(local);
+
+        const xml = await profileSitemap();
+
+        for (const local of locals) expect(xml).not.toContain(`/@${handleOf(local)}<`);
+      } finally {
+        await getDb()
+          .delete(userSettings)
+          .where(eq(userSettings.oxyUserId, scope.user('unlisted')));
+      }
+    });
+
+    it('leaves out an account with no eligible stored post, or no Oxy handle', async () => {
+      await seedActor('quiet', {});
+      await seedActor('private', {});
+      await seedPost(scope, {
+        oxyUserId: scope.user('private'),
+        authorship: [{ oxyUserId: scope.user('private'), role: 'owner', status: 'accepted' }],
+        visibility: PostVisibility.PRIVATE,
+      });
+      await seedActor('unlinked', { networkAcct: null });
+      await seedRemotePost('unlinked');
+
+      const xml = await profileSitemap();
+
+      expect(xml).not.toContain(`/@${handleOf('quiet')}<`);
+      expect(xml).not.toContain(`/@${handleOf('private')}<`);
+      expect(xml).not.toContain(`/@${handleOf('unlinked')}<`);
+    });
+  });
+
+  it("lists only Mention's own posts, never a federated copy", async () => {
     const local = await seedPost(scope, {
       oxyUserId: AUTHOR,
       authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
@@ -401,6 +523,86 @@ describe('SEO sitemaps', () => {
     expect(postShard.text).not.toContain(warned.id);
     const profileShard = await request(app).get(`/sitemaps/profiles-${bucketOf(AUTHOR)}-0.xml`);
     expect(profileShard.text).toContain('https://mention.earth/@sitemapauthor');
+  });
+
+  describe('IndexNow', () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const indexNow = config.indexNow as { key?: string };
+    const configured = indexNow.key;
+    let submitted: string[][];
+
+    beforeEach(() => {
+      submitted = [];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+        expect(String(url)).toBe('https://api.indexnow.org/indexnow');
+        const body = JSON.parse(String(init?.body)) as { key: string; urlList: string[] };
+        expect(body.key).toBe(KEY);
+        submitted.push(body.urlList);
+        return new Response(null, { status: 202 });
+      });
+    });
+
+    afterEach(() => {
+      indexNow.key = configured;
+      vi.mocked(globalThis.fetch).mockRestore();
+    });
+
+    it('sends every listed URL once, then only what changed, and nothing without a key', async () => {
+      indexNow.key = undefined;
+      await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      });
+      expect((await buildAllSitemaps()).indexNow).toBeUndefined();
+      expect(submitted).toEqual([]);
+
+      // The first build with a key: everything listed, including what was
+      // listed before IndexNow existed.
+      indexNow.key = KEY;
+      const baseline = await buildAllSitemaps();
+      expect(baseline.indexNow).toMatchObject({ baseline: true, failed: 0 });
+      expect(submitted.flat()).toContain('https://mention.earth/@sitemapauthor');
+
+      // Nothing of ours changed: none of it is sent again. (The database is
+      // shared with suites running beside this one, so only our URLs are read.)
+      submitted = [];
+      const idle = await buildAllSitemaps();
+      expect(idle.indexNow).toMatchObject({ baseline: false });
+      expect(submitted.flat()).not.toContain('https://mention.earth/@sitemapauthor');
+
+      // A new post: its page, and its author's profile, whose lastmod moved.
+      const fresh = await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+        createdAt: new Date(Date.now() + 60_000),
+      });
+      submitted = [];
+      const next = await buildAllSitemaps();
+      expect(next.indexNow).toMatchObject({ baseline: false, failed: 0 });
+      expect(submitted.flat()).toEqual(
+        expect.arrayContaining([
+          `https://mention.earth/p/${fresh.id}`,
+          'https://mention.earth/@sitemapauthor',
+        ]),
+      );
+    });
+
+    it('never fails the build when IndexNow is down', async () => {
+      indexNow.key = KEY;
+      vi.mocked(globalThis.fetch).mockImplementation(async () => {
+        throw new Error('connection refused');
+      });
+      await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      });
+
+      const report = await buildAllSitemaps();
+
+      expect(report.indexNow?.submitted).toBe(0);
+      expect(report.indexNow?.failed).toBeGreaterThan(0);
+      expect((await request(makeApp()).get('/sitemap.xml')).status).toBe(200);
+    }, 60_000);
   });
 
   it('keeps the previous sitemaps when a build fails', async () => {

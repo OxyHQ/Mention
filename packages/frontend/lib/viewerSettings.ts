@@ -21,6 +21,11 @@ export interface PrivacySettings {
   showSensitiveContent?: boolean;
   /** Search engines may index the profile and posts. Default true. */
   searchEngineIndexing?: boolean;
+  /**
+   * This account may appear in the trends when many people mention it. Default
+   * true. A minor or a private account never does, whatever this says.
+   */
+  showInTrends?: boolean;
   hiddenWords?: string[];
   restrictedUsers?: string[];
 }

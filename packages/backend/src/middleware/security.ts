@@ -187,6 +187,28 @@ export const postWriteRateLimiter = rateLimit({
 });
 
 /**
+ * The ceiling on `/media` as a whole, ahead of the optional authentication that
+ * router runs. It is not the budget of any media route: each has its own
+ * (`routes/media.ts`: the proxy, signed playlist components, posters, GIFs),
+ * and this one is above their sum so none of them is ever cut short by it. One
+ * feed page asks for far more media than any write budget allows.
+ */
+const mediaStore = new RedisStore({
+  prefix: 'rate-limit:media:',
+  windowMs: 60 * 1000,
+});
+export const mediaRateLimiter = rateLimit({
+  store: mediaStore,
+  windowMs: 60 * 1000,
+  max: 3_000,
+  // Ahead of authentication, so there is only the address to key by.
+  keyGenerator: (req: Request) => hashedIpKey(req),
+  message: 'Too many media requests. Please slow down.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
  * Rate limiter for the statistics/insights router.
  *
  * EVERY handler there reaches the database, so the whole router is the
@@ -491,6 +513,16 @@ export const postDocumentsRateLimiter = rateLimit({
 export const linkPreviewRateLimiter = rateLimit({
   store: new RedisStore({ prefix: 'rate-limit:link-previews:', windowMs: 60 * 1000 }),
   ...complianceOptions(60, 'Too many link preview requests. Please slow down.'),
+});
+
+/**
+ * `GET /posts/:id/likes/origin` and `.../reposts/origin`. A page nobody has asked
+ * for yet costs another network a request, from budgets everybody shares, so one
+ * person cannot spend them.
+ */
+export const originPeopleRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:origin-people:', windowMs: 60 * 1000 }),
+  ...complianceOptions(30, 'Too many list requests. Please slow down.'),
 });
 
 /** Public profile/post HTML resolution, which performs DB and Oxy privacy reads. */

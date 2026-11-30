@@ -520,6 +520,21 @@ const environmentSchema = z
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
     /**
+     * The request header the edge sets to `1` (or `true`) for a verified bot,
+     * e.g. a Cloudflare Transform Rule on `cf.client.bot`. A crawler's profile
+     * view serves what is stored and imports nothing, in every policy mode
+     * (`utils/crawlerRequest.ts`), so the header can only ever reduce work.
+     */
+    CRAWLER_SIGNAL_HEADER: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9-]+$/, 'CRAWLER_SIGNAL_HEADER must be a header name')
+        .default('x-verified-bot'),
+    ),
+    /**
      * The minimum an inbound HTTP Signature must cover at the `/ap` inboxes:
      * `off` applies none, `report` (default) gives the same verdicts as `off`
      * and counts what falls short, `enforce` refuses it. `enforce` needs at
@@ -573,6 +588,27 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'on']).default('off'),
     ),
+    /**
+     * The people who liked or reposted an imported post, read from its own network
+     * when somebody opens the list (`connectors/originEngagement/people.ts`):
+     * `off` (default) nothing, `shadow` counts which reads a list would cost and
+     * sends no request, `enforce` reads them, within fleet-wide budgets.
+     */
+    FEDERATION_ORIGIN_PEOPLE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Deletions and edits that read observes at the origin
+     * (`connectors/originEngagement/postCheck.ts`). Needs
+     * `FEDERATION_ORIGIN_PEOPLE=enforce`: `off` (default) checks nothing,
+     * `shadow` checks the post and counts what it would remove or rewrite,
+     * `enforce` applies it.
+     */
+    FEDERATION_ORIGIN_CHANGES: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -585,6 +621,18 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
+    /**
+     * The quality judge's memory (`services/quality/store/`): `off` (default)
+     * writes and reads nothing, `shadow` writes the rejected posts and the account
+     * notes while every decision is still made as before, `enforce` also answers
+     * the judge's need for an account's history from a fresh note.
+     */
+    QUALITY_STORE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
+    QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -594,6 +642,26 @@ const environmentSchema = z
      * default.
      */
     FEDERATION_MEDIA_CACHE_WRITE_ENABLED: booleanFromEnv(true),
+    /**
+     * The eviction job alone (`services/media/mediaCache/evictionJob.ts`), ON by
+     * default: `false` stops it deleting idle cache files from Oxy while the rest
+     * of the cache keeps working. Its pace is the three values below. Oxy allows
+     * 240 cache deletes a minute per application; the default spends half of it,
+     * leaving the rest to the GIF library move and the worker's own cleanups.
+     */
+    FEDERATION_MEDIA_CACHE_EVICTION_ENABLED: booleanFromEnv(true),
+    /** Idle entries one eviction run selects (one indexed read) and evicts at most. */
+    FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE: integerFromEnv(500, { minimum: 1, maximum: 5_000 }),
+    /** How often the eviction job runs; a run also stops at 80 % of this. */
+    FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS: integerFromEnv(10 * 60_000, {
+      minimum: 60_000,
+      maximum: 86_400_000,
+    }),
+    /** The eviction job's delete pace; never above Oxy's 240 a minute. */
+    FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE: integerFromEnv(120, {
+      minimum: 1,
+      maximum: 240,
+    }),
     /**
      * The media of a post nobody asked for: `off` copies every remote file into
      * Oxy at import, `shadow` (default) does the same and counts what `enforce`
@@ -665,6 +733,20 @@ const environmentSchema = z
      * behaviour before this existed. The token is scoped to Zone > Cache Purge on
      * mention.earth only (oxy-infra runbook 73).
      */
+    /**
+     * The IndexNow key (`services/webshell/indexNow.ts`): public by design, served
+     * at `<web origin>/<key>.txt` so IndexNow can check the submissions are ours.
+     * Unset (local, CI) means IndexNow is off. Production reads it from SSM
+     * (`/oxy/mention/INDEXNOW_KEY`); 8 to 128 of `[A-Za-z0-9-]`, IndexNow's rule.
+     */
+    INDEXNOW_KEY: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{8,128}$/, 'INDEXNOW_KEY must be 8-128 characters of [A-Za-z0-9-]')
+        .optional(),
+    ),
     EDGE_CACHE_PURGE_ENABLED: booleanFromEnv(process.env.NODE_ENV === 'production'),
     CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
     /** The mention.earth zone (oxy-infra runbook 72). An id, not a secret. */
@@ -757,6 +839,9 @@ const environmentSchema = z
     MERCARIA_API_URL: optionalHttpOrigin,
     MERCARIA_WEB_URL: optionalHttpOrigin,
     POST_CLASSIFICATION_ENABLED: booleanFromEnv(false),
+    // An account many people are mentioning may appear in the trends, unless it is a
+    // minor or private (Oxy decides) or the person switched it off. The off switch.
+    TREND_PEOPLE_ENABLED: booleanFromEnv(true),
 
     DISCOVERY_GATE_ROLLOUT: z.preprocess(
       emptyAsUndefined,
@@ -1081,9 +1166,10 @@ export function isDiscoveryLanguageFilterEnabled(): boolean | undefined {
 }
 
 /**
- * Whether the popular scans read `post_engagement_ranks` (the banded read in
+ * Whether the popular scans may read `post_engagement_ranks` (the banded read in
  * `db/posts/engagementRankScan.ts`) instead of ordering `posts` through
- * `posts_engagement_rank_idx`. Off until `scripts/backfillPostEngagementRanks.ts`
+ * `posts_engagement_rank_idx`. Only the lanes in `ENGAGEMENT_RANK_TABLE_LANES`
+ * do; ask `readsEngagementRankTable(lane)`, not this, in a reader. Off until `scripts/backfillPostEngagementRanks.ts`
  * has copied and verified the table; read at call time, so
  * `FEED_ENGAGEMENT_RANKS=off` goes back to the expression index without a
  * redeploy for as long as that index exists. Both modes return the same rows in
@@ -1250,15 +1336,24 @@ export const config = {
     importAdmission: environment.FEDERATION_IMPORT_ADMISSION,
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     profileViewPolicy: environment.FEDERATION_PROFILE_VIEW_POLICY,
+    crawlerSignalHeader: environment.CRAWLER_SIGNAL_HEADER,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     originTotals: environment.FEDERATION_ORIGIN_TOTALS,
     originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,
+    originPeople: environment.FEDERATION_ORIGIN_PEOPLE,
+    originChanges: environment.FEDERATION_ORIGIN_CHANGES,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,
     crosspostRecheckBatchSize: environment.CROSSPOST_RECHECK_BATCH_SIZE,
     mediaCacheWriteEnabled: environment.FEDERATION_MEDIA_CACHE_WRITE_ENABLED,
+    mediaCacheEviction: {
+      enabled: environment.FEDERATION_MEDIA_CACHE_EVICTION_ENABLED,
+      batchSize: environment.FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE,
+      intervalMs: environment.FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS,
+      deletesPerMinute: environment.FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE,
+    },
     unrequestedMedia: environment.FEDERATION_UNREQUESTED_MEDIA,
   },
   mcp: {
@@ -1285,6 +1380,10 @@ export const config = {
   },
   federatedMediaDeletion: {
     enabled: environment.FEDERATED_MEDIA_DELETE_ENABLED,
+  },
+  indexNow: {
+    /** Public by design (served as `/<key>.txt`); absent turns IndexNow off. */
+    key: environment.INDEXNOW_KEY,
   },
   edgePurge: {
     /**
@@ -1313,6 +1412,11 @@ export const config = {
     businessAccountId: environment.META_IG_BUSINESS_ACCOUNT_ID,
     apiVersion: environment.META_GRAPH_API_VERSION,
     followBackfillLimit: environment.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT,
+  },
+  quality: {
+    /** See `QUALITY_STORE` above. */
+    store: environment.QUALITY_STORE,
+    accountReview: environment.QUALITY_ACCOUNT_REVIEW,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,
@@ -1429,6 +1533,9 @@ export const config = {
   },
   classification: {
     enabled: environment.POST_CLASSIFICATION_ENABLED,
+  },
+  trendPeople: {
+    enabled: environment.TREND_PEOPLE_ENABLED,
   },
   crowdSource: {
     baseUrl: environment.CROWDSOURCE_BASE_URL,

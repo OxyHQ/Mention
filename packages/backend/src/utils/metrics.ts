@@ -165,7 +165,8 @@ const DEFINITIONS = {
   media_proxy_blocked_host_total: {
     kind: 'counter',
     help: 'Media requests refused because the host is blocked by federation policy',
-    labelNames: ['route'],
+    // Not `route`: that label only takes a path (`boundedLabelValue`).
+    labelNames: ['endpoint'],
   },
   post_equivalence_decision_total: {
     kind: 'counter',
@@ -194,6 +195,23 @@ const DEFINITIONS = {
     labelNames: ['mode', 'source', 'via', 'post', 'result'],
     maxSeries: 256,
   },
+  /** One count per page of an origin's engager list a reader asked for. */
+  federation_origin_people_total: {
+    kind: 'counter',
+    help: 'Pages of origin likers and reposters asked for, by what answered them',
+    labelNames: ['mode', 'source', 'kind', 'result'],
+    maxSeries: 256,
+  },
+  /**
+   * The post itself, looked at while its lists are read: `check` is what the
+   * origin answered, `delete` and `edit` what was (or in shadow would be) done.
+   */
+  federation_origin_change_total: {
+    kind: 'counter',
+    help: 'Origin deletions and edits seen by on-demand reads, and what was done',
+    labelNames: ['mode', 'source', 'change', 'result'],
+    maxSeries: 128,
+  },
   federation_origin_request_total: {
     kind: 'counter',
     help: 'Remote reads of origin totals for viewed posts, sent, refused by a budget, or counted in shadow',
@@ -203,6 +221,31 @@ const DEFINITIONS = {
     kind: 'counter',
     help: 'Feed discovery candidates rejected by the discovery gate',
     labelNames: ['reason', 'source', 'shadow'],
+  },
+  quality_store_writes_total: {
+    kind: 'counter',
+    help: 'Rows the quality store wrote or removed, by table',
+    labelNames: ['table', 'op'],
+  },
+  quality_store_dropped_total: {
+    kind: 'counter',
+    help: 'Observations the quality store dropped: past its buffer or its hourly budget, or in a failed write',
+    labelNames: ['table', 'reason'],
+  },
+  quality_account_history_total: {
+    kind: 'counter',
+    help: 'Account histories the judge needed with the quality store on, by whether a stored note answered or the posts were read',
+    labelNames: ['source'],
+  },
+  quality_account_note_drift_total: {
+    kind: 'counter',
+    help: 'New account readings beside a note of the same rules, by whether the note would have judged differently',
+    labelNames: ['farm_changed'],
+  },
+  quality_account_review_total: {
+    kind: 'counter',
+    help: 'Accounts the quiet-hours review read again, or failed to',
+    labelNames: ['outcome'],
   },
   feed_recommendation_rejected_total: {
     kind: 'counter',
@@ -296,8 +339,18 @@ const DEFINITIONS = {
   },
   account_erasure_failed_total: {
     kind: 'counter',
-    help: 'Oxy account erasure attempts that failed and will be retried, by source',
+    help: 'Oxy account erasure attempts that failed, by source (retried with a backoff up to the retry ceiling)',
     labelNames: ['source'],
+  },
+  account_erasure_stuck_total: {
+    kind: 'counter',
+    help: 'Oxy account erasure attempts that failed at the retry ceiling, so the erasure waits for an operator, by source',
+    labelNames: ['source'],
+  },
+  account_erasure_stuck: {
+    kind: 'gauge',
+    help: 'Oxy account erasures at the retry ceiling that wait for an operator (measured by the reconciliation sweep)',
+    labelNames: [],
   },
   account_event_refused_total: {
     kind: 'counter',

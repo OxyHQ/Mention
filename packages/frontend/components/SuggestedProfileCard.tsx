@@ -86,13 +86,12 @@ export function SuggestedProfileCard({
           source={resolved.avatar || undefined}
           size={AVATAR_SIZE}
           variant={MEDIA_VARIANT_AVATAR}
-          verified={resolved.verified}
           placeholderColor={getUserPlaceholderColor(resolved)}
         />
         <UserName
           name={nameLabel}
           handle={handle || undefined}
-          verified={resolved.verified}
+          trustLevel={resolved.trustLevel}
           isFederated={resolved.isFederated}
           kind={resolved.kind}
           align="center"

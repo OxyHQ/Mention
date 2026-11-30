@@ -25,6 +25,16 @@
 # deploy-ecs-image.sh refuses empty environment values, so "unset" can never be
 # rendered as "".
 #
+# BEHAVIOUR SWITCHES (SWITCH_TASK_ENV) come from repository variables too, read
+# from SWITCH_ENV_<NAME>, but are ALWAYS rendered: set, validated and rendered as
+# given; unset or empty, rendered as the code default listed in switch_values
+# below. Every revision therefore states each switch, so a value left on the live
+# revision never outlives the variable that put it there, and rolling a switch
+# back is deleting (or resetting) its variable and redeploying the
+# configuration. A switch the running image does not read yet is inert.
+# packages/backend/src/__tests__/deploySwitchBindings.test.ts holds the defaults
+# and accepted values to the backend's config schema.
+#
 # Secret VALUES never reach this script.
 
 set -euo pipefail
@@ -37,6 +47,7 @@ TASK_SECRET_OVERRIDES_JSON="${TASK_SECRET_OVERRIDES_JSON:-}"
 TASK_ENV_OVERRIDES_JSON="${TASK_ENV_OVERRIDES_JSON:-}"
 TASK_ENV_REMOVALS="${TASK_ENV_REMOVALS:-}"
 OPTIONAL_TASK_ENV="${OPTIONAL_TASK_ENV:-}"
+SWITCH_TASK_ENV="${SWITCH_TASK_ENV:-}"
 
 if [[ -n "${OPTIONAL_TASK_SECRETS:-}" || -n "${SYNCED_SECRETS:-}" ]]; then
   echo "::error::OPTIONAL_TASK_SECRETS and SYNCED_SECRETS are retired; bind a secret in TASK_SECRET_OVERRIDES_JSON after writing its SSM parameter." >&2
@@ -88,6 +99,11 @@ validate_env_value() {
     INSTAGRAM_GRAPH_ENABLED | FEDERATED_MEDIA_DELETE_ENABLED | EDGE_CACHE_PURGE_ENABLED)
       [[ "$value" == "true" || "$value" == "false" ]]
       ;;
+    FEED_ENGAGEMENT_RANKS)
+      # The readers' switch for post_engagement_ranks (#2119); feedToggle in
+      # the config schema. Only on|off here, so the variable reads one way.
+      [[ "$value" == "on" || "$value" == "off" ]]
+      ;;
     META_GRAPH_API_VERSION)
       [[ "$value" =~ ^v[0-9]{1,3}\.[0-9]{1,3}$ ]]
       ;;
@@ -98,6 +114,24 @@ validate_env_value() {
       echo "::error::$name has no validation rule in optional-task-bindings.sh; add one before making it optional." >&2
       return 2
       ;;
+  esac
+}
+
+# Every behaviour switch the deploy may render: the code default FIRST, then the
+# other values the backend accepts.
+switch_values() {
+  case "$1" in
+    FEDERATION_DISCOVERY_ADMISSION) echo 'enforce off shadow' ;;
+    FEDERATION_FOLLOWED_POLL_BACKOFF | FEDERATION_INBOUND_GATE | FEDERATION_IMPORT_QUALITY | \
+      FEDERATION_IMPORT_ADMISSION | FEDERATION_PROFILE_VIEW_POLICY | FEDERATION_UNREQUESTED_MEDIA | \
+      FEDERATION_ORIGIN_TOTALS | QUEUE_ADMISSION_MODE)
+      echo 'shadow off enforce'
+      ;;
+    FEDERATION_ORIGIN_TOTALS_DISPLAY) echo 'off on' ;;
+    FEDERATION_SIGNATURE_POLICY) echo 'report off enforce' ;;
+    FEDERATION_ORIGIN_PEOPLE | FEDERATION_ORIGIN_CHANGES | QUALITY_STORE) echo 'off shadow enforce' ;;
+    QUALITY_ACCOUNT_REVIEW) echo 'true false' ;;
+    *) return 1 ;;
   esac
 }
 
@@ -132,6 +166,38 @@ for name in $OPTIONAL_TASK_ENV; do
   fi
   environment="$(jq -c --arg name "$name" --arg value "$value" '. + {($name): $value}' <<<"$environment")"
   echo "$name=$value" >&2
+done
+
+for name in $SWITCH_TASK_ENV; do
+  if ! valid_name "$name"; then
+    echo "::error::SWITCH_TASK_ENV must be environment variable names; got '$name'." >&2
+    exit 1
+  fi
+  # Also catches an optional variable of the same name: by now it is in one list
+  # or the other.
+  if jq -e --arg name "$name" 'has($name)' <<<"$environment" >/dev/null ||
+     contains_word "$name" "$removals"; then
+    echo "::error::$name is a behaviour switch and also another task environment binding. Remove one." >&2
+    exit 1
+  fi
+  if ! accepted="$(switch_values "$name")"; then
+    echo "::error::$name has no entry in switch_values in optional-task-bindings.sh; add its default and accepted values." >&2
+    exit 1
+  fi
+  value_variable="SWITCH_ENV_${name}"
+  value="${!value_variable:-}"
+  if [[ -z "$value" ]]; then
+    value="${accepted%% *}"
+    echo "$name=$value (repository variable unset; the code default)" >&2
+  else
+    # An exact word of the list: `contains_word` would split a value on spaces.
+    if [[ ! "$value" =~ ^[a-z]+$ ]] || ! contains_word "$value" "$accepted"; then
+      echo "::error::vars.$name='$value' is not one of: $accepted. Refusing before any task definition is registered." >&2
+      exit 1
+    fi
+    echo "$name=$value (repository variable)" >&2
+  fi
+  environment="$(jq -c --arg name "$name" --arg value "$value" '. + {($name): $value}' <<<"$environment")"
 done
 
 jq -cn \

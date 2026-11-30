@@ -533,6 +533,13 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
       'Counts distinct authors and posts across the whole `posts` table; its exact author and ' +
       "post counts include any row another file's fixture inserted.",
   },
+  {
+    path: 'src/__tests__/qualityStore.db.test.ts',
+    jobEntryPoint: 'AccountQualityReviewJob',
+    reason:
+      'Reads again, rewrites and removes whichever account notes are oldest and due in the ' +
+      "whole table, and counts the rows left, so another file's notes would move both.",
+  },
 ];
 
 /**

@@ -20,7 +20,7 @@ import { ANON_KEEP_SECONDS } from './anonFeedFreshness';
  * the owner and authorship a projection moves, so a moved post is re-hydrated
  * before it is served.
  */
-export const ANON_FEED_STALE_MARKER_KEY = 'anonfeed:v3:stale-before';
+export const ANON_FEED_STALE_MARKER_KEY = 'anonfeed:v4:stale-before';
 
 /**
  * Kept at least as long as any page can be fresh (5 minutes at most), so a page

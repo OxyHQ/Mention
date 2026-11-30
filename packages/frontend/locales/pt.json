@@ -726,7 +726,14 @@
       "loadError": "Não foi possível carregar a lista",
       "loadErrorMessage": "Verifique a sua conexão e tente novamente.",
       "noReposts": "Ainda não há republicações",
-      "noLikes": "Ainda não há gostos"
+      "noLikes": "Ainda não há gostos",
+      "originPartial": "Esta rede não partilha a lista completa, por isso podem faltar pessoas.",
+      "originUnavailable": "Não foi possível carregar as pessoas de outras redes.",
+      "originTruncated": "Apenas algumas pessoas são mostradas.",
+      "originNotShared": "Lista indisponível",
+      "openFailed": "Não foi possível abrir este perfil",
+      "originNoneShown": "Ninguém para mostrar",
+      "originFiltered": "Algumas pessoas não lhe são mostradas."
     },
     "pinned": "Fixada",
     "replyingTo": "Em resposta a",
@@ -966,9 +973,6 @@
     "communityLabel": "Comunidade",
     "memorial": "Em memória",
     "locked": "Aprova seguidores",
-    "fields": {
-      "verified": "Verificado"
-    },
     "activity": "Atividade",
     "followedBy": {
       "one": "Seguido por {{name1}}",
@@ -1123,11 +1127,11 @@
       "details": "Detalhes da conta",
       "connectedVia": "Ligado através de",
       "dateJoined": "Data de adesão",
-      "since": "Desde {{date}}",
       "usernameChanges": "Alterações do nome de utilizador",
-      "verification": "Verificação",
-      "verifiedAccount": "Conta verificada",
-      "website": "Site"
+      "website": "Site",
+      "trust": "Confiança",
+      "trustLevel": "Nível de confiança",
+      "trustLevelValue": "Nível {{level}} de 4"
     },
     "connections": {
       "whoMayKnow": "Quem podes conhecer"
@@ -1228,6 +1232,8 @@
       "searchEnginesDesc": "Permite que motores de pesquisa como o Google mostrem o teu perfil e as tuas publicações nos resultados. Se desativares, continuam públicos no Mention.",
       "showLikes": "Mostrar as minhas curtidas no perfil",
       "showLikesDesc": "Mostra numa aba do seu perfil as publicações que você curtiu. A sua curtida continua aparecendo em cada publicação.",
+      "showInTrends": "Aparecer nas tendências",
+      "showInTrendsDesc": "Permita que a sua conta apareça nas tendências quando muita gente a mencionar. Contas privadas e contas de menores de 18 anos nunca aparecem.",
       "allowTags": "Permitir etiquetas",
       "allowTagsDesc": "Permite que outros te etiquetem em publicações",
       "allowMentions": "Permitir menções",
@@ -3022,7 +3028,6 @@
     "external": {
       "follow": "Seguir",
       "following": "A seguir",
-      "requested": "Pedido enviado",
       "followFailed": "Não foi possível seguir esta conta"
     },
     "error": {
@@ -3091,6 +3096,10 @@
       "daysAgo": "{{count}} d"
     },
     "peopleCount": "{{formatted}} pessoas",
+    "person": {
+      "kind": "Pessoa",
+      "mentionedBy": "Mencionado por {{formatted}} pessoas"
+    },
     "postCount": "{{formatted}} publicações",
     "category": {
       "news": "Notícias",
@@ -3626,6 +3635,19 @@
     "empty": {
       "title": "Ainda não há menções privadas",
       "subtitle": "As publicações que só você e as pessoas mencionadas podem ver aparecerão aqui. Comece uma no editor escolhendo \"Menção privada\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Selo de confiança",
+      "thisAccount": "Esta conta está no nível {{level}} de 4.",
+      "meaning": "O selo mostra a reputação que uma conta conquistou: por ser recomendada por pessoas de confiança, por ser uma pessoa real verificada e por ajudar a moderar.",
+      "levels": "Os níveis 1 a 4 são tons do mesmo selo, do cinza ao azul. Quanto mais azul, mais reputação a conta conquistou.",
+      "notForSale": "Ninguém pode comprar este selo nem recebê-lo de presente. Ele não está à venda e a equipe não pode concedê-lo. Reflete apenas a reputação conquistada.",
+      "noBadge": "Sem selo significa que ainda não há reputação. Não é sinal de má reputação.",
+      "yourLevel": "Para ver o seu nível, olhe o selo ao lado do seu nome no perfil ou abra Confiança em Sobre. Ele sobe à medida que você ganha reputação.",
+      "earnTitle": "O que dá reputação",
+      "done": "Entendi"
     }
   }
 }

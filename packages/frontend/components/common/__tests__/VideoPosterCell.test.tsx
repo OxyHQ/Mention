@@ -193,10 +193,57 @@ describe('VideoPosterCell poster fallback', () => {
 });
 
 describe('VideoPosterCell poster', () => {
-  it('fills a landscape cell, so a vertical video leaves no bars', async () => {
-    const renderer = await render({ ...BASE, size: 320, height: 180 });
+  const LANDSCAPE_CELL = { ...BASE, size: 320, height: 180 };
 
-    expect(renderer.root.findByType(Image).props.contentFit).toBe('cover');
+  async function load(renderer: TestRenderer.ReactTestRenderer, width: number, height: number) {
+    await act(async () => {
+      renderer.root.findByType(Image).props.onLoad({ source: { width, height } });
+    });
+  }
+
+  const fits = (renderer: TestRenderer.ReactTestRenderer) =>
+    renderer.root
+      .findAllByType(Image)
+      .map((node) => [node.props.contentFit, node.props.blurRadius !== undefined]);
+
+  it('shows a vertical video whole in a landscape cell, over its blurred poster', async () => {
+    const renderer = await render({ ...LANDSCAPE_CELL, aspectRatio: 9 / 16 });
+    await load(renderer, 144, 256);
+
+    expect(fits(renderer)).toEqual([
+      ['cover', true],
+      ['contain', false],
+    ]);
+    unmount(renderer);
+  });
+
+  it('just fills a landscape cell with a video of its shape', async () => {
+    const renderer = await render({ ...LANDSCAPE_CELL, aspectRatio: 16 / 9 });
+    await load(renderer, 320, 180);
+
+    expect(fits(renderer)).toEqual([['cover', false]]);
+    unmount(renderer);
+  });
+
+  it('always fills a square cell, with no second image', async () => {
+    const renderer = await render({ ...BASE, aspectRatio: 9 / 16 });
+
+    expect(fits(renderer)).toEqual([['cover', false]]);
+    unmount(renderer);
+  });
+
+  it('drops the blurred copy along with a poster that fails', async () => {
+    const renderer = await render({ ...LANDSCAPE_CELL, aspectRatio: 9 / 16 });
+    await load(renderer, 144, 256);
+    await act(async () => {
+      renderer.root
+        .findAllByType(Image)
+        .find((node) => node.props.blurRadius === undefined)
+        ?.props.onError();
+    });
+
+    expect(renderer.root.findAllByType(Image)).toHaveLength(0);
+    expect(renderer.root.findAllByType(RiFilmLine)).toHaveLength(1);
     unmount(renderer);
   });
 });

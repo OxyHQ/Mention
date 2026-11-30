@@ -37,7 +37,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from '../services/notifications/notificationReadState';
-import { requiresContentWarning } from '../mtn/feed/feedSafety';
+import { requiresContentWarning, showsSensitivePost } from '../mtn/feed/feedSafety';
 import {
   loadMuteWords,
   loadShowSensitiveContent,
@@ -408,7 +408,15 @@ const listNotificationsHandler = async (req: AuthRequest, res: Response) => {
         // in-app spoiler chrome, so neither can carry content that is only safe behind
         // a warning. The notification itself is kept — the viewer still learns someone
         // replied, and the post opens in the app where the warning does apply.
-        if (!isOwnPost && !showSensitiveContent && gatedPostIds.has(post.id)) {
+        if (
+          !isOwnPost &&
+          !showSensitiveContent &&
+          (gatedPostIds.has(post.id) ||
+            showsSensitivePost(post, {
+              viewerId: userId,
+              operatedAccountIds: operatedChannelIds,
+            }))
+        ) {
           continue;
         }
 

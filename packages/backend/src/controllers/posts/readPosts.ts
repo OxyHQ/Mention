@@ -21,6 +21,7 @@ import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import type { PostCorrectionsResponse } from '@mention/shared-types';
 import { logger } from '../../utils/logger';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../../utils/hydrationOptions';
 import { createScopedOxyClient, callerOxyUser } from '../../utils/oxyHelpers';
 import { queryString } from '../../utils/queryParams';
@@ -30,6 +31,7 @@ import { listPostCorrections } from '../../db/posts/postCorrectionsRepository';
 import { POST_PAGE_LIMIT } from './postPageBounds';
 import { resolveViewerPrivacyAndGraph } from '../../utils/privacyHelpers';
 import { getOrLoadPostRecord } from '../../services/posts/postDetailCache';
+import { profileViewerOf } from '../../connectors/profileViewAdmission';
 import { importRemoteEngagementOnView } from '../../connectors/remoteEngagementImport';
 
 // Get all posts
@@ -54,7 +56,7 @@ export const getPosts = async (req: AuthRequest, res: Response) => {
     });
 
     res.json({
-      posts: hydratedPosts,
+      posts: await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id }),
       hasMore: posts.length === limit,
       page,
       limit,
@@ -115,8 +117,9 @@ export const getPostById = async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ message: 'Post not available' });
     }
 
-    // A viewed Bluesky post learns which known accounts engaged with it (detached).
-    importRemoteEngagementOnView(post);
+    // A viewed Bluesky post learns which known accounts engaged with it (detached);
+    // a crawler's view imports nothing.
+    if (!profileViewerOf(req).crawler) importRemoteEngagementOnView(post);
 
     res.json(hydratedPost);
   } catch (error) {
@@ -221,7 +224,7 @@ export const getPostsByHashtag = async (req: AuthRequest, res: Response) => {
     });
 
     res.json({
-      items: hydratedPosts,
+      items: await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id }),
       hasMore,
       nextCursor,
     });
@@ -275,7 +278,7 @@ export const getPostsByTopic = async (req: AuthRequest, res: Response) => {
     });
 
     res.json({
-      posts: hydratedPosts,
+      posts: await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id }),
       topic: topicName,
       hasMore,
       nextCursor,

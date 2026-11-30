@@ -22,6 +22,7 @@ import {
 import { useInterstitialReporter, type InterstitialCardProps } from './interstitialTelemetry';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { dismissInterstitialItem, useDismissedInterstitialItems } from '@/stores/readerStateStore';
+import { trustLevelOf } from '@/utils/trustLevel';
 
 /**
  * "Accounts similar to the one whose feed you are reading" — the profile-feed
@@ -148,15 +149,6 @@ function accountId(account: User): string {
   return account.id;
 }
 
-/**
- * Verification is served on the user payload but is not a declared field of the
- * canonical `User` (it arrives through its index signature), so it is read back
- * as the boolean it is rather than asserted to be one.
- */
-function isVerified(account: User): boolean | undefined {
-  return typeof account.verified === 'boolean' ? account.verified : undefined;
-}
-
 /** The tile's view of a similar account. */
 function toCardData(account: User): ProfileCardData {
   return {
@@ -165,7 +157,7 @@ function toCardData(account: User): ProfileCardData {
     name: account.name,
     avatar: account.avatar,
     color: account.color,
-    verified: isVerified(account),
+    trustLevel: trustLevelOf(account),
     description: account.bio,
     isFederated: account.isFederated,
     kind: account.kind,

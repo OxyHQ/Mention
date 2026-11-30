@@ -3,6 +3,8 @@ import type { FeedDescriptor, HydratedPost } from '@mention/shared-types';
 import { logger } from '@oxy.so/core/logger';
 import { withImageVariant } from '@oxy.so/utils/image';
 
+import { isPostWarned, postContentWarning } from '@/utils/postWarning';
+
 import {
   followingWidgetNeedsFeed,
   publishFollowingWidgetFeed,
@@ -173,24 +175,30 @@ export const MAX_WIDGET_HANDOFF_POSTS = 30;
  * author has none is DROPPED natively (a byline that cannot name anyone could be
  * attributed to anyone), and inventing a fallback name here would be this module
  * overriding that rule from the wrong side of the bridge.
+ *
+ * A home screen has no way to cover a warned post, so none of its pictures cross
+ * the bridge, and a content warning stands for its words. The same rule over the
+ * wire shape is Kotlin's `readPost`, for the page a worker fetches itself.
  */
 export function toWidgetFeedPosts(
   posts: readonly HydratedPost[],
   includeHydrated = false,
 ): WidgetFeedPost[] {
   return posts.slice(0, MAX_WIDGET_HANDOFF_POSTS).map((post) => {
-    const media = post.attachments.media?.[0];
+    const warned = isPostWarned(post);
+    const warning = postContentWarning(post);
+    const media = warned ? undefined : post.attachments.media?.[0];
     const preview = post.documents?.[0];
     return {
       id: post.id,
-      text: post.content.text ?? '',
-      title: preview?.title ?? '',
+      text: warning || (post.content.text ?? ''),
+      title: warning ? '' : (preview?.title ?? ''),
       thumbUrl: media?.thumbUrl ?? '',
       url: media?.url ?? '',
       alt: media?.alt ?? '',
       // The widget's background is at most 60k pixels (FeedCardBitmaps.kt), so
       // the link image is fetched at the same rung as a media thumbnail.
-      image: preview?.imageUrl ? withImageVariant(preview.imageUrl, 'w320') : '',
+      image: !warned && preview?.imageUrl ? withImageVariant(preview.imageUrl, 'w320') : '',
       name: post.user.name.displayName ?? '',
       username: post.user.username ?? '',
       avatar: post.user.avatar ?? '',

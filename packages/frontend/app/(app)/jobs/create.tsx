@@ -72,12 +72,7 @@ function EmployerPickerDialog({
             key={account.accountId}
             onPress={() => onSelect(account)}
             leading={
-              <Avatar
-                source={account.account.avatar}
-                size={36}
-                variant={MEDIA_VARIANT_AVATAR}
-                verified={Boolean(account.account.verified)}
-              />
+              <Avatar source={account.account.avatar} size={36} variant={MEDIA_VARIANT_AVATAR} />
             }
             title={displayNameOrHandle(
               account.account.name?.displayName,

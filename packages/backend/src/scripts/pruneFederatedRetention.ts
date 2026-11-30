@@ -45,8 +45,8 @@
  *
  *   After `assertPostsSafeToDelete` cleared the batch with nothing acknowledged
  *   but the rows `ON DELETE CASCADE` removes and that the rules above decided
- *   may go (remote likes, the origin's engagement totals, the recent-replier
- *   projection, evaluations), the
+ *   may go (remote likes, the origin's engagement totals, quality verdicts and
+ *   signals, the recent-replier projection, evaluations), the
  *   delete locks the batch's rows and then runs one `DELETE ... WHERE id IN
  *   (batch) AND <the SQL rules again>` in the same transaction, so a save, like
  *   or reply committed meanwhile is seen and one still open has to wait. The
@@ -139,6 +139,7 @@ import {
 } from './lib/adminScriptCursor';
 import {
   DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
   assertPostsSafeToDelete,
   type PostReferenceProbeName,
 } from './lib/adminDeletionPreflight';
@@ -167,12 +168,13 @@ const POSTS_SCOPE = 'posts';
 /**
  * The cascaded references the preflight may stop demanding, because the rules
  * decided they may go with the post: likes (only remote ones survive the
- * rules), the origin's engagement totals, the recent-replier projection and the
- * JEV evaluation rows. Every other probe stays strict, including the post graph.
+ * rules), what only describes the post (`POST_DESCRIPTION_REFERENCES`), the
+ * recent-replier projection and the JEV evaluation rows. Every other probe stays
+ * strict, including the post graph.
  */
 export const RETENTION_ACKNOWLEDGED_CASCADES = [
   'likes.post_id',
-  'post_origin_engagement.post_id',
+  ...POST_DESCRIPTION_REFERENCES,
   'post_recent_repliers.post_id',
   'post_evaluations.post_id',
 ] as const satisfies readonly PostReferenceProbeName[];
@@ -464,13 +466,13 @@ async function loadFacts(ids: readonly string[]): Promise<PostRetentionFacts[]> 
       union
       select post_id, oxy_user_id from post_mentions where post_id = any(${textArray(openIds)})
     `),
-    // No usable index (`engagement_outbox.payload_post_id` has none; `post_promotions`
-    // indexes only open promotions): one scan per batch, not one per post.
+    // No usable index (`engagement_outbox.payload_post_id` has none; `post_boost_pots`
+    // is keyed by post but only a funded post has a row): one scan per batch, not one per post.
     getDb().execute<{ post_id: string; reason: PostKeepReason }>(sql`
       select distinct payload_post_id as post_id, 'pendingDelivery' as reason from engagement_outbox
       where payload_post_id = any(${textArray(openIds)})
       union
-      select distinct post_id, 'feature' from post_promotions
+      select distinct post_id, 'feature' from post_boost_pots
       where post_id = any(${textArray(openIds)})
     `),
   ]);
@@ -573,7 +575,7 @@ async function deletePosts(ids: readonly string[], remote: ReadonlySet<string>):
       p.visibility = 'public' and p.status = 'published'
       and not (${ANY_SQL_RULE})
       and not exists (select 1 from engagement_outbox eo where eo.payload_post_id = p.id)
-      and not exists (select 1 from post_promotions pp where pp.post_id = p.id)
+      and not exists (select 1 from post_boost_pots bp where bp.post_id = p.id)
       and not exists (select 1 from likes l where l.post_id = p.id and ${outside(sql`l.user_id`)})
       and not exists (select 1 from post_authorships pa where pa.post_id = p.id and ${outside(sql`pa.oxy_user_id`)})
       and not exists (select 1 from post_mentions pm where pm.post_id = p.id and ${outside(sql`pm.oxy_user_id`)})

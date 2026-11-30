@@ -3,8 +3,8 @@ import { PostType, PostVisibility } from '@mention/shared-types';
 import { excludedCategory } from '../../services/monetization/promotion/contentExclusions';
 import {
   type PromotablePost,
-  type PromotionContext,
-  promotionIneligibility,
+  type BoostContext,
+  boostIneligibility,
 } from '../../services/monetization/promotion/eligibility';
 
 const texts = (...t: string[]) => ({ texts: t });
@@ -39,7 +39,7 @@ describe('excludedCategory: what a paid Boost can never be bought for', () => {
   });
 });
 
-describe('promotionIneligibility applies it', () => {
+describe('boostIneligibility applies it', () => {
   const BUYER = 'oxy-buyer';
   const post = (overrides: Partial<PromotablePost> = {}): PromotablePost => ({
     oxyUserId: BUYER,
@@ -48,31 +48,29 @@ describe('promotionIneligibility applies it', () => {
     status: 'published',
     ...overrides,
   });
-  const context: PromotionContext = {
-    buyerOxyUserId: BUYER,
+  const context: BoostContext = {
     buyerIsProtected: false,
     authorAudienceClosed: false,
-    hasOpenPromotion: false,
   };
 
   it('refuses an excluded category and an unclassified post, and accepts a classified clean one', () => {
     const clean = post({ classification: { status: 'baseline', topics: ['tech'] } });
-    expect(promotionIneligibility(clean, context)).toEqual([]);
+    expect(boostIneligibility(clean, context)).toEqual([]);
 
     expect(
-      promotionIneligibility(
+      boostIneligibility(
         post({ classification: { status: 'baseline', topics: ['politics'] } }),
         context,
       ),
     ).toEqual(['category-excluded']);
     expect(
-      promotionIneligibility(
+      boostIneligibility(
         post({ content: { variants: [{ text: 'Join our casino tonight' }] } }),
         context,
       ),
     ).toEqual(['category-excluded']);
-    expect(
-      promotionIneligibility(post({ classification: { status: 'pending' } }), context),
-    ).toEqual(['not-classified']);
+    expect(boostIneligibility(post({ classification: { status: 'pending' } }), context)).toEqual([
+      'not-classified',
+    ]);
   });
 });

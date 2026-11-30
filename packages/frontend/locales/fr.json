@@ -726,7 +726,14 @@
       "loadError": "Impossible de charger la liste",
       "loadErrorMessage": "Vérifiez votre connexion et réessayez.",
       "noReposts": "Aucun repost pour l'instant",
-      "noLikes": "Aucun J'aime pour l'instant"
+      "noLikes": "Aucun J'aime pour l'instant",
+      "originPartial": "Ce réseau ne partage pas la liste complète, certaines personnes peuvent donc manquer.",
+      "originUnavailable": "Impossible de charger les personnes d'autres réseaux.",
+      "originTruncated": "Seules certaines personnes sont affichées.",
+      "originNotShared": "Liste indisponible",
+      "openFailed": "Impossible d'ouvrir ce profil",
+      "originNoneShown": "Personne à afficher",
+      "originFiltered": "Certaines personnes ne vous sont pas affichées."
     },
     "pinned": "Épinglé",
     "replyingTo": "En réponse à",
@@ -966,9 +973,6 @@
     "communityLabel": "Communauté",
     "memorial": "En mémoire",
     "locked": "Approuve les abonnés",
-    "fields": {
-      "verified": "Vérifié"
-    },
     "activity": "Activité",
     "followedBy": {
       "one": "Suivi par {{name1}}",
@@ -1123,11 +1127,11 @@
       "details": "Détails du compte",
       "connectedVia": "Connecté via",
       "dateJoined": "Date d'inscription",
-      "since": "Depuis {{date}}",
       "usernameChanges": "Changements de nom d'utilisateur",
-      "verification": "Vérification",
-      "verifiedAccount": "Compte vérifié",
-      "website": "Site web"
+      "website": "Site web",
+      "trust": "Confiance",
+      "trustLevel": "Niveau de confiance",
+      "trustLevelValue": "Niveau {{level}} sur 4"
     },
     "connections": {
       "whoMayKnow": "Tu connais peut-être"
@@ -1228,6 +1232,8 @@
       "searchEnginesDesc": "Autorise les moteurs de recherche comme Google à afficher ton profil et tes posts dans leurs résultats. Si tu désactives cette option, ils restent publics sur Mention.",
       "showLikes": "Afficher mes mentions J'aime sur mon profil",
       "showLikesDesc": "Affichez dans un onglet de votre profil les publications que vous avez aimées. Votre J'aime reste visible sur chaque publication.",
+      "showInTrends": "Apparaître dans les tendances",
+      "showInTrendsDesc": "Autorisez votre compte à apparaître dans les tendances quand beaucoup de monde le mentionne. Les comptes privés et ceux des moins de 18 ans n'y apparaissent jamais.",
       "allowTags": "Autoriser les tags",
       "allowTagsDesc": "Permets aux autres de te taguer dans des posts",
       "allowMentions": "Autoriser les mentions",
@@ -3022,7 +3028,6 @@
     "external": {
       "follow": "Suivre",
       "following": "Abonné",
-      "requested": "Demandé",
       "followFailed": "Impossible de suivre ce compte"
     },
     "error": {
@@ -3091,6 +3096,10 @@
       "daysAgo": "{{count}} j"
     },
     "peopleCount": "{{formatted}} personnes",
+    "person": {
+      "kind": "Personne",
+      "mentionedBy": "Mentionné par {{formatted}} personnes"
+    },
     "postCount": "{{formatted}} posts",
     "category": {
       "news": "Actualités",
@@ -3626,6 +3635,19 @@
     "empty": {
       "title": "Aucune mention privée pour l'instant",
       "subtitle": "Les publications que seuls vous et les personnes mentionnées pouvez voir apparaîtront ici. Commencez-en une depuis l'éditeur en choisissant « Mention privée »."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Badge de confiance",
+      "thisAccount": "Ce compte est au niveau {{level}} sur 4.",
+      "meaning": "Le badge montre la réputation qu'un compte a gagnée : en étant recommandé par des personnes de confiance, en étant une personne réelle vérifiée et en aidant à modérer.",
+      "levels": "Les niveaux 1 à 4 sont des nuances du même badge, du gris au bleu. Plus il est bleu, plus le compte a gagné de réputation.",
+      "notForSale": "Personne ne peut acheter ce badge ni se le voir offrir. Il n'est pas à vendre et l'équipe ne peut pas l'attribuer. Il reflète uniquement la réputation gagnée.",
+      "noBadge": "Pas de badge signifie pas encore de réputation. Ce n'est pas le signe d'une mauvaise situation.",
+      "yourLevel": "Pour connaître votre niveau, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
+      "earnTitle": "Ce qui fait gagner de la réputation",
+      "done": "Compris"
     }
   }
 }

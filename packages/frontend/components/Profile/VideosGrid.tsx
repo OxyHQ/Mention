@@ -10,10 +10,15 @@ import VideoPosterCell from '@/components/common/VideoPosterCell';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { Link, useRouter } from '@/lib/navigation/router';
 import { useViewCountSelector } from '@/stores/postsStore';
-import { isLandscapeVideo, isVideoMediaRef, readMediaDurationSec } from '@/utils/mediaTypes';
+import {
+  isLandscapeVideo,
+  isVideoMediaRef,
+  readMediaAspectRatio,
+  readMediaDurationSec,
+} from '@/utils/mediaTypes';
 import { videoPosterUrl } from '@/utils/mediaUrls';
+import { isPostWarned, postContentWarning } from '@/utils/postWarning';
 import { videoPublicationDate, videoViewCount } from '@/components/videos/videoMetadata';
-import { isVideoWarned, videoContentWarning } from '@/components/videos/videoWarning';
 import { useProfileMediaFeed } from './useProfileMediaFeed';
 import { ProfileGridList, type ProfileGridEntry } from './ProfileGridList';
 import type { ProfileGridLayout } from './ProfileGridList.types';
@@ -32,6 +37,8 @@ interface VideosGridProps {
 interface VideoGridEntry extends ProfileGridEntry {
   title?: string;
   posterUri?: string;
+  aspectRatio?: number;
+  concealed: boolean;
   views?: number | null;
   durationSec?: number;
   createdAt: string;
@@ -72,6 +79,8 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
         <View className="overflow-hidden rounded-xl">
           <VideoPosterCell
             posterUri={video.posterUri}
+            aspectRatio={video.aspectRatio}
+            concealed={video.concealed}
             size={width}
             height={thumbnailHeight(width)}
             placeholderColor={theme.colors.textSecondary}
@@ -127,10 +136,12 @@ export default function VideosGrid({
             postId: post.id,
             mediaIndex,
             title:
-              videoContentWarning(post) || post.content.title?.trim() || post.content.text?.trim(),
-            posterUri: isVideoWarned(post)
+              postContentWarning(post) || post.content.title?.trim() || post.content.text?.trim(),
+            concealed: isPostWarned(post),
+            posterUri: isPostWarned(post)
               ? undefined
               : ref.thumbUrl || ref.posterUrl || videoPosterUrl(key, oxyServices),
+            aspectRatio: readMediaAspectRatio(ref),
             views: post.engagement.views,
             durationSec: readMediaDurationSec(ref),
             createdAt: post.metadata.createdAt,

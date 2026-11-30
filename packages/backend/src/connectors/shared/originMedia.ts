@@ -13,12 +13,16 @@
  * An item left at the origin is stored under its remote URL with
  * `cachedFromFederation: false` ({@link leaveAtOrigin}), which no other writer
  * sets: that is what the proxy reads to stream it without queueing a copy
- * ({@link isServedFromOriginOnly}).
+ * ({@link isServedFromOriginOnly}). Following the author, or a signed-in person
+ * opening their profile ({@link releaseOriginMedia}), makes it cacheable again.
  */
 
 import type { MediaItem } from '@mention/shared-types';
 import { config } from '../../config';
-import { findPostMediaHolders } from '../../db/federation/mediaCacheRepository';
+import {
+  clearOriginOnlyMedia,
+  findPostMediaHolders,
+} from '../../db/federation/mediaCacheRepository';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
 import { findUnfollowedAuthors, type ImportOrigin, type ImportRoad } from './admissionPolicy';
@@ -136,6 +140,12 @@ export function mediaHostingRule(
 }
 
 /**
+ * The follows that make an account's media asked for. A pending one counts: a
+ * person here asked to follow it, and the other server has yet to answer.
+ */
+const ASKING_FOLLOWS = ['accepted', 'pending'] as const;
+
+/**
  * Why an import's media is hosted whatever its items are, or undefined when
  * nobody asked for it. The author is checked again because the context of an
  * unrequested post (a quoted post, a reply ancestor) may be by an account
@@ -148,7 +158,8 @@ export async function importHostingRule(context: {
   const { unrequested, actorUri } = context;
   if (!unrequested || !actorUri) return 'requested';
   try {
-    return (await findUnfollowedAuthors([actorUri])).has(actorUri) ? undefined : 'followed';
+    const unfollowed = await findUnfollowedAuthors([actorUri], ASKING_FOLLOWS);
+    return unfollowed.has(actorUri) ? undefined : 'followed';
   } catch (error) {
     logger.warn('[Federation] unrequested media could not read follows', { error });
     return 'follows_unreadable';
@@ -158,6 +169,20 @@ export async function importHostingRule(context: {
 /** The item as stored when its bytes stay at the origin. */
 export function leaveAtOrigin(item: MediaItem): MediaItem {
   return { ...item, remoteUrl: item.id, cachedFromFederation: false };
+}
+
+/**
+ * Somebody asked for posts already held: media left at the origin when nobody had
+ * is cacheable from now on, like any remote media. Never throws: the read that
+ * asked goes on, and the next one asks again.
+ */
+export async function releaseOriginMedia(postIds: readonly string[]): Promise<void> {
+  if (config.federation.unrequestedMedia !== 'enforce' || postIds.length === 0) return;
+  try {
+    await clearOriginOnlyMedia(postIds);
+  } catch (error) {
+    logger.warn('[Federation] could not release media left at its origin', { error });
+  }
 }
 
 /** Whether a stored post holds a file hosted for it. */
@@ -220,7 +245,7 @@ export async function isServedFromOriginOnly(remoteUrl: string): Promise<boolean
     if (holders.length === 0) return false;
     if (holders.some((holder) => holder.cachedFromFederation !== false)) return false;
     const authors = holders.flatMap((holder) => (holder.actorUri ? [holder.actorUri] : []));
-    const unfollowed = await findUnfollowedAuthors(authors);
+    const unfollowed = await findUnfollowedAuthors(authors, ASKING_FOLLOWS);
     return authors.every((author) => unfollowed.has(author));
   } catch (error) {
     logger.warn('[MediaProxy] could not tell whether media stays at its origin', { error });

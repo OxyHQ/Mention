@@ -100,7 +100,7 @@ import { postTextHasHttpLink } from '../../utils/postSearchMetadata';
 import { translatedBaseLanguages } from '../../services/posts/postVariants';
 import { getDb, type DatabaseOrTransaction, type Transaction } from '../postgres';
 import { countPostRows, deletePostRows, inPostRemovalTransaction } from './postCounters';
-import { mapWithConcurrency } from '../../utils/concurrency';
+import { mapWithConcurrencyByKey } from '../../utils/concurrency';
 import { uuidv7 } from '@oxy.so/db';
 import { posts } from '../schema/posts';
 import {
@@ -1717,6 +1717,32 @@ export async function insertPostRecord(
 export const POST_BATCH_WRITE_CONCURRENCY = 4;
 
 /**
+ * Run `write` over a batch the way {@link insertPostRecords} does: at most
+ * {@link POST_BATCH_WRITE_CONCURRENCY} at once, and one author's posts one after
+ * another, in the order given. Index-aligned and settled per item.
+ *
+ * One author at a time because a post's insert upserts its author's
+ * `author_post_counts` row (the `posts_author_counts_insert` trigger, migration
+ * 0068) and holds that row until its transaction commits, after the post's child
+ * rows. An outbox page is one author's posts, so its writes queued on that row
+ * inside Postgres anyway (`Lock:transactionid` on `insert into "posts"`, each
+ * waiter holding a pool connection). Queued here instead, they store the same
+ * rows in the same order per author, and the waiting costs no connection.
+ * Exported for its tests.
+ */
+export function writeByAuthor<R>(
+  inputs: readonly PostRecordInput[],
+  write: (input: PostRecordInput) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  return mapWithConcurrencyByKey(
+    inputs,
+    POST_BATCH_WRITE_CONCURRENCY,
+    (input) => input.oxyUserId,
+    write,
+  );
+}
+
+/**
  * Persist several new posts — each in its OWN transaction, so one failure
  * (typically a unique violation on `federation_activity_id` from a concurrent
  * import) rolls back only that post — and read them all back in ONE batched
@@ -1726,7 +1752,8 @@ export const POST_BATCH_WRITE_CONCURRENCY = 4;
  * costs that form multiplies when called once per item:
  *
  *  - the writes run at most {@link POST_BATCH_WRITE_CONCURRENCY} at a time
- *    instead of all at once (see there for why the pool cannot absorb that);
+ *    instead of all at once (see there for why the pool cannot absorb that), and
+ *    one author's one after another ({@link writeByAuthor});
  *  - the read-back is one `loadPostRecords` — one `posts` query plus one per
  *    child table — instead of that same ~10 statements PER POST. A 20-post page
  *    was ~200 concurrent lookups; it is now ~10.
@@ -1738,9 +1765,7 @@ export async function insertPostRecords(
   inputs: readonly PostRecordInput[],
   db: DatabaseOrTransaction = getDb(),
 ): Promise<PromiseSettledResult<PostRecord>[]> {
-  const written = await mapWithConcurrency(inputs, POST_BATCH_WRITE_CONCURRENCY, (input) =>
-    writePostRecord(input, db),
-  );
+  const written = await writeByAuthor(inputs, (input) => writePostRecord(input, db));
   const ids = written.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
   const byId = new Map((await loadPostRecords(ids, db)).map((record) => [record.id, record]));
   return written.map((result): PromiseSettledResult<PostRecord> => {
@@ -2028,11 +2053,13 @@ const POST_COUNTER_COLUMNS = {
   viewsCount: posts.statsViewsCount,
   sharesCount: posts.statsSharesCount,
   savesCount: posts.statsSavesCount,
+  federationActivityId: posts.federationActivityId,
 } as const;
 
 /**
  * Read a post's counters, with its author on the same round trip: the realtime
- * broadcast needs whose privacy settings apply and what the numbers now are.
+ * broadcast needs whose privacy settings apply, what the numbers now are and
+ * whether the post came from another network.
  *
  * Reading is all a caller does with the reply and repost counts. They are moved
  * by the write that creates or removes the row (`./postCounters`).
@@ -2040,13 +2067,15 @@ const POST_COUNTER_COLUMNS = {
 export async function readPostCounters(
   postId: string,
   db: DatabaseOrTransaction = getDb(),
-): Promise<(PostStats & { oxyUserId: string | null }) | null> {
+): Promise<(PostStats & { oxyUserId: string | null; imported: boolean }) | null> {
   const [row] = await db
     .select(POST_COUNTER_COLUMNS)
     .from(posts)
     .where(eq(posts.id, postId))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  const { federationActivityId, ...counters } = row;
+  return { ...counters, imported: Boolean(federationActivityId) };
 }
 
 /**

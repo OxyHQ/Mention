@@ -216,6 +216,29 @@ afterAll(async () => {
   await closePostgres();
 });
 
+/**
+ * The rules of the robots.txt group that names `agent` (RFC 9309: a group is
+ * its `User-agent` lines and the rules after them, up to the next group).
+ */
+function robotsGroup(text: string, agent: string): string | undefined {
+  const groups: Array<{ agents: string[]; rules: string[] }> = [];
+  let current: { agents: string[]; rules: string[] } | undefined;
+  for (const line of text.split('\n')) {
+    const agentMatch = /^User-agent:\s*(.+)$/i.exec(line);
+    if (agentMatch) {
+      if (!current || current.rules.length > 0) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(agentMatch[1].trim());
+    } else if (current && /^(Allow|Disallow):/i.test(line)) {
+      current.rules.push(line);
+    }
+  }
+  const group = groups.find((candidate) => candidate.agents.includes(agent));
+  return group ? `${group.rules.join('\n')}\n` : undefined;
+}
+
 describe('webShell routes (integration)', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
@@ -277,8 +300,115 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Disallow: /search\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
     expect(res.text).toContain('Disallow: /p/*/quotes\n');
-    // Federated copies stay crawlable until their `noindex` has been seen.
-    expect(res.text).not.toMatch(/Disallow: \/@\*@/);
+    // Federated profiles are indexed, and federated posts must stay crawlable
+    // for their `noindex` to be seen.
+    const everyone = robotsGroup(res.text, '*');
+    expect(everyone).not.toMatch(/Disallow: \/@\*@/);
+    expect(robotsGroup(res.text, 'Googlebot')).toBeUndefined();
+  });
+
+  it('keeps the SEO tools off federated profiles, with every rule of the `*` group', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.origin).hostname);
+
+    const everyone = robotsGroup(res.text, '*') ?? '';
+    const ahrefs = robotsGroup(res.text, 'AhrefsBot') ?? '';
+    expect(ahrefs).toContain('Disallow: /@*@*\n');
+    expect(ahrefs).not.toMatch(/^Disallow: \/$/m);
+    // A crawler obeys only the group naming it, so nothing of `*` may be lost.
+    for (const rule of everyone.split('\n').filter((line) => line.startsWith('Disallow: '))) {
+      expect(ahrefs.split('\n')).toContain(rule);
+    }
+  });
+
+  it('keeps the SEO tools off the API host and nobody else', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+
+    expect(robotsGroup(res.text, 'AhrefsBot')).toMatch(/^Disallow: \/$/m);
+    expect(robotsGroup(res.text, 'AhrefsBot')).not.toMatch(/^Allow: /m);
+    expect(robotsGroup(res.text, '*')).not.toMatch(/^Disallow: \/$/m);
+    expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
+  });
+
+  describe('the IndexNow key file', () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const indexNow = config.indexNow as { key?: string };
+    const configured = indexNow.key;
+
+    afterEach(() => {
+      indexNow.key = configured;
+    });
+
+    it('serves exactly the key at /<key>.txt, and nothing at any other guess', async () => {
+      indexNow.key = KEY;
+      const app = makeApp();
+
+      const res = await request(app).get(`/${KEY}.txt`);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/plain');
+      expect(res.text).toBe(KEY);
+
+      for (const guess of [
+        `/${KEY.slice(1)}0.txt`,
+        '/abcdefgh.txt',
+        `/${KEY}.txt/`,
+        `/x/${KEY}.txt`,
+      ]) {
+        expect((await request(app).get(guess)).status).toBe(404);
+      }
+    });
+
+    it('serves nothing without a key, and robots.txt never blocks the file', async () => {
+      indexNow.key = undefined;
+      expect((await request(makeApp()).get(`/${KEY}.txt`)).status).toBe(404);
+
+      const robots = await request(makeApp()).get('/robots.txt');
+      const star = robots.text.split('\n\n')[0];
+      const blocking = star
+        .split('\n')
+        .filter((line) => line.startsWith('Disallow: '))
+        .map((line) => line.slice('Disallow: '.length))
+        .filter((rule) => `/${KEY}.txt`.startsWith(rule.replace(/\*.*$/, '')) && rule !== '');
+      expect(blocking).toEqual([]);
+    });
+  });
+
+  it('gives every search engine the same rules: none is singled out', async () => {
+    const res = await request(makeApp()).get('/robots.txt');
+    // RFC 9309 groups: the agents a group names, and the rules under them.
+    const groups: { agents: string[]; rules: string[] }[] = [];
+    for (const line of res.text.split('\n')) {
+      const [field, ...rest] = line.split(':');
+      const value = rest.join(':').trim();
+      if (/^user-agent$/i.test(field.trim())) {
+        const last = groups.at(-1);
+        if (last && last.rules.length === 0) last.agents.push(value.toLowerCase());
+        else groups.push({ agents: [value.toLowerCase()], rules: [] });
+      } else if (/^(dis)?allow$/i.test(field.trim())) {
+        groups.at(-1)?.rules.push(`${field.trim()}: ${value}`);
+      }
+    }
+    const groupOf = (agent: string) =>
+      groups.find((group) => group.agents.includes(agent.toLowerCase())) ??
+      groups.find((group) => group.agents.includes('*'));
+    const star = groupOf('*');
+    for (const engine of [
+      'Googlebot',
+      'Bingbot',
+      'YandexBot',
+      'Yeti',
+      'SeznamBot',
+      'Applebot',
+      'DuckDuckBot',
+      'Qwantbot',
+    ]) {
+      expect(groupOf(engine)).toBe(star);
+    }
+    expect(star?.rules).toContain('Allow: /');
+    expect(star?.rules.some((rule) => rule.startsWith('Disallow: /@*@'))).toBe(false);
   });
 
   it('sends a page with click-tracking parameters to the same URL without them', async () => {
@@ -515,6 +645,9 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@nate">',
     );
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="index,follow">',
+    );
     expect(res.text).toContain('<div id="root"></div>');
     // The app's own body is untouched; the first frame is a layer ahead of it.
     expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
@@ -611,7 +744,8 @@ describe('webShell routes (integration)', () => {
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@aida_quilcue@x.com">',
     );
     expect(res.text).toContain('"@type":"ProfilePage"');
-    // A copy of an account on another server: served, never indexed.
+    // Mention holds no actor row for it, so nothing says its origin lets
+    // search engines in: served, not indexed.
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
     );
@@ -750,6 +884,95 @@ describe('webShell routes (integration)', () => {
     } finally {
       await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
     }
+  });
+
+  describe("a federated profile's indexing", () => {
+    const actorUri = `https://origin.example/users/${AUTHOR}`;
+    const handle = `${AUTHOR}@origin.example`;
+
+    async function serveRemoteProfile(
+      values: Partial<typeof federatedActors.$inferInsert>,
+      path = `/@${handle}`,
+    ) {
+      await getDb()
+        .insert(federatedActors)
+        .values({
+          protocol: 'activitypub',
+          uri: actorUri,
+          username: AUTHOR,
+          domain: 'origin.example',
+          acct: handle,
+          networkAcct: handle,
+          type: 'Person',
+          oxyUserId: AUTHOR,
+          discoverable: true,
+          indexable: true,
+          lastFetchedAt: new Date(),
+          ...values,
+        });
+      stubFetch({
+        ok: true,
+        body: {
+          data: {
+            id: AUTHOR,
+            username: handle,
+            name: { displayName: 'Origin Person' },
+            bio: 'Writes about rivers',
+            type: 'federated',
+            isFederated: true,
+            federation: { actorUri, domain: 'origin.example' },
+          },
+        },
+      });
+      return request(makeApp()).get(path);
+    }
+
+    afterEach(async () => {
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+    });
+
+    it('is indexed with a self-canonical on the web origin when its origin allows it', async () => {
+      const res = await serveRemoteProfile({});
+
+      expect(res.status).toBe(200);
+      const self = `https://mention.earth/@${handle}`;
+      expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${self}">`);
+      expect(res.text).toContain(
+        `<meta data-mention-seo="true" property="og:url" content="${self}">`,
+      );
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="index,follow">',
+      );
+      expect(res.text).toContain(
+        '<title data-mention-seo="true">Origin Person (@' + handle + ') on Mention</title>',
+      );
+      const page = profileJsonLd(res.text);
+      expect(page.url).toBe(self);
+      expect(page.mainEntity).toMatchObject({
+        sameAs: [actorUri],
+        description: 'Writes about rivers',
+      });
+    });
+
+    it('stays noindex when its origin keeps it out of search engines', async () => {
+      for (const optOut of [{ indexable: null }, { indexable: false }, { discoverable: false }]) {
+        const res = await serveRemoteProfile(optOut);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain(
+          '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+        );
+        await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+      }
+    });
+
+    it('keeps its sub-tabs noindex', async () => {
+      const res = await serveRemoteProfile({}, `/@${handle}/media`);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+      );
+    });
   });
 
   it('serves a federated profile that hides from signed-out readers as unavailable', async () => {

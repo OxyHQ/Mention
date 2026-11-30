@@ -30,6 +30,8 @@ export type TrendEventType =
   | 'hashtag'
   | 'topic'
   | 'entity'
+  /** An account many people are mentioning; `text` is its Oxy account id. */
+  | 'person'
   /**
    * A measured term that is not a classified row.
    *

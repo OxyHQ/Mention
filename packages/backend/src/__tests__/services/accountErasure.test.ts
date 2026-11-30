@@ -68,6 +68,7 @@ vi.mock('../../utils/oxyHelpers', async (importOriginal) => ({
 import * as schema from '../../db/schema';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
+import { accountQuality, postQuality, qualitySignals } from '../../db/schema/quality';
 import { accountErasures } from '../../db/schema/accountErasures';
 import { bookmarks, entityFollows, likes, mutes } from '../../db/schema/engagement';
 import {
@@ -91,10 +92,19 @@ import { pollOptions, pollVotes, polls } from '../../db/schema/polls';
 import { clearServiceScope, seedPost, serviceScope } from '../helpers/serviceFixtures';
 import { recordAccountErasureRequest } from '../../db/accountErasures/accountErasureRepository';
 import {
+  ACCOUNT_ERASURE_STUCK_TOTAL_METRIC,
   eraseOxyUser,
   previewAccountErasure,
   processAccountErasure,
 } from '../../services/accounts/accountErasure/AccountErasureService';
+import {
+  ERASURE_MAX_ATTEMPTS,
+  ERASURE_RETRY_BASE_MS,
+  ERASURE_RETRY_CEILING_LOG,
+} from '../../services/accounts/accountErasure/erasureRetry';
+import { withStatementTimeout } from '../../utils/withStatementTimeout';
+import { logger } from '../../utils/logger';
+import { metrics } from '../../utils/metrics';
 import {
   ACCOUNT_ERASURE_MAP,
   ERASED_ACCOUNT_SENTINEL,
@@ -421,6 +431,43 @@ async function seedEverything(): Promise<Seeded> {
     .insert(mentionJobApplicationNotes)
     .values({ applicationId: third.id, authorOxyUserId: ERASED, note: 'strong candidate' });
 
+  // Quality: both accounts' notes, a verdict on ERASED's post, and signals by and
+  // about each of them.
+  const note = { sample: 6, shortCaptionImages: 6, junk: 6, revision: 1, reviewedAt: new Date() };
+  await db.insert(accountQuality).values([
+    { oxyUserId: ERASED, ...note },
+    { oxyUserId: OTHER, ...note },
+  ]);
+  await db.insert(postQuality).values({
+    postId: erasedPublic.id,
+    judge: 'rules',
+    verdict: 'junk',
+    reason: 'image_farm',
+    revision: 1,
+    judgedAt: new Date(),
+  });
+  await db.insert(qualitySignals).values([
+    // ERASED said it wants less of OTHER's post.
+    {
+      source: 'viewer',
+      sourceRef: otherPost.id,
+      verdict: 'junk',
+      postId: otherPost.id,
+      subjectOxyUserId: OTHER,
+      actorOxyUserId: ERASED,
+    },
+    // A decision about ERASED.
+    { source: 'jury', sourceRef: `${PREFIX}case-1`, verdict: 'junk', subjectOxyUserId: ERASED },
+    // A decision about OTHER's post, which stays.
+    {
+      source: 'jury',
+      sourceRef: `${PREFIX}case-2`,
+      verdict: 'junk',
+      postId: otherPost.id,
+      subjectOxyUserId: OTHER,
+    },
+  ]);
+
   // Federation: a remote follower, a queued Create (cancelled) and a queued Delete (kept).
   await db.insert(federatedFollows).values({
     localUserId: ERASED,
@@ -496,6 +543,10 @@ async function cleanup(): Promise<void> {
   await db.delete(bookmarks).where(like(bookmarks.userId, p));
   await db.delete(likes).where(like(likes.userId, p));
   await db.delete(accountErasures).where(like(accountErasures.oxyUserId, p));
+  await db.delete(accountQuality).where(like(accountQuality.oxyUserId, p));
+  await db
+    .delete(qualitySignals)
+    .where(or(like(qualitySignals.sourceRef, p), like(qualitySignals.subjectOxyUserId, p)));
   await clearServiceScope(scope);
 }
 
@@ -574,6 +625,24 @@ describe('eraseOxyUser on real rows', () => {
       expect((await readPost(seeded.otherQuoteOfErased))?.quoteOf).toBeNull();
       // OTHER's post that mentioned the account survives.
       expect(await readPost(seeded.otherMentioning)).toBeDefined();
+
+      // OTHER's note and the decision about OTHER's post survive; the verdict on
+      // ERASED's post went with it.
+      expect(
+        await getDb()
+          .select({ oxyUserId: accountQuality.oxyUserId })
+          .from(accountQuality)
+          .where(like(accountQuality.oxyUserId, `${PREFIX}%`)),
+      ).toEqual([{ oxyUserId: OTHER }]);
+      expect(
+        await getDb()
+          .select({ sourceRef: qualitySignals.sourceRef })
+          .from(qualitySignals)
+          .where(like(qualitySignals.sourceRef, `${PREFIX}%`)),
+      ).toEqual([{ sourceRef: `${PREFIX}case-2` }]);
+      expect(
+        await getDb().select().from(postQuality).where(eq(postQuality.postId, seeded.erasedPublic)),
+      ).toEqual([]);
 
       // Counters on OTHER's posts drop by exactly ERASED's contribution.
       expect(await readPost(seeded.otherPost)).toMatchObject({ likes: 1, saves: 0, comments: 0 });
@@ -806,11 +875,27 @@ describe('processAccountErasure: the ledger, the lease and resumption', () => {
         attempts: accountErasures.attempts,
         counts: accountErasures.counts,
         lastError: accountErasures.lastError,
+        leaseUntil: accountErasures.leaseUntil,
         completedAt: accountErasures.completedAt,
       })
       .from(accountErasures)
       .where(eq(accountErasures.eventId, eventId));
     return row;
+  }
+
+  /** Let a failed row's backoff pass, as the clock would. */
+  async function backoffPassed(eventId: string) {
+    await getDb()
+      .update(accountErasures)
+      .set({ leaseUntil: new Date(Date.now() - 1_000) })
+      .where(eq(accountErasures.eventId, eventId));
+  }
+
+  /** Fail the actor Delete, which runs after the post walk: half the account is gone. */
+  function failActorDelete() {
+    deliverToFollowers.mockImplementation(async (activity: { id?: string }) => {
+      if (String(activity.id).endsWith('#delete')) throw new Error('delivery backend down');
+    });
   }
 
   it('completes, records counts, and answers already-completed for the same event', async () => {
@@ -862,23 +947,128 @@ describe('processAccountErasure: the ledger, the lease and resumption', () => {
 
     // The actor Delete runs AFTER the post walk; failing it simulates a crash
     // with half the account already gone.
-    deliverToFollowers.mockImplementation(async (activity: { id?: string }) => {
-      if (String(activity.id).endsWith('#delete')) throw new Error('delivery backend down');
-    });
-    await expect(processAccountErasure(`${PREFIX}evt-c`)).rejects.toThrow(/delivery backend down/);
+    failActorDelete();
+    const before = Date.now();
+    await expect(processAccountErasure(`${PREFIX}evt-c`)).rejects.toThrow(
+      /erasure step federation\.actorDelete failed: delivery backend down/,
+    );
     const failed = await ledger(`${PREFIX}evt-c`);
     expect(failed.status).toBe('failed');
     expect(failed.lastError).toMatch(/delivery backend down/);
     expect(await readPost(post.id)).toBeUndefined();
     expect(await rowsNaming('federated_follows', 'localUserId', ERASED)).toBe(1);
 
+    // The first failure waits the base backoff, recorded on the row; until then
+    // an automatic run does nothing and changes nothing.
+    const waited = (failed.leaseUntil?.getTime() ?? 0) - before;
+    expect(waited).toBeGreaterThanOrEqual(ERASURE_RETRY_BASE_MS - 1_000);
+    expect(waited).toBeLessThanOrEqual(ERASURE_RETRY_BASE_MS + 60_000);
     deliverToFollowers.mockImplementation(async () => undefined);
+    expect(await processAccountErasure(`${PREFIX}evt-c`)).toMatchObject({ outcome: 'deferred' });
+    expect((await ledger(`${PREFIX}evt-c`)).attempts).toBe(1);
+
+    await backoffPassed(`${PREFIX}evt-c`);
     const resumed = await processAccountErasure(`${PREFIX}evt-c`);
     expect(resumed.outcome).toBe('completed');
     const done = await ledger(`${PREFIX}evt-c`);
     expect(done.status).toBe('completed');
     expect(done.attempts).toBe(2);
+    expect(done.leaseUntil).toBeNull();
     expect(await rowsNaming('federated_follows', 'localUserId', ERASED)).toBe(0);
+  });
+
+  it('stops at the retry ceiling, says so once, and only an operator resumes it', async () => {
+    await seedPost(scope, { oxyUserId: ERASED });
+    await getDb().insert(federatedFollows).values({
+      localUserId: ERASED,
+      remoteActorUri: 'https://remote.example/users/fan5',
+      direction: 'inbound',
+      status: 'accepted',
+    });
+    await record(`${PREFIX}evt-x`);
+    await getDb()
+      .update(accountErasures)
+      .set({ status: 'failed', attempts: ERASURE_MAX_ATTEMPTS - 1 })
+      .where(eq(accountErasures.eventId, `${PREFIX}evt-x`));
+    const errors = vi.spyOn(logger, 'error');
+    const stuckBefore = metrics.getCounter(ACCOUNT_ERASURE_STUCK_TOTAL_METRIC, {
+      source: 'webhook',
+    });
+
+    failActorDelete();
+    await expect(processAccountErasure(`${PREFIX}evt-x`)).rejects.toThrow(/delivery backend down/);
+
+    const stuck = await ledger(`${PREFIX}evt-x`);
+    expect(stuck).toMatchObject({ status: 'failed', attempts: ERASURE_MAX_ATTEMPTS });
+    expect(stuck.leaseUntil).toBeNull();
+    const ceiling = errors.mock.calls.filter(([message]) => message === ERASURE_RETRY_CEILING_LOG);
+    expect(ceiling).toHaveLength(1);
+    expect(ceiling[0][1]).toMatchObject({
+      eventId: `${PREFIX}evt-x`,
+      ledgerRow: expect.any(String),
+      attempts: ERASURE_MAX_ATTEMPTS,
+      step: 'federation.actorDelete',
+    });
+    expect(JSON.stringify(ceiling[0][1])).not.toContain(ERASED);
+    expect(metrics.getCounter(ACCOUNT_ERASURE_STUCK_TOTAL_METRIC, { source: 'webhook' })).toBe(
+      stuckBefore + 1,
+    );
+
+    // The automatic paths leave it alone, backoff or not.
+    deliverToFollowers.mockImplementation(async () => undefined);
+    await backoffPassed(`${PREFIX}evt-x`);
+    expect(await processAccountErasure(`${PREFIX}evt-x`)).toEqual({
+      outcome: 'needs-operator',
+      attempts: ERASURE_MAX_ATTEMPTS,
+    });
+    expect((await ledger(`${PREFIX}evt-x`)).attempts).toBe(ERASURE_MAX_ATTEMPTS);
+
+    // An operator's run goes past the ceiling and finishes the erasure.
+    expect((await processAccountErasure(`${PREFIX}evt-x`, { operator: true })).outcome).toBe(
+      'completed',
+    );
+    expect(await ledger(`${PREFIX}evt-x`)).toMatchObject({
+      status: 'completed',
+      attempts: ERASURE_MAX_ATTEMPTS + 1,
+      lastError: null,
+    });
+    expect(await rowsNaming('federated_follows', 'localUserId', ERASED)).toBe(0);
+    errors.mockRestore();
+  });
+
+  it('records a statement timeout with its step and SQLSTATE, and none of its parameters', async () => {
+    await record(`${PREFIX}evt-t`);
+    const step = ERASURE_STEPS['posts.contentRoomHost'];
+    // The production failure, for real: Postgres cancels a statement that is
+    // bound to the account id, and drizzle wraps it with the parameters.
+    const apply = vi
+      .spyOn(step, 'apply')
+      .mockImplementation(({ oxyUserId }) =>
+        withStatementTimeout(20, (tx) =>
+          tx.execute(sql`select pg_sleep(2), ${oxyUserId}::text as account`).then(() => 0),
+        ),
+      );
+    const errors = vi.spyOn(logger, 'error');
+    try {
+      await expect(processAccountErasure(`${PREFIX}evt-t`)).rejects.toThrow(
+        /^erasure step posts\.contentRoomHost failed: 57014 /,
+      );
+    } finally {
+      apply.mockRestore();
+    }
+
+    const row = await ledger(`${PREFIX}evt-t`);
+    expect(row.lastError).toMatch(
+      /^erasure step posts\.contentRoomHost failed: 57014 canceling statement due to statement timeout \(query: select pg_sleep/,
+    );
+    expect(row.lastError).not.toContain('params');
+    expect(row.lastError).not.toContain(ERASED);
+    const logged = errors.mock.calls.find(([message]) =>
+      String(message).includes('erasure failed'),
+    );
+    expect(logged?.[1]).toMatchObject({ step: 'posts.contentRoomHost', sqlState: '57014' });
+    expect(JSON.stringify(logged?.[1])).not.toContain(ERASED);
+    errors.mockRestore();
   });
 
   it('refuses to run an event with no ledger row', async () => {

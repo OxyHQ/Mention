@@ -2,6 +2,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import type { Server } from 'node:http';
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OxyServer, verifyCapabilityTicket } from '@oxy.so/core/server';
@@ -152,6 +153,14 @@ beforeAll(async () => {
   setRuntimeOxyClient(oxy);
   app = express();
   app.use(express.json());
+  app.use(
+    rateLimit({
+      windowMs: 60 * 1000,
+      max: 1000,
+      standardHeaders: true,
+      legacyHeaders: false,
+    }),
+  );
   app.use(
     createOptionalMentionCapabilityAuth({
       verify: async (value) =>

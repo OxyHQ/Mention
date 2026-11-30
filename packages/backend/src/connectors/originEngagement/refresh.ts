@@ -28,7 +28,6 @@ import { readOriginRows, recordOriginMiss } from '../../db/posts/originEngagemen
 import type { PostOriginSource } from '../../db/schema/engagement';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
-import { retryAfterSeconds } from '../activitypub/mastodonPublicStatuses';
 import type { OriginCounts } from './counts';
 import {
   BLUESKY_BATCH,
@@ -37,8 +36,11 @@ import {
   fetchXCounts,
   type FetchFailure,
 } from './fetch';
-import { backOffOriginHost, claimOriginReads, releaseOriginClaims } from './limits';
+import { failureResult, settleOriginFailure } from './failure';
+import { claimOriginReads, releaseOriginClaims } from './limits';
 import { type OriginObservation, recordOriginTotals, refreshIntervalMs } from './record';
+import { isHostHeld } from './hostHold';
+import { reserveProcessRead, resetLocalGuard } from './localGuard';
 import { type OriginPost, originTarget, type OriginTarget } from './target';
 
 export const MAX_PENDING_REFRESHES = 200;
@@ -55,10 +57,9 @@ const PAUSE_MS = {
   'network-rate': 15_000,
   allowance: 60_000,
   unavailable: 30_000,
+  /** Only a list read is counted against a person: a view never hears this. */
+  person: 0,
 } as const;
-
-/** A server error names no wait. */
-const SERVER_ERROR_BACKOFF_SECONDS = 5 * 60;
 
 interface Job {
   postId: string;
@@ -86,6 +87,7 @@ export function resetOriginRefresh(): void {
   pending.clear();
   recentAttempts.clear();
   paused.clear();
+  resetLocalGuard();
 }
 
 /** Test seam: resolves once no worker is running. */
@@ -158,6 +160,7 @@ function pauseKeys({ source, host }: OriginTarget) {
     'network-rate': `network:${source}`,
     allowance: 'all',
     unavailable: 'all',
+    person: 'all',
   } as const;
 }
 
@@ -198,39 +201,18 @@ async function miss(job: Job): Promise<void> {
   countPost(job.target.source, 'miss');
 }
 
-/**
- * What a failed request does to the claims it held. Only an answer that speaks
- * for the whole host (429, 5xx) rests it: a refusal or a missing page is about
- * one object, and no answer at all may be our own signing, DNS or network.
- */
+/** A failed request: its host and claims, and a miss for an object that is gone. */
 async function settleFailure(failure: FetchFailure, jobs: Job[], claimedAt: number): Promise<void> {
   const [{ target }] = jobs;
+  countRequest(target.source, failureResult(failure));
+  await settleOriginFailure({
+    failure,
+    host: target.host,
+    claims: jobs.map((job) => job.postId),
+    claimedAt,
+    budget: 'view',
+  });
   const status = failure.kind === 'status' ? failure.status : undefined;
-  const aboutHost = status !== undefined && (status === 429 || status >= 500);
-  const throttled = status === 429 || status === 503;
-  countRequest(
-    target.source,
-    throttled
-      ? 'throttled'
-      : failure.kind === 'status'
-        ? `http-${Math.floor(failure.status / 100)}xx`
-        : failure.kind,
-  );
-  if (aboutHost) {
-    await backOffOriginHost(
-      target.host,
-      throttled
-        ? retryAfterSeconds(failure.kind === 'status' ? failure.retryAfter : undefined)
-        : SERVER_ERROR_BACKOFF_SECONDS,
-    );
-  }
-  if (aboutHost || failure.kind === 'unreachable') {
-    await releaseOriginClaims(
-      jobs.map((job) => job.postId),
-      claimedAt,
-    );
-    return;
-  }
   if (target.source === 'activitypub' && (status === 404 || status === 410)) await miss(jobs[0]);
 }
 
@@ -255,7 +237,9 @@ async function read(due: Job[], claimedAt: number): Promise<void> {
 
   if (target.source === 'atproto') {
     const uriOf = (job: Job) => (job.target.source === 'atproto' ? job.target.uri : '');
-    const answer = await fetchBlueskyCounts(due.map(uriOf));
+    // Asked once: a retry would be a request no budget counted. The pause the
+    // host asked for comes back on the failure.
+    const answer = await fetchBlueskyCounts(due.map(uriOf), { attempts: 1 });
     if (answer.kind !== 'ok') return settleFailure(answer, due, claimedAt);
     countRequest(target.source, 'ok');
     const found: Array<{ job: Job; counts: OriginCounts }> = [];
@@ -276,9 +260,20 @@ async function read(due: Job[], claimedAt: number): Promise<void> {
   return store([{ job: first, counts: answer.counts }]);
 }
 
-async function run(batch: Job[]): Promise<void> {
-  const { target } = batch[0];
+/** A refused read: this process stops asking for what was refused. */
+function refuse(target: OriginTarget, refusal: keyof typeof PAUSE_MS): void {
+  paused.set(pauseKeys(target)[refusal], Date.now() + PAUSE_MS[refusal]);
+  countRequest(target.source, refusal);
+}
+
+async function run(wanted: Job[]): Promise<void> {
+  const { target } = wanted[0];
   if (isPaused(target)) return;
+  // This process's own ceilings and backoffs first: they hold if Redis lost its.
+  if (isHostHeld(target.host)) return refuse(target, 'backoff');
+  const own = reserveProcessRead(target.source, target.host, wanted.length);
+  if (own.status !== 'ok') return refuse(target, own.status);
+  const batch = wanted.slice(0, own.claims);
   const claim = await claimOriginReads({
     source: target.source,
     host: target.host,
@@ -288,12 +283,12 @@ async function run(batch: Job[]): Promise<void> {
     })),
   });
   if (claim.status !== 'ok') {
-    paused.set(pauseKeys(target)[claim.status], Date.now() + PAUSE_MS[claim.status]);
-    countRequest(target.source, claim.status);
-    return;
+    own.refund(batch.length, true);
+    return refuse(target, claim.status);
   }
   for (const job of batch) rememberAttempt(job.postId);
   const held = claim.claimed.map((index) => batch[index]);
+  own.refund(batch.length - held.length, held.length === 0);
   if (held.length === 0) return;
   if (config.federation.originTotals !== 'enforce') {
     countRequest(target.source, 'would_send');

@@ -714,7 +714,14 @@
       "loadError": "Daftar tidak dapat dimuat",
       "loadErrorMessage": "Periksa koneksi Anda dan coba lagi.",
       "noReposts": "Belum ada posting ulang",
-      "noLikes": "Belum ada suka"
+      "noLikes": "Belum ada suka",
+      "originPartial": "Jaringan ini tidak membagikan daftar lengkap, jadi mungkin ada orang yang tidak tampil.",
+      "originUnavailable": "Tidak dapat memuat orang dari jaringan lain.",
+      "originTruncated": "Hanya sebagian orang yang ditampilkan.",
+      "originNotShared": "Daftar tidak tersedia",
+      "openFailed": "Tidak dapat membuka profil ini",
+      "originNoneShown": "Tidak ada yang dapat ditampilkan",
+      "originFiltered": "Sebagian orang tidak ditampilkan kepada Anda."
     },
     "pinned": "Disematkan",
     "replyingTo": "Membalas",
@@ -949,9 +956,6 @@
     "communityLabel": "Komunitas",
     "memorial": "Dalam kenangan",
     "locked": "Menyetujui pengikut",
-    "fields": {
-      "verified": "Terverifikasi"
-    },
     "activity": "Aktivitas",
     "followedBy": {
       "one": "Diikuti oleh {{name1}}",
@@ -1103,11 +1107,11 @@
       "details": "Detail akun",
       "connectedVia": "Terhubung melalui",
       "dateJoined": "Tanggal bergabung",
-      "since": "Sejak {{date}}",
       "usernameChanges": "Perubahan nama pengguna",
-      "verification": "Verifikasi",
-      "verifiedAccount": "Akun terverifikasi",
-      "website": "Situs web"
+      "website": "Situs web",
+      "trust": "Kepercayaan",
+      "trustLevel": "Level kepercayaan",
+      "trustLevelValue": "Level {{level}} dari 4"
     },
     "connections": {
       "whoMayKnow": "Mungkin Kamu Kenal"
@@ -1208,6 +1212,8 @@
       "searchEnginesDesc": "Izinkan mesin pencari seperti Google menampilkan profil dan postinganmu di hasil pencariannya. Jika dimatikan, semuanya tetap publik di Mention.",
       "showLikes": "Tampilkan suka saya di profil",
       "showLikesDesc": "Tampilkan kiriman yang Anda sukai di tab Suka pada profil Anda. Suka Anda tetap terlihat di setiap kiriman.",
+      "showInTrends": "Muncul di tren",
+      "showInTrendsDesc": "Izinkan akun Anda muncul di tren saat banyak orang menyebutnya. Akun privat dan akun di bawah 18 tahun tidak pernah muncul.",
       "allowTags": "Izinkan tag",
       "allowTagsDesc": "Izinkan orang lain menandaimu di postingan",
       "allowMentions": "Izinkan sebutan",
@@ -2994,7 +3000,6 @@
     "external": {
       "follow": "Ikuti",
       "following": "Mengikuti",
-      "requested": "Diminta",
       "followFailed": "Tidak bisa mengikuti akun ini"
     },
     "error": {
@@ -3063,6 +3068,10 @@
       "daysAgo": "{{count}}h"
     },
     "peopleCount": "{{formatted}} orang",
+    "person": {
+      "kind": "Orang",
+      "mentionedBy": "Disebut oleh {{formatted}} orang"
+    },
     "postCount": "{{formatted}} postingan",
     "category": {
       "news": "Berita",
@@ -3592,6 +3601,19 @@
     "empty": {
       "title": "Belum ada sebutan pribadi",
       "subtitle": "Postingan yang hanya bisa dilihat Anda dan orang yang disebut akan muncul di sini. Mulai dari editor dengan memilih \"Sebutan pribadi\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Lencana kepercayaan",
+      "thisAccount": "Akun ini berada di level {{level}} dari 4.",
+      "meaning": "Lencana ini menunjukkan reputasi yang diperoleh sebuah akun: karena didukung oleh orang tepercaya, karena merupakan orang nyata yang terverifikasi, dan karena membantu moderasi.",
+      "levels": "Level 1 sampai 4 adalah gradasi dari lencana yang sama, dari abu-abu hingga biru. Semakin biru, semakin banyak reputasi yang diperoleh akun.",
+      "notForSale": "Tidak ada yang bisa membeli lencana ini atau diberi lencana ini. Lencana ini tidak dijual dan staf tidak dapat memberikannya. Lencana hanya mencerminkan reputasi yang diperoleh.",
+      "noBadge": "Tanpa lencana berarti belum ada reputasi. Itu bukan tanda reputasi buruk.",
+      "yourLevel": "Untuk melihat levelmu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Levelnya naik seiring reputasi yang kamu peroleh.",
+      "earnTitle": "Yang menambah reputasi",
+      "done": "Mengerti"
     }
   }
 }

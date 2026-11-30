@@ -27,6 +27,8 @@ import {
 } from '../../../db/posts/originEngagementRepository';
 import { closePostgres, connectPostgres, getDb } from '../../../db/postgres';
 import { likes, postOriginEngagement } from '../../../db/schema/engagement';
+import { actorKeyPairs, federatedFollows } from '../../../db/schema/federation';
+import { BRIDGY_FED_BOT_ACTOR_URI } from '../../../connectors/shared/bridgyActor';
 import { posts } from '../../../db/schema/posts';
 import type { OriginCounts } from '../../../connectors/originEngagement/counts';
 import {
@@ -45,6 +47,7 @@ import {
   clearFederationScope,
   federationScope,
   seedActor,
+  seedFollow,
   seedPost,
 } from '../../helpers/federationFixtures';
 
@@ -137,7 +140,10 @@ beforeAll(async () => {
 beforeEach(async () => {
   oxy.sharing.mockResolvedValue(true);
   oxy.lookupMany.mockImplementation(async (ids: string[]) => ({
-    found: ids.map((id) => ({ id, type: 'federated' })),
+    found: ids.map((id) => ({
+      id,
+      type: id === REMOTE || id === REMOTE_TOO ? 'federated' : 'local',
+    })),
     missing: [],
     failed: [],
   }));
@@ -177,9 +183,9 @@ describe('creating a row', () => {
     });
     expect(await likeOf(postId, REMOTE)).toEqual({ provenance: 'origin', updatedAt: new Date(0) });
     expect((await likeOf(postId, ALICE))?.provenance).toBeNull();
-    // Asked about the accounts with an actor row only, outside any lock.
+    // Asked about the likers from before mirrored votes were marked, outside any lock.
     expect(oxy.lookupMany).toHaveBeenCalledTimes(1);
-    expect(oxy.lookupMany.mock.calls[0][0]).toEqual([REMOTE]);
+    expect([...oxy.lookupMany.mock.calls[0][0]].sort()).toEqual([ALICE, REMOTE].sort());
   });
 
   it.each([
@@ -239,6 +245,94 @@ describe('creating a row', () => {
     ).resolves.toBe('updated');
 
     expect(await rowOf(postId)).toMatchObject({ likes: 9, localLikes: 1 });
+  });
+});
+
+describe('which legacy likes were made here', () => {
+  /** Oxy lists no archived or restricted account: neither found nor failed. */
+  const listsOnly = (here: readonly string[]) =>
+    oxy.lookupMany.mockImplementation(async (ids: string[]) => ({
+      found: ids.filter((id) => here.includes(id)).map((id) => ({ id, type: 'local' })),
+      missing: ids.filter((id) => !here.includes(id)),
+      failed: [],
+    }));
+
+  it('takes an account Oxy does not list as mirrored, with or without an actor row', async () => {
+    const postId = await seedImported();
+    // A gone remote actor still held, and one whose actor row is gone too.
+    await legacyLike(postId, REMOTE);
+    await legacyLike(postId, scope.user('purged'));
+    await legacyLike(postId, ALICE);
+    listsOnly([ALICE]);
+
+    await expect(record(observe(postId, { likes: 50 }))).resolves.toBe('created');
+
+    expect((await rowOf(postId))?.localLikes).toBe(1);
+    expect((await likeOf(postId, REMOTE))?.provenance).toBe('origin');
+    expect((await likeOf(postId, scope.user('purged')))?.provenance).toBe('origin');
+    expect((await likeOf(postId, ALICE))?.provenance).toBeNull();
+  });
+
+  it.each([
+    [
+      'a signing key of ours',
+      async (userId: string) => {
+        await getDb()
+          .insert(actorKeyPairs)
+          .values({
+            oxyUserId: userId,
+            publicKeyPem: 'pem',
+            keyId: `${scope.origin}/key/${userId}`,
+          });
+      },
+    ],
+    [
+      'a follow edge held as the local side',
+      async (userId: string) => {
+        await seedFollow(scope, {
+          localUserId: userId,
+          remoteActorUri: `${scope.origin}/users/remote`,
+          direction: 'outbound',
+        });
+      },
+    ],
+  ])('keeps an unlisted account with %s as made here', async (_label, leave) => {
+    const postId = await seedImported();
+    const restricted = scope.user('restricted');
+    await legacyLike(postId, restricted);
+    await leave(restricted);
+    listsOnly([]);
+
+    await record(observe(postId, { likes: 50 }));
+
+    expect((await rowOf(postId))?.localLikes).toBe(1);
+    expect((await likeOf(postId, restricted))?.provenance).toBeNull();
+    await getDb().delete(actorKeyPairs).where(eq(actorKeyPairs.oxyUserId, restricted));
+    await getDb().delete(federatedFollows).where(eq(federatedFollows.localUserId, restricted));
+  });
+
+  it('asks nothing about, and never marks, a vote made since mirrored ones are marked', async () => {
+    const postId = await seedImported();
+    await votePostCommand({ userId: ALICE, postId, value: 1 });
+    listsOnly([]);
+
+    await record(observe(postId, { likes: 50 }));
+
+    expect(oxy.lookupMany).not.toHaveBeenCalled();
+    expect((await rowOf(postId))?.localLikes).toBe(1);
+    // Even a caller naming the account cannot mark it.
+    await createOriginRow(
+      {
+        postId,
+        source: 'atproto',
+        counts: { likes: 51 },
+        included: { likes: 0, reposts: 0 },
+        observedAt: new Date(),
+      },
+      [ALICE],
+    );
+    expect((await likeOf(postId, ALICE))?.provenance).toBeNull();
+    expect((await rowOf(postId))?.localLikes).toBe(1);
   });
 });
 
@@ -385,7 +479,84 @@ describe('what an ActivityPub total already includes', () => {
   });
 });
 
+describe('what a Bluesky total already includes', () => {
+  const later = () => new Date(Date.now() + DELIVERY_GRACE_MS + 1_000);
+
+  async function engaged(activityId: string): Promise<string> {
+    const post = await seedPost(scope, { federation: { activityId } });
+    // ALICE follows the bridge's actor, so her likes are carried into Bluesky.
+    await seedFollow(scope, {
+      localUserId: ALICE,
+      remoteActorUri: BRIDGY_FED_BOT_ACTOR_URI,
+      direction: 'outbound',
+    });
+    await votePostCommand({ userId: ALICE, postId: post.id, value: 1 });
+    await votePostCommand({ userId: BOB, postId: post.id, value: 1 });
+    await seedPost(scope, {
+      oxyUserId: ALICE,
+      type: PostType.REPOST,
+      boostOf: post.id,
+      content: { text: '' },
+    });
+    return post.id;
+  }
+
+  afterEach(async () => {
+    await getDb()
+      .delete(federatedFollows)
+      .where(eq(federatedFollows.remoteActorUri, BRIDGY_FED_BOT_ACTOR_URI));
+  });
+
+  const rkey = () => Math.random().toString(36).slice(2);
+
+  it('counts what the bridge carried for the accounts bridged through it', async () => {
+    const postId = await engaged(
+      `https://bsky.brid.gy/convert/ap/at://did:plc:abc/app.bsky.feed.post/${rkey()}`,
+    );
+    await record(observe(postId, { likes: 30, reposts: 5 }, { observedAt: later() }));
+    expect(await rowOf(postId)).toMatchObject({
+      source: 'atproto',
+      localLikes: 2,
+      includedLikes: 1,
+      includedReposts: 1,
+    });
+  });
+
+  it('counts nothing on a post stored from Bluesky itself, which is sent nothing', async () => {
+    const postId = await engaged(`at://did:plc:abc/app.bsky.feed.post/${rkey()}`);
+    await record(observe(postId, { likes: 30, reposts: 5 }, { observedAt: later() }));
+    expect(await rowOf(postId)).toMatchObject({ includedLikes: 0, includedReposts: 0 });
+  });
+});
+
+describe('a post with very many likes made here', () => {
+  it('includes every one of them, not the first thousand', async () => {
+    const postId = await seedImported();
+    const total = 1_203;
+    await getDb()
+      .insert(likes)
+      .values(
+        Array.from({ length: total }, (_, index) => ({
+          postId,
+          userId: scope.user(`many-${index}`),
+          value: 1,
+        })),
+      );
+    await record(
+      observe(
+        postId,
+        { likes: 5_000 },
+        { source: 'activitypub', observedAt: new Date(Date.now() + DELIVERY_GRACE_MS + 1_000) },
+      ),
+    );
+    expect(await rowOf(postId)).toMatchObject({ localLikes: total, includedLikes: total });
+  });
+});
+
 describe('local_likes while likes move beside a row being created', () => {
+  /** Rounds of real concurrent transactions: on a loaded runner they outlast the 5 s default. */
+  const ROUNDS_TIMEOUT_MS = 30_000;
+
   it('counts a like whose transaction holds the post while the creator waits', async () => {
     const postId = await seedImported();
     let creating: Promise<unknown> | undefined;
@@ -413,37 +584,83 @@ describe('local_likes while likes move beside a row being created', () => {
     expect((await rowOf(postId))?.localLikes).toBe(1);
   });
 
-  it('stays the number of upvotes made here', async () => {
-    for (let round = 0; round < 12; round += 1) {
-      const postId = await seedImported();
-      await legacyLike(postId, REMOTE);
-      await legacyLike(postId, REMOTE_TOO);
-      await legacyLike(postId, CARLA);
+  it(
+    'stays the number of upvotes made here',
+    async () => {
+      for (let round = 0; round < 12; round += 1) {
+        const postId = await seedImported();
+        await legacyLike(postId, REMOTE);
+        await legacyLike(postId, REMOTE_TOO);
+        await legacyLike(postId, CARLA);
 
-      await Promise.all([
-        record(observe(postId, { likes: 40 })),
-        votePostCommand({ userId: ALICE, postId, value: 1 }),
-        materializeEngagementTombstone({ kind: 'like', userId: REMOTE, postId }),
-        record(observe(postId, { likes: 41 })),
-        removeAccountLikes(CARLA, 10),
-        votePostCommand({ userId: BOB, postId, value: 1 }),
-      ]);
+        await Promise.all([
+          record(observe(postId, { likes: 40 })),
+          votePostCommand({ userId: ALICE, postId, value: 1 }),
+          materializeEngagementTombstone({ kind: 'like', userId: REMOTE, postId }),
+          record(observe(postId, { likes: 41 })),
+          removeAccountLikes(CARLA, 10),
+          votePostCommand({ userId: BOB, postId, value: 1 }),
+        ]);
 
-      expect((await rowOf(postId))?.localLikes).toBe(await countedLocalLikes(postId));
-      expect(await countedLocalLikes(postId)).toBe(2);
-    }
+        expect((await rowOf(postId))?.localLikes).toBe(await countedLocalLikes(postId));
+        expect(await countedLocalLikes(postId)).toBe(2);
+      }
+    },
+    ROUNDS_TIMEOUT_MS,
+  );
+
+  it('waits for a deletion holding the post before it locks any like', async () => {
+    const postId = await seedImported();
+    await legacyLike(postId, REMOTE);
+    let creating: Promise<unknown> | undefined;
+    // A deletion's first lock: the post, `for update`. Rolled back, so the post stays.
+    await getDb()
+      .transaction(async (tx) => {
+        await tx.select({ id: posts.id }).from(posts).where(eq(posts.id, postId)).for('update');
+        const [holder] = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        creating = record(observe(postId, { likes: 40 }));
+        let waiter = 0;
+        await vi.waitFor(
+          async () => {
+            const [row] = await getDb().execute<{ pid: number | null }>(sql`
+              select min(pid) as pid from pg_stat_activity
+              where ${Number(holder?.pid)} = any(pg_blocking_pids(pid))
+            `);
+            waiter = Number(row?.pid);
+            expect(waiter).toBeGreaterThan(0);
+          },
+          { timeout: 10_000, interval: 10 },
+        );
+        // It is queued on the post holding nothing of `likes`, so the deletion's
+        // cascade into `likes` cannot be waiting on it: no deadlock to detect.
+        const [held] = await getDb().execute<{ count: number }>(sql`
+          select count(*)::int as count from pg_locks
+          where pid = ${waiter} and relation = 'likes'::regclass and granted
+        `);
+        expect(Number(held?.count)).toBe(0);
+        tx.rollback();
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Error) || !/rollback/i.test(error.message)) throw error;
+      });
+    await expect(creating).resolves.toBe('created');
+    expect(await likeOf(postId, REMOTE)).toEqual({ provenance: 'origin', updatedAt: new Date(0) });
   });
 
-  it('survives the post being deleted beside it', async () => {
-    for (let round = 0; round < 8; round += 1) {
-      const postId = await seedImported();
-      await legacyLike(postId, REMOTE);
-      const [result] = await Promise.all([
-        record(observe(postId, { likes: 40 })),
-        deletePostRecord(postId, undefined),
-      ]);
-      expect(['created', 'gone']).toContain(result);
-      expect(await rowOf(postId)).toBeUndefined();
-    }
-  });
+  it(
+    'survives the post being deleted beside it',
+    async () => {
+      for (let round = 0; round < 8; round += 1) {
+        const postId = await seedImported();
+        await legacyLike(postId, REMOTE);
+        const [result] = await Promise.all([
+          record(observe(postId, { likes: 40 })),
+          deletePostRecord(postId, undefined),
+        ]);
+        expect(['created', 'gone']).toContain(result);
+        expect(await rowOf(postId)).toBeUndefined();
+      }
+    },
+    ROUNDS_TIMEOUT_MS,
+  );
 });

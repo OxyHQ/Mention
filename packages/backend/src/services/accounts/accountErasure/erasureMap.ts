@@ -127,6 +127,20 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: "A viewer's row in the impression ledger is about that person and goes with the account; the promotion keeps its rolled-up count.",
   },
   {
+    table: 'post_boost_contributions',
+    column: 'contributorOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'A contribution names the person who paid; it goes with the account. The pot keeps its balance (a contribution is never refunded) and Peable owns the fiscal record.',
+  },
+  {
+    table: 'post_boost_impressions',
+    column: 'viewerOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "A viewer's row in the delivery ledger is about that person and goes with the account; the pot keeps what it spent.",
+  },
+  {
     table: 'membership_communities',
     column: 'ownerOxyUserId',
     disposition: 'delete-row',
@@ -219,6 +233,27 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why:
       "A trigger-maintained copy of one of the account's own posts, keyed by `post_id`. " +
       '`ON DELETE CASCADE` from `posts` removes it when the posts phase deletes that post.',
+  },
+  {
+    table: 'account_quality',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The quality judge's note of what the account's posts look like. It goes with the account.",
+  },
+  {
+    table: 'quality_signals',
+    column: 'subjectOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'A judgement about the account or its posts says nothing once both are gone. The moderation record of a decision is kept where it was made.',
+  },
+  {
+    table: 'quality_signals',
+    column: 'actorOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'What the person said they want less of is their own opinion, and goes with them.',
   },
   {
     table: 'author_post_counts',
@@ -713,6 +748,15 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
       'with one fewer actor; its `author_count` is an anonymous total.',
   },
   {
+    table: 'trending',
+    column: 'name',
+    disposition: 'delete-row',
+    phase: 'account',
+    why:
+      'A `person` trend row: its `name` IS the account id (an account many people were mentioning). ' +
+      'Term rows are untouched, their `name` is a word and not an account.',
+  },
+  {
     table: 'engagement_outbox',
     column: 'payloadActorOxyUserId',
     disposition: 'delete-row',
@@ -919,6 +963,7 @@ export const ACCOUNT_REFERENCE_EXTRAS: ReadonlyMap<string, string> = new Map([
   ['lane_mutes.viewerOxyUserId', 'the viewer who muted a lane'],
   ['lane_mutes.laneOwnerOxyUserId', 'the publisher of a muted lane'],
   ['trending.actorIds', 'a `text[]` of contributing accounts'],
+  ['trending.name', 'the account id of a `person` row (a term everywhere else)'],
   ['user_behaviors.hiddenAuthors', 'a `text[]` of accounts'],
   ['user_behaviors.mutedAuthors', 'a `text[]` of accounts'],
   ['user_behaviors.blockedAuthors', 'a `text[]` of accounts'],
