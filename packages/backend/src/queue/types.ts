@@ -97,10 +97,20 @@ export type PostPagePurgeReason =
   | 'author_erased';
 
 /**
- * One edge-purge job: the pages of up to 15 posts (30 URLs, Cloudflare's limit
- * per call), or one author whose public pages are swept if Mention no longer
- * shows the author (`services/webshell/authorPostPagePurge.ts`).
+ * Why federated media is purged from the edge (`services/media/mediaEdgePurge.ts`);
+ * a metric and log label only. Each is a policy removal: a moderation restrict,
+ * a blocked domain (the content purge, or the proxy refusing a blocked host), an
+ * account erased.
+ */
+export type MediaEdgePurgeReason = 'media_moderation' | 'media_domain_block' | 'media_erasure';
+
+/**
+ * One edge-purge job: the pages of up to 30 posts (one prefix each), one author
+ * whose public pages are swept if Mention no longer shows the author
+ * (`services/webshell/authorPostPagePurge.ts`), or up to 100 federated-media
+ * cache tags in ONE zone, so that every job is at most one Cloudflare call.
  */
 export type PostPageEdgePurgeJobData =
   | { kind: 'posts'; postIds: string[]; reason: PostPagePurgeReason }
-  | { kind: 'author'; oxyUserId: string };
+  | { kind: 'author'; oxyUserId: string }
+  | { kind: 'media'; zoneId: string; tags: string[]; reason: MediaEdgePurgeReason };

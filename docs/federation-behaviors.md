@@ -1135,6 +1135,12 @@ were still on their way).
   `confirm_write` must be the exact phrase in the workflow input, AND
   oxy-api separately requires `FEDERATION_DOMAIN_PURGE_ENABLED=true` on ITS
   OWN deployment (409 otherwise). `dry_run` defaults to `true` on both.
+- The purge also takes the removed media off Cloudflare's edge, on both API
+  hosts: one cache tag per blocked domain (it and its subdomains), plus a tag per
+  removed off-domain media URL, queued on the post-page purge queue and never
+  failing the run (`services/media/mediaEdgePurge.ts`; a dry run reports the
+  tags and calls it would queue). The proxy's blocked-host refusal purges that
+  host too. See "Federated media on Cloudflare's edge" in `AWS_DEPLOYMENT.md`.
 - Media-purge failures log the rejection REASON, not just a count —
   `purgeBlockedDomainContent`'s `Promise.allSettled` delete pass logs each
   failure's reason, and the `!isMediaCacheEnabled()` branch says so
