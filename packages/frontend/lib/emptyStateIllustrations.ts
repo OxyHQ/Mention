@@ -18,6 +18,9 @@ export const EMPTY_STATE_ILLUSTRATIONS = {
     () => import('@/assets/illustrations/empty-states/conversation.svg.json'),
   ),
   people: lazyIllustration(() => import('@/assets/illustrations/empty-states/people.svg.json')),
+  membership: lazyIllustration(
+    () => import('@/assets/illustrations/empty-states/membership.svg.json'),
+  ),
   notifications: lazyIllustration(
     () => import('@/assets/illustrations/empty-states/notifications.svg.json'),
   ),
