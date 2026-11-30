@@ -11,6 +11,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+    # ready_for_review: a draft skips the test suites (below), so marking it
+    # ready runs them.
+    types: [opened, synchronize, reopened, ready_for_review]
   # The escape hatch the comment above is missing. A push that dispatches NO run
   # is indistinguishable from one whose run passed, and the three deploy
   # workflows key on `workflow_run` of this one — so a skipped dispatch is a
@@ -356,7 +359,7 @@ jobs:
   tests:
     name: Test ${{ matrix.package }}
     needs: provenance
-    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' }}
+    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' && github.event.pull_request.draft != true }}
     # The seldon-lane condition, with the class per entry: shared-types and mcp
     # peaked at 1.4 GB on Seldon (2026-11-28) and takes a light 2 GiB VM; the
     # frontend suite (4.5 GB p50, 5.2 GB max, 2026-11-29/30) asks for
@@ -580,7 +583,7 @@ jobs:
   backend-test:
     name: Test backend (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: provenance
-    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' }}
+    if: ${{ !cancelled() && needs.provenance.outputs.verified != 'true' && github.event.pull_request.draft != true }}
     runs-on: *seldon-lane
     outputs: *lane-outputs
     permissions: *heavy-permissions
@@ -1190,7 +1193,7 @@ jobs:
   # changed. Superseded by the next push like every pull request job.
   e2e-pr:
     name: Browser gate (informational)
-    if: github.event_name == 'pull_request'
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -1332,6 +1335,15 @@ jobs:
     permissions:
       contents: read
     steps:
+      # A draft pull request skips the test suites and the browser gate, to
+      # spare the shared runners (quality still runs); the gate never passes
+      # it. Marking it ready for review starts a full run, and the merge group
+      # always runs everything.
+      - name: Draft pull requests do not pass
+        if: github.event.pull_request.draft == true
+        run: |
+          echo "::error::Draft pull request: the frontend, backend and browser suites are skipped. Mark it ready for review to run them."
+          exit 1
       # Per heavy family X (quality, tests, backend-test): passed when X
       # passed, rescued when X failed on Seldon and X-rescue passed, skipped
       # when both were skipped, failed otherwise. Reads only `needs`.
