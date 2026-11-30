@@ -208,10 +208,14 @@ function contextText(...runs: (string | undefined)[]) {
     .lines(1);
 }
 
-/** Keeps the avatar and ⋯ menu level with the name row below `count` context rows. */
+/**
+ * Keeps the avatar and ⋯ menu level with the name row below `count` context rows: a fixed box
+ * per row. A `Spacer` takes the free space along its stack, so it grew past its frame and set the
+ * avatar and the menu at the header's bottom (8 and 26 px below the name with one body line).
+ */
 function contextOffset(count: number): Child[] {
   return Array.from({ length: count }, (_, i) =>
-    Spacer().frame({ height: row.space.contextRow }).id(i),
+    VStack().frame({ height: row.space.contextRow }).id(i),
   );
 }
 
