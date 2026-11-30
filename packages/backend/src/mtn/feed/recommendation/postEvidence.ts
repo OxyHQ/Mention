@@ -1,14 +1,13 @@
 /**
  * The shape of each candidate, from the record when the source assembled it and
- * from two batched, primary-key-indexed reads when it handed over a shell.
+ * from the stored rows (`services/quality/store/postShapes.ts`) when it handed
+ * over a shell.
  */
 
 import { PostType } from '@mention/shared-types';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import { getDb } from '../../../db/postgres';
-import { postContentVariants, postMedia } from '../../../db/schema';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
-import { SHAPE_BODY_LIMIT, type PostShape } from '../../../services/quality/postShape';
+import type { PostShape } from '../../../services/quality/postShape';
+import { loadShellShapes, type PostShell } from '../../../services/quality/store/postShapes';
 import type { CandidatePost } from '../engine/types';
 
 function isStructured(post: CandidatePost): boolean {
@@ -43,43 +42,20 @@ function shapeOfRecord(post: CandidatePost): PostShape {
 export async function loadPostShapes(
   candidates: readonly CandidatePost[],
 ): Promise<Map<string, PostShape>> {
-  const shapes = new Map<string, PostShape>();
-  const shells: CandidatePost[] = [];
+  const assembled = new Map<string, PostShape>();
+  const shells: PostShell[] = [];
   for (const post of candidates) {
-    if (post._unassembled) shells.push(post);
-    else shapes.set(post.id, shapeOfRecord(post));
-  }
-  if (shells.length === 0) return shapes;
-
-  const ids = shells.map((post) => post.id);
-  const db = getDb();
-  const [bodies, media] = await Promise.all([
-    db
-      .select({
-        postId: postContentVariants.postId,
-        // One past the limit, so a longer body is still seen to be longer.
-        body: sql<string>`left(${postContentVariants.body}, ${sql.raw(String(SHAPE_BODY_LIMIT + 1))})`,
-      })
-      .from(postContentVariants)
-      .where(and(inArray(postContentVariants.postId, ids), eq(postContentVariants.position, 0))),
-    db
-      .select({ postId: postMedia.postId, type: postMedia.type })
-      .from(postMedia)
-      .where(inArray(postMedia.postId, ids)),
-  ]);
-  const bodyById = new Map(bodies.map((row) => [row.postId, row.body]));
-  const images = new Set<string>();
-  const videos = new Set<string>();
-  for (const row of media) (row.type === 'image' ? images : videos).add(row.postId);
-
-  for (const post of shells) {
-    shapes.set(post.id, {
-      body: bodyById.get(post.id) ?? '',
+    if (!post._unassembled) {
+      assembled.set(post.id, shapeOfRecord(post));
+      continue;
+    }
+    shells.push({
+      id: post.id,
       title: post.content?.title,
       structured: isStructured(post),
-      hasImage: images.has(post.id),
-      hasVideo: post.type === PostType.VIDEO || videos.has(post.id),
+      video: post.type === PostType.VIDEO,
     });
   }
-  return shapes;
+  if (shells.length === 0) return assembled;
+  return new Map([...assembled, ...(await loadShellShapes(shells))]);
 }

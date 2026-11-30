@@ -633,6 +633,32 @@ const environmentSchema = z
     ),
     /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
     QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
+    /**
+     * The nightly retention of imported federated posts
+     * (`services/federation/retention/`): `off` (default) does nothing, `shadow`
+     * logs what it would delete and writes nothing, `enforce` DELETES.
+     */
+    FEDERATION_RETENTION_NIGHTLY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /** The most posts one night deletes. */
+    FEDERATION_RETENTION_NIGHTLY_MAX_DELETES: integerFromEnv(10_000, {
+      minimum: 1,
+      maximum: 100_000,
+    }),
+    /** UTC hours the nightly run works in, `HH-HH`; 01:00-02:00 is always left out. */
+    FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .regex(/^(?:[01]?\d|2[0-3])-(?:[01]?\d|2[0-4])$/)
+        .refine((window) => {
+          const [start, end] = window.split('-').map(Number);
+          return start !== end;
+        }, 'the window is empty')
+        .default('02-07'),
+    ),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -1342,6 +1368,12 @@ export const config = {
     originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,
     originPeople: environment.FEDERATION_ORIGIN_PEOPLE,
     originChanges: environment.FEDERATION_ORIGIN_CHANGES,
+    retention: {
+      /** See `FEDERATION_RETENTION_NIGHTLY` above. */
+      nightly: environment.FEDERATION_RETENTION_NIGHTLY,
+      nightlyMaxDeletes: environment.FEDERATION_RETENTION_NIGHTLY_MAX_DELETES,
+      nightlyWindowUtc: environment.FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC,
+    },
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,

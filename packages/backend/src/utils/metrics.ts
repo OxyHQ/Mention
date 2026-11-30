@@ -242,6 +242,16 @@ const DEFINITIONS = {
     help: 'New account readings beside a note of the same rules, by whether the note would have judged differently',
     labelNames: ['farm_changed'],
   },
+  federated_retention_posts_total: {
+    kind: 'counter',
+    help: 'Imported federated posts a retention run scanned, deleted or would delete, per deadline',
+    labelNames: ['lane', 'outcome'],
+  },
+  federated_retention_runs_total: {
+    kind: 'counter',
+    help: 'Nightly retention runs, by mode and how they ended',
+    labelNames: ['mode', 'outcome'],
+  },
   quality_account_review_total: {
     kind: 'counter',
     help: 'Accounts the quiet-hours review read again, or failed to',

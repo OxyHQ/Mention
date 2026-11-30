@@ -1,6 +1,6 @@
 /**
  * The rules' rows of `post_quality`: the posts the pure judge rejects. Other
- * judges' rows are never touched here.
+ * judges' rows are never written here.
  */
 
 import { and, eq, inArray, sql } from 'drizzle-orm';
@@ -31,6 +31,19 @@ export async function findRuleVerdicts(
     .from(postQuality)
     .where(byRules(postIds));
   return rows.map((row) => ({ ...row, reason: row.reason ?? '' }));
+}
+
+/** The posts among these that some judge holds to be worth keeping, whatever the rules say. */
+export async function findVouchedPostIds(
+  postIds: readonly string[],
+  executor: DatabaseOrTransaction,
+): Promise<Set<string>> {
+  if (postIds.length === 0) return new Set();
+  const rows = await executor
+    .select({ postId: postQuality.postId })
+    .from(postQuality)
+    .where(and(inArray(postQuality.postId, [...postIds]), eq(postQuality.verdict, 'keep')));
+  return new Set(rows.map((row) => row.postId));
 }
 
 /**

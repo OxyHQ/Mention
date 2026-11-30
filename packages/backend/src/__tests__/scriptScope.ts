@@ -192,8 +192,8 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
   pruneFederatedRetention: {
     scope: 'whole-table',
     reason:
-      'Walks every public post older than its cutoff by (created_at, id) and deletes the ' +
-      'federated ones nothing here depends on; drains the table-wide follow-edge expiry.',
+      'Walks every post imported before its deadlines by id and deletes the federated ' +
+      'ones nothing here depends on; drains the table-wide follow-edge expiry.',
   },
   backfillPostLanguages: {
     scope: 'whole-table',

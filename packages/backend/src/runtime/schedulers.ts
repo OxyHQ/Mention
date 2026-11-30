@@ -117,6 +117,15 @@ export function startSchedulers(): void {
     logger.warn('Failed to start account quality review job', error);
   }
 
+  // Retention of old imported federated posts (leader-gated, one run a night
+  // inside its window). A no-op while `FEDERATION_RETENTION_NIGHTLY` is off.
+  try {
+    const { federatedRetentionNightlyJob } = require('../services/federation/retention/nightlyJob');
+    federatedRetentionNightlyJob.start();
+  } catch (error) {
+    logger.warn('Failed to start federated retention job', error);
+  }
+
   // SEO sitemaps are NOT built here: the build streams every eligible post and
   // gzips 64 shards, which is work a task serving requests should not share its
   // event loop with. It runs as its own scheduled one-shot task
@@ -279,6 +288,13 @@ export async function stopSchedulers(): Promise<void> {
     accountQualityReviewJob.stop();
   } catch (error) {
     logger.warn('Failed to stop account quality review job', error);
+  }
+
+  try {
+    const { federatedRetentionNightlyJob } = require('../services/federation/retention/nightlyJob');
+    federatedRetentionNightlyJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop federated retention job', error);
   }
 
   try {

@@ -61,8 +61,11 @@ interface HistoryRow extends Record<string, unknown> {
 }
 
 /** Each author's recent original public posts, newest first. Every author is a key. */
-async function readRecentOriginals(authorIds: string[]): Promise<Map<string, PostShape[]>> {
-  const rows = await withStatementTimeout(config.queryTimeoutMs, (tx) =>
+async function readRecentOriginals(
+  authorIds: string[],
+  timeoutMs: number = config.queryTimeoutMs,
+): Promise<Map<string, PostShape[]>> {
+  const rows = await withStatementTimeout(timeoutMs, (tx) =>
     tx.execute<HistoryRow>(sql`
       select
         author.id as "authorId",
@@ -124,6 +127,23 @@ function historyOf(originals: readonly PostShape[]): AuthorImageHistory {
   const history: AuthorImageHistory = { sample: 0, shortCaptionImages: 0 };
   for (const post of originals) addToImageHistory(history, post);
   return history;
+}
+
+/**
+ * The histories of these accounts read from their posts now, for a background run
+ * that waits as long as `timeoutMs` a statement: nothing is cached or written.
+ */
+export async function readImageHistories(
+  authorIds: readonly string[],
+  timeoutMs: number,
+): Promise<Map<string, AuthorImageHistory>> {
+  const histories = new Map<string, AuthorImageHistory>();
+  for (const batch of chunk([...authorIds], config.authorsPerStatement)) {
+    for (const [authorId, originals] of await readRecentOriginals(batch, timeoutMs)) {
+      histories.set(authorId, historyOf(originals));
+    }
+  }
+  return histories;
 }
 
 /** A reading without what only the note keeps: what the caches hold. */

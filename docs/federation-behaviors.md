@@ -1183,6 +1183,49 @@ above the peaks of the gauges, delayed jobs included, over at least the longest
 retry schedule, and that the shadow refusal counter stays at zero. Retries that
 alone fill the delivery queue and its reserve would hold the table until they end.
 
+## How long imported posts are kept (`services/federation/retention/`)
+
+Deleting is irreversible, so whatever cannot be determined keeps the post.
+
+| Post                                                               | Kept                 |
+| ------------------------------------------------------------------ | -------------------- |
+| Native, or anything a person here interacted with                  | for good             |
+| In the conversation around a post that is kept for good            | for good             |
+| By, or in a community of, an account someone here follows          | while it is followed |
+| Nobody follows it; passes the quality minimum, or cannot be judged | 90 days from import  |
+| Nobody follows it; below the quality minimum                       | 30 days from import  |
+
+- **Interaction** is a like or downvote, bookmark, reply, quote, repost,
+  mention, authorship, notification, report, label, enforcement, requested
+  translation, interaction-log entry, quality signal, poll, event, article, gate,
+  correction, promotion, import or queued engagement. Anything not public and
+  published is kept too.
+- **Followed** is read from `federated_follows` (pending included, under any of
+  the account's actors) and from Oxy's follower count for the author.
+- **Age** counts from the import: the time in the post's id, or the import
+  ledger's row, whichever is later. Never from the publication date.
+- **Quality** is the shared judge run once on a post as it passes 30 days
+  (broken body, hashtag stuffing, image farm). A stored `keep` verdict wins.
+- **Conversation** is what the post answers (parent, quoted post, thread root,
+  an unlinked parent found by URI) and the threads of those. One too large to read
+  through is kept.
+- A post is removed only once nothing replies to, quotes, reposts or threads
+  under it, so a thread goes from its leaves inward, a layer per pass.
+
+The walk reads each deadline's range of `posts.id` (import order, no index of its
+own) with a cursor per deadline in `admin_script_cursors`. The 90-day pass starts
+over when it finishes; the 30-day one only moves forward.
+
+**The nightly run** is a leader job. `FEDERATION_RETENTION_NIGHTLY` is `off`
+(default), `shadow` (a dry run, logged per deadline, writing nothing) or
+`enforce`. `FEDERATION_RETENTION_NIGHTLY_MAX_DELETES` (default 10 000, at most
+100 000) caps a night, counted in the database and shared with the one-shot
+(`scripts/pruneFederatedRetention.ts`). It works inside
+`FEDERATION_RETENTION_NIGHTLY_WINDOW_UTC` (default `02-07`) and never from 01:00
+to 02:00 UTC, rests at least as long as each batch took, backs off on slow or
+failed batches and gives up the night after five in a row. To switch it off, set
+the variable to `off` and redeploy.
+
 ## An erased account still has Deletes to deliver
 
 When Oxy reports an account deleted, the erasure (`docs/account-erasure.md`)
