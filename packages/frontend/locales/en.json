@@ -714,7 +714,14 @@
       "loadError": "Couldn't load this list",
       "loadErrorMessage": "Check your connection and try again.",
       "noReposts": "No reposts yet",
-      "noLikes": "No likes yet"
+      "noLikes": "No likes yet",
+      "originPartial": "This network doesn't share the full list, so some people may be missing.",
+      "originUnavailable": "Couldn't load people from other networks.",
+      "originTruncated": "Only some of the people are shown.",
+      "originNotShared": "List not available",
+      "openFailed": "Couldn't open this profile",
+      "originNoneShown": "Nobody to show",
+      "originFiltered": "Some people aren't shown to you."
     },
     "pinned": "Pinned",
     "replyingTo": "Replying to",
@@ -2991,7 +2998,6 @@
     "external": {
       "follow": "Follow",
       "following": "Following",
-      "requested": "Requested",
       "followFailed": "Could not follow this account"
     },
     "error": {

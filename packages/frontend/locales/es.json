@@ -726,7 +726,14 @@
       "loadError": "No se pudo cargar la lista",
       "loadErrorMessage": "Comprueba tu conexión e inténtalo de nuevo.",
       "noReposts": "Aún no hay republicaciones",
-      "noLikes": "Aún no hay me gusta"
+      "noLikes": "Aún no hay me gusta",
+      "originPartial": "Esta red no comparte la lista completa, así que pueden faltar personas.",
+      "originUnavailable": "No se pudieron cargar las personas de otras redes.",
+      "originTruncated": "Solo se muestran algunas de las personas.",
+      "originNotShared": "Lista no disponible",
+      "openFailed": "No se pudo abrir este perfil",
+      "originNoneShown": "No hay nadie que mostrar",
+      "originFiltered": "Algunas personas no se te muestran."
     },
     "pinned": "Fijada",
     "replyingTo": "En respuesta a",
@@ -3019,7 +3026,6 @@
     "external": {
       "follow": "Seguir",
       "following": "Siguiendo",
-      "requested": "Solicitado",
       "followFailed": "No se pudo seguir esta cuenta"
     },
     "error": {

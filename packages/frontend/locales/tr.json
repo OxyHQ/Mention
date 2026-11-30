@@ -714,7 +714,14 @@
       "loadError": "Liste yüklenemedi",
       "loadErrorMessage": "Bağlantını kontrol edip tekrar dene.",
       "noReposts": "Henüz yeniden paylaşım yok",
-      "noLikes": "Henüz beğeni yok"
+      "noLikes": "Henüz beğeni yok",
+      "originPartial": "Bu ağ listenin tamamını paylaşmıyor, bu yüzden bazı kişiler eksik olabilir.",
+      "originUnavailable": "Diğer ağlardaki kişiler yüklenemedi.",
+      "originTruncated": "Kişilerin yalnızca bir kısmı gösteriliyor.",
+      "originNotShared": "Liste kullanılamıyor",
+      "openFailed": "Bu profil açılamadı",
+      "originNoneShown": "Gösterilecek kimse yok",
+      "originFiltered": "Bazı kişiler size gösterilmiyor."
     },
     "pinned": "Sabitlenmiş",
     "replyingTo": "Yanıtlanan",
@@ -2991,7 +2998,6 @@
     "external": {
       "follow": "Takip et",
       "following": "Takip ediliyor",
-      "requested": "İstek gönderildi",
       "followFailed": "Bu hesap takip edilemedi"
     },
     "error": {

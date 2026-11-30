@@ -714,7 +714,14 @@
       "loadError": "Liste konnte nicht geladen werden",
       "loadErrorMessage": "Prüfe deine Verbindung und versuche es erneut.",
       "noReposts": "Noch keine Reposts",
-      "noLikes": "Noch keine Likes"
+      "noLikes": "Noch keine Likes",
+      "originPartial": "Dieses Netzwerk gibt nicht die vollständige Liste preis, daher fehlen möglicherweise Personen.",
+      "originUnavailable": "Personen aus anderen Netzwerken konnten nicht geladen werden.",
+      "originTruncated": "Es werden nur einige der Personen angezeigt.",
+      "originNotShared": "Liste nicht verfügbar",
+      "openFailed": "Dieses Profil konnte nicht geöffnet werden",
+      "originNoneShown": "Niemand zum Anzeigen",
+      "originFiltered": "Einige Personen werden dir nicht angezeigt."
     },
     "pinned": "Angeheftet",
     "replyingTo": "Antwort an",
@@ -2991,7 +2998,6 @@
     "external": {
       "follow": "Folgen",
       "following": "Folgt",
-      "requested": "Angefragt",
       "followFailed": "Diesem Konto konnte nicht gefolgt werden"
     },
     "error": {
