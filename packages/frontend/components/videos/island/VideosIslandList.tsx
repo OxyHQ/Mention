@@ -18,6 +18,7 @@ import {
   useFollowErrorMessage,
 } from '@oxy.so/services/ui/client';
 import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
+import { BENCH_VIDEOS } from '@/config';
 import { benchMark } from '@/lib/bench';
 import { useRouter } from '@/lib/navigation/router';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
@@ -156,7 +157,11 @@ export function VideosIslandList<T extends VideoIslandSource>({
  * `FollowButton`); one that fails says why.
  */
 function useReelFollows<T extends VideoIslandSource>(videos: readonly T[]) {
-  const viewerId = useAuth().user?.id;
+  const { user, canUsePrivateApi } = useAuth();
+  const viewerId = user?.id;
+  // Oxy's button draws nothing for a signed-out reader; the Videos bench (signed out, its follows
+  // seeded) draws it so the toggle can be compared with React Native's.
+  const shown = canUsePrivateApi || BENCH_VIDEOS;
   const ids = useMemo(() => {
     const unique = new Set<string>();
     for (const item of videos) {
@@ -203,7 +208,7 @@ function useReelFollows<T extends VideoIslandSource>(videos: readonly T[]) {
   const of = useCallback(
     (item: VideoIslandSource): VideoIslandFollow => {
       const id = item.user?.id;
-      if (!id || id === viewerId) return { show: false, isFollowing: false, busy: false };
+      if (!shown || !id || id === viewerId) return { show: false, isFollowing: false, busy: false };
       const entry = followData?.[id];
       return {
         show: true,
@@ -211,7 +216,7 @@ function useReelFollows<T extends VideoIslandSource>(videos: readonly T[]) {
         busy: !known.has(id) || Boolean(entry?.isLoading),
       };
     },
-    [followData, known, viewerId],
+    [followData, known, viewerId, shown],
   );
   const toggle = useCallback(
     (item: VideoIslandSource) => {
