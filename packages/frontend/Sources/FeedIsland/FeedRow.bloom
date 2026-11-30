@@ -185,12 +185,19 @@ public struct MediaBox: View, Equatable {
   /// Whether the mute button is drawn (a quote card's video has none).
   var mutable: Bool = false
   var onMute: () -> Void = {}
+  /// The cover pressed: the reader reveals this item (none: a press opens the post).
+  var onReveal: (() -> Void)? = none
 
   var body: some View {
     let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
     let stream = media.kind == "video" ? media.video.flatMap { URL.parse($0) } : none
     ZStack {
-      if let url = stream {
+      if media.concealed {
+        // Nothing of it is requested or played while covered.
+        MediaCover(title: media.coverTitle, tap: media.coverTap, onReveal: onReveal)
+          .frame(width: .full)
+          .aspectRatio(aspect)
+      } else if let url = stream {
         Video(url: url, poster: URL.parse(media.url))
           .muted(muted)
           .loops()
@@ -236,6 +243,81 @@ struct MuteButton: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.muted == b.muted }
 }
 
+/// `SensitiveMediaCover` as Android draws it (no blur there: opaque #191919), the media's own size:
+/// the eye, "Sensitive content" and "Tap to reveal". Its press reveals the item; with none, it takes
+/// no press of its own and the cell's opens the post.
+struct MediaCover: View {
+  let title: String
+  let tap: String
+  var onReveal: (() -> Void)? = none
+
+  var body: some View {
+    let cover = VStack(alignment: .center, spacing: .xs) {
+      Icon(.eyeOff).size(.lg).foregroundStyle(.white)
+      Text(title).font(.md).weight(.semibold).foregroundStyle(.white).textAlign(.center)
+      Text(tap).font(.sm).foregroundStyle(.white.opacity(0.6))
+    }
+    .padding(.horizontal, .xxl)
+    .frame(width: .full, height: .full)
+    // #191919: white at 0x19 / 0xff over black.
+    .background(.white.opacity(0.098))
+    .background(.black)
+    .label(tap)
+    if let reveal = onReveal {
+      cover.onPress { reveal() }
+    } else {
+      cover
+    }
+  }
+}
+
+/// `ContentWarning`: closed, a card that stands for the post's body and everything under it
+/// ("CONTENT WARNING", the author's words, a "Show" pill); opened, one line that closes it again.
+struct WarningGate: View {
+  let warning: String
+  let open: Bool
+  let labels: WarningLabels
+  let onToggle: () -> Void
+
+  var body: some View {
+    if open {
+      HStack(alignment: .center, spacing: "6") {
+        Icon(.alert).size("13").foregroundStyle(.muted)
+        Text(warning.isEmpty ? labels.label : "\(labels.label) · \(warning)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+        Text(labels.hide).font(.sm).weight(.semibold).foregroundStyle(.primary).onPress { onToggle() }
+      }
+      .padding(.bottom, "6")
+    } else {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { Icon(.alert).size("18").foregroundStyle(.muted) }
+          .frame(width: "36", height: "36")
+          .background(.background)
+          .corner(.full)
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(labels.label).font(.xs).weight(.semibold).textCase(.uppercase).tracking(.wide).foregroundStyle(.muted)
+          if !warning.isEmpty {
+            Text(warning).font(.md).weight(.semibold).foregroundStyle(.foreground).lineLimit(3)
+          }
+        }
+        .grow()
+        .shrink(.normal)
+        Text(labels.show).font(.sm).weight(.semibold).foregroundStyle(.onPrimary)
+          .padding(.horizontal, "14")
+          .padding(.vertical, "6")
+          .background(.primary)
+          .corner(.full)
+      }
+      .padding(.all, .md)
+      .background(.mutedFill)
+      .border(.border, .hairline)
+      .corner(.lg)
+      .padding(.top, .xxs)
+      .onPress { onToggle() }
+      .label("\(labels.label): \(warning). \(labels.show)")
+    }
+  }
+}
+
 /// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), each picture 200 tall at its
 /// own aspect, and a link beside them a 280 card of the same height.
 public struct MediaStrip: View, Equatable {
@@ -243,17 +325,25 @@ public struct MediaStrip: View, Equatable {
   var link: FeedLink? = none
   let onTap: (Int) -> Void
   var onLink: () -> Void = {}
+  /// A covered cell pressed: the reader reveals that item.
+  var onReveal: (Int) -> Void = { _ in }
 
   var body: some View {
     ScrollArea {
       HStack(spacing: .md) {
         for (i, m) in media.enumerated() {
-          Image(m.url)
-            .contentFit(.cover)
-            .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
-            .background(.surface)
-            .corner("15")
-            .onPress { onTap(i) }
+          if m.concealed {
+            MediaCover(title: m.coverTitle, tap: m.coverTap, onReveal: { onReveal(i) })
+              .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
+              .corner("15")
+          } else {
+            Image(m.url)
+              .contentFit(.cover)
+              .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
+              .background(.surface)
+              .corner("15")
+              .onPress { onTap(i) }
+          }
         }
         if let card = link {
           LinkCard(link: card, fill: true)
@@ -413,6 +503,9 @@ public struct FeedRow: View, Equatable {
               nameOpens: true,
               onName: { send("profile") },
             )
+            if !post.warning.isEmpty || post.warningOpen {
+              WarningGate(warning: post.warning, open: post.warningOpen, labels: post.warningLabels, onToggle: { send("warning") })
+            }
             if !post.runs.isEmpty {
               Body(runs: post.runs, onLink: { r in
                 onIntent(FeedIntent(kind: r.kind == "more" ? "open" : "link", postId: post.id, href: r.href))
@@ -433,7 +526,13 @@ public struct FeedRow: View, Equatable {
         .onPress { send("open") }
         VStack(alignment: .leading, spacing: .md) {
           if post.media.count == 1 && post.link == none {
-            MediaBox(media: post.media[0], muted: muted, mutable: true, onMute: { send("mute") })
+            MediaBox(
+              media: post.media[0],
+              muted: muted,
+              mutable: true,
+              onMute: { send("mute") },
+              onReveal: { onIntent(FeedIntent(kind: "reveal", postId: post.id, index: 0, href: post.media[0].key)) },
+            )
               .onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
           } else if post.media.count > 0 {
             // Beside media a link is one more cell of the carousel, not a card under it.
@@ -442,6 +541,7 @@ public struct FeedRow: View, Equatable {
               link: post.link,
               onTap: { i in onIntent(FeedIntent(kind: "media", postId: post.id, index: i)) },
               onLink: { onIntent(FeedIntent(kind: "link", postId: post.id, href: post.link?.url ?? "")) },
+              onReveal: { i in onIntent(FeedIntent(kind: "reveal", postId: post.id, index: i, href: post.media[i].key)) },
             )
           } else if let link = post.link {
             LinkCard(link: link).onPress { onIntent(FeedIntent(kind: "link", postId: post.id, href: link.url)) }
