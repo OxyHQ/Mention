@@ -283,6 +283,10 @@ them. Three modules, no fourth copy of any predicate:
   WIDER gate (sensitive OR a federated CW) for surfaces that cannot render
   a warning at all — an unfurl, a plain-text notification preview; feeds
   keep the narrower `isSensitivePost` because their client shows a spoiler.
+  `showsSensitivePost` reads a HYDRATED post together with every post it
+  embeds, so a boost or quote of a sensitive post is withheld like the post
+  itself from a viewer who has not opted in: feed slices and flat feed pages,
+  search results and notification embeds.
 - **`noContentWarning`** (`engine/filters`) is a RECOMMENDATION rule rather
   than a safety one, which is why it is a separate filter module and NOT a
   widening of `isSensitivePost`: a CW says how to PRESENT a post, not that it

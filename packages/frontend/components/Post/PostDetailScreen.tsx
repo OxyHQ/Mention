@@ -47,6 +47,7 @@ import { SEO } from '@/components/SEO';
 import { WEB_BASE_URL } from '@/config';
 import { readServerSEO, serverDocumentPathIs } from '@/lib/seoHandoff';
 import { isPrivateMention, postAcceptsReplies } from '@/utils/postReplies';
+import { isPostWarned } from '@/utils/postWarning';
 import { Admonition } from '@oxy.so/bloom/admonition';
 import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice';
 import { createLogger } from '@oxy.so/core/logger';
@@ -444,8 +445,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         ('status' in post.metadata &&
           post.metadata.status &&
           post.metadata.status !== 'published') ||
-        post.metadata?.isSensitive ||
-        post.metadata?.spoilerText),
+        isPostWarned(post)),
   );
   // The server's document describes this post when its canonical is this post,
   // or — for a federated copy, whose canonical is its origin's page — when the

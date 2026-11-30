@@ -49,6 +49,8 @@ const mocks = vi.hoisted(() => ({
   getUserFollowing: vi.fn(),
   /** Posts the read gate refuses this viewer — hydration drops them. */
   hiddenIds: new Set<string>(),
+  /** Posts whose hydrated form quotes a post flagged sensitive. */
+  quotingSensitiveIds: new Set<string>(),
 }));
 
 vi.mock('../../utils/oxyHelpers', () => ({
@@ -86,6 +88,9 @@ vi.mock('../../services/posts/PostHydrationService', () => ({
             content: { text: post.content.variants?.[0]?.text ?? '' },
             metadata: { hashtags: post.hashtags },
             user: { id: post.oxyUserId },
+            ...(mocks.quotingSensitiveIds.has(post.id)
+              ? { quotedPost: { metadata: { isSensitive: true } } }
+              : {}),
           };
         }),
     ),
@@ -222,6 +227,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getUserFollowing.mockResolvedValue([]);
   mocks.hiddenIds.clear();
+  mocks.quotingSensitiveIds.clear();
 });
 
 afterEach(async () => {
@@ -926,5 +932,19 @@ describe('GET /search — muted words', () => {
     const page = await search({ query: `${TERM} ordinary OR spoilers`, limit: 2 });
     expect(page.posts.map((post) => post.id)).toEqual([first.id, third.id]);
     expect(page.hasMore).toBe(false);
+  });
+});
+
+describe('GET /search — a sensitive post embedded in a result', () => {
+  it('withholds a quote of a sensitive post until the viewer opts in', async () => {
+    const quote = await seedPost(scope, { content: body('quoting something') });
+    const plain = await seedPost(scope, { content: body('an ordinary post') });
+    mocks.quotingSensitiveIds.add(quote.id);
+
+    expect(await idsFor({ query: TERM })).toEqual([plain.id]);
+    expect(await idsFor({ query: TERM }, anonApp)).toEqual([plain.id]);
+
+    await optInToSensitive(VIEWER);
+    expect((await idsFor({ query: TERM })).sort()).toEqual([plain.id, quote.id].sort());
   });
 });

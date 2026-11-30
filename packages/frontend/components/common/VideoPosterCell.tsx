@@ -7,6 +7,7 @@ import { formatCompactNumber } from '@/utils/formatNumber';
 import { formatDuration } from '@/utils/formatDuration';
 import { useImageTransition } from '@/hooks/useImageTransition';
 import { PosterWithBackdrop } from './MediaBackdrop';
+import { SensitiveThumbnail } from './SensitiveMediaCover';
 
 interface VideoPosterCellProps {
   /**
@@ -14,6 +15,8 @@ interface VideoPosterCellProps {
    * `/media/poster` frame for federated videos. Undefined → icon placeholder.
    */
   posterUri?: string;
+  /** The post is warned: the poster is not requested and the tile says why. */
+  concealed?: boolean;
   size: number;
   height?: number;
   /** Stored width / height of THIS cell's video; read by landscape cells only. */
@@ -95,6 +98,7 @@ const META_TEXT_SHADOW: Pick<
 const VideoPosterCell = React.memo<VideoPosterCellProps>(
   ({
     posterUri,
+    concealed,
     size,
     height = size,
     aspectRatio,
@@ -133,7 +137,9 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
 
     return (
       <View className="bg-muted" style={containerStyle}>
-        {!posterUri || posterFailed ? (
+        {concealed ? (
+          <SensitiveThumbnail iconSize={placeholderIconSize} color={placeholderColor} />
+        ) : !posterUri || posterFailed ? (
           <View className="w-full h-full items-center justify-center bg-muted">
             <RiFilmLine
               width={placeholderIconSize}

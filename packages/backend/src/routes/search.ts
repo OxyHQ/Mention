@@ -20,7 +20,7 @@ import { PostVisibility } from '@mention/shared-types';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../utils/chronoCursor';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl } from '../connectors/shared/url';
-import { discoverySafeSql } from '../mtn/feed/feedSafety';
+import { discoverySafeSql, showsSensitivePost } from '../mtn/feed/feedSafety';
 import { notCollapsedCrosspostSql } from '../utils/feedQueryBuilder';
 import {
   loadMuteWords,
@@ -497,6 +497,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         // thing on both surfaces.
         return hydrated.filter(
           (post) =>
+            // The query above reads each row's own flags; a quote's or a boost's
+            // embedded post is only known once hydrated.
+            (showSensitiveContent || !showsSensitivePost(post)) &&
             !isMutedSubject(
               compiledMuteWords,
               {

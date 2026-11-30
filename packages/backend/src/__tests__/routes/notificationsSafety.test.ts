@@ -384,6 +384,19 @@ describe('GET /notifications sensitive-content gating', () => {
     expect(JSON.stringify(body)).not.toContain(SENSITIVE_TEXT);
   });
 
+  it('drops the embed of a `post` notification that quotes a sensitive post', async () => {
+    const viewer = viewerId();
+    const quotedId = await seedReferencedPost(SENSITIVE_TEXT, { metadata: { isSensitive: true } });
+    const quoteId = await seedReferencedPost('look at this', { quoteOf: quotedId });
+    await seedNotification(viewer, 'post', quoteId);
+
+    const body = await fetchPage(viewer);
+
+    expect(body.notifications).toHaveLength(1);
+    expect(body.notifications[0].post).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain(SENSITIVE_TEXT);
+  });
+
   it('embeds the hydrated post of an UNGATED `post` notification', async () => {
     // The vacuity floor for the case above: the embed has to be reachable at
     // all, or "no embed" proves nothing about the gate.

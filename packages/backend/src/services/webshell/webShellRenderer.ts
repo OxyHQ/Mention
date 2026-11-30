@@ -611,8 +611,10 @@ export function mapPostOg(
 
   // A boost has an intentionally empty body — its renderable text and media
   // live on the boosted original (embedded at maxDepth:1), so a boost's card
-  // describes that.
-  const original = post.originalPost?.content;
+  // describes that. A quote's card never borrows from the post it quotes: those
+  // are another author's words and media, which the quote's own safety verdict
+  // says nothing about.
+  const original = post.quotedPost ? undefined : post.originalPost?.content;
   const bodyText = cardText(post.content?.text?.trim() || original?.text);
   const media = (post.content?.media?.length ? post.content.media : original?.media) ?? [];
 

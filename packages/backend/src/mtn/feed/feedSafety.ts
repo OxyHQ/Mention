@@ -138,6 +138,33 @@ export function isSensitivePost(post: FeedSafetyPostShape | null | undefined): b
 }
 
 /**
+ * The part of a HYDRATED post {@link showsSensitivePost} reads: its own flag and
+ * every post embedded in it.
+ */
+export interface RenderedPostSafetyShape {
+  metadata?: { isSensitive?: boolean | null };
+  originalPost?: RenderedPostSafetyShape | null;
+  quotedPost?: RenderedPostSafetyShape | null;
+  repost?: { originalPost?: RenderedPostSafetyShape | null } | null;
+}
+
+/**
+ * Whether a hydrated post puts a post flagged sensitive in front of its reader:
+ * itself, or one it embeds. A boost has no body of its own and a quote carries
+ * its subject, so neither one's own flag answers for what it renders. The gate
+ * for a response that is withheld from a viewer who has not opted in.
+ */
+export function showsSensitivePost(post: RenderedPostSafetyShape | null | undefined): boolean {
+  if (!post) return false;
+  return (
+    post.metadata?.isSensitive === true ||
+    showsSensitivePost(post.originalPost) ||
+    showsSensitivePost(post.quotedPost) ||
+    showsSensitivePost(post.repost?.originalPost)
+  );
+}
+
+/**
  * Whether a post is safe-for-work and may appear in discovery / ranked feeds —
  * the inverse of {@link isSensitivePost}. Use this as the positive filter
  * predicate: `posts.filter(isSfw)`.

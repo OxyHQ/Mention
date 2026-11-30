@@ -133,7 +133,8 @@ interface Props {
   /**
    * Per-post sensitivity flag. When true, every image/video/gif cell renders
    * behind its own blurred "Tap to reveal" cover that the viewer uncovers
-   * independently. Non-media attachments (polls, links, articles…) are unaffected.
+   * independently, and a link renders as a card without its picture or an inline
+   * player. Other attachments (polls, articles…) are unaffected.
    */
   sensitive?: boolean;
   style?: ViewStyle;
@@ -1013,7 +1014,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         // media. Every other link stays a static preview card.
         // Beside other items the player would break the one-height rule, so it
         // is a player only when it is the row's only item.
-        if (idx === primaryEmbedIndex && isSingleItem) {
+        if (idx === primaryEmbedIndex && isSingleItem && !sensitive) {
           return (
             <PostAttachmentExternalEmbed
               key={`embed-${postId ?? ''}-${item.url}`}
@@ -1032,7 +1033,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
             url={item.url}
             title={item.title}
             description={item.description}
-            image={item.image}
+            image={sensitive ? undefined : item.image}
             siteName={item.siteName}
             author={item.author}
             coverFill={!isSingleItem}

@@ -255,3 +255,47 @@ describe('MtnFeedController.getFeed → sensitive content tuner (viewer preferen
     expect(body.data.items.map((item) => item.id)).toEqual(['clean-1']);
   });
 });
+
+/** A boost and a quote whose own flags are clean and whose embedded post is flagged. */
+function embeddingPosts(): Array<Record<string, unknown>> {
+  const clean = { user: { id: 'author1' }, metadata: { isSensitive: false } };
+  const flagged = { id: 'original', metadata: { isSensitive: true } };
+  return [
+    { ...clean, id: 'boost-of-sensitive', repost: { originalPost: flagged } },
+    { ...clean, id: 'quote-of-sensitive', quotedPost: flagged, originalPost: flagged },
+    { ...clean, id: 'clean-1' },
+  ];
+}
+
+describe('MtnFeedController.getFeed → a sensitive post embedded in another', () => {
+  async function anonymousIds(response: unknown): Promise<string[]> {
+    engineRun.mockResolvedValueOnce(response);
+    const req = { query: { descriptor: 'for_you' }, user: undefined } as never;
+    const res = makeRes();
+    await mtnFeedController.getFeed(req, res as never);
+    return (res.body as { data: { items: Array<{ id: string }> } }).data.items.map((p) => p.id);
+  }
+
+  it('drops a boost and a quote of a sensitive post from a sliced page', async () => {
+    const slices = embeddingPosts().map((post) => ({
+      _sliceKey: post.id,
+      items: [{ post, isThreadParent: false, isThreadChild: false, isThreadLastChild: false }],
+      isIncompleteThread: false,
+    }));
+
+    expect(await anonymousIds({ slices, items: [], hasMore: false, totalCount: 3 })).toEqual([
+      'clean-1',
+    ]);
+  });
+
+  it('gates a FLAT page too, which has no slices for the tuners to see', async () => {
+    const items = [
+      ...embeddingPosts(),
+      { id: 'sensitive-1', user: { id: 'author1' }, metadata: { isSensitive: true } },
+    ];
+
+    expect(await anonymousIds({ slices: [], items, hasMore: false, totalCount: 4 })).toEqual([
+      'clean-1',
+    ]);
+  });
+});

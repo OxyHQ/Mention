@@ -37,6 +37,7 @@ export const MediaBackdrop = React.memo<MediaBackdropProps>(({ uri, transition, 
   <View
     style={styles.clip}
     pointerEvents="none"
+    aria-hidden
     accessibilityElementsHidden
     importantForAccessibility="no-hide-descendants"
     testID="media-backdrop"

@@ -379,6 +379,39 @@ function buttonByLabel(root: ReactTestInstance, label: string): ReactTestInstanc
 
 // ── Tests ───────────────────────────────────────────────────────────────────
 
+describe('NotificationItem — the media chip', () => {
+  const media = [{ id: 'm1', type: 'image' as const, thumbUrl: 'https://cdn.test/chip.jpg' }];
+
+  async function chips(metadata: Partial<HydratedPost['metadata']>): Promise<number> {
+    const base = collabPost(PENDING);
+    mockStorePosts.set(POST_ID, base);
+    const { renderer } = await renderRow(PENDING);
+    await act(async () => {
+      mockCachePosts([
+        {
+          ...base,
+          content: { ...base.content, media },
+          metadata: { ...base.metadata, ...metadata },
+        } as HydratedPost,
+      ]);
+    });
+    return renderer.root.findAll(
+      (node) => typeof node.type !== 'string' && node.props.source?.uri === media[0].thumbUrl,
+    ).length;
+  }
+
+  it('shows the post’s first still', async () => {
+    expect(await chips({})).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['flagged sensitive', { isSensitive: true }],
+    ['carrying a content warning', { spoilerText: 'injury' }],
+  ])('draws none for a post %s', async (_label, metadata) => {
+    expect(await chips(metadata)).toBe(0);
+  });
+});
+
 describe('NotificationItem — collaboration invite', () => {
   beforeEach(() => {
     jest.clearAllMocks();

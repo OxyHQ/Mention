@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
-import { isSensitivePost, isSfw, isDiscoverable, filterDiscoverable } from '../mtn/feed/feedSafety';
+import {
+  isSensitivePost,
+  isSfw,
+  isDiscoverable,
+  filterDiscoverable,
+  showsSensitivePost,
+} from '../mtn/feed/feedSafety';
 
 /**
  * Unit coverage for the SINGLE shared feed-safety module. Every feed/ranking
@@ -61,5 +67,28 @@ describe('feedSafety — filterDiscoverable', () => {
 
   it('returns an empty array unchanged', () => {
     expect(filterDiscoverable([])).toEqual([]);
+  });
+});
+
+describe('feedSafety — showsSensitivePost (hydrated posts)', () => {
+  const flagged = { metadata: { isSensitive: true } };
+  const clean = { metadata: { isSensitive: false } };
+
+  it('is false for nothing, and for clean posts however they embed each other', () => {
+    expect(showsSensitivePost(null)).toBe(false);
+    expect(showsSensitivePost({ ...clean, quotedPost: clean, originalPost: clean })).toBe(false);
+    expect(showsSensitivePost({ ...clean, repost: { originalPost: null } })).toBe(false);
+  });
+
+  it('reads the post and every post embedded in it', () => {
+    expect(showsSensitivePost(flagged)).toBe(true);
+    expect(showsSensitivePost({ ...clean, repost: { originalPost: flagged } })).toBe(true);
+    expect(showsSensitivePost({ ...clean, quotedPost: flagged })).toBe(true);
+    expect(showsSensitivePost({ ...clean, originalPost: flagged })).toBe(true);
+  });
+
+  it('follows a boost of a quote down to the quoted post', () => {
+    const quote = { ...clean, quotedPost: flagged };
+    expect(showsSensitivePost({ ...clean, repost: { originalPost: quote } })).toBe(true);
   });
 });
