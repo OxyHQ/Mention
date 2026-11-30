@@ -353,15 +353,19 @@ function walk(dir: string, out: string[] = []): string[] {
     if (entry.isDirectory()) {
       if (entry.name === 'node_modules') continue;
       walk(full, out);
-    } else if (/\.tsx?$/.test(entry.name)) {
+    } else if (/\.(tsx?|bloom)$/.test(entry.name) && !entry.name.endsWith('.d.bloom.ts')) {
+      // A module written in Bloom's language is its `.bloom` file (its `.d.bloom.ts` is generated).
       out.push(full);
     }
   }
   return out;
 }
 
+/** A module by its path without the extension: `X.tsx` written in the language is `X.bloom`. */
+const stem = (rel: string) => rel.replace(/\.(tsx?|bloom)$/, '');
+
 const sources = SCAN_ROOTS.flatMap((root) => walk(path.join(FRONTEND_ROOT, root))).map((file) => ({
-  rel: path.relative(FRONTEND_ROOT, file).split(path.sep).join('/'),
+  rel: stem(path.relative(FRONTEND_ROOT, file).split(path.sep).join('/')),
   text: fs.readFileSync(file, 'utf8'),
 }));
 
@@ -374,7 +378,7 @@ describe('surfaces — the scan itself', () => {
   it('scanned a real tree (vacuity floor)', () => {
     // A broken traversal returns nothing and makes every assertion below pass.
     expect(sources.length).toBeGreaterThan(300);
-    const rendering = sources.filter(({ text }) => /<AccountBadge[\s/>]/.test(text));
+    const rendering = sources.filter(({ text }) => /<AccountBadge[\s/>]|\bAccountBadge\(/.test(text));
     expect(rendering.length).toBeGreaterThanOrEqual(4);
   });
 
@@ -390,10 +394,10 @@ describe('surfaces — the scan itself', () => {
     ['components/ProfileHoverCard/index.web.tsx', 'a hover card is already a link to the profile'],
     ['components/notifications/NotificationItem.tsx', 'a notification row navigates on tap'],
   ])('leaves the marker inert in %s (%s)', (rel) => {
-    const source = sources.find((entry) => entry.rel === rel);
+    const source = sources.find((entry) => entry.rel === stem(rel));
     // Not `?.text` — a renamed file must fail loudly rather than pass by absence.
     expect(source).toBeDefined();
-    expect(source?.text).toMatch(/<AccountBadge[\s/>]/);
+    expect(source?.text).toMatch(/<AccountBadge[\s/>]|\bAccountBadge\(/);
     expect(source?.text).not.toContain('onExplainNetwork');
     expect(source?.text).not.toContain('onExplainChannel');
   });
@@ -414,20 +418,20 @@ describe('surfaces — only the profile arms the FEDIVERSE marker', () => {
   };
 
   it('no surface other than the profile arms it', () => {
-    expect(filesNaming('onExplainNetwork').filter((rel) => !(rel in ALLOWED))).toEqual([]);
+    expect(filesNaming('onExplainNetwork').filter((rel) => !Object.keys(ALLOWED).map(stem).includes(rel))).toEqual([]);
   });
 
   it('every allow-listed file still names it, so the list cannot rot', () => {
     const named = new Set(filesNaming('onExplainNetwork'));
-    expect(Object.keys(ALLOWED).filter((rel) => !named.has(rel))).toEqual([]);
+    expect(Object.keys(ALLOWED).filter((rel) => !named.has(stem(rel)))).toEqual([]);
   });
 
   it('the opt-in reaches the badge rather than only being mentioned', () => {
     // The rot check above is satisfied by a comment. This one is not.
     const profile = sources.find(
-      (entry) => entry.rel === 'components/Profile/hooks/usePersonProfileView.tsx',
+      (entry) => entry.rel === stem('components/Profile/hooks/usePersonProfileView.tsx'),
     );
-    expect(profile?.text).toMatch(/onExplainNetwork=\{/);
+    expect(profile?.text).toMatch(/onExplainNetwork(=\{|: )/);
   });
 });
 
@@ -448,17 +452,17 @@ describe('surfaces — only a channel’s own page arms the CHANNEL marker', () 
   };
 
   it('no surface other than the channel header arms it', () => {
-    expect(filesNaming('onExplainChannel').filter((rel) => !(rel in ALLOWED))).toEqual([]);
+    expect(filesNaming('onExplainChannel').filter((rel) => !Object.keys(ALLOWED).map(stem).includes(rel))).toEqual([]);
   });
 
   it('every allow-listed file still names it, so the list cannot rot', () => {
     const named = new Set(filesNaming('onExplainChannel'));
-    expect(Object.keys(ALLOWED).filter((rel) => !named.has(rel))).toEqual([]);
+    expect(Object.keys(ALLOWED).filter((rel) => !named.has(stem(rel)))).toEqual([]);
   });
 
   it('the opt-in reaches the badge rather than only being mentioned', () => {
-    const header = sources.find((entry) => entry.rel === 'components/Profile/ChannelHeader.tsx');
-    expect(header?.text).toMatch(/onExplainChannel=\{/);
+    const header = sources.find((entry) => entry.rel === stem('components/Profile/ChannelHeader.tsx'));
+    expect(header?.text).toMatch(/onExplainChannel(=\{|: )/);
   });
 
   it('is the only file outside the badge that opens the dialog', () => {
@@ -470,9 +474,9 @@ describe('surfaces — only a channel’s own page arms the CHANNEL marker', () 
       .filter(({ rel }) => !rel.includes('__tests__'))
       .filter(({ text }) => text.includes('showChannelInfo'))
       .map(({ rel }) => rel);
-    expect(callers.sort()).toEqual([
-      'components/Channels/ChannelInfoDialog.tsx',
-      'components/Profile/ChannelHeader.tsx',
-    ]);
+    // By module: a migrated caller is read from its `.bloom` file.
+    expect(callers.sort()).toEqual(
+      ['components/Channels/ChannelInfoDialog.tsx', 'components/Profile/ChannelHeader.tsx'].map(stem),
+    );
   });
 });
