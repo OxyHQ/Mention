@@ -15,6 +15,8 @@
  * undetermined quality takes the longer deadline.
  */
 
+import { isLiveEntityId } from '@oxy.so/db';
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A post that passes the quality minimum, or whose quality is unknown. */
@@ -97,8 +99,8 @@ export function daysBefore(now: Date, days: number): Date {
 
 // ── Import time ─────────────────────────────────────────────────────────────
 
-const OBJECT_ID = /^[0-9a-f]{24}$/;
-const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+/** The length of a legacy id: an ObjectId's 24 characters. */
+const LEGACY_ID_LENGTH = 24;
 /** No post was imported before this: an id claiming otherwise is not a clock. */
 const EARLIEST_IMPORT_MS = Date.UTC(2015, 0, 1);
 /** Clock skew between tasks that an id may be ahead by. */
@@ -108,13 +110,14 @@ const CLOCK_SKEW_MS = DAY_MS;
  * When the id was minted, which for a post is when Mention stored it: both id
  * shapes `posts.id` holds start with the time (a legacy ObjectId in seconds, a
  * uuid v7 in milliseconds). `null` for any other shape, or a time that cannot be
- * one.
+ * one: here an id that is not understood KEEPS its post.
  */
 export function idTime(id: string, now: Date = new Date()): Date | null {
-  let ms: number;
-  if (OBJECT_ID.test(id)) ms = Number.parseInt(id.slice(0, 8), 16) * 1000;
-  else if (UUID_V7.test(id)) ms = Number.parseInt(id.slice(0, 8) + id.slice(9, 13), 16);
-  else return null;
+  if (!isLiveEntityId(id)) return null;
+  const ms =
+    id.length === LEGACY_ID_LENGTH
+      ? Number.parseInt(id.slice(0, 8), 16) * 1000
+      : Number.parseInt(id.slice(0, 8) + id.slice(9, 13), 16);
   return ms >= EARLIEST_IMPORT_MS && ms <= now.getTime() + CLOCK_SKEW_MS ? new Date(ms) : null;
 }
 
