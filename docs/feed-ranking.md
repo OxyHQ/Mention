@@ -259,6 +259,47 @@ current rules.
 `feed_recommendation_held_total{reason,descriptor}` and
 `feed_recommendation_screen_unavailable_total{reason,descriptor}`.
 
+### What the judge keeps (`QUALITY_STORE`)
+
+`packages/backend/src/services/quality/store/`, tables in
+`packages/backend/src/db/schema/quality.ts`.
+
+| Value           | Written                          | Read to decide                                      |
+| --------------- | -------------------------------- | --------------------------------------------------- |
+| `off` (default) | nothing                          | nothing                                             |
+| `shadow`        | rejected posts and account notes | nothing: every page is the same as with `off`       |
+| `enforce`       | the same                         | a fresh account note answers for the author's posts |
+
+- **`post_quality`** holds only verdicts that differ from the default: a post the
+  screen rejects gets a row, and loses it when it passes the same rule again. A
+  row of an older `revision` says nothing.
+- **`account_quality`** holds counts from an account's recent original posts
+  (`sample`, `short_caption_images`, `junk`), written when the screen needs the
+  account's history. An account below the minimum sample has no row, so a new
+  account is judged by the post. Native and fediverse accounts alike. A note
+  nobody recomputes for 30 days expires.
+- **Review.** On the scheduler leader, between 02:00 and 06:00 UTC, the notes
+  with `junk > 0` and older than five days are read again, ten accounts a minute
+  at most. A slow or failed batch rests it, up to 30 minutes.
+  `QUALITY_ACCOUNT_REVIEW=false` stops it.
+- **`quality_signals`** holds revocable outside judgements (`jury`, `viewer`).
+  Nothing records one yet.
+- Nothing consumes verdicts, grades or signals yet. Whatever does must keep the
+  rule of the screen: a note never hides what a reader chose to see.
+
+Writes wait 30 s in memory, are compared with what is held, and are dropped
+rather than queued past a per-task hourly budget
+(`packages/backend/src/services/quality/store/limits.ts`: 2,000 post rows, 1,000
+notes). Under `enforce` a note may be
+up to seven days old, where `off` rereads an account's posts hourly.
+
+**Before `enforce`:** `quality_account_note_drift_total{farm_changed}` counts how
+often a held note would have judged a new reading differently. Also read
+`quality_store_writes_total`, `quality_store_dropped_total`,
+`quality_account_history_total{source}` and `quality_account_review_total`.
+Turning it on or off means naming `QUALITY_STORE` in the backend's
+`TASK_ENV_OVERRIDES_JSON` and deploying.
+
 **Search is Postgres full-text.**
 `postContentVariants.searchVector` is a generated `tsvector` column,
 `to_tsvector('english', coalesce(body, ''))`, queried with

@@ -13,10 +13,14 @@ import { MtnConfig } from '@mention/shared-types';
 import type { AuthorImageHistory } from '../../../services/quality/imageHistory';
 import { judgePost, type JunkReason } from '../../../services/quality/judge';
 import { isShortCaptionImage, type PostShape } from '../../../services/quality/postShape';
+import { loadAuthorImageHistories } from '../../../services/quality/store/accountHistory';
+import {
+  observePostVerdicts,
+  type RuleObservation,
+} from '../../../services/quality/store/postVerdictStore';
 import { logger } from '../../../utils/logger';
 import { recordRecommendationScreenUnavailable } from '../feedMetrics';
 import type { CandidatePost, FeedEngineContext } from '../engine/types';
-import { loadAuthorImageHistories } from './authorImageHistory';
 import { loadPostShapes } from './postEvidence';
 import { isViewerChoiceUnknown, viewerChoicePredicate } from './viewerChoice';
 
@@ -28,6 +32,9 @@ export interface RecommendationScreen {
 }
 
 export const EMPTY_SCREEN: RecommendationScreen = { rejected: new Map(), bodies: new Map() };
+
+/** The judge's rules this screen holds the evidence for: a post's shape and its author's history. */
+const SCREEN_RULES: readonly JunkReason[] = ['broken_body', 'hashtag_stuffing', 'image_farm'];
 
 class ScreenDeadlineError extends Error {}
 
@@ -94,15 +101,22 @@ export async function screenRecommendations(
     if (reason) rejected.set(id, reason);
     return reason !== undefined;
   };
+  // Posts every screen rule had its evidence for: what is worth recording.
+  const observations = new Map<string, RuleObservation>();
+  const observe = (id: string) =>
+    observations.set(id, { applied: SCREEN_RULES, broke: rejected.get(id) });
   const bodies = new Map<string, string>();
   const imagesByAuthor = new Map<string, Array<readonly [string, PostShape]>>();
   for (const post of strangers) {
     const shape = shapes.get(post.id);
     if (!shape) continue;
     if (post._unassembled) bodies.set(post.id, shape.body);
-    if (reject(post.id, shape)) continue;
+    if (reject(post.id, shape) || !isShortCaptionImage(shape)) {
+      observe(post.id);
+      continue;
+    }
     // History is read only for the authors whose verdict it can change.
-    if (post.oxyUserId && isShortCaptionImage(shape)) {
+    if (post.oxyUserId) {
       const images = imagesByAuthor.get(post.oxyUserId);
       if (images) images.push([post.id, shape]);
       else imagesByAuthor.set(post.oxyUserId, [[post.id, shape]]);
@@ -118,9 +132,15 @@ export async function screenRecommendations(
       unavailable('history', descriptor, error);
     }
     for (const [authorId, images] of imagesByAuthor) {
-      for (const [id, shape] of images) reject(id, shape, histories.get(authorId));
+      const history = histories.get(authorId);
+      for (const [id, shape] of images) {
+        reject(id, shape, history);
+        // An author nobody could read is unknown, not passed.
+        if (history) observe(id);
+      }
     }
   }
 
+  observePostVerdicts(observations);
   return { rejected, bodies };
 }

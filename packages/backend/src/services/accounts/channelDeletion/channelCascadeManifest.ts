@@ -212,6 +212,20 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'A like is an edge to a post; with the post gone it has no subject. `ON DELETE CASCADE` on `posts.id`.',
   },
   {
+    table: 'post_quality',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'A verdict on a post that is gone judges nothing. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'quality_signals',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'A signal about a post that is gone goes with it. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
     table: 'bookmarks',
     column: 'postId',
     scope: 'channel-posts',
@@ -901,6 +915,27 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-account',
     action: 'delete-row',
     why: 'Denormalized follower counts used by feed ranking.',
+  },
+  {
+    table: 'account_quality',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "The quality judge's note on the channel's own posts.",
+  },
+  {
+    table: 'quality_signals',
+    column: 'subjectOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'Judgements about the channel; signals on its posts also cascade with the posts.',
+  },
+  {
+    table: 'quality_signals',
+    column: 'actorOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'Signals given as the channel; defensive.',
   },
   {
     table: 'author_post_counts',

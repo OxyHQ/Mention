@@ -574,6 +574,18 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
+    /**
+     * The quality judge's memory (`services/quality/store/`): `off` (default)
+     * writes and reads nothing, `shadow` writes the rejected posts and the account
+     * notes while every decision is still made as before, `enforce` also answers
+     * the judge's need for an account's history from a fresh note.
+     */
+    QUALITY_STORE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
+    QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -1299,6 +1311,11 @@ export const config = {
     businessAccountId: environment.META_IG_BUSINESS_ACCOUNT_ID,
     apiVersion: environment.META_GRAPH_API_VERSION,
     followBackfillLimit: environment.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT,
+  },
+  quality: {
+    /** See `QUALITY_STORE` above. */
+    store: environment.QUALITY_STORE,
+    accountReview: environment.QUALITY_ACCOUNT_REVIEW,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,
