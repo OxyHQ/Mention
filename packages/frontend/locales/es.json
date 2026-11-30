@@ -2254,6 +2254,8 @@
     "thankYou": "Gracias por ayudar a mantener segura nuestra comunidad."
   },
   "widgets": {
+    "emptyTrends": "Ahora mismo no hay temas en tendencia",
+    "emptyRooms": "Ahora mismo no hay salas en directo",
     "notifications": "Widget de notificaciones",
     "savedPosts": "Widget de publicaciones guardadas",
     "profileStats": "Widget de estadísticas de perfil",

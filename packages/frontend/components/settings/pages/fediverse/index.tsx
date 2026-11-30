@@ -1,7 +1,7 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
-import { FEDERATION_DOMAIN } from '@/config';
 import { useSettingsRouter as useRouter } from '@/context/MentionSettingsContext';
 import { confirmDialog } from '@/utils/alerts';
 import { api } from '@/utils/api';
@@ -10,7 +10,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { localFederatedHandle } from '@/utils/localFederatedHandle';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -171,7 +171,7 @@ export default function FediverseSettingsScreen() {
       {!isAuthResolved || isPrivateApiPending ? (
         <SettingsSkeleton />
       ) : !canUsePrivateApi ? (
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('fediverse.settings.signInRequired', {
             defaultValue: 'Sign in to manage fediverse sharing',
           })}

@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useState } from 'react';
@@ -16,7 +17,7 @@ import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
 import { RiGitMergeLine } from '@oxy.so/bloom/icons/RiGitMergeLine';
 import { RiInformationFill } from '@oxy.so/bloom/icons/RiInformationFill';
 import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '@oxy.so/core/logger';
 import type { Lane, LaneDisplayMode } from '@mention/shared-types';
@@ -266,7 +267,8 @@ export default function LanesScreen() {
   if (!isAuthenticated) {
     return (
       <Screen header={header}>
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="discovery"
           label={t('lanes.signInRequired', { defaultValue: 'Sign in to manage your lanes' })}
           description={t('lanes.signInRequiredDesc', {
             defaultValue:

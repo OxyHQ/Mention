@@ -2231,6 +2231,8 @@
     "thankYou": "Thank you for helping keep our community safe."
   },
   "widgets": {
+    "emptyTrends": "No trending topics right now",
+    "emptyRooms": "No live rooms right now",
     "notifications": "Notifications Widget",
     "savedPosts": "Saved Posts Widget",
     "profileStats": "Profile Stats Widget",

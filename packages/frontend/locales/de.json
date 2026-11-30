@@ -2231,6 +2231,8 @@
     "thankYou": "Danke, dass du unsere Community sicher hältst."
   },
   "widgets": {
+    "emptyTrends": "Derzeit keine Trendthemen",
+    "emptyRooms": "Derzeit keine Live-Räume",
     "notifications": "Benachrichtigungen-Widget",
     "savedPosts": "Widget für gespeicherte Beiträge",
     "profileStats": "Profilstatistik-Widget",

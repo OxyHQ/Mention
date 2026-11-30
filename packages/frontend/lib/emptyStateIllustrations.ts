@@ -2,6 +2,12 @@ import type { ImageProps } from 'expo-image';
 
 // Bundle the artwork with Expo so empty states never depend on the sticker catalogue.
 export const EMPTY_STATE_ILLUSTRATIONS = {
+  access: require('@/assets/illustrations/empty-states/access.webp'),
+  journal: require('@/assets/illustrations/empty-states/journal.webp'),
+  discovery: require('@/assets/illustrations/empty-states/discovery.webp'),
+  rooms: require('@/assets/illustrations/empty-states/rooms.webp'),
+  activity: require('@/assets/illustrations/empty-states/activity.webp'),
+  analytics: require('@/assets/illustrations/empty-states/analytics.webp'),
   general: require('@/assets/illustrations/empty-states/general.webp'),
   feed: require('@/assets/illustrations/empty-states/feed.webp'),
   conversation: require('@/assets/illustrations/empty-states/conversation.webp'),

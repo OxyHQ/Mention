@@ -2231,6 +2231,8 @@
     "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler."
   },
   "widgets": {
+    "emptyTrends": "Şu anda gündemde konu yok",
+    "emptyRooms": "Şu anda canlı oda yok",
     "notifications": "Bildirimler widget'ı",
     "savedPosts": "Kaydedilen gönderiler widget'ı",
     "profileStats": "Profil istatistikleri widget'ı",

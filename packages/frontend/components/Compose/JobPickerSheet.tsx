@@ -93,9 +93,11 @@ const JobPickerSheet = memo(function JobPickerSheet({
         {isLoading ? (
           <ListSkeleton />
         ) : isError ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {t('compose.job.loadError', { defaultValue: 'Could not load your jobs' })}
-          </Text>
+          <EmptyState
+            compact
+            illustration="unavailable"
+            title={t('compose.job.loadError', { defaultValue: 'Could not load your jobs' })}
+          />
         ) : jobs.length === 0 ? (
           <EmptyState
             compact

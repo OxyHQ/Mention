@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import type { BloomIcon } from '@/components/settings/RowIcon';
@@ -10,7 +11,7 @@ import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal';
 import { logger } from '@oxy.so/core/logger';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -71,7 +72,7 @@ function ProfileVisibilityScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('settings.privacy.profileVisibility.signInRequired', {
             defaultValue: 'Sign in to set profile visibility',
           })}

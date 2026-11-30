@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
@@ -5,7 +6,7 @@ import { EXTERNAL_EMBED_SOURCES, externalEmbedLabels } from '@mention/shared-typ
 import { Admonition } from '@oxy.so/bloom/admonition';
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -28,7 +29,7 @@ export default function ExternalMediaSettingsScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('settings.externalMedia.signInRequired', {
             defaultValue: 'Sign in to manage external media',
           })}

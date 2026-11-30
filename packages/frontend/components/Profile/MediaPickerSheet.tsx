@@ -431,15 +431,21 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
         {activeSearch.isLoading ? (
           <MediaGridSkeleton />
         ) : activeSearch.isError ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {isSongTab
-              ? t('profile.media.song.searchError')
-              : t('profile.media.podcast.searchError')}
-          </Text>
+          <EmptyState
+            compact
+            illustration="unavailable"
+            title={t(
+              isSongTab ? 'profile.media.song.searchError' : 'profile.media.podcast.searchError',
+            )}
+          />
         ) : !activeSearch.hasQuery ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {isSongTab ? t('profile.media.song.searchHint') : t('profile.media.podcast.searchHint')}
-          </Text>
+          <EmptyState
+            compact
+            illustration="media"
+            title={t(
+              isSongTab ? 'profile.media.song.searchHint' : 'profile.media.podcast.searchHint',
+            )}
+          />
         ) : isSongTab ? (
           songSearch.results.length === 0 ? (
             <EmptyState compact illustration="media" title={t('profile.media.song.empty')} />

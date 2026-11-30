@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
@@ -728,7 +729,11 @@ export function FeedBuilder({
   const { t } = useTranslation();
   const { oxyServices, user, canUsePrivateApi } = useAuth();
   const queryClient = useQueryClient();
-  const { catalog, isLoading: catalogLoading } = useFeedModules(canUsePrivateApi);
+  const {
+    catalog,
+    isLoading: catalogLoading,
+    refetch: refetchCatalog,
+  } = useFeedModules(canUsePrivateApi);
 
   const def = initialFeed?.definition;
 
@@ -951,8 +956,16 @@ export function FeedBuilder({
           defaultValue: 'Custom feeds are saved to your account, so you can pin and share them.',
         })}
       >
-        {catalogLoading || !catalog ? (
+        {catalogLoading ? (
           <FormSkeleton />
+        ) : !catalog ? (
+          <ScreenScrollView>
+            <EmptyState
+              illustration="unavailable"
+              title={t('feeds.loadError')}
+              action={{ label: t('common.retry'), onPress: () => void refetchCatalog() }}
+            />
+          </ScreenScrollView>
         ) : (
           <ChipDraftContext.Provider value={chipDraftStore}>
             <ScreenScrollView
@@ -1095,9 +1108,11 @@ export function FeedBuilder({
                   />
                 </View>
               ) : (
-                <Text className="text-[13px] text-muted-foreground">
-                  {t('feeds.builder.saveToPreview')}
-                </Text>
+                <EmptyState
+                  compact
+                  illustration="discovery"
+                  title={t('feeds.builder.saveToPreview')}
+                />
               )}
 
               <View className="h-10" />

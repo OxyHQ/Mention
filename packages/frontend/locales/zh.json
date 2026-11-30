@@ -2231,6 +2231,8 @@
     "thankYou": "感谢你帮助维护社区安全。"
   },
   "widgets": {
+    "emptyTrends": "暂时没有热门话题",
+    "emptyRooms": "暂时没有直播房间",
     "notifications": "通知小组件",
     "savedPosts": "收藏帖子小组件",
     "profileStats": "主页数据小组件",
