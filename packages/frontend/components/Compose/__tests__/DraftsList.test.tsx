@@ -5,7 +5,8 @@ import type { Draft } from '@/hooks/useDrafts';
 import type { DraftListItem } from '@/hooks/useDraftsList';
 import { DraftConflictError } from '@/utils/draftSession';
 import { scheduledPostFixture } from '@/__fixtures__/scheduledPost';
-import DraftsList from '../DraftsList';
+import { DraftsList, type DraftsListProps } from '../DraftsList.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The drafts screen: ONE list over drafts that live in two places.
@@ -145,18 +146,20 @@ function deviceItem(): DraftListItem {
   return { origin: 'device', id: draft.id, updatedAt: draft.updatedAt, draft };
 }
 
-function renderList(overrides: Partial<React.ComponentProps<typeof DraftsList>> = {}) {
+function renderList(overrides: Partial<DraftsListProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <DraftsList
-        onLoadDraft={() => {}}
-        onPreviewDraft={() => {}}
-        currentDraftId={null}
-        onPreviewServerDraft={() => {}}
-        onEditServerDraft={() => {}}
-        {...overrides}
-      />,
+      toElement(
+        DraftsList({
+          onLoadDraft: () => {},
+          onPreviewDraft: () => {},
+          currentDraftId: null,
+          onPreviewServerDraft: () => {},
+          onEditServerDraft: () => {},
+          ...overrides,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('DraftsList failed to render');

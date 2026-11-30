@@ -1,7 +1,8 @@
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { AccountCategoryLine } from '../AccountCategoryLine';
+import { AccountCategoryLine } from '../AccountCategoryLine.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The profile names ONE category — the account's primary — as plain muted text
@@ -56,9 +57,7 @@ function renderLine(
 ): TestRenderer.ReactTestRenderer {
   let tree: TestRenderer.ReactTestRenderer | null = null;
   act(() => {
-    tree = TestRenderer.create(
-      <AccountCategoryLine accountCategories={accountCategories} align={align} />,
-    );
+    tree = TestRenderer.create(toElement(AccountCategoryLine({ accountCategories, align })));
   });
   if (tree === null) throw new Error('the renderer never mounted');
   return tree;

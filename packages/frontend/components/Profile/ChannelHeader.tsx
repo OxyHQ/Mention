@@ -2,10 +2,11 @@ import { memo } from 'react';
 import { View } from 'react-native';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { ZoomableAvatar } from '@/components/ZoomableAvatar';
-import { showChannelInfo } from '@/components/Channels/ChannelInfoDialog';
-import { AccountCategoryLine } from './AccountCategoryLine';
-import { PrivateBadge } from './PrivateBadge';
+import { showChannelInfo } from '@/components/Channels/ChannelInfoDialog.bloom';
+import { AccountCategoryLine } from './AccountCategoryLine.bloom';
+import { PrivateBadge } from './PrivateBadge.bloom';
 import type { ChannelActionsProps, ChannelHeaderProps } from './types';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The avatar's edge-to-edge footprint.
@@ -126,15 +127,11 @@ export const ChannelHeader = memo(function ChannelHeader({
           last thing in the identity stack before the controls. It renders
           nothing at all when there is no primary category to name, so a channel
           without one keeps exactly the masthead it had before. */}
-      <AccountCategoryLine accountCategories={accountCategories} align="center" />
+      {toElement(AccountCategoryLine({ accountCategories, align: 'center' }))}
       {/* `PrivateBadge` is `self-start`, which would pull it to the left edge of
           this centred column. The wrapper shrinks to the badge's own width, so
           starting inside it and being centred are the same position. */}
-      {isPrivate && (
-        <View className="mt-1">
-          <PrivateBadge privacySettings={privacySettings} />
-        </View>
-      )}
+      {isPrivate && <View className="mt-1">{toElement(PrivateBadge({ privacySettings }))}</View>}
     </View>
   );
 });

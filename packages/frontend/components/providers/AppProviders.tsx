@@ -26,7 +26,7 @@ import { SurfaceHost } from '@oxy.so/bloom/surfaces';
 import { OXY_CLIENT_ID } from '@/config';
 import { resolveOxyAuthRedirectUri } from '@/utils/oxyAuthRedirectUri';
 import { FediverseInfoDialogProvider } from '@/components/Fediverse/FediverseInfoDialog';
-import { ChannelInfoDialogProvider } from '@/components/Channels/ChannelInfoDialog';
+import { ChannelInfoDialogProvider } from '@/components/Channels/ChannelInfoDialog.bloom';
 import { TrustInfoDialogProvider } from '@/components/Trust/TrustInfoDialog';
 import { LiveFeatureHost } from '@/components/providers/LiveFeatureProviders';
 import { LivePresencePoller } from '@/components/providers/LivePresencePoller';
@@ -37,6 +37,7 @@ import i18n, { setLanguage } from '@/lib/i18n';
 import { DEFAULT_LANGUAGE, STORAGE_KEYS, SUPPORTED_LANGUAGES } from '@/lib/constants';
 import { handleLanguageError } from '@/components/providers/handleLanguageError';
 import { configureLottieWeb } from '@/lib/lottieWeb';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Before any sticker renders: the web Lottie renderer loads from this origin.
 configureLottieWeb();
@@ -182,7 +183,7 @@ export const AppProviders = memo(function AppProviders({
                           <SurfaceHost />
                           <PostInteractionsBinder />
                           <FediverseInfoDialogProvider />
-                          <ChannelInfoDialogProvider />
+                          {toElement(ChannelInfoDialogProvider())}
                           <TrustInfoDialogProvider />
                           <LiveFeatureHost />
                           {/*

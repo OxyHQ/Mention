@@ -1,0 +1,46 @@
+import { connectionTabFromPathname } from "./profileTabRoute"
+import { type ProfileData } from "@/hooks/useProfileData"
+import { usePathname, useRouter } from "@/lib/navigation/router"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+
+public struct ConnectionsHeader: View {
+  let username: String
+  let profileData: ProfileData?
+  // The routed handle, its `@` already stripped by `useRoutedProfileUsername`.
+  let router = useRouter()
+  let pathname = usePathname()
+  let data = profileData
+  let handle = getNormalizedUserHandle(
+    username: data?.username || username,
+    instance: data?.instance,
+    isFederated: data?.isFederated,
+  ) ||
+    username
+  let active = connectionTabFromPathname(pathname) ?? "followers"
+  let tabs = [
+    { id: "followers", label: String(localized: "profile.followers", defaultValue: "Followers") },
+    { id: "following", label: String(localized: "common.following", defaultValue: "Following") },
+    {
+      id: "in-common",
+      label: String(localized: "connections.tabs.inCommon", defaultValue: "In common"),
+    },
+    {
+      id: "who-may-know",
+      label: String(localized: "profile.connections.whoMayKnow", defaultValue: "Who May Know"),
+    },
+  ]
+  let selected = tabs.first { tab in tab.id == active }
+  let title = (active == "followers" || active == "following") &&
+    !!data?.design?.displayName ? "\(data!.design.displayName) \(selected?.label ?? "")" : selected?.label
+  // bloom: review: an optional interpolated as `?? ""`: JS printed `undefined` for it
+  var body: some View {
+    Header(title)
+    .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    .accessory(
+      Tabs(Binding(get: active, set: { tab in router.push("/@\(handle)/\(tab)") })) {
+        for tab in tabs { TabItem(tab.id, tab.label) }
+      }.style(.underline),
+    )
+    .inPage()
+  }
+}

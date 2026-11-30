@@ -1,0 +1,126 @@
+import { default as PostPreviewSurface } from "./PostPreviewSurface"
+import {
+  confirmAndDeleteServerDraft,
+  confirmAndPublishDraft,
+  otherDraftLanguages,
+} from "./serverDraftActions"
+import { type HydratedPost } from "@mention/shared-types"
+import { useTheme } from "@oxy.so/bloom/theme"
+
+public struct ServerDraftPreviewProps {
+  let post: HydratedPost
+  let onBack: () -> Unit
+  // Open the previewed draft in the composer.
+  let onEdit: () -> Unit
+  // Publish the previewed draft. Rejects when the server refuses.
+  let onPublish: (String) -> Promise<Unit>
+  // Delete the previewed draft. Rejects when the server refuses.
+  let onDelete: (String) -> Promise<Unit>
+  // Called after the draft left the list (published or deleted).
+  let onDone: () -> Unit
+}
+
+/// How a server draft will look once published — the last look before approving
+/// something an automation wrote.
+///
+/// The same `PostPreviewSurface` the scheduled and local-draft previews render
+/// through, with this draft's own actions: publish is the primary one, because
+/// approving is what the person came here to do.
+public struct ServerDraftPreview: View {
+  let post: HydratedPost
+  let onBack: () -> Unit
+  let onEdit: () -> Unit
+  let onPublish: (String) -> Promise<Unit>
+  let onDelete: (String) -> Promise<Unit>
+  let onDone: () -> Unit
+  let theme = useTheme()
+  @State private var isPublishing = false
+  @State private var isDeleting = false
+  let busy = isPublishing || isDeleting
+  let otherLanguages = otherDraftLanguages(post)
+
+  func handlePublish() async throws {
+    isPublishing = true
+    defer { isPublishing = false }
+    if try await confirmAndPublishDraft(post: post, onPublish: onPublish) { onDone() }
+  }
+
+  func handleDelete() async throws {
+    isDeleting = true
+    defer { isDeleting = false }
+    if try await confirmAndDeleteServerDraft(post: post, onDelete: onDelete) { onDone() }
+  }
+
+  var body: some View {
+    PostPreviewSurface(
+      post: post,
+      title: String(localized: "compose.draftPreviewTitle", defaultValue: "Draft preview"),
+      subtitle: HStack(alignment: .center) {
+        Icon(.cloud).size(.xs).foreground(.muted)
+        RawText(
+          otherLanguages.count > 0 ? String(
+            localized: "compose.serverDrafts.savedAlsoIn",
+            args: ["languages": "\(otherLanguages.joined(", "))"],
+            defaultValue: "Saved to your account · also in {languages}",
+          ) : String(
+            localized: "compose.serverDrafts.title",
+            defaultValue: "Saved to your account",
+          ),
+        )
+        .font(.xs)
+        .leading("16px")
+        .foreground(.muted)
+        .lines(1)
+      }
+        .spacing("6")
+        .margin(.top, .xxs),
+      onBack: onBack,
+    ) {
+      VStack {
+        Button {
+          Icon(.sendPlane)
+          Text(String(localized: "compose.serverDrafts.publish", defaultValue: "Publish"))
+        }
+        .size(.lg)
+        .onPress(handlePublish)
+        .disabled(busy)
+        .loading(isPublishing)
+        .label(
+          String(localized: "compose.serverDrafts.publishTitle", defaultValue: "Publish draft"),
+        )
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, .md)
+      .border(.border, .thin, .top)
+      HStack {
+        Button {
+          Icon(.edit)
+          Text(String(localized: "common.edit", defaultValue: "Edit"))
+        }
+        .style(.subtle)
+        .tint(.neutral)
+        .size(.lg)
+        .onPress(onEdit)
+        .disabled(busy)
+        .label(String(localized: "compose.serverDrafts.edit", defaultValue: "Edit draft"))
+        .grow()
+        Button {
+          Icon(.deleteBin)
+          Text(String(localized: "common.delete"))
+        }
+        .style(.solid)
+        .tint(.danger)
+        .size(.lg)
+        .onPress(handleDelete)
+        .disabled(busy)
+        .loading(isDeleting)
+        .label(String(localized: "compose.deleteDraft"))
+        .grow()
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .align(.center)
+      .spacing(.sm)
+    }
+  }
+}

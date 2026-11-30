@@ -1,7 +1,8 @@
 import type React from 'react';
 import { Modal } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { EventEditor } from '../EventEditor';
+import { EventEditor } from '../EventEditor.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 const mockDialogProps: Record<string, unknown>[] = [];
 
@@ -99,19 +100,21 @@ const renderEditor = (
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <EventEditor
-        visible
-        name={name}
-        date={date}
-        location=""
-        description=""
-        onNameChange={noop}
-        onDateChange={onDateChange}
-        onLocationChange={noop}
-        onDescriptionChange={noop}
-        onSave={onSave}
-        onClose={noop}
-      />,
+      toElement(
+        EventEditor({
+          visible: true,
+          name,
+          date,
+          location: '',
+          description: '',
+          onNameChange: noop,
+          onDateChange,
+          onLocationChange: noop,
+          onDescriptionChange: noop,
+          onSave,
+          onClose: noop,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('EventEditor failed to render');
@@ -303,19 +306,21 @@ describe('EventEditor surface', () => {
     let tree: TestRenderer.ReactTestRenderer | undefined;
     act(() => {
       tree = TestRenderer.create(
-        <EventEditor
-          visible
-          name="Launch party"
-          date={new Date(2026, 4, 3, 18, 45).toISOString()}
-          location=""
-          description=""
-          onNameChange={noop}
-          onDateChange={noop}
-          onLocationChange={noop}
-          onDescriptionChange={noop}
-          onSave={noop}
-          onClose={onClose}
-        />,
+        toElement(
+          EventEditor({
+            visible: true,
+            name: 'Launch party',
+            date: new Date(2026, 4, 3, 18, 45).toISOString(),
+            location: '',
+            description: '',
+            onNameChange: noop,
+            onDateChange: noop,
+            onLocationChange: noop,
+            onDescriptionChange: noop,
+            onSave: noop,
+            onClose,
+          }),
+        ),
       );
     });
 
@@ -332,21 +337,22 @@ describe('EventEditor surface', () => {
     const onNameChange = jest.fn();
     let tree: TestRenderer.ReactTestRenderer | undefined;
 
-    const render = (visible: boolean) => (
-      <EventEditor
-        visible={visible}
-        name="Launch party"
-        date={new Date(2026, 4, 3, 18, 45).toISOString()}
-        location="Berlin"
-        description="Bring cake"
-        onNameChange={onNameChange}
-        onDateChange={noop}
-        onLocationChange={noop}
-        onDescriptionChange={noop}
-        onSave={noop}
-        onClose={noop}
-      />
-    );
+    const render = (visible: boolean) =>
+      toElement(
+        EventEditor({
+          visible,
+          name: 'Launch party',
+          date: new Date(2026, 4, 3, 18, 45).toISOString(),
+          location: 'Berlin',
+          description: 'Bring cake',
+          onNameChange,
+          onDateChange: noop,
+          onLocationChange: noop,
+          onDescriptionChange: noop,
+          onSave: noop,
+          onClose: noop,
+        }),
+      );
 
     act(() => {
       tree = TestRenderer.create(render(true));
@@ -407,21 +413,23 @@ it.each(['0', '-1', '2.5', '1000001'])('refuses invalid optional capacity %s', (
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <EventEditor
-        visible
-        name="Meeting"
-        date={new Date(Date.now() + 86400000).toISOString()}
-        location=""
-        description=""
-        capacity={capacity}
-        onCapacityChange={() => {}}
-        onNameChange={() => {}}
-        onDateChange={() => {}}
-        onLocationChange={() => {}}
-        onDescriptionChange={() => {}}
-        onSave={save}
-        onClose={() => {}}
-      />,
+      toElement(
+        EventEditor({
+          visible: true,
+          name: 'Meeting',
+          date: new Date(Date.now() + 86400000).toISOString(),
+          location: '',
+          description: '',
+          capacity,
+          onCapacityChange: () => {},
+          onNameChange: () => {},
+          onDateChange: () => {},
+          onLocationChange: () => {},
+          onDescriptionChange: () => {},
+          onSave: save,
+          onClose: () => {},
+        }),
+      ),
     );
   });
   const header = mockDialogProps[mockDialogProps.length - 1].header as {

@@ -136,8 +136,8 @@ import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 // Static on purpose: none of these is a sheet (the sheets below are lazy).
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import { ArticleEditor } from '@/components/Compose/ArticleEditor';
-import { EventEditor } from '@/components/Compose/EventEditor';
+import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
+import { EventEditor } from '@/components/Compose/EventEditor.bloom';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
@@ -193,7 +193,7 @@ import {
 import { contentLanguageForLocale, describeContentLanguage } from '@/constants/contentLanguages';
 import type { ThreadItem } from '@/hooks/useThreadManager';
 import { useQuoteManager } from '@/hooks/useQuoteManager';
-import QuoteCard from '@/components/Compose/QuoteCard';
+import { QuoteCard } from '@/components/Compose/QuoteCard.bloom';
 import CollaboratorPicker, { type CollaboratorUser } from '@/components/Compose/CollaboratorPicker';
 import ComposeScheduleIndicator from '@/components/Compose/ComposeScheduleIndicator';
 import {
@@ -211,6 +211,7 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
+import { toElement } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
@@ -3786,11 +3787,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         {/* Quote prefill card */}
                         {(quotedPost || quoteLoading) && (
                           <View className="mt-3" style={bottomLeftPadWithHPadStyle}>
-                            <QuoteCard
-                              post={quotedPost}
-                              loading={quoteLoading}
-                              onDismiss={clearQuote}
-                            />
+                            {toElement(
+                              QuoteCard({
+                                post: quotedPost,
+                                loading: quoteLoading,
+                                onDismiss: clearQuote,
+                              }),
+                            )}
                           </View>
                         )}
 
@@ -4319,69 +4322,78 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           </View>
         </KeyboardAvoidingView>
 
-        <ArticleEditor
-          visible={isArticleEditorVisible}
-          title={articleDraftTitle}
-          body={articleDraftBody}
-          onTitleChange={setArticleDraftTitle}
-          onBodyChange={setArticleDraftBody}
-          onClose={closeArticleEditor}
-          onSave={handleArticleSave}
-        />
+        {toElement(
+          ArticleEditor({
+            visible: isArticleEditorVisible,
+            title: articleDraftTitle,
+            body: articleDraftBody,
+            onTitleChange: setArticleDraftTitle,
+            onBodyChange: setArticleDraftBody,
+            onClose: closeArticleEditor,
+            onSave: handleArticleSave,
+          }),
+        )}
         {editPostId && editingHasEvent && !editingScheduledPost && !editingServerDraft && (
           <Button onPress={() => router.push(`/events/${encodeURIComponent(editPostId)}`)}>
             {t('events.manage', { defaultValue: 'Manage event details and attendance' })}
           </Button>
         )}
-        <EventEditor
-          capacity={eventDraftCapacity}
-          onCapacityChange={setEventDraftCapacity}
-          visible={
-            isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft)
-          }
-          name={eventDraftName}
-          date={eventDraftDate}
-          location={eventDraftLocation}
-          description={eventDraftDescription}
-          onNameChange={setEventDraftName}
-          onDateChange={setEventDraftDate}
-          onLocationChange={setEventDraftLocation}
-          onDescriptionChange={setEventDraftDescription}
-          onClose={closeEventEditor}
-          onSave={handleEventSave}
-        />
-        <ArticleEditor
-          visible={Boolean(editingThreadArticleId)}
-          title={threadArticleDraftTitle}
-          body={threadArticleDraftBody}
-          onTitleChange={setThreadArticleDraftTitle}
-          onBodyChange={setThreadArticleDraftBody}
-          onClose={closeThreadArticleEditor}
-          onSave={saveThreadArticle}
-        />
+        {toElement(
+          EventEditor({
+            capacity: eventDraftCapacity,
+            onCapacityChange: setEventDraftCapacity,
+            visible:
+              isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft),
+            name: eventDraftName,
+            date: eventDraftDate,
+            location: eventDraftLocation,
+            description: eventDraftDescription,
+            onNameChange: setEventDraftName,
+            onDateChange: setEventDraftDate,
+            onLocationChange: setEventDraftLocation,
+            onDescriptionChange: setEventDraftDescription,
+            onClose: closeEventEditor,
+            onSave: handleEventSave,
+          }),
+        )}
+        {toElement(
+          ArticleEditor({
+            visible: Boolean(editingThreadArticleId),
+            title: threadArticleDraftTitle,
+            body: threadArticleDraftBody,
+            onTitleChange: setThreadArticleDraftTitle,
+            onBodyChange: setThreadArticleDraftBody,
+            onClose: closeThreadArticleEditor,
+            onSave: saveThreadArticle,
+          }),
+        )}
         {/* The article in a non-primary language: the same article, written again. */}
-        <ArticleEditor
-          visible={Boolean(variantArticleItemId)}
-          title={variantArticleTitle}
-          body={variantArticleBody}
-          onTitleChange={setVariantArticleTitle}
-          onBodyChange={setVariantArticleBody}
-          onClose={closeVariantArticleEditor}
-          onSave={saveVariantArticle}
-        />
-        <EventEditor
-          visible={Boolean(editingThreadEventId)}
-          name={threadEventDraftName}
-          date={threadEventDraftDate}
-          location={threadEventDraftLocation}
-          description={threadEventDraftDescription}
-          onNameChange={setThreadEventDraftName}
-          onDateChange={setThreadEventDraftDate}
-          onLocationChange={setThreadEventDraftLocation}
-          onDescriptionChange={setThreadEventDraftDescription}
-          onClose={closeThreadEventEditor}
-          onSave={saveThreadEvent}
-        />
+        {toElement(
+          ArticleEditor({
+            visible: Boolean(variantArticleItemId),
+            title: variantArticleTitle,
+            body: variantArticleBody,
+            onTitleChange: setVariantArticleTitle,
+            onBodyChange: setVariantArticleBody,
+            onClose: closeVariantArticleEditor,
+            onSave: saveVariantArticle,
+          }),
+        )}
+        {toElement(
+          EventEditor({
+            visible: Boolean(editingThreadEventId),
+            name: threadEventDraftName,
+            date: threadEventDraftDate,
+            location: threadEventDraftLocation,
+            description: threadEventDraftDescription,
+            onNameChange: setThreadEventDraftName,
+            onDateChange: setThreadEventDraftDate,
+            onLocationChange: setThreadEventDraftLocation,
+            onDescriptionChange: setThreadEventDraftDescription,
+            onClose: closeThreadEventEditor,
+            onSave: saveThreadEvent,
+          }),
+        )}
         {/* Who one box's post is by. Opened from that box's avatar — the thing
             that already shows the answer. */}
         <PublishAsDialog

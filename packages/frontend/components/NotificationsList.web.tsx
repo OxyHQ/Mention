@@ -1,10 +1,11 @@
-import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
+import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton.bloom';
 import { usePanelScrollContainer } from '@oxy.so/bloom/app-shell/hooks';
 import { VirtualList } from '@oxy.so/bloom/list';
 import type React from 'react';
 import { View } from 'react-native';
 import { useScrollRestoration } from '@oxy.so/bloom/scroll';
 import type { NotificationListItem } from '@/utils/groupNotifications';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface NotificationsListProps {
   /** Viewer and tab identity for web layout and scroll restoration. */
@@ -74,7 +75,7 @@ export function NotificationsList({
       ListFooterComponent={
         isFetchingMore ? (
           <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-            <NotificationSkeleton count={2} />
+            {toElement(NotificationSkeleton({ count: 2 }))}
           </View>
         ) : null
       }

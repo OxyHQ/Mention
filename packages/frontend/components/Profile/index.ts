@@ -17,19 +17,19 @@ export { useJustFollowed } from './hooks/useJustFollowed';
 export { useChannelWriters } from './hooks/useChannelWriters';
 
 // Components
-export { ProfileSkeleton } from './ProfileSkeleton';
+export { ProfileSkeleton } from './ProfileSkeleton.bloom';
 export { ProfileShell } from './ProfileShell';
 export { ProfilePageHeader } from './ProfilePageHeader';
 export { ProfileTabBarRow } from './ProfileTabBarRow';
 export { ProfileHeader } from './ProfileHeader';
 export { ChannelHeader, ChannelActions } from './ChannelHeader';
 export { ProfileStats } from './ProfileStats';
-export { ProfileMeta } from './ProfileMeta';
+export { ProfileMeta } from './ProfileMeta.bloom';
 export { ProfileCommunities } from './ProfileCommunities';
 export { ProfileTabs } from './ProfileTabs';
 export { ProfileWriters } from './ProfileWriters.bloom';
-export { PrivateBadge } from './PrivateBadge';
-export { AccountCategoryLine } from './AccountCategoryLine';
+export { PrivateBadge } from './PrivateBadge.bloom';
+export { AccountCategoryLine } from './AccountCategoryLine.bloom';
 export { ProfileContent } from './ProfileContent';
 
 // Re-export existing components

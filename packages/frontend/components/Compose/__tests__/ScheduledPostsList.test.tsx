@@ -3,7 +3,8 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { HydratedPost } from '@mention/shared-types';
 import { scheduledPostFixture } from '@/__fixtures__/scheduledPost';
-import ScheduledPostsList from '../ScheduledPostsList';
+import { ScheduledPostsList, type ScheduledPostsListProps } from '../ScheduledPostsList.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * Two properties matter on this row and neither is visible from reading it:
@@ -88,20 +89,22 @@ function post(overrides: Parameters<typeof scheduledPostFixture>[0] = {}): Hydra
   return scheduledPostFixture({ scheduledFor: SCHEDULED_AT, ...overrides });
 }
 
-function renderList(overrides: Partial<React.ComponentProps<typeof ScheduledPostsList>> = {}) {
+function renderList(overrides: Partial<ScheduledPostsListProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ScheduledPostsList
-        posts={[post()]}
-        isLoading={false}
-        isError={false}
-        onRetry={() => {}}
-        onPreview={() => {}}
-        onEdit={() => {}}
-        onCancel={async () => {}}
-        {...overrides}
-      />,
+      toElement(
+        ScheduledPostsList({
+          posts: [post()],
+          isLoading: false,
+          isError: false,
+          onRetry: () => {},
+          onPreview: () => {},
+          onEdit: () => {},
+          onCancel: async () => {},
+          ...overrides,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('ScheduledPostsList failed to render');

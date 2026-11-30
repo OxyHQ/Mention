@@ -1,0 +1,41 @@
+import { SEO } from "@/components/SEO"
+import { EmptyState } from "@/components/common/EmptyState"
+import { useRouter } from "@/lib/navigation/router"
+
+/// The app's one "this page does not exist" screen. Two routes reach it: the
+/// `+not-found` catch-all, and `[username]`, which doubles as the catch-all for
+/// unknown single-segment paths (`/whatever` is not `@`-prefixed, so it is not a
+/// profile). Both draw this, so a broken link looks the same wherever it lands:
+/// Bloom's empty state with its catalogue sticker, and one way out — home.
+public struct NotFoundScreen: View {
+  let router = useRouter()
+
+  var body: some View {
+    Group {
+      SEO(
+        // The server answers an unknown path with the app and a 200, so this
+        //          screen is what says "not a page": indexed, it is a soft 404.
+        title: String(localized: "seo.notFound.title"),
+        description: String(localized: "seo.notFound.description"),
+        robots: "noindex,follow",
+      )
+      VStack {
+        EmptyState(
+          sticker: "notFound",
+          title: String(localized: "notFound.title", defaultValue: "This page does not exist"),
+          subtitle: String(
+            localized: "notFound.subtitle",
+            defaultValue: "The link may be broken, or the page may have moved.",
+          ),
+          action: {
+            label: String(localized: "notFound.goHome", defaultValue: "Go to home"),
+            onPress: { router.replace("/") },
+          },
+        )
+      }
+      .flex("1")
+      .align(.center)
+      .justify(.center)
+    }
+  }
+}

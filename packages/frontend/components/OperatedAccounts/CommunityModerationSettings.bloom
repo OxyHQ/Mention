@@ -1,0 +1,22 @@
+import { useRouter } from "@/lib/navigation/router"
+
+/// A COMMUNITY's moderation that is Mention's: who is banned from posting in
+/// it. Its moderators are its Oxy account members, managed from the Members row
+/// Oxy's `AccountSettings` already shows — so only the bans are linked here. A
+/// channel has neither: it is published AS, not posted IN.
+public struct CommunityModerationSettings: View {
+  let accountId: String
+  let router = useRouter()
+
+  let openBans = { router.push("/communities/\(percentEncoded(accountId))/bans") }
+
+  var body: some View {
+    GroupedSection(
+      GroupedSectionItem(String(localized: "communities.bans"))
+        .leadingView(Icon(.forbid).size(.md).foregroundStyle(.muted))
+        .description(String(localized: "communities.settings.bansDescription"))
+        .onPress(openBans),
+    )
+    .title(String(localized: "communities.settings.moderation"))
+  }
+}

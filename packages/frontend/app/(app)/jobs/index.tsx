@@ -30,10 +30,12 @@ import { Storage } from '@/utils/storage';
 import { viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
 import { getNextJobPage } from '@/lib/jobPagination';
 import { jobsService, type MentionJobDiscoveryFilters } from '@/services/jobsService';
-import JobDiscoveryResultCard, {
+import {
+  JobDiscoveryResultCard,
   ExternalJobReportSheet,
-} from '@/components/Jobs/JobDiscoveryResultCard';
+} from '@/components/Jobs/JobDiscoveryResultCard.bloom';
 import { EmptyState } from '@/components/common/EmptyState';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const WORKPLACE_LABELS: Record<MentionJobWorkplaceType, string> = {
   onsite: 'On-site',
@@ -264,9 +266,9 @@ export default function JobsDiscoveryScreen() {
   );
 
   const reportJob = useCallback((job: JobSearchResult) => {
-    void presentSheet((surface) => (
-      <ExternalJobReportSheet clarityJobId={job.id} onClose={() => surface.dismiss()} />
-    ));
+    void presentSheet((surface) =>
+      toElement(ExternalJobReportSheet({ clarityJobId: job.id, onClose: () => surface.dismiss() })),
+    );
   }, []);
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = discoveryQuery;
@@ -422,13 +424,13 @@ export default function JobsDiscoveryScreen() {
   const renderRow = useCallback(
     ({ item }: { item: DiscoveryRow }) => {
       if (item.kind === 'result') {
-        return (
-          <JobDiscoveryResultCard
-            job={item.job}
-            isSaved={savedIds.has(item.job.id)}
-            onToggleSave={toggleSave}
-            onReport={reportJob}
-          />
+        return toElement(
+          JobDiscoveryResultCard({
+            job: item.job,
+            isSaved: savedIds.has(item.job.id),
+            onToggleSave: toggleSave,
+            onReport: reportJob,
+          }),
         );
       }
 

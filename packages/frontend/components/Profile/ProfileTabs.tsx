@@ -27,7 +27,7 @@ import { ListCard, type ListCardData } from '@/components/ListCard';
 import { starterPacksService } from '@/services/starterPacksService';
 import { listsService } from '@/services/listsService';
 import { jobsService } from '@/services/jobsService';
-import OrganizationJobRow from '@/components/Jobs/OrganizationJobRow';
+import { OrganizationJobRow } from '@/components/Jobs/OrganizationJobRow.bloom';
 import { useOperatesAccount } from './hooks/useOperatesAccount';
 import type { FeedType, MentionJobPosting } from '@mention/shared-types';
 import type { ProfileTabsProps } from './types';
@@ -498,7 +498,7 @@ const ProfileJobs = memo(function ProfileJobs({
           containerStyle={{ minHeight: 200 }}
         />
       ) : (
-        jobs.map((job) => <OrganizationJobRow key={job.id} job={job} />)
+        jobs.map((job) => toElement(OrganizationJobRow({ job }), job.id))
       )}
     </View>
   );

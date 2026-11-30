@@ -24,7 +24,8 @@ import {
 } from '@mention/shared-types/job';
 import JobLocationField from '@/components/Jobs/JobLocationField';
 import type { JobForm } from '@/components/Jobs/jobForm';
-import JobCurrencyField from '@/components/Jobs/JobCurrencyField';
+import { JobCurrencyField } from '@/components/Jobs/JobCurrencyField.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const WORKPLACE_LABELS: Record<MentionJobWorkplaceType, string> = {
   onsite: 'On-site',
@@ -186,7 +187,7 @@ export function JobFormFields({ form }: { form: JobForm }) {
           </View>
         </View>
         <View className="mt-2">
-          <JobCurrencyField value={salaryCurrency} onChange={setSalaryCurrency} />
+          {toElement(JobCurrencyField({ value: salaryCurrency, onChange: setSalaryCurrency }))}
         </View>
         <View className="mt-2">
           <SegmentedControl

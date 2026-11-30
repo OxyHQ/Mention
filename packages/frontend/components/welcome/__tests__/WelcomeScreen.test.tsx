@@ -76,7 +76,7 @@ jest.mock('@oxy.so/bloom/page-footer', () => ({
   ),
 }));
 
-import { WelcomeScreen } from '../WelcomeScreen';
+import { WelcomeScreen } from '../WelcomeScreen.bloom';
 
 function press(renderer: ReactTestRenderer, label: string) {
   const node = renderer.root.findAll(

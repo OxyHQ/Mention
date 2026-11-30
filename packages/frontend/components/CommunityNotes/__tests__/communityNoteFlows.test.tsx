@@ -4,7 +4,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { CommunityNoteSummary, HydratedPostSummary } from '@mention/shared-types';
 import { presentSheet } from '@/utils/sheet';
 import { AboutNoteSheet } from '../AboutNoteSheet';
-import { CommunityNotesScreen } from '../CommunityNotesScreen';
+import { CommunityNotesScreen } from '../CommunityNotesScreen.bloom';
 import { NoteSubmittedSheet } from '../NoteSubmittedSheet';
 import { WritingTipsSheet } from '../WritingTipsSheet';
 import { useCommunityNoteSheets } from '../useCommunityNoteSheets';
