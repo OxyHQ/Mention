@@ -306,6 +306,15 @@ Three things prevent it, and none is sufficient alone:
 - Liveness: `GET /health/live`.
 - Readiness: `GET /health/ready`; it checks `postgres`, `migrations` and `redis`,
   and nothing else — a task that fails readiness is failing one of those three.
+  A new task answers 503 with `phase: "warming"` for its boot warm-up (at most
+  5 s, `packages/backend/src/runtime/warmup.ts`) before its first 200.
+- Draining: the edge ALB closes a draining task's WebSockets when the target
+  group's 60 s deregistration delay ends, before ECS sends SIGTERM. The backend
+  reads the ALB's health checks stopping as the start of that drain and closes
+  its sockets at random moments within it
+  (`packages/backend/src/runtime/socketDrain.ts`), so clients
+  do not all reconnect in the same second. Keep `DEREGISTRATION_DELAY_MS` there
+  equal to the target group's delay.
 - Redis degradation does not fail HTTP readiness, but singleton workers never
   claim leadership without their distributed lock.
 - GitHub authenticates to AWS with OIDC. Runtime secrets are stored in SSM and
