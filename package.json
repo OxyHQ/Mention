@@ -31,7 +31,7 @@
     }
   },
   "scripts": {
-    "prepare": "node scripts/install-git-hooks.mjs",
+    "prepare": "node scripts/install-git-hooks.mjs || true",
     "verify": "bun scripts/pre-push.mjs --all",
     "dev": "bun run --no-orphans --filter '*' dev",
     "dev:frontend": "bun run --no-orphans --cwd packages/frontend dev",
