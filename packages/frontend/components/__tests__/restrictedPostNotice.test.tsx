@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice';
+import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/admonition', () => ({
@@ -12,7 +13,7 @@ jest.mock('@oxy.so/bloom/admonition', () => ({
 const render = (status: string | undefined) => {
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(<RestrictedPostNotice status={status} />);
+    tree = create(toElement(RestrictedPostNotice({ status })));
   });
   return tree;
 };

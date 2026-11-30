@@ -8,6 +8,7 @@ import { CommunityNotesScreen } from '../CommunityNotesScreen';
 import { NoteSubmittedSheet } from '../NoteSubmittedSheet';
 import { WritingTipsSheet } from '../WritingTipsSheet';
 import { useCommunityNoteSheets } from '../useCommunityNoteSheets';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The community-note flows around the forms: the explainer sheets, the hub,
@@ -298,22 +299,20 @@ describe('CommunityNoteCard actions', () => {
     '@/utils/openExternalLink',
   );
   const { CommunityNoteCard } =
-    jest.requireActual<typeof import('../CommunityNoteCard')>('../CommunityNoteCard');
+    jest.requireActual<typeof import('../CommunityNoteCard.bloom')>('../CommunityNoteCard.bloom');
 
   it('under a post: expands a long note, opens its first source and the about sheet', () => {
     const onPressAbout = jest.fn();
     const tree = render(
-      <CommunityNoteCard
-        note={note({
+      toElement(CommunityNoteCard({ note: note({
           text: 'y'.repeat(300),
           sourceUrls: ['https://a.example', 'https://b.example'],
-        })}
-        onPressAbout={onPressAbout}
-      />,
+        }), onPressAbout })),
     );
     pressText(tree, 'y'.repeat(300));
     expect(texts(tree)).not.toContain('Show more');
-    pressText(tree, 'Sources ({{count}})');
+    // The `.bloom` card's label is the en catalog's, interpolated (i18next's mock left `{{count}}`).
+    pressText(tree, 'Sources (2)');
     expect(openExternalLink).toHaveBeenCalledWith('https://a.example');
     pressText(tree, 'About this note');
     expect(onPressAbout).toHaveBeenCalled();
@@ -321,7 +320,7 @@ describe('CommunityNoteCard actions', () => {
 
   it('for a rater: opens a cited source and sends either rating', () => {
     const onRate = jest.fn();
-    const tree = render(<CommunityNoteCard note={note()} variant="rate" onRate={onRate} />);
+    const tree = render(toElement(CommunityNoteCard({ note: note(), variant: "rate", onRate })));
     pressText(tree, 'example.com/a');
     expect(openExternalLink).toHaveBeenCalledWith('https://example.com/a');
     pressText(tree, 'Not helpful');

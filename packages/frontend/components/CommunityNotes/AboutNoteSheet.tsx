@@ -6,7 +6,8 @@ import { RiThumbUpLine } from '@oxy.so/bloom/icons/RiThumbUpLine';
 import type { CommunityNoteRating, CommunityNoteSummary } from '@mention/shared-types';
 import { NoteSheetHeader } from './NoteSheetHeader';
 import { NoteTipList } from './NoteTipList';
-import { CommunityNoteCard } from './CommunityNoteCard';
+import { CommunityNoteCard } from './CommunityNoteCard.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 interface AboutNoteSheetProps {
   note: CommunityNoteSummary;
@@ -25,7 +26,7 @@ export function AboutNoteSheet({ note, onRate, onClose }: AboutNoteSheetProps) {
         onClose={onClose}
       />
       <ScrollView className="flex-1" contentContainerClassName="gap-6 px-5 pb-6">
-        <CommunityNoteCard note={note} variant="rate" onRate={onRate} />
+        {toElement(CommunityNoteCard({ note, variant: "rate", onRate }))}
         <NoteTipList
           tips={[
             {

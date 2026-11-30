@@ -14,8 +14,9 @@ import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { EmptyState } from '@/components/common/EmptyState';
 import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
-import { CommunityNoteCard } from './CommunityNoteCard';
+import { CommunityNoteCard } from './CommunityNoteCard.bloom';
 import { useCommunityNoteSheets, type CommunityNoteWriteHandlers } from './useCommunityNoteSheets';
+import { toElement } from '@oxy.so/bloom-language';
 
 /** A note together with the post it is about. */
 export interface CommunityNoteEntry {
@@ -152,18 +153,12 @@ export function CommunityNotesScreen({
                 <PostItem post={post} isNested openPostEngagement={openPostEngagement} />
               </View>
               <View className="px-4">
-                <CommunityNoteCard
-                  note={note}
-                  variant="rate"
-                  onRate={
-                    tab === 'notes' || !sheets.canRate
+                {toElement(CommunityNoteCard({ note, variant: "rate", onRate: tab === 'notes' || !sheets.canRate
                       ? undefined
                       : (rating) =>
                           sheets.openRateReasons(note, rating, (done) =>
                             setLocalRatings((current) => ({ ...current, [note.id]: done })),
-                          )
-                  }
-                />
+                          ) }))}
                 {tab === 'notes' ? (
                   <Text className="text-muted-foreground mt-2 text-[13px]">
                     {statusLabel(note.status, t)}

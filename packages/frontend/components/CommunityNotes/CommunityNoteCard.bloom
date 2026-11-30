@@ -1,0 +1,205 @@
+import { readerKeys, useReaderFlag } from "@/stores/readerStateStore"
+import { openExternalLink } from "@/utils/openExternalLink"
+import { type CommunityNoteRating, type CommunityNoteSummary } from "@mention/shared-types"
+
+// `post`: the note as every reader sees it under a post — collapsed body,
+// Sources and "About this note".
+// `rate`: the note as a rater sees it — full body, its sources as links, and
+// the Helpful / Not helpful choice.
+
+/// Past this many characters a note collapses to three lines under a post.
+private let COLLAPSED_NOTE_CHARS = 140
+
+/// A source URL as the note prints it: host and path, no scheme or `www.`.
+private func displayUrl(_ url: String) -> String {
+  url.replacing(try! Regex("^https?:\\/\\/(www\\.)?"), with: "")
+}
+
+/// A community note — reader-written context under a post (see
+/// `@mention/shared-types` `communityNotes.ts`; CrowdSource owns the note).
+///
+/// It never names who wrote it: the byline is the community, by design.
+public struct CommunityNoteCard: View {
+  let note: CommunityNoteSummary
+  var variant: "post" | "rate" = "post"
+  var onPressAbout: (() -> Unit)? = none
+  var onRate: ((CommunityNoteRating) -> Unit)? = none
+
+  // Held by the NOTE (`readerStateStore`), not the card: in a feed the card is
+  // drawn by a recycled row, and a card-held boolean opened the next post's
+  // note and folded this one shut after a scroll away and back.
+  let (expanded, toggleExpanded) = useReaderFlag(readerKeys.communityNote(note.id))
+  let isRate = variant == "rate"
+
+  // Measuring rendered lines is unreliable on web (`onTextLayout` does not
+  // fire), so "long" is decided by length: past this a note needs 3+ lines at
+  // the narrowest column the card renders in.
+  let isLong = note.text.utf16.count > COLLAPSED_NOTE_CHARS
+  let collapsed = !isRate && !expanded && isLong
+
+  var body: some View {
+    VStack {
+      if isRate {
+        HStack(alignment: .center) {
+          Icon(.team).size(.sm).foreground(.muted)
+          RawText(
+            note.status == "needs_ratings" ? String(
+              localized: "communityNotes.card.needsRatings",
+              defaultValue: "More people need to rate",
+            ) : String(localized: "communityNotes.card.title", defaultValue: "Community note"),
+          )
+          .foreground(.foreground)
+          .flex("1")
+          .font("14")
+          .weight(.semibold)
+        }
+        .spacing(.sm)
+      } else {
+        VStack {
+          RawText(String(localized: "communityNotes.card.title", defaultValue: "Community note"))
+          .foregroundStyle(.foreground)
+          .font("14")
+          .weight(.bold)
+          RawText(
+            String(
+              localized: "communityNotes.card.byline",
+              defaultValue: "Written by people on Mention",
+            ),
+          )
+          .foregroundStyle(.muted)
+          .font(.xs)
+        }
+      }
+      VStack {
+        RawText(note.text)
+        .foregroundStyle(.foreground)
+        .font("14")
+        .leading("20px")
+        .lineLimit(collapsed ? 3 : none)
+        if collapsed {
+          RawText(String(localized: "communityNotes.card.more", defaultValue: "Show more"))
+          .foregroundStyle(.primary)
+          .font("14")
+          .weight(.semibold)
+        }
+      }
+      .disabled(!collapsed)
+      .onPress(toggleExpanded)
+      if isRate {
+        for url in note.sourceUrls {
+          VStack { RawText(displayUrl(url)).foregroundStyle(.primary).font("14").lineLimit(2) }
+          .onPress { openExternalLink(url) }
+          .hitSlop(.sm)
+          .id(url)
+        }
+      }
+      if isRate {
+        if note.viewerRating != none {
+          RawText(
+            note.viewerRating == "helpful" ? String(
+              localized: "communityNotes.card.ratedHelpful",
+              defaultValue: "You rated this note helpful",
+            ) : String(
+              localized: "communityNotes.card.ratedNotHelpful",
+              defaultValue: "You rated this note not helpful",
+            ),
+          )
+          .foregroundStyle(.muted)
+          .font(.sm)
+        } else if let onRate = onRate {
+          HStack {
+            HStack {
+              Icon(.thumbDown).size(.sm).foregroundStyle(.foreground)
+              RawText(
+                String(localized: "communityNotes.card.notHelpful", defaultValue: "Not helpful"),
+              )
+              .foregroundStyle(.foreground)
+              .font("14")
+              .weight(.semibold)
+            }
+            .padding(.vertical, .sm)
+            .background(.background)
+            .border(.border, .thin)
+            .corner(.infinite)
+            .flex("1")
+            .align(.center)
+            .justify(.center)
+            .spacing("6")
+            .when(.pressed, { v in v.opacity("70") })
+            .onPress { onRate("not_helpful") }
+            HStack {
+              Icon(.thumbUp).size(.sm).foregroundStyle(.foreground)
+              RawText(String(localized: "communityNotes.card.helpful", defaultValue: "Helpful"))
+              .foregroundStyle(.foreground)
+              .font("14")
+              .weight(.semibold)
+            }
+            .padding(.vertical, .sm)
+            .background(.background)
+            .border(.border, .thin)
+            .corner(.infinite)
+            .flex("1")
+            .align(.center)
+            .justify(.center)
+            .spacing("6")
+            .when(.pressed, { v in v.opacity("70") })
+            .onPress { onRate("helpful") }
+          }
+          .margin(.top, .xs)
+          .spacing(.sm)
+        }
+      } else {
+        HStack {
+          if note.sourceUrls.count > 0 {
+            HStack {
+              Icon(.linkM).size("14").foregroundStyle(.foreground)
+              RawText(
+                note.sourceUrls.count > 1 ? String(
+                  localized: "communityNotes.card.sourcesCount",
+                  count: note.sourceUrls.count,
+                  defaultValue: "Sources ({count})",
+                ) : String(localized: "communityNotes.card.source", defaultValue: "Source"),
+              )
+              .foregroundStyle(.foreground)
+              .font(.sm)
+              .weight(.semibold)
+            }
+            .padding(.horizontal, .md)
+            .padding(.vertical, "6")
+            .background(.background)
+            .corner(.infinite)
+            .align(.center)
+            .spacing(.xs)
+            .when(.pressed, { v in v.opacity("70") })
+            .onPress { openExternalLink(note.sourceUrls[0]) }
+          }
+          if let onPressAbout = onPressAbout {
+            HStack {
+              Icon(.information).size("14").foregroundStyle(.foreground)
+              RawText(
+                String(localized: "communityNotes.card.about", defaultValue: "About this note"),
+              )
+              .foregroundStyle(.foreground)
+              .font(.sm)
+              .weight(.semibold)
+            }
+            .padding(.horizontal, .md)
+            .padding(.vertical, "6")
+            .background(.background)
+            .corner(.infinite)
+            .align(.center)
+            .spacing(.xs)
+            .when(.pressed, { v in v.opacity("70") })
+            .onPress(onPressAbout)
+          }
+        }
+        .wrap()
+        .spacing(.sm)
+      }
+    }
+    .padding(.all, .md)
+    .background(.mutedFill)
+    .corner(.lg)
+    .spacing(.sm)
+  }
+}

@@ -1,5 +1,5 @@
-import { showActionMenu } from '@/components/common/ActionMenu';
-import { showRepostMenu } from '@/components/Feed/showRepostMenu';
+import { showActionMenu } from '@/components/common/ActionMenu.bloom';
+import { showRepostMenu } from '@/components/Feed/showRepostMenu.bloom';
 import { getTrendBadge } from '@/components/trending/trendBadge';
 import { appI18n, initializeI18n } from '@/lib/i18n';
 import es from '@/locales/es.json';
@@ -9,7 +9,7 @@ import es from '@/locales/es.json';
  * words follow the language the app is in then, i18next's `count` included.
  */
 
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: jest.fn() }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: jest.fn() }));
 jest.mock('@/utils/storage', () => ({ Storage: { get: jest.fn(async () => 'en-US') } }));
 jest.mock('@oxy.so/core/logger', () => ({ logger: { error: jest.fn() } }));
 

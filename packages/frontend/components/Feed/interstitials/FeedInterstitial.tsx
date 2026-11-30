@@ -4,7 +4,8 @@ import { SimilarAccountsInterstitial } from './SimilarAccountsInterstitial';
 import { SuggestedFeedsInterstitial } from './SuggestedFeedsInterstitial';
 import { SuggestedStarterPacksInterstitial } from './SuggestedStarterPacksInterstitial';
 import { SuggestedUsersInterstitial } from './SuggestedUsersInterstitial';
-import { TrendingTopicsInterstitial } from './TrendingTopicsInterstitial';
+import { TrendingTopicsInterstitial } from './TrendingTopicsInterstitial.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 interface FeedInterstitialProps {
   /** The PLACEMENT the server planned: which kind of card, anchored where. */
@@ -73,11 +74,7 @@ export default function FeedInterstitial({
       );
     case 'trendingTopics':
       return (
-        <TrendingTopicsInterstitial
-          ordinal={ordinal}
-          slotKey={slot.key}
-          feedDescriptor={feedDescriptor}
-        />
+        toElement(TrendingTopicsInterstitial({ ordinal, slotKey: slot.key, feedDescriptor }))
       );
   }
 }

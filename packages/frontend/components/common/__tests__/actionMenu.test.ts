@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { buildMenuGroups, type ActionMenuAction } from '@/components/common/actionMenuGroups';
@@ -74,7 +74,8 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       sourceFiles(full, out);
-    } else if (/\.tsx?$/.test(entry)) {
+    } else if (/\.(tsx?|bloom)$/.test(entry) && !entry.endsWith('.d.bloom.ts')) {
+      // A module migrated to Bloom is its `.bloom` file.
       out.push(full);
     }
   }
@@ -98,7 +99,8 @@ describe('action menu wiring', () => {
   it('routes every imperative menu through showActionMenu', () => {
     const callers = files
       .filter((file) => /showActionMenu\(/.test(readFileSync(file, 'utf8')))
-      .map((f) => f.slice(FRONTEND.length + 1))
+      // By module: a migrated caller is its `.bloom` file.
+      .map((f) => f.slice(FRONTEND.length + 1).replace(/\.bloom$/, '.tsx'))
       // The definition itself, not a caller.
       .filter((f) => f !== join('components', 'common', 'ActionMenu.tsx'));
 
@@ -115,10 +117,9 @@ describe('action menu wiring', () => {
   });
 
   it('uses an owned menu for notification long presses', () => {
-    const source = readFileSync(
-      join(FRONTEND, 'components', 'notifications', 'NotificationItem.tsx'),
-      'utf8',
-    );
+    const at = join(FRONTEND, 'components', 'notifications', 'NotificationItem');
+    // Migrated to Bloom, the item is read from its `.bloom` file.
+    const source = readFileSync(existsSync(`${at}.tsx`) ? `${at}.tsx` : `${at}.bloom`, 'utf8');
     expect(source).toMatch(/showCancelableActionMenu\(/);
   });
 
@@ -128,7 +129,9 @@ describe('action menu wiring', () => {
   // Presented on Bloom's one surface stack (no app-local host to mount twice),
   // as a responsive Dialog: a centered card from md up, a sheet below.
   it('is a responsive surface, presented like every other sheet', () => {
-    const source = readFileSync(join(FRONTEND, 'components', 'common', 'ActionMenu.tsx'), 'utf8');
+    // Migrated to Bloom, the menu is read from its `.bloom` file.
+    const at = join(FRONTEND, 'components', 'common', 'ActionMenu');
+    const source = readFileSync(existsSync(`${at}.bloom`) ? `${at}.bloom` : `${at}.tsx`, 'utf8');
 
     expect(source).toMatch(/presentSheet\(/);
   });

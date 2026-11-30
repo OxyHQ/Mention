@@ -10,7 +10,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import Feed from '@/components/Feed/Feed';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
-import { showRepostMenu } from '@/components/Feed/showRepostMenu';
+import { showRepostMenu } from '@/components/Feed/showRepostMenu.bloom';
 import { FollowButton } from '@/components/FollowButton';
 import PostActions from '@/components/Post/PostActions';
 import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';

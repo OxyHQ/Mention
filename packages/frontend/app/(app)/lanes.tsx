@@ -28,7 +28,7 @@ import {
 import { EmptyState } from '@/components/common/EmptyState';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { confirmDialog } from '@/utils/alerts';
-import { showActionMenu } from '@/components/common/ActionMenu';
+import { showActionMenu } from '@/components/common/ActionMenu.bloom';
 import type { ActionMenuAction } from '@/components/common/actionMenuGroups';
 import { getErrorMessage } from '@/utils/apiError';
 import { lanesService } from '@/services/lanesService';

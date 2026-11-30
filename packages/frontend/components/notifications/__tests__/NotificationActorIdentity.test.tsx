@@ -110,7 +110,7 @@ jest.mock('../notificationDescriptors', () => ({
 }));
 jest.mock('@/lib/utils', () => ({ cn: (...args: unknown[]) => args.filter(Boolean).join(' ') }));
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn(), presentCancelableSheet: jest.fn() }));
-jest.mock('@/components/common/ActionMenu', () => ({
+jest.mock('@/components/common/ActionMenu.bloom', () => ({
   showActionMenu: jest.fn(),
   showCancelableActionMenu: jest.fn(),
 }));

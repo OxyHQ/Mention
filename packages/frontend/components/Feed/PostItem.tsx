@@ -26,10 +26,10 @@ import PostContentText from '../Post/PostContentText';
 import PostLaneChip from '../Post/PostLaneChip';
 import PostCrosspostRow from '../Post/PostCrosspostRow';
 import PostCommunityRow from '../Post/PostCommunityRow';
-import ContentWarning from '../Post/ContentWarning';
+import { ContentWarning } from '../Post/ContentWarning.bloom';
 import { postContentWarning } from '@/utils/postWarning';
-import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
-import PostCorrectionNotice from '../Post/PostCorrectionNotice';
+import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard.bloom';
+import { PostCorrectionNotice } from '../Post/PostCorrectionNotice.bloom';
 import PostActions from '../Post/PostActions';
 import PostDetailStats from '../Post/PostDetailStats';
 import PostLocation from '../Post/PostLocation';
@@ -39,7 +39,7 @@ import { RiCornerDownRightLine } from '@oxy.so/bloom/icons/RiCornerDownRightLine
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import { usePostInteractions } from './postInteractions';
-import { showRepostMenu } from './showRepostMenu';
+import { showRepostMenu } from './showRepostMenu.bloom';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
 import { useColorTokens } from '@oxy.so/bloom/theme';
@@ -71,6 +71,7 @@ import {
 } from '@/utils/postReplies';
 import { resolveReplyContextRow } from '@/utils/replyContextRow';
 import { openExternalLink } from '@/utils/openExternalLink';
+import { toElement } from '@oxy.so/bloom-language';
 
 // Lazy load modals/sheets only when the user opens them.
 // The menu's rows pull in the whole action service graph (mute, report, lanes,
@@ -1009,11 +1010,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const postBody = (
     <>
       {spoilerText ? (
-        <ContentWarning
-          text={spoilerText}
-          revealed={isContentWarningOpen}
-          onToggle={toggleContentWarning}
-        />
+        toElement(ContentWarning({ text: spoilerText, revealed: isContentWarningOpen, onToggle: toggleContentWarning }))
       ) : null}
       {content.title && !isContentGated ? (
         <BloomText
@@ -1053,7 +1050,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
         />
       ) : null}
       {corrections && viewPostId && !isContentGated ? (
-        <PostCorrectionNotice postId={viewPostId} count={corrections.count} />
+        toElement(PostCorrectionNotice({ postId: viewPostId, count: corrections.count }))
       ) : null}
     </>
   );
@@ -1273,7 +1270,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
                 // Below everything the author posted, above the actions: the
                 // note is context ABOUT the post, never part of it.
                 <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <CommunityNoteCard note={communityNote} onPressAbout={openCommunityNoteAbout} />
+                  {toElement(CommunityNoteCard({ note: communityNote, onPressAbout: openCommunityNoteAbout }))}
                 </View>
               )}
 

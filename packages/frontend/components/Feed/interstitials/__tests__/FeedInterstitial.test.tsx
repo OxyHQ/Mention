@@ -35,9 +35,10 @@ import { SimilarAccountsInterstitial } from '../SimilarAccountsInterstitial';
 import { SuggestedFeedsInterstitial } from '../SuggestedFeedsInterstitial';
 import { SuggestedStarterPacksInterstitial } from '../SuggestedStarterPacksInterstitial';
 import { SuggestedUsersInterstitial } from '../SuggestedUsersInterstitial';
-import { TrendingTopicsInterstitial } from '../TrendingTopicsInterstitial';
+import { TrendingTopicsInterstitial } from '../TrendingTopicsInterstitial.bloom';
 import { resetReaderState } from '@/stores/readerStateStore';
 import { openAccountStore, signInAs, signOutForTests } from '@/test-support/accountScope';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * Render + telemetry tests for the four feed recommendation bands.
@@ -1438,7 +1439,7 @@ describe('TrendingTopicsInterstitial', () => {
   it('renders NOTHING when the store has no trends', async () => {
     mockTrends = [];
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
 
     expect(renderer.toJSON()).toBeNull();
   });
@@ -1446,7 +1447,7 @@ describe('TrendingTopicsInterstitial', () => {
   it('renders nothing below the minimum of 4', async () => {
     mockTrends = trendItems(3);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
 
     expect(renderer.toJSON()).toBeNull();
   });
@@ -1458,15 +1459,34 @@ describe('TrendingTopicsInterstitial', () => {
     mockTrends = trendItems(4);
     mockStartPolling.mockClear();
 
-    await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
 
     expect(mockStartPolling).toHaveBeenCalled();
+  });
+
+  it('holds its polling lease while mounted and gives it back on unmount', async () => {
+    mockTrends = trendItems(4);
+    mockStartPolling.mockClear();
+    mockStopPolling.mockClear();
+
+    const renderer = await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    // The lease is taken once and kept: polling runs as long as the band is on screen.
+    expect(mockStartPolling).toHaveBeenCalledTimes(1);
+    expect(mockStopPolling).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+    renderers.splice(renderers.indexOf(renderer), 1);
+    expect(mockStopPolling).toHaveBeenCalledTimes(1);
+    expect(mockStopPolling).toHaveBeenCalledWith(1);
   });
 
   it('paints the position in the RENDERED list, never the batch-wide rank', async () => {
     mockTrends = trendItems(4);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
     const text = renderedText(renderer);
 
     expect(text).toContain(TITLES.trendingTopics);
@@ -1486,7 +1506,7 @@ describe('TrendingTopicsInterstitial', () => {
   it('lays the trends out as a carousel of trend-width cards', async () => {
     mockTrends = trendItems(4);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
 
     expect(horizontalScrollers(renderer)).toHaveLength(1);
     expect(suggestionSlideWidths(renderer)).toEqual(Array(4).fill(220));
@@ -1497,7 +1517,7 @@ describe('TrendingTopicsInterstitial', () => {
     mockTrends = trendItems(6);
     mockHiddenTrendIds = ['t2'];
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
     const text = renderedText(renderer);
 
     expect(text).not.toContain('Topic 2');
@@ -1509,7 +1529,7 @@ describe('TrendingTopicsInterstitial', () => {
   it('reports one `seen` per trend when the CARD is seen — not on mere mount', async () => {
     mockTrends = trendItems(4);
 
-    await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
 
     // Painted but not yet seen: a card below the fold must not inflate the
     // denominator of the click/seen ratio.
@@ -1529,7 +1549,7 @@ describe('TrendingTopicsInterstitial', () => {
   it('reports a press to BOTH endpoints, and never to the post-interaction one', async () => {
     mockTrends = trendItems(4);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
     press(trendRowPressables(renderer)[1]);
 
     // The card click compares this card against the other card kinds…

@@ -40,7 +40,7 @@ import { isPostWarned } from '@/utils/postWarning';
 import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { presentCancelableSheet } from '@/utils/sheet';
-import { showCancelableActionMenu } from '@/components/common/ActionMenu';
+import { showCancelableActionMenu } from '@/components/common/ActionMenu.bloom';
 import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
 import { feedService } from '@/services/feedService';

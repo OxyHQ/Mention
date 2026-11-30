@@ -15,9 +15,10 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NewPostsPill } from '@/components/Feed/NewPostsPill';
+import { NewPostsPill } from '@/components/Feed/NewPostsPill.bloom';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { benchTrends } from './feedFixture';
+import { toElement } from '@oxy.so/bloom-language';
 
 /** The home header's height under the status bar, where the feed floats its pill (approximate). */
 const PILL_TOP = 64;
@@ -38,7 +39,7 @@ export function FeedBenchEntry() {
       pointerEvents="box-none"
       style={{ position: 'absolute', left: 0, right: 0, top: insets.top + PILL_TOP }}
     >
-      <NewPostsPill count={pillCount} overflow={false} onPress={() => setPillCount(0)} />
+      {toElement(NewPostsPill({ count: pillCount, overflow: false, onPress: () => setPillCount(0) }))}
     </View>
   );
 }

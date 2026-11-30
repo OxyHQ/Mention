@@ -2,9 +2,10 @@ import type React from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { CommunityNoteSummary } from '@mention/shared-types';
-import { CommunityNoteCard } from '../CommunityNoteCard';
+import { CommunityNoteCard } from '../CommunityNoteCard.bloom';
 import { RateNoteSheet } from '../RateNoteSheet';
 import { WriteNoteSheet } from '../WriteNoteSheet';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The community-note surfaces a reader touches: the note under a post, the
@@ -126,27 +127,27 @@ beforeAll(() => {
 describe('CommunityNoteCard', () => {
   it('collapses a long note under a post and offers to show more', () => {
     const tree = render(
-      <CommunityNoteCard note={note({ text: 'x'.repeat(300) })} onPressAbout={() => {}} />,
+      toElement(CommunityNoteCard({ note: note({ text: 'x'.repeat(300) }), onPressAbout: () => {} })),
     );
     expect(texts(tree)).toContain('Show more');
     expect(texts(tree)).toContain('About this note');
   });
 
   it('shows a short note whole, with no "show more"', () => {
-    const tree = render(<CommunityNoteCard note={note()} />);
+    const tree = render(toElement(CommunityNoteCard({ note: note() })));
     expect(texts(tree)).not.toContain('Show more');
   });
 
   it('offers Helpful / Not helpful only where a rating can be given', () => {
     const onRate = jest.fn();
-    const rateable = render(<CommunityNoteCard note={note()} variant="rate" onRate={onRate} />);
+    const rateable = render(toElement(CommunityNoteCard({ note: note(), variant: "rate", onRate })));
     expect(texts(rateable)).toEqual(expect.arrayContaining(['Helpful', 'Not helpful']));
 
-    const readOnly = render(<CommunityNoteCard note={note()} variant="rate" />);
+    const readOnly = render(toElement(CommunityNoteCard({ note: note(), variant: "rate" })));
     expect(texts(readOnly)).not.toContain('Helpful');
 
     const alreadyRated = render(
-      <CommunityNoteCard note={note({ viewerRating: 'helpful' })} variant="rate" onRate={onRate} />,
+      toElement(CommunityNoteCard({ note: note({ viewerRating: 'helpful' }), variant: "rate", onRate })),
     );
     expect(texts(alreadyRated)).toContain('You rated this note helpful');
     expect(texts(alreadyRated)).not.toContain('Helpful');
