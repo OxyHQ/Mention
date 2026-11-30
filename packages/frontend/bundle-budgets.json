@@ -24,6 +24,7 @@
     "Bloom's settings dialog loads with Mention's (screens outside it use settings-modal/rows)": "/node_modules/@oxy\\.so/bloom/lib/module/settings-modal/SettingsModalBase\\.js$",
     "The notification validators (types/validation, on lib/shapeCheck since zod left the app) load on first use, behind lib/notificationValidation's one import()": "/packages/frontend/(types/validation|lib/shapeCheck)\\.ts$",
     "Alia's chat sheet loads with the first Ask Alia (@gemies/sdk/ask loads it lazily)": "/node_modules/@gemies/sdk/src/components/GemieChatSheet\\.tsx$",
-    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$"
+    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$",
+    "Every insights surface (post insights sheet, dashboard, weekly recap) is one chunk (components/insights/insightsScreens), with the chart cards only it draws": "/node_modules/@oxy\\.so/bloom/lib/module/chart-cards/(index|RadarChartCard|ContributionsCard|SleepScoreCard|StepsCard|StageBarsCard|HeatmapChartCard)\\.js$"
   }
 }
