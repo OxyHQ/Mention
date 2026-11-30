@@ -11,7 +11,7 @@ import { Link, type Href } from '@/lib/navigation/router';
 import { formatDuration } from '@/utils/formatDuration';
 import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
-import { isVideoWarned, videoContentWarning } from './videoWarning';
+import { isPostWarned, postContentWarning } from '@/utils/postWarning';
 import type { VideoPreview } from './watchVideo';
 
 export function VideoPreviewCard({
@@ -29,7 +29,7 @@ export function VideoPreviewCard({
   const handle = getNormalizedUserHandle(post.user);
   const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
   const title =
-    videoContentWarning(post) ||
+    postContentWarning(post) ||
     videoTitleText(post.content.title) ||
     videoTitleText(post.content.text) ||
     author ||
@@ -56,7 +56,7 @@ export function VideoPreviewCard({
         <View
           className={`${thumbnailSize} w-full items-center justify-center overflow-hidden rounded-xl bg-muted`}
         >
-          {!poster || isVideoWarned(post) ? (
+          {!poster || isPostWarned(post) ? (
             <RiVideoLine size="md" color="currentColor" />
           ) : clip ? (
             <Image source={poster} contentFit="cover" style={{ width: '100%', height: '100%' }} />

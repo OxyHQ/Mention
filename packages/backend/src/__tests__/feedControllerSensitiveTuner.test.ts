@@ -77,6 +77,7 @@ import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { userSettings } from '../db/schema/userProfile';
 import { ensureUserSettings, updateUserSettings } from '../db/userProfile/userSettingsRepository';
 import { mtnFeedController } from '../mtn/controllers/feed.controller';
+import { federatedProfileSync } from '../connectors/federatedProfileSync';
 
 interface MockRes {
   statusCode: number;
@@ -253,5 +254,122 @@ describe('MtnFeedController.getFeed → sensitive content tuner (viewer preferen
 
     const body = res.body as { data: { items: Array<{ id: string }> } };
     expect(body.data.items.map((item) => item.id)).toEqual(['clean-1']);
+  });
+});
+
+/** A boost and a quote whose own flags are clean and whose embedded post is flagged. */
+function embeddingPosts(): Array<Record<string, unknown>> {
+  const clean = { user: { id: 'author1' }, metadata: { isSensitive: false } };
+  const flagged = { id: 'original', metadata: { isSensitive: true } };
+  return [
+    { ...clean, id: 'boost-of-sensitive', repost: { originalPost: flagged } },
+    { ...clean, id: 'quote-of-sensitive', quotedPost: flagged, originalPost: flagged },
+    { ...clean, id: 'clean-1' },
+  ];
+}
+
+describe('MtnFeedController.getFeed → a sensitive post embedded in another', () => {
+  async function anonymousIds(response: unknown): Promise<string[]> {
+    engineRun.mockResolvedValueOnce(response);
+    const req = { query: { descriptor: 'for_you' }, user: undefined } as never;
+    const res = makeRes();
+    await mtnFeedController.getFeed(req, res as never);
+    return (res.body as { data: { items: Array<{ id: string }> } }).data.items.map((p) => p.id);
+  }
+
+  it('drops a boost and a quote of a sensitive post from a sliced page', async () => {
+    const slices = embeddingPosts().map((post) => ({
+      _sliceKey: post.id,
+      items: [{ post, isThreadParent: false, isThreadChild: false, isThreadLastChild: false }],
+      isIncompleteThread: false,
+    }));
+
+    expect(await anonymousIds({ slices, items: [], hasMore: false, totalCount: 3 })).toEqual([
+      'clean-1',
+    ]);
+  });
+
+  it('gates a FLAT page too, which has no slices for the tuners to see', async () => {
+    const items = [
+      ...embeddingPosts(),
+      { id: 'sensitive-1', user: { id: 'author1' }, metadata: { isSensitive: true } },
+    ];
+
+    expect(await anonymousIds({ slices: [], items, hasMore: false, totalCount: 4 })).toEqual([
+      'clean-1',
+    ]);
+  });
+});
+
+describe('MtnFeedController.getFeed → the viewer’s own posts', () => {
+  const flagged = { id: 'original', user: { id: 'author1' }, metadata: { isSensitive: true } };
+  function ownAndTheirs(me: string) {
+    const mine = { user: { id: me }, metadata: { isSensitive: false } };
+    return [
+      { id: 'my-sensitive', user: { id: me }, metadata: { isSensitive: true } },
+      { ...mine, id: 'my-boost', repost: { originalPost: flagged } },
+      { ...mine, id: 'my-quote', quotedPost: flagged },
+      { ...flagged, id: 'their-sensitive' },
+    ];
+  }
+
+  async function idsFor(me: string, response: unknown): Promise<string[]> {
+    engineRun.mockResolvedValueOnce(response);
+    const req = {
+      accessToken: 'test-viewer-session',
+      query: { descriptor: `author|${me}` },
+      user: { id: me },
+    } as never;
+    const res = makeRes();
+    await mtnFeedController.getFeed(req, res as never);
+    return (res.body as { data: { items: Array<{ id: string }> } }).data.items.map((p) => p.id);
+  }
+
+  it('keeps them on a sliced page without the opt-in', async () => {
+    const me = viewer('own-sliced');
+    const slices = ownAndTheirs(me).map((post) => ({
+      _sliceKey: post.id,
+      items: [{ post, isThreadParent: false, isThreadChild: false, isThreadLastChild: false }],
+      isIncompleteThread: false,
+    }));
+
+    expect(await idsFor(me, { slices, items: [], hasMore: false, totalCount: 4 })).toEqual([
+      'my-sensitive',
+      'my-boost',
+      'my-quote',
+    ]);
+  });
+
+  it('keeps them on a flat page, such as their likes', async () => {
+    const me = viewer('own-flat');
+
+    expect(
+      await idsFor(me, { slices: [], items: ownAndTheirs(me), hasMore: false, totalCount: 4 }),
+    ).toEqual(['my-sensitive', 'my-boost', 'my-quote']);
+  });
+});
+
+describe('MtnFeedController.getFeed → a first page the gate empties', () => {
+  it('is not reported as a profile nobody has imported', async () => {
+    vi.mocked(federatedProfileSync.syncOnProfileView).mockResolvedValue(true);
+    engineRun.mockResolvedValueOnce({
+      slices: [],
+      items: [{ id: 'only', user: { id: 'author1' }, metadata: { isSensitive: true } }],
+      hasMore: true,
+      nextCursor: 'next',
+      totalCount: 1,
+    });
+    const req = { query: { descriptor: 'author|author1' }, user: undefined } as never;
+    const res = makeRes();
+    await mtnFeedController.getFeed(req, res as never);
+
+    const { data } = res.body as {
+      data: { items: unknown[]; pending?: boolean; hasMore: boolean; nextCursor?: string };
+    };
+    expect(data.items).toEqual([]);
+    expect(data).toMatchObject({ hasMore: true, nextCursor: 'next' });
+    expect(data.pending).toBeUndefined();
+    expect(federatedProfileSync.syncOnProfileView).not.toHaveBeenCalled();
+    expect(federatedProfileSync.refreshOnProfileView).toHaveBeenCalled();
   });
 });

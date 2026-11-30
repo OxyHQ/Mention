@@ -12,6 +12,8 @@ import type { FeedItem } from '@/db';
 import type { HydratedPostSummary, MediaItem } from '@mention/shared-types';
 import LiveVideoPosterCell from './LiveVideoPosterCell';
 import { isVideoMediaRef, readMediaDurationSec } from '@/utils/mediaTypes';
+import { isPostWarned } from '@/utils/postWarning';
+import { SensitiveThumbnail } from '@/components/common/SensitiveMediaCover';
 import { useProfileMediaFeed } from './useProfileMediaFeed';
 import { ProfileGridList, type ProfileGridEntry } from './ProfileGridList';
 import { useImageTransition } from '@/hooks/useImageTransition';
@@ -31,6 +33,11 @@ interface MediaGridEntry extends ProfileGridEntry {
   uri: string;
   isVideo: boolean;
   isCarousel: boolean;
+  /**
+   * The media's own post, or the post it is borrowed through, is warned: the
+   * cell draws the covered tile and requests nothing.
+   */
+  concealed: boolean;
   /**
    * Play count of the post this cell's media came from — set on video entries
    * only, so the type says outright that image cells carry neither of these.
@@ -52,6 +59,7 @@ interface MediaGridEntry extends ProfileGridEntry {
 }
 
 const CAROUSEL_ICON_SIZE = 12;
+const COVERED_ICON_SIZE = 32;
 const INITIAL_RENDER_COUNT = 18;
 const WINDOW_SIZE = 7;
 
@@ -94,7 +102,12 @@ const MediaGrid: React.FC<MediaGridProps> = ({
   const mediaItems = useMemo<MediaGridEntry[]>(() => {
     const out: MediaGridEntry[] = [];
 
-    const pushUris = (post: HydratedPostSummary, targetId: string, sources: MediaItem[]) => {
+    const pushUris = (
+      post: HydratedPostSummary,
+      targetId: string,
+      sources: MediaItem[],
+      concealed: boolean,
+    ) => {
       const seen = new Set<string>();
 
       sources.forEach((ref, idx) => {
@@ -111,10 +124,11 @@ const MediaGrid: React.FC<MediaGridProps> = ({
           // For videos the cell renders a static poster; an empty/unresolvable
           // poster still produces a placeholder cell, so a video entry is
           // always valid.
-          const posterUri = resolveVideoPosterUri(ref);
+          const posterUri = concealed ? undefined : resolveVideoPosterUri(ref);
           out.push({
             postId: targetId,
             uri: posterUri ?? '',
+            concealed,
             isVideo: true,
             isCarousel: sources.length > 1,
             mediaIndex: idx,
@@ -133,7 +147,8 @@ const MediaGrid: React.FC<MediaGridProps> = ({
         if (!uri) return; // Images require a resolvable uri.
         out.push({
           postId: targetId,
-          uri,
+          uri: concealed ? '' : uri,
+          concealed,
           isVideo: false,
           isCarousel: sources.length > 1,
           mediaIndex: idx,
@@ -141,12 +156,14 @@ const MediaGrid: React.FC<MediaGridProps> = ({
       });
     };
 
-    const extractFrom = (post: HydratedPostSummary, targetId: string) => {
+    // `through` is the profile's own post. Its warning covers whatever it shows,
+    // and a borrowed original's warning covers it too: either is enough.
+    const extractFrom = (post: HydratedPostSummary, targetId: string, through = post) => {
       // The server-resolved `content.media` objects carry the final URLs
       // (url/thumbUrl/posterUrl) — the single source for grid thumbnails.
       const media = post.content?.media;
       if (!Array.isArray(media) || media.length === 0) return;
-      pushUris(post, targetId, media);
+      pushUris(post, targetId, media, isPostWarned(post) || isPostWarned(through));
     };
 
     for (const rawPost of items) {
@@ -160,7 +177,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
       // works identically on web and native without a second SQLite lookup.
       const embeddedOriginal = p.repost?.originalPost ?? p.quotedPost ?? p.originalPost ?? null;
       if (embeddedOriginal) {
-        extractFrom(embeddedOriginal, String(p.id));
+        extractFrom(embeddedOriginal, String(p.id), p);
       }
     }
 
@@ -186,6 +203,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
           {item.isVideo ? (
             <LiveVideoPosterCell
               posterUri={item.uri || undefined}
+              concealed={item.concealed}
               size={itemSize}
               placeholderColor={theme.colors.textSecondary}
               viewsPostId={item.viewsPostId}
@@ -193,6 +211,8 @@ const MediaGrid: React.FC<MediaGridProps> = ({
               durationSec={item.durationSec}
               scrim
             />
+          ) : item.concealed ? (
+            <SensitiveThumbnail iconSize={COVERED_ICON_SIZE} color={theme.colors.textSecondary} />
           ) : (
             <Image
               source={{ uri: item.uri }}

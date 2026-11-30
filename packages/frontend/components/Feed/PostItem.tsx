@@ -27,6 +27,7 @@ import PostLaneChip from '../Post/PostLaneChip';
 import PostCrosspostRow from '../Post/PostCrosspostRow';
 import PostCommunityRow from '../Post/PostCommunityRow';
 import ContentWarning from '../Post/ContentWarning';
+import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
@@ -286,7 +287,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   // Content warning (federated `summary` / Mastodon CW) surfaced by the backend as
   // `metadata.spoilerText`. Rendered as a visible label above the body — media blur
   // is handled separately via `isSensitiveContent`; this never gates the body text.
-  const spoilerText = typeof metadata.spoilerText === 'string' ? metadata.spoilerText.trim() : '';
+  const spoilerText = postContentWarning(viewPost);
   // A content warning GATES the post: while closed, the body and every block
   // below the header (media, links, location, sources, the quoted post) stay
   // hidden behind the warning. Opening it is the reader's consent, so the

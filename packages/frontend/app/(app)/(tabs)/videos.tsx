@@ -29,6 +29,9 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
+import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
+import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
+import { postContentWarning } from '@/utils/postWarning';
 import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs';
 import { usePublishVideoSuggestions } from '@/components/videos/VideoSuggestions';
 import { RiHeartFill } from '@oxy.so/bloom/icons/RiHeartFill';
@@ -786,6 +789,9 @@ const ActiveVideoSurface = memo<ActiveVideoSurfaceProps & { flightId?: VideoPlay
 
 ActiveVideoSurface.displayName = 'ActiveVideoSurface';
 
+/** The key a slide's video is revealed under: the one the feed row uses. */
+const reelMediaKey = (post: VideoPost): string => post.mediaId ?? post.videoUrl;
+
 // ── Row ──────────────────────────────────────────────────────────
 // Always mounted while inside the FlatList window. The decoder-bearing
 // ActiveVideoSurface is mounted only when `isNear`; otherwise we render the
@@ -888,7 +894,12 @@ const VideoItem = memo<VideoItemProps>(
       () => getNormalizedUserHandle(item.user) || t('common.unknown'),
       [item.user, t],
     );
-    const postText = useMemo(() => item.content?.text?.trim() || '', [item.content?.text]);
+    // A content warning stands for the author's words too, so the caption waits
+    // with the video.
+    const mediaKey = reelMediaKey(item);
+    const concealed = useMediaConcealed(item, mediaKey);
+    const captionWarned = concealed && postContentWarning(item).length > 0;
+    const postText = captionWarned ? '' : item.content?.text?.trim() || '';
 
     const handleProfilePress = useCallback(() => {
       // The author's VIDEOS tab: a reader who tapped a face in the reel came
@@ -915,68 +926,70 @@ const VideoItem = memo<VideoItemProps>(
         className="web:h-full"
         style={[styles.videoContainer, Platform.OS === 'web' ? null : { height: windowHeight }]}
       >
-        {/* One element for both sides of the live-player window, so crossing it
-            never remounts the blur. */}
-        {mediaRect && nearBackdrop && item.posterUrl && !posterFailed ? (
-          <MediaBackdrop uri={item.posterUrl} />
-        ) : null}
-        {canRenderPlayer ? (
-          <ActiveVideoSurface
-            key={item.mediaId ?? item.videoUrl}
-            flightId={item.mediaId ? videoPlayerKey(item.id, item.mediaId) : undefined}
-            postId={item.id}
-            videoUrl={item.videoUrl}
-            fallbackVideoUrl={item.fallbackVideoUrl}
-            posterUrl={item.posterUrl}
-            contentFit={contentFit}
-            mediaRect={mediaRect}
-            posterFailed={posterFailed}
-            onPosterError={handlePosterError}
-            onPosterShape={handlePosterShape}
-            initialDurationSec={item.durationSec}
-            intrinsicSize={item.intrinsicSize}
-            isActive={isActive}
-            onBufferAhead={onBufferAhead}
-            screenFocused={screenFocused}
-            bottomBarHeight={bottomBarHeight}
-            windowHeight={windowHeight}
-            muted={muted}
-            onMutedChange={onMutedChange}
-            onError={handleError}
-            t={t}
-            theme={theme}
-            isLiked={item.viewerState.isLiked}
-            onLikePost={handleDoubleTapLike}
-            ownsSession={ownsSession}
-            sessionActive={sessionActive}
-            sessionSource={sessionSource}
-            onSessionStart={onSessionStart}
-            onSessionEnd={onSessionEnd}
-            onRegisterTransportSeek={onRegisterTransportSeek}
-          />
-        ) : (
-          // Outside the live window (or errored): no decoder, just the
-          // poster — the SAME element the surface draws on the other side
-          // of the window, so crossing it changes nothing on screen.
-          <>
-            <ReelPoster
+        <ReelMediaGate post={item} mediaKey={mediaKey}>
+          {/* One element for both sides of the live-player window, so crossing it
+              never remounts the blur. */}
+          {mediaRect && nearBackdrop && item.posterUrl && !posterFailed ? (
+            <MediaBackdrop uri={item.posterUrl} />
+          ) : null}
+          {canRenderPlayer ? (
+            <ActiveVideoSurface
+              key={item.mediaId ?? item.videoUrl}
+              flightId={item.mediaId ? videoPlayerKey(item.id, item.mediaId) : undefined}
+              postId={item.id}
+              videoUrl={item.videoUrl}
+              fallbackVideoUrl={item.fallbackVideoUrl}
               posterUrl={item.posterUrl}
               contentFit={contentFit}
-              framed={mediaRect !== undefined}
+              mediaRect={mediaRect}
               posterFailed={posterFailed}
               onPosterError={handlePosterError}
               onPosterShape={handlePosterShape}
+              initialDurationSec={item.durationSec}
+              intrinsicSize={item.intrinsicSize}
+              isActive={isActive}
+              onBufferAhead={onBufferAhead}
+              screenFocused={screenFocused}
+              bottomBarHeight={bottomBarHeight}
+              windowHeight={windowHeight}
+              muted={muted}
+              onMutedChange={onMutedChange}
+              onError={handleError}
+              t={t}
               theme={theme}
+              isLiked={item.viewerState.isLiked}
+              onLikePost={handleDoubleTapLike}
+              ownsSession={ownsSession}
+              sessionActive={sessionActive}
+              sessionSource={sessionSource}
+              onSessionStart={onSessionStart}
+              onSessionEnd={onSessionEnd}
+              onRegisterTransportSeek={onRegisterTransportSeek}
             />
-            {videoError && (
-              <View style={styles.posterLayer} pointerEvents="none">
-                <Text className="mt-2 text-xs text-muted-foreground">
-                  {t('videos.unavailable')}
-                </Text>
-              </View>
-            )}
-          </>
-        )}
+          ) : (
+            // Outside the live window (or errored): no decoder, just the
+            // poster — the SAME element the surface draws on the other side
+            // of the window, so crossing it changes nothing on screen.
+            <>
+              <ReelPoster
+                posterUrl={item.posterUrl}
+                contentFit={contentFit}
+                framed={mediaRect !== undefined}
+                posterFailed={posterFailed}
+                onPosterError={handlePosterError}
+                onPosterShape={handlePosterShape}
+                theme={theme}
+              />
+              {videoError && (
+                <View style={styles.posterLayer} pointerEvents="none">
+                  <Text className="mt-2 text-xs text-muted-foreground">
+                    {t('videos.unavailable')}
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
+        </ReelMediaGate>
 
         {/* `box-none`: the overlay container spans the bottom half of the
                 surface, but only its interactive leaves (author press, follow,
@@ -1340,6 +1353,9 @@ export default function VideosScreen() {
   });
   const targetPostId = target?.postId;
   const targetMediaIndex = target?.mediaIndex;
+  // Slides still behind their warning: nothing of their video is fetched, played
+  // elsewhere or handed to the OS.
+  const concealedIds = useConcealedPostIds(posts, reelMediaKey);
 
   // Prefetch posters in a wider radius than the live-player window — see
   // `POSTER_PREFETCH_RADIUS` above.
@@ -1348,14 +1364,14 @@ export default function VideosScreen() {
     const end = Math.min(posts.length - 1, currentVisibleIndex + POSTER_PREFETCH_RADIUS);
     for (let i = start; i <= end; i++) {
       const posterUrl = posts[i]?.posterUrl;
-      if (posterUrl) {
+      if (posterUrl && !concealedIds.has(posts[i].id)) {
         Image.prefetch(posterUrl).catch(() => {
           // Prefetch is a pure optimization — a failure here is
           // identical to a cache miss, never surfaced to the viewer.
         });
       }
     }
-  }, [currentVisibleIndex, posts]);
+  }, [currentVisibleIndex, posts, concealedIds]);
   useEffect(() => {
     if (!isFocused || !targetPostId) return;
     const pending = pendingVideoTransition(targetPostId);
@@ -1390,7 +1406,11 @@ export default function VideosScreen() {
     armedIndexRef.current = index;
     setArmedIndex(index);
   }, []);
-  const activeRadius = armedIndex === currentVisibleIndex ? ACTIVE_WINDOW_RADIUS : 0;
+  // A covered slide builds no player, so it never reports a buffer and there is
+  // no playback for a neighbour to starve: the neighbours load at once.
+  const activeCovered = concealedIds.has(posts[currentVisibleIndex]?.id ?? '');
+  const activeRadius =
+    activeCovered || armedIndex === currentVisibleIndex ? ACTIVE_WINDOW_RADIUS : 0;
 
   // The reel plays edge to edge, under the app's bottom bar; its controls clear it.
 
@@ -1476,6 +1496,12 @@ export default function VideosScreen() {
     [goToIndex, setCurrentVisibleIndex],
   );
 
+  // "Next" inside the OS window never plays a video still behind its warning.
+  const canPlayInSession = useCallback(
+    (post: VideoPost) => !concealedIds.has(post.id),
+    [concealedIds],
+  );
+
   const {
     ownerId: pipOwnerId,
     playing: pipPlaying,
@@ -1485,6 +1511,7 @@ export default function VideosScreen() {
     goToPrevious: pipGoToPrevious,
   } = useVideoPipSession({
     items: posts,
+    canPlay: canPlayInSession,
     onEnded: handleSessionEnded,
     loadMore: handleLoadMore,
     hasMore,
@@ -1673,7 +1700,8 @@ export default function VideosScreen() {
     async (post: VideoPost) => {
       try {
         const postUrl = postPermalink(post.id);
-        const contentText = post?.content?.text || '';
+        // The caption of a video the reader has not opened is not passed on.
+        const contentText = concealedIds.has(post.id) ? '' : post?.content?.text || '';
         const user = post?.user;
         const name = user?.name?.displayName ?? t('common.someone');
         const handle = getNormalizedUserHandle(user) || '';
@@ -1694,7 +1722,7 @@ export default function VideosScreen() {
         toast(t('videos.share_failed'), { type: 'error' });
       }
     },
-    [t],
+    [t, concealedIds],
   );
 
   const handleMuteChange = useCallback((muted: boolean) => {
@@ -1720,20 +1748,23 @@ export default function VideosScreen() {
   // window. They act on whatever is playing: the session's cursor while the OS
   // window is open, else the slide the pager is on.
   const nowPlaying = pipPlaying ?? activeVideoPost;
+  const nowPlayingConcealed = Boolean(nowPlaying && concealedIds.has(nowPlaying.id));
   const transportTrack = useMemo<MediaSessionTrack | null>(() => {
     if (!nowPlaying) return null;
     const displayName = nowPlaying.user?.name?.displayName ?? '';
     const handle = getNormalizedUserHandle(nowPlaying.user);
-    const caption = nowPlaying.content?.text?.trim() ?? '';
+    // The lock screen shows no more of a covered video than the slide does.
+    const warning = nowPlayingConcealed ? postContentWarning(nowPlaying) : '';
+    const caption = warning || (nowPlaying.content?.text?.trim() ?? '');
     return {
       // A caption-less reel is labelled by its author rather than by a
       // placeholder, and an unresolved author by the same string the sound
       // row already shows for one.
       title: caption || displayName || t('videos.original_audio'),
       artist: handle ? `@${handle}` : displayName,
-      artwork: nowPlaying.posterUrl,
+      artwork: nowPlayingConcealed ? undefined : nowPlaying.posterUrl,
     };
-  }, [nowPlaying, t]);
+  }, [nowPlaying, nowPlayingConcealed, t]);
 
   const handleTransportNext = useCallback(() => {
     // Inside a session the pager is frozen, so "next" moves the cursor and

@@ -23,6 +23,7 @@ import { findPostRecords } from '../db/posts/postRepository';
 import { chronoCursorSql, chronoOrderBy } from '../mtn/feed/CursorBuilder';
 import { encodeChronoCursor } from '../utils/chronoCursor';
 import { feedController } from '../controllers/feed.controller';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { endorsementSignalService } from '../services/feed/EndorsementSignalService';
 import { canViewList } from '../services/accounts/listAccess';
 import { logger } from '../utils/logger';
@@ -840,11 +841,17 @@ router.get('/:id/timeline', ...timelineRateLimiters, async (req: AuthRequest, re
     const toReturn = hasMore ? docs.slice(0, limit) : docs;
     const anchor = hasMore ? toReturn[limit - 1] : undefined;
     const nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
-    const transformed = await feedController.transformPostsWithProfiles(
-      toReturn,
-      userId,
-      createScopedOxyClient(req),
-      { safetyRequester: safetyRequesterFor(req), rethrow: true },
+    const transformed = await withholdSensitivePosts(
+      await feedController.transformPostsWithProfiles(
+        toReturn,
+        userId,
+        createScopedOxyClient(req),
+        {
+          safetyRequester: safetyRequesterFor(req),
+          rethrow: true,
+        },
+      ),
+      { viewerId: userId },
     );
     // Date lives on the hydrated post's `metadata` (HydratedPost has no top-level
     // `date`); the previous `p.date` read was always undefined under the loose cast.

@@ -18,7 +18,6 @@ import type { Response } from 'express';
 import { isValidFeedDescriptor, MtnConfig, parseFeedDescriptor } from '@mention/shared-types';
 import type {
   FeedDescriptor,
-  FeedPostSlice,
   FeedPostViewCounts,
   HydratedPost,
   SlicedFeedResponse,
@@ -73,7 +72,8 @@ import {
   type HydrationRevisions,
 } from '../../services/posts/hydrationRevisions';
 import { loadMuteWords } from '../../services/moderation/safety/viewerSafety';
-import { assignThreadState } from '../../services/posts/ThreadSlicingService';
+import { dropSliceItems } from '../feed/sliceItems';
+import { showsSensitivePost } from '../feed/feedSafety';
 
 /**
  * Re-derive the flat `items` mirror from `slices`.
@@ -92,20 +92,6 @@ function syncFlattenedItemsWithSlices(
 }
 
 /**
- * Which item in a slice is the post the feed actually SELECTED, as opposed to
- * the context stitched around it.
- *
- * - `replyContext` slices are `[parent, reply]` (or `[reply]`) — the reply is the
- *   candidate, the parent was only prepended to give it context.
- * - Every other shape anchors on `items[0]`: a single-post slice is its own
- *   subject, and a `selfThread` is `[root, …continuations]`, all by the same
- *   author, so anchor and continuations stand or fall together anyway.
- */
-function sliceSubjectIndex(slice: FeedPostSlice): number {
-  return slice.reason?.type === 'replyContext' ? slice.items.length - 1 : 0;
-}
-
-/**
  * Drop every post by an author the viewer blocked or muted, from BOTH
  * representations of the response.
  *
@@ -114,10 +100,8 @@ function sliceSubjectIndex(slice: FeedPostSlice): number {
  * which one the feed produced — NOT on doing both and then re-flattening, which
  * emptied every flat feed and simultaneously undid the item-level pass.
  *
- * Within a slice the judgement differs by role:
- * - the SUBJECT post is excluded → the whole slice goes. It is the only reason
- *   the slice was in the page; serving its leftover context alone would inject a
- *   post the feed never selected, rendered as if it were a top-level item.
+ * Within a slice the judgement differs by role ({@link dropSliceItems}):
+ * - the SUBJECT post is excluded → the whole slice goes.
  * - a CONTEXT post is excluded (a `replyContext` parent by a muted author, the
  *   only mixed-author shape we build) → drop just that item and keep the reply.
  *   Blocking or muting someone means "hide their posts", not "hide everyone who
@@ -141,25 +125,7 @@ function excludeAuthorsFromResponse(
     return;
   }
 
-  const kept: FeedPostSlice[] = [];
-  for (const slice of response.slices) {
-    const items = slice.items ?? [];
-    const subject = items[sliceSubjectIndex(slice)];
-    if (!subject || isExcluded(subject.post)) continue;
-
-    const survivors = items.filter((item) => !isExcluded(item.post));
-    if (survivors.length === items.length) {
-      kept.push(slice);
-      continue;
-    }
-    kept.push({
-      ...slice,
-      _sliceKey: survivors.map((item) => item.post.id).join('+'),
-      items: assignThreadState(survivors),
-    });
-  }
-
-  response.slices = kept;
+  response.slices = dropSliceItems(response.slices, isExcluded);
   syncFlattenedItemsWithSlices(response);
 }
 
@@ -334,12 +300,12 @@ function firstAuthorPageOf(
 async function resolveAuthorFeedPending(
   descriptor: FeedDescriptor,
   cursor: string | undefined,
-  response: SlicedFeedResponse,
+  foundPosts: number,
   viewer: ProfileViewer,
 ): Promise<boolean> {
   const authorId = firstAuthorPageOf(descriptor, cursor);
   if (!authorId) return false;
-  if (response.items.length > 0) {
+  if (foundPosts > 0) {
     // A profile that already has posts is refreshed in the background, so an
     // account nobody follows does not stay frozen at its first import.
     federatedProfileSync.refreshOnProfileView(authorId, viewer);
@@ -697,10 +663,28 @@ class MtnFeedController {
       } else {
         response = await runFeed();
       }
+      // What the sources found, before this viewer's own rules narrow the page:
+      // a page those rules empty is not an author nobody has imported yet.
+      const foundPosts = response.items.length;
 
       // Filter out posts from blocked/muted users
       if (privacyState && privacyState.excludedUserIds.size > 0) {
         excludeAuthorsFromResponse(response, privacyState.excludedUserIds);
+      }
+
+      // The viewer's own sensitive-content opt-in, already resolved this request
+      // by `loadViewerFeedContext` (`context.showSensitiveContent`, read from
+      // `userSettings.privacy.showSensitiveContent`). `undefined` for any
+      // viewer/request path that never loaded it, and `!undefined` is `true`, so
+      // a missing preference fails CLOSED (sensitive content hidden).
+      const hideSensitive = !context.showSensitiveContent;
+      // A flat page (saved, likes, feedgen, the popular fallback) has no slices
+      // for the tuners to see, so its gate is applied to the items themselves.
+      if (hideSensitive && response.slices.length === 0) {
+        response.items = response.items.filter(
+          (post) => !showsSensitivePost(post, { viewerId: currentUserId }),
+        );
+        response.totalCount = response.items.length;
       }
 
       // Apply tuner pipeline
@@ -716,14 +700,7 @@ class MtnFeedController {
             muteWords,
             hideBoosts: false,
             hideReplies: false,
-            // The viewer's own sensitive-content opt-in, already resolved this
-            // request by `loadViewerFeedContext` (`context.showSensitiveContent`,
-            // read from `userSettings.privacy.showSensitiveContent`) — reused here
-            // rather than fetched again. `showSensitiveContent` is `undefined` for
-            // any viewer/request path that never loaded it, and `!undefined` is
-            // `true`, so a missing preference fails CLOSED (sensitive content
-            // hidden) rather than defaulting open.
-            hideSensitive: !context.showSensitiveContent,
+            hideSensitive,
           },
         });
         syncFlattenedItemsWithSlices(response);
@@ -734,16 +711,14 @@ class MtnFeedController {
       // report `pending` so the client polls rather than showing an empty
       // profile. No-op for every other descriptor and for pages that have items.
       const viewer = profileViewerOf(req);
-      const pending = await resolveAuthorFeedPending(descriptor, cursor, response, viewer);
+      const pending = await resolveAuthorFeedPending(descriptor, cursor, foundPosts, viewer);
       if (pending) {
         response.pending = true;
       }
       // A crawler's view of an empty profile imports nothing, so its page is not
       // kept for people: the next signed-out reader builds one and starts the import.
       const crawlerEmptyProfile =
-        viewer.crawler &&
-        response.items.length === 0 &&
-        firstAuthorPageOf(descriptor, cursor) !== undefined;
+        viewer.crawler && foundPosts === 0 && firstAuthorPageOf(descriptor, cursor) !== undefined;
 
       // Plan this page's recommendation-card placements. Pure, synchronous, and
       // I/O-free (it reads the already-truncated slices and the follow count the

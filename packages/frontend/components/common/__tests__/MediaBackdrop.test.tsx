@@ -58,6 +58,16 @@ describe('PosterWithBackdrop', () => {
     expect(images()[0]).toBe(blurred()[0]);
   });
 
+  it('hides the blurred copy from assistive technology, on web too', () => {
+    render({ ...BASE, aspectRatio: 9 / 16 });
+    load(180, 320);
+
+    const clip = renderer.root.findAll(
+      (node) => node.props.testID === 'media-backdrop' && typeof node.type === 'string',
+    )[0];
+    expect(clip.props['aria-hidden']).toBe(true);
+  });
+
   it('asks for the blurred copy only once the poster has loaded', () => {
     render({ ...BASE, aspectRatio: 9 / 16 });
 

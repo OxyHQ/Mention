@@ -1,4 +1,3 @@
-import { clamp } from '@oxy.so/utils/text';
 import { useCallback, useEffect, useState } from 'react';
 
 /**
@@ -56,6 +55,12 @@ export interface UseVideoPipSessionOptions<T extends VideoPipSessionItem> {
   loadMore: () => void;
   /** Whether another page exists at all. */
   hasMore: boolean;
+  /**
+   * Which items the window may play; absent, all of them. The cursor stays an
+   * index into `items` and steps over the rest, so what it points at does not
+   * move when an item becomes playable.
+   */
+  canPlay?: (item: T) => boolean;
 }
 
 export interface VideoPipSession<T extends VideoPipSessionItem> {
@@ -82,6 +87,7 @@ export function useVideoPipSession<T extends VideoPipSessionItem>({
   onEnded,
   loadMore,
   hasMore,
+  canPlay,
 }: UseVideoPipSessionOptions<T>): VideoPipSession<T> {
   const [session, setSession] = useState<SessionState | null>(null);
 
@@ -111,14 +117,17 @@ export function useVideoPipSession<T extends VideoPipSessionItem>({
   // screen, since a background tab's renders are throttled — and a second press
   // reading the first press's cursor would be swallowed.
   const move = useCallback(
-    (delta: number) => {
+    (delta: 1 | -1) => {
       setSession((previous) => {
         if (previous === null) return previous;
-        const cursor = clamp(previous.cursor + delta, 0, items.length - 1);
-        return cursor === previous.cursor ? previous : { ...previous, cursor };
+        let cursor = previous.cursor + delta;
+        while (cursor >= 0 && cursor < items.length && canPlay?.(items[cursor]) === false) {
+          cursor += delta;
+        }
+        return cursor < 0 || cursor >= items.length ? previous : { ...previous, cursor };
       });
     },
-    [items.length],
+    [items, canPlay],
   );
 
   const goToNext = useCallback(() => move(1), [move]);
@@ -128,8 +137,11 @@ export function useVideoPipSession<T extends VideoPipSessionItem>({
   // is backgrounded, so without this the session dead-ends on the last loaded
   // video. Derived from the committed cursor, so a burst of presses cannot skip
   // the trigger; `loadMore` itself is a no-op while a page is already in flight.
+  const ahead = session === null ? [] : items.slice(session.cursor + 1);
   const needsTopUp =
-    session !== null && hasMore && session.cursor >= items.length - SESSION_TOP_UP_DISTANCE;
+    session !== null &&
+    hasMore &&
+    ahead.filter((item) => canPlay?.(item) !== false).length < SESSION_TOP_UP_DISTANCE;
   useEffect(() => {
     if (needsTopUp) loadMore();
   }, [needsTopUp, loadMore]);

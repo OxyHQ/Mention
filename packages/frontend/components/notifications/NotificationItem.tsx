@@ -36,6 +36,7 @@ import { useKnownIdentitySet, type IdentityUpdate } from '@/stores/identityUpdat
 import type { GroupedNotification } from '@/utils/groupNotifications';
 import type { NotificationIntent } from '@/types/notificationIntent';
 import { normalizeApiError } from '@/utils/apiError';
+import { isPostWarned } from '@/utils/postWarning';
 import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { presentCancelableSheet } from '@/utils/sheet';
@@ -527,8 +528,9 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   // the notification (the backend embeds a hydrated post for `type:'post'`) —
   // it complements the text preview rather than replacing it. No extra fetch.
   const thumbnailUrl = useMemo(() => {
-    const source = isCollabInvite ? collabPost?.content : item.leadNotification.post?.content;
-    return postThumbnailUrl(source);
+    const source = isCollabInvite ? collabPost : item.leadNotification.post;
+    // A warned post gets no chip: the row has no way to cover it.
+    return isPostWarned(source) ? undefined : postThumbnailUrl(source?.content);
   }, [item.leadNotification.post, isCollabInvite, collabPost]);
 
   const handlePress = useCallback(() => {
