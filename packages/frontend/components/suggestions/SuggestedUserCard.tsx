@@ -6,7 +6,6 @@ import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useCachedUserSnapshot } from '@/hooks/useCachedUser';
 import { ProfileCard, type ProfileCardData } from '@/components/ProfileCard';
-import type { TrustLevel } from '@oxy.so/contracts';
 
 interface SuggestedUserData {
   id: string;
@@ -15,7 +14,7 @@ interface SuggestedUserData {
   avatar?: string;
   color?: string;
   bio?: string;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   isFederated?: boolean;
   instance?: string;
 }
@@ -48,7 +47,7 @@ export const SuggestedUserCard = memo(function SuggestedUserCard({
     name: user.name,
     avatar: user.avatar || cachedUser?.avatar,
     color: user.color ?? cachedUser?.color,
-    trustLevel: user.trustLevel,
+    trustScore: user.trustScore,
     description: user.bio,
     isFederated: user.isFederated,
     instance: user.instance,
