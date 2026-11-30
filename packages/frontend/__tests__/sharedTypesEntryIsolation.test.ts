@@ -13,7 +13,12 @@ function sourceFiles(directory: string): string[] {
         ? []
         : sourceFiles(filename);
     }
-    return /\.tsx?$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [filename] : [];
+    // A module written in Bloom's language is its `.bloom` file; its `.d.bloom.ts` is a generated
+    // declaration (TS reads `.d.<ext>.ts` as one), which emits nothing.
+    return (/\.tsx?$/.test(entry.name) && !/\.d(\.bloom)?\.ts$/.test(entry.name)) ||
+      entry.name.endsWith('.bloom')
+      ? [filename]
+      : [];
   });
 }
 
@@ -29,6 +34,21 @@ function retainsRootImport(source: string, filename: string): boolean {
       statement.moduleSpecifier &&
       ts.isStringLiteral(statement.moduleSpecifier) &&
       statement.moduleSpecifier.text === '@mention/shared-types',
+  );
+}
+
+/**
+ * A `.bloom` module's import of the root barrel stays at runtime unless every name it takes is a
+ * type (`import { type HydratedPost } from "@mention/shared-types"`), as TS erases them.
+ */
+function bloomRetainsRootImport(source: string): boolean {
+  return [...source.matchAll(/^import\s+(type\s+)?\{([^}]*)\}\s*from\s*"@mention\/shared-types"/gm)].some(
+    ([, typeOnly, names]) =>
+      !typeOnly &&
+      names
+        .split(',')
+        .map((name) => name.trim())
+        .some((name) => name !== '' && !name.startsWith('type ')),
   );
 }
 
@@ -60,7 +80,11 @@ describe('shared-types frontend runtime boundary', () => {
     );
     expect(candidates.length).toBeGreaterThan(50);
     const runtimeRoots = candidates
-      .filter((filename) => retainsRootImport(fs.readFileSync(filename, 'utf8'), filename))
+      .filter((filename) =>
+        filename.endsWith('.bloom')
+          ? bloomRetainsRootImport(fs.readFileSync(filename, 'utf8'))
+          : retainsRootImport(fs.readFileSync(filename, 'utf8'), filename),
+      )
       .map((filename) => path.relative(frontendRoot, filename));
     expect(runtimeRoots).toEqual([]);
   });
