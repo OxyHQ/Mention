@@ -1,11 +1,9 @@
 import { EmptyState } from '@/components/common/EmptyState';
 import { useEffect } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Screen } from '@oxy.so/bloom/screen';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
 import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton';
@@ -21,8 +19,10 @@ import { useIsFocused, useLocalSearchParams, useRouter } from '@/lib/navigation/
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { usePostsStore } from '@/stores/postsStore';
+import { Embed, Header, VStack, toElement } from '@oxy.so/bloom-language';
+import { screen } from '@oxy.so/bloom-language/router';
 
-export default function WatchRoute() {
+export default screen(function WatchRoute() {
   const { id, mediaIndex } = useLocalSearchParams<{ id: string; mediaIndex?: string }>();
   const { t, i18n } = useTranslation();
   const { user, oxyServices, isAuthResolved } = useAuth();
@@ -52,50 +52,29 @@ export default function WatchRoute() {
   const pending = Boolean(id) && !access.failed && (!access.allowed || postRead.isPending);
   const concealed = isPostWarned(post) && !revealed;
 
-  return (
-    <Screen
-      scroll="auto"
-      testID="watch-video-screen"
-      header={
-        <PageHeader
-          title={t('videos.reel', { defaultValue: 'Video' })}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/videos'))}
-        />
+  return Embed(video && post ? (
+    toElement(VStack(VStack(Embed(<WatchPlayerSurface
+      video={video}
+      focused={focused}
+      dockable={hasSidebar}
+      concealed={concealed}
+      canContinue={
+        !access.supervised &&
+        !isPostWarned(post) &&
+        !post.metadata.recipients?.length &&
+        !('visibility' in post.metadata && post.metadata.visibility !== 'public')
       }
     >
-      {video && post ? (
-        <View className="gap-4 px-3 pb-8 pt-2">
-          <View className="min-w-0 flex-1 gap-4">
-            <WatchPlayerSurface
-              video={video}
-              focused={focused}
-              dockable={hasSidebar}
-              concealed={concealed}
-              canContinue={
-                !access.supervised &&
-                !isPostWarned(post) &&
-                !post.metadata.recipients?.length &&
-                !('visibility' in post.metadata && post.metadata.visibility !== 'public')
-              }
-            >
-              {concealed ? (
-                <View className="h-full w-full">
-                  <SensitiveMediaCover
-                    warning={postContentWarning(post)}
-                    onReveal={() => revealVideo(post.id)}
-                  />
-                </View>
-              ) : null}
-            </WatchPlayerSurface>
-          </View>
-          {hasSidebar ? null : <WatchVideoDetails key={post.id} post={post} />}
-          <VideoRecommendations current={post} columns={width >= 600 ? 3 : 2} />
-        </View>
-      ) : pending ? (
-        <WatchVideoSkeleton showDetails={!hasSidebar} />
-      ) : (
-        <EmptyState illustration="notFound" title={t('videos.unavailable')} />
-      )}
-    </Screen>
-  );
-}
+      {concealed ? (
+        toElement(VStack(Embed(<SensitiveMediaCover
+          warning={postContentWarning(post)}
+          onReveal={() => revealVideo(post.id)}
+        />)).frame({ height: 'full', width: 'full' }))
+      ) : null}
+    </WatchPlayerSurface>)).frame({ minWidth: 'none' }).flex('1').spacing('lg'), Embed(hasSidebar ? null : <WatchVideoDetails key={post.id} post={post} />), Embed(<VideoRecommendations current={post} columns={width >= 600 ? 3 : 2} />)).padding('horizontal', 'md').padding('bottom', '3xl').padding('top', 'sm').spacing('lg'))
+  ) : pending ? (
+    <WatchVideoSkeleton showDetails={!hasSidebar} />
+  ) : (
+    <EmptyState illustration="notFound" title={t('videos.unavailable')} />
+  )).screenScroll('auto').testID('watch-video-screen').header(Header(t('videos.reel', { defaultValue: 'Video' })).onBack(() => (router.canGoBack() ? router.back() : router.replace('/videos'))).inPage());
+});

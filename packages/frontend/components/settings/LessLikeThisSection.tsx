@@ -1,9 +1,5 @@
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { SettingsSection } from '@oxy.so/bloom/settings-modal';
-import { Button } from '@oxy.so/bloom/button';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -12,6 +8,10 @@ import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { lessLikeThisService, type LessLikeThisEntry } from '@/services/lessLikeThisService';
 import { isPostWarned, postContentWarning } from '@/utils/postWarning';
+
+import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+import { GroupedSection as LGroupedSection, GroupedSectionItem as LGroupedSectionItem } from '@oxy.so/bloom-language/containers';
+import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
 
 /** Enough of a post to know it by. */
 const EXCERPT_LENGTH = 100;
@@ -72,62 +72,21 @@ export function LessLikeThisSection() {
     };
   };
 
-  return (
-    <SettingsSection label={t('feed.tuning.lessLikeThis.title')}>
-      <GroupedSection>
-        {failed && entries.length === 0 ? (
-          <View className="py-4">
-            <EmptyState
-              title={t('feed.tuning.lessLikeThis.loadFailed')}
-              error={{
-                title: t('feed.tuning.lessLikeThis.loadFailed'),
-                message: t('common.tryAgain'),
-                onRetry: async () => {
-                  await refetch();
-                },
-              }}
-            />
-          </View>
-        ) : (
-          entries.map((entry) => {
-            const { title, excerpt } = describe(entry);
-            return (
-              <GroupedSectionItem
-                wrapControl
-                key={entry.postId}
-                title={title}
-                description={excerpt}
-                rightElement={
-                  <Button
-                    size="sm"
-                    appearance="subtle"
-                    tone="neutral"
-                    disabled={undo.isPending}
-                    onPress={() => undo.mutate(entry.postId)}
-                    accessibilityLabel={`${t('postActions.lessLikeThisUndo')} ${title}`}
-                  >
-                    {t('postActions.lessLikeThisUndo')}
-                  </Button>
-                }
-              />
-            );
-          })
-        )}
-      </GroupedSection>
-      {hasNextPage ? (
-        <View className="items-center py-2">
-          <Button
-            size="sm"
-            appearance="subtle"
-            tone="neutral"
-            disabled={isFetchingNextPage}
-            onPress={() => void fetchNextPage()}
-            accessibilityLabel={t('common.loadMore')}
-          >
-            {t('common.loadMore')}
-          </Button>
-        </View>
-      ) : null}
-    </SettingsSection>
-  );
+  return toElement(LSettingsSection(t('feed.tuning.lessLikeThis.title'), LGroupedSection(Embed(failed && entries.length === 0 ? (
+    toElement(VStack(Embed(<EmptyState
+      title={t('feed.tuning.lessLikeThis.loadFailed')}
+      error={{
+        title: t('feed.tuning.lessLikeThis.loadFailed'),
+        message: t('common.tryAgain'),
+        onRetry: async () => {
+          await refetch();
+        },
+      }}
+    />)).padding('vertical', 'lg'))
+  ) : (
+    entries.map((entry) => {
+      const { title, excerpt } = describe(entry);
+      return toElement(LGroupedSectionItem(title).wrapControl().description(excerpt).trailing(LButton(Text(t('postActions.lessLikeThisUndo'))).size('sm').style('subtle').tint('neutral').disabled(undo.isPending).onPress(() => undo.mutate(entry.postId)).label(`${t('postActions.lessLikeThisUndo')} ${title}`)), entry.postId);
+    })
+  ))), hasNextPage ? VStack(LButton(Text(t('common.loadMore'))).size('sm').style('subtle').tint('neutral').disabled(isFetchingNextPage).onPress(() => void fetchNextPage()).label(t('common.loadMore'))).padding('vertical', 'sm').align('center') : null));
 }

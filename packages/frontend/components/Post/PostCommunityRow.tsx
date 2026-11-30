@@ -8,6 +8,8 @@ import { ProfileHoverCard } from '../ProfileHoverCard';
 import { POST_CONTEXT_ROW_HEIGHT } from './postContextRowLayout';
 import { createTokenStyles, useColorTokens } from '@oxy.so/bloom/theme';
 
+import { Icon, VStack, toElement } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   label: { fontSize: 13, color: t.mutedForeground, fontWeight: '600' },
 }));
@@ -43,15 +45,13 @@ const PostCommunityRow: React.FC<Props> = ({ handle, href }) => {
   return (
     <ProfileHoverCard username={handle}>
       <View className="flex-row items-center" style={{ height: POST_CONTEXT_ROW_HEIGHT }}>
-        <View className="-ml-4 mr-[3px]">
-          <RiGroupLine width={13} height={13} fill={tokens.mutedForeground} />
-        </View>
+        {toElement(VStack(Icon(RiGroupLine).size('13').foreground('muted')).margin('left', '-lg').margin('right', '3'))}
         {href ? (
           // The row lives inside the post's own press target: opening the
           // community must not open the post underneath it as well.
-          <Link href={href} push asChild onPress={(event) => event.stopPropagation()}>
+          (<Link href={href} push asChild onPress={(event) => event.stopPropagation()}>
             {label}
-          </Link>
+          </Link>)
         ) : (
           label
         )}

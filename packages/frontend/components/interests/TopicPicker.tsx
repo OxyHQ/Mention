@@ -1,7 +1,6 @@
 import { EmptyState } from '@/components/common/EmptyState';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import {
   useFollowedTopics,
@@ -13,10 +12,11 @@ import { topicFollowUri, topicSlugFromFollowUri } from '@/services/followGraph';
 import { mergeRelatedTopics } from './relatedTopics';
 import { topicService } from '@/services/topicService';
 import { Button } from '@oxy.so/bloom/button';
-import { Muted } from '@oxy.so/bloom/typography';
 import type { TopicData } from '@oxy.so/core';
 import { resolveFollowPrimaryAction, useAuth, useFollowTarget } from '@oxy.so/services/ui/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
+
+import { Button as LButton, Embed, HStack, Text, VStack, toElement } from '@oxy.so/bloom-language';
 
 /** How many of the chosen topics are asked for related ones, and how many chips that adds. */
 const MAX_RELATED_SEEDS = 5;
@@ -97,19 +97,7 @@ export function TopicPicker({ query }: { query: string }) {
 
   // Messages share the chips' inset, so every line of this picker starts on one edge.
   if (catalogue.isError) {
-    return (
-      <View className="gap-3 px-4 py-4">
-        <Muted>{t('settings.interests.loadError')}</Muted>
-        <Button
-          size="sm"
-          appearance="subtle"
-          tone="neutral"
-          onPress={() => void catalogue.refetch()}
-        >
-          {t('common.retry')}
-        </Button>
-      </View>
-    );
+    return toElement(VStack(Text(t('settings.interests.loadError')).textStyle('muted'), LButton(Text(t('common.retry'))).size('sm').style('subtle').tint('neutral').onPress(() => void catalogue.refetch())).padding('horizontal', 'lg').padding('vertical', 'lg').spacing('md'));
   }
 
   if (topics.length === 0) {
@@ -131,35 +119,18 @@ export function TopicPicker({ query }: { query: string }) {
     );
   }
 
-  return (
-    <View>
-      {canUsePrivateApi ? null : (
-        <View className="px-4 pt-4">
-          <Muted>{t('settings.interests.signInRequired')}</Muted>
-          <Muted>{t('settings.interests.signInRequiredDesc')}</Muted>
-        </View>
-      )}
-      {unavailable.size > 0 ? (
-        <View className="px-4 pt-4">
-          <Muted>{t('settings.interests.followUnavailable')}</Muted>
-        </View>
-      ) : null}
-      <View className="flex-row flex-wrap gap-2 px-4 py-4">
-        {[...topics, ...related].map((topic) => (
-          <TopicChip
-            key={topic.slug}
-            topic={topic}
-            seeded={followed.byUri.get(topicFollowUri(topic.slug))}
-            // Until the sweep lands, a chip cannot tell "not followed" from "not
-            // asked yet", and offering to follow something already followed is
-            // the one mistake this grid must not make.
-            followsReady={followed.isReady}
-            onUnavailable={markUnavailable}
-          />
-        ))}
-      </View>
-    </View>
-  );
+  return toElement(VStack(canUsePrivateApi ? null : VStack(Text(t('settings.interests.signInRequired')).textStyle('muted'), Text(t('settings.interests.signInRequiredDesc')).textStyle('muted')).padding('horizontal', 'lg').padding('top', 'lg'), unavailable.size > 0 ? VStack(Text(t('settings.interests.followUnavailable')).textStyle('muted')).padding('horizontal', 'lg').padding('top', 'lg') : null, HStack(Embed([...topics, ...related].map((topic) => (
+    <TopicChip
+      key={topic.slug}
+      topic={topic}
+      seeded={followed.byUri.get(topicFollowUri(topic.slug))}
+      // Until the sweep lands, a chip cannot tell "not followed" from "not
+      // asked yet", and offering to follow something already followed is
+      // the one mistake this grid must not make.
+      followsReady={followed.isReady}
+      onUnavailable={markUnavailable}
+    />
+  )))).padding('horizontal', 'lg').padding('vertical', 'lg').wrap().spacing('sm')));
 }
 
 /** What a chip needs of a topic; a related topic carries no more than this. */

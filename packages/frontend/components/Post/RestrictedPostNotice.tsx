@@ -1,6 +1,6 @@
-import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Admonition } from '@oxy.so/bloom/admonition';
+import { Text, VStack, toElement } from '@oxy.so/bloom-language';
+import { Admonition as LAdmonition } from '@oxy.so/bloom-language/containers';
 
 /**
  * Tells an author their post was restricted. Only people who may still read a
@@ -9,9 +9,5 @@ import { Admonition } from '@oxy.so/bloom/admonition';
 export function RestrictedPostNotice({ status }: { status: string | undefined }) {
   const { t } = useTranslation();
   if (status !== 'restricted') return null;
-  return (
-    <View className="px-4 pt-3 pb-1" testID="restricted-post-notice">
-      <Admonition type="warning">{t('post.restrictedNotice')}</Admonition>
-    </View>
-  );
+  return toElement(VStack(LAdmonition(Text(t('post.restrictedNotice'))).style('warning')).padding('horizontal', 'lg').padding('top', 'md').padding('bottom', 'xs').testID('restricted-post-notice'));
 }

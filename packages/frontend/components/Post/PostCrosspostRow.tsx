@@ -6,6 +6,8 @@ import type { CrosspostProvenance } from '@mention/shared-types';
 import { POST_CONTEXT_ROW_HEIGHT } from './postContextRowLayout';
 import { useColorTokens } from '@oxy.so/bloom/theme';
 
+import { Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+
 /**
  * `Instagram · Threads` — one piece of writing that was published to two
  * networks, named on the card that renders it.
@@ -65,9 +67,7 @@ const PostCrosspostRow: React.FC<Props> = ({ crosspost }) => {
 
   return (
     <View className="flex-row items-center" style={{ height: POST_CONTEXT_ROW_HEIGHT }}>
-      <View className="-ml-4 mr-[3px]">
-        <RiExchangeLine width={13} height={13} fill={tokens.mutedForeground} />
-      </View>
+      {toElement(VStack(Icon(RiExchangeLine).size('13').foreground('muted')).margin('left', '-lg').margin('right', '3'))}
       <Text
         className="text-muted-foreground text-[13px] font-semibold"
         numberOfLines={1}
@@ -79,14 +79,7 @@ const PostCrosspostRow: React.FC<Props> = ({ crosspost }) => {
             {variant.rendered ? (
               variant.label
             ) : (
-              <Text
-                accessibilityRole="link"
-                accessibilityLabel={variant.label}
-                onPress={openVariant(variant.postId)}
-                className="text-muted-foreground underline"
-              >
-                {variant.label}
-              </Text>
+              toElement(RawText(variant.label).foreground('muted').underline().role('link').label(variant.label).onPress(openVariant(variant.postId)))
             )}
           </React.Fragment>
         ))}

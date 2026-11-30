@@ -1,8 +1,10 @@
 import { memo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useProfileLinkMentions } from '@/hooks/useProfileLinkMentions';
 import { reconcileMentionData, type MentionData } from '@/utils/mentions';
+
+import { RawText, toElement } from '@oxy.so/bloom-language';
 
 interface ComposeMentionSummaryProps {
   /**
@@ -82,28 +84,17 @@ const ComposeMentionSummary = memo<ComposeMentionSummaryProps>(({ texts, mention
 
   return (
     <View style={styles.container}>
-      <Text className="text-muted-foreground" style={styles.label}>
-        {isPrivate
-          ? t('compose.mentions.onlyVisibleTo', { defaultValue: 'Only visible to' })
-          : t('compose.mentions.willMention', {
-              defaultValue: 'This post will mention',
-            })}
-      </Text>
+      {toElement(RawText(isPrivate
+        ? t('compose.mentions.onlyVisibleTo', { defaultValue: 'Only visible to' })
+        : t('compose.mentions.willMention', {
+            defaultValue: 'This post will mention',
+          })).foreground('muted').font('sm'))}
       <View style={styles.handles}>
         {recipients.map((recipient) => (
-          <Text
-            key={recipient.userId}
-            className="text-primary"
-            style={styles.handle}
-            numberOfLines={1}
-          >
-            @{recipient.username}
-          </Text>
+          toElement(RawText('@', recipient.username).foreground('primary').weight('semibold').font('sm').lines(1), recipient.userId)
         ))}
         {isResolving ? (
-          <Text className="text-muted-foreground" style={styles.label}>
-            {t('compose.mentions.checkingLinks', { defaultValue: 'checking links…' })}
-          </Text>
+          toElement(RawText(t('compose.mentions.checkingLinks', { defaultValue: 'checking links…' })).foreground('muted').font('sm'))
         ) : null}
       </View>
     </View>
@@ -121,9 +112,7 @@ const styles = StyleSheet.create({
     rowGap: 2,
     paddingTop: 6,
   },
-  label: {
-    fontSize: 13,
-  },
+
   handles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -131,11 +120,7 @@ const styles = StyleSheet.create({
     columnGap: 6,
     rowGap: 2,
     flexShrink: 1,
-  },
-  handle: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  }
 });
 
 export default ComposeMentionSummary;

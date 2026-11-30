@@ -11,6 +11,8 @@ import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } fro
 import { NewPostsPill } from './NewPostsPill';
 import { useHeaderDockInset } from '@oxy.so/bloom/layout';
 
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+
 // Estimated row height (px) before a row is measured. Post rows vary widely
 // (text-only vs. media vs. threads), so this is only the first-paint guess; the
 // list replaces it with the real height once each row mounts. Near a typical
@@ -75,14 +77,12 @@ function EmbeddedWebFeed(props: FeedProps) {
       ) : (
         <View style={merged.contentContainerStyle}>
           {feedRows.map((row) => (
-            <View key={feedRowKey(row)}>
-              {renderFeedRow(row, {
-                router,
-                threadLineColor: theme.colors.border,
-                feedDescriptor,
-                openPostEngagement,
-              })}
-            </View>
+            toElement(VStack(Embed(renderFeedRow(row, {
+              router,
+              threadLineColor: theme.colors.border,
+              feedDescriptor,
+              openPostEngagement,
+            }))), feedRowKey(row))
           ))}
         </View>
       )}
@@ -213,7 +213,7 @@ function VirtualizedWebFeed(props: FeedProps) {
       {newPosts.count > 0 ? (
         // A zero-height sticky line: the pill follows the reader down the
         // document without taking room from the list.
-        <div
+        (<div
           style={{
             position: 'sticky',
             top: headerDockInset + NEW_POSTS_PILL_GAP,
@@ -226,7 +226,7 @@ function VirtualizedWebFeed(props: FeedProps) {
             overflow={newPosts.overflow}
             onPress={showNewPosts}
           />
-        </div>
+        </div>)
       ) : null}
       <VirtualList
         ref={listRef}

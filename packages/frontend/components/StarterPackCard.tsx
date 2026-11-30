@@ -1,10 +1,8 @@
 import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
 import type { AvatarIdentitySummary } from '@mention/shared-types';
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Card } from '@oxy.so/bloom/card';
+import { View, StyleSheet } from 'react-native';
 import { IconCircle } from '@oxy.so/bloom/icon-circle';
-import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import { useTheme } from '@oxy.so/bloom/theme';
 import type { AvatarGroupItem } from '@oxy.so/bloom/avatar-group';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
@@ -18,6 +16,8 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { RiRocket2Line } from '@oxy.so/bloom/icons/RiRocket2Line';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import type { StarterPackSummary } from '@/services/starterPacksService';
+import { Embed, HStack, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Card as LCard } from '@oxy.so/bloom-language/containers';
 
 export interface StarterPackCardData {
   id: string;
@@ -132,132 +132,47 @@ export function StarterPackCard({ pack, onPress, noDescription, footer }: Starte
 
   const hasAvatars = avatarItems.length > 0;
 
-  return (
-    <PressableScale
-      onPress={onPress}
-      style={styles.pressable}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      testID={`starterpack-${pack.id}`}
-    >
-      {/* The press owns the scale; Bloom's `Card` owns the surface. */}
-      <Card border="hairline" radius="radius-12" style={styles.outer} appearance="outline">
-        {/* Compact group-avatar cluster, or the pack mark when no avatars exist */}
-        {hasAvatars ? (
-          <AccountAvatarGroup
-            items={avatarItems}
-            size={32}
-            variant={MEDIA_VARIANT_AVATAR}
-            max={MAX_ROW_AVATARS}
-            total={pack.totalMembers ?? pack.memberCount}
-            ringColor={theme.colors.card}
-          />
-        ) : (
-          <IconCircle icon={RiRocket2Line} style={styles.iconBubble} />
-        )}
-
-        {/* Name and byline */}
-        <View style={styles.titleRow}>
-          <View style={styles.titleContainer}>
-            <Text variant="headline-semibold" style={styles.title} numberOfLines={2}>
-              {pack.name}
-            </Text>
-            {pack.creator && (
-              // No preview of yourself — the byline reads "by you" and is not
-              // even a link in that case.
-              <ProfileHoverCard username={isOwner ? undefined : creatorHandle}>
-                <TouchableOpacity
-                  onPress={handleCreatorPress}
-                  disabled={isOwner}
-                  activeOpacity={0.6}
-                  // Vertical only on purpose: the card behind this byline is
-                  // itself pressable, so horizontal slop would take taps meant
-                  // for opening the pack.
-                  hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
-                >
-                  <Text
-                    variant="body-regular"
-                    style={[styles.byline, { color: theme.colors.textSecondary }]}
-                    numberOfLines={1}
-                  >
-                    {isOwner ? 'Starter pack by you' : `Starter pack by @${pack.creator.username}`}
-                  </Text>
-                </TouchableOpacity>
-              </ProfileHoverCard>
-            )}
-          </View>
-        </View>
-
-        {/* Description */}
-        {!noDescription && pack.description ? (
-          <Text variant="body-regular" numberOfLines={3}>
-            {pack.description}
-          </Text>
-        ) : null}
-
-        {/* Stats */}
-        <Text
-          variant="body-2-medium"
-          style={[styles.statLine, { color: theme.colors.textSecondary }]}
-        >
-          {pack.memberCount} {pack.memberCount === 1 ? 'account' : 'accounts'}
-          {pack.useCount > 0
-            ? ` \u00B7 Used by ${formatCompactNumber(pack.useCount)} ${pack.useCount === 1 ? 'person' : 'people'}`
-            : ''}
-        </Text>
-
-        {/* Joined count — only shown when >= 50, matching Bluesky */}
-        {pack.useCount >= 50 && (
-          <Text
-            variant="body-2-semibold"
-            style={[styles.statLine, { color: theme.colors.textSecondary }]}
-          >
-            {formatCompactNumber(pack.useCount)} users have joined!
-          </Text>
-        )}
-
-        {footer}
-      </Card>
-    </PressableScale>
-  );
+  return toElement(VStack(/* The press owns the scale; Bloom's `Card` owns the surface. */ LCard(/* Compact group-avatar cluster, or the pack mark when no avatars exist */ Embed(hasAvatars ? (
+    <AccountAvatarGroup
+      items={avatarItems}
+      size={32}
+      variant={MEDIA_VARIANT_AVATAR}
+      max={MAX_ROW_AVATARS}
+      total={pack.totalMembers ?? pack.memberCount}
+      ringColor={theme.colors.card}
+    />
+  ) : (
+    <IconCircle icon={RiRocket2Line} style={styles.iconBubble} />
+  )), /* Name and byline */ HStack(VStack(LText(pack.name).leading('20px').font('headline').weight('semibold').lines(2), Embed(pack.creator && (
+    // No preview of yourself — the byline reads "by you" and is not
+    // even a link in that case.
+    (<ProfileHoverCard username={isOwner ? undefined : creatorHandle}>
+      {toElement(VStack(LText(isOwner ? 'Starter pack by you' : `Starter pack by @${pack.creator.username}`).leading('18px').foreground('muted').font('body').lines(1)).onPress(handleCreatorPress).disabled(isOwner).hitSlop('vertical', '4').hitSlop('horizontal', 'none').pressFade('60'))}
+    </ProfileHoverCard>)
+  ))).spacing('2xs').grow()).align('start').spacing('md'), /* Description */ !noDescription && pack.description ? LText(pack.description).font('body').lines(3) : null, /* Stats */ LText(pack.memberCount, ' ', pack.memberCount === 1 ? 'account' : 'accounts', pack.useCount > 0
+    ? ` \u00B7 Used by ${formatCompactNumber(pack.useCount)} ${pack.useCount === 1 ? 'person' : 'people'}`
+    : '').leading('24px').foreground('muted').font('body-2').weight('medium'), /* Joined count — only shown when >= 50, matching Bluesky */ pack.useCount >= 50 ? LText(formatCompactNumber(pack.useCount), ' users have joined!').leading('24px').foreground('muted').font('body-2').weight('semibold') : null, Embed(footer)).outline('hairline').radius('md').style('outline').padding('all', 'lg').frame({ width: 'full' }).spacing('10')).frame({ width: 'full' }).onPress(onPress).role('button').label(accessibilityLabel).testID(`starterpack-${pack.id}`).pressScale());
 }
 
 /**
  * Skeleton placeholder matching StarterPackCard layout.
  */
 export function StarterPackCardSkeleton() {
-  return (
-    <Card border="hairline" radius="radius-12" style={styles.outer} appearance="outline">
-      {/* Skeleton avatar row */}
-      <View style={styles.skeletonAvatarRow}>
-        {Array.from({ length: 6 }).map((_, i) => (
-          <View
-            key={i}
-            className="bg-input"
-            style={[styles.skeletonCircle, { marginLeft: i > 0 ? -8 : 0, zIndex: 6 - i }]}
-          />
-        ))}
-      </View>
-      <Skeleton.Row style={{ gap: 12 }}>
-        <Skeleton.Col style={{ gap: 6 }}>
-          <Skeleton.Text style={{ width: 160, fontSize: 16 }} />
-          <Skeleton.Text style={{ width: 120, fontSize: 14 }} />
-        </Skeleton.Col>
-      </Skeleton.Row>
-      <Skeleton.Text style={{ width: '70%' as unknown as number, fontSize: 14 }} />
-    </Card>
-  );
+  return toElement(LCard(/* Skeleton avatar row */ HStack(Embed(Array.from({ length: 6 }).map((_, i) => (
+    <View
+      key={i}
+      className="bg-input"
+      style={[styles.skeletonCircle, { marginLeft: i > 0 ? -8 : 0, zIndex: 6 - i }]}
+    />
+  )))).padding('vertical', 'xs').align('center'), Embed(<Skeleton.Row style={{ gap: 12 }}>
+    <Skeleton.Col style={{ gap: 6 }}>
+      <Skeleton.Text style={{ width: 160, fontSize: 16 }} />
+      <Skeleton.Text style={{ width: 120, fontSize: 14 }} />
+    </Skeleton.Col>
+  </Skeleton.Row>), Embed(<Skeleton.Text style={{ width: '70%' as unknown as number, fontSize: 14 }} />)).outline('hairline').radius('md').style('outline').padding('all', 'lg').frame({ width: 'full' }).spacing('10'));
 }
 
 const styles = StyleSheet.create({
-  pressable: {
-    width: '100%',
-  },
-  outer: {
-    width: '100%',
-    padding: 16,
-    gap: 10,
-  },
   // The pack mark keeps its rounded-square tile; `IconCircle` supplies the
   // primary tint pair, this only its geometry.
   iconBubble: {
@@ -265,33 +180,10 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 10,
   },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  titleContainer: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    lineHeight: 20,
-  },
-  byline: {
-    lineHeight: 18,
-  },
-  statLine: {
-    lineHeight: 24,
-  },
-  // Skeleton styles
-  skeletonAvatarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
+
   skeletonCircle: {
     width: 32,
     height: 32,
     borderRadius: 16,
-  },
+  }
 });

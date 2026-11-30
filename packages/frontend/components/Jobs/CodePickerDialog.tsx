@@ -2,10 +2,12 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { memo, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Dialog } from '@oxy.so/bloom/dialog';
-import { Item } from '@oxy.so/bloom/item';
-import { Search } from '@oxy.so/bloom/search';
 import { foldSearchText } from '@/utils/foldSearchText';
+
+import { Embed, toElement } from '@oxy.so/bloom-language';
+import { Row } from '@oxy.so/bloom-language/containers';
+import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
+import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
 
 export interface CodePickerOption<Code extends string> {
   code: Code;
@@ -50,46 +52,25 @@ function CodePickerDialogInner<Code extends string>({
     );
   }, [options, query]);
 
-  return (
-    <Dialog
-      open={open}
-      onClose={() => {
-        setQuery('');
-        onClose();
-      }}
-      title={title}
-      label={title}
-    >
-      <Search
-        label={searchLabel}
-        value={query}
-        onChangeText={setQuery}
-        onClearText={() => setQuery('')}
+  return toElement(LDialog(LSearch([query, setQuery]).label(searchLabel).onClearText(() => setQuery('')), Embed(<ScrollView style={{ maxHeight: 360, marginTop: 8 }} keyboardShouldPersistTaps="handled">
+    {filtered.length === 0 ? (
+      <EmptyState
+        compact
+        illustration="search"
+        title={t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
       />
-      <ScrollView style={{ maxHeight: 360, marginTop: 8 }} keyboardShouldPersistTaps="handled">
-        {filtered.length === 0 ? (
-          <EmptyState
-            compact
-            illustration="search"
-            title={t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
-          />
-        ) : (
-          filtered.map((option) => (
-            <Item
-              key={option.code}
-              onPress={() => {
-                setQuery('');
-                onSelect(option.code);
-              }}
-              title={option.name ?? option.code}
-              subtitle={option.name ? option.code : undefined}
-              selected={option.code === selected}
-            />
-          ))
-        )}
-      </ScrollView>
-    </Dialog>
-  );
+    ) : (
+      filtered.map((option) => (
+        toElement(Row(option.name ?? option.code).onPress(() => {
+          setQuery('');
+          onSelect(option.code);
+        }).subtitle(option.name ? option.code : undefined).selected(option.code === selected), option.code)
+      ))
+    )}
+  </ScrollView>)).title(title).label(title).presented([open, () => {
+    setQuery('');
+    onClose();
+  }]));
 }
 
 const CodePickerDialog = memo(CodePickerDialogInner) as typeof CodePickerDialogInner;

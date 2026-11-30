@@ -1,14 +1,9 @@
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { View } from 'react-native';
 import { Screen } from '@oxy.so/bloom/screen';
-import { VirtualList } from '@oxy.so/bloom/list';
 import type { Href } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { Button } from '@oxy.so/bloom/button';
-import { Text } from '@oxy.so/bloom/typography';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { type ExternalActorResolution, feedService } from '@/services/feedService';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
@@ -20,6 +15,9 @@ import { profileHrefForUser, type ProfileLinkTarget } from '@/components/Profile
 import { OriginPersonRow } from '@/components/Post/OriginPersonRow';
 import { useOriginPeople } from '@/hooks/useOriginPeople';
 import type { PostOriginPerson, PostUser } from '@mention/shared-types';
+
+import { Button as LButton, Embed, Header, Icon, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+import { VirtualList as LVirtualList } from '@oxy.so/bloom-language/list';
 
 /** Placeholder rows painted while the first page of engagers loads. */
 const SKELETON_ROW_COUNT = 8;
@@ -217,16 +215,7 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
             ? truncatedMessage
             : undefined;
     if (!note) return undefined;
-    return (
-      <View className="items-center gap-2 px-4 py-4">
-        <Text className="text-center text-sm text-muted-foreground">{note}</Text>
-        {origin.status === 'unavailable' && (
-          <Button appearance="subtle" tone="neutral" onPress={() => void origin.retry()}>
-            {t('common.retry', { defaultValue: 'Retry' })}
-          </Button>
-        )}
-      </View>
-    );
+    return toElement(VStack(LText(note).textAlign('center').font('14').leading('20px').foreground('muted'), origin.status === 'unavailable' ? LButton(LText(t('common.retry', { defaultValue: 'Retry' }))).style('subtle').tint('neutral').onPress(() => void origin.retry()) : null).padding('horizontal', 'lg').padding('vertical', 'lg').align('center').spacing('sm'));
   };
 
   const empty = () => {
@@ -298,33 +287,10 @@ const EngagementList: React.FC<EngagementListProps> = ({ postId, type, onClose, 
   return (
     <Screen
       header={
-        <PageHeader
-          title={title}
-          onBack={null}
-          safeArea={false}
-          actions={
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiCloseLine}
-              accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-              onPress={onClose}
-            />
-          }
-        />
+        toElement(Header(title).onBack(null).safeArea(false).toolbar(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').label(t('common.close', { defaultValue: 'Close' })).onPress(onClose)).inPage())
       }
     >
-      <VirtualList
-        screen={{}}
-        data={loading || failed ? [] : rows}
-        renderItem={renderRow}
-        keyExtractor={(item) => item.key}
-        onEndReached={handleLoadMore}
-        onEndReachedThreshold={0.5}
-        ListFooterComponent={footer()}
-        ListEmptyComponent={empty()}
-      />
+      {toElement(LVirtualList(loading || failed ? [] : rows, renderRow).screen().itemKey((item) => item.key).onEndReached(handleLoadMore, 0.5).footerContent(Embed(footer())).emptyState(Embed(empty())))}
     </Screen>
   );
 };

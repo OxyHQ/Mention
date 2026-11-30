@@ -1,4 +1,3 @@
-import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { RiListUnordered } from '@oxy.so/bloom/icons/RiListUnordered';
@@ -9,6 +8,9 @@ import { RowIcon } from '@/components/settings/RowIcon';
 import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup';
 import { useThreadPreferencesStore } from '@/hooks/useThreadPreferences';
 
+import { Embed, toElement } from '@oxy.so/bloom-language';
+import { GroupedSection as LGroupedSection, GroupedSectionItem as LGroupedSectionItem } from '@oxy.so/bloom-language/containers';
+
 export default function ReplyPreferencesSheet() {
   const { t } = useTranslation();
   const treeView = useThreadPreferencesStore((state) => state.treeView);
@@ -16,25 +18,7 @@ export default function ReplyPreferencesSheet() {
 
   return (
     <ScrollView contentContainerClassName="px-4 pt-2 pb-8" showsVerticalScrollIndicator={false}>
-      <GroupedSection
-        title={t('replyPreferences.showRepliesAs', { defaultValue: 'Show replies as' })}
-      >
-        <GroupedSectionItem
-          icon={<RowIcon icon={RiListUnordered} />}
-          title={t('replyPreferences.linear', { defaultValue: 'Linear' })}
-          rightElement={<RadioIndicator selected={!treeView} />}
-          showChevron={false}
-          onPress={() => setTreeView(false)}
-        />
-        <GroupedSectionItem
-          icon={<RowIcon icon={RiNodeTree} />}
-          title={t('replyPreferences.threaded', { defaultValue: 'Threaded' })}
-          rightElement={<RadioIndicator selected={treeView} />}
-          showChevron={false}
-          onPress={() => setTreeView(true)}
-        />
-      </GroupedSection>
-
+      {toElement(LGroupedSection(LGroupedSectionItem(t('replyPreferences.linear', { defaultValue: 'Linear' })).leadingView(Embed(<RowIcon icon={RiListUnordered} />)).trailing(Embed(<RadioIndicator selected={!treeView} />)).chevron(false).onPress(() => setTreeView(false)), LGroupedSectionItem(t('replyPreferences.threaded', { defaultValue: 'Threaded' })).leadingView(Embed(<RowIcon icon={RiNodeTree} />)).trailing(Embed(<RadioIndicator selected={treeView} />)).chevron(false).onPress(() => setTreeView(true))).title(t('replyPreferences.showRepliesAs', { defaultValue: 'Show replies as' })))}
       <ThreadSortGroup
         title={t('replyPreferences.replySorting', { defaultValue: 'Reply sorting' })}
       />

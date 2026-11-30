@@ -1,18 +1,11 @@
 import type React from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Card } from '@oxy.so/bloom/card';
-import { Loading } from '@oxy.so/bloom/loading';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { RiMapPinLine } from '@oxy.so/bloom/icons/RiMapPinLine';
+import { Embed, HStack, Icon, Loading as LLoading, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface LocationDisplayProps {
   location: {
@@ -38,24 +31,17 @@ export const LocationDisplay: React.FC<LocationDisplayProps> = ({
 
   return (
     <Card appearance="subtle" border="thin" radius="radius-8" style={[styles.container, style]}>
-      <View style={styles.header}>
-        <RiMapPinLine width={16} height={16} fill={theme.colors.primary} />
-        {isGettingLocation ? (
-          <>
-            <Loading size="sm" style={{ flex: undefined }} />
-            <Text style={[styles.text, { color: theme.colors.textSecondary }]}>
-              {t('compose.location.getting', { defaultValue: 'Getting location...' })}
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text style={[styles.text, { color: theme.colors.text }]}>{location?.address}</Text>
-            <TouchableOpacity onPress={onRemove}>
-              <RiCloseLine width={16} height={16} fill={theme.colors.textSecondary} />
-            </TouchableOpacity>
-          </>
-        )}
-      </View>
+      {toElement(HStack(Icon(RiMapPinLine).size('sm').foreground('primary'), Embed(isGettingLocation ? (
+        <>
+          {toElement(LLoading().size('sm'))}
+          {toElement(RawText(t('compose.location.getting', { defaultValue: 'Getting location...' })).weight('medium').grow().font('14').foreground('muted'))}
+        </>
+      ) : (
+        <>
+          {toElement(RawText(location?.address).weight('medium').grow().font('14').foreground('foreground'))}
+          {toElement(VStack(Icon(RiCloseLine).size('sm').foreground('muted')).onPress(onRemove).pressFade())}
+        </>
+      ))).align('center').spacing('sm'))}
     </Card>
   );
 };
@@ -64,15 +50,5 @@ const styles = StyleSheet.create({
   container: {
     padding: 12,
     marginTop: 8,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  text: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '500',
-  },
+  }
 });

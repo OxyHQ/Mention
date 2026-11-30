@@ -1,9 +1,7 @@
-import { Button } from '@oxy.so/bloom/button';
 import { useDialogContext } from '@oxy.so/bloom/dialog';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { PageFooter } from '@oxy.so/bloom/page-footer';
 import { Screen } from '@oxy.so/bloom/screen';
-import { PageHeader } from '@oxy.so/bloom/page-header';
 import { useTranslation } from 'react-i18next';
 import Feed from '@/components/Feed/Feed';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -12,6 +10,8 @@ import { isPrivateMention, postAcceptsReplies } from '@/utils/postReplies';
 import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import type { Href } from '@/lib/navigation/router';
 import type { ReplyDraft } from '@/components/Post/replyDraft';
+
+import { Button as LButton, Embed, Header, Icon, toElement } from '@oxy.so/bloom-language';
 
 export interface VideoRepliesProps {
   postId: string;
@@ -44,23 +44,9 @@ export function VideoReplies({
       testID="video-replies-screen"
       bottomBarKeyboardBehavior="follow"
       header={
-        <PageHeader
-          title={t('videos.replies')}
-          onBack={null}
-          safeArea={false}
-          actions={
-            onClose && !isWithinDialog ? (
-              <Button
-                appearance="subtle"
-                tone="neutral"
-                iconOnly
-                leadingIcon={RiCloseLine}
-                accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-                onPress={onClose}
-              />
-            ) : undefined
-          }
-        />
+        toElement(Header(t('videos.replies')).onBack(null).safeArea(false).toolbar(Embed(onClose && !isWithinDialog ? (
+          toElement(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').label(t('common.close', { defaultValue: 'Close' })).onPress(onClose))
+        ) : undefined)).inPage())
       }
       bottomBar={
         user && postAcceptsReplies(post) ? (

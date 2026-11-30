@@ -1,9 +1,9 @@
 import { useRouter } from '@/lib/navigation/router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
-import { Search } from '@oxy.so/bloom/search';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
+import { VStack, toElement } from '@oxy.so/bloom-language';
+import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
 
 /**
  * Right-rail search box — the same Bloom `Search` field the search screen uses, so
@@ -38,18 +38,5 @@ export const SearchBar = () => {
     router.push(term ? { pathname: '/search', params: { q: term } } : '/search');
   };
 
-  return (
-    <View
-      className="w-full mb-4 z-10 web:sticky web:top-0"
-      style={{ backgroundColor: surfaceFill }}
-    >
-      <Search
-        label={t('searchBar.placeholder')}
-        value={query}
-        onValueChange={setQuery}
-        onClearText={() => setQuery('')}
-        onSubmitEditing={handleSubmit}
-      />
-    </View>
-  );
+  return toElement(VStack(LSearch([query, setQuery]).label(t('searchBar.placeholder')).onClearText(() => setQuery('')).onSubmit(handleSubmit)).frame({ width: 'full' }).background('surfaceFill').sticky('top').margin('bottom', 'lg').zIndex('floating'));
 };

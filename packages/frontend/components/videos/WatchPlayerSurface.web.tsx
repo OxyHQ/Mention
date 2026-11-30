@@ -7,11 +7,9 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { View } from 'react-native';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { useAppShellPanel } from '@oxy.so/bloom/app-shell';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
-import { Screen } from '@oxy.so/bloom/screen';
 import { useRouter } from '@/lib/navigation/router';
 import { WatchPlaybackVideo, type WatchPlaybackSource } from './WatchPlaybackVideo';
 import type {
@@ -19,6 +17,9 @@ import type {
   WatchPlayerSurfaceProps,
   WatchVideoRailFrameProps,
 } from './WatchPlayerSurface';
+
+import { Embed, VStack } from '@oxy.so/bloom-language';
+import { screen } from '@oxy.so/bloom-language/router';
 
 interface WatchSession extends WatchPlaybackSource {
   postId: string;
@@ -263,26 +264,21 @@ export function WatchBrowseRail({ children }: { children: ReactNode }) {
   return playback ? <BrowseRail playback={playback}>{children}</BrowseRail> : children;
 }
 
-function BrowseRail({
-  playback,
-  children,
-}: {
-  playback: StoreApi<WatchPlaybackState>;
-  children: ReactNode;
-}) {
+const BrowseRail = screen(function BrowseRail(
+  {
+    playback,
+    children,
+  }: {
+    playback: StoreApi<WatchPlaybackState>;
+    children: ReactNode;
+  }
+) {
   const panel = useAppShellPanel();
   const session = useStore(playback, (state) => (state.started ? state.session : undefined));
   const showPlayer =
     session?.canContinue && panel.visibilityReady !== false && panel.active !== false;
-  return (
-    <Screen
-      scroll={showPlayer ? 'auto' : 'none'}
-      bottomBar={showPlayer ? <WatchDock /> : undefined}
-    >
-      {children}
-    </Screen>
-  );
-}
+  return Embed(children).header(false).screenScroll(showPlayer ? 'auto' : 'none').footer(showPlayer ? Embed(<WatchDock />) : null);
+});
 
 function WatchDock({ postId }: { postId?: string }) {
   const playback = useContext(WatchPlaybackContext);
@@ -304,10 +300,8 @@ function WatchDock({ postId }: { postId?: string }) {
   );
 }
 
-export function WatchVideoRailFrame({ postId, children }: WatchVideoRailFrameProps) {
-  return (
-    <Screen scroll="auto" bottomBar={<WatchDock postId={postId} />} testID="watch-video-rail">
-      <View className="px-4 pb-6 pt-3">{children}</View>
-    </Screen>
-  );
-}
+export const WatchVideoRailFrame = screen(
+  function WatchVideoRailFrame({ postId, children }: WatchVideoRailFrameProps) {
+    return VStack(Embed(children)).padding('horizontal', 'lg').padding('bottom', '2xl').padding('top', 'md').header(false).screenScroll('auto').footer(Embed(<WatchDock postId={postId} />)).testID('watch-video-rail');
+  }
+);

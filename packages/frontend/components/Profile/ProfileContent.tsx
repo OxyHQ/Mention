@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { View, Text, type LayoutChangeEvent } from 'react-native';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { ProfileStats } from './ProfileStats';
@@ -13,6 +13,8 @@ import type { ProfileContentProps } from './types';
 import { mergeBioAndProfileLinks } from '@/utils/mergeBioAndProfileLinks';
 import { useAppearanceStore } from '@/stores/appearanceStore';
 import { useExpandableText } from '@/hooks/useExpandableText';
+
+import { RawText, toElement } from '@oxy.so/bloom-language';
 
 /** Profile bio collapse threshold (chars) — fixed, not user-configurable; only the on/off toggle is (`collapseLongBio`). */
 const BIO_COLLAPSE_CHARS = 200;
@@ -72,7 +74,6 @@ export const ProfileContent = memo(function ProfileContent({
       onLayout={handleLayout}
     >
       {identity}
-
       {/* Stats (following, followers, posts) */}
       {(!isPrivate || isOwnProfile) && (
         <ProfileStats
@@ -91,7 +92,6 @@ export const ProfileContent = memo(function ProfileContent({
           onRepliesPress={onRepliesPress}
         />
       )}
-
       {/* Bio. Not a view-layer nicety: the same text ships on the user DTO and
           federates as the actor's ActivityPub `summary`, so hiding it here would
           make the page disagree with what the rest of the network already reads
@@ -104,16 +104,13 @@ export const ProfileContent = memo(function ProfileContent({
           style={{ fontSize: 15, lineHeight: 20, marginBottom: 12 }}
           suffix={
             bioExpand.isTruncated ? (
-              <Text className="text-primary" onPress={bioExpand.toggle}>
-                {bioExpand.isExpanded
-                  ? ` ${t('common.showLess', 'Show less')}`
-                  : ` ${t('profile.bio.readMore', 'Read more')}`}
-              </Text>
+              toElement(RawText(bioExpand.isExpanded
+                ? ` ${t('common.showLess', 'Show less')}`
+                : ` ${t('profile.bio.readMore', 'Read more')}`).foreground('primary').onPress(bioExpand.toggle))
             ) : null
           }
         />
       )}
-
       {/* Links as pills, under the bio (Bluesky's layout) */}
       <ProfileLinkChips
         links={mergeBioAndProfileLinks(
@@ -122,14 +119,12 @@ export const ProfileContent = memo(function ProfileContent({
           profileData.bio,
         )}
       />
-
       {/* Meta info (location, join date) */}
       <ProfileMeta
         location={profileData.primaryLocation}
         createdAt={profileData.createdAt}
         aboutHref={aboutHref}
       />
-
       {/* Profile media — SONG branch renders here, right after the profile meta, when
           pinned (nothing renders when empty; management now lives on the Edit
           Profile screen). The PODCAST branch renders as a card at the bottom
@@ -137,17 +132,14 @@ export const ProfileContent = memo(function ProfileContent({
       {(!isPrivate || isOwnProfile) && design.profileMedia?.type !== 'podcast' && (
         <ProfileMedia media={design.profileMedia ?? null} isOwnProfile={isOwnProfile} />
       )}
-
       {/* Social proof — mutual followers ("Followed by Ana, Luis and N others") */}
       <FollowedByRow profileId={profileData.id} username={profileHandle} />
-
       {/* Communities */}
       {profileData.communities &&
         profileData.communities.length > 0 &&
         (!isPrivate || isOwnProfile) && (
           <ProfileCommunities communities={profileData.communities} />
         )}
-
       {/* Profile media — PODCAST branch renders last (the bottom of the header,
           before the posts feed), matching the Threads card placement. */}
       {(!isPrivate || isOwnProfile) && design.profileMedia?.type === 'podcast' && (

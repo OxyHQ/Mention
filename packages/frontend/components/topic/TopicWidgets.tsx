@@ -1,5 +1,4 @@
 import { useMemo } from 'react';
-import { TouchableOpacity, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@oxy.so/bloom/typography';
@@ -12,6 +11,7 @@ import { useRouter } from '@/lib/navigation/router';
 import { trendingService } from '@/services/trendingService';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { formatCompactNumber } from '@/utils/formatNumber';
+import { Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   statValue: { fontSize: 18, fontWeight: '700' },
@@ -49,11 +49,9 @@ function TopicPeopleWidget({ authors }: { authors: PostUser[] }) {
   if (authors.length === 0) return null;
   return (
     <BaseWidget title={t('trend.topic.people', { defaultValue: 'Personas relevantes' })} divider>
-      <View className="gap-2">
-        {authors.map((user) => (
-          <ProfileCard key={user.id} profile={toProfileCard(user)} size="sm" showDivider={false} />
-        ))}
-      </View>
+      {toElement(VStack(Embed(authors.map((user) => (
+        <ProfileCard key={user.id} profile={toProfileCard(user)} size="sm" showDivider={false} />
+      )))).spacing('sm'))}
     </BaseWidget>
   );
 }
@@ -67,43 +65,31 @@ function TopicMovementWidget({ topic }: { topic: TrendTopicResponse }) {
 
   return (
     <BaseWidget title={t('trend.topic.movement', { defaultValue: 'Cómo se mueve' })} divider>
-      <View className="gap-3">
-        {series.length > 1 ? (
-          <Sparkline
-            data={series}
-            width={240}
-            height={48}
-            shape="sharp"
-            color={theme.colors.primary}
-          />
-        ) : null}
-        <View className="flex-row justify-between">
-          <Stat
-            value={formatCompactNumber(topic.volume ?? 0)}
-            label={t('trend.topic.statPosts', { defaultValue: 'publicaciones' })}
-          />
-          <Stat
-            value={formatCompactNumber(topic.authorCount ?? 0)}
-            label={t('trend.topic.statPeople', { defaultValue: 'personas' })}
-          />
-          <Stat
-            value={`${momentumPercent}%`}
-            label={t('trend.topic.statMomentum', { defaultValue: 'ritmo' })}
-          />
-        </View>
-      </View>
+      {toElement(VStack(Embed(series.length > 1 ? (
+        <Sparkline
+          data={series}
+          width={240}
+          height={48}
+          shape="sharp"
+          color={theme.colors.primary}
+        />
+      ) : null), HStack(Embed(<Stat
+        value={formatCompactNumber(topic.volume ?? 0)}
+        label={t('trend.topic.statPosts', { defaultValue: 'publicaciones' })}
+      />), Embed(<Stat
+        value={formatCompactNumber(topic.authorCount ?? 0)}
+        label={t('trend.topic.statPeople', { defaultValue: 'personas' })}
+      />), Embed(<Stat
+        value={`${momentumPercent}%`}
+        label={t('trend.topic.statMomentum', { defaultValue: 'ritmo' })}
+      />)).justify('between')).spacing('md'))}
     </BaseWidget>
   );
 }
 
 function Stat({ value, label }: { value: string; label: string }) {
   const textStyles = useTextStyles();
-  return (
-    <View className="items-start">
-      <Text style={textStyles.statValue}>{value}</Text>
-      <Text style={textStyles.quiet}>{label}</Text>
-    </View>
-  );
+  return toElement(VStack(Embed(<Text style={textStyles.statValue}>{value}</Text>), Embed(<Text style={textStyles.quiet}>{label}</Text>)).align('start'));
 }
 
 /** Trends that co-occur with this one in the batch's graph. */
@@ -114,25 +100,16 @@ function TopicRelatedWidget({ related }: { related: TrendRelatedDTO[] }) {
   if (related.length === 0) return null;
   return (
     <BaseWidget title={t('trend.topic.related', { defaultValue: 'Relacionados' })} divider>
-      <View className="gap-2">
-        {related.map((item) => (
-          <TouchableOpacity
-            key={item.term}
-            accessibilityRole="link"
-            onPress={() => router.push(`/t/${encodeURIComponent(item.term)}`)}
-          >
-            <Text style={textStyles.name} numberOfLines={1}>
-              {item.displayName ?? item.term}
-            </Text>
-            <Text style={textStyles.quiet}>
-              {t('trend.topic.relatedPosts', {
-                count: item.volume,
-                defaultValue: '{{count}} publicaciones',
-              })}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {toElement(VStack(Embed(related.map((item) => (
+        toElement(VStack(Embed(<Text style={textStyles.name} numberOfLines={1}>
+          {item.displayName ?? item.term}
+        </Text>), Embed(<Text style={textStyles.quiet}>
+          {t('trend.topic.relatedPosts', {
+            count: item.volume,
+            defaultValue: '{{count}} publicaciones',
+          })}
+        </Text>)).role('link').onPress(() => router.push(`/t/${encodeURIComponent(item.term)}`)).pressFade(), item.term)
+      )))).spacing('sm'))}
     </BaseWidget>
   );
 }
@@ -166,9 +143,5 @@ export function TopicRailWidgets({ term }: { term: string }) {
 
 /** Stacked under the header, on native where there is no rail. */
 export function TopicInlineWidgets({ term }: { term: string }) {
-  return (
-    <View className="px-4 pb-2">
-      <TopicWidgetStack term={term} />
-    </View>
-  );
+  return toElement(VStack(Embed(<TopicWidgetStack term={term} />)).padding('horizontal', 'lg').padding('bottom', 'sm'));
 }

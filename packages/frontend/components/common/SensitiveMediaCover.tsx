@@ -1,16 +1,11 @@
 import { BlurView } from 'expo-blur';
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { tokens } from '@oxy.so/bloom/styles';
 import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
+
+import { Icon, RawText, VStack, defineTokens, toElement } from '@oxy.so/bloom-language';
+const appColors = defineTokens({ color: { hexfff: '#fff' } });
 
 const SENSITIVE_BLUR_INTENSITY = 80;
 
@@ -51,15 +46,7 @@ export function SensitiveMediaCover({
         experimentalBlurMethod="dimezisBlurView"
         style={StyleSheet.absoluteFill}
       />
-      <View className="items-center gap-1 px-6">
-        <RiEyeOffLine size="lg" fill="#fff" />
-        <Text className="text-white text-center text-[15px] font-semibold">
-          {warning || t('post.sensitiveContent', { defaultValue: 'Sensitive content' })}
-        </Text>
-        <Text className="text-white/60 text-[13px]">
-          {t('post.sensitiveContentTap', { defaultValue: 'Tap to reveal' })}
-        </Text>
-      </View>
+      {toElement(VStack(Icon(RiEyeOffLine).size('lg').foreground(appColors.color.hexfff), RawText(warning || t('post.sensitiveContent', { defaultValue: 'Sensitive content' })).foreground('white').textAlign('center').font('md').weight('semibold'), RawText(t('post.sensitiveContentTap', { defaultValue: 'Tap to reveal' })).foreground('white/60').font('sm')).padding('horizontal', '2xl').align('center').spacing('xs'))}
     </Pressable>
   );
 }

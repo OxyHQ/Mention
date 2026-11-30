@@ -1,12 +1,14 @@
 import { memo } from 'react';
-import { View } from 'react-native';
 
-import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
+import { GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import type { SurfaceControls, SurfaceRenderFn } from '@oxy.so/bloom/surfaces';
 
 import { buildMenuGroups, type ActionMenuAction } from '@/components/common/actionMenuGroups';
 import { presentCancelableSheet, presentSheet } from '@/utils/sheet';
 import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
+
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
+import { GroupedSection as LGroupedSection } from '@oxy.so/bloom-language/containers';
 
 interface ActionMenuGroupProps {
   actions: ActionMenuAction[];
@@ -16,22 +18,18 @@ interface ActionMenuGroupProps {
 export const ActionMenuGroup = memo(function ActionMenuGroup({ actions }: ActionMenuGroupProps) {
   if (actions.length === 0) return null;
 
-  return (
-    <GroupedSection>
-      {actions.map((action) => (
-        <GroupedSectionItem
-          key={action.label}
-          title={action.label}
-          titleNumberOfLines={0}
-          rightElement={action.icon}
-          showChevron={false}
-          destructive={Boolean(action.color)}
-          onPress={action.onPress}
-          accessibilityLabel={action.label}
-        />
-      ))}
-    </GroupedSection>
-  );
+  return toElement(LGroupedSection(Embed(actions.map((action) => (
+    <GroupedSectionItem
+      key={action.label}
+      title={action.label}
+      titleNumberOfLines={0}
+      rightElement={action.icon}
+      showChevron={false}
+      destructive={Boolean(action.color)}
+      onPress={action.onPress}
+      accessibilityLabel={action.label}
+    />
+  )))));
 });
 
 interface ActionMenuRequest {
@@ -70,11 +68,9 @@ function presentActionMenu(
     activeMenu = surface;
     const groups = buildMenuGroups(request.groups, surface.dismiss, request.signal);
     const content = (
-      <View className="p-4 gap-2">
-        {groups.map((actions) => (
-          <ActionMenuGroup key={actions[0].label} actions={actions} />
-        ))}
-      </View>
+      toElement(VStack(Embed(groups.map((actions) => (
+        <ActionMenuGroup key={actions[0].label} actions={actions} />
+      )))).padding('all', 'lg').spacing('sm'))
     );
     return request.signal ? (
       <OwnedSurfaceContent signal={request.signal}>{content}</OwnedSurfaceContent>

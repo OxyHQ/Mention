@@ -1,13 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Pressable,
-  Text,
-  View,
-  StyleSheet,
-  type ViewStyle,
-  Platform,
-  type ViewInstance,
-} from 'react-native';
+import { Pressable, View, StyleSheet, type ViewStyle, Platform, type ViewInstance } from 'react-native';
 import { Image, type ImageLoadEventData } from 'expo-image';
 import { appI18n } from '@/lib/i18n';
 import { isPreloadedLcpImage } from '@/lib/lcpImage';
@@ -36,6 +28,8 @@ import {
   type VideoPlayerKey,
 } from '@/stores/videoPlayerRegistry';
 import type { VideoPlayer as ExpoVideoPlayer } from 'expo-video';
+
+import { RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 /**
  * Registers (or clears, on unmount) the measurable host node of an image
@@ -499,12 +493,7 @@ const PostAttachmentImage: React.FC<{
     <View className={onPress ? undefined : boxClass} style={onPress ? styles.fullSize : boxStyle}>
       {lazyImage}
       {hasAlt && (
-        <View
-          pointerEvents="none"
-          className="absolute bottom-1 left-1 bg-black/60 rounded px-1 py-0.5"
-        >
-          <Text className="text-white text-[10px] font-bold">ALT</Text>
-        </View>
+        toElement(VStack(RawText('ALT').foreground('white').font('2xs').weight('bold')).padding('horizontal', 'xs').padding('vertical', '2xs').background('black/60').corner('xs').position({ bottom: 'xs', left: 'xs' }).allowsHitTesting(false))
       )}
       <MediaInsetBorder style={styles.mediaBorder} />
       {overlay}

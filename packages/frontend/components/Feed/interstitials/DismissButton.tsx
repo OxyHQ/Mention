@@ -1,9 +1,9 @@
 import { tokens } from '@oxy.so/bloom/styles';
-import { TouchableOpacity } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { cn } from '@/lib/utils';
+import { Icon, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface DismissButtonProps {
   onPress: () => void;
@@ -30,20 +30,5 @@ export function DismissButton({
   const { colors } = useTheme();
   const { t } = useTranslation();
 
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      activeOpacity={0.6}
-      hitSlop={tokens.hitSlop.md}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityHint={t('feed.interstitial.dismissHint')}
-      className={cn(
-        'h-6 w-6 items-center justify-center rounded-full',
-        overlay && 'absolute right-2 top-2 z-10 bg-background/80',
-      )}
-    >
-      <RiCloseLine width={14} height={14} fill={colors.textSecondary} />
-    </TouchableOpacity>
-  );
+  return toElement(VStack(Icon(RiCloseLine).size('14').foreground('muted')).frame({ height: '2xl', width: '2xl' }).corner('infinite').align('center').justify('center').when(Boolean(overlay), (v) => v.background('background/80').zIndex('floating').position({ right: 'sm', top: 'sm' })).onPress(onPress).hitSlop('md').role('button').label(accessibilityLabel).hint(t('feed.interstitial.dismissHint')).pressFade('60'));
 }

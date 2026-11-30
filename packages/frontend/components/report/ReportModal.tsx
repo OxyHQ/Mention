@@ -1,14 +1,14 @@
 import type React from 'react';
 import { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
-import { Divider } from '@oxy.so/bloom/divider';
-import { Field } from '@oxy.so/bloom/field';
-import { Checkbox } from '@oxy.so/bloom/checkbox';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { REPORT_CATEGORIES } from '@/services/reportService';
+
+import { Divider as LDivider, Embed, HStack, Icon, RawText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Checkbox as LCheckbox, Field as LField } from '@oxy.so/bloom-language/inputs';
 
 interface ReportModalProps {
   visible: boolean;
@@ -46,117 +46,82 @@ export const ReportModal: React.FC<ReportModalProps> = ({ visible, onClose, onSu
     onClose();
   };
 
-  return (
-    <View className="bg-background rounded-t-3xl" style={{ maxHeight: '90%' }}>
-      {/* Header */}
-      <View className="flex-row items-center px-4 py-3" style={{ minHeight: 56 }}>
-        <TouchableOpacity
-          accessibilityRole="button"
-          accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-          onPress={handleCancel}
-          className="p-2 z-10"
-          activeOpacity={0.7}
-        >
-          <RiCloseLine width={20} height={20} fill={theme.colors.text} />
-        </TouchableOpacity>
-        <Text
-          className="text-foreground text-lg font-bold absolute left-0 right-0 text-center"
-          style={{ pointerEvents: 'none' }}
-        >
-          Report Post
-        </Text>
-        <View style={{ width: 36, marginLeft: 'auto' }} />
-      </View>
-      <Divider />
+  return toElement(VStack(/* Header */ HStack(VStack(Icon(RiCloseLine).size('md').foreground('foreground')).padding('all', 'sm').zIndex('floating').role('button').label(t('common.close', { defaultValue: 'Close' })).onPress(handleCancel).pressFade('70'), Embed(<Text
+    className="text-foreground text-lg font-bold absolute left-0 right-0 text-center"
+    style={{ pointerEvents: 'none' }}
+  >
+    Report Post
+  </Text>), VStack().frame({ width: '36' }).margin('left', 'auto')).padding('horizontal', 'lg').padding('vertical', 'md').frame({ minHeight: '56' }).align('center'), LDivider(), /* Content */ Embed(<ScrollView className="px-4 pt-4 pb-2">
+    {toElement(RawText('Select at least one reason for reporting:').foreground('muted').font('md').margin('bottom', 'lg').leading('20px'))}
 
-      {/* Content */}
-      <ScrollView className="px-4 pt-4 pb-2">
-        <Text className="text-muted-foreground text-[15px] mb-4" style={{ lineHeight: 20 }}>
-          Select at least one reason for reporting:
-        </Text>
-
-        {/* Categories */}
-        <View className="gap-2 mb-6">
-          {REPORT_CATEGORIES.map((category) => {
-            const isSelected = selectedCategories.includes(category.id);
-            return (
-              // The selected tint is `bg-primary/10`, never
-              // `theme.colors.primary + '20'`: the token is an
-              // `rgb(...)` string, so a hex-alpha suffix makes a
-              // malformed colour react-native-web reads as fully
-              // opaque primary — a solid card behind the label.
-              <View
-                key={category.id}
-                className={`py-3.5 px-4 rounded-xl ${isSelected ? 'bg-primary/10' : 'bg-card'}`}
-                style={{
-                  borderColor: isSelected ? theme.colors.primary : theme.colors.border,
-                  borderWidth: 1.5,
-                }}
-              >
-                <Checkbox
-                  label={category.label}
-                  checked={isSelected}
-                  onCheckedChange={() => toggleCategory(category.id)}
-                />
-              </View>
-            );
-          })}
-        </View>
-
-        {/* Details Input */}
-        <Field label="Additional details (optional)" style={{ marginBottom: 16 }}>
-          <Textarea
-            placeholder={t('report.contextPlaceholder')}
-            value={details}
-            onChangeText={setDetails}
-            rows={5}
-            autoResize
-            maxRows={7}
-            maxLength={500}
-            showCount
-          />
-        </Field>
-      </ScrollView>
-
-      {/* Action Buttons */}
-      <Divider />
-      <View className="flex-row gap-3 px-4 py-4 pb-5">
-        <TouchableOpacity
-          className="flex-1 items-center justify-center rounded-xl border border-border bg-card"
-          style={{ paddingVertical: 14, minHeight: 50 }}
-          accessibilityRole="button"
-          onPress={handleCancel}
-          activeOpacity={0.7}
-        >
-          <Text className="text-foreground text-base font-semibold">Cancel</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          className="flex-1 items-center justify-center rounded-xl"
+    {/* Categories */}
+    {toElement(VStack(Embed(REPORT_CATEGORIES.map((category) => {
+      const isSelected = selectedCategories.includes(category.id);
+      return (
+        // The selected tint is `bg-primary/10`, never
+        // `theme.colors.primary + '20'`: the token is an
+        // `rgb(...)` string, so a hex-alpha suffix makes a
+        // malformed colour react-native-web reads as fully
+        // opaque primary — a solid card behind the label.
+        <View
+          key={category.id}
+          className={`py-3.5 px-4 rounded-xl ${isSelected ? 'bg-primary/10' : 'bg-card'}`}
           style={{
-            paddingVertical: 14,
-            minHeight: 50,
-            backgroundColor:
-              selectedCategories.length > 0 ? theme.colors.error : theme.colors.border,
+            borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+            borderWidth: 1.5,
           }}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: selectedCategories.length === 0 }}
-          onPress={handleSubmit}
-          disabled={selectedCategories.length === 0}
-          activeOpacity={0.7}
         >
-          <Text
-            className="text-base font-semibold"
-            style={{
-              color: selectedCategories.length > 0 ? '#FFFFFF' : theme.colors.textSecondary,
-            }}
-          >
-            Submit Report
-          </Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
+          {toElement(LCheckbox([isSelected, () => toggleCategory(category.id)], category.label))}
+        </View>
+      );
+    }))).spacing('sm').margin('bottom', '2xl'))}
+
+    {/* Details Input */}
+    {toElement(LField('Additional details (optional)', Embed(<Textarea
+      placeholder={t('report.contextPlaceholder')}
+      value={details}
+      onChangeText={setDetails}
+      rows={5}
+      autoResize
+      maxRows={7}
+      maxLength={500}
+      showCount
+    />)).margin('bottom', 'lg'))}
+  </ScrollView>), /* Action Buttons */ LDivider(), Embed(<View className="flex-row gap-3 px-4 py-4 pb-5">
+    <TouchableOpacity
+      className="flex-1 items-center justify-center rounded-xl border border-border bg-card"
+      style={{ paddingVertical: 14, minHeight: 50 }}
+      accessibilityRole="button"
+      onPress={handleCancel}
+      activeOpacity={0.7}
+    >
+      {toElement(RawText('Cancel').foreground('foreground').font('16').leading('normal').weight('semibold'))}
+    </TouchableOpacity>
+
+    <TouchableOpacity
+      className="flex-1 items-center justify-center rounded-xl"
+      style={{
+        paddingVertical: 14,
+        minHeight: 50,
+        backgroundColor:
+          selectedCategories.length > 0 ? theme.colors.error : theme.colors.border,
+      }}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: selectedCategories.length === 0 }}
+      onPress={handleSubmit}
+      disabled={selectedCategories.length === 0}
+      activeOpacity={0.7}
+    >
+      <Text
+        className="text-base font-semibold"
+        style={{
+          color: selectedCategories.length > 0 ? '#FFFFFF' : theme.colors.textSecondary,
+        }}
+      >
+        Submit Report
+      </Text>
+    </TouchableOpacity>
+  </View>)).frame({ maxHeight: '90%' }).background('background').corner('2xl', 'top'));
 };
 
 export default ReportModal;

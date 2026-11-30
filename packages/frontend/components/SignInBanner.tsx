@@ -6,8 +6,8 @@ import { Button } from '@oxy.so/bloom/button';
 import { EdgeScrim } from '@oxy.so/bloom/page-header';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { Text } from '@oxy.so/bloom/typography';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
+import { Embed, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 /** Height of the fade that rises above the solid block. Matches Bloom's BottomPromo. */
 const FADE_HEIGHT = 96;
@@ -29,54 +29,36 @@ export const SignInBanner = memo(function SignInBanner() {
   const safeAreaBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const { createAccount, signInAccount } = useAccountEntry();
 
-  return (
-    <View testID="sign-in-banner">
-      <View pointerEvents="none" style={{ height: FADE_HEIGHT }}>
-        <EdgeScrim edge="bottom" color={fill} />
-      </View>
-      <View
-        style={{
-          backgroundColor: fill,
-          gap: 16,
-          paddingHorizontal: SIDE_PADDING,
-          paddingBottom: Math.max(MIN_BOTTOM_PADDING, safeAreaBottom),
-        }}
-      >
-        <View style={{ gap: 4 }}>
-          <Text variant="title-2-bold" style={{ textAlign: 'center', color: theme.colors.text }}>
-            {t('auth.banner.title')}
-          </Text>
-          <Text
-            variant="body-regular"
-            style={{ textAlign: 'center', color: theme.colors.textSecondary }}
-          >
-            {t('auth.banner.subtitle')}
-          </Text>
-        </View>
-        <View style={{ gap: 8 }}>
-          <Button
-            testID="sign-in-banner-create-account"
-            appearance="solid"
-            tone="neutral"
-            inverted
-            fullWidth
-            size="lg"
-            onPress={createAccount}
-          >
-            {t('auth.banner.createAccount')}
-          </Button>
-          <Button
-            testID="sign-in-banner-sign-in"
-            appearance="plain"
-            tone="neutral"
-            fullWidth
-            size="lg"
-            onPress={signInAccount}
-          >
-            {t('auth.banner.signIn')}
-          </Button>
-        </View>
-      </View>
-    </View>
-  );
+  return toElement(VStack(Embed(<View pointerEvents="none" style={{ height: FADE_HEIGHT }}>
+    <EdgeScrim edge="bottom" color={fill} />
+  </View>), Embed(<View
+    style={{
+      backgroundColor: fill,
+      gap: 16,
+      paddingHorizontal: SIDE_PADDING,
+      paddingBottom: Math.max(MIN_BOTTOM_PADDING, safeAreaBottom),
+    }}
+  >
+    {toElement(VStack(LText(t('auth.banner.title')).textAlign('center').foreground('foreground').font('title-2').weight('bold'), LText(t('auth.banner.subtitle')).textAlign('center').foreground('muted').font('body')).spacing('xs'))}
+    {toElement(VStack(Embed(<Button
+      testID="sign-in-banner-create-account"
+      appearance="solid"
+      tone="neutral"
+      inverted
+      fullWidth
+      size="lg"
+      onPress={createAccount}
+    >
+      {t('auth.banner.createAccount')}
+    </Button>), Embed(<Button
+      testID="sign-in-banner-sign-in"
+      appearance="plain"
+      tone="neutral"
+      fullWidth
+      size="lg"
+      onPress={signInAccount}
+    >
+      {t('auth.banner.signIn')}
+    </Button>)).spacing('sm'))}
+  </View>)).testID('sign-in-banner'));
 });

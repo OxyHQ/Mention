@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PostOriginPerson } from '@mention/shared-types';
-import { Loading } from '@oxy.so/bloom/loading';
 import { toast } from '@oxy.so/bloom/toast';
 import { logger } from '@oxy.so/core/logger';
 import { ProfileCard } from '@/components/ProfileCard';
 import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton';
 import { type ExternalActorResolution, feedService } from '@/services/feedService';
+import { Loading as LLoading, toElement } from '@oxy.so/bloom-language';
 
 interface OriginPersonRowProps {
   person: PostOriginPerson;
@@ -80,7 +80,7 @@ export function OriginPersonRow({ person, actor, onResolved, onOpen }: OriginPer
       onPress={() => void open()}
       accessory={
         opening ? (
-          <Loading variant="inline" size="sm" style={{ flex: undefined }} />
+          toElement(LLoading().style('inline').size('sm'))
         ) : (
           <ExternalActorFollowButton actor={actor} resolveActor={resolve} onResolved={onResolved} />
         )
