@@ -27,6 +27,7 @@ import {
 } from '../../../db/posts/postTransportCopyRepository';
 import { deleteFederatedPostSubtree } from '../../../services/federation/FederatedPostDeletionService';
 import { isAccountHere } from '../../../services/federation/remoteAccountClassifier';
+import { mapWithConcurrency } from '../../../utils/concurrency';
 import { logger } from '../../../utils/logger';
 import { POST_COLLECTION } from '../constants';
 import { importPostsByUri } from '../post.mapper';
@@ -34,6 +35,9 @@ import type { JetstreamCollectionHandler } from './JetstreamConsumer';
 import type { JetstreamCommit } from './protocol';
 import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './followedAccounts';
 import type { RecentDeletions } from './recentDeletions';
+
+/** Ownership questions one batch of deletes has in flight at once. */
+const OWNERSHIP_READS_AT_ONCE = 8;
 
 /**
  * Delete the stored posts these record deletes name, through the same cascade
@@ -63,24 +67,30 @@ export async function deleteStoredAtprotoRecords(
     .from(posts)
     .where(inArray(posts.federationActivityId, [...didByUri.keys()]));
 
-  // Asked once an owner: a batch often removes several posts of one account.
-  const owners = new Map<string, Promise<boolean>>();
-  const ownedHere = (oxyUserId: string): Promise<boolean> => {
-    let answer = owners.get(oxyUserId);
-    if (!answer) {
-      answer = isAccountHere(oxyUserId, { stampedBySigner: true });
-      owners.set(oxyUserId, answer);
-    }
-    return answer;
+  const named = stored.flatMap((post) => {
+    const did = post.uri ? didByUri.get(post.uri) : undefined;
+    return did && post.uri && post.actorUri === did ? [{ ...post, uri: post.uri, did }] : [];
+  });
+  // Asked once an owner, and several at a time: the stream waits for this batch,
+  // so a slow Oxy must not cost it one timeout after another.
+  const ownerIds = [...new Set(named.flatMap((post) => (post.oxyUserId ? [post.oxyUserId] : [])))];
+  const answers = await mapWithConcurrency(ownerIds, OWNERSHIP_READS_AT_ONCE, (oxyUserId) =>
+    isAccountHere(oxyUserId, { stampedBySigner: true }),
+  );
+  const owners = new Map(ownerIds.map((oxyUserId, index) => [oxyUserId, answers[index]]));
+  /** Throws where Oxy could not say, so the batch is delivered again. */
+  const ownedHere = (oxyUserId: string): boolean => {
+    const answer = owners.get(oxyUserId);
+    if (answer?.status === 'rejected') throw answer.reason;
+    return answer?.value === true;
   };
 
   let deleted = 0;
-  for (const post of stored) {
-    const did = post.uri ? didByUri.get(post.uri) : undefined;
-    if (!did || !post.uri || post.actorUri !== did) continue;
+  for (const post of named) {
+    const { did } = post;
     // A post another transport (Bridgy Fed) still asserts keeps; only this copy goes.
     if (await releaseTransportCopy(post.id, post.uri)) continue;
-    if (post.oxyUserId && (await ownedHere(post.oxyUserId))) {
+    if (post.oxyUserId && ownedHere(post.oxyUserId)) {
       logger.info('[jetstream] kept a post a person here owns despite a record delete');
       continue;
     }

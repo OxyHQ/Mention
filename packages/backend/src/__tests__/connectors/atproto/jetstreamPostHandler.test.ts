@@ -134,6 +134,35 @@ describe('Jetstream post handler', () => {
     expect(await getDb().select().from(posts).where(eq(posts.id, stored.id))).toHaveLength(1);
   });
 
+  it('asks about the owners of a batch together, not one timeout after another', async () => {
+    const rkeys = ['first', 'second', 'third'];
+    for (const rkey of rkeys) {
+      await seedPost(scope, {
+        oxyUserId: scope.user(`owner-${rkey}`),
+        federation: {
+          activityId: `at://${STRANGER}/app.bsky.feed.post/${rkey}`,
+          actorUri: STRANGER,
+        },
+      });
+    }
+    const answer = mocks.lookupOxyUsers.getMockImplementation();
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mocks.lookupOxyUsers.mockImplementation(async (...args) => {
+      await held;
+      return answer?.(...args);
+    });
+
+    const handled = createPostJetstreamHandler({ followed: async () => new Set<string>() }).handle(
+      rkeys.map((rkey) => commit(STRANGER, 'delete', rkey)),
+    );
+    await vi.waitFor(() => expect(mocks.lookupOxyUsers).toHaveBeenCalledTimes(rkeys.length));
+    release();
+    await handled;
+  });
+
   it('puts an account back in the periodic read when its post could not be stored', async () => {
     config.federation.followedPollBackoff = 'enforce';
     const lastRead = new Date();
