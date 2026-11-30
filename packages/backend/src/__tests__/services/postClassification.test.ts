@@ -92,6 +92,11 @@ vi.mock('../../config', async (importOriginal) => {
   };
 });
 
+// The topic-observation reporter sends to Oxy off a timer; a test that classifies
+// posts must not reach the network from it.
+vi.mock('../../services/topics/TopicObservationReporter', () => ({
+  topicObservationReporter: { recordPost: vi.fn(), recordIds: vi.fn() },
+}));
 vi.mock('../../utils/inference', () => ({
   inferenceJSON: (...args: unknown[]) => inferenceJSON(...args),
 }));
