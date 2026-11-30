@@ -16,7 +16,7 @@ export function isPreservedEntryParam(key: string): boolean {
 }
 
 /** `?utm_source=…` (and the other entry params), or `''` when there are none. */
-export function preservedEntryQuery(params: EntryParams): string {
+export function preservedEntryQuery(params: EntryParams): '' | `?${string}` {
   const search = new URLSearchParams();
   for (const key of Object.keys(params).sort()) {
     if (!isPreservedEntryParam(key)) continue;
@@ -30,7 +30,7 @@ export function preservedEntryQuery(params: EntryParams): string {
 }
 
 /** Home, still carrying the campaign query a signed-in visit to `/signup` arrived with. */
-export function homeHrefPreservingEntry(params: EntryParams): string {
+export function homeHrefPreservingEntry(params: EntryParams): '/' | `/?${string}` {
   return `/${preservedEntryQuery(params)}`;
 }
 
