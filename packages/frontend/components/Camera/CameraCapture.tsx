@@ -415,226 +415,204 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
 
   // `permission` is null only while the module is still answering. Deciding
   // "denied" then would show the explanation to someone who has not been asked.
-  if (!permission) return <View style={styles.root} />;
+  if (!permission) return toElement(VStack().background('black').grow());
 
   if (!permission.granted) {
-    return (
-      <View style={[styles.root, styles.explain]}>
-        <Text style={textStyles.permissionTitle}>
-          {t('camera.permissionTitle', { defaultValue: 'Let Mention use the camera' })}
-        </Text>
-        <Text style={textStyles.permissionBody}>
-          {t('camera.permissionBody', {
-            defaultValue: 'Photos and videos you take here are only posted when you choose to.',
-          })}
-        </Text>
-        {/* `canAskAgain` is false once the reader has refused twice on iOS; the
-            prompt would never appear, so the honest button is the one that goes
-            back rather than one that silently does nothing. */}
-        {permission.canAskAgain ? (
-          toElement(LButton(LText(t('camera.permissionAllow', { defaultValue: 'Allow camera' }))).onPress(requestPermission).size('lg'))
-        ) : (
-          toElement(LButton(LText(t('common.close', { defaultValue: 'Close' }))).onPress(onClose).size('lg'))
-        )}
-      </View>
-    );
+    return toElement(VStack(Embed(<Text style={textStyles.permissionTitle}>
+      {t('camera.permissionTitle', { defaultValue: 'Let Mention use the camera' })}
+    </Text>), Embed(<Text style={textStyles.permissionBody}>
+      {t('camera.permissionBody', {
+        defaultValue: 'Photos and videos you take here are only posted when you choose to.',
+      })}
+    </Text>), /* `canAskAgain` is false once the reader has refused twice on iOS; the
+                prompt would never appear, so the honest button is the one that goes
+                back rather than one that silently does nothing. */ Embed(permission.canAskAgain ? (
+      toElement(LButton(LText(t('camera.permissionAllow', { defaultValue: 'Allow camera' }))).onPress(requestPermission).size('lg'))
+    ) : (
+      toElement(LButton(LText(t('common.close', { defaultValue: 'Close' }))).onPress(onClose).size('lg'))
+    ))).padding('horizontal', '3xl').background('black').align('center').justify('center').grow());
   }
 
   const recording = isRecording;
 
-  return (
-    <View style={styles.root}>
-      <GestureDetector gesture={pinch}>
-        {toElement(VStack(/* Preserve the native owner across mode changes: Expo CameraX disposal
-                      unbinds the process-wide provider and can tear down a replacement
-                      camera that React mounted before the old view's cleanup. */ Embed(<CameraView
-          onCameraReady={() => cameraReady(mode, generation)}
-          onMountError={(event) => cameraError(event, generation)}
-          onRecordingProgress={(event) => recordingProgress(event, generation)}
-          ref={cameraRef}
-          style={StyleSheet.absoluteFill}
-          facing={facing}
-          mode={mode}
-          flash={flash}
-          // The torch is the flash's meaning DURING a recording: a still's
-          // flash fires once and would light nothing for a video.
-          enableTorch={recording && flash === 'on'}
-          zoom={zoom}
-        />)).position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }))}
-      </GestureDetector>
-      {/* Every control sits on its own translucent disc rather than bare on the
-          frame. A camera's chrome has to stay legible over whatever the lens
-          happens to be pointing at, and white-on-white is the failure mode. */}
-      <RoundButton
-        style={styles.close}
-        onPress={onClose}
-        icon={RiCloseLine}
-        label={t('common.close', { defaultValue: 'Close' })}
-      />
-      {/* The modal controls, in a column where the thumb is not covering the
-          frame. Each is a cycle rather than a menu: one target, one tap. */}
-      <View style={styles.controlColumn}>
-        <RoundButton
-          onPress={() => setFlash(nextChoice(FLASH_CHOICES, flash))}
-          // One bolt for every setting: the colour says off or on, and the "A" is
-          // how every camera distinguishes automatic from on.
-          icon={RiFlashlightLine}
-          badge={flash === 'auto' ? 'A' : undefined}
-          active={flash !== 'off'}
-          label={t('camera.flash', { defaultValue: 'Flash' })}
-          // FLAT keys, not `camera.flash.<value>`: `camera.flash` is itself a
-          // string here, and i18next cannot have a key be both a leaf and a
-          // parent — the nested lookups would silently fall back to English.
-          value={
-            flash === 'off'
-              ? t('camera.flashOff', { defaultValue: 'Off' })
-              : flash === 'auto'
-                ? t('camera.flashAuto', { defaultValue: 'Auto' })
-                : t('camera.flashOn', { defaultValue: 'On' })
-          }
-        />
-        <RoundButton
-          onPress={() => setTimer(nextChoice(TIMER_CHOICES, timer))}
-          icon={RiTimerLine}
-          badge={timer === 0 ? undefined : String(timer)}
-          active={timer !== 0}
-          label={t('camera.timer', { defaultValue: 'Timer' })}
-          value={timer === 0 ? t('camera.timerOff', { defaultValue: 'Off' }) : `${timer}s`}
-        />
-      </View>
-      {countdown !== null ? (
-        toElement(VStack(Embed(<Text style={textStyles.countdown}>{countdown}</Text>)).align('center').justify('center').position({ top: 'none', left: 'none', right: 'none', bottom: 'none' }).allowsHitTesting(false))
-      ) : null}
-      {recording ? (
-        <View style={styles.recordingBadge} pointerEvents="none">
-          <View style={styles.recordingDot} />
-          <Text style={textStyles.recordingTime}>
-            {phase === 'starting' ? t('camera.preparing') : formatRemaining(remaining)}
-          </Text>
-        </View>
-      ) : null}
-      {/* ZOOM STOPS, the row a phone camera puts just above its shutter. The
-          pinch and the drag move the same value, so the selected pill follows
-          them; between two stops the selected one shows the live multiplier
-          instead of its own label, which is the only way the row can stay
-          honest about a zoom it did not choose. */}
-      <View style={styles.zoomRow}>
-        {ZOOM_STOPS.map((stop) => {
-          const selected = stop === activeStop;
-          // Its own label when the zoom is ON the stop, the live figure when it
-          // is merely nearest to it.
-          const text =
-            selected && selectedStop === null ? formatMultiplier(multiplier) : `${stop}×`;
-          return (
-            <Pressable
-              key={stop}
-              onPress={() => setZoom(multiplierToZoom(stop))}
-              style={[styles.zoomPill, selected && styles.zoomPillSelected]}
-              accessibilityRole="button"
-              accessibilityLabel={t('camera.zoomTo', {
-                defaultValue: 'Zoom to {{amount}}',
-                amount: `${stop}×`,
-              })}
-            >
-              <Text style={[textStyles.control, selected && textStyles.controlSelected]}>
-                {text}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={styles.controls}>
-        {/* Keeps the shutter centred where the thumb expects it. Instagram's
-            gallery shortcut would live here; `CameraCapture`'s header says why
-            this app's does not. */}
-        {toElement(VStack().frame({ width: '48', height: '48' }).corner('2xl'))}
-
-        <GestureDetector gesture={shutterDrag}>
-          <Animated.View>
-            <Pressable
-              onPress={onShutterPress}
-              onLongPress={onShutterLongPress}
-              delayLongPress={HOLD_TO_RECORD_MS}
-              accessibilityRole="button"
-              // The control does more than one thing and a reader who cannot see
-              // it has no other way to learn the rest.
-              accessibilityLabel={
-                recording
-                  ? t('camera.stop', { defaultValue: 'Stop recording' })
-                  : captureMode === 'video'
-                    ? t('camera.record', { defaultValue: 'Start recording' })
-                    : t('camera.shutter', { defaultValue: 'Take a photo' })
-              }
-              accessibilityHint={
-                captureMode === 'video'
-                  ? t('camera.shutterHintVideo', { defaultValue: 'Tap again to stop' })
-                  : t('camera.shutterHint', {
-                      defaultValue: 'Hold to record a video, and drag up to zoom',
-                    })
-              }
-              style={styles.shutterHitArea}
-            >
-              {/* A RING plus a separate core, not one filled circle: the core is
-                  what changes between the three states, and animating a border
-                  colour would have moved the ring with it. */}
-              <View style={styles.shutterRing}>
-                <View
-                  style={[
-                    styles.shutterCore,
-                    captureMode === 'video' && styles.shutterCoreVideo,
-                    recording && styles.shutterCoreRecording,
-                  ]}
-                />
-              </View>
-            </Pressable>
-            {recording ? (
-              <Svg width={RING_SIZE} height={RING_SIZE} style={styles.ring} pointerEvents="none">
-                <AnimatedCircle
-                  cx={RING_SIZE / 2}
-                  cy={RING_SIZE / 2}
-                  r={RING_RADIUS}
-                  stroke="#ef4444"
-                  strokeWidth={4}
-                  strokeLinecap="round"
-                  fill="none"
-                  strokeDasharray={RING_CIRCUMFERENCE}
-                  animatedProps={ringAnimatedProps}
-                  // Start the arc at the top, where a clock does.
-                  transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
-                />
-              </Svg>
-            ) : null}
-          </Animated.View>
-        </GestureDetector>
-
-        <RoundButton
-          style={[styles.sideSlot, recording && styles.slotHidden]}
-          onPress={() => setFacing((current) => (current === 'back' ? 'front' : 'back'))}
-          disabled={recording}
-          icon={RiCameraSwitchLine}
-          label={t('camera.flip', { defaultValue: 'Switch camera' })}
-        />
-      </View>
-      {/* THE MODE CAROUSEL, the row of names under the shutter that every phone
-          camera has and that says what the button is for. It is hidden while
-          recording: changing mode mid-take is not a thing it can honour, and a
-          control that is present but inert is worse than one that stepped
-          aside. */}
-      {recording ? null : (
-        <View style={styles.modeRow}>
-          {CAPTURE_MODES.map((option) => (
-            toElement(VStack(Embed(<Text style={option === captureMode ? textStyles.modeSelected : textStyles.mode}>
-              {option === 'video'
-                ? t('camera.modeVideo', { defaultValue: 'Video' })
-                : t('camera.modePhoto', { defaultValue: 'Photo' })}
-            </Text>)).padding('horizontal', '14').padding('vertical', '6').onPress(() => setCaptureMode(option)).role('button').accessibilityState({ selected: option === captureMode }).label(option === 'video'
-              ? t('camera.modeVideo', { defaultValue: 'Video' })
-              : t('camera.modePhoto', { defaultValue: 'Photo' })), option)
-          ))}
-        </View>
-      )}
+  return toElement(VStack(Embed(<GestureDetector gesture={pinch}>
+    {toElement(VStack(/* Preserve the native owner across mode changes: Expo CameraX disposal
+                  unbinds the process-wide provider and can tear down a replacement
+                  camera that React mounted before the old view's cleanup. */ Embed(<CameraView
+      onCameraReady={() => cameraReady(mode, generation)}
+      onMountError={(event) => cameraError(event, generation)}
+      onRecordingProgress={(event) => recordingProgress(event, generation)}
+      ref={cameraRef}
+      style={StyleSheet.absoluteFill}
+      facing={facing}
+      mode={mode}
+      flash={flash}
+      // The torch is the flash's meaning DURING a recording: a still's
+      // flash fires once and would light nothing for a video.
+      enableTorch={recording && flash === 'on'}
+      zoom={zoom}
+    />)).position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }))}
+  </GestureDetector>), /* Every control sits on its own translucent disc rather than bare on the
+            frame. A camera's chrome has to stay legible over whatever the lens
+            happens to be pointing at, and white-on-white is the failure mode. */ Embed(<RoundButton
+    style={styles.close}
+    onPress={onClose}
+    icon={RiCloseLine}
+    label={t('common.close', { defaultValue: 'Close' })}
+  />), /* The modal controls, in a column where the thumb is not covering the
+            frame. Each is a cycle rather than a menu: one target, one tap. */ Embed(<View style={styles.controlColumn}>
+    <RoundButton
+      onPress={() => setFlash(nextChoice(FLASH_CHOICES, flash))}
+      // One bolt for every setting: the colour says off or on, and the "A" is
+      // how every camera distinguishes automatic from on.
+      icon={RiFlashlightLine}
+      badge={flash === 'auto' ? 'A' : undefined}
+      active={flash !== 'off'}
+      label={t('camera.flash', { defaultValue: 'Flash' })}
+      // FLAT keys, not `camera.flash.<value>`: `camera.flash` is itself a
+      // string here, and i18next cannot have a key be both a leaf and a
+      // parent — the nested lookups would silently fall back to English.
+      value={
+        flash === 'off'
+          ? t('camera.flashOff', { defaultValue: 'Off' })
+          : flash === 'auto'
+            ? t('camera.flashAuto', { defaultValue: 'Auto' })
+            : t('camera.flashOn', { defaultValue: 'On' })
+      }
+    />
+    <RoundButton
+      onPress={() => setTimer(nextChoice(TIMER_CHOICES, timer))}
+      icon={RiTimerLine}
+      badge={timer === 0 ? undefined : String(timer)}
+      active={timer !== 0}
+      label={t('camera.timer', { defaultValue: 'Timer' })}
+      value={timer === 0 ? t('camera.timerOff', { defaultValue: 'Off' }) : `${timer}s`}
+    />
+  </View>), Embed(countdown !== null ? (
+    toElement(VStack(Embed(<Text style={textStyles.countdown}>{countdown}</Text>)).align('center').justify('center').position({ top: 'none', left: 'none', right: 'none', bottom: 'none' }).allowsHitTesting(false))
+  ) : null), Embed(recording ? (
+    <View style={styles.recordingBadge} pointerEvents="none">
+      <View style={styles.recordingDot} />
+      <Text style={textStyles.recordingTime}>
+        {phase === 'starting' ? t('camera.preparing') : formatRemaining(remaining)}
+      </Text>
     </View>
-  );
+  ) : null), /* ZOOM STOPS, the row a phone camera puts just above its shutter. The
+            pinch and the drag move the same value, so the selected pill follows
+            them; between two stops the selected one shows the live multiplier
+            instead of its own label, which is the only way the row can stay
+            honest about a zoom it did not choose. */ Embed(<View style={styles.zoomRow}>
+    {ZOOM_STOPS.map((stop) => {
+      const selected = stop === activeStop;
+      // Its own label when the zoom is ON the stop, the live figure when it
+      // is merely nearest to it.
+      const text =
+        selected && selectedStop === null ? formatMultiplier(multiplier) : `${stop}×`;
+      return (
+        <Pressable
+          key={stop}
+          onPress={() => setZoom(multiplierToZoom(stop))}
+          style={[styles.zoomPill, selected && styles.zoomPillSelected]}
+          accessibilityRole="button"
+          accessibilityLabel={t('camera.zoomTo', {
+            defaultValue: 'Zoom to {{amount}}',
+            amount: `${stop}×`,
+          })}
+        >
+          <Text style={[textStyles.control, selected && textStyles.controlSelected]}>
+            {text}
+          </Text>
+        </Pressable>
+      );
+    })}
+  </View>), Embed(<View style={styles.controls}>
+    {/* Keeps the shutter centred where the thumb expects it. Instagram's
+        gallery shortcut would live here; `CameraCapture`'s header says why
+        this app's does not. */}
+    {toElement(VStack().frame({ width: '48', height: '48' }).corner('2xl'))}
+
+    <GestureDetector gesture={shutterDrag}>
+      <Animated.View>
+        <Pressable
+          onPress={onShutterPress}
+          onLongPress={onShutterLongPress}
+          delayLongPress={HOLD_TO_RECORD_MS}
+          accessibilityRole="button"
+          // The control does more than one thing and a reader who cannot see
+          // it has no other way to learn the rest.
+          accessibilityLabel={
+            recording
+              ? t('camera.stop', { defaultValue: 'Stop recording' })
+              : captureMode === 'video'
+                ? t('camera.record', { defaultValue: 'Start recording' })
+                : t('camera.shutter', { defaultValue: 'Take a photo' })
+          }
+          accessibilityHint={
+            captureMode === 'video'
+              ? t('camera.shutterHintVideo', { defaultValue: 'Tap again to stop' })
+              : t('camera.shutterHint', {
+                  defaultValue: 'Hold to record a video, and drag up to zoom',
+                })
+          }
+          style={styles.shutterHitArea}
+        >
+          {/* A RING plus a separate core, not one filled circle: the core is
+              what changes between the three states, and animating a border
+              colour would have moved the ring with it. */}
+          <View style={styles.shutterRing}>
+            <View
+              style={[
+                styles.shutterCore,
+                captureMode === 'video' && styles.shutterCoreVideo,
+                recording && styles.shutterCoreRecording,
+              ]}
+            />
+          </View>
+        </Pressable>
+        {recording ? (
+          <Svg width={RING_SIZE} height={RING_SIZE} style={styles.ring} pointerEvents="none">
+            <AnimatedCircle
+              cx={RING_SIZE / 2}
+              cy={RING_SIZE / 2}
+              r={RING_RADIUS}
+              stroke="#ef4444"
+              strokeWidth={4}
+              strokeLinecap="round"
+              fill="none"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              animatedProps={ringAnimatedProps}
+              // Start the arc at the top, where a clock does.
+              transform={`rotate(-90 ${RING_SIZE / 2} ${RING_SIZE / 2})`}
+            />
+          </Svg>
+        ) : null}
+      </Animated.View>
+    </GestureDetector>
+
+    <RoundButton
+      style={[styles.sideSlot, recording && styles.slotHidden]}
+      onPress={() => setFacing((current) => (current === 'back' ? 'front' : 'back'))}
+      disabled={recording}
+      icon={RiCameraSwitchLine}
+      label={t('camera.flip', { defaultValue: 'Switch camera' })}
+    />
+  </View>), /* THE MODE CAROUSEL, the row of names under the shutter that every phone
+            camera has and that says what the button is for. It is hidden while
+            recording: changing mode mid-take is not a thing it can honour, and a
+            control that is present but inert is worse than one that stepped
+            aside. */ Embed(recording ? null : (
+    <View style={styles.modeRow}>
+      {CAPTURE_MODES.map((option) => (
+        toElement(VStack(Embed(<Text style={option === captureMode ? textStyles.modeSelected : textStyles.mode}>
+          {option === 'video'
+            ? t('camera.modeVideo', { defaultValue: 'Video' })
+            : t('camera.modePhoto', { defaultValue: 'Photo' })}
+        </Text>)).padding('horizontal', '14').padding('vertical', '6').onPress(() => setCaptureMode(option)).role('button').accessibilityState({ selected: option === captureMode }).label(option === 'video'
+          ? t('camera.modeVideo', { defaultValue: 'Video' })
+          : t('camera.modePhoto', { defaultValue: 'Photo' })), option)
+      ))}
+    </View>
+  ))).background('black').grow());
 }
 
 /**
@@ -689,8 +667,6 @@ function formatRemaining(seconds: number): string {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
-  explain: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
   close: { position: 'absolute', top: 56, left: 20 },
   controlColumn: { position: 'absolute', top: 52, right: 16, gap: 10 },
 

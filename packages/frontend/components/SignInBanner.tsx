@@ -29,9 +29,7 @@ export const SignInBanner = memo(function SignInBanner() {
   const safeAreaBottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const { createAccount, signInAccount } = useAccountEntry();
 
-  return toElement(VStack(Embed(<View pointerEvents="none" style={{ height: FADE_HEIGHT }}>
-    <EdgeScrim edge="bottom" color={fill} />
-  </View>), Embed(<View
+  return toElement(VStack(Embed(toElement(VStack(Embed(<EdgeScrim edge="bottom" color={fill} />)).frame({ height: '96' }).allowsHitTesting(false))), Embed(<View
     style={{
       backgroundColor: fill,
       gap: 16,

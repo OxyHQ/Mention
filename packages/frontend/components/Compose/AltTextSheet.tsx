@@ -10,6 +10,8 @@ import { describeContentLanguage } from '@/constants/contentLanguages';
 import { Button as LButton, Embed, Header, Icon, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 import { Card as LCard } from '@oxy.so/bloom-language/containers';
 
+import { ScrollView as LScrollView } from '@oxy.so/bloom-language';
+
 /** Matches the backend cap on `content.media[].alt`. */
 const ALT_MAX_LENGTH = 2000;
 
@@ -80,88 +82,75 @@ const AltTextSheet: React.FC<AltTextSheetProps> = ({
     onClose();
   }, [values, onSave, onClose]);
 
-  return toElement(VStack(Header(t('compose.altText.heading', { defaultValue: 'Alt text' })).titleAlign('center').safeArea(false).toolbarLeading(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').onPress(onClose).label(t('common.close', { defaultValue: 'Close' }))).inPage(), Embed(<ScrollView
-    contentContainerStyle={scrollContentStyle}
-    keyboardShouldPersistTaps="handled"
-    showsVerticalScrollIndicator={false}
-  >
-    {toElement(RawText(t('compose.altText.help', {
-      defaultValue:
-        'Describe this image for people who are blind or have low vision, and to add context for everyone.',
-    })).padding('horizontal', 'lg').font('sm').foreground('muted').margin('top', 'md').margin('bottom', 'md').leading('18px'))}
-
-    {imageUrl ? (
-      toElement(LCard(Embed(<Image
-        source={{ uri: imageUrl }}
-        className="w-full"
-        style={previewStyle}
-        resizeMode="cover"
-      />)).style('outline').elevation('none').radius('lg').margin('horizontal', 'lg').margin('bottom', 'md'))
-    ) : null}
-
-    {tags.length > 1 ? (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={tabsContentStyle}
-      >
-        {tags.map((tag) => {
-          const isActive = tag === activeTag;
-          const hasAlt = (values[tag] ?? '').trim().length > 0;
-          return (
-            <TouchableOpacity
-              key={tag}
-              onPress={() => setActiveTag(tag)}
-              activeOpacity={0.75}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              // `bg-primary/10`, not `${theme.colors.primary}1A`. Bloom
-              // resolves ACCENT tokens to `rgb(0 98 157)` (the tonal engine
-              // derives them; only the STATUS_COLORS family stays hex), so
-              // appending hex alpha yields a malformed colour that
-              // react-native-web renders as the OPAQUE token — measured here
-              // at contrast 1.00, primary text on primary, the language name
-              // fully invisible.
-              className={`flex-row items-center gap-1.5 px-3 py-1.5 rounded-full border ${
-                isActive ? 'bg-primary/10' : ''
-              }`}
-              style={{ borderColor: isActive ? theme.colors.primary : theme.colors.border }}
+  return toElement(VStack(Header(t('compose.altText.heading', { defaultValue: 'Alt text' })).titleAlign('center').safeArea(false).toolbarLeading(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').onPress(onClose).label(t('common.close', { defaultValue: 'Close' }))).inPage(), Embed(toElement(LScrollView(RawText(t('compose.altText.help', {
+    defaultValue:
+      'Describe this image for people who are blind or have low vision, and to add context for everyone.',
+  })).padding('horizontal', 'lg').font('sm').foreground('muted').margin('top', 'md').margin('bottom', 'md').leading('18px'), Embed(imageUrl ? (
+    toElement(LCard(Embed(<Image
+      source={{ uri: imageUrl }}
+      className="w-full"
+      style={previewStyle}
+      resizeMode="cover"
+    />)).style('outline').elevation('none').radius('lg').margin('horizontal', 'lg').margin('bottom', 'md'))
+  ) : null), Embed(tags.length > 1 ? (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={tabsContentStyle}
+    >
+      {tags.map((tag) => {
+        const isActive = tag === activeTag;
+        const hasAlt = (values[tag] ?? '').trim().length > 0;
+        return (
+          <TouchableOpacity
+            key={tag}
+            onPress={() => setActiveTag(tag)}
+            activeOpacity={0.75}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            // `bg-primary/10`, not `${theme.colors.primary}1A`. Bloom
+            // resolves ACCENT tokens to `rgb(0 98 157)` (the tonal engine
+            // derives them; only the STATUS_COLORS family stays hex), so
+            // appending hex alpha yields a malformed colour that
+            // react-native-web renders as the OPAQUE token — measured here
+            // at contrast 1.00, primary text on primary, the language name
+            // fully invisible.
+            className={`flex-row items-center gap-1.5 px-3 py-1.5 rounded-full border ${
+              isActive ? 'bg-primary/10' : ''
+            }`}
+            style={{ borderColor: isActive ? theme.colors.primary : theme.colors.border }}
+          >
+            <Text
+              className={`text-[13px] font-semibold ${isActive ? 'text-primary' : ''}`}
+              style={isActive ? undefined : { color: theme.colors.textSecondary }}
             >
-              <Text
-                className={`text-[13px] font-semibold ${isActive ? 'text-primary' : ''}`}
-                style={isActive ? undefined : { color: theme.colors.textSecondary }}
-              >
-                {describeContentLanguage(tag).nativeName}
-              </Text>
-              {hasAlt ? (
-                toElement(VStack().frame({ width: '6', height: '6' }).background('primary').corner('infinite'))
-              ) : null}
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
-    ) : null}
-
-    <Textarea
-      accessibilityLabel={t('compose.altText.heading', { defaultValue: 'Alt text' })}
-      placeholder={t('compose.altText.placeholder', { defaultValue: 'Describe this image…' })}
-      value={value}
-      onChangeText={handleChange}
-      maxLength={ALT_MAX_LENGTH}
-      showCount
-      rows={5}
-      autoResize
-      maxRows={12}
-      autoFocus
-      autoCapitalize="sentences"
-      autoCorrect
-      style={textareaStyle}
-    />
-  </ScrollView>), LButton(LText(t('common.done', { defaultValue: 'Done' }))).size('lg').onPress(handleSave).margin('top', 'sm').margin('horizontal', 'lg')).padding('bottom', '2xl').background('background').flex('1'));
+              {describeContentLanguage(tag).nativeName}
+            </Text>
+            {hasAlt ? (
+              toElement(VStack().frame({ width: '6', height: '6' }).background('primary').corner('infinite'))
+            ) : null}
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  ) : null), Embed(<Textarea
+    accessibilityLabel={t('compose.altText.heading', { defaultValue: 'Alt text' })}
+    placeholder={t('compose.altText.placeholder', { defaultValue: 'Describe this image…' })}
+    value={value}
+    onChangeText={handleChange}
+    maxLength={ALT_MAX_LENGTH}
+    showCount
+    rows={5}
+    autoResize
+    maxRows={12}
+    autoFocus
+    autoCapitalize="sentences"
+    autoCorrect
+    style={textareaStyle}
+  />)).contentMargins('bottom', '2xl').keyboardTaps('handled').scrollIndicators('hidden', 'vertical'))), LButton(LText(t('common.done', { defaultValue: 'Done' }))).size('lg').onPress(handleSave).margin('top', 'sm').margin('horizontal', 'lg')).padding('bottom', '2xl').background('background').flex('1'));
 };
 
-const scrollContentStyle = { paddingBottom: 24 };
 const previewStyle = { aspectRatio: 16 / 9 };
 const textareaStyle = { marginHorizontal: 16 };
 const tabsContentStyle = { gap: 8, paddingHorizontal: 16, paddingBottom: 12 };

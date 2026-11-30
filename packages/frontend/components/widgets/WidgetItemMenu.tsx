@@ -52,7 +52,7 @@ export function WidgetItemMenu({ label, onNotInterested, onShare }: WidgetItemMe
       <DropdownMenuContent label={label}>
         <DropdownMenuItem
           leading={
-            <RiEyeOffLine width={ICON_SIZE} height={ICON_SIZE} fill={theme.colors.textSecondary} />
+            toElement(Icon(RiEyeOffLine).size('md').foreground('muted'))
           }
           onPress={onNotInterested}
         >
@@ -60,7 +60,7 @@ export function WidgetItemMenu({ label, onNotInterested, onShare }: WidgetItemMe
         </DropdownMenuItem>
         <DropdownMenuItem
           leading={
-            <RiUpload2Line width={ICON_SIZE} height={ICON_SIZE} fill={theme.colors.textSecondary} />
+            toElement(Icon(RiUpload2Line).size('md').foreground('muted'))
           }
           onPress={onShare}
         >

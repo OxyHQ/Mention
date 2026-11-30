@@ -472,137 +472,103 @@ const PostHeader: React.FC<PostHeaderProps> = ({
     />
   );
 
-  return toElement(HStack(Embed(compact ? null : avatar), Embed(<View className="flex-1 min-w-0" style={{ gap: HEADER_CONTENT_GAP }}>
-    {contextTop}
-    <View
-      className={compact ? 'flex-row items-center' : 'flex-row items-end'}
-      style={{ gap: ROW_GAP }}
-    >
-      {compact ? avatar : null}
-      {/* Bluesky-style identity line: the display name takes the space it
-          needs (no width cap); the @handle gives way first (shrinks
-          aggressively); the trailing "\u00B7 time" never wraps and stays visible.
-          With NO display name the @handle becomes the bold primary (rendered
-          ONCE here \u2014 the trailing muted handle is suppressed), never blank. */}
-      {isCollabByline ? (
-        toElement(HStack(RawText(Embed(headerAuthors.map((a, i) => {
-          const isLast = i === headerAuthors.length - 1;
-          // A channel signing with its writer is not a list of
-          // co-authors: the channel published it and a person wrote
-          // it, so the byline reads "Notas de Nate by Nate". `and`
-          // would claim they authored it jointly.
-          const separator =
-            i === 0
-              ? ''
-              : isLast
-                ? bylineNamesWriter
-                  ? t('collab.by', { defaultValue: ' by ' })
-                  : t('collab.and', { defaultValue: ' and ' })
-                : ', ';
-          // Each first name links to that author's own profile; falls
-          // back to plain text when the author has no resolvable handle.
-          return (
-            <React.Fragment key={`${a.handle || 'author'}-${i}`}>
-              {separator}
-              {linkAuthors && a.href ? (
-                <Link
-                  href={a.href}
-                  push
-                  onPress={stopAtLink}
-                  accessibilityLabel={a.firstName}
-                >
-                  {a.firstName}
-                </Link>
-              ) : (
-                toElement(RawText(a.firstName))
-              )}
-            </React.Fragment>
-          );
-        }))).frame({ minWidth: 'none' }).foreground('foreground').font('md').weight('semibold').leading('close').shrink('normal').lines(2)).frame({ minWidth: 'none' }).align('end').shrink('normal'))
-      ) : (
-        // The whole identity line \u2014 name, `@handle` and the federated badge
-        // \u2014 is one hover target, so pointing at ANY part of it previews the
-        // author (the avatar is its own target above).
-        (<ProfileHoverCard
-          username={user.handle}
-          disable={disableHoverCard}
-          style={{ minWidth: 0, flexShrink: 1 }}
-        >
-          <View
-            className={detail ? 'items-start' : 'flex-row items-end flex-shrink'}
-            style={{ minWidth: 0 }}
-          >
-            {detail ? (
-              <>
-                {toElement(HStack(Embed(identityName), Embed(identityBadge)).align('center'))}
-                {identityHandle}
-              </>
-            ) : (
-              <>
-                {identityName}
-                {identityHandle}
-                {identityBadge}
-              </>
-            )}
-          </View>
-        </ProfileHoverCard>)
-      )}
-      {timeSlot ??
-        (!detail &&
-          timeText &&
-          (postHref ? (
+  return toElement(HStack(Embed(compact ? null : avatar), Embed(toElement(VStack(Embed(contextTop), HStack(Embed(compact ? avatar : null), /* Bluesky-style identity line: the display name takes the space it
+            needs (no width cap); the @handle gives way first (shrinks
+            aggressively); the trailing "\u00B7 time" never wraps and stays visible.
+            With NO display name the @handle becomes the bold primary (rendered
+            ONCE here \u2014 the trailing muted handle is suppressed), never blank. */ Embed(isCollabByline ? (
+    toElement(HStack(RawText(Embed(headerAuthors.map((a, i) => {
+      const isLast = i === headerAuthors.length - 1;
+      // A channel signing with its writer is not a list of
+      // co-authors: the channel published it and a person wrote
+      // it, so the byline reads "Notas de Nate by Nate". `and`
+      // would claim they authored it jointly.
+      const separator =
+        i === 0
+          ? ''
+          : isLast
+            ? bylineNamesWriter
+              ? t('collab.by', { defaultValue: ' by ' })
+              : t('collab.and', { defaultValue: ' and ' })
+            : ', ';
+      // Each first name links to that author's own profile; falls
+      // back to plain text when the author has no resolvable handle.
+      return (
+        <React.Fragment key={`${a.handle || 'author'}-${i}`}>
+          {separator}
+          {linkAuthors && a.href ? (
             <Link
-              href={postHref}
+              href={a.href}
               push
-              asChild
-              onPress={(event) => {
-                stopAtLink(event);
-                onPressTime?.();
-              }}
+              onPress={stopAtLink}
+              accessibilityLabel={a.firstName}
             >
-              {timeText}
+              {a.firstName}
             </Link>
           ) : (
-            timeText
-          )))}
-      {isEdited ? (
-        toElement(VStack(Embed(<RiPencilLine
-          width={INDICATOR_ICON_SIZE}
-          height={INDICATOR_ICON_SIZE}
-          fill={theme.colors.textSecondary}
-        />)).shrink('never').alignSelf('center').role('button').label(t('post.editedIndicator', { defaultValue: 'Edited' })).hitSlop('md').onPress(() => toast(t('post.editedToast', { defaultValue: 'This post was edited' }))).pressFade())
-      ) : null}
-      {isPrivateMention ? (
-        toElement(VStack(Embed(<RiLockLine
-          width={INDICATOR_ICON_SIZE}
-          height={INDICATOR_ICON_SIZE}
-          fill={theme.colors.textSecondary}
-        />)).shrink('never').alignSelf('center').role('button').label(t('privateMentions.badge', { defaultValue: 'Private mention' })).hitSlop('md').onPress(() =>
-          toast(
-            t('privateMentions.onlyMentioned', {
-              defaultValue: 'Only visible to the people mentioned',
-            }),
-          )).testID('post-private-mention-badge').pressFade())
-      ) : null}
-      {laneSlot}
-      {showRepost && (
-        toElement(VStack(Embed(<RiRepeat2Line
-          width={INDICATOR_ICON_SIZE}
-          height={INDICATOR_ICON_SIZE}
-          fill={theme.colors.textSecondary}
-        />)).role('image').label('Reposted'))
-      )}
-      {compact ? menuButton : null}
-      {showReply && (
-        <View className="flex-row items-center" style={{ gap: ROW_GAP }}>
-          {toElement(Icon(RiChat3Fill).size('xs').foreground('muted'))}
-          {toElement(RawText('Replied').foreground('muted').font('xs').leading('16px'))}
-        </View>
-      )}
-    </View>
-    {bylineSlot}
-    {children ? toElement(VStack(Embed(children))) : null}
-  </View>), Embed(compact ? null : menuButton)).padding('horizontal', paddingHorizontal).align('start').justify('between'));
+            toElement(RawText(a.firstName))
+          )}
+        </React.Fragment>
+      );
+    }))).frame({ minWidth: 'none' }).foreground('foreground').font('md').weight('semibold').leading('close').shrink('normal').lines(2)).frame({ minWidth: 'none' }).align('end').shrink('normal'))
+  ) : (
+    // The whole identity line \u2014 name, `@handle` and the federated badge
+    // \u2014 is one hover target, so pointing at ANY part of it previews the
+    // author (the avatar is its own target above).
+    (<ProfileHoverCard
+      username={user.handle}
+      disable={disableHoverCard}
+      style={{ minWidth: 0, flexShrink: 1 }}
+    >
+      <View
+        className={detail ? 'items-start' : 'flex-row items-end flex-shrink'}
+        style={{ minWidth: 0 }}
+      >
+        {detail ? (
+          <>
+            {toElement(HStack(Embed(identityName), Embed(identityBadge)).align('center'))}
+            {identityHandle}
+          </>
+        ) : (
+          <>
+            {identityName}
+            {identityHandle}
+            {identityBadge}
+          </>
+        )}
+      </View>
+    </ProfileHoverCard>)
+  )), Embed(timeSlot ??
+    (!detail &&
+      timeText &&
+      (postHref ? (
+        <Link
+          href={postHref}
+          push
+          asChild
+          onPress={(event) => {
+            stopAtLink(event);
+            onPressTime?.();
+          }}
+        >
+          {timeText}
+        </Link>
+      ) : (
+        timeText
+      )))), Embed(isEdited ? (
+    toElement(VStack(Embed(toElement(Icon(RiPencilLine).size('14').foreground('muted')))).shrink('never').alignSelf('center').role('button').label(t('post.editedIndicator', { defaultValue: 'Edited' })).hitSlop('md').onPress(() => toast(t('post.editedToast', { defaultValue: 'This post was edited' }))).pressFade())
+  ) : null), Embed(isPrivateMention ? (
+    toElement(VStack(Embed(toElement(Icon(RiLockLine).size('14').foreground('muted')))).shrink('never').alignSelf('center').role('button').label(t('privateMentions.badge', { defaultValue: 'Private mention' })).hitSlop('md').onPress(() =>
+      toast(
+        t('privateMentions.onlyMentioned', {
+          defaultValue: 'Only visible to the people mentioned',
+        }),
+      )).testID('post-private-mention-badge').pressFade())
+  ) : null), Embed(laneSlot), Embed(showRepost && (
+    toElement(VStack(Embed(toElement(Icon(RiRepeat2Line).size('14').foreground('muted')))).role('image').label('Reposted'))
+  )), Embed(compact ? menuButton : null), Embed(showReply && (
+    toElement(HStack(Icon(RiChat3Fill).size('xs').foreground('muted'), RawText('Replied').foreground('muted').font('xs').leading('16px')).align('center').spacing('sm'))
+  ))).align(compact ? 'center' : 'end').spacing('sm'), Embed(bylineSlot), Embed(children ? toElement(VStack(Embed(children))) : null)).frame({ minWidth: 'none' }).flex('1').spacing('xs'))), Embed(compact ? null : menuButton)).padding('horizontal', paddingHorizontal).align('start').justify('between'));
 };
 
 export default React.memo(PostHeader);

@@ -1,8 +1,10 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import React, { useCallback } from 'react';
-import { type GestureResponderEvent, Pressable, Text } from 'react-native';
+import { type GestureResponderEvent, Text } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import type { LaneSummary } from '@mention/shared-types';
+
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 
 /**
  * The widest the chip may grow before it starts truncating. A lane name can be
@@ -84,23 +86,13 @@ const PostLaneChip: React.FC<Props> = ({ lane, authorHandle, feedDescriptor }) =
     );
   }
 
-  return (
-    <Pressable
-      onPress={handlePress}
-      hitSlop={tokens.hitSlop.md}
-      accessibilityRole="link"
-      accessibilityLabel={lane.name}
-      style={{ flexShrink: CHIP_SHRINK, minWidth: 0, maxWidth: MAX_CHIP_WIDTH }}
-    >
-      <Text
-        className="text-muted-foreground text-[15px] leading-tight"
-        numberOfLines={1}
-        ellipsizeMode="tail"
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
+  return toElement(VStack(Embed(<Text
+    className="text-muted-foreground text-[15px] leading-tight"
+    numberOfLines={1}
+    ellipsizeMode="tail"
+  >
+    {label}
+  </Text>)).frame({ minWidth: 'none', maxWidth: '140' }).shrink('20').onPress(handlePress).hitSlop('md').role('link').label(lane.name));
 };
 
 export default React.memo(PostLaneChip);

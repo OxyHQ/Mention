@@ -11,6 +11,8 @@ import { SensitiveThumbnail } from './SensitiveMediaCover';
 
 import { Embed, HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
+import { Icon, defineTokens } from '@oxy.so/bloom-language';
+
 interface VideoPosterCellProps {
   /**
    * Static poster URL: an Oxy `thumb` variant for native assets, or the backend
@@ -61,6 +63,8 @@ const META_PLAY_ICON_SIZE = 12;
 // not theme/brand colors, so they live here as named constants.
 const SCRIM_BG = 'rgba(0, 0, 0, 0.2)';
 const META_TEXT_COLOR = 'white';
+
+const appColors = defineTokens({ color: { META_TEXT_COLOR } });
 
 /**
  * A single static video grid cell: a paused poster image (no live decoder), a
@@ -158,11 +162,7 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
                     after the centered/corner affordances were removed, and an invariant
                     one means the layout never shifts as a cell is recycled onto a post
                     with a different count.
-                  */ HStack(Embed(<RiPlayFill
-          width={META_PLAY_ICON_SIZE}
-          height={META_PLAY_ICON_SIZE}
-          fill={META_TEXT_COLOR}
-        />), viewsLabel !== null ? RawText(viewsLabel).foreground('white').font('xs').leading('16px').weight('semibold').textShadow('0 1px 3px rgb(0 0 0 / 0.8)') : null).align('center').spacing('2xs'), durationLabel !== null ? RawText(durationLabel).foreground('white').font('xs').leading('16px').weight('semibold').textShadow('0 1px 3px rgb(0 0 0 / 0.8)') : null).padding('horizontal', 'xs').padding('bottom', 'xs').align('center').justify('between').spacing('xs').position({ bottom: 'none', left: 'none', right: 'none' }).allowsHitTesting(false))}
+                  */ HStack(Embed(toElement(Icon(RiPlayFill).size('xs').foreground(appColors.color.META_TEXT_COLOR))), viewsLabel !== null ? RawText(viewsLabel).foreground('white').font('xs').leading('16px').weight('semibold').textShadow('0 1px 3px rgb(0 0 0 / 0.8)') : null).align('center').spacing('2xs'), durationLabel !== null ? RawText(durationLabel).foreground('white').font('xs').leading('16px').weight('semibold').textShadow('0 1px 3px rgb(0 0 0 / 0.8)') : null).padding('horizontal', 'xs').padding('bottom', 'xs').align('center').justify('between').spacing('xs').position({ bottom: 'none', left: 'none', right: 'none' }).allowsHitTesting(false))}
       </View>
     );
   },

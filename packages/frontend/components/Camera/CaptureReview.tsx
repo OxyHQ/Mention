@@ -94,64 +94,57 @@ export function CaptureReview({
     onRetake();
   }, [busy, onRetake]);
 
-  return (
-    <View style={styles.root}>
-      {capture.kind === 'video' ? (
-        <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} />
-      ) : (
-        <Image source={{ uri: capture.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      )}
-      <Pressable
-        onPress={retake}
-        style={styles.retake}
-        accessibilityRole="button"
-        accessibilityLabel={t('camera.retake', { defaultValue: 'Retake' })}
+  return toElement(VStack(Embed(capture.kind === 'video' ? (
+    <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} />
+  ) : (
+    <Image source={{ uri: capture.uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+  )), Embed(<Pressable
+    onPress={retake}
+    style={styles.retake}
+    accessibilityRole="button"
+    accessibilityLabel={t('camera.retake', { defaultValue: 'Retake' })}
+  >
+    <Text style={textStyles.close}>×</Text>
+  </Pressable>), Embed(<View style={styles.actions}>
+    {/* Two different failures, and the difference matters to what the reader
+        does next: one means the file never left the device, the other means
+        it did and no post came of it. Neither loses the capture. */}
+    {uploadFailed ? (
+      <Text style={textStyles.failure}>
+        {t('camera.uploadFailed', {
+          defaultValue: "That didn't upload. Check your connection and try again.",
+        })}
+      </Text>
+    ) : null}
+    {publishFailed ? (
+      <Text style={textStyles.failure}>
+        {t('camera.publishFailed', {
+          defaultValue:
+            'Could not confirm publication. Check your posts before trying again. Your capture is still here.',
+        })}
+      </Text>
+    ) : null}
+    {busy ? (
+      toElement(VStack(LLoading().tint(appColors.color.hexffffff).size('sm'), Embed(<Text
+        style={textStyles.progress}
+        accessibilityRole="progressbar"
+        accessibilityLabel={progressLabel}
+        accessibilityValue={
+          percentage === null || uploadProgress?.phase === 'verify'
+            ? { text: progressLabel }
+            : { min: 0, max: 100, now: percentage }
+        }
       >
-        <Text style={textStyles.close}>×</Text>
-      </Pressable>
-      <View style={styles.actions}>
-        {/* Two different failures, and the difference matters to what the reader
-            does next: one means the file never left the device, the other means
-            it did and no post came of it. Neither loses the capture. */}
-        {uploadFailed ? (
-          <Text style={textStyles.failure}>
-            {t('camera.uploadFailed', {
-              defaultValue: "That didn't upload. Check your connection and try again.",
-            })}
-          </Text>
-        ) : null}
-        {publishFailed ? (
-          <Text style={textStyles.failure}>
-            {t('camera.publishFailed', {
-              defaultValue:
-                'Could not confirm publication. Check your posts before trying again. Your capture is still here.',
-            })}
-          </Text>
-        ) : null}
-        {busy ? (
-          toElement(VStack(LLoading().tint(appColors.color.hexffffff).size('sm'), Embed(<Text
-            style={textStyles.progress}
-            accessibilityRole="progressbar"
-            accessibilityLabel={progressLabel}
-            accessibilityValue={
-              percentage === null || uploadProgress?.phase === 'verify'
-                ? { text: progressLabel }
-                : { min: 0, max: 100, now: percentage }
-            }
-          >
-            {progressLabel}
-            {percentage !== null && uploadProgress?.phase !== 'verify' ? ` ${percentage}%` : ''}
-          </Text>)).padding('bottom', 'xs').align('center'))
-        ) : null}
-        {toElement(LButton(LText(t('camera.addText', { defaultValue: 'Add text' }))).onPress(onAddText).disabled(busy).style('subtle').tint('neutral').size('lg'))}
-        {toElement(LButton(LText(t('camera.publish', { defaultValue: 'Post' }))).onPress(onPublish).disabled(busy).size('lg'))}
-      </View>
-    </View>
-  );
+        {progressLabel}
+        {percentage !== null && uploadProgress?.phase !== 'verify' ? ` ${percentage}%` : ''}
+      </Text>)).padding('bottom', 'xs').align('center'))
+    ) : null}
+    {toElement(LButton(LText(t('camera.addText', { defaultValue: 'Add text' }))).onPress(onAddText).disabled(busy).style('subtle').tint('neutral').size('lg'))}
+    {toElement(LButton(LText(t('camera.publish', { defaultValue: 'Post' }))).onPress(onPublish).disabled(busy).size('lg'))}
+  </View>)).background('black').grow());
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000' },
   retake: { position: 'absolute', top: 56, left: 20, padding: 12 },
 
   actions: {

@@ -1,7 +1,7 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import type React from 'react';
 import { useMemo, useEffect } from 'react';
-import { Text, ScrollView } from 'react-native';
+import { Text } from 'react-native';
 import { Card } from '@oxy.so/bloom/card';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
@@ -11,6 +11,8 @@ import { EmptyState } from '@/components/common/EmptyState';
 
 import { Button as LButton, Embed, HStack, Header, Icon, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 import { Field as LField, TextField } from '@oxy.so/bloom-language/inputs';
+
+import { ScrollView as LScrollView } from '@oxy.so/bloom-language';
 
 type SourceField = 'title' | 'url';
 
@@ -62,60 +64,55 @@ const SourcesSheet: React.FC<SourcesSheetProps> = ({
         defaultValue: 'Please fix the highlighted links before posting.',
       })}
     </Text>
-  )), Embed(<ScrollView
-    contentContainerStyle={{ paddingBottom: 32 }}
-    showsVerticalScrollIndicator={false}
-  >
-    {sources.length === 0 ? (
-      <EmptyState
-        title={t('compose.sources.emptyTitle', { defaultValue: 'No sources added yet' })}
-        subtitle={t('compose.sources.emptySubtitle', {
-          defaultValue: 'Add credible references to support your post.',
-        })}
-        illustration="writing"
-        compact
-        action={
-          canAddMore
-            ? {
-                label: t('compose.sources.add', { defaultValue: 'Add source' }),
-                onPress: onAdd,
-                icon: RiAddLine,
-              }
-            : undefined
-        }
-      />
-    ) : (
-      toElement(VStack(Embed(sources.map((source, index) => {
-        const isUrlInvalid = source.url.trim().length > 0 && !validateUrl(source.url);
+  )), Embed(toElement(LScrollView(Embed(sources.length === 0 ? (
+    <EmptyState
+      title={t('compose.sources.emptyTitle', { defaultValue: 'No sources added yet' })}
+      subtitle={t('compose.sources.emptySubtitle', {
+        defaultValue: 'Add credible references to support your post.',
+      })}
+      illustration="writing"
+      compact
+      action={
+        canAddMore
+          ? {
+              label: t('compose.sources.add', { defaultValue: 'Add source' }),
+              onPress: onAdd,
+              icon: RiAddLine,
+            }
+          : undefined
+      }
+    />
+  ) : (
+    toElement(VStack(Embed(sources.map((source, index) => {
+      const isUrlInvalid = source.url.trim().length > 0 && !validateUrl(source.url);
 
-        return (
-          <Card
-            key={source.id}
-            appearance="outline"
-            elevation="none"
-            radius="radius-12"
-            style={[
-              { padding: 12, gap: 10 },
-              isUrlInvalid && { borderColor: theme.colors.error || '#ff4d4f' },
-            ]}
-          >
-            {toElement(HStack(RawText(t('compose.sources.itemLabel', {
-              defaultValue: 'Source {{index}}',
-              index: index + 1,
-            })).font('xs').leading('16px').weight('semibold').tracking('wide').textCase('uppercase').foreground('muted'), VStack(Icon(RiCloseLine).size('sm').foreground('muted')).padding('all', 'xs').onPress(() => onRemove(source.id)).hitSlop('md').role('button').label(t('common.remove', { defaultValue: 'Remove' })).pressFade()).align('center').justify('between'))}
-            {toElement(TextField([source.title, (value) => onUpdate(source.id, 'title', value)], t('compose.sources.titlePlaceholder', {
-              defaultValue: 'Source title (optional)',
-            })).maxLength(200).autocapitalize('sentences').autocorrect(true))}
-            {toElement(LField(undefined, Embed(toElement(TextField([source.url, (value) => onUpdate(source.id, 'url', value)], t('compose.sources.urlPlaceholder', {
-              defaultValue: 'https://example.com/article',
-            })).invalid(isUrlInvalid).keyboard('url').autocapitalize('none').autocorrect(false).textContentType('URL').submitLabel('done')))).error(isUrlInvalid
-              ? t('compose.sources.invalidUrl', { defaultValue: 'Enter a valid URL.' })
-              : null))}
-          </Card>
-        );
-      }))).padding('horizontal', 'lg').spacing('md'))
-    )}
-  </ScrollView>), sources.length > 0 ? LButton(Icon(RiAddLine), LText(t('compose.sources.addAnother', { defaultValue: 'Add another source' }))).style('subtle').tint('neutral').size('lg').onPress(onAdd).disabled(!canAddMore).margin('top', 'md').margin('horizontal', 'lg') : null, !canAddMore ? RawText(t('compose.sources.limit', { defaultValue: 'You can add up to 5 sources' })).padding('horizontal', 'lg').font('xs').leading('16px').textAlign('center').margin('top', 'sm').foreground('textTertiary') : null).padding('bottom', '2xl').background('background').flex('1'));
+      return (
+        <Card
+          key={source.id}
+          appearance="outline"
+          elevation="none"
+          radius="radius-12"
+          style={[
+            { padding: 12, gap: 10 },
+            isUrlInvalid && { borderColor: theme.colors.error || '#ff4d4f' },
+          ]}
+        >
+          {toElement(HStack(RawText(t('compose.sources.itemLabel', {
+            defaultValue: 'Source {{index}}',
+            index: index + 1,
+          })).font('xs').leading('16px').weight('semibold').tracking('wide').textCase('uppercase').foreground('muted'), VStack(Icon(RiCloseLine).size('sm').foreground('muted')).padding('all', 'xs').onPress(() => onRemove(source.id)).hitSlop('md').role('button').label(t('common.remove', { defaultValue: 'Remove' })).pressFade()).align('center').justify('between'))}
+          {toElement(TextField([source.title, (value) => onUpdate(source.id, 'title', value)], t('compose.sources.titlePlaceholder', {
+            defaultValue: 'Source title (optional)',
+          })).maxLength(200).autocapitalize('sentences').autocorrect(true))}
+          {toElement(LField(undefined, Embed(toElement(TextField([source.url, (value) => onUpdate(source.id, 'url', value)], t('compose.sources.urlPlaceholder', {
+            defaultValue: 'https://example.com/article',
+          })).invalid(isUrlInvalid).keyboard('url').autocapitalize('none').autocorrect(false).textContentType('URL').submitLabel('done')))).error(isUrlInvalid
+            ? t('compose.sources.invalidUrl', { defaultValue: 'Enter a valid URL.' })
+            : null))}
+        </Card>
+      );
+    }))).padding('horizontal', 'lg').spacing('md'))
+  ))).contentMargins('bottom', '3xl').scrollIndicators('hidden', 'vertical'))), sources.length > 0 ? LButton(Icon(RiAddLine), LText(t('compose.sources.addAnother', { defaultValue: 'Add another source' }))).style('subtle').tint('neutral').size('lg').onPress(onAdd).disabled(!canAddMore).margin('top', 'md').margin('horizontal', 'lg') : null, !canAddMore ? RawText(t('compose.sources.limit', { defaultValue: 'You can add up to 5 sources' })).padding('horizontal', 'lg').font('xs').leading('16px').textAlign('center').margin('top', 'sm').foreground('textTertiary') : null).padding('bottom', '2xl').background('background').flex('1'));
 };
 
 export default SourcesSheet;

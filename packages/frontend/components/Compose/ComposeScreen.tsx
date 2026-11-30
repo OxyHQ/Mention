@@ -214,6 +214,7 @@ import { Button as LButton, Embed, Header, Icon, RawText, Text as LText, VStack,
 import { Chip as LChip } from '@oxy.so/bloom-language/containers';
 import { Toggle } from '@oxy.so/bloom-language/inputs';
 import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
+import { HStack } from '@oxy.so/bloom-language';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
@@ -3058,32 +3059,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
             // the tab stays mounted and the draft autosaves, so swiping back
             // returns to the sentence. A back arrow would be a lie on a root
             // tab.
-            (<Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiCloseLine}
-              onPress={dismiss}
-              style={styles.backBtn}
-              accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
-              testID="compose-close"
-            />)
+            (toElement(LButton(Icon(RiCloseLine)).shape('circle').style('subtle').tint('neutral').onPress(dismiss).label(t('compose.close.a11y', { defaultValue: 'Close composer' })).testID('compose-close').margin('right', '6').zIndex('raised')))
           ) : (
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiArrowLeftLine}
-              onPress={() => {
-                if (hasDraftContent(draftSnapshot) && !isEditMode) {
-                  discardControl.open();
-                } else {
-                  dismiss();
-                }
-              }}
-              style={styles.backBtn}
-              accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
-            />
+            toElement(LButton(Icon(RiArrowLeftLine)).shape('circle').style('subtle').tint('neutral').onPress(() => {
+              if (hasDraftContent(draftSnapshot) && !isEditMode) {
+                discardControl.open();
+              } else {
+                dismiss();
+              }
+            }).label(t('compose.close.a11y', { defaultValue: 'Close composer' })).margin('right', '6').zIndex('raised'))
           )}
           <Text
             className="text-foreground"
@@ -3095,127 +3079,105 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 ? t('common.reply')
                 : t('compose.newPost')}
           </Text>
-          <View style={styles.headerIcons}>
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiMoreFill}
-              style={styles.iconBtn}
-              onPress={() => setShowModeToggle(!showModeToggle)}
-              accessibilityLabel={
-                showModeToggle
-                  ? t('compose.hideModeOptions.a11y', {
-                      defaultValue: 'Hide posting mode options',
-                    })
-                  : t('compose.showModeOptions.a11y', {
-                      defaultValue: 'Show posting mode options',
-                    })
-              }
-            />
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              icon={toElement(Icon(RiDraftLine).size('md').foreground('foreground'))}
-              style={styles.iconBtn}
-              disabled={switchingDraft || isPosting}
-              onPress={() => {
-                let active = true;
-                const opened = presentSheet((surface) => (
-                  <Suspense fallback={null}>
-                    <UnpublishedSheet
-                      onClose={() => surface.dismiss()}
-                      onLoadDraft={async (draft: Draft) => {
-                        // A sheet opened before a publish began cannot
-                        // switch away from the draft being published.
-                        if (switchingDraftRef.current || isPublishing()) return;
-                        switchingDraftRef.current = true;
-                        setSwitchingDraft(true);
-                        let saved = false;
-                        try {
-                          const result = await prepareDraftSwitch(
-                            draft.id,
-                            () => latestDraftSnapshot.current,
-                            getDraftSession,
-                            async (snapshot) => {
-                              await saveDraftNow(snapshot);
-                              saved = true;
-                            },
-                            readDraft,
-                            () => active && composerMountedRef.current,
-                          );
-                          if (result.status === 'cancelled') return;
-                          if (result.status === 'changed') {
-                            surface.dismiss();
-                            toast(
-                              t('compose.draftChangedRetry', {
-                                defaultValue: 'Your draft changed while saving. Try again.',
-                              }),
-                              { type: 'error' },
-                            );
-                            return;
-                          }
-                          if (result.status === 'missing') {
-                            surface.dismiss();
-                            toast(
-                              t('compose.draftMissing', {
-                                defaultValue: 'This draft is no longer available.',
-                              }),
-                              { type: 'error' },
-                            );
-                            return;
-                          }
+          {toElement(HStack(LButton(Icon(RiMoreFill)).shape('circle').style('subtle').tint('neutral').onPress(() => setShowModeToggle(!showModeToggle)).label(showModeToggle
+            ? t('compose.hideModeOptions.a11y', {
+                defaultValue: 'Hide posting mode options',
+              })
+            : t('compose.showModeOptions.a11y', {
+                defaultValue: 'Show posting mode options',
+              })).margin('left', 'sm'), Embed(<Button
+            appearance="subtle"
+            tone="neutral"
+            iconOnly
+            icon={toElement(Icon(RiDraftLine).size('md').foreground('foreground'))}
+            style={styles.iconBtn}
+            disabled={switchingDraft || isPosting}
+            onPress={() => {
+              let active = true;
+              const opened = presentSheet((surface) => (
+                <Suspense fallback={null}>
+                  <UnpublishedSheet
+                    onClose={() => surface.dismiss()}
+                    onLoadDraft={async (draft: Draft) => {
+                      // A sheet opened before a publish began cannot
+                      // switch away from the draft being published.
+                      if (switchingDraftRef.current || isPublishing()) return;
+                      switchingDraftRef.current = true;
+                      setSwitchingDraft(true);
+                      let saved = false;
+                      try {
+                        const result = await prepareDraftSwitch(
+                          draft.id,
+                          () => latestDraftSnapshot.current,
+                          getDraftSession,
+                          async (snapshot) => {
+                            await saveDraftNow(snapshot);
+                            saved = true;
+                          },
+                          readDraft,
+                          () => active && composerMountedRef.current,
+                        );
+                        if (result.status === 'cancelled') return;
+                        if (result.status === 'changed') {
                           surface.dismiss();
-                          if (result.status === 'ready') handleResumeDraft(result.draft);
-                        } catch (error) {
-                          logger.error('Failed to switch draft', error);
-                          if (active && composerMountedRef.current) {
-                            surface.dismiss();
-                            if (error instanceof DraftReadError || saved) {
-                              toast(
-                                t('compose.deviceDrafts.loadError', {
-                                  defaultValue:
-                                    "We couldn't load the drafts saved on this device",
-                                }),
-                                { type: 'error' },
-                              );
-                            }
-                          }
-                        } finally {
-                          switchingDraftRef.current = false;
-                          if (composerMountedRef.current) setSwitchingDraft(false);
+                          toast(
+                            t('compose.draftChangedRetry', {
+                              defaultValue: 'Your draft changed while saving. Try again.',
+                            }),
+                            { type: 'error' },
+                          );
+                          return;
                         }
-                      }}
-                      currentDraftId={currentDraftId}
-                    />
-                  </Suspense>
-                ));
-                void opened.then(
-                  () => {
-                    active = false;
-                  },
-                  () => {
-                    active = false;
-                  },
-                );
-              }}
-              accessibilityLabel={t('compose.openDrafts.a11y', {
-                defaultValue: 'Open drafts and scheduled posts',
-              })}
-            />
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiDeleteBinLine}
-              style={styles.iconBtn}
-              onPress={() => clearAllControl.open()}
-              accessibilityLabel={t('compose.clearAll.a11y', {
-                defaultValue: 'Clear all content',
-              })}
-            />
-          </View>
+                        if (result.status === 'missing') {
+                          surface.dismiss();
+                          toast(
+                            t('compose.draftMissing', {
+                              defaultValue: 'This draft is no longer available.',
+                            }),
+                            { type: 'error' },
+                          );
+                          return;
+                        }
+                        surface.dismiss();
+                        if (result.status === 'ready') handleResumeDraft(result.draft);
+                      } catch (error) {
+                        logger.error('Failed to switch draft', error);
+                        if (active && composerMountedRef.current) {
+                          surface.dismiss();
+                          if (error instanceof DraftReadError || saved) {
+                            toast(
+                              t('compose.deviceDrafts.loadError', {
+                                defaultValue:
+                                  "We couldn't load the drafts saved on this device",
+                              }),
+                              { type: 'error' },
+                            );
+                          }
+                        }
+                      } finally {
+                        switchingDraftRef.current = false;
+                        if (composerMountedRef.current) setSwitchingDraft(false);
+                      }
+                    }}
+                    currentDraftId={currentDraftId}
+                  />
+                </Suspense>
+              ));
+              void opened.then(
+                () => {
+                  active = false;
+                },
+                () => {
+                  active = false;
+                },
+              );
+            }}
+            accessibilityLabel={t('compose.openDrafts.a11y', {
+              defaultValue: 'Open drafts and scheduled posts',
+            })}
+          />), LButton(Icon(RiDeleteBinLine)).shape('circle').style('subtle').tint('neutral').onPress(() => clearAllControl.open()).label(t('compose.clearAll.a11y', {
+            defaultValue: 'Clear all content',
+          })).margin('left', 'sm')).align('center').margin('left', 'auto').zIndex('raised'))}
         </View>), /* Editing indicator */ Embed(isEditMode && (
           toElement(VStack(RawText(editLoading
             ? t('compose.edit.loading')
@@ -3244,36 +3206,10 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                     })).foreground('primary').font('sm').weight('semibold')).padding('horizontal', 'lg').padding('vertical', 'sm').background('mutedFill').border('border', 'thin', 'bottom'))
         )), /* Mode Toggle Section */ Embed(showModeToggle && (
           <View className="bg-muted border-border" style={styles.modeToggleContainer}>
-            <View style={styles.modeToggleRow}>
-              <View style={styles.modeOption}>
-                <Text
-                  className={postingMode === 'thread' ? 'text-primary' : 'text-foreground'}
-                  style={styles.modeLabel}
-                >
-                  {t('compose.thread.title')}
-                </Text>
-                <Text className="text-muted-foreground" style={styles.modeDescription}>
-                  {t('compose.thread.postAsLinked')}
-                </Text>
-              </View>
-              <View style={styles.modeToggle}>
-                {toElement(Toggle([postingMode === 'beast', (value) => {
-                  haptic('light');
-                  setPostingMode(value ? 'beast' : 'thread');
-                }]).label(t('compose.thread.beastMode')))}
-              </View>
-              <View style={styles.modeOption}>
-                <Text
-                  className={postingMode === 'beast' ? 'text-primary' : 'text-foreground'}
-                  style={styles.modeLabel}
-                >
-                  {t('compose.thread.beastMode')}
-                </Text>
-                <Text className="text-muted-foreground" style={styles.modeDescription}>
-                  {t('compose.thread.postAllAtOnce')}
-                </Text>
-              </View>
-            </View>
+            {toElement(HStack(VStack(RawText(t('compose.thread.title')).foreground(postingMode === 'thread' ? 'primary' : 'foreground').weight('semibold').margin('bottom', '2xs').font('16'), RawText(t('compose.thread.postAsLinked')).foreground('muted').textAlign('center').font('xs')).align('center').grow(), VStack(Toggle([postingMode === 'beast', (value) => {
+              haptic('light');
+              setPostingMode(value ? 'beast' : 'thread');
+            }]).label(t('compose.thread.beastMode'))).margin('horizontal', 'xl'), VStack(RawText(t('compose.thread.beastMode')).foreground(postingMode === 'beast' ? 'primary' : 'foreground').weight('semibold').margin('bottom', '2xs').font('16'), RawText(t('compose.thread.postAllAtOnce')).foreground('muted').textAlign('center').font('xs')).align('center').grow()).align('center').justify('between'))}
           </View>
         )), /* Main composer and thread section */ Embed(<ScrollView
           style={styles.threadScrollView}
@@ -3284,564 +3220,599 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           {/* Parent post preview (reply mode) */}
           {replyToPostId &&
             (replyLoading ? (
-              <View style={styles.replyPreviewLoading}>
-                <FeedSkeleton count={1} />
-              </View>
+              toElement(VStack(Embed(<FeedSkeleton count={1} />)).padding('all', '2xl').align('center').justify('center'))
             ) : replyToPost ? (
               toElement(VStack(Embed(<PostItem post={replyToPost} />)).border('border', 'thin', 'bottom'))
             ) : null)}
 
-          <View style={styles.threadContainer}>
-            {isPrimaryTab ? (
-              <>
-                {/* Main composer */}
-                <View
-                  className="border-border"
-                  style={[
-                    styles.postContainer,
-                    !showThreadTimeline && threadItems.length > 0 && styles.beastSeparator,
-                    focusedItemId !== MAIN_ITEM_ID &&
-                      threadItems.length > 0 &&
-                      styles.unfocusedItem,
+          {toElement(VStack(Embed(isPrimaryTab ? (
+            <>
+              {/* Main composer */}
+              <View
+                className="border-border"
+                style={[
+                  styles.postContainer,
+                  !showThreadTimeline && threadItems.length > 0 && styles.beastSeparator,
+                  focusedItemId !== MAIN_ITEM_ID &&
+                    threadItems.length > 0 &&
+                    styles.unfocusedItem,
+                ]}
+              >
+                {/* Connector line below main avatar — thread mode only; see
+              `showThreadTimeline`. */}
+                {showThreadTimeline ? (
+                  <View className="bg-primary/20" style={styles.itemConnectorLine} />
+                ) : null}
+                {toElement(VStack(Embed(<ComposeIdentityHeader
+                  publishAs={effectiveMainPublishAs}
+                  // The byline this post is going to get: with collaborators
+                  // named, the header draws the same avatar cluster and "A and
+                  // B" name row the published post will.
+                  collaborators={collaboratorsEligible ? collaborators : undefined}
+                  onPressAvatar={
+                    mainPublishAsEligible ? handleMainPublishAsPress : undefined
+                  }
+                  timeSlot={scheduleTimeSlot}
+                >
+                  {effectiveCommunity ? (
+                    <TextInput
+                      className="text-foreground text-[17px] font-semibold py-1"
+                      placeholder={t('compose.community.titlePlaceholder', {
+                        defaultValue: 'Title (optional)',
+                      })}
+                      placeholderTextColor={theme.colors.textSecondary}
+                      value={postTitle}
+                      onChangeText={setPostTitle}
+                      maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
+                      accessibilityLabel={t('compose.community.titleLabel', {
+                        defaultValue: 'Post title',
+                      })}
+                    />
+                  ) : null}
+                  <MentionTextInput
+                    ref={mainTextInputRef}
+                    className="text-foreground"
+                    style={styles.mainTextInput}
+                    placeholder={
+                      replyToPostId
+                        ? t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
+                        : t('compose.placeholder', { defaultValue: "What's new?" })
+                    }
+                    value={postContent}
+                    mentions={mentions}
+                    onValueChange={handleMainMentionValueChange}
+                    onFocus={() => setFocusedItemId('main')}
+                    multiline
+                    autoFocus
+                  />
+                  {/* Who this post will address, including anybody a pasted
+                profile link resolves to — the only place that mention is
+                visible, since the body shows their URL. */}
+                  <ComposeMentionSummary
+                    texts={[postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)]}
+                    mentions={mentions}
+                    isPrivate={isDirect}
+                  />
+                </ComposeIdentityHeader>), homiioCase ? VStack(Embed(<HomiioCaseCard caseId={homiioCase.caseId} />)).frame({ width: 'full' }).clipped(false).margin('top', 'md') : null, vibbrEvent ? VStack(Embed(<VibbrEventCard eventId={vibbrEvent.eventId} />)).frame({ width: 'full' }).clipped(false).margin('top', 'md') : null, /* Attachments row (poll + article + media + link) */ attachmentOrder.length > 0 ? VStack(Embed(<ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={[
+                    styles.mediaPreviewScroll,
+                    { paddingLeft: BOTTOM_LEFT_PAD },
                   ]}
                 >
-                  {/* Connector line below main avatar — thread mode only; see
-                `showThreadTimeline`. */}
-                  {showThreadTimeline ? (
-                    <View className="bg-primary/20" style={styles.itemConnectorLine} />
-                  ) : null}
-                  <View style={styles.composerWithTimeline}>
-                    <ComposeIdentityHeader
-                      publishAs={effectiveMainPublishAs}
-                      // The byline this post is going to get: with collaborators
-                      // named, the header draws the same avatar cluster and "A and
-                      // B" name row the published post will.
-                      collaborators={collaboratorsEligible ? collaborators : undefined}
-                      onPressAvatar={
-                        mainPublishAsEligible ? handleMainPublishAsPress : undefined
-                      }
-                      timeSlot={scheduleTimeSlot}
-                    >
-                      {effectiveCommunity ? (
-                        <TextInput
-                          className="text-foreground text-[17px] font-semibold py-1"
-                          placeholder={t('compose.community.titlePlaceholder', {
-                            defaultValue: 'Title (optional)',
-                          })}
-                          placeholderTextColor={theme.colors.textSecondary}
-                          value={postTitle}
-                          onChangeText={setPostTitle}
-                          maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
-                          accessibilityLabel={t('compose.community.titleLabel', {
-                            defaultValue: 'Post title',
-                          })}
-                        />
-                      ) : null}
-                      <MentionTextInput
-                        ref={mainTextInputRef}
-                        className="text-foreground"
-                        style={styles.mainTextInput}
-                        placeholder={
-                          replyToPostId
-                            ? t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
-                            : t('compose.placeholder', { defaultValue: "What's new?" })
-                        }
-                        value={postContent}
-                        mentions={mentions}
-                        onValueChange={handleMainMentionValueChange}
-                        onFocus={() => setFocusedItemId('main')}
-                        multiline
-                        autoFocus
-                      />
-                      {/* Who this post will address, including anybody a pasted
-                    profile link resolves to — the only place that mention is
-                    visible, since the body shows their URL. */}
-                      <ComposeMentionSummary
-                        texts={[postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)]}
-                        mentions={mentions}
-                        isPrivate={isDirect}
-                      />
-                    </ComposeIdentityHeader>
+                  {attachmentOrder.map((key, index) => {
+                    const total = attachmentOrder.length;
 
-                    {homiioCase ? (
-                      <View style={styles.mediaPreviewContainer}>
-                        <HomiioCaseCard caseId={homiioCase.caseId} />
-                      </View>
-                    ) : null}
-                    {vibbrEvent ? (
-                      <View style={styles.mediaPreviewContainer}>
-                        <VibbrEventCard eventId={vibbrEvent.eventId} />
-                      </View>
-                    ) : null}
-                    {/* Attachments row (poll + article + media + link) */}
-                    {attachmentOrder.length > 0 ? (
-                      <View style={[styles.timelineForeground, styles.mediaPreviewContainer]}>
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={[
-                            styles.mediaPreviewScroll,
-                            { paddingLeft: BOTTOM_LEFT_PAD },
+                    if (key === ARTICLE_ATTACHMENT_KEY) {
+                      if (!(hasArticleContent && article)) return null;
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          onRemove={removeArticle}
+                          wrapperStyle={[
+                            styles.articleAttachmentWrapper,
+                            {
+                              borderColor: theme.colors.border,
+                              backgroundColor: theme.colors.card,
+                            },
                           ]}
                         >
-                          {attachmentOrder.map((key, index) => {
-                            const total = attachmentOrder.length;
-
-                            if (key === ARTICLE_ATTACHMENT_KEY) {
-                              if (!(hasArticleContent && article)) return null;
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  onRemove={removeArticle}
-                                  wrapperStyle={[
-                                    styles.articleAttachmentWrapper,
-                                    {
-                                      borderColor: theme.colors.border,
-                                      backgroundColor: theme.colors.card,
-                                    },
-                                  ]}
-                                >
-                                  <PostArticlePreview
-                                    title={article.title}
-                                    body={article.body}
-                                    onPress={openArticleEditor}
-                                    style={styles.articleAttachmentPreview}
-                                  />
-                                </AttachmentCarouselItem>
-                              );
-                            }
-
-                            if (key === EVENT_ATTACHMENT_KEY) {
-                              if (!(hasEventContent && event)) return null;
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  onRemove={removeEvent}
-                                  wrapperStyle={[
-                                    styles.articleAttachmentWrapper,
-                                    {
-                                      borderColor: theme.colors.border,
-                                      backgroundColor: theme.colors.card,
-                                    },
-                                  ]}
-                                >
-                                  <PostAttachmentEvent
-                                    name={event.name}
-                                    date={event.date}
-                                    location={event.location}
-                                    onPress={openEventEditor}
-                                    style={styles.articleAttachmentPreview}
-                                  />
-                                </AttachmentCarouselItem>
-                              );
-                            }
-
-                            if (key === ROOM_ATTACHMENT_KEY) {
-                              if (!(hasRoomContent && attachedRoom)) return null;
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  onRemove={removeRoom}
-                                  wrapperStyle={[
-                                    styles.articleAttachmentWrapper,
-                                    {
-                                      borderColor: theme.colors.border,
-                                      backgroundColor: theme.colors.card,
-                                    },
-                                  ]}
-                                >
-                                  <RoomCard
-                                    room={{
-                                      _id: attachedRoom.roomId,
-                                      title: attachedRoom.title,
-                                      status: attachedRoom.status || 'scheduled',
-                                      topic: attachedRoom.topic,
-                                      participants: [],
-                                      host: attachedRoom.host || '',
-                                    }}
-                                    variant="compact"
-                                    style={styles.articleAttachmentPreview}
-                                  />
-                                </AttachmentCarouselItem>
-                              );
-                            }
-
-                            if (key === PODCAST_ATTACHMENT_KEY) {
-                              if (!(hasPodcastContent && podcast)) return null;
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  onRemove={removePodcast}
-                                  wrapperStyle={[
-                                    styles.articleAttachmentWrapper,
-                                    {
-                                      borderColor: theme.colors.border,
-                                      backgroundColor: theme.colors.card,
-                                    },
-                                  ]}
-                                >
-                                  <PostPodcastAttachment
-                                    podcast={podcast}
-                                    width={320}
-                                    height={120}
-                                    showSaveButton={false}
-                                    onPress={openPodcastPicker}
-                                  />
-                                </AttachmentCarouselItem>
-                              );
-                            }
-
-                            const commerceRef = commerce.find(
-                              (ref) => commerceReferenceKey(ref) === key,
-                            );
-                            if (commerceRef)
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  onRemove={() =>
-                                    setCommerce((previous) =>
-                                      previous.filter(
-                                        (ref) => commerceReferenceKey(ref) !== key,
-                                      ),
-                                    )
-                                  }
-                                >
-                                  <CommerceCard referenceId={key} className="w-[280px]" />
-                                </AttachmentCarouselItem>
-                              );
-                            if (key === JOB_ATTACHMENT_KEY) {
-                              if (!(hasJobContent && job)) return null;
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  onRemove={removeJob}
-                                  wrapperStyle={[
-                                    styles.articleAttachmentWrapper,
-                                    {
-                                      borderColor: theme.colors.border,
-                                      backgroundColor: theme.colors.card,
-                                    },
-                                  ]}
-                                >
-                                  {/* Not `JobCard` (which navigates to the job page on
-                                press): tapping this preview mid-compose must not
-                                push the author away from an unsaved draft, so it
-                                reopens the picker to change the selection instead. */}
-                                  <Pressable
-                                    onPress={openJobPicker}
-                                    style={[
-                                      styles.articleAttachmentPreview,
-                                      { justifyContent: 'center' },
-                                    ]}
-                                  >
-                                    {toElement(Icon(RiBriefcase4Line).size('md').foreground('primary'))}
-                                    {toElement(RawText(job.title).weight('bold').margin('top', 'sm').foreground('foreground').font('md').lines(2))}
-                                    {toElement(RawText(job.employerName).margin('top', '2xs').foreground('muted').font('sm').lines(1))}
-                                  </Pressable>
-                                </AttachmentCarouselItem>
-                              );
-                            }
-
-                            if (isLinkAttachmentKey(key)) {
-                              const linkUrl = getUrlFromLinkAttachmentKey(key);
-                              const link = detectedLinks.find(
-                                (detected) => detected.url === linkUrl,
-                              );
-                              if (!link) return null;
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  // Removing a link card deletes only THAT link from the
-                                  // text — the other links (and their cards) stay.
-                                  onRemove={() =>
-                                    setPostContent(removeUrlFromText(postContent, link.url))
-                                  }
-                                  wrapperStyle={styles.linkAttachmentWrapper}
-                                >
-                                  <LinkPreviewCard
-                                    url={link.url}
-                                    title={link.title}
-                                    description={link.description}
-                                    image={linkPreviewImageSources(link.image)}
-                                    siteName={link.siteName}
-                                  />
-                                </AttachmentCarouselItem>
-                              );
-                            }
-
-                            if (isMediaAttachmentKey(key)) {
-                              const mediaId = getMediaIdFromAttachmentKey(key);
-                              const mediaItem = mediaIds.find((m) => m.id === mediaId);
-                              if (!mediaItem) return null;
-                              const mediaUrl = getFileDownloadUrl(mediaItem.id);
-                              return (
-                                <AttachmentCarouselItem
-                                  key={key}
-                                  attachmentKey={key}
-                                  index={index}
-                                  total={total}
-                                  onMove={moveAttachment}
-                                  onRemove={() => removeMedia(mediaItem.id)}
-                                  wrapperStyle={[
-                                    styles.mediaPreviewItem,
-                                    {
-                                      borderColor: theme.colors.border,
-                                      backgroundColor: theme.colors.backgroundSecondary,
-                                    },
-                                  ]}
-                                >
-                                  <ComposeMediaPreview
-                                    type={mediaItem.type}
-                                    uri={mediaUrl}
-                                    imageStyle={styles.mediaPreviewImage}
-                                  />
-                                  {mediaItem.type === 'image' ? (
-                                    <ComposeAltButton
-                                      hasAlt={Boolean(mediaItem.alt?.trim())}
-                                      raised={total > 1}
-                                      onPress={() => openAltTextSheet(mediaItem)}
-                                    />
-                                  ) : null}
-                                </AttachmentCarouselItem>
-                              );
-                            }
-
-                            return null;
-                          })}
-                        </ScrollView>
-                      </View>
-                    ) : null}
-
-                    {/* Poll Creator */}
-                    {showPollCreator && (
-                      <PollCreator
-                        pollTitle={pollTitle}
-                        onTitleChange={setPollTitle}
-                        durationDays={pollDurationDays}
-                        onDurationChange={setPollDurationDays}
-                        pollOptions={pollOptions}
-                        onAddOption={addPollOption}
-                        onOptionChange={updatePollOption}
-                        onRemoveOption={removePollOption}
-                        onRemove={removePoll}
-                        style={bottomLeftPadStyle}
-                      />
-                    )}
-
-                    <View style={styles.toolbarWrapper}>
-                      <ComposeToolbar
-                        contentPaddingLeft={BOTTOM_LEFT_PAD}
-                        onMediaPress={openSharedMediaPicker}
-                        onPollPress={focusPollCreator}
-                        onLocationPress={requestLocation}
-                        onGifPress={handleMainGifPress}
-                        onEmojiPress={handleMainEmojiPress}
-                        onSourcesPress={openSourcesSheet}
-                        onArticlePress={openArticleEditor}
-                        onEventPress={openEventEditor}
-                        onRoomPress={handleMainRoomPress}
-                        onCommercePress={() => openCommercePicker()}
-                        onPodcastPress={openPodcastPicker}
-                        onJobPress={canAttachJob ? openJobPicker : undefined}
-                        // Omitted outright where the post cannot take
-                        // collaborators — a reply, a thread, or an edit of an
-                        // already-collaborative post. A batch refuses them at the
-                        // server, so a second box takes the icon away.
-                        onCollaboratorsPress={
-                          collaboratorsEligible ? handleCollaboratorsPress : undefined
-                        }
-                        hasCollaborators={collaborators.length > 0}
-                        collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
-                        // This box is the batch's ROOT in either mode, which is the
-                        // entry the wire takes a lane on in both — so unlike the
-                        // continuations it keeps the control whatever the mode.
-                        onLanePress={laneEligible ? handleLanePress : undefined}
-                        hasLane={Boolean(laneId)}
-                        hasLocation={!!location}
-                        isGettingLocation={isGettingLocation}
-                        hasPoll={showPollCreator}
-                        hasMedia={mediaIds.length > 0}
-                        hasSources={sources.length > 0}
-                        hasArticle={hasArticleContent}
-                        hasEvent={hasEventContent}
-                        hasRoom={hasRoomContent}
-                        hasPodcast={hasPodcastContent}
-                        hasJob={hasJobContent}
-                        hasSourceErrors={invalidSources}
-                        disabled={isPosting}
-                      />
-                    </View>
-
-                    {/* Collaborators — chosen from the attachment row's people
-                  icon, so the panel it opens sits with the other editors
-                  that row spawns rather than above it. */}
-                    {collaboratorsEligible && (
-                      <CollaboratorPicker
-                        selected={collaborators}
-                        onChange={setCollaborators}
-                        expanded={collaboratorSearchOpen}
-                        onExpandedChange={setCollaboratorSearchOpen}
-                      />
-                    )}
-
-                    {/* Location Display */}
-                    {location && (
-                      <LocationDisplay
-                        location={location}
-                        onRemove={removeLocation}
-                        style={bottomLeftPadStyle}
-                      />
-                    )}
-
-                    {/* Quote prefill card */}
-                    {(quotedPost || quoteLoading) && (
-                      <View className="mt-3" style={bottomLeftPadWithHPadStyle}>
-                        <QuoteCard
-                          post={quotedPost}
-                          loading={quoteLoading}
-                          onDismiss={clearQuote}
-                        />
-                      </View>
-                    )}
-
-                    {/* Main post interaction settings (beast mode with thread items) */}
-                    {postingMode === 'beast' && threadItems.length > 0 && (
-                      <View style={bottomLeftPadWithHPadStyle}>
-                        <InteractionSettingsPills
-                          replyPermission={replyPermission}
-                          quotesDisabled={quotesDisabled}
-                          isSensitive={isSensitive}
-                          onReplyPermissionChange={setReplyPermission}
-                          onQuotesDisabledChange={setQuotesDisabled}
-                          onSensitiveToggle={handleSensitiveToggle}
-                        />
-                      </View>
-                    )}
-                  </View>
-                </View>
-
-                {/* Thread items */}
-                {threadItems.map((item) => (
-                  <ComposeThreadItem
-                    key={`thread-${item.id}`}
-                    item={item}
-                    variantTexts={variantTextsForItem(variants, item.id)}
-                    isFocused={focusedItemId === item.id}
-                    isPosting={isPosting}
-                    postingMode={postingMode}
-                    // Narrowed here, once, so the row can render it unconditionally:
-                    // in thread mode every box is the author's, whatever a box was
-                    // set to while the composer was in beast mode.
-                    publishAs={threadPublishAsEligible ? item.publishAs : null}
-                    onMentionValueChange={handleThreadMentionValueChange}
-                    onFocus={handleThreadFocus}
-                    onRemove={handleThreadRemove}
-                    onMediaPress={openThreadMediaPicker}
-                    onPollPress={openThreadPollCreator}
-                    onLocationPress={requestThreadLocation}
-                    onGifPress={handleThreadGifPress}
-                    onEmojiPress={handleThreadEmojiPress}
-                    onSourcesPress={handleThreadSourcesPress}
-                    onArticlePress={openThreadArticleEditor}
-                    onEventPress={openThreadEventEditor}
-                    onRoomPress={handleThreadRoomPress}
-                    onPollTitleChange={handleThreadPollTitleChange}
-                    onPollDurationChange={updateThreadPollDuration}
-                    onPollOptionChange={handleThreadPollOptionChange}
-                    onPollOptionAdd={handleThreadPollOptionAdd}
-                    onPollOptionRemove={handleThreadPollOptionRemove}
-                    onPollRemove={handleThreadPollRemove}
-                    onLocationRemove={handleThreadLocationRemove}
-                    onMediaRemove={handleThreadMediaRemove}
-                    onMediaMove={handleThreadMediaMove}
-                    onMediaAltPress={openThreadAltTextSheet}
-                    onArticleRemove={handleThreadArticleRemove}
-                    onEventRemove={handleThreadEventRemove}
-                    onRoomRemove={handleThreadRoomRemove}
-                    onReplyPermissionChange={setThreadReplyPermission}
-                    onQuotesDisabledChange={setThreadQuotesDisabled}
-                    onSensitiveToggle={handleThreadSensitiveToggle}
-                    onCommercePress={openCommercePicker}
-                    onCommerceRemove={(threadId, key) =>
-                      setThreadItems((previous) =>
-                        previous.map((item) =>
-                          item.id === threadId
-                            ? {
-                                ...item,
-                                commerce: item.commerce?.filter(
-                                  (ref) => commerceReferenceKey(ref) !== key,
-                                ),
-                              }
-                            : item,
-                        ),
-                      )
+                          <PostArticlePreview
+                            title={article.title}
+                            body={article.body}
+                            onPress={openArticleEditor}
+                            style={styles.articleAttachmentPreview}
+                          />
+                        </AttachmentCarouselItem>
+                      );
                     }
-                    onPodcastPress={openThreadPodcastPicker}
-                    onPodcastRemove={removeThreadPodcast}
-                    onPublishAsPress={
-                      threadPublishAsEligible ? handleThreadPublishAsPress : undefined
+
+                    if (key === EVENT_ATTACHMENT_KEY) {
+                      if (!(hasEventContent && event)) return null;
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          onRemove={removeEvent}
+                          wrapperStyle={[
+                            styles.articleAttachmentWrapper,
+                            {
+                              borderColor: theme.colors.border,
+                              backgroundColor: theme.colors.card,
+                            },
+                          ]}
+                        >
+                          <PostAttachmentEvent
+                            name={event.name}
+                            date={event.date}
+                            location={event.location}
+                            onPress={openEventEditor}
+                            style={styles.articleAttachmentPreview}
+                          />
+                        </AttachmentCarouselItem>
+                      );
                     }
-                    // A continuation is a reply and the server refuses a lane on
-                    // one, so the icon is absent in thread mode and present in
-                    // beast — see `threadLaneEligible`.
-                    onLanePress={threadLaneEligible ? handleThreadLanePress : undefined}
-                    // The SAME node the main box gets — one publish time for the
-                    // whole batch, so every row says it and clearing it clears
-                    // them all in one render.
-                    timeSlot={scheduleTimeSlot}
-                    getFileDownloadUrl={getFileDownloadUrl}
-                    textInputRef={handleThreadTextInputRef}
-                    styles={styles}
+
+                    if (key === ROOM_ATTACHMENT_KEY) {
+                      if (!(hasRoomContent && attachedRoom)) return null;
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          onRemove={removeRoom}
+                          wrapperStyle={[
+                            styles.articleAttachmentWrapper,
+                            {
+                              borderColor: theme.colors.border,
+                              backgroundColor: theme.colors.card,
+                            },
+                          ]}
+                        >
+                          <RoomCard
+                            room={{
+                              _id: attachedRoom.roomId,
+                              title: attachedRoom.title,
+                              status: attachedRoom.status || 'scheduled',
+                              topic: attachedRoom.topic,
+                              participants: [],
+                              host: attachedRoom.host || '',
+                            }}
+                            variant="compact"
+                            style={styles.articleAttachmentPreview}
+                          />
+                        </AttachmentCarouselItem>
+                      );
+                    }
+
+                    if (key === PODCAST_ATTACHMENT_KEY) {
+                      if (!(hasPodcastContent && podcast)) return null;
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          onRemove={removePodcast}
+                          wrapperStyle={[
+                            styles.articleAttachmentWrapper,
+                            {
+                              borderColor: theme.colors.border,
+                              backgroundColor: theme.colors.card,
+                            },
+                          ]}
+                        >
+                          <PostPodcastAttachment
+                            podcast={podcast}
+                            width={320}
+                            height={120}
+                            showSaveButton={false}
+                            onPress={openPodcastPicker}
+                          />
+                        </AttachmentCarouselItem>
+                      );
+                    }
+
+                    const commerceRef = commerce.find(
+                      (ref) => commerceReferenceKey(ref) === key,
+                    );
+                    if (commerceRef)
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          onRemove={() =>
+                            setCommerce((previous) =>
+                              previous.filter(
+                                (ref) => commerceReferenceKey(ref) !== key,
+                              ),
+                            )
+                          }
+                        >
+                          <CommerceCard referenceId={key} className="w-[280px]" />
+                        </AttachmentCarouselItem>
+                      );
+                    if (key === JOB_ATTACHMENT_KEY) {
+                      if (!(hasJobContent && job)) return null;
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          onRemove={removeJob}
+                          wrapperStyle={[
+                            styles.articleAttachmentWrapper,
+                            {
+                              borderColor: theme.colors.border,
+                              backgroundColor: theme.colors.card,
+                            },
+                          ]}
+                        >
+                          {/* Not `JobCard` (which navigates to the job page on
+                        press): tapping this preview mid-compose must not
+                        push the author away from an unsaved draft, so it
+                        reopens the picker to change the selection instead. */}
+                          <Pressable
+                            onPress={openJobPicker}
+                            style={[
+                              styles.articleAttachmentPreview,
+                              { justifyContent: 'center' },
+                            ]}
+                          >
+                            {toElement(Icon(RiBriefcase4Line).size('md').foreground('primary'))}
+                            {toElement(RawText(job.title).weight('bold').margin('top', 'sm').foreground('foreground').font('md').lines(2))}
+                            {toElement(RawText(job.employerName).margin('top', '2xs').foreground('muted').font('sm').lines(1))}
+                          </Pressable>
+                        </AttachmentCarouselItem>
+                      );
+                    }
+
+                    if (isLinkAttachmentKey(key)) {
+                      const linkUrl = getUrlFromLinkAttachmentKey(key);
+                      const link = detectedLinks.find(
+                        (detected) => detected.url === linkUrl,
+                      );
+                      if (!link) return null;
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          // Removing a link card deletes only THAT link from the
+                          // text — the other links (and their cards) stay.
+                          onRemove={() =>
+                            setPostContent(removeUrlFromText(postContent, link.url))
+                          }
+                          wrapperStyle={styles.linkAttachmentWrapper}
+                        >
+                          <LinkPreviewCard
+                            url={link.url}
+                            title={link.title}
+                            description={link.description}
+                            image={linkPreviewImageSources(link.image)}
+                            siteName={link.siteName}
+                          />
+                        </AttachmentCarouselItem>
+                      );
+                    }
+
+                    if (isMediaAttachmentKey(key)) {
+                      const mediaId = getMediaIdFromAttachmentKey(key);
+                      const mediaItem = mediaIds.find((m) => m.id === mediaId);
+                      if (!mediaItem) return null;
+                      const mediaUrl = getFileDownloadUrl(mediaItem.id);
+                      return (
+                        <AttachmentCarouselItem
+                          key={key}
+                          attachmentKey={key}
+                          index={index}
+                          total={total}
+                          onMove={moveAttachment}
+                          onRemove={() => removeMedia(mediaItem.id)}
+                          wrapperStyle={[
+                            styles.mediaPreviewItem,
+                            {
+                              borderColor: theme.colors.border,
+                              backgroundColor: theme.colors.backgroundSecondary,
+                            },
+                          ]}
+                        >
+                          <ComposeMediaPreview
+                            type={mediaItem.type}
+                            uri={mediaUrl}
+                            imageStyle={styles.mediaPreviewImage}
+                          />
+                          {mediaItem.type === 'image' ? (
+                            <ComposeAltButton
+                              hasAlt={Boolean(mediaItem.alt?.trim())}
+                              raised={total > 1}
+                              onPress={() => openAltTextSheet(mediaItem)}
+                            />
+                          ) : null}
+                        </AttachmentCarouselItem>
+                      );
+                    }
+
+                    return null;
+                  })}
+                </ScrollView>)).frame({ width: 'full' }).clipped(false).margin('top', 'md').zIndex('2') : null, /* Poll Creator */ Embed(showPollCreator && (
+                  <PollCreator
+                    pollTitle={pollTitle}
+                    onTitleChange={setPollTitle}
+                    durationDays={pollDurationDays}
+                    onDurationChange={setPollDurationDays}
+                    pollOptions={pollOptions}
+                    onAddOption={addPollOption}
+                    onOptionChange={updatePollOption}
+                    onRemoveOption={removePollOption}
+                    onRemove={removePoll}
+                    style={bottomLeftPadStyle}
                   />
-                ))}
-              </>
-            ) : (
-              /* A non-primary language. Language-specific actions edit this
-               rendition; post-level actions still remain reachable here so
-               switching language never collapses the composer UI. */
-              (<>
-                <VariantEditor
-                  itemId={MAIN_ITEM_ID}
-                  tag={activeTag}
-                  item={getVariantItem(variants, activeTag, MAIN_ITEM_ID)}
-                  primaryText={postContent}
-                  sharedMedia={mediaIds}
+                )), HStack(Embed(<ComposeToolbar
+                  contentPaddingLeft={BOTTOM_LEFT_PAD}
+                  onMediaPress={openSharedMediaPicker}
+                  onPollPress={focusPollCreator}
+                  onLocationPress={requestLocation}
+                  onGifPress={handleMainGifPress}
+                  onEmojiPress={handleMainEmojiPress}
+                  onSourcesPress={openSourcesSheet}
+                  onArticlePress={openArticleEditor}
+                  onEventPress={openEventEditor}
+                  onRoomPress={handleMainRoomPress}
+                  onCommercePress={() => openCommercePicker()}
+                  onPodcastPress={openPodcastPicker}
+                  onJobPress={canAttachJob ? openJobPicker : undefined}
+                  // Omitted outright where the post cannot take
+                  // collaborators — a reply, a thread, or an edit of an
+                  // already-collaborative post. A batch refuses them at the
+                  // server, so a second box takes the icon away.
+                  onCollaboratorsPress={
+                    collaboratorsEligible ? handleCollaboratorsPress : undefined
+                  }
+                  hasCollaborators={collaborators.length > 0}
+                  collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
+                  // This box is the batch's ROOT in either mode, which is the
+                  // entry the wire takes a lane on in both — so unlike the
+                  // continuations it keeps the control whatever the mode.
+                  onLanePress={laneEligible ? handleLanePress : undefined}
+                  hasLane={Boolean(laneId)}
+                  hasLocation={!!location}
+                  isGettingLocation={isGettingLocation}
+                  hasPoll={showPollCreator}
+                  hasMedia={mediaIds.length > 0}
+                  hasSources={sources.length > 0}
                   hasArticle={hasArticleContent}
+                  hasEvent={hasEventContent}
+                  hasRoom={hasRoomContent}
+                  hasPodcast={hasPodcastContent}
+                  hasJob={hasJobContent}
+                  hasSourceErrors={invalidSources}
+                  disabled={isPosting}
+                />)).justify('between').align('center').margin('top', 'xs'), /* Collaborators — chosen from the attachment row's people
+                                  icon, so the panel it opens sits with the other editors
+                                  that row spawns rather than above it. */ Embed(collaboratorsEligible && (
+                  <CollaboratorPicker
+                    selected={collaborators}
+                    onChange={setCollaborators}
+                    expanded={collaboratorSearchOpen}
+                    onExpandedChange={setCollaboratorSearchOpen}
+                  />
+                )), /* Location Display */ Embed(location && (
+                  <LocationDisplay
+                    location={location}
+                    onRemove={removeLocation}
+                    style={bottomLeftPadStyle}
+                  />
+                )), /* Quote prefill card */ Embed((quotedPost || quoteLoading) && (
+                  <View className="mt-3" style={bottomLeftPadWithHPadStyle}>
+                    <QuoteCard
+                      post={quotedPost}
+                      loading={quoteLoading}
+                      onDismiss={clearQuote}
+                    />
+                  </View>
+                )), /* Main post interaction settings (beast mode with thread items) */ Embed(postingMode === 'beast' && threadItems.length > 0 && (
+                  <View style={bottomLeftPadWithHPadStyle}>
+                    <InteractionSettingsPills
+                      replyPermission={replyPermission}
+                      quotesDisabled={quotesDisabled}
+                      isSensitive={isSensitive}
+                      onReplyPermissionChange={setReplyPermission}
+                      onQuotesDisabledChange={setQuotesDisabled}
+                      onSensitiveToggle={handleSensitiveToggle}
+                    />
+                  </View>
+                ))).zIndex('2'))}
+              </View>
+
+              {/* Thread items */}
+              {threadItems.map((item) => (
+                <ComposeThreadItem
+                  key={`thread-${item.id}`}
+                  item={item}
+                  variantTexts={variantTextsForItem(variants, item.id)}
+                  isFocused={focusedItemId === item.id}
+                  isPosting={isPosting}
+                  postingMode={postingMode}
+                  // Narrowed here, once, so the row can render it unconditionally:
+                  // in thread mode every box is the author's, whatever a box was
+                  // set to while the composer was in beast mode.
+                  publishAs={threadPublishAsEligible ? item.publishAs : null}
+                  onMentionValueChange={handleThreadMentionValueChange}
+                  onFocus={handleThreadFocus}
+                  onRemove={handleThreadRemove}
+                  onMediaPress={openThreadMediaPicker}
+                  onPollPress={openThreadPollCreator}
+                  onLocationPress={requestThreadLocation}
+                  onGifPress={handleThreadGifPress}
+                  onEmojiPress={handleThreadEmojiPress}
+                  onSourcesPress={handleThreadSourcesPress}
+                  onArticlePress={openThreadArticleEditor}
+                  onEventPress={openThreadEventEditor}
+                  onRoomPress={handleThreadRoomPress}
+                  onPollTitleChange={handleThreadPollTitleChange}
+                  onPollDurationChange={updateThreadPollDuration}
+                  onPollOptionChange={handleThreadPollOptionChange}
+                  onPollOptionAdd={handleThreadPollOptionAdd}
+                  onPollOptionRemove={handleThreadPollOptionRemove}
+                  onPollRemove={handleThreadPollRemove}
+                  onLocationRemove={handleThreadLocationRemove}
+                  onMediaRemove={handleThreadMediaRemove}
+                  onMediaMove={handleThreadMediaMove}
+                  onMediaAltPress={openThreadAltTextSheet}
+                  onArticleRemove={handleThreadArticleRemove}
+                  onEventRemove={handleThreadEventRemove}
+                  onRoomRemove={handleThreadRoomRemove}
+                  onReplyPermissionChange={setThreadReplyPermission}
+                  onQuotesDisabledChange={setThreadQuotesDisabled}
+                  onSensitiveToggle={handleThreadSensitiveToggle}
+                  onCommercePress={openCommercePicker}
+                  onCommerceRemove={(threadId, key) =>
+                    setThreadItems((previous) =>
+                      previous.map((item) =>
+                        item.id === threadId
+                          ? {
+                              ...item,
+                              commerce: item.commerce?.filter(
+                                (ref) => commerceReferenceKey(ref) !== key,
+                              ),
+                            }
+                          : item,
+                      ),
+                    )
+                  }
+                  onPodcastPress={openThreadPodcastPicker}
+                  onPodcastRemove={removeThreadPodcast}
+                  onPublishAsPress={
+                    threadPublishAsEligible ? handleThreadPublishAsPress : undefined
+                  }
+                  // A continuation is a reply and the server refuses a lane on
+                  // one, so the icon is absent in thread mode and present in
+                  // beast — see `threadLaneEligible`.
+                  onLanePress={threadLaneEligible ? handleThreadLanePress : undefined}
+                  // The SAME node the main box gets — one publish time for the
+                  // whole batch, so every row says it and clearing it clears
+                  // them all in one render.
+                  timeSlot={scheduleTimeSlot}
+                  getFileDownloadUrl={getFileDownloadUrl}
+                  textInputRef={handleThreadTextInputRef}
+                  styles={styles}
+                />
+              ))}
+            </>
+          ) : (
+            /* A non-primary language. Language-specific actions edit this
+             rendition; post-level actions still remain reachable here so
+             switching language never collapses the composer UI. */
+            (<>
+              <VariantEditor
+                itemId={MAIN_ITEM_ID}
+                tag={activeTag}
+                item={getVariantItem(variants, activeTag, MAIN_ITEM_ID)}
+                primaryText={postContent}
+                sharedMedia={mediaIds}
+                hasArticle={hasArticleContent}
+                account={user ?? undefined}
+                userAvatar={user?.avatar ?? undefined}
+                isFocused={focusedItemId === MAIN_ITEM_ID || threadItems.length === 0}
+                isPosting={isPosting}
+                isTranslating={translatingItemId === MAIN_ITEM_ID}
+                getFileDownloadUrl={getFileDownloadUrl}
+                mentions={mentions}
+                onMentionValueChange={handleVariantMentionValueChange}
+                onFocus={handleVariantFocus}
+                onTranslate={handleTranslateVariant}
+                onSharedAltPress={handleVariantSharedAltPress}
+                onOwnAltPress={handleVariantOwnAltPress}
+                onPickOwnMedia={handlePickVariantMedia}
+                onRemoveOwnMedia={handleRemoveVariantMedia}
+                onUseSharedMedia={handleUseSharedMedia}
+                onArticlePress={openVariantArticleEditor}
+                onArticleReset={resetVariantArticle}
+                textInputRef={(el) => handleVariantTextInputRef(MAIN_ITEM_ID, el)}
+                toolbar={
+                  toElement(HStack(Embed(<ComposeToolbar
+                    contentPaddingLeft={BOTTOM_LEFT_PAD}
+                    onMediaPress={() => handlePickVariantMedia(MAIN_ITEM_ID)}
+                    onPollPress={() => {
+                      setActiveTag(variants.primaryTag);
+                      focusPollCreator();
+                    }}
+                    onLocationPress={requestLocation}
+                    onGifPress={() => handleVariantGifPress(MAIN_ITEM_ID)}
+                    onEmojiPress={() => handleVariantEmojiPress(MAIN_ITEM_ID)}
+                    onSourcesPress={openSourcesSheet}
+                    onArticlePress={() => openVariantArticleEditor(MAIN_ITEM_ID)}
+                    onEventPress={openEventEditor}
+                    onRoomPress={handleMainRoomPress}
+                    onCommercePress={() => openCommercePicker()}
+                    onPodcastPress={openPodcastPicker}
+                    onJobPress={canAttachJob ? openJobPicker : undefined}
+                    onCollaboratorsPress={
+                      collaboratorsEligible
+                        ? () => {
+                            setActiveTag(variants.primaryTag);
+                            handleCollaboratorsPress();
+                          }
+                        : undefined
+                    }
+                    hasCollaborators={collaborators.length > 0}
+                    collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
+                    onLanePress={laneEligible ? handleLanePress : undefined}
+                    hasLane={Boolean(laneId)}
+                    hasLocation={!!location}
+                    isGettingLocation={isGettingLocation}
+                    hasPoll={showPollCreator}
+                    hasMedia={
+                      mediaIds.length > 0 ||
+                      getVariantItem(variants, activeTag, MAIN_ITEM_ID).media.mode ===
+                        'override'
+                    }
+                    hasSources={sources.length > 0}
+                    hasArticle={hasArticleContent}
+                    hasEvent={hasEventContent}
+                    hasRoom={hasRoomContent}
+                    hasPodcast={hasPodcastContent}
+                    hasJob={hasJobContent}
+                    hasSourceErrors={invalidSources}
+                    disabled={isPosting}
+                  />)).justify('between').align('center').margin('top', 'xs'))
+                }
+              />
+              {threadItems.map((item) => (
+                <VariantEditor
+                  key={`variant-${activeTag}-${item.id}`}
+                  itemId={item.id}
+                  tag={activeTag}
+                  item={getVariantItem(variants, activeTag, item.id)}
+                  primaryText={item.text}
+                  sharedMedia={item.mediaIds}
+                  hasArticle={articleHasContent(item.article)}
                   account={user ?? undefined}
                   userAvatar={user?.avatar ?? undefined}
-                  isFocused={focusedItemId === MAIN_ITEM_ID || threadItems.length === 0}
+                  isFocused={focusedItemId === item.id}
                   isPosting={isPosting}
-                  isTranslating={translatingItemId === MAIN_ITEM_ID}
+                  isTranslating={translatingItemId === item.id}
                   getFileDownloadUrl={getFileDownloadUrl}
-                  mentions={mentions}
+                  mentions={item.mentions}
                   onMentionValueChange={handleVariantMentionValueChange}
                   onFocus={handleVariantFocus}
                   onTranslate={handleTranslateVariant}
@@ -3852,186 +3823,85 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   onUseSharedMedia={handleUseSharedMedia}
                   onArticlePress={openVariantArticleEditor}
                   onArticleReset={resetVariantArticle}
-                  textInputRef={(el) => handleVariantTextInputRef(MAIN_ITEM_ID, el)}
+                  textInputRef={(el) => handleVariantTextInputRef(item.id, el)}
                   toolbar={
-                    <View style={styles.toolbarWrapper}>
-                      <ComposeToolbar
-                        contentPaddingLeft={BOTTOM_LEFT_PAD}
-                        onMediaPress={() => handlePickVariantMedia(MAIN_ITEM_ID)}
-                        onPollPress={() => {
-                          setActiveTag(variants.primaryTag);
-                          focusPollCreator();
-                        }}
-                        onLocationPress={requestLocation}
-                        onGifPress={() => handleVariantGifPress(MAIN_ITEM_ID)}
-                        onEmojiPress={() => handleVariantEmojiPress(MAIN_ITEM_ID)}
-                        onSourcesPress={openSourcesSheet}
-                        onArticlePress={() => openVariantArticleEditor(MAIN_ITEM_ID)}
-                        onEventPress={openEventEditor}
-                        onRoomPress={handleMainRoomPress}
-                        onCommercePress={() => openCommercePicker()}
-                        onPodcastPress={openPodcastPicker}
-                        onJobPress={canAttachJob ? openJobPicker : undefined}
-                        onCollaboratorsPress={
-                          collaboratorsEligible
-                            ? () => {
-                                setActiveTag(variants.primaryTag);
-                                handleCollaboratorsPress();
-                              }
-                            : undefined
-                        }
-                        hasCollaborators={collaborators.length > 0}
-                        collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
-                        onLanePress={laneEligible ? handleLanePress : undefined}
-                        hasLane={Boolean(laneId)}
-                        hasLocation={!!location}
-                        isGettingLocation={isGettingLocation}
-                        hasPoll={showPollCreator}
-                        hasMedia={
-                          mediaIds.length > 0 ||
-                          getVariantItem(variants, activeTag, MAIN_ITEM_ID).media.mode ===
-                            'override'
-                        }
-                        hasSources={sources.length > 0}
-                        hasArticle={hasArticleContent}
-                        hasEvent={hasEventContent}
-                        hasRoom={hasRoomContent}
-                        hasPodcast={hasPodcastContent}
-                        hasJob={hasJobContent}
-                        hasSourceErrors={invalidSources}
-                        disabled={isPosting}
-                      />
-                    </View>
+                    toElement(HStack(Embed(<ComposeToolbar
+                      onMediaPress={() => handlePickVariantMedia(item.id)}
+                      onPollPress={() => {
+                        setActiveTag(variants.primaryTag);
+                        openThreadPollCreator(item.id);
+                      }}
+                      onLocationPress={() => requestThreadLocation(item.id)}
+                      onGifPress={() => handleVariantGifPress(item.id)}
+                      onEmojiPress={() => handleVariantEmojiPress(item.id)}
+                      onSourcesPress={() => handleThreadSourcesPress(item.id)}
+                      onArticlePress={() => openVariantArticleEditor(item.id)}
+                      onEventPress={() => openThreadEventEditor(item.id)}
+                      onRoomPress={() => handleThreadRoomPress(item.id)}
+                      onCommercePress={() => openCommercePicker(item.id)}
+                      onPodcastPress={() => openThreadPodcastPicker(item.id)}
+                      onLanePress={
+                        threadLaneEligible
+                          ? () => handleThreadLanePress(item.id)
+                          : undefined
+                      }
+                      hasLocation={!!item.location}
+                      hasPoll={item.showPollCreator}
+                      hasMedia={
+                        item.mediaIds.length > 0 ||
+                        getVariantItem(variants, activeTag, item.id).media.mode ===
+                          'override'
+                      }
+                      hasSources={item.sources.length > 0}
+                      hasArticle={Boolean(item.article)}
+                      hasEvent={Boolean(item.event)}
+                      hasRoom={Boolean(item.room)}
+                      hasPodcast={Boolean(item.podcast)}
+                      hasLane={Boolean(item.laneId)}
+                      disabled={isPosting}
+                    />)).justify('between').align('center').margin('top', 'xs'))
                   }
                 />
-                {threadItems.map((item) => (
-                  <VariantEditor
-                    key={`variant-${activeTag}-${item.id}`}
-                    itemId={item.id}
-                    tag={activeTag}
-                    item={getVariantItem(variants, activeTag, item.id)}
-                    primaryText={item.text}
-                    sharedMedia={item.mediaIds}
-                    hasArticle={articleHasContent(item.article)}
-                    account={user ?? undefined}
-                    userAvatar={user?.avatar ?? undefined}
-                    isFocused={focusedItemId === item.id}
-                    isPosting={isPosting}
-                    isTranslating={translatingItemId === item.id}
-                    getFileDownloadUrl={getFileDownloadUrl}
-                    mentions={item.mentions}
-                    onMentionValueChange={handleVariantMentionValueChange}
-                    onFocus={handleVariantFocus}
-                    onTranslate={handleTranslateVariant}
-                    onSharedAltPress={handleVariantSharedAltPress}
-                    onOwnAltPress={handleVariantOwnAltPress}
-                    onPickOwnMedia={handlePickVariantMedia}
-                    onRemoveOwnMedia={handleRemoveVariantMedia}
-                    onUseSharedMedia={handleUseSharedMedia}
-                    onArticlePress={openVariantArticleEditor}
-                    onArticleReset={resetVariantArticle}
-                    textInputRef={(el) => handleVariantTextInputRef(item.id, el)}
-                    toolbar={
-                      <View style={styles.toolbarWrapper}>
-                        <ComposeToolbar
-                          onMediaPress={() => handlePickVariantMedia(item.id)}
-                          onPollPress={() => {
-                            setActiveTag(variants.primaryTag);
-                            openThreadPollCreator(item.id);
-                          }}
-                          onLocationPress={() => requestThreadLocation(item.id)}
-                          onGifPress={() => handleVariantGifPress(item.id)}
-                          onEmojiPress={() => handleVariantEmojiPress(item.id)}
-                          onSourcesPress={() => handleThreadSourcesPress(item.id)}
-                          onArticlePress={() => openVariantArticleEditor(item.id)}
-                          onEventPress={() => openThreadEventEditor(item.id)}
-                          onRoomPress={() => handleThreadRoomPress(item.id)}
-                          onCommercePress={() => openCommercePicker(item.id)}
-                          onPodcastPress={() => openThreadPodcastPicker(item.id)}
-                          onLanePress={
-                            threadLaneEligible
-                              ? () => handleThreadLanePress(item.id)
-                              : undefined
-                          }
-                          hasLocation={!!item.location}
-                          hasPoll={item.showPollCreator}
-                          hasMedia={
-                            item.mediaIds.length > 0 ||
-                            getVariantItem(variants, activeTag, item.id).media.mode ===
-                              'override'
-                          }
-                          hasSources={item.sources.length > 0}
-                          hasArticle={Boolean(item.article)}
-                          hasEvent={Boolean(item.event)}
-                          hasRoom={Boolean(item.room)}
-                          hasPodcast={Boolean(item.podcast)}
-                          hasLane={Boolean(item.laneId)}
-                          disabled={isPosting}
-                        />
-                      </View>
-                    }
-                  />
-                ))}
-              </>)
-            )}
-
-            {/* Adding an item changes the post/thread structure, not a
-              language rendition. Keep it reachable from every language;
-              the new item immediately appears in the active rendition too. */}
-            <TouchableOpacity
-              style={styles.postContainer}
-              onPress={() => {
-                const newId = addThread(
-                  postingMode === 'beast'
-                    ? { replyPermission, reviewReplies, quotesDisabled, isSensitive }
-                    : undefined,
-                );
-                if (newId) {
-                  setFocusedItemId(newId);
-                  const tryFocus = (attempt: number) => {
-                    if (attempt > 5) return;
-                    requestAnimationFrame(() => {
-                      const ref = isPrimaryTab
-                        ? threadTextInputRefs.current[newId]
-                        : variantTextInputRefs.current[newId];
-                      if (ref) {
-                        ref.focus();
-                      } else {
-                        setTimeout(() => tryFocus(attempt + 1), 50);
-                      }
-                    });
-                  };
-                  tryFocus(0);
-                }
-              }}
-            >
-              {showThreadTimeline ? (
-                <View className="bg-primary/20" style={styles.itemConnectorLineAbove} />
-              ) : null}
-              <View style={[styles.headerRow, { paddingHorizontal: HPAD }]}>
-                <TouchableOpacity activeOpacity={0.7}>
-                  <AccountAvatar
-                    account={user ?? undefined}
-                    source={user?.avatar}
-                    size={40}
-                    variant={MEDIA_VARIANT_AVATAR}
-                    style={avatarMarginStyle}
-                  />
-                </TouchableOpacity>
-                <View style={styles.headerMeta}>
-                  <View style={styles.headerChildren}>
-                    <Text
-                      style={[styles.addToThreadText, { color: theme.colors.textSecondary }]}
-                    >
-                      {postingMode === 'thread'
-                        ? t('compose.thread.addToThread')
-                        : t('compose.thread.addPost')}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-            </TouchableOpacity>
-          </View>
+              ))}
+            </>)
+          )), /* Adding an item changes the post/thread structure, not a
+                        language rendition. Keep it reachable from every language;
+                        the new item immediately appears in the active rendition too. */ VStack(Embed(showThreadTimeline ? (
+            <View className="bg-primary/20" style={styles.itemConnectorLineAbove} />
+          ) : null), HStack(Embed(<TouchableOpacity activeOpacity={0.7}>
+            <AccountAvatar
+              account={user ?? undefined}
+              source={user?.avatar}
+              size={40}
+              variant={MEDIA_VARIANT_AVATAR}
+              style={avatarMarginStyle}
+            />
+          </TouchableOpacity>), VStack(VStack(RawText(postingMode === 'thread'
+            ? t('compose.thread.addToThread')
+            : t('compose.thread.addPost')).font('16').foreground('muted'))).padding('top', '2xs').spacing('sm').grow()).padding('horizontal', 'lg').align('start')).padding('vertical', 'md').spacing('md').onPress(() => {
+            const newId = addThread(
+              postingMode === 'beast'
+                ? { replyPermission, reviewReplies, quotesDisabled, isSensitive }
+                : undefined,
+            );
+            if (newId) {
+              setFocusedItemId(newId);
+              const tryFocus = (attempt: number) => {
+                if (attempt > 5) return;
+                requestAnimationFrame(() => {
+                  const ref = isPrimaryTab
+                    ? threadTextInputRefs.current[newId]
+                    : variantTextInputRefs.current[newId];
+                  if (ref) {
+                    ref.focus();
+                  } else {
+                    setTimeout(() => tryFocus(attempt + 1), 50);
+                  }
+                });
+              };
+              tryFocus(0);
+            }
+          }).pressFade()))}
         </ScrollView>), /* The composer's footer: the whole-batch decisions, and the button
                         that publishes them. ONE row inside the keyboard-avoiding view, so
                         it rides above the keyboard with everything in it. The Post button
@@ -4184,21 +4054,17 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
               defaultValue: 'Please fix the highlighted links before posting.',
             })).foreground('destructive').font('14').leading('20px').role('alert'))
           )}
-          <View style={styles.bottomBarSubmit}>
-            <ComposeCharacterCount count={focusedCharCount} />
-            {isEditMode && editingScheduledPost && scheduledAt ? (
-              toElement(LButton(LText(t('compose.scheduled.publishNow', { defaultValue: 'Post now' }))).style('outline').tint('neutral').onPress(() => handlePost({ publishNow: true })).disabled(!isPostButtonEnabled || isPosting || !supervision.ready || replyHandoffSaving).testID('compose-publish-now'))
-            ) : null}
-            {toElement(LButton(LText(isEditMode
-              ? editingScheduledPost && !scheduledAt
-                ? t('compose.scheduled.publishNow', { defaultValue: 'Post now' })
-                : t('common.save')
-              : scheduledAt
-                ? t('compose.schedule.apply', { defaultValue: 'Schedule' })
-                : replyToPostId
-                  ? t('common.reply')
-                  : t('compose.submit'))).tint('action').onPress(() => handlePost()).disabled(!isPostButtonEnabled || !supervision.ready || replyHandoffSaving).loading(isPosting).testID('compose-submit'))}
-          </View>
+          {toElement(HStack(Embed(<ComposeCharacterCount count={focusedCharCount} />), Embed(isEditMode && editingScheduledPost && scheduledAt ? (
+            toElement(LButton(LText(t('compose.scheduled.publishNow', { defaultValue: 'Post now' }))).style('outline').tint('neutral').onPress(() => handlePost({ publishNow: true })).disabled(!isPostButtonEnabled || isPosting || !supervision.ready || replyHandoffSaving).testID('compose-publish-now'))
+          ) : null), LButton(LText(isEditMode
+            ? editingScheduledPost && !scheduledAt
+              ? t('compose.scheduled.publishNow', { defaultValue: 'Post now' })
+              : t('common.save')
+            : scheduledAt
+              ? t('compose.schedule.apply', { defaultValue: 'Schedule' })
+              : replyToPostId
+                ? t('common.reply')
+                : t('compose.submit'))).tint('action').onPress(() => handlePost()).disabled(!isPostButtonEnabled || !supervision.ready || replyHandoffSaving).loading(isPosting).testID('compose-submit')).align('center').spacing('sm').shrink('never'))}
         </View>)).grow())}
       </KeyboardAvoidingView>), Embed(<ArticleEditor
         visible={isArticleEditorVisible}

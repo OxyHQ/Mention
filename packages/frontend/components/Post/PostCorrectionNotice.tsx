@@ -8,6 +8,8 @@ import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
 
 import { Embed, HStack, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
+import { Icon } from '@oxy.so/bloom-language';
+
 const NOTICE_ICON_SIZE = 13;
 
 interface Props {
@@ -64,11 +66,7 @@ const PostCorrectionNotice: React.FC<Props> = ({ postId, count }) => {
   });
   const actionLabel = t('post.corrections.viewHistory', { defaultValue: 'View history' });
 
-  return toElement(VStack(HStack(Embed(<RiEditBoxLine
-    width={NOTICE_ICON_SIZE}
-    height={NOTICE_ICON_SIZE}
-    fill={theme.colors.textSecondary}
-  />), RawText(countLabel).foreground('muted').font('sm').lines(1), RawText('·').foreground('muted').font('sm'), RawText(actionLabel).foreground('primary').font('sm').weight('semibold').lines(1)).margin('top', '6').align('center').spacing('xs')).onPress(openHistory).hitSlop('md').role('link').label(`${countLabel}. ${actionLabel}`));
+  return toElement(VStack(HStack(Embed(toElement(Icon(RiEditBoxLine).size('13').foreground('muted'))), RawText(countLabel).foreground('muted').font('sm').lines(1), RawText('·').foreground('muted').font('sm'), RawText(actionLabel).foreground('primary').font('sm').weight('semibold').lines(1)).margin('top', '6').align('center').spacing('xs')).onPress(openHistory).hitSlop('md').role('link').label(`${countLabel}. ${actionLabel}`));
 };
 
 export default React.memo(PostCorrectionNotice);

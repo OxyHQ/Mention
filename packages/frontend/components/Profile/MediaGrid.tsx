@@ -20,6 +20,9 @@ import { useImageTransition } from '@/hooks/useImageTransition';
 
 import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 
+import { Icon, defineTokens } from '@oxy.so/bloom-language';
+const appColors = defineTokens({ color: { white: 'white' } });
+
 interface MediaGridProps {
   userId?: string;
   isPrivate?: boolean;
@@ -219,12 +222,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
           cachePolicy="memory-disk"
         />
       )), Embed(item.isCarousel && (
-        <View
-          className="absolute top-1 right-1 rounded p-0.5"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-        >
-          <RiStackLine width={CAROUSEL_ICON_SIZE} height={CAROUSEL_ICON_SIZE} fill="white" />
-        </View>
+        toElement(VStack(Icon(RiStackLine).size('xs').foreground(appColors.color.white)).padding('all', '2xs').background('black/half').corner('xs').position({ top: 'xs', right: 'xs' }))
       ))).frame({ width: itemSize, height: itemSize }).onPress(handlePress).pressFade('80'));
     },
     [router, theme.colors.textSecondary],

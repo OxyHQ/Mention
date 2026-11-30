@@ -1089,34 +1089,12 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     before the avatar as the below-avatar line has (tracking the
                     context-row offset that pushes the avatar down). */}
         {isThreadChild && !isNested && (
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: THREAD_LINE_LEFT,
-              width: THREAD_LINE_W,
-              height: headerTopOffset + 4,
-              borderRadius: THREAD_LINE_BORDER_RADIUS,
-              zIndex: THREAD_LINE_Z_INDEX,
-            }}
-            className="bg-border"
-          />
+          toElement(VStack().frame({ width: THREAD_LINE_W, height: headerTopOffset + 4 }).background('border').corner('full').zIndex('-1').position({ top: 'none', left: THREAD_LINE_LEFT }))
         )}
         {/* Thread line below avatar — connects to next post's top. Shifted
                     down by headerTopOffset so it starts at the offset avatar's bottom. */}
         {isThreadParent && !isNested && !isDetailMain && (
-          <View
-            style={{
-              position: 'absolute',
-              top: (isThreadChild ? 4 : VPAD) + POST_AVATAR_SIZE + 4 + headerTopOffset,
-              left: THREAD_LINE_LEFT,
-              width: THREAD_LINE_W,
-              bottom: 0,
-              borderRadius: THREAD_LINE_BORDER_RADIUS,
-              zIndex: THREAD_LINE_Z_INDEX,
-            }}
-            className="bg-border"
-          />
+          toElement(VStack().frame({ width: THREAD_LINE_W }).background('border').corner('full').zIndex('-1').position({ bottom: 'none', top: (isThreadChild ? 4 : VPAD) + POST_AVATAR_SIZE + 4 + headerTopOffset, left: THREAD_LINE_LEFT }))
         )}
         {replyBranch && !isNested && (
           <View
@@ -1193,7 +1171,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             {isDetailMain ? null : postBody}
           </PostHeader>
           {isDetailMain && hasPostBody && (
-            <View style={{ paddingHorizontal: HPAD, gap: HEADER_CONTENT_GAP }}>{postBody}</View>
+            toElement(VStack(Embed(postBody)).padding('horizontal', HPAD).spacing('xs'))
           )}
 
           {hasBelowHeaderBlocks && !isContentGated && (

@@ -1,9 +1,9 @@
 import { memo } from 'react';
-import { View } from 'react-native';
 import { Sticker } from '@oxy.so/bloom/sticker';
 import { useSticker } from '@oxy.so/stickers/react';
-
 import { EMPTY_STATE_STICKERS, type EmptyStateStickerName } from '@/lib/stickers';
+
+import { VStack, toElement } from '@oxy.so/bloom-language';
 
 /** The sticker's square edge above a checkout result. */
 const SIZE = 120;
@@ -23,7 +23,7 @@ export const EmptyStateSticker = memo(function EmptyStateSticker({
   name: EmptyStateStickerName;
 }) {
   const { data: sticker } = useSticker(EMPTY_STATE_STICKERS[name]);
-  if (!sticker) return <View style={{ width: SIZE, height: SIZE }} />;
+  if (!sticker) return toElement(VStack().frame({ width: '120', height: '120' }));
   return (
     <Sticker
       animation={sticker.animation.url}

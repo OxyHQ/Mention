@@ -534,11 +534,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
             ? [
                 {
                   icon: (
-                    <RiCheckDoubleLine
-                      width={ACTION_ICON_SIZE}
-                      height={ACTION_ICON_SIZE}
-                      fill={theme.colors.textSecondary}
-                    />
+                    toElement(Icon(RiCheckDoubleLine).size('md').foreground('muted'))
                   ),
                   label: t('notification.mark_read', { defaultValue: 'Mark as read' }),
                   onPress: () => onMarkAsRead(item.notificationIds, intent),
@@ -548,11 +544,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
           [
             {
               icon: (
-                <RiDeleteBinLine
-                  width={ACTION_ICON_SIZE}
-                  height={ACTION_ICON_SIZE}
-                  fill={theme.colors.error}
-                />
+                toElement(Icon(RiDeleteBinLine).size('md').foreground('error'))
               ),
               label: t('notification.delete', { defaultValue: 'Delete' }),
               color: theme.colors.error,
