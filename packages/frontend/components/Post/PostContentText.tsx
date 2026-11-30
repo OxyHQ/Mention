@@ -81,7 +81,7 @@ const PostContentText: React.FC<Props> = ({
   const suffix =
     isTruncated && postId ? (
       expandInline ? (
-        toElement(RawText(isExpanded ? <ShowLessLabel /> : ' Read more').foreground('primary').onPress(expansion.toggle))
+        toElement(RawText(Embed(isExpanded ? <ShowLessLabel /> : ' Read more')).foreground('primary').onPress(expansion.toggle))
       ) : (
         toElement(RawText(' Read more').foreground('primary').onPress(() => router.push(`/p/${postId}`)))
       )

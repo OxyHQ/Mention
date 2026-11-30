@@ -485,7 +485,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
           With NO display name the @handle becomes the bold primary (rendered
           ONCE here \u2014 the trailing muted handle is suppressed), never blank. */}
       {isCollabByline ? (
-        toElement(HStack(RawText(headerAuthors.map((a, i) => {
+        toElement(HStack(RawText(Embed(headerAuthors.map((a, i) => {
           const isLast = i === headerAuthors.length - 1;
           // A channel signing with its writer is not a list of
           // co-authors: the channel published it and a person wrote
@@ -514,11 +514,11 @@ const PostHeader: React.FC<PostHeaderProps> = ({
                   {a.firstName}
                 </Link>
               ) : (
-                <Text>{a.firstName}</Text>
+                toElement(RawText(a.firstName))
               )}
             </React.Fragment>
           );
-        })).frame({ minWidth: 'none' }).foreground('foreground').font('md').weight('semibold').leading('close').shrink('normal').lines(2)).frame({ minWidth: 'none' }).align('end').shrink('normal'))
+        }))).frame({ minWidth: 'none' }).foreground('foreground').font('md').weight('semibold').leading('close').shrink('normal').lines(2)).frame({ minWidth: 'none' }).align('end').shrink('normal'))
       ) : (
         // The whole identity line \u2014 name, `@handle` and the federated badge
         // \u2014 is one hover target, so pointing at ANY part of it previews the

@@ -4,6 +4,7 @@ import { actorWriter } from '@/lib/actorCache';
 import { refreshPrivacyLists } from '@/services/privacyService';
 import { searchService } from '@/services/searchService';
 import { setPrivacyListMembership } from '@/hooks/usePrivacyControls';
+import { Button } from '@oxy.so/bloom/button';
 import { RiAddCircleLine } from '@oxy.so/bloom/icons/RiAddCircleLine';
 import { RiInformationFill } from '@oxy.so/bloom/icons/RiInformationFill';
 import { RiSearchLine } from '@oxy.so/bloom/icons/RiSearchLine';
@@ -16,10 +17,10 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import type { User } from '@oxy.so/core';
 import { createLogger } from '@oxy.so/core/logger';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button as LButton, Embed, HStack, Icon, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+
 import { GroupedSection as LGroupedSection, GroupedSectionItem as LGroupedSectionItem } from '@oxy.so/bloom-language/containers';
 import { Search as LSearch } from '@oxy.so/bloom-language/inputs';
 import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
@@ -332,11 +333,20 @@ export default function RestrictedUsersScreen() {
     if (!userId || !user.name?.displayName) return null;
 
     return toElement(LGroupedSectionItem(user.name.displayName).wrapControl().description(`@${handle}`).trailing(Embed(<>
-      {toElement(LButton(LText(isRestricting ? (
-        <Loading variant="inline" size="sm" style={{ flex: undefined }} />
-      ) : (
-        <RiAddCircleLine width={22} height={22} fill={colors.primary} />
-      ))).size('sm').style('subtle').tint('neutral').onPress(() => !isRestricting && handleRestrict(user)).disabled(isRestricting).label(user.name.displayName))}
+      <Button
+        size="sm"
+        appearance="subtle"
+        tone="neutral"
+        onPress={() => !isRestricting && handleRestrict(user)}
+        disabled={isRestricting}
+        accessibilityLabel={user.name.displayName}
+      >
+        {isRestricting ? (
+          <Loading variant="inline" size="sm" style={{ flex: undefined }} />
+        ) : (
+          toElement(Icon(RiAddCircleLine).size('22').foreground('primary'))
+        )}
+      </Button>
     </>)), userId);
   })))) : null, searchQuery.length > 0 && !searching && searchResults.length === 0 ? VStack(RawText(t('settings.privacy.noUsersFound')).font('14').leading('20px').foreground('muted')).padding('vertical', 'lg').align('center') : null, LSettingsSection(t('settings.privacy.restrictedUsers'), LGroupedSection(Embed(loading ? (
     <ListSkeleton />

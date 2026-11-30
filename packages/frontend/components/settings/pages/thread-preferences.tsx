@@ -1,11 +1,12 @@
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup';
 import { useThreadPreferencesStore, type VoteStyle } from '@/hooks/useThreadPreferences';
+import { Button } from '@oxy.so/bloom/button';
 import { RiArrowUpSLine } from '@oxy.so/bloom/icons/RiArrowUpSLine';
 import { RiHeartLine } from '@oxy.so/bloom/icons/RiHeartLine';
 import { RadioIndicator } from '@oxy.so/bloom/radio-indicator';
 import { useTranslation } from 'react-i18next';
-import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+import { Embed, VStack, toElement } from '@oxy.so/bloom-language';
 import { GroupedSection as LGroupedSection, GroupedSectionItem as LGroupedSectionItem } from '@oxy.so/bloom-language/containers';
 import { Toggle } from '@oxy.so/bloom-language/inputs';
 import { SettingsSection as LSettingsSection } from '@oxy.so/bloom-language/settings';
@@ -47,9 +48,17 @@ export default function ThreadPreferencesScreen() {
     toElement(LGroupedSectionItem(t(option.labelKey, {
       defaultValue: option.defaultLabel,
     })).wrapControl().trailing(Embed(<>
-      {toElement(LButton(Text(<RadioIndicator selected={voteStyle === option.value} />)).size('sm').style('subtle').tint('neutral').onPress(() => setVoteStyle(option.value)).label(t(option.labelKey, {
-        defaultValue: option.defaultLabel,
-      })))}
+      <Button
+        size="sm"
+        appearance="subtle"
+        tone="neutral"
+        onPress={() => setVoteStyle(option.value)}
+        accessibilityLabel={t(option.labelKey, {
+          defaultValue: option.defaultLabel,
+        })}
+      >
+        {<RadioIndicator selected={voteStyle === option.value} />}
+      </Button>
     </>)), option.value)
   ))))), LSettingsSection(t('settings.threadPreferences.display', {
     defaultValue: 'Display',

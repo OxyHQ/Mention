@@ -151,13 +151,13 @@ export function ProfileExperience({
         {toElement(VStack().frame({ height: '10', width: '10' }).background('muted').corner('infinite').margin('top', 'sm'))}
         {!last ? toElement(VStack().frame({ width: '2xs' }).background('border').flex('1').margin('top', 'sm').margin('bottom', 'xs')) : null}
       </View>
-    ) : null), VStack(HStack(RawText(entry.title).flex('1').foreground('foreground').font('18').leading('28px').weight('semibold'), canEdit ? LButton(LText(t('common.edit', { defaultValue: 'Edit' }))).style('plain').tint('neutral').size('sm').label(t('profile.experience.editRole', { title: entry.title })).onPress(() => setEditing(entry)) : null).align('start').spacing('sm'), !grouped || entry.employmentType ? RawText(!grouped ? (
+    ) : null), VStack(HStack(RawText(entry.title).flex('1').foreground('foreground').font('18').leading('28px').weight('semibold'), canEdit ? LButton(LText(t('common.edit', { defaultValue: 'Edit' }))).style('plain').tint('neutral').size('sm').label(t('profile.experience.editRole', { title: entry.title })).onPress(() => setEditing(entry)) : null).align('start').spacing('sm'), !grouped || entry.employmentType ? RawText(Embed(!grouped ? (
       <CompanyName
         showDetails={!supervision.supervised}
         company={companyFor(entry.employerOxyAccountId)}
         name={companyName(entry.employerOxyAccountId)}
       />
-    ) : null, !grouped && entry.employmentType ? ' · ' : '', entry.employmentType
+    ) : null), !grouped && entry.employmentType ? ' · ' : '', entry.employmentType
       ? t(`profile.experience.employment.${entry.employmentType}`)
       : '').foreground('foreground').font('16').leading('normal').margin('top', '2xs') : null, RawText(dates(entry)).foreground('muted').font('16').leading('normal').margin('top', 'xs'), entry.location ? RawText(entry.location).foreground('muted').font('16').leading('normal').margin('top', 'xs') : null, entry.description ? RawText(entry.description).foreground('foreground').font('16').leading('24px').margin('top', 'md') : null).padding('bottom', 'xl').flex('1')).spacing('lg'), entry.id);
   }
@@ -176,11 +176,11 @@ export function ProfileExperience({
         showDetails={!supervision.supervised}
         company={companyFor(group.employerOxyAccountId)}
         name={companyName(group.employerOxyAccountId)}
-      />), group.entries.length === 1 ? VStack(Embed(role(group.entries[0], false, true))).flex('1') : VStack(RawText(<CompanyName
+      />), group.entries.length === 1 ? VStack(Embed(role(group.entries[0], false, true))).flex('1') : VStack(RawText(Embed(<CompanyName
         showDetails={!supervision.supervised}
         company={companyFor(group.employerOxyAccountId)}
         name={companyName(group.employerOxyAccountId)}
-      />).foreground('foreground').font('18').leading('28px').weight('semibold'), RawText(duration(group.startDate, group.endDate)).foreground('foreground').font('16').leading('normal').margin('top', 'xs')).padding('bottom', 'xl').flex('1')).spacing('lg'), Embed(group.entries.length > 1
+      />)).foreground('foreground').font('18').leading('28px').weight('semibold'), RawText(duration(group.startDate, group.endDate)).foreground('foreground').font('16').leading('normal').margin('top', 'xs')).padding('bottom', 'xl').flex('1')).spacing('lg'), Embed(group.entries.length > 1
         ? group.entries.map((entry, index) =>
             role(entry, true, index === group.entries.length - 1),
           )

@@ -168,9 +168,9 @@ export default function PokesScreen() {
 
   const renderSectionHeader = useCallback(
     (title: string, count?: number, showAll?: boolean, onToggle?: () => void) => (
-      toElement(HStack(LText(title, count != null && count > 0 ? (
+      toElement(HStack(LText(title, Embed(count != null && count > 0 ? (
         <Text style={[textStyles.sectionCount, styles.sectionCount]}> ({count})</Text>
-      ) : null).weight('bold').font('md'), Embed(onToggle && (
+      ) : null)).weight('bold').font('md'), Embed(onToggle && (
         toElement(VStack(LText(showAll
           ? t('pokes.showLess', { defaultValue: 'Show less' })
           : t('pokes.seeAll', { defaultValue: 'See all' })).weight('semibold').font('sm').foreground('primary')).onPress(onToggle).pressFade('70'))

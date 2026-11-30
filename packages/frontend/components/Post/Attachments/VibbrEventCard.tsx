@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Linking, type DimensionValue, type ViewInstance } from 'react-native';
+import { Linking, View, type DimensionValue, type ViewInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { getEventUrl } from '@mention/shared-types/vibbr';
 import { useViewableVisible } from '@oxy.so/bloom/video-playback';
@@ -32,21 +32,35 @@ export function VibbrEventCard({
         timeZone: value.timeZone,
       }).format(new Date(value.startsAt))
     : undefined;
-  return toElement(VStack(RawText('Vibbr').foreground('muted').font('14').leading('20px'), value ? VStack(RawText(value.title).foreground('foreground').weight('semibold').lines(2), RawText([value.venueName, value.city].filter(Boolean).join(' · ') || value.organizerName).foreground('muted').lines(1), RawText(when).foreground('muted'), RawText(value.status === 'cancelled'
-    ? t('vibbr.cancelled', { defaultValue: 'Cancelled' })
-    : value.soldOut
-      ? t('vibbr.soldOut', { defaultValue: 'Sold out' })
-      : value.free
-        ? t('vibbr.free', { defaultValue: 'Free' })
-        : value.priceFrom
-          ? new Intl.NumberFormat(i18n.language, {
-              style: 'currency',
-              currency: value.priceFrom.currency,
-            }).format(Number(value.priceFrom.amount) / 100)
-          : '').foreground('muted'), RawText(t('vibbr.open', { defaultValue: 'Open event in Vibbr' })).foreground('primary')).flex('1').justify('center').spacing('xs').role('link').label(t('vibbr.open', { defaultValue: 'Open event in Vibbr' })).onPress((event) => {
-    event.stopPropagation();
-    void Linking.openURL(getEventUrl(eventId));
-  }) : VStack(RawText(state.status === 'loading'
-    ? t('vibbr.loading', { defaultValue: 'Loading Vibbr event…' })
-    : t('vibbr.unavailable', { defaultValue: 'This Vibbr event is no longer available' })).foreground('muted').liveRegion('polite')).flex('1').justify('center')).padding('all', 'lg').frame({ width: width, height: height }).background('card').border('border', 'thin').corner('lg').clipped().ref(cardRef).testID('vibbr-event-card'));
+  return (
+    <View
+      ref={cardRef}
+      testID="vibbr-event-card"
+      style={{ width, height }}
+      className="rounded-2xl border border-border bg-card p-4 overflow-hidden"
+    >
+      {toElement(RawText('Vibbr').foreground('muted').font('14').leading('20px'))}
+      {value ? (
+        toElement(VStack(RawText(value.title).foreground('foreground').weight('semibold').lines(2), RawText([value.venueName, value.city].filter(Boolean).join(' · ') || value.organizerName).foreground('muted').lines(1), RawText(when).foreground('muted'), RawText(value.status === 'cancelled'
+          ? t('vibbr.cancelled', { defaultValue: 'Cancelled' })
+          : value.soldOut
+            ? t('vibbr.soldOut', { defaultValue: 'Sold out' })
+            : value.free
+              ? t('vibbr.free', { defaultValue: 'Free' })
+              : value.priceFrom
+                ? new Intl.NumberFormat(i18n.language, {
+                    style: 'currency',
+                    currency: value.priceFrom.currency,
+                  }).format(Number(value.priceFrom.amount) / 100)
+                : '').foreground('muted'), RawText(t('vibbr.open', { defaultValue: 'Open event in Vibbr' })).foreground('primary')).flex('1').justify('center').spacing('xs').role('link').label(t('vibbr.open', { defaultValue: 'Open event in Vibbr' })).onPress((event) => {
+          event.stopPropagation();
+          void Linking.openURL(getEventUrl(eventId));
+        }))
+      ) : (
+        toElement(VStack(RawText(state.status === 'loading'
+          ? t('vibbr.loading', { defaultValue: 'Loading Vibbr event…' })
+          : t('vibbr.unavailable', { defaultValue: 'This Vibbr event is no longer available' })).foreground('muted').liveRegion('polite')).flex('1').justify('center'))
+      )}
+    </View>
+  );
 }
