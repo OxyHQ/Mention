@@ -307,6 +307,82 @@ describe('a custom feed', () => {
   });
 });
 
+/** A post whose body is followed by a link card: something to open, no media. */
+function carded(post: AtprotoPostView, uri: string): AtprotoPostView {
+  const external = { uri, title: 'Harbour offers', description: 'Offers by the harbour.' };
+  return { ...post, embed: { $type: 'app.bsky.embed.external#view', external } };
+}
+
+/** A body opening by mentioning `count` accounts, each with the facet naming its DID. */
+function mentioningMany(author: string, rkey: string, count: number, rest: string) {
+  const handles = Array.from({ length: count }, (_, index) => `@reader${index}.bsky.social`);
+  let byteStart = 0;
+  const facets = handles.map((handle, index) => {
+    const facet = {
+      index: { byteStart, byteEnd: byteStart + handle.length },
+      features: [{ $type: 'app.bsky.richtext.facet#mention', did: did(`reader${index}`) }],
+    };
+    byteStart += handle.length + 1;
+    return facet;
+  });
+  return view(author, rkey, `${handles.join(' ')} ${rest}`, { facets });
+}
+
+describe('the judge reads a post as it is stored', () => {
+  beforeEach(() => {
+    federation.importAdmission = 'enforce';
+  });
+
+  const offer = (post: AtprotoPostView) => importPostViews([post], 'custom_feed');
+
+  // Five words against four tags: junk if the closing hashtag lines are read.
+  it('leaves closing hashtag lines out, as the stored body does', async () => {
+    const post = view(STRANGER, 'filed', 'Low tide at the harbour\n\n#sea #tide\n#harbour #boats');
+
+    expect(await offer(post)).toEqual([post.uri]);
+    expect(rules()).toEqual(['custom_feed passed admit 1']);
+  });
+
+  it.each([
+    ['inside a sentence', 'Low #tide at the #harbour with #boats'],
+    ['and nothing else, which the stored body keeps', '#sea #tide #harbour #boats'],
+  ])('still counts hashtags %s', async (_case, text) => {
+    expect(await offer(view(STRANGER, 'stuffed', text))).toEqual([]);
+    expect(rules()).toEqual(['custom_feed hashtag_stuffing drop 1']);
+  });
+
+  // The body judged is the bare link, with no tag left in it. It reaches the
+  // spam threshold only with the six tags of the line that was taken off.
+  it('scores the spam of a bare link with the closing hashtags taken off it', async () => {
+    const link = 'https://a.example/offer';
+    const post = carded(
+      view(STRANGER, 'tagged', `${link}\n\n#sea #tide #harbour #boats #sails #gulls`),
+      link,
+    );
+
+    expect(await offer(post)).toEqual([]);
+    expect(rules()).toEqual(['custom_feed confident_spam drop 1']);
+  });
+
+  // A mention is judged as typed, and these stay junk.
+  it.each([
+    [
+      'one mention, a bare link and closing hashtags',
+      1,
+      'https://a.example/offer\n\n#sea #tide #harbour #boats #sails',
+    ],
+    ['four mentions and a bare link', 4, 'https://a.example/offer'],
+  ])('still drops the spam of %s', async (_case, mentions, rest) => {
+    const post = carded(
+      mentioningMany(STRANGER, 'crowd', mentions, rest),
+      'https://a.example/offer',
+    );
+
+    expect(await offer(post)).toEqual([]);
+    expect(rules()).toEqual(['custom_feed confident_spam drop 1']);
+  });
+});
+
 describe('an author feed', () => {
   const actor = {
     network: 'atproto' as const,
