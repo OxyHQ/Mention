@@ -1151,9 +1151,10 @@ export function isDiscoveryLanguageFilterEnabled(): boolean | undefined {
 }
 
 /**
- * Whether the popular scans read `post_engagement_ranks` (the banded read in
+ * Whether the popular scans may read `post_engagement_ranks` (the banded read in
  * `db/posts/engagementRankScan.ts`) instead of ordering `posts` through
- * `posts_engagement_rank_idx`. Off until `scripts/backfillPostEngagementRanks.ts`
+ * `posts_engagement_rank_idx`. Only the lanes in `ENGAGEMENT_RANK_TABLE_LANES`
+ * do; ask `readsEngagementRankTable(lane)`, not this, in a reader. Off until `scripts/backfillPostEngagementRanks.ts`
  * has copied and verified the table; read at call time, so
  * `FEED_ENGAGEMENT_RANKS=off` goes back to the expression index without a
  * redeploy for as long as that index exists. Both modes return the same rows in

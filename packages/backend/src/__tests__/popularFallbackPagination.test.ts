@@ -79,6 +79,7 @@ import { FeedEngine } from '../mtn/feed/engine/FeedEngine';
 import { FeedModuleRegistry } from '../mtn/feed/engine/FeedModuleRegistry';
 import type { FeedDefinition, FeedEngineContext, SourceModule } from '../mtn/feed/engine/types';
 import { sameMillisecondIds } from './helpers/tiedIds';
+import { setEngagementRankTableLanesForTests } from '../db/posts/engagementRankScan';
 
 let db: Database;
 const created: string[] = [];
@@ -296,8 +297,11 @@ describe.each(['off', 'on'] as const)('FEED_ENGAGEMENT_RANKS=%s', (mode) => {
   beforeAll(() => {
     previous = process.env.FEED_ENGAGEMENT_RANKS;
     process.env.FEED_ENGAGEMENT_RANKS = mode;
+    // 'on' proves the banded read for every popular lane, not only those production has on.
+    setEngagementRankTableLanesForTests(['popular', 'popularMedia', 'popularVideos']);
   });
   afterAll(() => {
+    setEngagementRankTableLanesForTests(null);
     if (previous === undefined) delete process.env.FEED_ENGAGEMENT_RANKS;
     else process.env.FEED_ENGAGEMENT_RANKS = previous;
   });
