@@ -1,4 +1,5 @@
 import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
+import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { type BloomIcon } from "@/components/settings/RowIcon"
 import { useSettingsBack } from "@/context/MentionSettingsContext"
@@ -9,7 +10,7 @@ import { RiGroupLine } from "@oxy.so/bloom/icons/RiGroupLine"
 import { RiLockLine } from "@oxy.so/bloom/icons/RiLockLine"
 import { SettingsGeneralPage } from "@oxy.so/bloom/settings-modal"
 import { logger } from "@oxy.so/core/logger"
-import { OxyAuthPrompt, useAuth } from "@oxy.so/services/ui/client"
+import { useAuth } from "@oxy.so/services/ui/client"
 
 private typealias VisibilityOption = "public" | "private" | "followers_only"
 
@@ -62,7 +63,7 @@ private struct ProfileVisibilityScreen: View {
       VStack(spacing: .lg) { SettingsSkeleton() }
     } else if !canUsePrivateApi {
       VStack(spacing: .lg) {
-        OxyAuthPrompt(
+        SignInEmptyState(
           label: String(
             localized: "settings.privacy.profileVisibility.signInRequired",
             defaultValue: "Sign in to set profile visibility",

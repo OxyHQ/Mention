@@ -1,7 +1,10 @@
+import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
+import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
+import { EmptyState } from '@/components/common/EmptyState';
 import { tokens } from '@oxy.so/bloom/styles';
-import { FormSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { SpinnerIcon } from '@oxy.so/bloom/loading';
@@ -17,7 +20,6 @@ import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiCheckboxCircleFill } from '@oxy.so/bloom/icons/RiCheckboxCircleFill';
-import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { RiIndeterminateCircleFill } from '@oxy.so/bloom/icons/RiIndeterminateCircleFill';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
@@ -37,8 +39,6 @@ interface MemberProfile {
   avatar?: string;
 }
 
-const SEARCH_DEBOUNCE_MS = 300;
-
 /**
  * List member management screen. Resolves the broken `/lists/:id/edit` route that
  * the list detail screen ("Add people" / edit icon) navigates to.
@@ -57,12 +57,23 @@ function EditListMembersScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [members, setMembers] = useState<MemberProfile[]>([]);
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<MemberProfile[]>([]);
-  const [searching, setSearching] = useState(false);
+  const {
+    search,
+    setSearch,
+    results: matches,
+    loading: loadingSearch,
+    failed: searchFailed,
+    retry: retrySearch,
+  } = useAccountPickerSearch(10);
+  const results = matches.map((account) => ({
+    id: account.id,
+    username: account.username,
+    name: {
+      displayName: displayNameOrHandle(account.name.displayName, account.username),
+    },
+    avatar: account.avatar ?? undefined,
+  }));
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
-
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const memberIdSet = useMemo(() => new Set(members.map((m) => m.id)), [members]);
 
@@ -102,48 +113,6 @@ function EditListMembersScreen() {
   useEffect(() => {
     load();
   }, [load]);
-
-  useEffect(
-    () => () => {
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-    },
-    [],
-  );
-
-  const runSearch = useCallback(
-    (q: string) => {
-      setSearch(q);
-      if (searchTimer.current) clearTimeout(searchTimer.current);
-      const trimmed = q.trim();
-      if (!trimmed) {
-        setResults([]);
-        setSearching(false);
-        return;
-      }
-      setSearching(true);
-      searchTimer.current = setTimeout(async () => {
-        try {
-          const res = await oxyServices.users.search(trimmed, { limit: 10 });
-          setResults(
-            res.data.map((profile: User) => ({
-              id: profile.id,
-              username: profile.username,
-              name: {
-                displayName: displayNameOrHandle(profile.name.displayName, profile.username),
-              },
-              avatar: profile.avatar ?? undefined,
-            })),
-          );
-        } catch (e) {
-          logger.warn('searchProfiles failed', { error: e });
-          setResults([]);
-        } finally {
-          setSearching(false);
-        }
-      }, SEARCH_DEBOUNCE_MS);
-    },
-    [oxyServices],
-  );
 
   const setPending = useCallback((uid: string, on: boolean) => {
     setPendingIds((prev) => {
@@ -263,13 +232,12 @@ function EditListMembersScreen() {
           <Search
             label={t('lists.create.searchUsersPlaceholder', { defaultValue: 'Search users' })}
             value={search}
-            onChangeText={runSearch}
-            onClearText={() => runSearch('')}
+            onChangeText={setSearch}
+            onClearText={() => setSearch('')}
           />
         </Field>
-        {searching && <ListSkeleton count={2} />}
 
-        {results.length > 0 && (
+        {results.length > 0 ? (
           <Card appearance="outline" radius="radius-12" style={{ marginBottom: 12 }}>
             {results.map((u, index) => {
               const already = memberIdSet.has(u.id);
@@ -306,6 +274,13 @@ function EditListMembersScreen() {
               );
             })}
           </Card>
+        ) : (
+          <AccountPickerSearchFeedback
+            search={search}
+            loading={loadingSearch}
+            failed={searchFailed}
+            retry={retrySearch}
+          />
         )}
 
         <Text className="text-sm text-muted-foreground mb-1.5 mt-1 font-primary">
@@ -316,12 +291,13 @@ function EditListMembersScreen() {
         </Text>
 
         {members.length === 0 ? (
-          <View className="items-center justify-center py-10 gap-3">
-            <RiGroupLine width={44} height={44} fill={theme.colors.textSecondary} />
-            <Text className="text-muted-foreground text-sm text-center">
-              {t('lists.emptyMembersSubtext', { defaultValue: 'Add people to curate this list' })}
-            </Text>
-          </View>
+          <EmptyState
+            compact
+            illustration="people"
+            title={t('lists.emptyMembersSubtext', {
+              defaultValue: 'Add people to curate this list',
+            })}
+          />
         ) : (
           <Card appearance="outline" radius="radius-12">
             {members.map((m, index) => {

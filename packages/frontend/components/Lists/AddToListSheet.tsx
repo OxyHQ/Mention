@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -162,17 +163,15 @@ export function AddToListSheet({ targetUserId, targetLabel, onClose }: AddToList
           </TouchableOpacity>
         </View>
       ) : rows.length === 0 ? (
-        <View className="items-center justify-center py-8 gap-3">
-          <RiListUnordered width={40} height={40} fill={theme.colors.textSecondary} />
-          <Text className="text-muted-foreground text-sm text-center">
-            {t('lists.addTo.empty', { defaultValue: 'You have no lists yet' })}
-          </Text>
-          <TouchableOpacity onPress={goCreate} className="bg-primary rounded-full px-5 py-2.5">
-            <Text className="text-primary-foreground text-sm font-semibold">
-              {t('lists.createList', { defaultValue: 'Create list' })}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <EmptyState
+          compact
+          illustration="collections"
+          title={t('lists.addTo.empty', { defaultValue: 'You have no lists yet' })}
+          action={{
+            label: t('lists.createList', { defaultValue: 'Create list' }),
+            onPress: goCreate,
+          }}
+        />
       ) : (
         <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
           {rows.map((row) => (

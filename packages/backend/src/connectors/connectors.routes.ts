@@ -40,8 +40,7 @@ import { federatedProfileSync } from './federatedProfileSync';
 import { profileViewerOf } from './profileViewAdmission';
 import { readAtprotoAccountOnView } from './atproto/viewRead';
 import {
-  backfillFollowedTransport,
-  followTransport,
+  ensureTransportFollow,
   resolveTargetConnector,
   syncOtherTransports,
 } from './transportFollows';
@@ -462,6 +461,7 @@ function respondFollowFailure(
 /**
  * POST /federation/follow
  * Follow a remote actor (ActivityPub or atproto), dispatched by protocol.
+ * Repeating a follow that stands sends nothing (`ensureTransportFollow`).
  */
 router.post('/follow', async (req: AuthRequest, res: Response) => {
   if (await handleLocalFollow(req, res, 'follow')) return;
@@ -492,25 +492,26 @@ router.post('/follow', async (req: AuthRequest, res: Response) => {
     if (!user?.username) return res.status(404).json({ error: 'User not found' });
 
     const follower = { oxyUserId: userId, username: user.username };
-    await followTransport(follower, parsed.data.actorUri, connector);
+    const followed = await ensureTransportFollow(follower, parsed.data.actorUri, {
+      connector,
+      resendStalePending: true,
+    });
 
-    // Read back the actor the connector persisted so the response carries the
-    // CANONICAL id the system stores — atproto resolves a handle → DID before
-    // writing the follow record, so look up by `uri` (AP actor URI / atproto DID)
-    // OR `acct` (the handle a client may have followed by) and return the stored
-    // `uri`, the same id `GET /federation/following` returns. Falls back to the
-    // raw input when no row was persisted (e.g. a transient resolution failure
-    // stored the follow under the raw input).
+    // The response carries the CANONICAL id the system stores — atproto resolves a
+    // handle → DID before writing the follow record — the same id
+    // `GET /federation/following` returns. It is the raw input when no actor was
+    // persisted (e.g. a transient resolution failure stored the follow under it).
     // `pending` reflects whether the target manually approves followers (an
-    // ActivityPub locked account); atproto actors never do, so this is false.
-    const actor = await findActorByUriOrAcct(parsed.data.actorUri);
-    const canonicalActorUri = actor?.uri ?? parsed.data.actorUri;
-    const pending = actor?.manuallyApprovesFollowers === true;
+    // ActivityPub locked account; atproto actors never do) and has not already
+    // accepted this follow.
+    const canonicalActorUri = followed.actorUri;
+    const actor = await findActorByUri(canonicalActorUri);
+    const accepted = !followed.sent && followed.status === 'accepted';
+    const pending = !accepted && actor?.manuallyApprovesFollowers === true;
 
-    backfillFollowedTransport(connector, canonicalActorUri);
     // The person's other transports follow in the background; the answer is
     // about the actor the caller named.
-    void syncOtherTransports(follower, canonicalActorUri, 'follow');
+    void syncOtherTransports(follower, canonicalActorUri, 'follow', { resendStalePending: true });
 
     return res.json({ success: true, pending, actorUri: canonicalActorUri });
   } catch (err) {

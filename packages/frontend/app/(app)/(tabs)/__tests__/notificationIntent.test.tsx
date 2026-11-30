@@ -73,7 +73,7 @@ const mockAuth = {
 };
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ ...mockAuth, user: { id: mockUserId } }),
-  OxyAuthPrompt: () => null,
+  OxySignInButton: () => null,
 }));
 jest.mock('@/services/notificationService', () => ({
   notificationService: {

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
@@ -112,9 +113,7 @@ const RepostScreen: React.FC = () => {
   if (!originalPost) {
     return (
       <View className="flex-1">
-        <Text className="text-lg text-center" style={{ marginTop: 100 }}>
-          Post not found
-        </Text>
+        <EmptyState illustration="notFound" title="Post not found" />
       </View>
     );
   }

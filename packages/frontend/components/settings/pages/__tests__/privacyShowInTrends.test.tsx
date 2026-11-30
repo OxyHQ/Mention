@@ -32,7 +32,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
     canUsePrivateApi: true,
     isPrivateApiPending: false,
   }),
-  OxyAuthPrompt: () => null,
+  OxySignInButton: () => null,
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),

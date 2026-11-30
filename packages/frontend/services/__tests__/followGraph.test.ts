@@ -14,7 +14,7 @@
  * no-op.
  */
 
-import { OXY_TOPIC_KIND, topicFollowUri } from '../followGraph';
+import { OXY_TOPIC_KIND, topicFollowUri, topicSlugFromFollowUri } from '../followGraph';
 
 /** The registry accepts a target URI only if it is absolute. */
 const ABSOLUTE_URI = /^[a-z][a-z0-9+.-]*:/i;
@@ -52,5 +52,11 @@ describe('topicFollowUri', () => {
 
   it('is absolute, which the registry requires', () => {
     expect(topicFollowUri('climate')).toMatch(ABSOLUTE_URI);
+  });
+});
+
+describe('topicSlugFromFollowUri', () => {
+  it('refuses a URI whose slug cannot be decoded', () => {
+    expect(topicSlugFromFollowUri('https://oxy.so/topics/%E0%A4%A')).toBeNull();
   });
 });

@@ -1133,7 +1133,7 @@ function VideoStatus({
         <EmptyState
           title={t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet')}
           subtitle={t(hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description')}
-          sticker={hasLoadError ? 'loadError' : 'videosTab'}
+          illustration={hasLoadError ? 'unavailable' : 'media'}
           action={{ label: t('common.retry'), onPress: onRetry }}
         />
       )}

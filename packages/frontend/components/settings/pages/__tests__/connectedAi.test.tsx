@@ -22,7 +22,6 @@ const mockConnected = {
 };
 
 jest.mock('@oxy.so/services/ui/client', () => {
-  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     useAuth: () => ({
       user: { id: 'viewer-1' },
@@ -31,7 +30,7 @@ jest.mock('@oxy.so/services/ui/client', () => {
       canUsePrivateApi: true,
       isPrivateApiPending: false,
     }),
-    OxyAuthPrompt: ({ label }: { label?: string }) => <Text>{label}</Text>,
+    OxySignInButton: () => null,
   };
 });
 

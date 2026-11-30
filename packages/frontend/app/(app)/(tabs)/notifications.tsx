@@ -1,9 +1,10 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import type React from 'react';
 import { useState, useCallback, useMemo } from 'react';
 import { View, TouchableOpacity } from 'react-native';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@/lib/navigation/router';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -52,7 +53,6 @@ import { SEO } from '@/components/SEO';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { Error as ErrorDisplay } from '@/components/Error';
 import { EmptyState } from '@/components/common/EmptyState';
-import type { EmptyStateStickerName } from '@/lib/stickers';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
@@ -634,7 +634,6 @@ const NotificationsScreen: React.FC = () => {
   const emptyStateConfig = useMemo((): {
     title: string;
     subtitle: string;
-    sticker: EmptyStateStickerName;
   } => {
     switch (activeTab) {
       case 'mentions':
@@ -643,7 +642,6 @@ const NotificationsScreen: React.FC = () => {
           subtitle: t('notification.empty.mentions.subtitle', {
             defaultValue: 'When someone mentions you, it will appear here.',
           }),
-          sticker: 'notificationsMentions',
         };
       case 'follows':
         return {
@@ -651,7 +649,6 @@ const NotificationsScreen: React.FC = () => {
           subtitle: t('notification.empty.follows.subtitle', {
             defaultValue: 'When someone follows you, it will appear here.',
           }),
-          sticker: 'notificationsFollows',
         };
       case 'likes':
         return {
@@ -659,7 +656,6 @@ const NotificationsScreen: React.FC = () => {
           subtitle: t('notification.empty.likes.subtitle', {
             defaultValue: 'When someone likes or boosts your content, it will appear here.',
           }),
-          sticker: 'notificationsLikes',
         };
       case 'posts':
         return {
@@ -667,7 +663,6 @@ const NotificationsScreen: React.FC = () => {
           subtitle: t('notification.empty.posts.subtitle', {
             defaultValue: 'When people you follow post something new, it will appear here.',
           }),
-          sticker: 'notificationsPosts',
         };
       case 'pokes':
         return {
@@ -676,7 +671,6 @@ const NotificationsScreen: React.FC = () => {
             defaultValue:
               'When someone pokes you, it will appear here. Poke your followers to get started!',
           }),
-          sticker: 'notificationsPokes',
         };
       default:
         return {
@@ -684,7 +678,6 @@ const NotificationsScreen: React.FC = () => {
           subtitle: t('notification.empty.subtitle', {
             defaultValue: 'We will let you know when something new happens.',
           }),
-          sticker: 'notificationsAll',
         };
     }
   }, [activeTab, t]);
@@ -694,7 +687,7 @@ const NotificationsScreen: React.FC = () => {
       <EmptyState
         title={emptyStateConfig.title}
         subtitle={emptyStateConfig.subtitle}
-        sticker={emptyStateConfig.sticker}
+        illustration="activity"
       />
     ),
     [emptyStateConfig],
@@ -725,7 +718,8 @@ const NotificationsScreen: React.FC = () => {
 
     if (!canUsePrivateApi) {
       return (
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="activity"
           label={t('notification.signInRequired', {
             defaultValue: 'Sign in to see your notifications',
           })}

@@ -62,7 +62,7 @@ export function StarterPacksTab() {
       <EmptyState
         title="No starter packs yet"
         subtitle="Be the first to create a starter pack and help others discover great accounts"
-        sticker="starterPacks"
+        illustration="collections"
         // Creating one needs a session; signed out the empty state stays
         // informational rather than offering a form that cannot submit.
         action={

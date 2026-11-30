@@ -164,6 +164,14 @@ class TopicService {
   }
 
   /** `null` only when Oxy says the topic does not exist; any other failure throws. */
+  /**
+   * The topics Oxy has learned are most related to `slug`, strongest first. Empty
+   * when nothing is learned yet; rejects with the API's 404 for an unknown topic.
+   */
+  async getRelated(slug: string, limit?: number, locale?: string) {
+    return getServiceOxyClient().topics.related(slug, { limit, locale });
+  }
+
   async getBySlug(slug: string): Promise<TopicData | null> {
     try {
       return await getServiceOxyClient().topics.get(slug);

@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 /**
@@ -17,7 +18,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import {
   useInfiniteQuery,
@@ -195,7 +196,7 @@ export default function ActivitySubscriptionsScreen() {
             defaultValue:
               "Open someone's profile and tap the bell to get notified whenever they post.",
           })}
-          sticker="subscriptions"
+          illustration="notifications"
         />
       </View>
     ),
@@ -216,7 +217,8 @@ export default function ActivitySubscriptionsScreen() {
 
     if (!canUsePrivateApi) {
       return (
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="activity"
           label={t('subscription.list.signInRequired', {
             defaultValue: 'Sign in to manage activity notifications',
           })}

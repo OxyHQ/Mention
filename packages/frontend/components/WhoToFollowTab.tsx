@@ -232,7 +232,7 @@ function ProfileDiscoveryList({
         keyExtractor={(item: ProfileData) => item.id || item.username || ''}
         ListHeaderComponent={listHeader}
         ListFooterComponent={renderFooter}
-        ListEmptyComponent={<EmptyState title={emptyTitle} sticker="connectionsRecommendations" />}
+        ListEmptyComponent={<EmptyState title={emptyTitle} illustration="people" />}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         removeClippedSubviews={false}

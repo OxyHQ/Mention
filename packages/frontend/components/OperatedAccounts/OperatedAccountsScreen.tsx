@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -198,7 +199,7 @@ export function OperatedAccountsScreen({ kind, copy }: OperatedAccountsScreenPro
               <ListSkeleton />
             </View>
           ) : ofKind.length === 0 ? (
-            <Text className="text-muted-foreground text-[14px] px-4 py-3">{copy.none}</Text>
+            <EmptyState compact illustration="people" title={copy.none} />
           ) : (
             ofKind.map((account) => {
               const accountHandle = getNormalizedUserHandle(account.account) ?? '';

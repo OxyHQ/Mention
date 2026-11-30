@@ -12,6 +12,12 @@ import type { PresenceRegistry } from './presenceRegistry';
 import { drainBackgroundWork } from './backgroundWork';
 import { clearRuntimeSocketServer } from './socketServer';
 import { closeSocketRedisAdapter } from './socketRedisAdapter';
+import {
+  type ClosableConnection,
+  SHUTDOWN_CLOSE_SPREAD_MS,
+  spreadCloses,
+  stopDrainWatch,
+} from './socketDrain';
 
 /** Hard ceiling on the whole drain; open connections are then forced closed. */
 const SHUTDOWN_DEADLINE_MS = 10_000;
@@ -20,6 +26,8 @@ export interface GracefulShutdownDeps {
   stopActivity?: () => Promise<void>;
   server: http.Server;
   io: SocketIOServer;
+  /** The client connections still open on this process (none on a worker). */
+  clientConnections?: () => readonly ClosableConnection[];
   presence: PresenceRegistry;
   /** Stop the Oxy user-cache invalidation subscriber boot started, if any. */
   stopUserInvalidationSubscriber: () => Promise<void>;
@@ -34,7 +42,7 @@ export interface GracefulShutdownDeps {
  * leadership lock is released only after singleton schedulers have stopped.
  */
 export function registerGracefulShutdown(deps: GracefulShutdownDeps): void {
-  const { server, io, presence, stopUserInvalidationSubscriber } = deps;
+  const { server, io, presence, stopUserInvalidationSubscriber, clientConnections } = deps;
   let isShuttingDown = false;
 
   const gracefulShutdown = (signal: string): void => {
@@ -66,13 +74,28 @@ export function registerGracefulShutdown(deps: GracefulShutdownDeps): void {
     void (async () => {
       presence.stopHousekeeping();
 
-      const closeSockets = () =>
-        new Promise<void>((resolve) => {
+      // The drain watch normally closed every socket before SIGTERM (the ALB
+      // cuts them at the end of its deregistration delay, ahead of the signal).
+      // Any still open are spread over a few seconds, not dropped at once, so
+      // their clients do not reconnect in the same instant; with none open this
+      // waits for nothing.
+      stopDrainWatch();
+      const closeSockets = async () => {
+        const remaining = clientConnections?.() ?? [];
+        if (remaining.length > 0) {
+          logger.info('Spreading the remaining socket closes', {
+            connections: remaining.length,
+            windowMs: SHUTDOWN_CLOSE_SPREAD_MS,
+          });
+          await spreadCloses(remaining, SHUTDOWN_CLOSE_SPREAD_MS).settled;
+        }
+        await new Promise<void>((resolve) => {
           io.close(() => {
             clearRuntimeSocketServer(io);
             resolve();
           });
         });
+      };
       // HTTP roles stop client admission immediately. A worker has no clients;
       // keep its Redis emitter alive until the last claimed job has drained.
       const socketShutdown = config.runtime.processRole === 'worker' ? undefined : closeSockets();
@@ -88,9 +111,13 @@ export function registerGracefulShutdown(deps: GracefulShutdownDeps): void {
       // on, and both close in the phase below. It is bounded well under
       // SHUTDOWN_DEADLINE_MS and resolves rather than rejects on timeout, so it
       // can delay this drain but never block it.
+      //
+      // The socket closes finish here too: a socket's disconnect handlers
+      // (presence, rooms) still need the Redis the next phase closes.
       await Promise.allSettled([
         config.runtime.processRole === 'backend' ? shutdownQueues() : stopBackgroundJobs(),
         drainBackgroundWork(),
+        socketShutdown,
       ]);
 
       await Promise.allSettled([

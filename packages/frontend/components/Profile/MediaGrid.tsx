@@ -248,7 +248,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
         subtitle={t('profile.media.empty.subtitle', {
           defaultValue: 'Photos and videos you share will appear here.',
         })}
-        sticker="profileMedia"
+        illustration="media"
         containerStyle={{ flex: 1 }}
       />
     ) : null;

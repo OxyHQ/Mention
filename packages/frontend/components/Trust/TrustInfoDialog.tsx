@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { Image, type ImageProps } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import type { ReputationRule, TrustLevel } from '@oxy.so/contracts';
 import { reputationCategoryLabel } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { Dialog, useDialogControl } from '@oxy.so/bloom/dialog';
+import { Dialog, useDialogControl, useDialogFrame } from '@oxy.so/bloom/dialog';
 import { Button } from '@oxy.so/bloom/button';
 import { Text } from '@oxy.so/bloom/typography';
 import { TrustBadge } from '@oxy.so/bloom/trust-badge';
@@ -18,6 +19,24 @@ export interface TrustInfoOptions {
 
 /** The four shades, drawn once each so "shades of the same badge" can be seen. */
 const SHADES = [1, 2, 3, 4] as const;
+
+const STEPS: readonly { title: string; body: readonly string[]; art: ImageProps['source'] }[] = [
+  {
+    title: 'trust.explainer.title',
+    body: ['trust.explainer.meaning', 'trust.explainer.notForSale'],
+    art: require('@/assets/illustrations/trust/trust-meaning.webp'),
+  },
+  {
+    title: 'profile.about.trustLevel',
+    body: ['trust.explainer.levels', 'trust.explainer.noBadge'],
+    art: require('@/assets/illustrations/trust/trust-levels.webp'),
+  },
+  {
+    title: 'trust.explainer.earnTitle',
+    body: ['trust.explainer.yourLevel'],
+    art: require('@/assets/illustrations/trust/trust-earning.webp'),
+  },
+];
 
 let globalShowTrustInfo: ((options: TrustInfoOptions) => void) | null = null;
 
@@ -81,14 +100,100 @@ function TrustInfoDialogContent({
   options: TrustInfoOptions;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation();
-  const { oxyServices } = useAuth();
+  const { t } = useTranslation();
   const control = useDialogControl();
 
   useEffect(() => {
     control.open();
   }, [control]);
 
+  return (
+    <Dialog
+      control={control}
+      onClose={onClose}
+      placement={{ base: 'bottom', md: 'center' }}
+      label={t('trust.explainer.title')}
+    >
+      <TrustInfoSteps level={options.level} onDone={control.close} />
+    </Dialog>
+  );
+}
+
+function TrustInfoSteps({ level, onDone }: { level?: TrustLevel; onDone: () => void }) {
+  const { t } = useTranslation();
+  const [step, setStep] = useState(0);
+  const { title, body, art } = STEPS[step];
+  const isFirstStep = step === 0;
+  const isLastStep = step === STEPS.length - 1;
+  const showsLevels = step === 1;
+
+  useDialogFrame({ key: title });
+
+  return (
+    <>
+      <View className="items-center gap-4 py-4">
+        <Image aria-hidden source={art} className="h-[168px] w-full" contentFit="contain" alt="" />
+        <Text variant="title-2-semibold" className="text-foreground text-center">
+          {t(title)}
+        </Text>
+        {showsLevels ? (
+          <View className="items-center gap-3">
+            <View className="flex-row items-center gap-3">
+              {SHADES.map((shade) => (
+                <TrustBadge key={shade} level={shade} size="lg" />
+              ))}
+            </View>
+            {level ? (
+              <Text className="text-foreground text-base font-semibold text-center">
+                {t('trust.explainer.thisAccount', { level })}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+        {body.map((key) => (
+          <Text key={key} className="text-muted-foreground text-base leading-6 text-center">
+            {t(key)}
+          </Text>
+        ))}
+      </View>
+      <TrustEarningRules visible={isLastStep} />
+      <View aria-hidden className="flex-row items-center justify-center gap-2 py-4">
+        {STEPS.map((entry, index) => (
+          <View
+            key={entry.title}
+            className={
+              index === step ? 'w-2 h-2 rounded-full bg-primary' : 'w-2 h-2 rounded-full bg-border'
+            }
+          />
+        ))}
+      </View>
+      <View className="flex-row items-center gap-3">
+        <Button
+          appearance="plain"
+          tone="neutral"
+          size="lg"
+          style={{ flexShrink: 1 }}
+          onPress={isFirstStep ? onDone : () => setStep(step - 1)}
+        >
+          {t(isFirstStep ? 'common.cancel' : 'common.back')}
+        </Button>
+        <Button
+          appearance="solid"
+          tone="accent"
+          size="lg"
+          style={{ flex: 1 }}
+          onPress={isLastStep ? onDone : () => setStep(step + 1)}
+        >
+          {t(isLastStep ? 'trust.explainer.done' : 'welcome.next')}
+        </Button>
+      </View>
+    </>
+  );
+}
+
+function TrustEarningRules({ visible }: { visible: boolean }) {
+  const { i18n } = useTranslation();
+  const { oxyServices } = useAuth();
   // The numbers live on Oxy and change with its rules, so they are read, never
   // written down here. A failed read just leaves the section out: the explainer
   // is complete without it.
@@ -100,74 +205,25 @@ function TrustInfoDialogContent({
   });
   const groups = rules ? earningRulesByCategory(rules) : [];
 
+  if (!visible || groups.length === 0) return null;
+
   return (
-    <Dialog
-      control={control}
-      onClose={onClose}
-      placement={{ base: 'bottom', md: 'center' }}
-      label={t('trust.explainer.title')}
-    >
-      <View className="gap-4 py-4">
-        <View className="items-center gap-3">
-          <View className="flex-row items-center gap-3">
-            {SHADES.map((level) => (
-              <TrustBadge key={level} level={level} size="lg" />
-            ))}
-          </View>
-          <Text variant="title-2-semibold" className="text-foreground text-center">
-            {t('trust.explainer.title')}
+    <View className="gap-3">
+      {groups.map(([category, categoryRules]) => (
+        <View key={category} className="gap-1">
+          <Text className="text-foreground text-sm font-semibold">
+            {reputationCategoryLabel(i18n.language, category)}
           </Text>
+          {categoryRules.map((rule) => (
+            <View key={rule.actionType} className="flex-row gap-3">
+              <Text className="text-muted-foreground flex-1 text-sm leading-5">
+                {rule.description}
+              </Text>
+              <Text className="text-foreground text-sm font-semibold">{`+${rule.points}`}</Text>
+            </View>
+          ))}
         </View>
-
-        {options.level ? (
-          <Text className="text-foreground text-base font-semibold text-center">
-            {t('trust.explainer.thisAccount', { level: options.level })}
-          </Text>
-        ) : null}
-
-        <Text className="text-muted-foreground text-base leading-6">
-          {t('trust.explainer.meaning')}
-        </Text>
-        <Text className="text-muted-foreground text-base leading-6">
-          {t('trust.explainer.levels')}
-        </Text>
-        <Text className="text-muted-foreground text-base leading-6">
-          {t('trust.explainer.notForSale')}
-        </Text>
-        <Text className="text-muted-foreground text-base leading-6">
-          {t('trust.explainer.noBadge')}
-        </Text>
-        <Text className="text-muted-foreground text-base leading-6">
-          {t('trust.explainer.yourLevel')}
-        </Text>
-
-        {groups.length > 0 ? (
-          <View className="gap-3">
-            <Text className="text-foreground text-base font-semibold">
-              {t('trust.explainer.earnTitle')}
-            </Text>
-            {groups.map(([category, categoryRules]) => (
-              <View key={category} className="gap-1">
-                <Text className="text-foreground text-sm font-semibold">
-                  {reputationCategoryLabel(i18n.language, category)}
-                </Text>
-                {categoryRules.map((rule) => (
-                  <View key={rule.actionType} className="flex-row gap-3">
-                    <Text className="text-muted-foreground flex-1 text-sm leading-5">
-                      {rule.description}
-                    </Text>
-                    <Text className="text-foreground text-sm font-semibold">{`+${rule.points}`}</Text>
-                  </View>
-                ))}
-              </View>
-            ))}
-          </View>
-        ) : null}
-      </View>
-
-      <Button appearance="solid" tone="accent" size="lg" onPress={() => control.close()}>
-        {t('trust.explainer.done')}
-      </Button>
-    </Dialog>
+      ))}
+    </View>
   );
 }

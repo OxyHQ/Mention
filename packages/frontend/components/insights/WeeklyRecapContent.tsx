@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { Fragment } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -259,13 +260,15 @@ export function WeeklyRecapContent({ stats, summary, topPosts }: WeeklyRecapCont
               </Fragment>
             ))
           ) : (
-            <Text variant="body-regular">
-              {t(
+            <EmptyState
+              compact
+              illustration={stats.topPosts.length ? 'unavailable' : 'analytics'}
+              title={t(
                 stats.topPosts.length
                   ? 'insights.unableToLoadPosts'
                   : 'insights.weeklyRecap.noDataAvailable',
               )}
-            </Text>
+            />
           )}
         </View>
         {calendar}

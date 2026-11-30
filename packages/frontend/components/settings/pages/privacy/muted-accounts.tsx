@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -7,7 +8,7 @@ import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-sectio
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle, type User } from '@oxy.so/core';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -62,7 +63,7 @@ export default function MutedAccountsScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('settings.privacy.mutedAccounts.signInRequired')}
           description={t('settings.privacy.mutedAccounts.description')}
         />
@@ -97,7 +98,7 @@ export default function MutedAccountsScreen() {
             <View className="py-4">
               <EmptyState
                 title={t('settings.privacy.mutedAccounts.empty')}
-                sticker="blockedAccounts"
+                illustration="privacy"
               />
             </View>
           ) : (

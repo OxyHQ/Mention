@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useEffect, useMemo, useState, useCallback, memo } from 'react';
@@ -137,7 +138,6 @@ const PostArticleModal: React.FC<PostArticleModalProps> = ({
   const headerTitleStyle = styles.headerTitle;
   const articleTitleStyle = styles.articleTitle;
   const articleBodyStyle = styles.articleBody;
-  const articleBodyPlaceholderStyle = styles.articleBodyPlaceholder;
   const errorStyle = styles.articleBodyPlaceholder;
 
   // Early return if not visible (prevents unnecessary rendering)
@@ -205,9 +205,7 @@ const PostArticleModal: React.FC<PostArticleModalProps> = ({
                     {loadError}
                   </Text>
                 ) : (
-                  <Text style={articleBodyPlaceholderStyle} className="text-muted-foreground">
-                    {emptyBodyText}
-                  </Text>
+                  <EmptyState compact illustration="writing" title={emptyBodyText} />
                 )}
               </View>
             </ScrollView>

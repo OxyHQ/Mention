@@ -403,7 +403,7 @@ function FeedMarketplaceScreen() {
                 defaultValue: 'Be the first to create a feed in this category',
               })
         }
-        sticker="feedStore"
+        illustration="discover"
       />
     );
   }, [loading, debouncedSearch, theme, t]);

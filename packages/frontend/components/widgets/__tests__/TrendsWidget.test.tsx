@@ -122,7 +122,7 @@ it('retains loading, changes and hidden trends while skipping an unchanged refre
   expect(JSON.stringify(screen().toJSON())).toContain('Updated summary');
   expect(api.get).toHaveBeenCalledTimes(3);
   act(() => useTrendsStore.getState().hideTrend('hashtag:fixture'));
-  expect(screen().toJSON()).toBeNull();
+  expect(JSON.stringify(screen().toJSON())).toContain('widgets.emptyTrends');
 });
 
 it('settles an initial error and retains visible trends on a later error', async () => {
@@ -132,7 +132,7 @@ it('settles an initial error and retains visible trends on a later error', async
     await Promise.resolve();
   });
   expect(useTrendsStore.getState().error).toBe('offline');
-  expect(screen().toJSON()).toBeNull();
+  expect(JSON.stringify(screen().toJSON())).toContain('error.fetch_trends');
   jest.mocked(api.get).mockResolvedValueOnce(trendResponse('Recovered'));
   await act(async () => {
     await useTrendsStore.getState().fetchTrends();

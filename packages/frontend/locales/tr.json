@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Eşleşen kuruluş yok",
       "add": "Deneyim ekle",
       "edit": "Deneyimi düzenle",
       "editRole": "{{title}} görevini düzenle",
@@ -1681,6 +1682,7 @@
     "cookies": "Çerezler"
   },
   "agora": {
+    "noParticipants": "Henüz katılımcı yok",
     "title": "Canlı odalar",
     "createRoom": "Oda oluştur",
     "signInRequired": "Canlı odalara katılmak için giriş yapın",
@@ -2162,6 +2164,11 @@
       "threshold": "Eşik",
       "signInRequired": "Sana özel akışını ayarlamak için giriş yap",
       "signInRequiredDesc": "Keşif akışını hangi kalite, etkileşim ve içerik filtrelerinin şekillendireceğini ayarla.",
+      "lessLikeThis": {
+        "title": "Daha az görmek istediğin gönderiler",
+        "unavailable": "Bu gönderi artık kullanılamıyor",
+        "loadFailed": "Yüklenemediler"
+      },
       "categories": {
         "quality": "Kalite",
         "engagement": "Etkileşim",
@@ -2224,6 +2231,8 @@
     "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler."
   },
   "widgets": {
+    "emptyTrends": "Şu anda gündemde konu yok",
+    "emptyRooms": "Şu anda canlı oda yok",
     "notifications": "Bildirimler widget'ı",
     "savedPosts": "Kaydedilen gönderiler widget'ı",
     "profileStats": "Profil istatistikleri widget'ı",
@@ -2399,6 +2408,12 @@
     "deletePost": "Gönderiyi sil",
     "deleteConfirmMessage": "Bu gönderiyi silmek istediğine emin misin? Bu işlem geri alınamaz.",
     "cancel": "İptal",
+    "lessLikeThis": "Bunun gibilerini daha az göster",
+    "lessLikeThisDone": "Anlaşıldı. Bildirdiğin için teşekkürler.",
+    "lessLikeThisUndo": "Geri al",
+    "lessLikeThisUndone": "Geri alındı. Akış yenilendiğinde gönderi geri gelir.",
+    "lessLikeThisFailed": "Kaydedilemedi. Tekrar dene.",
+    "lessLikeThisUndoFailed": "Geri alınamadı. Tekrar dene.",
     "reportPost": "Gönderiyi bildir",
     "copyLink": "Bağlantıyı kopyala",
     "muteUser": "@{{username}} kullanıcısını sustur",
@@ -2704,6 +2719,7 @@
     "moreCollectionProducts": "Daha fazla yükle · {{title}}"
   },
   "memberships": {
+    "noReports": "Henüz bildirim yok",
     "benefitRead": "Üye içeriklerini oku",
     "benefitDiscuss": "Tartışmalara katıl",
     "benefitVote": "Anketlerde oy kullan",

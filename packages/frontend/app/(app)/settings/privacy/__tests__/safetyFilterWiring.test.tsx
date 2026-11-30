@@ -90,7 +90,7 @@ jest.mock('@oxy.so/bloom/text-field', () => {
 
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { id: 'viewer-1' }, canUsePrivateApi: true }),
-  OxyAuthPrompt: () => null,
+  OxySignInButton: () => null,
 }));
 
 jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));

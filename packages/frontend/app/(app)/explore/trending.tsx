@@ -288,7 +288,7 @@ export default function ExploreTrendingScreen() {
     return <ListSkeleton />;
   }
 
-  const empty = <EmptyState sticker="trending" title="No trending topics available" />;
+  const empty = <EmptyState illustration="discovery" title="No trending topics available" />;
 
   // WEB: the screen scroller is the document, so the rows render in normal flow
   // and paginate from the window's end. NATIVE: a virtualized list bound to the

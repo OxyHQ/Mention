@@ -17,11 +17,12 @@ import {
   updatePostRecord,
 } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
-import type { PostClassificationScores } from '@mention/shared-types';
+import { PostVisibility, type PostClassificationScores } from '@mention/shared-types';
 import { inferenceJSON } from '../../utils/inference';
 import { logger } from '../../utils/logger';
 import { config } from '../../config';
 import { topicService } from '../topics/TopicService';
+import { topicObservationReporter } from '../topics/TopicObservationReporter';
 import { resolveVariant } from '../posts/postVariants';
 import type { ClassificationTopicRef } from '@mention/shared-types';
 import {
@@ -442,6 +443,16 @@ export class PostClassificationService {
     // registry linkage keeps personalization (topicId match) and trending
     // (TopicStats) working off the canonical `postClassification` list.
     const topicRefsByIndex = await this.resolveBatchTopicRefs(results);
+    // The AI stage owns the report for a post it classified (Stage A reports only
+    // when this stage is off): its refs are the post's registry-linked topics and
+    // entities. Ids only; a name-only ref was not resolved and says nothing yet.
+    // Public posts only, as on the Stage-A path: what the catalogue learns from is
+    // what anyone can read.
+    queue.forEach((post, index) => {
+      if (post.visibility !== PostVisibility.PUBLIC) return;
+      const refs = topicRefsByIndex.get(index) ?? [];
+      topicObservationReporter.recordIds(refs.flatMap((r) => (r.topicId ? [r.topicId] : [])));
+    });
 
     // A PARTIAL patch of ONLY the AI-owned (Stage-B) fields.
     // `updatePostRecord` merges key by key, so the Stage-A deterministic fields

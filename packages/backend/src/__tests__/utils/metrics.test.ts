@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import type { EmfPublisher } from '@oxy.so/telemetry/metrics';
+import { createEmfPublisher, type EmfPublisher } from '@oxy.so/telemetry/metrics';
 import { MetricsCollector, metrics } from '../../utils/metrics';
 
 afterEach(() => {
@@ -51,6 +51,77 @@ describe('bounded metrics registry', () => {
         value: 12,
         labels: {},
       },
+    ]);
+  });
+
+  it('publishes the request latency with client and route group as its one extra dimension set', () => {
+    const lines: string[] = [];
+    const publisher = createEmfPublisher({
+      namespace: 'Mention/Backend',
+      service: 'mention',
+      write: (line) => lines.push(line),
+    });
+    const collector = new MetricsCollector(publisher);
+
+    collector.recordLatency('http_request_duration_ms', 12, {
+      method: 'GET',
+      route: '/feed/mtn',
+      status: '2xx',
+      client: 'human',
+      route_group: 'api',
+    });
+    collector.recordLatency('http_request_duration_ms', 30, {
+      method: 'GET',
+      route: '/p/:id',
+      status: '2xx',
+      client: 'crawler',
+      route_group: 'web',
+    });
+    publisher.stop();
+
+    const emitted = lines.map((line) => JSON.parse(line));
+    expect(emitted).toHaveLength(2);
+    for (const line of emitted) {
+      expect(line._aws.CloudWatchMetrics[0].Dimensions).toEqual([
+        ['Service'],
+        ['Service', 'client', 'route_group'],
+      ]);
+    }
+    expect(
+      emitted.map(({ client, route_group, route }) => ({ client, route_group, route })),
+    ).toEqual([
+      { client: 'human', route_group: 'api', route: '/feed/mtn' },
+      { client: 'crawler', route_group: 'web', route: '/p/:id' },
+    ]);
+  });
+
+  it('closes the two dimension labels to their known values', () => {
+    metrics.recordLatency('http_request_duration_ms', 5, {
+      method: 'GET',
+      route: '/feed/mtn',
+      status: '2xx',
+      client: 'Googlebot',
+      route_group: 'admin',
+    });
+
+    expect(metrics.getSeries('http_request_duration_ms')[0]?.labels).toMatchObject({
+      client: 'other',
+      route_group: 'other',
+    });
+  });
+
+  it('adds no dimension set to a metric that names none', () => {
+    const published: unknown[] = [];
+    const collector = new MetricsCollector({
+      record: (metric) => published.push(metric),
+      flush: () => {},
+      stop: () => {},
+    });
+
+    collector.recordLatency('db_request_duration_ms', 3, { method: 'GET', route: '/feed/mtn' });
+
+    expect(published).toEqual([
+      { name: 'db_request_duration_ms', unit: 'Milliseconds', kind: 'distribution' },
     ]);
   });
 });

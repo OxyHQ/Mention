@@ -52,6 +52,8 @@ import { isServedFromOriginOnly } from '../connectors/shared/originMedia';
 import { metrics } from '../utils/metrics';
 import { MEDIA_PROXY_UNCACHED } from '../utils/mediaResolver';
 import { verifyGifMediaRequest } from '../services/media/gifLibrary/gifMediaProxy';
+import { MEDIA_CACHE_TAG_HEADER, mediaResponseTags } from '../services/media/mediaEdgeTags';
+import { scheduleRefusedMediaEdgePurge } from '../services/media/mediaEdgePurge';
 
 const router = express.Router();
 
@@ -119,7 +121,7 @@ const MAX_REQUEST_DURATION_MS = 60_000;
 const MAX_CONTENT_BYTES = 256 * 1024 * 1024; // 256 MiB
 
 /** Browser/CDN cache directive for successfully proxied media. */
-const MEDIA_CACHE_CONTROL = 'public, max-age=86400, immutable';
+export const MEDIA_CACHE_CONTROL = 'public, max-age=86400, immutable';
 
 /**
  * The sized renders a caller may ask for via `?variant=`, and the ONLY values
@@ -212,7 +214,7 @@ const POSTER_MAX_FETCH_BYTES = 24 * 1024 * 1024; // 24 MiB
 const POSTER_MAX_REQUEST_DURATION_MS = 20_000;
 
 /** Strong cache directive for a successfully extracted poster frame. */
-const POSTER_CACHE_CONTROL = 'public, max-age=604800, immutable';
+export const POSTER_CACHE_CONTROL = 'public, max-age=604800, immutable';
 
 /** Content type of the extracted poster frame. */
 const POSTER_CONTENT_TYPE = 'image/jpeg';
@@ -459,6 +461,45 @@ function setPublicMediaCors(res: Response): void {
   // strip them so the cacheable Cache-Control above is honored by intermediaries.
   res.removeHeader('Pragma');
   res.removeHeader('Expires');
+}
+
+/**
+ * Tag the response for Cloudflare (`services/media/mediaEdgeTags.ts`): by the
+ * remote URL asked for and its host, plus the host a redirect ended on. A purge
+ * names these tags, so it reaches every spelling, variant and API host of this
+ * URL the edge may have cached. Set on every answer; Cloudflare strips it.
+ */
+function tagMediaResponse(res: Response, requestedUrl: string, finalUrl?: string): void {
+  res.setHeader(MEDIA_CACHE_TAG_HEADER, mediaResponseTags(requestedUrl, finalUrl).join(','));
+}
+
+/**
+ * The media headers a successful answer sets BEFORE its first byte. An error
+ * sent after them must take them back: a 502 that kept `public, max-age=86400,
+ * immutable` (and the media's `Content-Type` and `Content-Length`) would be a
+ * cacheable error, pinned at Cloudflare's edge for a day under the media's URL.
+ */
+const MEDIA_SUCCESS_HEADERS = [
+  'Content-Type',
+  'Content-Length',
+  'Content-Range',
+  'Content-Disposition',
+  'Accept-Ranges',
+  'ETag',
+  'Last-Modified',
+  'Access-Control-Allow-Origin',
+  'Cross-Origin-Resource-Policy',
+] as const;
+
+/**
+ * Answer an error that may follow a success's headers (an upstream that fails
+ * before its first byte, the request deadline): never cacheable, and none of
+ * the media's own headers.
+ */
+function sendUncacheableError(res: Response, status: number, body: { error: string }): void {
+  for (const header of MEDIA_SUCCESS_HEADERS) res.removeHeader(header);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(status).json(body);
 }
 
 /**
@@ -802,11 +843,20 @@ async function tryServeFromCache(
 /**
  * Answer 403 for media on a host federation policy blocks, under
  * `FEDERATION_UNREQUESTED_MEDIA=enforce`: media left at its origin exists only
- * through these routes, so a block has to stop them too.
+ * through these routes, so a block has to stop them too. `url` is the one
+ * checked (the requested URL, or where its redirect led). The refusal is
+ * `no-store`, but Cloudflare may still hold an answer from before the block, so
+ * the host is purged from the edge too (once a day per host).
  */
-function refuseBlockedHost(url: string, endpoint: 'proxy' | 'poster', res: Response): boolean {
+function refuseBlockedHost(
+  requestedUrl: string,
+  url: string,
+  endpoint: 'proxy' | 'poster',
+  res: Response,
+): boolean {
   if (!isRefusedMediaHost(url)) return false;
   metrics.incrementCounter('media_proxy_blocked_host_total', 1, { endpoint });
+  scheduleRefusedMediaEdgePurge(requestedUrl, url);
   res.setHeader('Cache-Control', 'private, no-store');
   res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
   return true;
@@ -905,7 +955,8 @@ router.get(
       res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
       return;
     }
-    if (refuseBlockedHost(rawUrl, 'proxy', res)) return;
+    tagMediaResponse(res, rawUrl);
+    if (refuseBlockedHost(rawUrl, rawUrl, 'proxy', res)) return;
 
     // --- Activity-based cache front (only when the cache is enabled) ---
     // When the federated media cache is disabled it is COMPLETELY INERT: we touch
@@ -977,7 +1028,7 @@ router.get(
         maxMs: MAX_REQUEST_DURATION_MS,
       });
       if (canRespond) {
-        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream media timed out' });
+        sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream media timed out' });
       }
     });
 
@@ -1011,10 +1062,11 @@ router.get(
     // Expose the live response to the deadline timer so it can be torn down even
     // while streaming (the signal only aborts the request object, not the body).
     deadline.setActiveResponse(response);
-    if (refuseBlockedHost(upstream.finalUrl, 'proxy', res)) {
+    if (refuseBlockedHost(rawUrl, upstream.finalUrl, 'proxy', res)) {
       response.destroy();
       return;
     }
+    tagMediaResponse(res, rawUrl, upstream.finalUrl);
     const upstreamStatus = response.statusCode ?? HTTP_STATUS.BAD_GATEWAY;
     const statusClass = classifyUpstreamStatus(upstreamStatus);
 
@@ -1148,7 +1200,7 @@ router.get(
     response.on('error', (error: Error) => {
       logger.warn('[MediaProxy] Upstream stream error', { reason: error.message });
       if (!res.headersSent) {
-        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream media unavailable' });
+        sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream media unavailable' });
       } else {
         res.destroy();
       }
@@ -1191,7 +1243,8 @@ router.get(
       return;
     }
 
-    if (refuseBlockedHost(rawUrl, 'poster', res)) return;
+    tagMediaResponse(res, rawUrl);
+    if (refuseBlockedHost(rawUrl, rawUrl, 'poster', res)) return;
 
     // --- Cached poster front (only when the cache is enabled) ---
     // When the cache is disabled this is COMPLETELY INERT — no FederatedMediaCache
@@ -1236,10 +1289,11 @@ router.get(
 
     const { response } = upstream;
     deadline.setActiveResponse(response);
-    if (refuseBlockedHost(upstream.finalUrl, 'poster', res)) {
+    if (refuseBlockedHost(rawUrl, upstream.finalUrl, 'poster', res)) {
       response.destroy();
       return;
     }
+    tagMediaResponse(res, rawUrl, upstream.finalUrl);
     const upstreamStatus = response.statusCode ?? HTTP_STATUS.BAD_GATEWAY;
 
     // Only a 200 with a full body lets us extract a leading frame.
@@ -1355,7 +1409,7 @@ router.get('/gif', gifMediaRateLimiter, async (req: Request, res: Response): Pro
       maxMs: MAX_REQUEST_DURATION_MS,
     });
     if (canRespond) {
-      res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream GIF timed out' });
+      sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream GIF timed out' });
     }
   });
 
@@ -1459,7 +1513,7 @@ router.get('/gif', gifMediaRateLimiter, async (req: Request, res: Response): Pro
   response.on('error', (error: Error) => {
     logger.warn('[GifMediaProxy] Upstream stream error', { reason: error.message });
     if (!res.headersSent) {
-      res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream GIF unavailable' });
+      sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream GIF unavailable' });
     } else {
       res.destroy();
     }

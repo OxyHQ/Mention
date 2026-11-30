@@ -1221,18 +1221,12 @@ function SearchIndex() {
 
         case 'trendsError':
           return (
-            <View className="w-full px-3 py-4 gap-2 border-b border-border">
-              <Text className="text-sm text-muted-foreground">{t('error.fetch_trends')}</Text>
-              <TouchableOpacity
-                onPress={() => void fetchTrends()}
-                className="self-start rounded-full bg-muted px-4 py-2"
-                accessibilityRole="button"
-              >
-                <Text className="text-sm font-semibold text-primary">
-                  {t('search.retry', 'Retry')}
-                </Text>
-              </TouchableOpacity>
-            </View>
+            <EmptyState
+              compact
+              illustration="unavailable"
+              title={t('error.fetch_trends')}
+              action={{ label: t('search.retry', 'Retry'), onPress: () => void fetchTrends() }}
+            />
           );
 
         case 'operators':
@@ -1359,7 +1353,7 @@ function SearchIndex() {
             <EmptyState
               title={t('search.noResults', 'No results found')}
               subtitle={t('search.tryDifferent', 'Try searching for something else')}
-              sticker="searchNoResults"
+              illustration="search"
             />
           );
 
@@ -1464,14 +1458,18 @@ function SearchIndex() {
   // Idle with nothing to show yet (no history, no trends) — introduce the screen
   // instead of leaving the operator chips alone on an empty canvas.
   const showIdleIntro =
-    isIdle && searchHistory.length === 0 && visibleTrends.length === 0 && trendsFetched;
+    isIdle &&
+    searchHistory.length === 0 &&
+    visibleTrends.length === 0 &&
+    trendsFetched &&
+    !trendsError;
 
   const renderListHeader = () =>
     showIdleIntro ? (
       <EmptyState
         title={t('search.startSearching', 'Search Mention')}
         subtitle={t('search.startDescription', 'Find people, posts, hashtags, and more')}
-        sticker="searchIdle"
+        illustration="search"
       />
     ) : null;
 

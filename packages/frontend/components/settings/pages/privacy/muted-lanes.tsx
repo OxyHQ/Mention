@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -12,7 +13,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { createLogger } from '@oxy.so/core/logger';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -75,7 +76,7 @@ export default function MutedLanesScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('lanes.muted.signInRequired', {
             defaultValue: 'Sign in to manage muted lanes',
           })}
@@ -129,7 +130,7 @@ export default function MutedLanesScreen() {
                   title={t('lanes.muted.empty', {
                     defaultValue: 'No muted lanes',
                   })}
-                  sticker="mutedLanes"
+                  illustration="privacy"
                 />
               </View>
             ) : (

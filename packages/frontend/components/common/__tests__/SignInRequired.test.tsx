@@ -21,11 +21,11 @@ type AuthState = {
 let mockAuth: AuthState;
 
 jest.mock('@oxy.so/services/ui/client', () => {
-  const { Text: MockText } = jest.requireActual('react-native');
   return {
-    OxyAuthPrompt: ({ label }: { label: string }) => (
-      <MockText testID="auth-prompt">{label}</MockText>
-    ),
+    OxySignInButton: () => {
+      const { Text: MockText } = jest.requireActual('react-native');
+      return <MockText testID="oxy-sign-in">Sign in with Oxy</MockText>;
+    },
     useAuth: () => mockAuth,
   };
 });
@@ -89,7 +89,8 @@ describe('SignInRequired', () => {
     const tree = render();
     const prompt = hosts(tree, 'auth-prompt');
     expect(prompt).toHaveLength(1);
-    expect(prompt[0].props.children).toBe('Sign in to create a list');
+    expect(JSON.stringify(tree.toJSON())).toContain('Sign in to create a list');
+    expect(has(tree, 'oxy-sign-in')).toBe(true);
     expect(has(tree, 'form')).toBe(false);
   });
 

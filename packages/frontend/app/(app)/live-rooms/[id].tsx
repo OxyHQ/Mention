@@ -5,7 +5,7 @@ import { View, Text } from 'react-native';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useEntities } from '@oxy.so/bloom-data';
 import { User as UserRecord } from '@oxy.so/services/ui/client';
-import type { OxyServices, User } from '@oxy.so/core';
+import type { OxyServices } from '@oxy.so/core';
 import { toast } from '@oxy.so/bloom/toast';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { AvatarGroup, type AvatarGroupItem } from '@oxy.so/bloom/avatar-group';
@@ -467,7 +467,7 @@ const RoomDetailScreen = () => {
                     onPressItem={(item) => openRoomMember(router, item)}
                   />
                 ) : (
-                  <Text className="text-sm text-muted-foreground">No participants yet</Text>
+                  <EmptyState compact illustration="people" title={t('agora.noParticipants')} />
                 )}
               </View>
 

@@ -113,6 +113,15 @@ const cloudflareZoneId = z
   .regex(/^[0-9a-f]{32}$/, 'must be a 32-character hex Cloudflare zone id');
 
 /** `host=zoneId` pairs, comma-separated; absent or blank is `undefined` (the default applies). */
+/**
+ * The API hosts `/media/*` is served on and their Cloudflare zones: mention.earth
+ * and mention.org (oxy-infra runbooks 72 and 73). Ids, not secrets.
+ */
+const DEFAULT_MEDIA_PURGE_ZONES: ReadonlyArray<{ host: string; zoneId: string }> = [
+  { host: 'api.mention.earth', zoneId: '6c2a616f72102ee543329c87fa3b5e08' },
+  { host: 'api.mention.org', zoneId: 'ddc06f6e288850f424a6c06d24fbd605' },
+];
+
 const purgeZones = z.preprocess(
   (value) => {
     if (value === undefined || value === null) return undefined;
@@ -633,6 +642,28 @@ const environmentSchema = z
     ),
     /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
     QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
+    /**
+     * Whether recommendations, ranking, search and import consult what the judge
+     * and outside signals hold (`services/quality/consume/`): `off` (default)
+     * reads nothing, `shadow` reads and counts what would change, `enforce`
+     * applies it. Rows exist only while `QUALITY_STORE` or another writer made
+     * them.
+     */
+    QUALITY_SIGNALS: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * "Show less like this" (`services/quality/store/viewerSignals.ts`): `off`
+     * (default) offers nothing and reads nothing, `shadow` is not offered by the
+     * app but keeps the taps sent and counts what they would change, `enforce`
+     * offers it and applies it to that reader's recommendations. It never changes
+     * anybody else's.
+     */
+    QUALITY_FEEDBACK: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -767,6 +798,34 @@ const environmentSchema = z
      * docs/mention-org-domain-move.md
      */
     CLOUDFLARE_PURGE_ZONES: purgeZones,
+    /**
+     * The zones the federated-media proxy (`/media/proxy`, `/media/poster`) is
+     * cached in, as `host=zoneId` pairs for the API hosts. A media purge is by
+     * cache tag, which is zone-wide, so every zone listed here is purged; the host
+     * only says which API host the zone serves. Absent or blank: both API hosts,
+     * api.mention.earth (mention.earth zone) and api.mention.org (mention.org
+     * zone), which the purge token covers (oxy-infra runbook 73).
+     * `services/media/mediaEdgePurge.ts`
+     */
+    CLOUDFLARE_MEDIA_PURGE_ZONES: purgeZones,
+    /**
+     * The zones on Cloudflare's Free plan, as comma-separated zone ids. Free
+     * allows 5 tag, prefix or host purges a minute per account, so calls to these
+     * zones share one budget across the fleet
+     * (`services/webshell/freePlanPurgeBudget.ts`). Absent or blank:
+     * mention.earth, Free since 2026-11-28 (oxy-infra runbook 74).
+     */
+    CLOUDFLARE_FREE_PLAN_ZONES: z.preprocess(
+      (value) => {
+        if (value === undefined || value === null) return undefined;
+        const ids = String(value)
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean);
+        return ids.length > 0 ? ids : undefined;
+      },
+      z.array(cloudflareZoneId).default(['6c2a616f72102ee543329c87fa3b5e08']),
+    ),
 
     /**
      * Instagram posts through Meta's Graph API (Business Discovery). OFF by
@@ -842,6 +901,9 @@ const environmentSchema = z
     // An account many people are mentioning may appear in the trends, unless it is a
     // minor or private (Oxy decides) or the person switched it off. The off switch.
     TREND_PEOPLE_ENABLED: booleanFromEnv(true),
+    // Reports which topics a published post carries to Oxy's shared topic
+    // catalogue (ADR 0060), which learns relations from it. The off switch.
+    TOPIC_OBSERVATIONS_ENABLED: booleanFromEnv(true),
 
     DISCOVERY_GATE_ROLLOUT: z.preprocess(
       emptyAsUndefined,
@@ -1399,6 +1461,11 @@ export const config = {
     zones: (environment.CLOUDFLARE_PURGE_ZONES ?? [
       { host: originHost(environment.MENTION_WEB_ORIGIN), zoneId: environment.CLOUDFLARE_ZONE_ID },
     ]) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** The zones `/media/*` is cached in (`CLOUDFLARE_MEDIA_PURGE_ZONES`). */
+    mediaZones: (environment.CLOUDFLARE_MEDIA_PURGE_ZONES ??
+      DEFAULT_MEDIA_PURGE_ZONES) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** Zones on the Free plan, whose purges share one fleet-wide budget (`CLOUDFLARE_FREE_PLAN_ZONES`). */
+    freePlanZoneIds: environment.CLOUDFLARE_FREE_PLAN_ZONES as readonly string[],
   },
   instagramGraph: {
     /**
@@ -1417,6 +1484,10 @@ export const config = {
     /** See `QUALITY_STORE` above. */
     store: environment.QUALITY_STORE,
     accountReview: environment.QUALITY_ACCOUNT_REVIEW,
+    /** See `QUALITY_SIGNALS` above. */
+    signals: environment.QUALITY_SIGNALS,
+    /** See `QUALITY_FEEDBACK` above. */
+    feedback: environment.QUALITY_FEEDBACK,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,
@@ -1536,6 +1607,9 @@ export const config = {
   },
   trendPeople: {
     enabled: environment.TREND_PEOPLE_ENABLED,
+  },
+  topicObservations: {
+    enabled: environment.TOPIC_OBSERVATIONS_ENABLED,
   },
   crowdSource: {
     baseUrl: environment.CROWDSOURCE_BASE_URL,

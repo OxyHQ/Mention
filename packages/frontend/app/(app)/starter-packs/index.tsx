@@ -61,7 +61,7 @@ export default function StarterPacksScreen() {
     <EmptyState
       title="No starter packs yet"
       subtitle="Create a starter pack to help others discover great accounts"
-      sticker="starterPacks"
+      illustration="collections"
       action={{
         label: t('starterPacks.create'),
         onPress: () => router.push('/starter-packs/create'),
