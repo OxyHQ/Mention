@@ -21,7 +21,7 @@ public struct NotFoundScreen: View {
       )
       VStack {
         EmptyState(
-          sticker: "notFound",
+          illustration: "notFound",
           title: String(localized: "notFound.title", defaultValue: "This page does not exist"),
           subtitle: String(
             localized: "notFound.subtitle",

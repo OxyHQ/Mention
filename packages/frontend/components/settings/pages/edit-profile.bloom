@@ -1,11 +1,12 @@
 import { BannerSection } from "@/components/Profile/EditProfile/BannerSection"
+import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { markPresetSelection } from "@/hooks/useAccountTheme"
 import { useMentionColorViewer } from "@/hooks/useMentionColorViewer"
 import { isColorEntitled } from "@/lib/colorEntitlement"
 import { SettingsGeneralPage } from "@oxy.so/bloom/settings-modal"
 import { COLOR_PRESET_REGISTRY, type AppColorName } from "@oxy.so/bloom/theme"
 import { logger } from "@oxy.so/core/logger"
-import { OxyAuthPrompt, useAccountColorSave, useAuth } from "@oxy.so/services/ui/client"
+import { useAccountColorSave, useAuth } from "@oxy.so/services/ui/client"
 
 /// Mention's own profile settings. Identity (photo, name, bio, location, links)
 /// belongs to the shared Oxy account, so those rows open Oxy's editor instead of
@@ -43,7 +44,8 @@ public struct EditProfileSettingsPage: View {
 
   var body: some View {
     if !isAuthenticated {
-      OxyAuthPrompt(
+      SignInEmptyState(
+        illustration: "people",
         label: String(localized: "settings.editProfile.signInRequired"),
         description: String(localized: "settings.editProfile.signInRequiredDesc"),
       )

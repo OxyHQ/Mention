@@ -114,7 +114,7 @@ public struct CommunityNotesScreen: Screen {
       .font(.md)
       .leading("20px")
       if entries.count == 0 {
-        EmptyState(title: empty, sticker: "communityNotes")
+        EmptyState(title: empty, illustration: "writing")
       } else {
         for item in entries {
           let { post, note } = item

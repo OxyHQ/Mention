@@ -256,26 +256,15 @@ public struct ScheduledPostsList: View {
     if isLoading {
       FeedSkeleton()
     } else if isError {
-      VStack {
-        RawText(
-          String(
-            localized: "compose.scheduled.loadError",
-            defaultValue: "We couldn't load your scheduled posts",
-          ),
-        )
-        .font("16")
-        .leading(.normal)
-        .textAlign(.center)
-        .foregroundStyle(.muted)
-        Button(Text(String(localized: "common.retry", defaultValue: "Retry")))
-        .onPress(onRetry)
-        .margin(.top, .lg)
-      }
-      .padding(.vertical, "48")
-      .padding(.horizontal, .xxxl)
-      .flex("1")
-      .justify(.center)
-      .align(.center)
+      EmptyState(
+        illustration: "unavailable",
+        title: String(
+          localized: "compose.scheduled.loadError",
+          defaultValue: "We couldn't load your scheduled posts",
+        ),
+        action: { label: String(localized: "common.retry"), onPress: onRetry },
+        containerStyle: { flex: 1, justifyContent: "center" },
+      )
     } else if posts.count == 0 {
       EmptyState(
         title: String(localized: "compose.scheduled.empty", defaultValue: "No scheduled posts"),
@@ -283,7 +272,7 @@ public struct ScheduledPostsList: View {
           localized: "compose.scheduled.emptyDescription",
           defaultValue: "Posts you schedule will wait here until it is time to publish them.",
         ),
-        sticker: "scheduledPosts",
+        illustration: "journal",
         containerStyle: { flex: 1, justifyContent: "center" },
       )
     } else {
