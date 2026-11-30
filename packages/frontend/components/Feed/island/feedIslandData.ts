@@ -88,6 +88,8 @@ export interface FeedIslandMedia {
 /** `ContentWarning`'s words, sent with a warned post only. */
 export interface FeedIslandWarningLabels {
   label: string;
+  /** The card's eyebrow, `uppercase` as React Native draws it. */
+  caps: string;
   show: string;
   hide: string;
 }
@@ -435,6 +437,7 @@ export function islandPost(shown: HydratedPost, options: IslandPostOptions = {})
           warningOpen: !gated,
           warningLabels: {
             label: says('post.contentWarning', 'Content warning'),
+            caps: says('post.contentWarning', 'Content warning').toLocaleUpperCase(),
             show: says('post.contentWarningShow', 'Show'),
             hide: says('post.contentWarningHide', 'Hide'),
           },

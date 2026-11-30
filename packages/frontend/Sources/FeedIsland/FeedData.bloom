@@ -64,6 +64,8 @@ public struct FeedMedia: Codable, Equatable {
 /// `ContentWarning`'s words.
 public struct WarningLabels: Codable, Equatable {
   public var label: String = "Content warning"
+  /// The card's eyebrow: the label in capitals (`uppercase`).
+  public var caps: String = "CONTENT WARNING"
   public var show: String = "Show"
   public var hide: String = "Hide"
 }

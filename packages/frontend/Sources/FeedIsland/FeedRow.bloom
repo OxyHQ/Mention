@@ -13,6 +13,8 @@ public let CONTEXT_DROP = 22.0
 /// PostItem's media box: at most 420 tall, at least 100 wide; a strip's cells 200 tall.
 let MEDIA_MAX = 420.0
 let MEDIA_MIN = 100.0
+/// `ContentWarning`'s glyph disc (`size-9`).
+let WARNING_DISC = 36.0
 let STRIP_HEIGHT = 200.0
 /// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
 let MUTE_SIZE = 32.0
@@ -263,7 +265,6 @@ struct MediaCover: View {
     // #191919: white at 0x19 / 0xff over black.
     .background(.white.opacity(0.098))
     .background(.black)
-    .label(tap)
     .onPress { onReveal() }
   }
 }
@@ -287,11 +288,11 @@ struct WarningGate: View {
     } else {
       HStack(alignment: .center, spacing: .md) {
         ZStack { Icon(.alert).size("18").foregroundStyle(.muted) }
-          .frame(width: "36", height: "36")
+          .frame(width: WARNING_DISC, height: WARNING_DISC)
           .background(.background)
           .corner(.full)
         VStack(alignment: .leading, spacing: .xxs) {
-          Text(labels.label).font(.xs).weight(.semibold).textCase(.uppercase).tracking(.wide).foregroundStyle(.muted)
+          Text(labels.caps).font(.xs).weight(.semibold).foregroundStyle(.muted)
           if !warning.isEmpty {
             Text(warning).font(.md).weight(.semibold).foregroundStyle(.foreground).lineLimit(3)
           }
@@ -310,7 +311,6 @@ struct WarningGate: View {
       .corner(.lg)
       .padding(.top, .xxs)
       .onPress { onToggle() }
-      .label("\(labels.label): \(warning). \(labels.show)")
     }
   }
 }
