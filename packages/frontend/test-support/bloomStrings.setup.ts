@@ -20,7 +20,6 @@ preferBloomLocale('en-US');
  * - a `t` that draws keys (`(key) => key`) is asked for each key, each `{name}` left for Bloom.
  */
 beforeAll(() => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const mocked = require('react-i18next') as Record<string, unknown>;
   if (mocked === jest.requireActual('react-i18next') || typeof mocked.useTranslation !== 'function')
     return;
