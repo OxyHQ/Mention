@@ -36,7 +36,10 @@ import { backoffDelayMs } from '../../utils/backoff';
  *  - a pause longer than {@link MAX_RETRY_WAIT_MS} is not waited out inside a
  *    request: the call fails fast with a `429` {@link XrpcError} until the pause
  *    ends, and the caller's own fail-soft path (a later sync tick, the next
- *    profile view) picks the work up again.
+ *    profile view) picks the work up again;
+ *  - a caller a person is waiting on asks once ({@link XrpcOptions.attempts}):
+ *    the host is paused all the same, and the wait the host asked for travels on
+ *    the error ({@link XrpcError.retryAfterMs}).
  */
 
 /** Time-to-first-byte + overall read deadline for an atproto GET. */
@@ -70,11 +73,19 @@ const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([429, 503]);
 /** A failed atproto GET (non-2xx upstream, transport error, or invalid body). */
 export class XrpcError extends Error {
   readonly status?: number;
-  constructor(message: string, status?: number) {
+  /** The wait a `429`/`503` asked for, when it named one. */
+  readonly retryAfterMs?: number;
+  constructor(message: string, status?: number, retryAfterMs?: number) {
     super(message);
     this.name = 'XrpcError';
     this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+export interface XrpcOptions {
+  /** Tries for one GET; {@link MAX_ATTEMPTS} unless a caller cannot wait. */
+  attempts?: number;
 }
 
 /**
@@ -170,12 +181,17 @@ function headerValue(value: string | string[] | undefined): string | undefined {
 }
 
 /** Common bounded GET used for both JSON and text reads. */
-async function safeGet(url: string, accept: string, maxBytes: number): Promise<Buffer> {
+async function safeGet(
+  url: string,
+  accept: string,
+  maxBytes: number,
+  { attempts = MAX_ATTEMPTS }: XrpcOptions = {},
+): Promise<Buffer> {
   const host = new URL(url).host;
   for (let attempt = 1; ; attempt++) {
     const pausedFor = (hostGates.get(host)?.pausedUntil ?? 0) - Date.now();
     if (pausedFor > MAX_RETRY_WAIT_MS) {
-      throw new XrpcError(`atproto host ${host} is rate limited; not retrying yet`, 429);
+      throw new XrpcError(`atproto host ${host} is rate limited; not retrying yet`, 429, pausedFor);
     }
     if (pausedFor > 0) await sleep(pausedFor);
 
@@ -188,17 +204,30 @@ async function safeGet(url: string, accept: string, maxBytes: number): Promise<B
     }
     if ('body' in outcome) return outcome.body;
 
-    const { status } = outcome;
-    if (!RETRYABLE_STATUSES.has(status) || attempt >= MAX_ATTEMPTS) {
+    const { status, retryAfterMs } = outcome;
+    if (!RETRYABLE_STATUSES.has(status)) {
       throw new XrpcError(`atproto GET ${url} returned ${status}`, status);
     }
-    const delay = outcome.retryAfterMs ?? backoffDelayMs(attempt - 1, { baseMs: BASE_BACKOFF_MS });
-    const pausedGate = gateFor(host);
-    pausedGate.pausedUntil = Math.max(pausedGate.pausedUntil, Date.now() + delay);
+    const delay = retryAfterMs ?? backoffDelayMs(attempt - 1, { baseMs: BASE_BACKOFF_MS });
+    if (attempt >= attempts) {
+      // A caller that asked once still leaves the pause behind for the others.
+      if (attempts < MAX_ATTEMPTS) pauseHost(host, delay);
+      throw new XrpcError(`atproto GET ${url} returned ${status}`, status, retryAfterMs);
+    }
+    pauseHost(host, delay);
     if (delay > MAX_RETRY_WAIT_MS) {
-      throw new XrpcError(`atproto GET ${url} returned ${status}; host paused`, status);
+      throw new XrpcError(
+        `atproto GET ${url} returned ${status}; host paused`,
+        status,
+        retryAfterMs,
+      );
     }
   }
+}
+
+function pauseHost(host: string, delayMs: number): void {
+  const gate = gateFor(host);
+  gate.pausedUntil = Math.max(gate.pausedUntil, Date.now() + delayMs);
 }
 
 /** One GET: the body on a 2xx, or the status (and any wait the host asked for). */
@@ -234,8 +263,8 @@ async function fetchOnce(
 }
 
 /** Fetch + parse a JSON document from `url`. Throws {@link XrpcError} on failure. */
-export async function safeGetJson<T = unknown>(url: string): Promise<T> {
-  const buffer = await safeGet(url, 'application/json', MAX_JSON_BYTES);
+export async function safeGetJson<T = unknown>(url: string, options?: XrpcOptions): Promise<T> {
+  const buffer = await safeGet(url, 'application/json', MAX_JSON_BYTES, options);
   try {
     return JSON.parse(buffer.toString('utf8')) as T;
   } catch {
@@ -252,6 +281,7 @@ export function xrpcGet<T = unknown>(
   host: string,
   nsid: string,
   params: XrpcParams = {},
+  options?: XrpcOptions,
 ): Promise<T> {
-  return safeGetJson<T>(buildXrpcUrl(host, nsid, params));
+  return safeGetJson<T>(buildXrpcUrl(host, nsid, params), options);
 }

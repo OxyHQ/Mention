@@ -143,6 +143,11 @@ describe('the view refresh', () => {
     expect(state.claim).not.toHaveBeenCalled();
   });
 
+  it('asks the AppView once, so a request is what a budget counted', async () => {
+    await view([await bluesky()]);
+    expect(state.bluesky.mock.calls[0][1]).toEqual({ attempts: 1 });
+  });
+
   it('reads Bluesky posts 25 to a request', async () => {
     const posts = Array.from({ length: 30 }, (_, index) => ({
       id: `unheld-${index}`,

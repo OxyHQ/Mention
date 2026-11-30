@@ -8,7 +8,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { hasActorKeyPair } from '../../db/federation/actorKeyPairRepository';
 import { getDb } from '../../db/postgres';
-import { federatedFollows } from '../../db/schema/federation';
+import { actorKeyPairs, federatedFollows } from '../../db/schema/federation';
 import { lookupOxyUsers, type OxyUserReadSource } from '../../utils/oxyUserLookup';
 
 /** Returns the ids among `ids` that are PROVABLY remote. Anything else is treated as local. */
@@ -94,6 +94,50 @@ async function hasLocalFootprint(oxyUserId: string): Promise<boolean> {
     .where(eq(federatedFollows.localUserId, oxyUserId))
     .limit(1);
   return rows.length > 0;
+}
+
+/**
+ * Which of these accounts' votes are mirrored from a network: every one NOT
+ * provably an account here. The reverse caution of
+ * {@link RemoteAccountClassifier}, for deciding what to count as done on Mention:
+ * a remote account taken for local is counted on top of its own network's total,
+ * for good.
+ *
+ * Local only when Oxy lists it as not federated, or, unlisted, it left a local
+ * footprint. Everything else is mirrored, with or without an actor row: Oxy lists
+ * no archived or restricted account, and the actor row of a gone account may be
+ * gone too. `null` when Oxy did not answer for every one of them (or in time).
+ */
+export async function classifyMirroredAccounts(
+  ids: readonly string[],
+  lookup: typeof lookupOxyUsers = boundedUserLookup(),
+): Promise<ReadonlySet<string> | null> {
+  const asked = [...new Set(ids)].filter(Boolean);
+  if (asked.length === 0) return new Set();
+  const answer = await lookup(asked, 'federation.origin_engagement').catch(() => null);
+  if (!answer || answer.failed.length > 0) return null;
+  const listed = new Map(
+    answer.found.map((user) => [
+      String(user.id),
+      user.type === 'federated' || user.isFederated === true,
+    ]),
+  );
+  const unlisted = asked.filter((id) => !listed.has(id));
+  const here = await withLocalFootprint(unlisted);
+  return new Set(asked.filter((id) => listed.get(id) ?? !here.has(id)));
+}
+
+/** The accounts among `ids` with a row only an account here leaves ({@link hasLocalFootprint}). */
+async function withLocalFootprint(ids: readonly string[]): Promise<ReadonlySet<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await getDb().execute<{ id: string }>(sql`
+    select ${actorKeyPairs.oxyUserId} as id from ${actorKeyPairs}
+    where ${actorKeyPairs.oxyUserId} = any(${sql.param(ids)}::text[])
+    union
+    select ${federatedFollows.localUserId} from ${federatedFollows}
+    where ${federatedFollows.localUserId} = any(${sql.param(ids)}::text[])
+  `);
+  return new Set(rows.map((row) => row.id));
 }
 
 /**
