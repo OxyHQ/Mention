@@ -718,9 +718,7 @@ class MtnFeedController {
       // A crawler's view of an empty profile imports nothing, so its page is not
       // kept for people: the next signed-out reader builds one and starts the import.
       const crawlerEmptyProfile =
-        viewer.crawler &&
-        foundPosts === 0 &&
-        firstAuthorPageOf(descriptor, cursor) !== undefined;
+        viewer.crawler && foundPosts === 0 && firstAuthorPageOf(descriptor, cursor) !== undefined;
 
       // Plan this page's recommendation-card placements. Pure, synchronous, and
       // I/O-free (it reads the already-truncated slices and the follow count the
