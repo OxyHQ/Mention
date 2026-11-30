@@ -1,5 +1,4 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -7,6 +6,7 @@ import {
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
+import type { TFunction } from 'i18next';
 import type { AccessibilityActionEvent } from 'react-native';
 import { EngagementAction, EngagementBar, EngagementGroup } from '@oxy.so/bloom/engagement-bar';
 import { RiArrowDownSLine } from '@oxy.so/bloom/icons/RiArrowDownSLine';
@@ -47,6 +47,7 @@ interface Engagement {
 
 interface Props {
   presentation?: 'post' | 'video';
+  t: TFunction;
   engagement: Engagement;
   isLiked?: boolean;
   isDownvoted?: boolean;
@@ -90,6 +91,7 @@ interface Props {
 }
 
 const PostActions: React.FC<Props> = ({
+  t,
   presentation = 'post',
   engagement,
   isLiked,
@@ -109,7 +111,6 @@ const PostActions: React.FC<Props> = ({
   isTranslated,
   isTranslating,
 }) => {
-  const { t } = useTranslation();
   const voteStyle = useVoteStyle();
 
   const likes = engagement?.likes ?? 0;

@@ -938,6 +938,7 @@ const VideoItem = memo<VideoItemProps>(
 
           {toElement(VStack(Embed(<PostActions
             presentation="video"
+            t={t}
             engagement={{
               ...item.engagement,
               replies: cachedActivePost?.engagement.replies ?? item.engagement.replies,

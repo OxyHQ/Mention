@@ -1248,6 +1248,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
 
               {!isNested && (
                 toElement(VStack(Embed(<PostActions
+                  t={t}
                   engagement={actionsEngagement}
                   isLiked={isLiked}
                   isDownvoted={isDownvoted}

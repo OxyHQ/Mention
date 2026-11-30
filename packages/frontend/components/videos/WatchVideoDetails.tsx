@@ -97,6 +97,7 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
   )), Embed(post.user.id && post.user.id !== user?.id ? (
     <FollowButton userId={post.user.id} username={handle ?? undefined} size="sm" />
   ) : null)).align('center').spacing('sm') : null, VStack(Embed(<PostActions
+    t={t}
     engagement={{
       likes: engagement.likes,
       replies: engagement.replies,
