@@ -8,11 +8,10 @@ import { Button } from '@oxy.so/bloom/button';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { EventEditor } from '@/components/Compose/EventEditor.bloom';
+import { LazyEventEditor } from '@/components/Compose/LazyEventEditor';
 import { eventsService } from '@/services/eventsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { EventState } from '@oxy.so/mention-contracts';
-import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Viewer-scoped data stays on the detail screen and never in the feed cache. */
 export default function EventScreen() {
@@ -254,25 +253,23 @@ function EventDetail({ id, viewerId, signIn }: { id: string; viewerId?: string; 
             )}
             {editing && (
               <>
-                {toElement(
-                  EventEditor({
-                    visible: true,
-                    name: editing.name,
-                    date: editing.date,
-                    location: editing.location ?? '',
-                    description: editing.description ?? '',
-                    onNameChange: (name) => setEditing({ ...editing, name }),
-                    onDateChange: (date) => setEditing({ ...editing, date }),
-                    onLocationChange: (location) => setEditing({ ...editing, location }),
-                    onDescriptionChange: (description) => setEditing({ ...editing, description }),
-                    capacity,
-                    onCapacityChange: setCapacity,
-                    onClose: () => setEditing(null),
-                    onSave: () => {
-                      if (!busy) mutation.mutate('edit');
-                    },
-                  }),
-                )}
+                <LazyEventEditor
+                  visible={true}
+                  name={editing.name}
+                  date={editing.date}
+                  location={editing.location ?? ''}
+                  description={editing.description ?? ''}
+                  onNameChange={(name) => setEditing({ ...editing, name })}
+                  onDateChange={(date) => setEditing({ ...editing, date })}
+                  onLocationChange={(location) => setEditing({ ...editing, location })}
+                  onDescriptionChange={(description) => setEditing({ ...editing, description })}
+                  capacity={capacity}
+                  onCapacityChange={setCapacity}
+                  onClose={() => setEditing(null)}
+                  onSave={() => {
+                    if (!busy) mutation.mutate('edit');
+                  }}
+                />
               </>
             )}
           </>

@@ -138,7 +138,7 @@ import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
 import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
-import { EventEditor } from '@/components/Compose/EventEditor.bloom';
+import { LazyEventEditor, useOpenedOnce } from '@/components/Compose/LazyEventEditor';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
@@ -612,6 +612,9 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   const [threadArticleDraftTitle, setThreadArticleDraftTitle] = useState('');
   const [threadArticleDraftBody, setThreadArticleDraftBody] = useState('');
   const [editingThreadEventId, setEditingThreadEventId] = useState<string | null>(null);
+  // Each event editor loads the first time it opens, then stays mounted so it closes as it opens.
+  const eventEditorOpened = useOpenedOnce(isEventEditorVisible);
+  const threadEventEditorOpened = useOpenedOnce(Boolean(editingThreadEventId));
   const [threadEventDraftName, setThreadEventDraftName] = useState('');
   const [threadEventDraftDate, setThreadEventDraftDate] = useState('');
   const [threadEventDraftLocation, setThreadEventDraftLocation] = useState('');
@@ -4339,23 +4342,24 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
             {t('events.manage', { defaultValue: 'Manage event details and attendance' })}
           </Button>
         )}
-        {toElement(
-          EventEditor({
-            capacity: eventDraftCapacity,
-            onCapacityChange: setEventDraftCapacity,
-            visible:
-              isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft),
-            name: eventDraftName,
-            date: eventDraftDate,
-            location: eventDraftLocation,
-            description: eventDraftDescription,
-            onNameChange: setEventDraftName,
-            onDateChange: setEventDraftDate,
-            onLocationChange: setEventDraftLocation,
-            onDescriptionChange: setEventDraftDescription,
-            onClose: closeEventEditor,
-            onSave: handleEventSave,
-          }),
+        {eventEditorOpened && (
+          <LazyEventEditor
+            capacity={eventDraftCapacity}
+            onCapacityChange={setEventDraftCapacity}
+            visible={
+              isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft)
+            }
+            name={eventDraftName}
+            date={eventDraftDate}
+            location={eventDraftLocation}
+            description={eventDraftDescription}
+            onNameChange={setEventDraftName}
+            onDateChange={setEventDraftDate}
+            onLocationChange={setEventDraftLocation}
+            onDescriptionChange={setEventDraftDescription}
+            onClose={closeEventEditor}
+            onSave={handleEventSave}
+          />
         )}
         {toElement(
           ArticleEditor({
@@ -4380,20 +4384,20 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
             onSave: saveVariantArticle,
           }),
         )}
-        {toElement(
-          EventEditor({
-            visible: Boolean(editingThreadEventId),
-            name: threadEventDraftName,
-            date: threadEventDraftDate,
-            location: threadEventDraftLocation,
-            description: threadEventDraftDescription,
-            onNameChange: setThreadEventDraftName,
-            onDateChange: setThreadEventDraftDate,
-            onLocationChange: setThreadEventDraftLocation,
-            onDescriptionChange: setThreadEventDraftDescription,
-            onClose: closeThreadEventEditor,
-            onSave: saveThreadEvent,
-          }),
+        {threadEventEditorOpened && (
+          <LazyEventEditor
+            visible={Boolean(editingThreadEventId)}
+            name={threadEventDraftName}
+            date={threadEventDraftDate}
+            location={threadEventDraftLocation}
+            description={threadEventDraftDescription}
+            onNameChange={setThreadEventDraftName}
+            onDateChange={setThreadEventDraftDate}
+            onLocationChange={setThreadEventDraftLocation}
+            onDescriptionChange={setThreadEventDraftDescription}
+            onClose={closeThreadEventEditor}
+            onSave={saveThreadEvent}
+          />
         )}
         {/* Who one box's post is by. Opened from that box's avatar — the thing
             that already shows the answer. */}
