@@ -7,7 +7,7 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
-import { isSensitivePost } from '../../../../mtn/feed/feedSafety';
+import { isSensitivePost, isViewersStoredPost } from '../../../../mtn/feed/feedSafety';
 import {
   buildBehaviorSets,
   type BehaviorSets,
@@ -75,10 +75,8 @@ export function negativePenalty(
   // viewers — short-circuit to 0 so the post can never surface. When the viewer
   // has explicitly opted in to sensitive content, skip this guard so the post
   // ranks normally (it keeps its sensitive flag for client-side blur/CW).
-  // A reader's own post is never withheld from them (a ranked Following page
-  // holds it); recommendation feeds drop it at their own `safety` filter.
-  const own = Boolean(userId) && post.oxyUserId === userId;
-  if (!showSensitiveContent && !own && isSensitivePost(post)) {
+  // A reader's own post is never withheld from them.
+  if (!showSensitiveContent && !isViewersStoredPost(post, userId) && isSensitivePost(post)) {
     return 0;
   }
 

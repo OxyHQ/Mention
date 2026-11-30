@@ -12,12 +12,19 @@ function Probe(props: Props) {
 }
 
 let tree: TestRenderer.ReactTestRenderer;
-const render = (props: Partial<Props> = {}) =>
+const commit = (props: Partial<Props> = {}) =>
   act(() => {
     const element = <Probe {...IDLE} {...props} />;
     if (tree) tree.update(element);
     else tree = TestRenderer.create(element);
   });
+/** The render, then the later task the request leaves on. */
+const render = (props: Partial<Props> = {}) => {
+  commit(props);
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
+};
 /** One page that arrived empty: the feed read, then went idle again. */
 const emptyPage = (props: Partial<Props> = {}) => {
   render({ ...props, isLoading: true });
@@ -27,15 +34,47 @@ const emptyPage = (props: Partial<Props> = {}) => {
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
-beforeEach(() => loadMore.mockClear());
+beforeEach(() => {
+  jest.useFakeTimers();
+  loadMore.mockReset();
+});
 afterEach(() => {
   act(() => tree.unmount());
   tree = undefined as unknown as TestRenderer.ReactTestRenderer;
+  jest.useRealTimers();
 });
 
 it('asks for the next page of an empty list that continues', () => {
   render();
   expect(loadMore).toHaveBeenCalledTimes(1);
+});
+
+it('asks only after the caller has released its own gate', () => {
+  let busy = true;
+  const refused: boolean[] = [];
+  loadMore.mockImplementation(() => refused.push(busy));
+
+  commit();
+  // What a store-backed caller does once its fetch returns.
+  busy = false;
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
+
+  expect(refused).toEqual([false]);
+});
+
+it('reads on when a page starts and ends between two renders', async () => {
+  loadMore.mockResolvedValue(undefined);
+  commit();
+  for (let page = 0; page < MAX_EMPTY_PAGE_ADVANCES * 2; page += 1) {
+    // Nothing the hook is told changes: only its own request returns.
+    await act(async () => {
+      await jest.runOnlyPendingTimersAsync();
+    });
+  }
+
+  expect(loadMore).toHaveBeenCalledTimes(MAX_EMPTY_PAGE_ADVANCES);
 });
 
 it.each([

@@ -39,6 +39,10 @@ vi.mock('../../utils/privacyHelpers', async (importOriginal) => ({
   getBlockedUserIds: vi.fn(async () => []),
   getRestrictedUserIds: vi.fn(async () => []),
 }));
+vi.mock('../../connectors/activitypub/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../connectors/activitypub/constants')>()),
+  FEDERATION_ENABLED: true,
+}));
 vi.mock('../../services/accounts/userSummaryCache', () => ({
   mget: vi.fn(async () => new Map()),
   mset: vi.fn(async () => undefined),
@@ -62,6 +66,15 @@ import { postHydrationService } from '../../services/posts/PostHydrationService'
 import { getPostsByHashtag, getPostsByTopic } from '../../controllers/posts/readPosts';
 import { feedController } from '../../controllers/feed.controller';
 import listRoutes from '../../routes/lists';
+import connectorRoutes from '../../connectors/connectors.routes';
+import {
+  getNearbyPosts,
+  getNearbyPostsBothLocations,
+  getPostsInArea,
+} from '../../controllers/posts/geo';
+import { getPosts } from '../../controllers/posts/readPosts';
+import { posts } from '../../db/schema/posts';
+import { clearFederationScope, federationScope, seedActor } from '../helpers/federationFixtures';
 import customFeedsRoutes from '../../routes/customFeeds.routes';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 
@@ -84,6 +97,20 @@ app.get('/feed/quotes/:postId', feedController.getQuotesFeed.bind(feedController
 app.get('/feed/user/:userId/pinned', feedController.getPinnedPost.bind(feedController));
 app.use('/lists', listRoutes);
 app.use('/feeds', customFeedsRoutes);
+app.use('/federation', connectorRoutes);
+app.get('/posts', getPosts);
+app.get('/posts/nearby', getNearbyPosts);
+app.get('/posts/nearby-all', getNearbyPostsBothLocations);
+app.get('/posts/in-area', getPostsInArea);
+
+/** A point no other suite's fixtures sit on, so a radius read finds only these. */
+const LAT = -49.3312;
+const LNG = 69.3481;
+const remote = federationScope('timeline-gate');
+let actorUri: string;
+/** The pinned post of each of these accounts. */
+const PINNED_FLAGGED = scope.user('pinned-flagged');
+const PINNED_EMBEDDING = scope.user('pinned-embedding');
 
 let listId: string;
 let feedId: string;
@@ -139,6 +166,37 @@ beforeAll(async () => {
     .returning({ id: customFeeds.id });
   feedId = feed.id;
 
+  // Everything seeded so far also sits on one spot of the map.
+  await getDb()
+    .update(posts)
+    .set({ contentLocationLatitude: LAT, contentLocationLongitude: LNG })
+    .where(inArray(posts.id, Object.values(ids)));
+
+  const actor = await seedActor(remote);
+  actorUri = actor.uri;
+  const fromActor = (name: string) => ({
+    oxyUserId: scope.user('remote'),
+    hashtags: [],
+    postClassification: {},
+    federation: { activityId: `${actorUri}/statuses/${name}` },
+  });
+  await seed('actorPlain', fromActor('plain'));
+  await seed('actorFlagged', { ...fromActor('flagged'), metadata: { isSensitive: true } });
+  await seed('actorQuote', { ...fromActor('quote'), quoteOf: classified });
+
+  const pinned = { hashtags: [], postClassification: {} };
+  await seed('pinnedFlagged', {
+    ...pinned,
+    oxyUserId: PINNED_FLAGGED,
+    metadata: { isPinned: true, isSensitive: true },
+  });
+  await seed('pinnedEmbedding', {
+    ...pinned,
+    oxyUserId: PINNED_EMBEDDING,
+    metadata: { isPinned: true },
+    quoteOf: classified,
+  });
+
   mocks.run.mockImplementation(async (_definition, context: { currentUserId?: string }) => {
     const records = await loadPostRecords(Object.values(ids));
     const items = await postHydrationService.hydratePosts(records, {
@@ -170,6 +228,7 @@ afterAll(async () => {
     .delete(customFeeds)
     .where(inArray(customFeeds.id, [feedId]));
   await clearPostScope(scope);
+  await clearFederationScope(remote);
   await closePostgres();
 });
 
@@ -222,10 +281,85 @@ describe.each(TIMELINES)('the timeline of %s', (_label, path, key) => {
   });
 });
 
+describe.each([
+  ['nearby', `/posts/nearby?lat=${LAT}&lng=${LNG}&radius=500`],
+  ['nearby on either location', `/posts/nearby-all?lat=${LAT}&lng=${LNG}&radius=500`],
+  [
+    'in an area',
+    `/posts/in-area?north=${LAT + 0.01}&south=${LAT - 0.01}&east=${LNG + 0.01}&west=${LNG - 0.01}`,
+  ],
+])('the posts %s', (_label, path) => {
+  it('serve a signed-out reader no sensitive post, direct or embedded', async () => {
+    expect(await served(path, 'posts')).toEqual(['plain']);
+  });
+
+  it('serve a viewer without the opt-in their own posts too', async () => {
+    viewerId = VIEWER;
+
+    expect(await served(path, 'posts')).toEqual(['ownQuote', 'ownSensitive', 'plain']);
+  });
+});
+
+describe('the posts of a remote actor', () => {
+  const path = () => `/federation/actor/posts?uri=${encodeURIComponent(actorUri)}`;
+
+  it('serve a reader without the opt-in no sensitive post, direct or embedded', async () => {
+    expect(await served(path(), 'posts')).toEqual(['actorPlain']);
+  });
+
+  it('serve everything to a viewer who opted in', async () => {
+    viewerId = VIEWER;
+    await getDb()
+      .insert(userSettings)
+      .values({ oxyUserId: VIEWER, privacyShowSensitiveContent: true });
+
+    expect(await served(path(), 'posts')).toEqual(['actorFlagged', 'actorPlain', 'actorQuote']);
+  });
+});
+
+describe.each([
+  ['a sensitive post', PINNED_FLAGGED, 'pinnedFlagged'],
+  ['a quote of a sensitive post', PINNED_EMBEDDING, 'pinnedEmbedding'],
+])('a pinned %s', (_label, owner, name) => {
+  const pinnedFor = async () =>
+    (await request(app).get(`/feed/user/${owner}/pinned`).expect(200)).body.item?.id ?? null;
+
+  it('is not served without the opt-in', async () => {
+    expect(await pinnedFor()).toBeNull();
+    viewerId = VIEWER;
+    expect(await pinnedFor()).toBeNull();
+  });
+
+  it('is served to its author and to a viewer who opted in', async () => {
+    viewerId = owner;
+    expect(await pinnedFor()).toBe(ids[name]);
+
+    viewerId = VIEWER;
+    await getDb()
+      .insert(userSettings)
+      .values({ oxyUserId: VIEWER, privacyShowSensitiveContent: true });
+    expect(await pinnedFor()).toBe(ids[name]);
+  });
+});
+
+describe('the public post list', () => {
+  it('serves a signed-out reader no sensitive post', async () => {
+    // A shared table: only what this suite seeded is judged.
+    const res = await request(app).get('/posts?limit=100').expect(200);
+    const shown = new Set((res.body.posts as Array<{ id: string }>).map((post) => post.id));
+
+    expect(shown.has(ids.actorPlain)).toBe(true);
+    for (const name of ['actorFlagged', 'actorQuote', 'pinnedFlagged', 'pinnedEmbedding'])
+      expect(shown.has(ids[name])).toBe(false);
+  });
+});
+
 describe('a post’s quotes', () => {
-  it('are not emptied by the sensitive post the reader opened', async () => {
+  it('are all listed: the reader opened the post and asked for them', async () => {
     expect(await served(`/feed/quotes/${ids.classified}`, 'items')).toEqual([
+      'actorQuote',
       'ownQuote',
+      'pinnedEmbedding',
       'quoteOfClassified',
     ]);
   });

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Pages read on the reader's behalf before an empty list is left as it is. */
 export const MAX_EMPTY_PAGE_ADVANCES = 4;
@@ -28,6 +28,9 @@ export function useAdvancePastEmptyPages({
   loadMore: () => unknown;
 }): void {
   const budget = useRef({ feedKey, used: 0 });
+  // Requests of ours that have returned. A page can start and finish between two
+  // renders, leaving every flag below as it was; this still moves.
+  const [returned, setReturned] = useState(0);
   const loadMoreRef = useRef(loadMore);
   useEffect(() => {
     loadMoreRef.current = loadMore;
@@ -36,7 +39,16 @@ export function useAdvancePastEmptyPages({
     if (!empty || budget.current.feedKey !== feedKey) budget.current = { feedKey, used: 0 };
     if (!empty || !hasMore || isLoading || failed) return;
     if (budget.current.used >= MAX_EMPTY_PAGE_ADVANCES) return;
-    budget.current.used += 1;
-    void loadMoreRef.current();
-  }, [feedKey, empty, hasMore, isLoading, failed]);
+    // Asked on a later task: a store announces a page before the call that fetched
+    // it has returned, so the caller's own in-flight gate may still be closed.
+    const timer = setTimeout(async () => {
+      budget.current.used += 1;
+      try {
+        await loadMoreRef.current();
+      } finally {
+        setReturned((count) => count + 1);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [feedKey, empty, hasMore, isLoading, failed, returned]);
 }

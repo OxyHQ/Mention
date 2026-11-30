@@ -1179,12 +1179,10 @@ class FeedController {
         publicReferencesOnly: true,
         includeLinkMetadata: true,
       });
-      // The quoted post is the one the reader opened: a sensitive subject does
-      // not empty its own quotes page.
-      const items = await withholdSensitivePosts(
-        hydrated.filter((post) => post?.id && post.user?.id),
-        { viewerId: currentUserId, openedPostId: postId },
-      );
+      // Not gated per viewer: the reader opened this post and asked for its
+      // quotes, as its replies, and the app covers what is warned. The quote
+      // count on the post then matches the list.
+      const items = hydrated.filter((post) => post?.id && post.user?.id);
       const anchor = hasMore ? slicedPosts[slicedPosts.length - 1] : undefined;
       const nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
 

@@ -18,7 +18,7 @@ import {
 } from '@mention/shared-types';
 import type { CrosspostProvenance, LaneSummary } from '@mention/shared-types';
 import { networkLabel, type CrosspostVariantRow } from '../PostEquivalenceService';
-import { isSensitivePost } from '../../../mtn/feed/feedSafety';
+import { isFirmlySensitivePost } from '../../../mtn/feed/feedSafety';
 import type { PostImportHydration } from '../../../db/imports/postImportRepository';
 import { disclosesWriters } from '../../accounts/channelWriterDisclosure';
 import { resolveMediaItems } from '../../../utils/mediaResolver';
@@ -272,10 +272,10 @@ export async function buildPostSummary(params: {
     // boolean the feed is the main consumer of. The edit HISTORY is not
     // exposed anywhere — only the fact.
     isEdited: Boolean(post.isEdited),
-    // The effective verdict, not the author's flag alone: the classifier's, the
-    // origin's and an adult hashtag count too, so the server's per-viewer gate
-    // and every client cover judge one signal.
-    isSensitive: isSensitivePost(post),
+    // Not the author's flag alone: the origin's, the classifier's and an explicit
+    // adult hashtag count too, so the server's per-viewer gate and every client
+    // cover judge one signal.
+    isSensitive: isFirmlySensitivePost(post),
     // Content-warning label from the federated source (Mastodon `summary`), or
     // the one an IMPORTED post carried on its platform (a native post has no CW
     // text of its own, so the import ledger keeps it). The frontend renders it

@@ -8,7 +8,7 @@
 import { PostType, MtnConfig, isRepostType } from '@mention/shared-types';
 import type { ForYouFeedTuning, PostContent } from '@mention/shared-types';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
-import { hasFederatedContentWarning, isSensitivePost } from '../../feedSafety';
+import { hasFederatedContentWarning, isSensitivePost, isViewersStoredPost } from '../../feedSafety';
 import { isFallbackUserSummary } from '../../../../services/posts/PostHydrationService';
 import type { CachedUserSummary } from '../../../../services/accounts/userSummaryCache';
 import { detectLowEffort } from '../../../../services/moderation/contentClassification/lowEffort';
@@ -311,17 +311,16 @@ function authorAccountAgeMs(post: CandidatePost, ctx: FeedEngineContext): number
 
 /**
  * `safety`: the single sensitive/NSFW gate (wraps {@link feedSafety}). Drops
- * sensitive posts; where the definition honours the viewer's preference
- * (`allowViewerPreference`), an opted-in viewer keeps them, and every viewer
- * keeps their own.
+ * sensitive posts, except the viewer's own; where the definition honours the
+ * viewer's preference (`allowViewerPreference`), an opted-in viewer keeps them
+ * all. A source that excludes them in its own query is not affected.
  */
 export const safetyFilter: FilterModule = {
   id: 'safety',
   kind: 'filter',
   keep: (post, ctx, params) =>
-    (params.allowViewerPreference === true &&
-      (ctx.showSensitiveContent === true ||
-        (Boolean(ctx.currentUserId) && post.oxyUserId === ctx.currentUserId))) ||
+    (params.allowViewerPreference === true && ctx.showSensitiveContent === true) ||
+    isViewersStoredPost(post, ctx.currentUserId) ||
     !isSensitivePost(post),
 };
 

@@ -419,6 +419,23 @@ describe('GET /notifications sensitive-content gating', () => {
     },
   );
 
+  it('embeds a quote whose quoted post only carries an ambiguous adult hashtag', async () => {
+    const viewer = viewerId();
+    const quotedId = await seedReferencedPost('a blue tit at the feeder', {
+      hashtags: ['tits'],
+      postClassification: { sensitive: true },
+    });
+    const quoteId = await seedReferencedPost('look at this', { quoteOf: quotedId });
+    await seedNotification(viewer, 'post', quoteId);
+
+    const body = await fetchPage(viewer);
+
+    expect(body.notifications[0].post).toMatchObject({
+      id: quoteId,
+      quotedPost: { metadata: { isSensitive: false } },
+    });
+  });
+
   it('keeps the preview when somebody quotes the viewer’s own sensitive post', async () => {
     const viewer = viewerId();
     const mine = await seedReferencedPost(SENSITIVE_TEXT, {

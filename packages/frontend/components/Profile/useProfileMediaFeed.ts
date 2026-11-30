@@ -101,7 +101,7 @@ export function useProfileMediaFeed({
     if (!activeFeed || activeFeed.isLoading || !activeFeed.hasMore || !activeFeed.nextCursor)
       return;
 
-    void fetchUserFeed(userId, {
+    return fetchUserFeed(userId, {
       type,
       cursor: activeFeed.nextCursor,
       limit: type === 'posts' ? PROFILE_POSTS_FEED_LIMIT : PROFILE_MEDIA_FEED_LIMIT,

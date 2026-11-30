@@ -166,9 +166,6 @@ describe('reaching the end of a page', () => {
     act(() => {
       renderer = TestRenderer.create(<Feed type="for_you" />);
     });
-    // A feed with no rows reads on by itself (`useAdvancePastEmptyPages`);
-    // what is measured here is the list reaching its end.
-    mockLoadMore.mockClear();
   }
 
   afterEach(() => {

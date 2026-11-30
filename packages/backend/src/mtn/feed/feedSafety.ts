@@ -32,7 +32,12 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { inList, qualified } from '@oxy.so/db';
 import { posts } from '../../db/schema/posts';
-import { NSFW_HASHTAGS, isNsfwHashtag } from '../../services/moderation/contentClassification/nsfw';
+import { postAuthorships } from '../../db/schema/postContent';
+import {
+  NSFW_HASHTAGS,
+  isExplicitAdultHashtag,
+  isNsfwHashtag,
+} from '../../services/moderation/contentClassification/nsfw';
 
 /**
  * Excludes sensitive posts from `posts`.
@@ -108,7 +113,7 @@ export function discoverySafeSql(): SQL {
  */
 export interface FeedSafetyPostShape {
   hashtags?: string[];
-  postClassification?: { sensitive?: boolean | null };
+  postClassification?: { sensitive?: boolean | null; hashtagsNorm?: string[] };
   metadata?: { isSensitive?: boolean | null };
   federation?: { sensitive?: boolean | null; spoilerText?: string | null };
 }
@@ -138,12 +143,66 @@ export function isSensitivePost(post: FeedSafetyPostShape | null | undefined): b
 }
 
 /**
+ * Whether a post is marked sensitive firmly enough to be COVERED, or withheld
+ * from a reader on a page they chose — hydration's `metadata.isSensitive`.
+ * Narrower than {@link isSensitivePost}, which gates discovery:
+ *
+ *   - the author's flag or the origin's counts, and so does a hashtag that only
+ *     means adult content ({@link isExplicitAdultHashtag});
+ *   - the classifier's verdict counts unless an ambiguous hashtag is all that can
+ *     explain it. Stage A writes `sensitive` for any listed hashtag, so on a post
+ *     tagged `#cam` or `#tits` that verdict says nothing more than the tag does.
+ */
+export function isFirmlySensitivePost(post: FeedSafetyPostShape | null | undefined): boolean {
+  if (!post) return false;
+  if (post.metadata?.isSensitive === true || post.federation?.sensitive === true) return true;
+  const tags = [...(post.hashtags ?? []), ...(post.postClassification?.hashtagsNorm ?? [])];
+  if (tags.some(isExplicitAdultHashtag)) return true;
+  return post.postClassification?.sensitive === true && !tags.some(isNsfwHashtag);
+}
+
+/** The stored fields that say a post is a viewer's own. */
+export interface AuthoredPostShape {
+  oxyUserId?: string | null;
+  writtenByOxyUserId?: string | null;
+  authorship?: ReadonlyArray<{ oxyUserId: string; status: string }>;
+}
+
+/** Whether this stored post is the viewer's: author, channel writer or accepted collaborator. */
+export function isViewersStoredPost(
+  post: AuthoredPostShape,
+  viewerId: string | undefined,
+): boolean {
+  if (!viewerId) return false;
+  return (
+    post.oxyUserId === viewerId ||
+    post.writtenByOxyUserId === viewerId ||
+    post.authorship?.some(
+      (entry) => entry.oxyUserId === viewerId && entry.status === 'accepted',
+    ) === true
+  );
+}
+
+/** {@link isViewersStoredPost} as a clause over `posts`. */
+export function viewersPostSql(viewerId: string): SQL {
+  return sql`(
+    ${qualified(posts.oxyUserId)} = ${viewerId}
+    or ${qualified(posts.writtenByOxyUserId)} = ${viewerId}
+    or exists (
+      select 1 from ${postAuthorships}
+      where ${qualified(postAuthorships.postId)} = ${qualified(posts.id)}
+        and ${qualified(postAuthorships.oxyUserId)} = ${viewerId}
+        and ${qualified(postAuthorships.status)} = 'accepted'
+    )
+  )`;
+}
+
+/**
  * The part of a HYDRATED post {@link showsSensitivePost} reads: its own flag, who
  * wrote it, and every post embedded in it. `metadata.isSensitive` is hydration's
- * effective verdict ({@link isSensitivePost} over the stored record).
+ * verdict ({@link isFirmlySensitivePost} over the stored record).
  */
 export interface RenderedPostSafetyShape {
-  id?: string;
   metadata?: { isSensitive?: boolean | null };
   user?: { id?: string };
   viewerState?: { isOwner?: boolean; isCollaborator?: boolean };
@@ -157,11 +216,6 @@ export interface SensitiveViewer {
   viewerId?: string;
   /** Accounts the viewer operates (a channel's posts are theirs to read). */
   operatedAccountIds?: ReadonlySet<string>;
-  /**
-   * A post the viewer opened themselves, whose own list this page is (a post's
-   * quotes): embedding it is no reason to withhold anything.
-   */
-  openedPostId?: string;
 }
 
 /** Whether the viewer wrote this post: as author, collaborator or account operator. */
@@ -187,7 +241,6 @@ export function showsSensitivePost(
   viewer: SensitiveViewer = {},
 ): boolean {
   if (!post || isViewersOwnPost(post, viewer)) return false;
-  if (viewer.openedPostId !== undefined && post.id === viewer.openedPostId) return false;
   return (
     post.metadata?.isSensitive === true ||
     showsSensitivePost(post.originalPost, viewer) ||

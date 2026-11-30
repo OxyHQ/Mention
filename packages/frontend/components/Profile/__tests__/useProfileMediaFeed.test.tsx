@@ -32,6 +32,9 @@ function mount() {
   act(() => {
     tree = TestRenderer.create(<Probe />);
   });
+  act(() => {
+    jest.runOnlyPendingTimers();
+  });
   act(() => tree.unmount());
   return mockFetch.mock.calls.map(([, request]) => [request.type, request.cursor]);
 }
@@ -39,7 +42,9 @@ function mount() {
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
+afterEach(() => jest.useRealTimers());
 beforeEach(() => {
+  jest.useFakeTimers();
   mockFetch.mockClear();
   delete mockFeeds.media;
   delete mockFeeds.posts;

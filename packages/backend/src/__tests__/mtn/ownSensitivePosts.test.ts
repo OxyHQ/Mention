@@ -17,8 +17,12 @@ describe('the safety filter and the viewer’s own post', () => {
     expect(keeps('other', true)).toBe(false);
   });
 
-  it('stays strict on a recommendation feed, and for a signed-out reader', () => {
-    expect(keeps('me', false)).toBe(false);
+  it('keeps it too where the definition ignores that preference, as a custom feed does', () => {
+    expect(keeps('me', false)).toBe(true);
+    expect(keeps('other', false)).toBe(false);
+  });
+
+  it('exempts nothing for a signed-out reader', () => {
     expect(keeps('', true, {} as never)).toBe(false);
   });
 

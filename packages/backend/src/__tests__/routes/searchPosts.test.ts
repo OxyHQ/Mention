@@ -948,3 +948,27 @@ describe('GET /search — a sensitive post embedded in a result', () => {
     expect((await idsFor({ query: TERM })).sort()).toEqual([plain.id, quote.id].sort());
   });
 });
+
+describe('GET /search — the viewer’s own sensitive posts', () => {
+  it('finds them without the opt-in, as author or collaborator, and nobody else’s', async () => {
+    const flagged = { metadata: { isSensitive: true } };
+    const mine = await seedPost(scope, {
+      content: body('my own'),
+      oxyUserId: VIEWER,
+      authorship: [{ oxyUserId: VIEWER, role: 'owner', status: 'accepted' }],
+      ...flagged,
+    });
+    const shared = await seedPost(scope, {
+      content: body('written together'),
+      authorship: [
+        { oxyUserId: scope.user('author'), role: 'owner', status: 'accepted' },
+        { oxyUserId: VIEWER, role: 'collaborator', status: 'accepted' },
+      ],
+      ...flagged,
+    });
+    await seedPost(scope, { content: body('somebody else'), ...flagged });
+
+    expect((await idsFor({ query: TERM })).sort()).toEqual([mine.id, shared.id].sort());
+    expect(await idsFor({ query: TERM }, anonApp)).toEqual([]);
+  });
+});

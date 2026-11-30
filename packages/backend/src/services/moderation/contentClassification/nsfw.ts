@@ -52,6 +52,35 @@ export const NSFW_HASHTAGS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The part of {@link NSFW_HASHTAGS} with no ordinary use outside adult content.
+ *
+ * The whole list keeps posts out of DISCOVERY, where leaving out a bird, a car
+ * or a webcam post costs a recommendation. Only these may also COVER a post or
+ * withhold it from a reader who chose the page it is on: the rest (`adult`,
+ * `sexy`, `sex`, `pornography`, `xxx`, `nude`, `naked`, `r34`, `boobs`, `tits`,
+ * `ass`, `fetish`, `cam`, `escort`, `18plus`) have everyday meanings.
+ */
+export const EXPLICIT_ADULT_HASHTAGS: ReadonlySet<string> = new Set([
+  'nsfw',
+  'adultcontent',
+  'erotic',
+  'erotica',
+  'porn',
+  'porno',
+  'nudes',
+  'nudity',
+  'onlyfans',
+  'lewd',
+  'hentai',
+  'rule34',
+  'milf',
+  'bdsm',
+  'camgirl',
+  'nsfwart',
+  'nsfwtwitter',
+]);
+
+/**
  * Normalizes a raw hashtag to the slug form used by {@link NSFW_HASHTAGS}:
  * trims, lowercases, and strips a leading `#`. Returns an empty string for
  * nullish input.
@@ -74,4 +103,9 @@ function normalizeHashtagSlug(hashtag: string | null | undefined): string {
 export function isNsfwHashtag(hashtag: string | null | undefined): boolean {
   const slug = normalizeHashtagSlug(hashtag);
   return slug.length > 0 && NSFW_HASHTAGS.has(slug);
+}
+
+/** Whether a hashtag is on {@link EXPLICIT_ADULT_HASHTAGS}. */
+export function isExplicitAdultHashtag(hashtag: string | null | undefined): boolean {
+  return EXPLICIT_ADULT_HASHTAGS.has(normalizeHashtagSlug(hashtag));
 }

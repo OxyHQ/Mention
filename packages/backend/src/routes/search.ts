@@ -20,7 +20,7 @@ import { PostVisibility } from '@mention/shared-types';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../utils/chronoCursor';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl } from '../connectors/shared/url';
-import { discoverySafeSql, showsSensitivePost } from '../mtn/feed/feedSafety';
+import { discoverySafeSql, showsSensitivePost, viewersPostSql } from '../mtn/feed/feedSafety';
 import { notCollapsedCrosspostSql } from '../utils/feedQueryBuilder';
 import {
   loadMuteWords,
@@ -296,7 +296,11 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // viewer's page is filled with results they can actually see. Same clause the
       // ranked/discovery feeds use — `mtn/feed/feedSafety` is the one definition of
       // "sensitive", never re-implemented here.
-      if (!showSensitiveContent) conditions.push(discoverySafeSql());
+      // Their own posts are never among what is excluded.
+      if (!showSensitiveContent) {
+        const safe = discoverySafeSql();
+        conditions.push(currentUserId ? sql`(${safe} or ${viewersPostSql(currentUserId)})` : safe);
+      }
 
       // --- Operator-based filters ---
 

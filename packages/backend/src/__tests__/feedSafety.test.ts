@@ -6,7 +6,13 @@ import {
   isDiscoverable,
   filterDiscoverable,
   showsSensitivePost,
+  isFirmlySensitivePost,
+  isViewersStoredPost,
 } from '../mtn/feed/feedSafety';
+import {
+  EXPLICIT_ADULT_HASHTAGS,
+  NSFW_HASHTAGS,
+} from '../services/moderation/contentClassification/nsfw';
 
 /**
  * Unit coverage for the SINGLE shared feed-safety module. Every feed/ranking
@@ -127,12 +133,75 @@ describe('feedSafety — showsSensitivePost never withholds the viewer’s own p
   it('exempts nothing for a viewer who is signed out', () => {
     expect(showsSensitivePost({ ...theirs, viewerState: { isOwner: true } })).toBe(true);
   });
+});
 
-  it('does not judge the post the viewer opened where another embeds it', () => {
-    const quote = { user: { id: 'other' }, metadata: {}, quotedPost: theirs };
-    expect(showsSensitivePost(quote, { openedPostId: 'x' })).toBe(false);
+/** Listed tags that also have an everyday meaning. */
+const AMBIGUOUS = [
+  '18plus',
+  'adult',
+  'ass',
+  'boobs',
+  'cam',
+  'escort',
+  'fetish',
+  'naked',
+  'nude',
+  'pornography',
+  'r34',
+  'sex',
+  'sexy',
+  'tits',
+  'xxx',
+];
+
+describe('feedSafety — which adult hashtags may cover a post', () => {
+  it('splits the discovery list into explicit and ambiguous, with nothing left over', () => {
+    expect([...EXPLICIT_ADULT_HASHTAGS].filter((tag) => !NSFW_HASHTAGS.has(tag))).toEqual([]);
+    expect([...NSFW_HASHTAGS].filter((tag) => !EXPLICIT_ADULT_HASHTAGS.has(tag)).sort()).toEqual(
+      AMBIGUOUS,
+    );
+  });
+
+  it.each(AMBIGUOUS)('leaves #%s to discovery alone', (tag) => {
+    // What the classifier stores for any listed tag.
+    const post = {
+      hashtags: [tag],
+      postClassification: { sensitive: true, hashtagsNorm: [tag] },
+    };
+    expect(isSensitivePost(post)).toBe(true);
+    expect(isFirmlySensitivePost(post)).toBe(false);
+  });
+
+  it.each([...EXPLICIT_ADULT_HASHTAGS])('covers a post tagged #%s', (tag) => {
+    expect(isFirmlySensitivePost({ hashtags: [tag] })).toBe(true);
+    expect(isFirmlySensitivePost({ postClassification: { hashtagsNorm: [tag] } })).toBe(true);
+  });
+
+  it('still covers an ambiguously tagged post that is flagged for itself', () => {
+    expect(isFirmlySensitivePost({ hashtags: ['cam'], metadata: { isSensitive: true } })).toBe(
+      true,
+    );
+    expect(isFirmlySensitivePost({ hashtags: ['cam'], federation: { sensitive: true } })).toBe(
+      true,
+    );
+  });
+
+  it('takes the classifier’s word where no ambiguous tag explains it', () => {
+    expect(isFirmlySensitivePost({ postClassification: { sensitive: true } })).toBe(true);
     expect(
-      showsSensitivePost({ ...quote, metadata: { isSensitive: true } }, { openedPostId: 'x' }),
+      isFirmlySensitivePost({ hashtags: ['art'], postClassification: { sensitive: true } }),
     ).toBe(true);
+  });
+});
+
+describe('feedSafety — isViewersStoredPost', () => {
+  it('knows an author, a channel writer and an accepted collaborator', () => {
+    expect(isViewersStoredPost({ oxyUserId: 'me' }, 'me')).toBe(true);
+    expect(isViewersStoredPost({ writtenByOxyUserId: 'me' }, 'me')).toBe(true);
+    const invited = (status: string) => ({ authorship: [{ oxyUserId: 'me', status }] });
+    expect(isViewersStoredPost(invited('accepted'), 'me')).toBe(true);
+    expect(isViewersStoredPost(invited('pending'), 'me')).toBe(false);
+    expect(isViewersStoredPost({ oxyUserId: 'other' }, 'me')).toBe(false);
+    expect(isViewersStoredPost({ oxyUserId: undefined }, undefined)).toBe(false);
   });
 });
