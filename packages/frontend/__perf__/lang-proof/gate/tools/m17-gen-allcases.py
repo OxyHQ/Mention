@@ -365,7 +365,21 @@ SEED_RECOMMENDATIONS = (
     "const csv = require('@/lib/recommendations').deriveExcludeTypes(filters).join(','); "
     "qc.setQueryData(keys.recommendationFilters('anon'), filters); "
     f"qc.setQueryData(keys.recommendations('anon', csv), {RECOMMENDED}); }}")
+# Something for a view that hands back its children to hand back (lang-mention-render-2).
+CHILD = "createElement(Text, null, 'the page')"
 SPECIAL = {
+    # Each of the file's views, each given children: the providers hand them back, the frame pads
+    # them, and the surface, concealed, shows them in place of the video (the feed's video row).
+    'components/videos/WatchPlayerSurface.tsx': {
+        'parts': [
+            ('WatchPlaybackProvider', f"{{ pathname: '/videos', children: {CHILD} }}"),
+            ('WatchBrowseRail', f"{{ children: {CHILD} }}"),
+            ('WatchVideoRailFrame', f"{{ postId: 'case-watch', children: {CHILD} }}"),
+            ('WatchPlayerSurface', "{ video: require('@/components/videos/watchVideo').watchVideo("
+                                   "require('@/components/Feed/__perf__/fixtures').makeRow('video', 'case-watch'), null), "
+                                   f"focused: true, dockable: false, concealed: true, canContinue: false, children: {CHILD} }}"),
+        ],
+    },
     'components/widgets/WhoToFollowWidget.tsx': {'seed': SEED_RECOMMENDATIONS},
     'components/suggestions/SuggestedUsers.tsx': {'seed': SEED_RECOMMENDATIONS},
     # Signed in, with two rooms live: Syra's rooms service (lib/syraApi's getLiveRooms) answers them.
