@@ -154,7 +154,6 @@ struct ReelCover: View {
     // #191919 over the page's black: white at 0x19 / 0xff.
     .background(.white.opacity(0.098))
     .onPress { onReveal() }
-    .label(labels.tapToReveal)
   }
 }
 
