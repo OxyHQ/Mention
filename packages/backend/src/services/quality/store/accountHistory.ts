@@ -1,22 +1,35 @@
 /**
- * Reads the account history the image-farm rule judges
- * (`services/quality/imageHistory.ts`).
+ * Reads the account history the image-farm rule judges (`../imageHistory.ts`),
+ * on demand.
  *
  * Read a batch of uncached authors per statement, each author's read bounded by
  * `historyScanLimit` rows off `posts_owner_chrono_idx`, under its own statement
  * budget; the two counts are cached in Redis with a short in-process
  * copy in front, so an outage of the shared cache does not turn every page into a
  * history read.
+ *
+ * With `QUALITY_STORE` on, each reading also becomes the account's note
+ * (`./accountNoteStore.ts`); under `enforce` a fresh note is used instead of
+ * reading the posts.
  */
 
 import { MtnConfig } from '@mention/shared-types';
 import { chunk } from '@oxy.so/utils/text';
 import { sql } from 'drizzle-orm';
-import { addToImageHistory, type AuthorImageHistory } from '../../../services/quality/imageHistory';
-import { SHAPE_BODY_LIMIT } from '../../../services/quality/postShape';
+import { config as runtimeConfig } from '../../../config';
 import { createCache } from '../../../utils/cache';
 import { LocalTtlCache } from '../../../utils/localTtlCache';
+import { metrics } from '../../../utils/metrics';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
+import { assessAccount } from '../accountNote';
+import { addToImageHistory, type AuthorImageHistory } from '../imageHistory';
+import { SHAPE_BODY_LIMIT, type PostShape } from '../postShape';
+import {
+  accountNoteWriter,
+  findStoredHistories,
+  resetStoredNoteReads,
+  writeAccountReadings,
+} from './accountNoteStore';
 
 const config = MtnConfig.feed.recommendationQuality.imageFarm;
 
@@ -35,6 +48,7 @@ let restUntil = 0;
 export function forgetAuthorImageHistory(authorIds: readonly string[]): void {
   for (const authorId of authorIds) local.delete(authorId);
   restUntil = 0;
+  resetStoredNoteReads();
 }
 
 interface HistoryRow extends Record<string, unknown> {
@@ -46,7 +60,8 @@ interface HistoryRow extends Record<string, unknown> {
   hasVideo: boolean;
 }
 
-async function readHistories(authorIds: string[]): Promise<Map<string, AuthorImageHistory>> {
+/** Each author's recent original public posts, newest first. Every author is a key. */
+async function readRecentOriginals(authorIds: string[]): Promise<Map<string, PostShape[]>> {
   const rows = await withStatementTimeout(config.queryTimeoutMs, (tx) =>
     tx.execute<HistoryRow>(sql`
       select
@@ -92,13 +107,9 @@ async function readHistories(authorIds: string[]): Promise<Map<string, AuthorIma
     `),
   );
 
-  const histories = new Map<string, AuthorImageHistory>(
-    authorIds.map((authorId) => [authorId, { sample: 0, shortCaptionImages: 0 }]),
-  );
+  const originals = new Map<string, PostShape[]>(authorIds.map((authorId) => [authorId, []]));
   for (const row of rows) {
-    const history = histories.get(row.authorId);
-    if (!history) continue;
-    addToImageHistory(history, {
+    originals.get(row.authorId)?.push({
       body: row.body ?? '',
       title: row.title ?? undefined,
       structured: row.structured,
@@ -106,7 +117,26 @@ async function readHistories(authorIds: string[]): Promise<Map<string, AuthorIma
       hasVideo: row.hasVideo,
     });
   }
-  return histories;
+  return originals;
+}
+
+function historyOf(originals: readonly PostShape[]): AuthorImageHistory {
+  const history: AuthorImageHistory = { sample: 0, shortCaptionImages: 0 };
+  for (const post of originals) addToImageHistory(history, post);
+  return history;
+}
+
+/** A reading without what only the note keeps: what the caches hold. */
+const historyPart = ({ sample, shortCaptionImages }: AuthorImageHistory): AuthorImageHistory => ({
+  sample,
+  shortCaptionImages,
+});
+
+function readingsOf(originals: ReadonlyMap<string, PostShape[]>) {
+  const readAt = new Date();
+  return new Map(
+    [...originals].map(([authorId, posts]) => [authorId, { ...assessAccount(posts), readAt }]),
+  );
 }
 
 /**
@@ -184,14 +214,10 @@ async function readMisses(
   await Promise.all(waits);
 }
 
-async function readAndRemember(authorIds: string[]): Promise<void> {
-  const computed = await readHistories(authorIds).catch((error: unknown) => {
-    restUntil = Date.now() + config.restAfterFailureMs;
-    throw error;
-  });
+async function remember(histories: ReadonlyMap<string, AuthorImageHistory>): Promise<void> {
   const full: Array<readonly [string, AuthorImageHistory]> = [];
   const short: Array<readonly [string, AuthorImageHistory]> = [];
-  for (const [authorId, history] of computed) {
+  for (const [authorId, history] of histories) {
     local.set(authorId, history);
     (history.sample < config.minSample ? short : full).push([KEY_PREFIX + authorId, history]);
   }
@@ -199,4 +225,42 @@ async function readAndRemember(authorIds: string[]): Promise<void> {
     cache.setMany(full),
     cache.setMany(short, { ttlSeconds: config.shortSampleCacheTtlSeconds }),
   ]);
+}
+
+async function readAndRemember(authorIds: string[]): Promise<void> {
+  const rest = (error: unknown): never => {
+    restUntil = Date.now() + config.restAfterFailureMs;
+    throw error;
+  };
+  // Never rejects, and never rests the post read below.
+  const stored = await findStoredHistories(authorIds);
+  const unread = authorIds.filter((authorId) => !stored.has(authorId));
+  const originals =
+    unread.length > 0
+      ? await readRecentOriginals(unread).catch(rest)
+      : new Map<string, PostShape[]>();
+
+  const histories = new Map(stored);
+  if (runtimeConfig.quality.store === 'off') {
+    for (const [authorId, posts] of originals) histories.set(authorId, historyOf(posts));
+  } else {
+    for (const [authorId, reading] of readingsOf(originals)) {
+      histories.set(authorId, historyPart(reading));
+      accountNoteWriter.offer(authorId, reading);
+    }
+    metrics.incrementCounter('quality_account_history_total', stored.size, { source: 'note' });
+    metrics.incrementCounter('quality_account_history_total', originals.size, { source: 'posts' });
+  }
+  await remember(histories);
+}
+
+/**
+ * Read these accounts' posts again whatever is cached or held, and write their
+ * notes now: the quiet-hours review (`./accountReviewJob.ts`). Returns the rows
+ * written. Rejects when the read or the write fails.
+ */
+export async function refreshAccountNotes(authorIds: readonly string[]): Promise<number> {
+  const readings = readingsOf(await readRecentOriginals([...authorIds]));
+  await remember(new Map([...readings].map(([id, reading]) => [id, historyPart(reading)])));
+  return (await writeAccountReadings(readings, 'review')).written;
 }

@@ -45,8 +45,8 @@
  *
  *   After `assertPostsSafeToDelete` cleared the batch with nothing acknowledged
  *   but the rows `ON DELETE CASCADE` removes and that the rules above decided
- *   may go (remote likes, the origin's engagement totals, the recent-replier
- *   projection, evaluations), the
+ *   may go (remote likes, the origin's engagement totals, quality verdicts and
+ *   signals, the recent-replier projection, evaluations), the
  *   delete locks the batch's rows and then runs one `DELETE ... WHERE id IN
  *   (batch) AND <the SQL rules again>` in the same transaction, so a save, like
  *   or reply committed meanwhile is seen and one still open has to wait. The
@@ -139,6 +139,7 @@ import {
 } from './lib/adminScriptCursor';
 import {
   DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
   assertPostsSafeToDelete,
   type PostReferenceProbeName,
 } from './lib/adminDeletionPreflight';
@@ -167,12 +168,13 @@ const POSTS_SCOPE = 'posts';
 /**
  * The cascaded references the preflight may stop demanding, because the rules
  * decided they may go with the post: likes (only remote ones survive the
- * rules), the origin's engagement totals, the recent-replier projection and the
- * JEV evaluation rows. Every other probe stays strict, including the post graph.
+ * rules), what only describes the post (`POST_DESCRIPTION_REFERENCES`), the
+ * recent-replier projection and the JEV evaluation rows. Every other probe stays
+ * strict, including the post graph.
  */
 export const RETENTION_ACKNOWLEDGED_CASCADES = [
   'likes.post_id',
-  'post_origin_engagement.post_id',
+  ...POST_DESCRIPTION_REFERENCES,
   'post_recent_repliers.post_id',
   'post_evaluations.post_id',
 ] as const satisfies readonly PostReferenceProbeName[];

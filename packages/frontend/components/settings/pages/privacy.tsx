@@ -94,7 +94,7 @@ function PrivacySettingsScreen() {
   };
 
   const updatePrivacyToggle = async (
-    field: 'showSensitiveContent' | 'searchEngineIndexing' | 'showLikes',
+    field: 'showSensitiveContent' | 'searchEngineIndexing' | 'showLikes' | 'showInTrends',
     value: boolean,
   ) => {
     try {
@@ -196,6 +196,20 @@ function PrivacySettingsScreen() {
                     checked={privacySettings.showLikes ?? false}
                     onCheckedChange={(value) => updatePrivacyToggle('showLikes', value)}
                     accessibilityLabel={t('settings.privacy.showLikes')}
+                  />
+                </>
+              }
+            />
+            <GroupedSectionItem
+              wrapControl
+              title={t('settings.privacy.showInTrends')}
+              description={t('settings.privacy.showInTrendsDesc')}
+              rightElement={
+                <>
+                  <Switch
+                    checked={privacySettings.showInTrends ?? true}
+                    onCheckedChange={(value) => updatePrivacyToggle('showInTrends', value)}
+                    accessibilityLabel={t('settings.privacy.showInTrends')}
                   />
                 </>
               }

@@ -206,6 +206,7 @@ import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
 import {
   DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
   assertActorAnchorSafeToDelete,
   assertPostsSafeToDelete,
   collectPostCascadeResidue,
@@ -265,8 +266,9 @@ export const CASCADED_POST_REFERENCES: readonly PostReferenceProbeName[] = [
   // counter anywhere but on the post that is being destroyed. The residue check
   // re-runs the probe afterwards, so the claim is verified rather than asserted.
   'post_corrections.post_id',
-  // Cascades with the post: a copy of the blocked origin's own totals.
-  'post_origin_engagement.post_id',
+  // Cascade with the post: a copy of the blocked origin's own totals, and what
+  // was judged and said about it.
+  ...POST_DESCRIPTION_REFERENCES,
 ];
 
 /** Cursor scope names — one resumable territory per phase. */

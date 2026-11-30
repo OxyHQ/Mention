@@ -1232,6 +1232,8 @@
       "searchEnginesDesc": "Autorise les moteurs de recherche comme Google à afficher ton profil et tes posts dans leurs résultats. Si tu désactives cette option, ils restent publics sur Mention.",
       "showLikes": "Afficher mes mentions J'aime sur mon profil",
       "showLikesDesc": "Affichez dans un onglet de votre profil les publications que vous avez aimées. Votre J'aime reste visible sur chaque publication.",
+      "showInTrends": "Apparaître dans les tendances",
+      "showInTrendsDesc": "Autorisez votre compte à apparaître dans les tendances quand beaucoup de monde le mentionne. Les comptes privés et ceux des moins de 18 ans n'y apparaissent jamais.",
       "allowTags": "Autoriser les tags",
       "allowTagsDesc": "Permets aux autres de te taguer dans des posts",
       "allowMentions": "Autoriser les mentions",
@@ -3094,6 +3096,10 @@
       "daysAgo": "{{count}} j"
     },
     "peopleCount": "{{formatted}} personnes",
+    "person": {
+      "kind": "Personne",
+      "mentionedBy": "Mentionné par {{formatted}} personnes"
+    },
     "postCount": "{{formatted}} posts",
     "category": {
       "news": "Actualités",

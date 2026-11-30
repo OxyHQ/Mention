@@ -20,7 +20,7 @@ export default function VideoUploadRoute() {
   const router = useRouter();
   const { user, canUsePrivateApi, showBottomSheet, signIn } = useAuth();
   const supervision = useSupervisionState();
-  const { openMediaPicker } = useMediaPicker({ showBottomSheet, t });
+  const { openMediaPicker } = useMediaPicker({ showBottomSheet });
   const createPost = usePostsStore((state) => state.createPost);
   const [draft, setDraft] = useState({ title: '', description: '' });
   const [asset, setAsset] = useState<ComposerMediaItem>();

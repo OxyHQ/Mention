@@ -259,6 +259,68 @@ current rules.
 `feed_recommendation_held_total{reason,descriptor}` and
 `feed_recommendation_screen_unavailable_total{reason,descriptor}`.
 
+### What the judge keeps (`QUALITY_STORE`)
+
+`packages/backend/src/services/quality/store/`, tables in
+`packages/backend/src/db/schema/quality.ts`.
+
+| Value           | Written                          | Read to decide                                      |
+| --------------- | -------------------------------- | --------------------------------------------------- |
+| `off` (default) | nothing                          | nothing                                             |
+| `shadow`        | rejected posts and account notes | nothing: every page is the same as with `off`       |
+| `enforce`       | the same                         | a fresh account note answers for the author's posts |
+
+- **`post_quality`** holds only verdicts that differ from the default: a post the
+  screen rejects gets a row, and loses it when it passes the same rule again. A
+  row of an older `revision` says nothing.
+- **`account_quality`** holds counts from an account's recent original posts
+  (`sample`, `short_caption_images`, `junk`), written when the screen needs the
+  account's history. An account below the minimum sample has no row, so a new
+  account is judged by the post. Native and fediverse accounts alike. A note is
+  replaced when it is seven days old (or the rules changed), or by the review,
+  and not before, in `shadow` as in `enforce`. One nobody recomputes for 30 days
+  expires.
+- **Review.** On the scheduler leader, between 02:00 and 06:00 UTC, the notes
+  with `junk > 0` and older than five days are read again, ten accounts a minute
+  at most. A slow or failed batch rests it, up to 30 minutes.
+  `QUALITY_ACCOUNT_REVIEW=false` stops it.
+- **`quality_signals`** holds revocable outside judgements (`jury`, `viewer`).
+  Nothing records one yet.
+- Nothing consumes verdicts, grades or signals yet. Whatever does must keep the
+  rule of the screen: a note never hides what a reader chose to see.
+
+Writes wait 30 s in memory, are compared with what is held, and are dropped
+rather than queued past a per-task hourly budget of rows written
+(`packages/backend/src/services/quality/store/limits.ts`: 2,000 post rows, 1,000
+notes). Under `enforce` a note may be up to seven days old, where `off` rereads an
+account's posts hourly. Notes that cannot be read are skipped for a while and the
+posts read instead.
+
+**Before `enforce`:** `quality_account_note_drift_total{farm_changed}` measures
+what it would change. In `shadow`, every reading of an account's posts that finds
+a note `enforce` would still trust (current rules, under seven days old) counts
+whether that note would have judged the account differently, so the `true` share
+estimates how often `enforce` would judge an account differently. Read at least seven
+days of `shadow`: a young note agrees almost by construction. It counts readings
+of posts (about one an hour per account the screen asks about), not posts served,
+leaves out the review's own reads, and sees nothing for a note whose write was
+dropped. Also read `quality_store_writes_total`, `quality_store_dropped_total`,
+`quality_account_history_total{source}` and `quality_account_review_total`.
+
+**Switching on and off** means naming `QUALITY_STORE` in the backend's
+`TASK_ENV_OVERRIDES_JSON` and deploying. To switch off, deploy with
+`QUALITY_STORE=off` named: a task revision derives from the running one, so
+deleting the line keeps the old value.
+
+**Reverting the code.** Keep migrations `0155` to `0157` of the quality store
+(their journal entries, snapshots and tables) and the schema that declares them
+(`db/schema/quality.ts`) in any revert, or the schema and migration parity check
+asks for the tables to be dropped. Without this code nothing erases
+`account_quality` or `quality_signals` when an account is deleted, and nothing
+expires the notes, so empty both after the revert is deployed:
+`truncate table account_quality, quality_signals;`. `post_quality` names no
+account and its rows still go with their posts.
+
 **Search is Postgres full-text.**
 `postContentVariants.searchVector` is a generated `tsvector` column,
 `to_tsvector('english', coalesce(body, ''))`, queried with

@@ -192,6 +192,8 @@ const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
   { name: 'backfillPostLanguages', call: /\bbackfillPostLanguages\s*\(/ },
   { name: 'backfillCustomFeedDefinitions', call: /\bbackfillCustomFeedDefinitions\s*\(/ },
   { name: 'pruneFederatedRetention', call: /\bpruneFederatedRetention\s*\(/ },
+  // The quality review takes the oldest due account notes of the whole table.
+  { name: 'AccountQualityReviewJob', call: /\bnew AccountQualityReviewJob\s*\(/ },
 ];
 
 /** Every `*.test.ts` under `src/__tests__/`, as paths relative to the package root. */

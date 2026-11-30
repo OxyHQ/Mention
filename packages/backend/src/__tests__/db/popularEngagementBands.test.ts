@@ -35,12 +35,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { MediaItem } from '@mention/shared-types';
 import { PostType, PostVisibility } from '@mention/shared-types';
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { TransactionRollbackError, and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import {
   type EngagementRankLane,
   type EngagementRankScan,
+  forgetPositiveRuns,
   selectPostIdsByEngagementRank,
   selectPostsByEngagementRank,
   setEngagementRankTableLanesForTests,
@@ -53,8 +54,14 @@ import {
 } from '../../mtn/feed/engine/sources/discoverySources';
 import { topRepliesSource } from '../../mtn/feed/engine/sources/socialSources';
 import type { FeedEngineContext } from '../../mtn/feed/engine/types';
+import {
+  setVideoTailModelForTests,
+  videoContinuationReadsSingle,
+} from '../../mtn/feed/engine/sources/videoLanguageWindow';
 import { gatherTrendingLane } from '../../mtn/feed/feeds/forYouCandidateSources';
 import { ScoreCursor } from '../../mtn/feed/CursorBuilder';
+import { FeedQueryBuilder } from '../../utils/feedQueryBuilder';
+import { withStatementTimeout } from '../../utils/withStatementTimeout';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 import { sameMillisecondIds } from '../helpers/tiedIds';
 
@@ -82,6 +89,8 @@ interface Counters {
 }
 
 const mine: string[] = [];
+/** The one video post with a positive rank, so the video positive run is short. */
+let positiveVideoId = '';
 const orphanId = '019fb000-0000-7000-8000-00000000beef';
 
 async function create(
@@ -186,7 +195,7 @@ beforeAll(async () => {
     type: PostType.VIDEO,
     content: { variants: [{ source: 'author' as const, text: 'clip' }], media: [PORTRAIT_VIDEO] },
   };
-  await create({ likes: 6 }, at(2), video);
+  positiveVideoId = await create({ likes: 6 }, at(2), video);
   await create({}, at(3), video);
   await create({ likes: -1 }, at(4), video);
   await create({ comments: 3 }, at(2), { type: PostType.IMAGE });
@@ -504,5 +513,201 @@ describe('every source that reads through it: banded equals single', () => {
     const [single, banded] = await bothModes(() => topRepliesSource.gather(ctx, {}, 500));
     expect(single.length).toBeGreaterThan(0);
     expect(banded).toEqual(single);
+  });
+});
+
+describe('the video lane: a positive run that comes back short', () => {
+  /** The video lane's predicate (its default filters), over this file's posts. */
+  const videoScan = (limit: number): EngagementRankScan => ({
+    lane: 'popularVideos',
+    where: scoped(FeedQueryBuilder.buildVideosQuery([])),
+    hasVideo: true,
+    tiebreak: 'createdAt',
+    limit,
+  });
+  const ONE_SNAPSHOT = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
+  /** As `scanPopularVideos` runs it: in a REPEATABLE READ transaction, appending the later runs. */
+  const inOneSnapshot = (scan: EngagementRankScan) =>
+    withStatementTimeout(
+      5_000,
+      (tx) => selectPostsByEngagementRank({ ...scan, db: tx, oneSnapshot: true }),
+      ONE_SNAPSHOT,
+    );
+
+  afterAll(() => forgetPositiveRuns());
+
+  it(
+    'in one REPEATABLE READ snapshot, reading only the runs after it: at every limit, every prefilter',
+    async () => {
+      for (const prefilter of PREFILTERS) {
+        for (let limit = 1; limit <= 6; limit += 1) {
+          const scan = {
+            ...videoScan(limit),
+            isReply: prefilter.isReply,
+            languages: prefilter.languages,
+          };
+          const single = await withFlag('off', () => selectPostsByEngagementRank(scan));
+          const banded = await withFlag('on', () => inOneSnapshot(scan));
+          expect(banded.map((row) => row.id)).toEqual(single.map((row) => row.id));
+        }
+      }
+    },
+    WALK_TIMEOUT_MS,
+  );
+
+  it(
+    'in one REPEATABLE READ snapshot: a keyset walk in pages of 1 and 2',
+    async () => {
+      for (const pageSize of [1, 2]) {
+        const walk = async (read: (scan: EngagementRankScan) => Promise<{ id: string }[]>) => {
+          const served: string[] = [];
+          let after: EngagementRankScan['after'];
+          for (let page = 0; page < 50; page += 1) {
+            const rows = (await read({ ...videoScan(pageSize), after })) as Awaited<
+              ReturnType<typeof selectPostsByEngagementRank>
+            >;
+            served.push(...rows.map((row) => row.id));
+            if (rows.length < pageSize) break;
+            const last = rows[rows.length - 1];
+            after = { score: last.engagementScore, createdAt: last.createdAt, id: last.id };
+          }
+          return served;
+        };
+        const single = await withFlag('off', () => walk(selectPostsByEngagementRank));
+        const banded = await withFlag('on', () => walk(inOneSnapshot));
+        expect(single.length).toBeGreaterThan(1);
+        expect(banded).toEqual(single);
+      }
+    },
+    WALK_TIMEOUT_MS,
+  );
+
+  it('readSingle reads with the single query, on any page', async () => {
+    const served: [string, boolean][] = [];
+    const after = { score: 1_000, createdAt: new Date(NOW), id: 'zzzz' };
+    await withFlag('on', () =>
+      getDb()
+        .transaction(async (tx) => {
+          await tx
+            .delete(postEngagementRanks)
+            .where(eq(postEngagementRanks.postId, positiveVideoId));
+          for (const [label, extra] of [
+            ['banded', {}],
+            ['readSingle', { readSingle: true }],
+            ['banded after a cursor', { after }],
+            ['readSingle after a cursor', { after, readSingle: true }],
+          ] as const) {
+            const rows = await selectPostsByEngagementRank({ ...videoScan(5), db: tx, ...extra });
+            served.push([label, rows.some((row) => row.id === positiveVideoId)]);
+          }
+          tx.rollback();
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        }),
+    );
+    expect(served).toEqual([
+      ['banded', false],
+      ['readSingle', true],
+      ['banded after a cursor', false],
+      ['readSingle after a cursor', true],
+    ]);
+  });
+
+  it('with a costKey, a first page reads banded only once the single query showed it fills', async () => {
+    forgetPositiveRuns();
+    // Inside a transaction that is rolled back, the positive video post loses its
+    // side row, so the banded read (which reads the side table) leaves it out and
+    // the single query (which reads `posts`) keeps it: which one served is visible.
+    // At a limit of 1 that post alone fills the single query's page.
+    const served: [string, boolean][] = [];
+    await withFlag('on', () =>
+      getDb()
+        .transaction(async (tx) => {
+          await tx
+            .delete(postEngagementRanks)
+            .where(eq(postEngagementRanks.postId, positiveVideoId));
+          const read = async (label: string, extra: Partial<EngagementRankScan> = {}) => {
+            const rows = await selectPostsByEngagementRank({
+              ...videoScan(1),
+              db: tx,
+              costKey: 'k',
+              ...extra,
+            });
+            served.push([label, rows.some((row) => row.id === positiveVideoId)]);
+          };
+          await read('unknown: the single query, which shows the page fills');
+          await read('known to fill: banded, whose positive run is now short');
+          await read('so the single query again');
+          // A page after a cursor neither consults nor sets the memory.
+          await read('after a cursor: banded', {
+            after: { score: 1_000, createdAt: new Date(NOW), id: 'zzzz' },
+          });
+          await read('another key: unknown', { costKey: 'other' });
+          // Unknown, then known not to fill (its page reaches the zero run): the single query both times.
+          await read('a key that does not fill: the single query', { costKey: 'rare', limit: 5 });
+          await read('and again', { costKey: 'rare', limit: 5 });
+          forgetPositiveRuns();
+          await read('forgotten: unknown');
+          tx.rollback();
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        }),
+    );
+    expect(served).toEqual([
+      ['unknown: the single query, which shows the page fills', true],
+      ['known to fill: banded, whose positive run is now short', false],
+      ['so the single query again', true],
+      ['after a cursor: banded', false],
+      ['another key: unknown', true],
+      ['a key that does not fill: the single query', true],
+      ['and again', true],
+      ['forgotten: unknown', true],
+    ]);
+    forgetPositiveRuns();
+  });
+});
+
+describe('videoContinuationReadsSingle: the tail model', () => {
+  const ctx = (languages: string[] | undefined, videoFilters?: FeedEngineContext['videoFilters']) =>
+    ({ viewerBaseLanguages: languages, videoFilters }) as FeedEngineContext;
+
+  afterAll(() => setVideoTailModelForTests(undefined));
+
+  it('reads banded only above the tail rank of every language, for the filter of the page', () => {
+    setVideoTailModelForTests({
+      'es|portrait|20': 2,
+      'en|portrait|20': 0.5,
+      'es|square|20': 3,
+      'es|portrait|30': 2.5,
+      'es|all|20': 1,
+    });
+    // Default filter (portrait, 20 s).
+    expect(videoContinuationReadsSingle(ctx(['es']), 5, 31)).toBe(false);
+    expect(videoContinuationReadsSingle(ctx(['es']), 2, 31)).toBe(true); // at the tail
+    expect(videoContinuationReadsSingle(ctx(['es']), 0, 31)).toBe(true); // the zero run
+    // Several languages: above the highest of their tails.
+    expect(videoContinuationReadsSingle(ctx(['en', 'es']), 1, 31)).toBe(true);
+    expect(videoContinuationReadsSingle(ctx(['en', 'es']), 2.5, 31)).toBe(false);
+    // A language with no tail (fewer than four pages of rows): single.
+    expect(videoContinuationReadsSingle(ctx(['es', 'fi']), 50, 31)).toBe(true);
+    // The filter's own bucket.
+    expect(videoContinuationReadsSingle(ctx(['es'], { orientation: 'square' }), 2.5, 31)).toBe(
+      true,
+    );
+    expect(videoContinuationReadsSingle(ctx(['es'], { orientation: 'all' }), 2.5, 31)).toBe(false);
+    // A duration floor between buckets uses the stricter bucket; above every bucket: single.
+    expect(videoContinuationReadsSingle(ctx(['es'], { minDurationSec: 25 }), 2.2, 31)).toBe(true);
+    expect(videoContinuationReadsSingle(ctx(['es'], { minDurationSec: 25 }), 2.6, 31)).toBe(false);
+    expect(videoContinuationReadsSingle(ctx(['es'], { minDurationSec: 45 }), 50, 31)).toBe(true);
+    // A page bigger than the margin is measured in, or no language list: single.
+    expect(videoContinuationReadsSingle(ctx(['es']), 5, 60)).toBe(true);
+    expect(videoContinuationReadsSingle(ctx(undefined), 5, 31)).toBe(true);
+  });
+
+  it('reads with the single query while the model is not loaded', () => {
+    setVideoTailModelForTests(null);
+    expect(videoContinuationReadsSingle(ctx(['es']), 1_000, 31)).toBe(true);
   });
 });

@@ -22,10 +22,13 @@ export function useTrendItemMenu(): (trend: Trend) => WidgetItemMenuActions {
 
   return useCallback(
     (trend: Trend) => {
+      // A person is shared by name: their `text` is an account id.
       const trendName =
-        trend.type === 'hashtag'
-          ? `#${(trend.hashtag || trend.text).replace(/^#/, '')}`
-          : trend.text;
+        trend.type === 'person'
+          ? trend.displayName
+          : trend.type === 'hashtag'
+            ? `#${(trend.hashtag || trend.text).replace(/^#/, '')}`
+            : trend.text;
 
       return {
         onNotInterested: () => {

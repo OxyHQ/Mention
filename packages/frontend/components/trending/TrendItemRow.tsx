@@ -73,6 +73,18 @@ const MIN_POLYLINE_POINTS = 2;
  * "312 posts", which one account could have written.
  */
 function getTrendLabel(trend: Trend, t: TFunction): string {
+  // A person is not filed in a category: what says something is how many people
+  // are mentioning them.
+  if (trend.type === 'person') {
+    const people = trend.authorCount ?? 0;
+    return people > 0
+      ? t('trend.person.mentionedBy', {
+          count: people,
+          formatted: formatCompactNumber(people),
+          defaultValue: `Mentioned by ${formatCompactNumber(people)} people`,
+        })
+      : t('trend.person.kind', { defaultValue: 'Person' });
+  }
   const category = trend.category
     ? t(`trend.category.${trend.category}`, { defaultValue: '' })
     : '';
@@ -129,9 +141,14 @@ export const TrendItemRow = memo(function TrendItemRow({
   const badge = getTrendBadge(trend);
   // Faces are evidence that real accounts are behind the trend, so they only
   // appear where there is room to read them alongside everything else.
+  const isPerson = trend.type === 'person';
+  const person = isPerson ? (trend.actors?.[0] ?? null) : null;
+  const personHandle = person ? getNormalizedUserHandle(person) : null;
   const faces = useMemo(
     () =>
-      isLarge
+      // A person's face is the subject of the row, so it is shown at any size;
+      // for a term the faces are evidence and need the room of a large row.
+      isLarge || isPerson
         ? (trend.actors ?? []).map((actor) => ({
             id: actor.id,
             uri: actor.avatar,
@@ -142,7 +159,7 @@ export const TrendItemRow = memo(function TrendItemRow({
             username: getNormalizedUserHandle(actor) ?? undefined,
           }))
         : [],
-    [isLarge, trend.actors],
+    [isLarge, isPerson, trend.actors],
   );
 
   return (
@@ -208,6 +225,14 @@ export const TrendItemRow = memo(function TrendItemRow({
           >
             {trend.displayName || trend.text}
           </Text>
+          {personHandle ? (
+            <Text
+              className={`text-muted-foreground ${isLarge ? 'text-[13px] mt-0.5' : 'text-[12px]'}`}
+              numberOfLines={1}
+            >
+              @{personHandle}
+            </Text>
+          ) : null}
           {trend.description ? (
             <Text
               className={`text-muted-foreground ${isLarge ? 'text-[13px] mt-1' : 'text-[12px] mt-0.5'}`}
@@ -247,7 +272,9 @@ export const TrendItemRow = memo(function TrendItemRow({
           </View>
         ) : null}
       </View>
-      {getMenuActions ? <WidgetItemMenu label={trend.text} {...getMenuActions(trend)} /> : null}
+      {getMenuActions ? (
+        <WidgetItemMenu label={trend.displayName || trend.text} {...getMenuActions(trend)} />
+      ) : null}
     </TouchableOpacity>
   );
 });

@@ -1232,6 +1232,8 @@
       "searchEnginesDesc": "Permite que motores de pesquisa como o Google mostrem o teu perfil e as tuas publicações nos resultados. Se desativares, continuam públicos no Mention.",
       "showLikes": "Mostrar as minhas curtidas no perfil",
       "showLikesDesc": "Mostra numa aba do seu perfil as publicações que você curtiu. A sua curtida continua aparecendo em cada publicação.",
+      "showInTrends": "Aparecer nas tendências",
+      "showInTrendsDesc": "Permita que a sua conta apareça nas tendências quando muita gente a mencionar. Contas privadas e contas de menores de 18 anos nunca aparecem.",
       "allowTags": "Permitir etiquetas",
       "allowTagsDesc": "Permite que outros te etiquetem em publicações",
       "allowMentions": "Permitir menções",
@@ -3094,6 +3096,10 @@
       "daysAgo": "{{count}} d"
     },
     "peopleCount": "{{formatted}} pessoas",
+    "person": {
+      "kind": "Pessoa",
+      "mentionedBy": "Mencionado por {{formatted}} pessoas"
+    },
     "postCount": "{{formatted}} publicações",
     "category": {
       "news": "Notícias",

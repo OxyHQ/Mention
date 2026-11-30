@@ -672,11 +672,12 @@ router.get('/', async (req, res, next) => {
  * tools. Each of these is already `noindex` (`appRoutePolicy`, the profile
  * route); this stops crawlers spending their budget fetching them.
  *
- * Deliberately NOT disallowed for search engines: federated profiles (`/@*@*`)
- * and posts. They are served `noindex` now, and a crawler that may not fetch a
- * page cannot see its `noindex` and keeps it indexed without content. Block them
- * once Search Console shows them dropped (docs/seo.md). The SEO tools
- * (`SEO_TOOL_AGENTS`) index nothing for anyone, so they lose them now.
+ * Deliberately NOT disallowed: federated profiles (`/@*@*`), which are indexed
+ * unless their origin opted out, and federated posts, which are `noindex`: a
+ * crawler that may not fetch a page cannot see its `noindex` and keeps it
+ * indexed without content. No search engine has a group of its own; every one
+ * reads `*` (docs/seo.md). The SEO tools (`SEO_TOOL_AGENTS`) index nothing for
+ * anyone, so their group drops `/@*@*`.
  *
  * No `Content-Signal` line here: Cloudflare's managed robots.txt (on for
  * mention.earth and mention.org) prepends the account's own signal
@@ -921,7 +922,9 @@ router.get(
     let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
     try {
       if (profile) {
-        policy = await mentionProfileSeoPolicy(profile.id);
+        policy = await mentionProfileSeoPolicy(profile.id, {
+          federated: isFederatedProfile(profile),
+        });
         if (!policy.visible) profile = null;
       }
     } catch (error) {
@@ -963,12 +966,10 @@ router.get(
     const facts = await profileSeoFacts(profile.id);
     const mapped = mapProfileOg(profile, facts);
     // A sub-tab repeats the profile, so only the root is indexed. A federated
-    // profile repeats its origin's page, so it is not indexed either: listing
-    // copies of other servers' accounts spent the crawl on them, not on Mention.
-    const og =
-      mapped && (!isProfileRoot || !policy.indexable || isFederatedProfile(profile))
-        ? withoutIndexing(mapped)
-        : mapped;
+    // profile's root is indexed like a local one, self-canonical, unless its
+    // origin keeps it out of search engines (`originAllowsIndexing`, inside
+    // `policy.indexable`): the same rule the profile sitemap lists it by.
+    const og = mapped && (!isProfileRoot || !policy.indexable) ? withoutIndexing(mapped) : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.

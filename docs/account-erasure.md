@@ -118,7 +118,8 @@ In order (the order is what each step reads before another deletes it):
    packs and memberships, owned custom feeds and memberships, feed likes and
    reviews, feed generators, the account's labelers (with their labels), labels
    on the account, lanes and lane mutes, subscriptions both ways, collaborator
-   entries on others' posts, mentions of the account, queued engagement and
+   entries on others' posts, mentions of the account, the account's quality note
+   and the quality signals it gave or that are about it, queued engagement and
    endorsement work, MCP connections, codes and receipts, job applications (with
    answers and the employer's notes on them), and jobs published under the
    account.

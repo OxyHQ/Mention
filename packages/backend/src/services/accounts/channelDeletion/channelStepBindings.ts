@@ -36,6 +36,7 @@ import {
 } from '../../../db/schema/postContent';
 import { articles } from '../../../db/schema/articles';
 import { authorPostCounts } from '../../../db/schema/posts';
+import { accountQuality, qualitySignals } from '../../../db/schema/quality';
 import { polls, pollVotes } from '../../../db/schema/polls';
 import { postgates, threadgates } from '../../../db/schema/gates';
 import {
@@ -343,6 +344,21 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
           .where(where)
           .returning({ id: userSettings.id })
       ).length,
+  },
+  'account_quality.oxyUserId|channel-account': {
+    phase: 'account',
+    table: accountQuality,
+    where: accountEq(accountQuality.oxyUserId),
+  },
+  'quality_signals.subjectOxyUserId|channel-account': {
+    phase: 'account',
+    table: qualitySignals,
+    where: accountEq(qualitySignals.subjectOxyUserId),
+  },
+  'quality_signals.actorOxyUserId|channel-account': {
+    phase: 'account',
+    table: qualitySignals,
+    where: accountEq(qualitySignals.actorOxyUserId),
   },
   'author_post_counts.oxyUserId|channel-account': {
     phase: 'account',

@@ -113,6 +113,7 @@ import {
   postRecipients,
 } from '../../../db/schema/postContent';
 import { authorPostCounts, posts } from '../../../db/schema/posts';
+import { accountQuality, qualitySignals } from '../../../db/schema/quality';
 import { userBehaviorAuthors, userBehaviors, userSettings } from '../../../db/schema/userProfile';
 import { recomputeRecentRepliers } from '../../posts/PostRecentReplierService';
 import {
@@ -385,6 +386,24 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     postAuthorships,
     postAuthorships.id,
     accountIs(postAuthorships.oxyUserId),
+  ),
+  'account_quality.oxyUserId': deleteRows(
+    'account',
+    accountQuality,
+    accountQuality.oxyUserId,
+    accountIs(accountQuality.oxyUserId),
+  ),
+  'quality_signals.subjectOxyUserId': deleteRows(
+    'account',
+    qualitySignals,
+    qualitySignals.id,
+    accountIs(qualitySignals.subjectOxyUserId),
+  ),
+  'quality_signals.actorOxyUserId': deleteRows(
+    'account',
+    qualitySignals,
+    qualitySignals.id,
+    accountIs(qualitySignals.actorOxyUserId),
   ),
   'author_post_counts.oxyUserId': deleteRows(
     'account',
@@ -783,6 +802,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   ),
   'lanes.ownerId': deleteRows('account', lanes, lanes.id, accountIs(lanes.ownerId)),
   'trending.actorIds': pullFromArray(trending, trending.actorIds, trending.id),
+  'trending.name': deleteRows(
+    'account',
+    trending,
+    trending.id,
+    (ctx) => and(eq(trending.type, 'person'), eq(trending.name, ctx.oxyUserId)) as SQL,
+  ),
   'engagement_outbox.payloadActorOxyUserId': deleteRows(
     'account',
     engagementOutbox,

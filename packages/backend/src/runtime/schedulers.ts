@@ -107,6 +107,16 @@ export function startSchedulers(): void {
     logger.warn('Failed to start expiry sweep job', error);
   }
 
+  // Quality account notes (leader-gated, quiet hours only): reads again the
+  // notes that weigh against an account, a few per minute. A no-op while
+  // `QUALITY_STORE` is off.
+  try {
+    const { accountQualityReviewJob } = require('../services/quality/store/accountReviewJob');
+    accountQualityReviewJob.start();
+  } catch (error) {
+    logger.warn('Failed to start account quality review job', error);
+  }
+
   // SEO sitemaps are NOT built here: the build streams every eligible post and
   // gzips 64 shards, which is work a task serving requests should not share its
   // event loop with. It runs as its own scheduled one-shot task
@@ -262,6 +272,13 @@ export async function stopSchedulers(): Promise<void> {
     applicationAccountRegistrationJob.stop();
   } catch (error) {
     logger.warn('Failed to stop application account registration job', error);
+  }
+
+  try {
+    const { accountQualityReviewJob } = require('../services/quality/store/accountReviewJob');
+    accountQualityReviewJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop account quality review job', error);
   }
 
   try {

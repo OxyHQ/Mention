@@ -11,7 +11,7 @@ import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BloomProvider } from '@oxy.so/bloom/provider';
-import { BloomNativeWindTheme } from '@oxy.so/app-preset/nativewind-theme';
+import { BloomNativeWindTheme } from '@/components/BloomNativeWindTheme';
 import { AVATAR_RUNTIME_REVISION } from '@oxy.so/bloom-avatar-native/runtime-revision';
 import { expoRouterScrollAdapter } from '@oxy.so/bloom/scroll/expo-router';
 import { useBackWithFallback } from '@oxy.so/bloom/panel-routing/expo-router';
