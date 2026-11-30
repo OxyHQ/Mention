@@ -69,6 +69,7 @@ jest.mock('@/services/communityService', () => ({
   },
 }));
 jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() }));
+jest.mock('@/services/lessLikeThisService', () => ({ lessLikeThisService: {} }));
 // The submenus' rows have their own suite; here only which entries are submenus.
 jest.mock('../PostMenuSubmenus', () => ({
   PostLaneSubmenu: 'PostLaneSubmenu',

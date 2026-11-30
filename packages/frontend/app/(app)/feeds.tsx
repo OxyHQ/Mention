@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
@@ -271,7 +272,8 @@ const FeedsScreen: React.FC = () => {
   const { isPinned, pin, unpin, canEdit } = useFeedPreferences();
   const [myFeeds, setMyFeeds] = useState<FeedItem[]>([]);
   const [publicFeeds, setPublicFeeds] = useState<FeedItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -282,6 +284,7 @@ const FeedsScreen: React.FC = () => {
 
     try {
       setLoading(true);
+      setLoadFailed(false);
       const [mine, pub] = await Promise.all([
         canUsePrivateApi
           ? customFeedsService.list({ mine: true })
@@ -298,6 +301,7 @@ const FeedsScreen: React.FC = () => {
         (pub.items || []).filter((feed: FeedItem) => !mineIds.has(String(feed._id || feed.id))),
       );
     } catch (e) {
+      setLoadFailed(true);
       logger.warn('Failed loading feeds', { error: e });
     } finally {
       setLoading(false);
@@ -483,8 +487,22 @@ const FeedsScreen: React.FC = () => {
         />
       </View>
 
-      {loading && !refreshing && publicFeeds.length === 0 ? (
+      {(loading || !isAuthResolved || isPrivateApiPending) && publicFeeds.length === 0 ? (
         <ListSkeleton />
+      ) : loadFailed && publicFeeds.length === 0 ? (
+        <EmptyState
+          compact
+          illustration="unavailable"
+          title={t('feed.empty.title')}
+          action={{ label: t('common.retry'), onPress: loadFeeds }}
+        />
+      ) : filteredPublic.length === 0 ? (
+        <EmptyState
+          compact
+          illustration={searchQuery.trim() ? 'search' : 'discover'}
+          title={t('marketplace.emptyTitle')}
+          subtitle={searchQuery.trim() ? t('marketplace.emptySearchSubtitle') : undefined}
+        />
       ) : (
         filteredPublic.map((item) => (
           <FeedRow

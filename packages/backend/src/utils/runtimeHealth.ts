@@ -1,4 +1,11 @@
-export type RuntimePhase = 'starting' | 'ready' | 'shutting_down';
+/**
+ * `warming` sits between boot and `ready`: the process is listening (so
+ * `/health/live` answers) but is still opening the connections and minting the
+ * token its first requests would otherwise pay for (`runtime/warmup.ts`).
+ * Readiness stays 503 until it ends, so the load balancer does not route to a
+ * cold task.
+ */
+export type RuntimePhase = 'starting' | 'warming' | 'ready' | 'shutting_down';
 
 interface RuntimeHealthState {
   phase: RuntimePhase;
@@ -21,6 +28,15 @@ export function markRuntimeReady(): void {
   }
   state.phase = 'ready';
   state.reason = undefined;
+}
+
+/** Listening, warm-up in progress; readiness stays false until {@link markRuntimeReady}. */
+export function markRuntimeWarming(): void {
+  if (!state.migrationsComplete) {
+    throw new Error('Cannot warm the runtime before migrations complete');
+  }
+  state.phase = 'warming';
+  state.reason = 'warming';
 }
 
 export function markRuntimeNotReady(reason: string): void {

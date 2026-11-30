@@ -2,6 +2,7 @@ import { DecisionSchema, type Decision } from '@crowdsource.you/contracts';
 import type { ModerationEnforcementAction } from '@mention/shared-types';
 import { applyDecisionToReport, findReportsForCase } from '../../db/moderation/reportRepository';
 import { logger } from '../../utils/logger';
+import { recordJuryDecision } from '../quality/store/jurySignals';
 import { applyDecisionEnforcement } from './ModerationEnforcementService';
 import type { ModerationOutboxEvent } from '../../db/moderation/moderationOutboxRepository';
 import { reportStateForDecision } from './reportStatus';
@@ -154,6 +155,14 @@ export async function applyDecisionOutboxEvent(event: ModerationOutboxEvent): Pr
     if (await applyToReport(report.id, decision, enforcedAction)) updated += 1;
   }
 
+  // Last, so enforcement never waits on the quality judge's memory; a failure
+  // retries the event, and everything above repeats harmlessly.
+  const qualitySignal = await recordJuryDecision({
+    decision,
+    caseId,
+    subject: { type: first.reportedType, id: first.reportedId },
+  });
+
   logger.info('[CrowdSource] decision applied', {
     caseId,
     decisionId: decision.id,
@@ -162,5 +171,6 @@ export async function applyDecisionOutboxEvent(event: ModerationOutboxEvent): Pr
     reportsMatched: reports.length,
     reportsUpdated: updated,
     actions: outcomes.map((outcome) => `${outcome.action}:${outcome.result}`).join(','),
+    qualitySignal,
   });
 }

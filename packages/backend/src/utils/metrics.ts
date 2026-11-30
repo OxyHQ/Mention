@@ -21,7 +21,9 @@ import { logger } from './logger';
  * Insights, e.g. `filter ispresent(feed_discovery_gated_total) | stats
  * sum(feed_discovery_gated_total) by reason, source, shadow`. Route x method as
  * dimensions once cost ~80 % of the account's CloudWatch bill (#1334), which
- * is why no label here is promoted to a dimension.
+ * is why a label is promoted to a dimension only by a definition's
+ * `dimensionSets`, and only when its values are a closed set enforced in
+ * {@link boundedLabelValue}.
  */
 
 export interface MetricLabels {
@@ -46,6 +48,14 @@ interface MetricDefinition {
    * with that argument, and state the arithmetic where it is raised.
    */
   maxSeries?: number;
+  /**
+   * Labels also published as CloudWatch dimensions, one dimension set per inner
+   * list, beside the `[Service]` set every metric has. Each distinct combination
+   * of values is a billed custom metric, so a label belongs here only when
+   * {@link boundedLabelValue} closes its values to a handful, and the product
+   * of those handfuls is stated where the set is named.
+   */
+  dimensionSets?: readonly (readonly string[])[];
 }
 
 const DEFINITIONS = {
@@ -247,6 +257,26 @@ const DEFINITIONS = {
     help: 'Accounts the quiet-hours review read again, or failed to',
     labelNames: ['outcome'],
   },
+  quality_jury_signal_total: {
+    kind: 'counter',
+    help: 'What applied CrowdSource decisions did to the jury quality signals, by outcome',
+    labelNames: ['outcome'],
+  },
+  quality_viewer_signal_total: {
+    kind: 'counter',
+    help: '"Show less like this" said or taken back, and how many people stand behind the post it was said about',
+    labelNames: ['op', 'people'],
+  },
+  quality_signals_effect_total: {
+    kind: 'counter',
+    help: 'What consulting stored notes and signals changed, or in shadow would change, by consumer',
+    labelNames: ['consumer', 'mode', 'effect', 'source'],
+  },
+  quality_evidence_unavailable_total: {
+    kind: 'counter',
+    help: 'Reads of stored quality evidence that failed or rested, leaving the decision as without it',
+    labelNames: ['consumer'],
+  },
   feed_recommendation_rejected_total: {
     kind: 'counter',
     help: 'Recommendation candidates removed by a quality rule, by rule and feed type',
@@ -364,8 +394,13 @@ const DEFINITIONS = {
   },
   post_page_edge_purge_failed_total: {
     kind: 'counter',
-    help: 'Cloudflare edge purges of post pages that were given up, by reason and stage',
+    help: 'Cloudflare edge purges (post pages, and federated media for the media_* reasons) that were given up, by reason and stage',
     labelNames: ['reason', 'stage'],
+  },
+  media_edge_purged_total: {
+    kind: 'counter',
+    help: 'Federated-media cache tags Cloudflare confirmed purged from the edge, by reason',
+    labelNames: ['reason'],
   },
   post_page_edge_purged_total: {
     kind: 'counter',
@@ -422,10 +457,25 @@ const DEFINITIONS = {
     help: 'Posts processed by the latest feed ranking operation',
     labelNames: [],
   },
+  /**
+   * `client` (`human`, `crawler`) and `route_group` (`web`, `api`, `probe`) are
+   * also dimensions, so a guard reads the people's API latency as a metric
+   * (`client=human, route_group=api`, statistic p95) instead of the mixed
+   * latency crawled post pages dominate: 3 x 2 = 6 billed metrics, plus `other`
+   * if a process ever overflows the ceiling.
+   *
+   * The ceiling is raised because `client` doubles the label sets, which are
+   * otherwise fixed at compile time: the route templates are the code's own, and
+   * the busiest task over three days (2026-11-27 to -30) recorded 102 distinct
+   * method/route/status sets. Two clients make at most ~204, and `route_group`
+   * follows the route except where one route answers both HTML and JSON.
+   */
   http_request_duration_ms: {
     kind: 'histogram',
-    help: 'HTTP request latency by normalized route and result',
-    labelNames: ['method', 'route', 'status'],
+    help: 'HTTP request latency by normalized route, result, client and route group',
+    labelNames: ['method', 'route', 'status', 'client', 'route_group'],
+    maxSeries: 512,
+    dimensionSets: [['client', 'route_group']],
   },
   legacy_post_payload_total: {
     kind: 'counter',
@@ -622,6 +672,13 @@ function boundedLabelValue(label: string, rawValue: string): string {
   if (label === 'route') {
     return /^\/[a-zA-Z0-9_./:*-]{0,119}$/.test(value) ? value : '/other';
   }
+  // Both are CloudWatch dimensions (`http_request_duration_ms`): closed sets.
+  if (label === 'client') {
+    return value === 'human' || value === 'crawler' ? value : 'other';
+  }
+  if (label === 'route_group') {
+    return value === 'web' || value === 'api' || value === 'probe' ? value : 'other';
+  }
   if (label === 'descriptor') {
     return ALLOWED_DESCRIPTORS.has(value) ? value : 'unknown';
   }
@@ -658,12 +715,16 @@ export interface MetricSeries {
 }
 
 function emfDefinition(metricName: MetricName, definition: MetricDefinition): EmfMetricDefinition {
-  if (definition.kind === 'counter') return { name: metricName, unit: 'Count', kind: 'sum' };
-  if (definition.kind === 'gauge') return { name: metricName, unit: 'None', kind: 'gauge' };
+  const dimensions = definition.dimensionSets ? { dimensionSets: definition.dimensionSets } : {};
+  if (definition.kind === 'counter')
+    return { name: metricName, unit: 'Count', kind: 'sum', ...dimensions };
+  if (definition.kind === 'gauge')
+    return { name: metricName, unit: 'None', kind: 'gauge', ...dimensions };
   return {
     name: metricName,
     unit: metricName.endsWith('_ms') ? 'Milliseconds' : 'None',
     kind: 'distribution',
+    ...dimensions,
   };
 }
 

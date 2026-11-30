@@ -14,7 +14,6 @@ import {
   ChartHeadline,
   ChartStatTiles,
 } from '@oxy.so/bloom/chart-cards';
-import { RiBarChartHorizontalLine } from '@oxy.so/bloom/icons/RiBarChartHorizontalLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { insightsService } from '@/services/insightsService';
 import { useTranslation } from 'react-i18next';
@@ -82,7 +81,8 @@ const PostInsightsSheet: React.FC<PostInsightsSheetProps> = ({ postId, onClose }
         ) : !insights ? (
           <EmptyState
             title={t('insights.post.noInsightsAvailable')}
-            icon={RiBarChartHorizontalLine}
+            illustration="insights"
+            compact
           />
         ) : (
           <>

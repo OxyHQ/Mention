@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { memo, useEffect, useMemo, useState } from 'react';
@@ -85,11 +86,7 @@ const PlaceSearchDialog = memo(function PlaceSearchDialog({
   } else if (isFetching && places.length === 0) {
     body = <ListSkeleton count={2} />;
   } else if (places.length === 0) {
-    body = (
-      <Text className="text-center text-sm text-muted-foreground py-6">
-        {t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
-      </Text>
-    );
+    body = <EmptyState compact illustration="search" title={t('jobs.create.noMatches')} />;
   } else {
     body = places.map((place) => (
       <Item

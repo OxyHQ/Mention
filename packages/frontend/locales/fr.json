@@ -1047,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Aucune organisation ne correspond",
       "add": "Ajouter une expérience",
       "edit": "Modifier l’expérience",
       "editRole": "Modifier {{title}}",
@@ -1701,6 +1702,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Aucun participant pour le moment",
     "title": "Salons en direct",
     "createRoom": "Créer un salon",
     "signInRequired": "Connectez-vous pour rejoindre les salons en direct",
@@ -2185,6 +2187,11 @@
       "threshold": "Seuil",
       "signInRequired": "Connecte-toi pour ajuster ton fil Pour toi",
       "signInRequiredDesc": "Choisis les filtres de qualité, d'interactions et de contenu qui façonnent ton fil de découverte.",
+      "lessLikeThis": {
+        "title": "Publications que vous avez demandé à moins voir",
+        "unavailable": "Cette publication n'est plus disponible",
+        "loadFailed": "Impossible de les charger"
+      },
       "categories": {
         "quality": "Qualité",
         "engagement": "Interactions",
@@ -2247,6 +2254,8 @@
     "thankYou": "Merci de nous aider à garder la communauté sûre."
   },
   "widgets": {
+    "emptyTrends": "Aucun sujet tendance pour le moment",
+    "emptyRooms": "Aucun salon en direct pour le moment",
     "notifications": "Widget Notifications",
     "savedPosts": "Widget Posts enregistrés",
     "profileStats": "Widget Statistiques du profil",
@@ -2425,6 +2434,12 @@
     "deletePost": "Supprimer le post",
     "deleteConfirmMessage": "Veux-tu vraiment supprimer ce post ? Cette action est irréversible.",
     "cancel": "Annuler",
+    "lessLikeThis": "Voir moins de contenus de ce type",
+    "lessLikeThisDone": "C'est noté. Merci de nous l'avoir dit.",
+    "lessLikeThisUndo": "Annuler",
+    "lessLikeThisUndone": "Annulé. La publication réapparaît à l'actualisation du fil.",
+    "lessLikeThisFailed": "Impossible d'enregistrer. Réessayez.",
+    "lessLikeThisUndoFailed": "Impossible d'annuler. Réessayez.",
     "reportPost": "Signaler le post",
     "copyLink": "Copier le lien",
     "muteUser": "Masquer @{{username}}",
@@ -2730,6 +2745,7 @@
     "moreCollectionProducts": "Afficher plus · {{title}}"
   },
   "memberships": {
+    "noReports": "Aucun signalement pour le moment",
     "benefitRead": "Lire le contenu réservé aux membres",
     "benefitDiscuss": "Participer aux discussions",
     "benefitVote": "Voter aux sondages",

@@ -143,7 +143,7 @@ export default function TrendGraphScreen() {
           ) : isEmpty ? (
             <EmptyState
               title={t('trendGraph.empty')}
-              sticker="trendGraph"
+              illustration="insights"
               containerStyle={{ paddingTop: 40 }}
             />
           ) : (

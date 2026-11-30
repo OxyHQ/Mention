@@ -65,6 +65,8 @@ import {
 } from '../scheduling/scheduledChain';
 import { assertLaneAssignable } from '../../utils/laneAssignment';
 import { resolveNativePostCommunity } from '../communities/communityPosting';
+import { config } from '../../config';
+import { topicObservationReporter } from '../topics/TopicObservationReporter';
 import {
   assertAnswersOperatedAccount,
   assertContinuesOwnThread,
@@ -938,6 +940,16 @@ class PostCreationService {
     const isPublished = post.status === 'published';
 
     const shouldEmitGlobally = post.visibility === PostVisibility.PUBLIC && isPublished;
+
+    // A public, published post tells the shared topic catalogue which topics it
+    // carries. In memory only (a buffer flushed by a timer), so it costs the author
+    // nothing. When the AI stage is on it reports the post itself, with its refs.
+    if (shouldEmitGlobally && !config.classification.enabled) {
+      topicObservationReporter.recordPost({
+        topics: post.postClassification?.topics,
+        trendTerms: post.postClassification?.trendTerms,
+      });
+    }
     if (!ctx.skipSocketEmit && shouldEmitGlobally) {
       // DETACHED from the request on purpose. Building this broadcast costs a
       // full `hydratePosts` — its own statements plus the Oxy author batch, which

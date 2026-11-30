@@ -13,9 +13,7 @@ import { eligibleActivitySubscriptionAuthors } from '../../services/notification
  * never break a feed or relax the sensitivity gate.
  */
 
-import { eq } from 'drizzle-orm';
-import { getDb } from '../../db/postgres';
-import { postSubscriptions } from '../../db/schema';
+import { findActivitySubscribedAuthorIds } from '../../services/notifications/activitySubscriptionAuthors';
 import { MtnConfig, toBaseLanguages, type FeedTuning } from '@mention/shared-types';
 import type { FeedContext } from './FeedAPI';
 import type { OxyClient } from '../../utils/privacyHelpers';
@@ -221,11 +219,7 @@ export async function loadViewerFeedContext(
     const activitySubscriptionsPromise = options.activitySubscriptions
       ? (async (): Promise<string[]> => {
           try {
-            const rows = await getDb()
-              .select({ authorId: postSubscriptions.authorId })
-              .from(postSubscriptions)
-              .where(eq(postSubscriptions.subscriberId, currentUserId));
-            return rows.map((row) => row.authorId);
+            return await findActivitySubscribedAuthorIds(currentUserId);
           } catch (error) {
             logger.warn('[feedContext] Failed to load activity subscriptions', error);
             return [];

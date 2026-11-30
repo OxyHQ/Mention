@@ -23,8 +23,13 @@
 import { config } from '../../config';
 import { distinctRemoteActorUris, type FollowStatus } from '../../db/federation/followRepository';
 import type { FederationImportReason } from '../../db/schema/federationImports';
-import { judgeBatch } from '../../services/quality/batch';
+import {
+  judgeImports,
+  loadStoredAuthorHistories,
+  type StoredHistories,
+} from '../../services/quality/consume/importHistory';
 import type { JunkReason, QualityPost } from '../../services/quality/judge';
+import { describeQueryError } from '../../utils/describeQueryError';
 import { logger } from '../../utils/logger';
 import { metrics } from '../../utils/metrics';
 import { isDid } from '../atproto/constants';
@@ -50,6 +55,16 @@ const AUTOMATIC_ORIGINS: ReadonlySet<ImportOrigin> = new Set<ImportOrigin>([
   'custom_feed',
   'anonymous_profile',
 ]);
+
+/**
+ * Whether a stored account note may answer for an import (`QUALITY_SIGNALS`):
+ * only for the discovery backfill, which nobody opened. A profile somebody
+ * opened, signed in or not, and a custom feed read for its viewer are content
+ * they chose to see, so a note never drops anything from them.
+ */
+export function consultsStoredNotes(origin: ImportOrigin): boolean {
+  return origin === 'discovery_backfill';
+}
 
 /** The write path a decision was taken on. */
 export type ImportRoad =
@@ -131,6 +146,26 @@ export async function findUnfollowedAuthors(
 }
 
 /**
+ * The stored account notes an import under `origin` may consult: only where
+ * {@link consultsStoredNotes}, and only for accounts nobody here follows or has
+ * asked to follow (a community's page relays members who may be). None when the
+ * follows cannot be read, and nothing is read with `QUALITY_SIGNALS` off.
+ */
+export async function loadImportHistories(
+  origin: ImportOrigin,
+  actorUris: Iterable<string>,
+): Promise<StoredHistories> {
+  const consulted = config.quality.signals !== 'off' && consultsStoredNotes(origin);
+  let strangers = NOBODY;
+  try {
+    if (consulted) strangers = await findUnfollowedAuthors([...actorUris], ['pending', 'accepted']);
+  } catch (error) {
+    logger.warn('[Federation] stored notes skipped: follows unreadable', describeQueryError(error));
+  }
+  return loadStoredAuthorHistories(strangers);
+}
+
+/**
  * The accounts among `actorUris` whose posts nobody asked for under `origin`:
  * those no local user follows, when the origin is automatic. None for a
  * requested origin, with the policy `off`, or when the follows cannot be read
@@ -186,19 +221,23 @@ export function admitImports<T extends AdmissionCandidate>(
     origin: ImportOrigin;
     unrequested: ReadonlySet<string>;
     alreadyRead?: number;
+    /** Notes held for these authors; read only where {@link consultsStoredNotes}. */
+    storedHistories?: StoredHistories;
   },
 ): readonly T[] {
   const mode = config.federation.importAdmission;
   if (mode === 'off') return candidates;
-  const { road, origin, unrequested, alreadyRead = 0 } = context;
+  const { road, origin, unrequested, alreadyRead = 0, storedHistories } = context;
 
   const judged = candidates.filter((candidate) => unrequested.has(candidate.authorUri));
-  const verdicts = judgeBatch(
+  const verdicts = judgeImports(
     judged.map((candidate) => ({
       authorKey: candidate.authorUri,
       isReply: candidate.isReply,
       post: readCandidate(candidate),
     })),
+    consultsStoredNotes(origin) ? storedHistories : undefined,
+    (index) => !judged[index].stored,
   );
   const verdictOf = new Map(judged.map((candidate, index) => [candidate, verdicts[index]]));
   const readOf = new Map<string, number>();

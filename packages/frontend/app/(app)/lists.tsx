@@ -107,7 +107,7 @@ function ListsScreen() {
       <EmptyState
         title={t('lists.empty.title')}
         subtitle={t('lists.empty.subtitle')}
-        sticker="lists"
+        illustration="collections"
         action={{
           label: t('lists.createList'),
           onPress: () => router.push('/lists/create'),

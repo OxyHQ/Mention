@@ -354,9 +354,11 @@ describe('DraftsList', () => {
     expect(rendered).toContain("We couldn't load the drafts saved to your account");
     expect(rendered).toContain('Half a thought');
 
-    const retry = tree.root.find((node) => node.props.onPress === mockList.refetchServerDrafts);
+    const retry = tree.root.find(
+      (node) => node.props.action?.onPress === mockList.refetchServerDrafts,
+    );
     act(() => {
-      retry.props.onPress();
+      retry.props.action.onPress();
     });
     expect(mockList.refetchServerDrafts).toHaveBeenCalledTimes(1);
 
@@ -370,8 +372,10 @@ describe('DraftsList', () => {
 
     expect(textContent(tree)).toContain("We couldn't load the drafts saved on this device");
     expect(textContent(tree)).toContain('Release notes for 4.2');
-    const retry = tree.root.find((node) => node.props.onPress === mockList.refetchDeviceDrafts);
-    act(() => retry.props.onPress());
+    const retry = tree.root.find(
+      (node) => node.props.action?.onPress === mockList.refetchDeviceDrafts,
+    );
+    act(() => retry.props.action.onPress());
     expect(mockList.refetchDeviceDrafts).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());
   });

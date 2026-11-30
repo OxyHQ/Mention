@@ -1047,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Nenhuma organização corresponde à busca",
       "add": "Adicionar experiência",
       "edit": "Editar experiência",
       "editRole": "Editar {{title}}",
@@ -1701,6 +1702,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Ainda não há participantes",
     "title": "Salas em direto",
     "createRoom": "Criar sala",
     "signInRequired": "Inicie sessão para entrar nas salas ao vivo",
@@ -2185,6 +2187,11 @@
       "threshold": "Limiar",
       "signInRequired": "Inicia sessão para ajustares o teu feed Para ti",
       "signInRequiredDesc": "Ajusta que filtros de qualidade, interação e conteúdo moldam o teu feed de descoberta.",
+      "lessLikeThis": {
+        "title": "Publicações que pediu para ver menos",
+        "unavailable": "Esta publicação já não está disponível",
+        "loadFailed": "Não foi possível carregá-las"
+      },
       "categories": {
         "quality": "Qualidade",
         "engagement": "Interação",
@@ -2247,6 +2254,8 @@
     "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura."
   },
   "widgets": {
+    "emptyTrends": "Não há assuntos em alta agora",
+    "emptyRooms": "Não há salas ao vivo agora",
     "notifications": "Widget de notificações",
     "savedPosts": "Widget de publicações guardadas",
     "profileStats": "Widget de estatísticas do perfil",
@@ -2425,6 +2434,12 @@
     "deletePost": "Eliminar publicação",
     "deleteConfirmMessage": "Tens a certeza de que queres eliminar esta publicação? Esta ação não pode ser anulada.",
     "cancel": "Cancelar",
+    "lessLikeThis": "Mostrar menos como isto",
+    "lessLikeThisDone": "Entendido. Obrigado por nos dizer.",
+    "lessLikeThisUndo": "Anular",
+    "lessLikeThisUndone": "Anulado. A publicação volta quando o feed for atualizado.",
+    "lessLikeThisFailed": "Não foi possível guardar. Tente novamente.",
+    "lessLikeThisUndoFailed": "Não foi possível anular. Tente novamente.",
     "reportPost": "Denunciar publicação",
     "copyLink": "Copiar ligação",
     "muteUser": "Silenciar @{{username}}",
@@ -2730,6 +2745,7 @@
     "moreCollectionProducts": "Carregar mais · {{title}}"
   },
   "memberships": {
+    "noReports": "Ainda não há denúncias",
     "benefitRead": "Ler conteúdo para membros",
     "benefitDiscuss": "Participar nas conversas",
     "benefitVote": "Votar em sondagens",

@@ -7,13 +7,14 @@
  * table's failure does not stop the rest.
  */
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getTableName } from 'drizzle-orm';
 import type { ExpirySweepResult, ExpirySweepTarget } from '@oxy.so/db/expiry';
 
-const { sweepExpiredRowsMock, sweepOutboxMock } = vi.hoisted(() => ({
+const { sweepExpiredRowsMock, sweepOutboxMock, sweepViewerMock } = vi.hoisted(() => ({
   sweepExpiredRowsMock: vi.fn(),
   sweepOutboxMock: vi.fn(),
+  sweepViewerMock: vi.fn(),
 }));
 
 vi.mock('@oxy.so/db/expiry', () => ({ sweepExpiredRows: sweepExpiredRowsMock }));
@@ -21,6 +22,7 @@ vi.mock('../../db/postgres', () => ({ getDb: () => ({}) }));
 vi.mock('../../db/expiry', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../db/expiry')>()),
   sweepProcessedEngagementOutbox: sweepOutboxMock,
+  sweepExpiredViewerSignals: sweepViewerMock,
 }));
 
 import { SCHEDULED_EXPIRY_SWEEP_TARGETS } from '../../db/expiry';
@@ -30,9 +32,14 @@ function done(table: string, deleted = 0): ExpirySweepResult {
   return { table, deleted, truncated: false };
 }
 
+beforeEach(() => {
+  sweepViewerMock.mockResolvedValue(done('quality_signals'));
+});
+
 afterEach(() => {
   sweepExpiredRowsMock.mockReset();
   sweepOutboxMock.mockReset();
+  sweepViewerMock.mockReset();
 });
 
 describe('ExpirySweepJob.runSweep', () => {
@@ -51,7 +58,9 @@ describe('ExpirySweepJob.runSweep', () => {
     expect(swept).not.toContain('engagement_outbox');
     expect(sweepOutboxMock).toHaveBeenCalledTimes(1);
     expect(results.map((result) => result.table)).toContain('engagement_outbox');
-    expect(results).toHaveLength(SCHEDULED_EXPIRY_SWEEP_TARGETS.length + 1);
+    expect(sweepViewerMock).toHaveBeenCalledTimes(1);
+    expect(results.map((result) => result.table)).toContain('quality_signals');
+    expect(results).toHaveLength(SCHEDULED_EXPIRY_SWEEP_TARGETS.length + 2);
   });
 
   it('keeps sweeping after one table fails', async () => {
@@ -66,7 +75,7 @@ describe('ExpirySweepJob.runSweep', () => {
     const results = await new ExpirySweepJob().runSweep();
 
     expect(results.map((result) => result.table)).not.toContain(failing);
-    expect(results).toHaveLength(SCHEDULED_EXPIRY_SWEEP_TARGETS.length);
+    expect(results).toHaveLength(SCHEDULED_EXPIRY_SWEEP_TARGETS.length + 1);
     expect(sweepOutboxMock).toHaveBeenCalledTimes(1);
   });
 

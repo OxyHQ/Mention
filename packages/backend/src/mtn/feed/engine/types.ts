@@ -57,6 +57,8 @@ export type CandidatePost = PostRecord & {
    * variety (`mtn/feed/recommendation`). An assembled candidate carries its own.
    */
   _recommendationText?: string;
+  /** Rank multiplier the recommendation screen gave a stranger's post, below 1. */
+  _qualityWeight?: number;
   /** Rank multiplier of the post's paid promotion (`services/monetization/promotion/pacing`); the `promotion` signal reads it. */
   promotionBoost?: number;
   /**

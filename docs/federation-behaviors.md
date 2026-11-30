@@ -668,6 +668,13 @@ is `enforce`.
   their own non-reply notes in the same page; fewer than `imageFarm.minSample` rejects
   nothing.
 
+**A stored account note** can answer a discovery backfill read too small to show an account's
+image history, under `QUALITY_SIGNALS`
+([feed ranking](./feed-ranking.md#consulting-the-evidence-quality_signals)). No other import
+reads one: a profile somebody opened is content they chose to see. For the same reason none is
+read for an account somebody here follows or has asked to follow, such as a followed member a
+community's page relays.
+
 **A note the judge cannot read** (its reading throws) is kept under `enforce`: unknown is
 never junk, and the importer still decides about it.
 
@@ -1135,6 +1142,12 @@ were still on their way).
   `confirm_write` must be the exact phrase in the workflow input, AND
   oxy-api separately requires `FEDERATION_DOMAIN_PURGE_ENABLED=true` on ITS
   OWN deployment (409 otherwise). `dry_run` defaults to `true` on both.
+- The purge also takes the removed media off Cloudflare's edge, on both API
+  hosts: one cache tag per blocked domain (it and its subdomains), plus a tag per
+  removed off-domain media URL, queued on the post-page purge queue and never
+  failing the run (`services/media/mediaEdgePurge.ts`; a dry run reports the
+  tags and calls it would queue). The proxy's blocked-host refusal purges that
+  host too. See "Federated media on Cloudflare's edge" in `AWS_DEPLOYMENT.md`.
 - Media-purge failures log the rejection REASON, not just a count —
   `purgeBlockedDomainContent`'s `Promise.allSettled` delete pass logs each
   failure's reason, and the `!isMediaCacheEnabled()` branch says so

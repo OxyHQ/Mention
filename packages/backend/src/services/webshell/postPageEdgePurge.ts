@@ -56,7 +56,7 @@ import {
   POST_PAGE_EDGE_PURGE_PRIORITY_AUTHOR,
   POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
 } from '../../queue/constants';
-import type { PostPagePurgeReason } from '../../queue/types';
+import type { MediaEdgePurgeReason, PostPagePurgeReason } from '../../queue/types';
 import { invalidateMany as invalidatePostDetails } from '../posts/postDetailCache';
 import { invalidatePostOgCards } from './webShellOgCache';
 import { CLOUDFLARE_PURGE_MAX_URLS, purgeCloudflarePrefixes } from './cloudflarePurgeClient';
@@ -170,10 +170,11 @@ async function evictOriginCaches(postIds: readonly string[]): Promise<void> {
  * failure path here ends in.
  */
 export function recordPostPagePurgeFailure(
-  reason: PostPagePurgeReason | 'author_check',
+  reason: PostPagePurgeReason | MediaEdgePurgeReason | 'author_check',
   stage: 'enqueue' | 'purge' | 'inline',
   posts: number,
   error: unknown,
+  extra: { tags?: number } = {},
 ): void {
   try {
     metrics.incrementCounter(POST_PAGE_PURGE_FAILED_METRIC, 1, { reason, stage });
@@ -181,6 +182,7 @@ export function recordPostPagePurgeFailure(
       reason,
       stage,
       posts,
+      ...extra,
       error: error instanceof Error ? error.message : String(error),
     });
   } catch {
@@ -192,7 +194,7 @@ export function recordPostPagePurgeFailure(
  * Wait for `work`, but never past the deadline. `work` must not reject; past
  * the deadline it keeps running and `onDeadline` reports it.
  */
-async function withinQueueDeadline(
+export async function withinQueueDeadline(
   work: Promise<void>,
   onDeadline: () => void,
   deadlineMs: number = POST_PAGE_PURGE_QUEUE_DEADLINE_MS,

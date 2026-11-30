@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Keine passenden Organisationen",
       "add": "Berufserfahrung hinzufügen",
       "edit": "Berufserfahrung bearbeiten",
       "editRole": "{{title}} bearbeiten",
@@ -1681,6 +1682,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Noch keine Teilnehmenden",
     "title": "Live-Räume",
     "createRoom": "Raum erstellen",
     "signInRequired": "Melde dich an, um Live-Räumen beizutreten",
@@ -2162,6 +2164,11 @@
       "threshold": "Schwellenwert",
       "signInRequired": "Melde dich an, um deinen „Für dich“-Feed einzustellen",
       "signInRequiredDesc": "Lege fest, welche Qualitäts-, Interaktions- und Inhaltsfilter deinen Entdeckungsfeed prägen.",
+      "lessLikeThis": {
+        "title": "Beiträge, von denen du weniger sehen wolltest",
+        "unavailable": "Dieser Beitrag ist nicht mehr verfügbar",
+        "loadFailed": "Konnten nicht geladen werden"
+      },
       "categories": {
         "quality": "Qualität",
         "engagement": "Interaktion",
@@ -2224,6 +2231,8 @@
     "thankYou": "Danke, dass du unsere Community sicher hältst."
   },
   "widgets": {
+    "emptyTrends": "Derzeit keine Trendthemen",
+    "emptyRooms": "Derzeit keine Live-Räume",
     "notifications": "Benachrichtigungen-Widget",
     "savedPosts": "Widget für gespeicherte Beiträge",
     "profileStats": "Profilstatistik-Widget",
@@ -2399,6 +2408,12 @@
     "deletePost": "Beitrag löschen",
     "deleteConfirmMessage": "Möchtest du diesen Beitrag wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
     "cancel": "Abbrechen",
+    "lessLikeThis": "Weniger davon anzeigen",
+    "lessLikeThisDone": "Verstanden. Danke für den Hinweis.",
+    "lessLikeThisUndo": "Rückgängig",
+    "lessLikeThisUndone": "Rückgängig gemacht. Der Beitrag erscheint beim Aktualisieren des Feeds wieder.",
+    "lessLikeThisFailed": "Konnte nicht gespeichert werden. Versuche es erneut.",
+    "lessLikeThisUndoFailed": "Konnte nicht rückgängig gemacht werden. Versuche es erneut.",
     "reportPost": "Beitrag melden",
     "copyLink": "Link kopieren",
     "muteUser": "@{{username}} stummschalten",
@@ -2704,6 +2719,7 @@
     "moreCollectionProducts": "Mehr laden · {{title}}"
   },
   "memberships": {
+    "noReports": "Noch keine Meldungen",
     "benefitRead": "Mitgliederinhalte lesen",
     "benefitDiscuss": "An Diskussionen teilnehmen",
     "benefitVote": "An Umfragen teilnehmen",

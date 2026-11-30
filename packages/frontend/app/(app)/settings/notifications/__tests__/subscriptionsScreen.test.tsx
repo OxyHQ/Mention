@@ -144,7 +144,7 @@ jest.mock('@oxy.so/services/ui/client', () => {
   const { Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     useAuth: () => mockAuth,
-    OxyAuthPrompt: ({ label }: { label?: string }) => <Text>{label}</Text>,
+    OxySignInButton: () => null,
     FollowButton: () => <View testID="follow-button" />,
   };
 });

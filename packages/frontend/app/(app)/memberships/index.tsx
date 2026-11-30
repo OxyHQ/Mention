@@ -92,9 +92,11 @@ export default function MembershipsScreen() {
                     </Card>
                   ))
                 ) : (
-                  <Text className="text-muted-foreground">
-                    {t('memberships.empty', 'No communities yet.')}
-                  </Text>
+                  <EmptyState
+                    compact
+                    illustration="people"
+                    title={t('memberships.empty', 'No communities yet.')}
+                  />
                 )}
               </View>
             ))}

@@ -759,6 +759,59 @@ export const MtnConfig = {
     },
 
     /**
+     * How stored judge notes and outside signals are weighed when
+     * `QUALITY_SIGNALS` asks (`services/quality/consume/`). A weight only moves a
+     * stranger's post down; it never removes it, and never touches an account the
+     * reader chose. Its own block: `recommendationQuality` binds ranked sessions.
+     */
+    qualitySignals: {
+      /** Bump when consulting changes which posts a page can hold. */
+      revision: 1,
+      /** A stored verdict older than this says nothing. */
+      storedVerdictMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
+      /** The revision of a model judge's rows that count (`post_quality.judge`). */
+      visionRevision: 1,
+      /**
+       * An account whose posts other than short-captioned pictures are more than
+       * `fromShare` junk has its posts rank lower, linearly down to
+       * `weightAtAllJunk` when all of those are junk. Pictures never count.
+       */
+      accountNote: { fromShare: 0.5, weightAtAllJunk: 0.6 },
+      /**
+       * An account a jury ruled against as a whole, or on at least `minPosts` of
+       * its posts, ranks lower. One ruled post alone only removes that post.
+       */
+      accountJury: { minPosts: 2, weight: 0.5 },
+      /**
+       * How long a jury ruling goes on speaking, from when it was recorded or
+       * last changed. A provisional one is waiting for a better answer, so it
+       * lapses soon. A final one lapses too: CrowdSource sets no deadline for an
+       * appeal, and an appeal revokes whenever it lands, so this bounds how long
+       * a ruling nobody looks at again keeps weighing.
+       */
+      juryLapse: {
+        provisionalMs: 14 * 24 * 60 * 60 * 1000,
+        finalMs: 180 * 24 * 60 * 60 * 1000,
+      },
+      /**
+       * What "show less like this" does to the reader's OWN recommendations
+       * (`QUALITY_FEEDBACK`). The post leaves them; its author, and a topic the
+       * reader said it about several times, rank lower. One tap ranks, never
+       * removes, anything but that post, and fades after `maxAgeMs`.
+       */
+      viewerPreference: {
+        /** The newest standing taps read per reader. */
+        maxSignals: 200,
+        maxAgeMs: 90 * 24 * 60 * 60 * 1000,
+        /** An author's weight after one tap, and after two or more. */
+        authorWeights: [0.5, 0.25],
+        /** Taps on posts of one primary topic before the topic ranks lower. */
+        topicRepeats: 3,
+        topicWeight: 0.7,
+      },
+    },
+
+    /**
      * DISCOVERY LANGUAGE FILTER for For You — a HARD language predicate applied,
      * in SQL, to the non-trusted (discovery) lanes and to the popular fallback.
      *

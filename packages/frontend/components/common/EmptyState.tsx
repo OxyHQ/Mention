@@ -1,53 +1,54 @@
 import { memo, useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
 import { EmptyState as BloomEmptyState, type EmptyStateAction } from '@oxy.so/bloom/empty-state';
-import type { BloomIconComponent } from '@oxy.so/bloom';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
-import type { EmptyStateStickerName } from '@/lib/stickers';
-import { EmptyStateSticker } from '@/components/common/EmptyStateSticker';
+import {
+  EMPTY_STATE_ILLUSTRATIONS,
+  type EmptyStateIllustration,
+} from '@/lib/emptyStateIllustrations';
+
+export function EmptyStateArt({
+  name,
+  compact,
+}: {
+  name: EmptyStateIllustration;
+  compact?: boolean;
+}) {
+  const size = compact ? 76 : 120;
+
+  return (
+    <Image
+      aria-hidden
+      alt=""
+      contentFit="contain"
+      source={EMPTY_STATE_ILLUSTRATIONS[name]}
+      style={{ width: size, height: size }}
+    />
+  );
+}
 
 export interface EmptyStateProps {
   title?: string;
   subtitle?: string;
-  /** The Bloom glyph above the title. Bloom sizes it; an error draws a sticker instead. */
-  icon?: BloomIconComponent;
-  /** An error with a retry. The retrying state is this component's to hold. */
   error?: { title: string; message: string; onRetry?: () => Promise<void> };
   action?: EmptyStateAction;
-  /** An arbitrary mark above the title. Wins over `icon`, as Bloom's does. */
-  customIcon?: ReactNode;
-  /**
-   * A sticker from Oxy's catalogue above the title, by its name in
-   * `lib/stickers.ts`. Wins over `icon` (Bloom's `illustration` does). With
-   * `error` it defaults to `loadError`; a connection failure passes `offline`.
-   */
-  sticker?: EmptyStateStickerName;
-  /** Below the action — a second, quieter way out (Bloom's `footer`). */
+  illustration?: EmptyStateIllustration;
+  /** Uses smaller artwork in pickers, panels, and other constrained layouts. */
+  compact?: boolean;
   footer?: ReactNode;
   containerStyle?: ViewStyle;
   testID?: string;
 }
 
-/**
- * Mention's empty and error states, drawn by Bloom.
- *
- * This used to hand-roll the block — a 72px disc, its own type ramp, its own
- * spacing, `accessibilityRole="text"` on a container holding three strings —
- * which is the shape `@oxy.so/bloom/empty-state` was added to replace across
- * the twelve Bloom families that had each drawn their own. What survives here
- * is only what is Mention's: the catalogue stickers, and the error/retry pair,
- * which Bloom models as an action with a `loading` flag rather than as a mode
- * of its own.
- */
 export const EmptyState = memo<EmptyStateProps>(function EmptyState({
   title,
   subtitle,
-  icon,
   error,
   action,
-  customIcon,
-  sticker,
+  illustration = error ? 'unavailable' : 'general',
+  compact,
   footer,
   containerStyle,
   testID,
@@ -66,18 +67,17 @@ export const EmptyState = memo<EmptyStateProps>(function EmptyState({
     }
   }, [onRetry, isRetrying]);
 
-  if (error) {
-    // Every failure gets a sticker: "could not load" unless the call site names
-    // its own (`offline` for a connection failure). The tinted alarm disc stays
-    // retired — a sticker is not an alarm, and a transient backend hiccup must
-    // still read as a calm retry.
-    return (
-      <BloomEmptyState
-        illustration={customIcon ?? <EmptyStateSticker name={sticker ?? 'loadError'} />}
-        title={error.title}
-        description={error.message}
-        action={
-          onRetry
+  if (!error && !title && !subtitle && !action) return null;
+
+  return (
+    <BloomEmptyState
+      variant={compact ? 'compact' : 'comfortable'}
+      illustration={<EmptyStateArt name={illustration} compact={compact} />}
+      title={error?.title ?? title}
+      description={error?.message ?? subtitle}
+      action={
+        error
+          ? onRetry
             ? {
                 label: t('common.retry', { defaultValue: 'Try again' }),
                 onPress: handleRetry,
@@ -85,26 +85,9 @@ export const EmptyState = memo<EmptyStateProps>(function EmptyState({
                 loading: isRetrying,
               }
             : undefined
-        }
-        footer={footer}
-        style={containerStyle}
-        testID={testID}
-      />
-    );
-  }
-
-  if (!title && !subtitle && !customIcon && !icon && !sticker) return null;
-
-  const illustration = customIcon ?? (sticker ? <EmptyStateSticker name={sticker} /> : undefined);
-
-  return (
-    <BloomEmptyState
-      icon={icon}
-      illustration={illustration}
+          : action
+      }
       footer={footer}
-      title={title}
-      description={subtitle}
-      action={action}
       style={containerStyle}
       testID={testID}
     />

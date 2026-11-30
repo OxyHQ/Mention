@@ -23,6 +23,7 @@ import { markLocalAction } from '../services/echoGuard';
 import {
   publishNewLocalPost,
   publishNewLocalReply,
+  publishDismissedPost,
   publishRemovedLocalPost,
 } from '@/stores/feedQueryCache';
 import { invalidateEngagementLists } from '@/stores/engagementInvalidation';
@@ -1856,6 +1857,7 @@ export const usePostsStore = create<PostsStoreState>()(
     removePostLocally: (postId: string, feedType: FeedType) => {
       const feedKey = buildFeedKey(feedType);
       dbRemoveFeedItem(feedKey, postId);
+      publishDismissedPost(postId, feedType);
       notifyFeedChanges([feedKey]);
     },
 

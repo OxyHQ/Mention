@@ -1,9 +1,10 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useMemo, type ReactNode } from 'react';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
@@ -93,7 +94,8 @@ export default function ChannelInsightsScreen() {
   let content: ReactNode;
   if (!isAuthenticated) {
     content = (
-      <OxyAuthPrompt
+      <SignInEmptyState
+        illustration="analytics"
         label={t('channels.signInRequired', { defaultValue: 'Sign in to manage your channels' })}
         description={t('channels.signInRequiredDesc', {
           defaultValue:
@@ -109,7 +111,7 @@ export default function ChannelInsightsScreen() {
         title={t('channels.insights.operatorOnly', {
           defaultValue: 'Only an operator can see this channel’s insights',
         })}
-        sticker="operatorOnly"
+        illustration="privacy"
       />
     );
   } else {

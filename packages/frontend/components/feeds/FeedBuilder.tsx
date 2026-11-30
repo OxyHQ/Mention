@@ -1,16 +1,11 @@
+import { EmptyState } from '@/components/common/EmptyState';
+import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
+import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -244,42 +239,17 @@ const AccountPicker = ({
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { oxyServices } = useAuth();
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<MinimalUser[]>([]);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const doSearch = useCallback(
-    (q: string) => {
-      setSearch(q);
-      if (timer.current) clearTimeout(timer.current);
-      if (!q.trim()) {
-        setResults([]);
-        return;
-      }
-      timer.current = setTimeout(async () => {
-        try {
-          const { data } = await oxyServices.users.search(q.trim(), { limit: 8 });
-          setResults(data.map(toMinimal));
-        } catch (error) {
-          logger.warn('searchProfiles failed', { error });
-        }
-      }, 300);
-    },
-    [oxyServices],
-  );
-
+  const {
+    search,
+    setSearch,
+    results,
+    loading: loadingSearch,
+    failed: searchFailed,
+    retry: retrySearch,
+  } = useAccountPickerSearch(8);
   const add = (u: MinimalUser) => {
     if (!selected.some((s) => s.id === u.id)) onChange([...selected, u]);
     setSearch('');
-    setResults([]);
   };
 
   return (
@@ -316,11 +286,19 @@ const AccountPicker = ({
       <Search
         label={t('feeds.builder.searchAccounts')}
         value={search}
-        onValueChange={doSearch}
-        onClearText={() => doSearch('')}
+        onValueChange={setSearch}
+        onClearText={() => setSearch('')}
       />
 
-      {results.map((u) => (
+      {results.length === 0 && (
+        <AccountPickerSearchFeedback
+          search={search}
+          loading={loadingSearch}
+          failed={searchFailed}
+          retry={retrySearch}
+        />
+      )}
+      {results.map(toMinimal).map((u) => (
         <TouchableOpacity
           key={u.id}
           className="flex-row items-center gap-3 py-1.5"
@@ -751,7 +729,11 @@ export function FeedBuilder({
   const { t } = useTranslation();
   const { oxyServices, user, canUsePrivateApi } = useAuth();
   const queryClient = useQueryClient();
-  const { catalog, isLoading: catalogLoading } = useFeedModules(canUsePrivateApi);
+  const {
+    catalog,
+    isLoading: catalogLoading,
+    refetch: refetchCatalog,
+  } = useFeedModules(canUsePrivateApi);
 
   const def = initialFeed?.definition;
 
@@ -974,8 +956,16 @@ export function FeedBuilder({
           defaultValue: 'Custom feeds are saved to your account, so you can pin and share them.',
         })}
       >
-        {catalogLoading || !catalog ? (
+        {catalogLoading ? (
           <FormSkeleton />
+        ) : !catalog ? (
+          <ScreenScrollView>
+            <EmptyState
+              illustration="unavailable"
+              title={t('feeds.loadError')}
+              action={{ label: t('common.retry'), onPress: () => void refetchCatalog() }}
+            />
+          </ScreenScrollView>
         ) : (
           <ChipDraftContext.Provider value={chipDraftStore}>
             <ScreenScrollView
@@ -1118,9 +1108,11 @@ export function FeedBuilder({
                   />
                 </View>
               ) : (
-                <Text className="text-[13px] text-muted-foreground">
-                  {t('feeds.builder.saveToPreview')}
-                </Text>
+                <EmptyState
+                  compact
+                  illustration="discovery"
+                  title={t('feeds.builder.saveToPreview')}
+                />
               )}
 
               <View className="h-10" />

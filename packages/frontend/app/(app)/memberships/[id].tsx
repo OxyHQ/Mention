@@ -272,6 +272,7 @@ export default function MembershipCommunityScreen() {
                 ) : null}
                 {parent.isError ? (
                   <EmptyState
+                    illustration="notFound"
                     title={t('memberships.contentUnavailable', 'This content is unavailable.')}
                   />
                 ) : thread && parent.data && !parent.isFetching ? (
@@ -305,6 +306,15 @@ export default function MembershipCommunityScreen() {
                         await refresh();
                       },
                     }}
+                  />
+                ) : !contents.hasNextPage &&
+                  contents.data?.pages.every((page) => page.items.length === 0) &&
+                  (!thread || parent.data) ? (
+                  <EmptyState
+                    illustration={thread ? 'conversation' : 'feed'}
+                    title={t(
+                      thread ? 'feed.emptyState.thread.title' : 'feed.emptyState.posts.title',
+                    )}
                   />
                 ) : (
                   contents.data?.pages.map((page) =>
@@ -340,6 +350,7 @@ export default function MembershipCommunityScreen() {
               </>
             ) : !canUsePrivateApi ? null : (
               <EmptyState
+                illustration="privacy"
                 title={t('memberships.locked', 'Content is for members')}
                 subtitle={t(
                   'memberships.lockedHelp',
@@ -501,29 +512,33 @@ function MembershipManagement({
             {t('memberships.reportsUnavailable', 'Reports could not be loaded.')}
           </Text>
         ) : reports.isSuccess && !reports.isFetching ? (
-          reports.data.map((report) => (
-            <View key={report.id} className="gap-2">
-              <Text className="text-foreground">{report.reason}</Text>
-              <Button
-                appearance="outline"
-                onPress={() =>
-                  router.push({
-                    pathname: '/memberships/[id]',
-                    params: { id: landing.community.id, thread: report.contentId },
-                  })
-                }
-              >
-                {t('memberships.reviewReport', 'Review reported content')}
-              </Button>
-              <Button
-                appearance="outline"
-                disabled={resolution.isPending}
-                onPress={() => resolution.mutate(report.id)}
-              >
-                {t('memberships.resolveReport', 'Mark resolved')}
-              </Button>
-            </View>
-          ))
+          reports.data.length === 0 ? (
+            <EmptyState compact illustration="privacy" title={t('memberships.noReports')} />
+          ) : (
+            reports.data.map((report) => (
+              <View key={report.id} className="gap-2">
+                <Text className="text-foreground">{report.reason}</Text>
+                <Button
+                  appearance="outline"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/memberships/[id]',
+                      params: { id: landing.community.id, thread: report.contentId },
+                    })
+                  }
+                >
+                  {t('memberships.reviewReport', 'Review reported content')}
+                </Button>
+                <Button
+                  appearance="outline"
+                  disabled={resolution.isPending}
+                  onPress={() => resolution.mutate(report.id)}
+                >
+                  {t('memberships.resolveReport', 'Mark resolved')}
+                </Button>
+              </View>
+            ))
+          )
         ) : null}
         {resolution.isError ? (
           <Text accessibilityRole="alert" className="text-destructive">

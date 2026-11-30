@@ -5,7 +5,6 @@ import { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity, FlatList } from 'react-native';
 import { Loading } from '@oxy.so/bloom/loading';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { Button } from '@oxy.so/bloom/button';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiCalendarLine } from '@oxy.so/bloom/icons/RiCalendarLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
@@ -288,16 +287,14 @@ const ScheduledPostsList: React.FC<ScheduledPostsListProps> = ({
 
   if (isError) {
     return (
-      <View className="flex-1 justify-center items-center py-12 px-8">
-        <Text className="text-base text-center text-muted-foreground">
-          {t('compose.scheduled.loadError', {
-            defaultValue: "We couldn't load your scheduled posts",
-          })}
-        </Text>
-        <Button style={{ marginTop: 16 }} onPress={onRetry}>
-          {t('common.retry', { defaultValue: 'Retry' })}
-        </Button>
-      </View>
+      <EmptyState
+        illustration="unavailable"
+        title={t('compose.scheduled.loadError', {
+          defaultValue: "We couldn't load your scheduled posts",
+        })}
+        action={{ label: t('common.retry'), onPress: onRetry }}
+        containerStyle={{ flex: 1, justifyContent: 'center' }}
+      />
     );
   }
 
@@ -308,7 +305,7 @@ const ScheduledPostsList: React.FC<ScheduledPostsListProps> = ({
         subtitle={t('compose.scheduled.emptyDescription', {
           defaultValue: 'Posts you schedule will wait here until it is time to publish them.',
         })}
-        sticker="scheduledPosts"
+        illustration="journal"
         containerStyle={{ flex: 1, justifyContent: 'center' }}
       />
     );

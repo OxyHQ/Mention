@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@oxy.so/bloom/button';
 import { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
@@ -74,14 +75,7 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
     [navigateToTrend, visibleTrends],
   );
 
-  // A failed fetch is settled too: the widget has nothing to say, so it says
-  // nothing rather than turning the rail into an error report. Trends that are
-  // already on screen survive a later failure — they are stale, not wrong.
   const hasSettled = hasFetched || error !== null;
-
-  if (hasSettled && visibleTrends.length === 0) {
-    return null;
-  }
 
   // The placeholder has the loaded list's shape — the same five rows and the
   // "Show more" button below them — so the widgets under this one stay put
@@ -95,6 +89,12 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
       </View>
       <Skeleton.Box width={88} height={SHOW_MORE_HEIGHT} borderRadius={SHOW_MORE_HEIGHT / 2} />
     </View>
+  ) : visibleTrends.length === 0 ? (
+    <EmptyState
+      compact
+      illustration={error ? 'unavailable' : 'discovery'}
+      title={t(error ? 'error.fetch_trends' : 'widgets.emptyTrends')}
+    />
   ) : (
     <View className="gap-2">
       <View>

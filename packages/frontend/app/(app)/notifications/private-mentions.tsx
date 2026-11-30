@@ -1,7 +1,8 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { List } from '@oxy.so/bloom/list';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -53,7 +54,8 @@ export default function PrivateMentionsScreen() {
     }
     if (!canUsePrivateApi) {
       return (
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="activity"
           label={t('privateMentions.signIn', {
             defaultValue: 'Sign in to see your private mentions',
           })}
@@ -84,7 +86,7 @@ export default function PrivateMentionsScreen() {
           defaultValue:
             'Posts only you and the people mentioned can see will appear here. Start one from the composer by choosing "Private mention".',
         })}
-        sticker="notificationsMentions"
+        illustration="notifications"
       />
     );
   };

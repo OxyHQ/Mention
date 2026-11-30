@@ -258,7 +258,7 @@ const LabelersScreen: React.FC = () => {
           <ListSkeleton />
         ) : labelers.length === 0 ? (
           <EmptyState
-            sticker="labelers"
+            illustration="search"
             title={t('labelers.emptyTitle', { defaultValue: 'No labelers found' })}
             subtitle={t('labelers.emptySubtitle', {
               defaultValue: 'Try adjusting your search or check back later.',

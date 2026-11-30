@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { FeedType } from '@mention/shared-types';
 import type { FeedFailureKind } from '@/utils/feedRetry';
 import { EmptyState } from '@/components/common/EmptyState';
-import type { EmptyStateStickerName } from '@/lib/stickers';
+import type { EmptyStateIllustration } from '@/lib/emptyStateIllustrations';
 
 interface FeedEmptyStateProps {
   isLoading: boolean;
@@ -58,8 +58,8 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
     // Deliberately quiet: the title and the Try again button, with no
     // alarm-red icon disc, because "the server had a moment" is not the
     // reader's problem to solve. An OFFLINE device is the exception — that
-    // one they can act on, so it keeps the connection icon and says so.
-    if (hasError && hasNoItems && onRetry) {
+    // one they can act on, so it shows the connection illustration and says so.
+    if (hasError && hasNoItems) {
       const isOffline = errorKind === 'offline';
       return (
         <EmptyState
@@ -72,7 +72,7 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
               : t('feed.empty.message'),
             onRetry,
           }}
-          sticker={isOffline ? 'offline' : undefined}
+          illustration={isOffline ? 'offline' : undefined}
         />
       );
     }
@@ -82,7 +82,7 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
       <EmptyState
         title={t(copy.title)}
         subtitle={t(copy.subtitle)}
-        sticker={emptySticker(type, { isThread })}
+        illustration={feedEmptyIllustration(type)}
       />
     );
   },
@@ -90,42 +90,22 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
 
 FeedEmptyState.displayName = 'FeedEmptyState';
 
-/**
- * Which catalogue sticker an empty feed shows, per kind of feed — chosen with
- * the same cases as {@link emptyCopyKeys}, so a feed's picture and its words agree.
- * Names resolve in `lib/stickers.ts`.
- */
-export function emptySticker(
-  type: FeedType,
-  { isThread }: { isThread?: boolean } = {},
-): EmptyStateStickerName {
+/** Artwork for empty feeds, profile tabs and threads. */
+export function feedEmptyIllustration(type: FeedType): EmptyStateIllustration {
   switch (type) {
-    case 'posts':
-      return 'profilePosts';
     case 'media':
-      return 'profileMedia';
     case 'videos':
-      return 'profileVideos';
+      return 'media';
     case 'replies':
-      return isThread ? 'threadNoReplies' : 'profileReplies';
-    case 'reposts':
-      return 'profileBoosts';
     case 'mentions':
-      return 'profileMentions';
     case 'likes':
-      return 'profileLikes';
+      return 'conversation';
     case 'explore':
-      return 'feedExplore';
-    case 'for_you':
-      return 'feedForYou';
-    case 'hashtag':
-      return 'feedHashtag';
-    case 'custom':
-      return 'feedCustom';
+      return 'discover';
     case 'saved':
-      return 'saved';
+      return 'collections';
     default:
-      return 'feedFollowing';
+      return 'feed';
   }
 }
 

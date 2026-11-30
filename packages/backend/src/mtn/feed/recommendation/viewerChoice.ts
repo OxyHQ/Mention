@@ -29,6 +29,27 @@ export function isViewerChoiceUnknown(ctx: FeedEngineContext): boolean {
  * it is asked per candidate. Nobody is chosen for an anonymous reader.
  */
 export function viewerChoicePredicate(ctx: FeedEngineContext): (post: CandidatePost) => boolean {
+  return chosenAmong(
+    ctx,
+    (ctx.userBehavior?.preferredAuthors ?? [])
+      .filter(isAffinityRelationship)
+      .map((preference) => preference.authorId),
+  );
+}
+
+/**
+ * Only what the reader chose by saying so: follows, subscriptions, lists,
+ * communities and their own posts. A relationship merely learned from what they
+ * did gives way to their saying they want less (`viewerPreference.ts`).
+ */
+export function explicitChoicePredicate(ctx: FeedEngineContext): (post: CandidatePost) => boolean {
+  return chosenAmong(ctx, []);
+}
+
+function chosenAmong(
+  ctx: FeedEngineContext,
+  learnedAuthorIds: readonly string[],
+): (post: CandidatePost) => boolean {
   const viewerId = ctx.currentUserId;
   if (!viewerId) return () => false;
 
@@ -37,9 +58,7 @@ export function viewerChoicePredicate(ctx: FeedEngineContext): (post: CandidateP
     ...(ctx.followingIds ?? []),
     ...(ctx.subscribedListMemberIds ?? []),
     ...(ctx.activitySubscribedAuthorIds ?? []),
-    ...(ctx.userBehavior?.preferredAuthors ?? [])
-      .filter(isAffinityRelationship)
-      .map((preference) => preference.authorId),
+    ...learnedAuthorIds,
   ]);
   const communities = new Set(ctx.followedCommunityIds ?? []);
 

@@ -1,5 +1,5 @@
 import type { InfiniteData } from '@tanstack/react-query';
-import type { FeedPostSlice, HydratedPost } from '@mention/shared-types';
+import type { FeedPostSlice, FeedType, HydratedPost } from '@mention/shared-types';
 import { queryClient } from '@/lib/queryClient';
 import { viewerQueryKeys, type FeedQueryIdentity } from '@/lib/viewerQueryKeys';
 import { advanceLocalPostRevision } from '@/stores/feedScrollStore';
@@ -115,23 +115,38 @@ export function prependFeedPost(data: FeedQueryData, post: HydratedPost): FeedQu
 /**
  * Drop a post from every page: its items, and its slices — a slice it leaves
  * empty goes with it. A card anchored to that slice has nothing to sit after
- * any more; `foldFeedPages` drops it.
+ * any more; `foldFeedPages` drops it. A post that only quotes or reposts it goes
+ * too: this is what a DELETED post leaves behind.
  */
 export function removeFeedPost(data: FeedQueryData, postId: string): FeedQueryData {
-  const containsPost = (post: HydratedPost) =>
+  return removeWhere(data, (post) =>
     [
       getItemKey(post),
       post.originalPost?.id,
       post.quotedPost?.id,
       post.repost?.originalPost?.id,
-    ].includes(postId);
+    ].includes(postId),
+  );
+}
+
+/**
+ * Drop a post the reader asked to see less of: the post and a repost of it, which
+ * shows nothing else. A post QUOTING it says something of its own and stays.
+ */
+export function removeDismissedPost(data: FeedQueryData, postId: string): FeedQueryData {
+  return removeWhere(data, (post) =>
+    [getItemKey(post), post.repost?.originalPost?.id].includes(postId),
+  );
+}
+
+function removeWhere(data: FeedQueryData, matches: (post: HydratedPost) => boolean): FeedQueryData {
   let changed = false;
   const pages = data.pages.map((page) => {
-    const items = page.items.filter((item) => !containsPost(item));
+    const items = page.items.filter((item) => !matches(item));
     let slicesChanged = false;
     const slices = page.slices
       ?.map((slice) => {
-        const sliceItems = slice.items.filter((sliceItem) => !containsPost(sliceItem.post));
+        const sliceItems = slice.items.filter((sliceItem) => !matches(sliceItem.post));
         if (sliceItems.length === slice.items.length) return slice;
         slicesChanged = true;
         return { ...slice, items: sliceItems };
@@ -207,6 +222,17 @@ export function publishNewLocalReply(reply: HydratedPost): void {
   updateFeedQueries(
     (feed) => feed.type === 'replies' && feedThreadParentId(feed.filters) === parentId,
     (data) => prependFeedPost(data, reply),
+  );
+}
+
+/**
+ * Drop a post from one feed alone: the reader's own "less like this", which takes
+ * it out of what is recommended to them and leaves it everywhere else.
+ */
+export function publishDismissedPost(postId: string, type: FeedType): void {
+  updateFeedQueries(
+    (feed) => feed.type === type && !feed.userId,
+    (data) => removeDismissedPost(data, postId),
   );
 }
 
