@@ -152,10 +152,13 @@ describe('Resources/Localizable', () => {
     const root = join(__dirname, '..', '..');
     const generated = join(root, 'Resources', 'Localizable');
     const used = new Set<string>();
-    for (const file of bloomModules(root))
-      // A key built at run time (`"deck.sources.\\(value)"`) is not a catalog key to look up here.
-      for (const [, key] of readFileSync(file, 'utf8').matchAll(/String\(localized:\s*"([^"]+)"/g))
+    for (const file of bloomModules(root)) {
+      const source = readFileSync(file, 'utf8');
+      for (const [, key] of source.matchAll(/String\(localized:\s*"([^"]+)"/g)) {
+        // A key built at run time (`"deck.sources.\\(value)"`) is not a catalog key to look up.
         if (!key.includes('\\(')) used.add(key);
+      }
+    }
     expect(used.size).toBeGreaterThan(0);
     const missing: string[] = [];
     for (const file of FILES) {
