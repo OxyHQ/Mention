@@ -1,7 +1,7 @@
 # Leaving mention.earth
 
 Owner decision, 2026-11-30: **mention.earth is not renewed and stops working about eight months
-from now.** `docs/mention-org-domain-move.md` (the Phase 0-3 record, kept on its own branch)
+from now.** the Phase 0-3 record (branch `docs/mention-org-domain-move`, not yet on `main`)
 assumed the opposite: that mention.earth keeps answering forever as the federation identity, `api.`,
 `mcp.`, `cloud.` and `shell.`. That assumption is gone. This document replaces it: what depends on
 mention.earth, what was verified in code, the order that is safe, and what has already shipped.
@@ -42,7 +42,7 @@ Verified in `origin/main` on 2026-11-30:
 | `shell.mention.earth`                                                      | internal Worker, key-gated                               | move to a mention.org host (internal, no user impact)                                |
 | Oxy application row                                                        | `mention.earth` authorises federation signing keys       | add the new domain (done for web origins); remove only after the Move settles        |
 | Webhook `api.mention.earth/webhooks/oxy/account-events`                    | registered with a secret                                 | changing it rotates the secret: do it deliberately                                   |
-| Peable wallet domain, Search Console, Clarity site, Apple/Google app links | registered per domain                                    | per `mention-org-domain-move.md` "Third parties" table                               |
+| Peable wallet domain, Search Console, Clarity site, Apple/Google app links | registered per domain                                    | per the "Third parties" table of the Phase 0-3 record                                |
 | Email                                                                      | mention.earth sends none                                 | nothing                                                                              |
 
 ## Federation: the order
