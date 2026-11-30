@@ -1,4 +1,5 @@
 import type { NotificationListItem } from '@/utils/groupNotifications';
+import { isPostWarned, type WarnablePost } from '@/utils/postWarning';
 import { feedIslandAvatar } from '@/components/Feed/island/feedIslandData';
 import { getDescriptor } from '../notificationDescriptors';
 
@@ -180,7 +181,12 @@ export function notificationsIslandRows(
       channel: channelText(item, t),
       action: descriptor.actionPhrase(),
       preview,
-      thumbnail: postThumbnailUrl(source),
+      // A warned post gets no chip: the row has no way to cover it (NotificationItem, #2250).
+      thumbnail: isPostWarned(
+        (item.type === 'collab_invite' ? invite : lead.post) as WarnablePost | undefined,
+      )
+        ? undefined
+        : postThumbnailUrl(source),
       unread: item.hasUnread,
       strip,
       extra: strip ? Math.max(0, item.totalActors - strip.length) : 0,
