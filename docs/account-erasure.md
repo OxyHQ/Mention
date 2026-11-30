@@ -47,19 +47,48 @@ one row per event, unique on `event_id`. The row is written before the webhook
 answers, so a `202` means the event cannot be lost. A redelivered event, or the
 same event arriving by push and by pull, finds the existing row.
 
-The job runs on the BullMQ queue `account-erasure` (`packages/backend/src/queue`)
-with retries. A run takes a lease on the row (`claimAccountErasure`), so one
+The job runs on the BullMQ queue `account-erasure` (`packages/backend/src/queue`),
+one attempt per job. A run takes a lease on the row (`claimAccountErasure`), so one
 account is never erased by two tasks at once. A crash leaves the row `running`
 with a lease that lapses, or `failed` with `last_error`; the reconciliation job
 re-schedules both. Every step is keyed on the account id and converges: a re-run
 finds only what survived, and a run for an unknown or already-erased account is a
 successful no-op. Large sets are deleted in bounded batches (1,000 rows per
-statement, 100 posts per transaction).
+statement, 100 posts per transaction). The writes run one statement per
+transaction under the background budget (`config.postgres.backgroundStatementTimeoutMs`,
+2 minutes), not the serving pool's 15 seconds, because the queue worker runs in the
+serving process.
 
 Each run logs start and end with per-category row counts (never content) and
 writes the same counts to `account_erasures.counts`. Metrics:
 `account_erasure_completed_total`, `account_erasure_failed_total`,
+`account_erasure_stuck_total`, `account_erasure_stuck`,
 `account_event_refused_total`, `oxy_account_event_webhook_total`.
+
+### Retries, the ceiling, and a stuck erasure
+
+The ledger owns the retries (`accountErasure/erasureRetry.ts`). A failed attempt
+records when the next one may run in `lease_until`: 5 minutes after the first
+failure, doubling, at most 6 hours. The reconciliation sweep (every 5 minutes)
+runs it once that has passed. After 10 attempts, about 23 hours after the first,
+the row stays `failed` with no `lease_until` and nothing retries it on its own.
+The attempt that reaches the ceiling logs
+`[AccountErasure] erasure reached the retry ceiling` at `error` with the ledger
+row (`ledgerRow`, the `account_erasures.id`; the logger redacts `eventId`), the
+failing step and the Postgres SQLSTATE, and counts
+`account_erasure_stuck_total`; every sweep publishes how many rows wait
+(`account_erasure_stuck`). The CloudWatch alarm watches the log line.
+
+`last_error` and the logs name the step and keep the Postgres code and message
+(`erasure step posts.contentRoomHost failed: 57014 canceling statement due to
+statement timeout (query: update "posts" ...)`). Drizzle's bound `params:` are
+dropped, and the account id and handle are replaced by `<account>`.
+
+To resume one, fix the cause (for a `57014`, the statement needs an index or a
+larger budget), then run the operator script below for the account, dry run
+first. A live run resumes the account's unfinished rows now, past their backoff
+and the ceiling, instead of recording a new one. Find them with
+`select event_id, status, attempts, last_error from account_erasures where status <> 'completed' and attempts >= 10;`
 
 ## What is deleted
 
@@ -248,8 +277,10 @@ inside those maps is still sanitized as usual.
 
 The script (`packages/backend/src/scripts/eraseOxyAccount.ts`) refuses an account
 Oxy still resolves as active, or one Oxy cannot answer for; only a 404 or an
-`archived` account proceeds. It records `operator:<oxy user id>` in
-`account_erasures` and runs the same job, so a re-run resumes the same row.
+`archived` account proceeds. When the account already has unfinished rows in
+`account_erasures` (an Oxy event the retries gave up on), it resumes those, past
+their backoff and the retry ceiling. Otherwise it records `operator:<oxy user id>`
+and runs the same job, so a re-run resumes the same row.
 
 ## How to verify
 

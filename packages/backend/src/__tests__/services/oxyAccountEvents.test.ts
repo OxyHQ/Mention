@@ -89,6 +89,7 @@ describe('scheduleAccountErasure', () => {
     status: 'pending' as const,
     attempts: 0,
     username: null,
+    leaseUntil: null,
     completedAt: null,
   };
 

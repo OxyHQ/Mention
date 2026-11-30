@@ -29,7 +29,6 @@ import {
   INBOX_JOB_ATTEMPTS,
   INBOX_BACKOFF_BASE_MS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
-  ACCOUNT_ERASURE_BACKOFF_BASE_MS,
 } from '../../queue/constants';
 
 /** Mirror the producer's jobId hash (sha256 hex, first 40 chars). */
@@ -304,7 +303,7 @@ describe('enqueueDelivery', () => {
 });
 
 describe('enqueueAccountErasure', () => {
-  it('keys the job on the event id AND the attempt generation, with retries', async () => {
+  it('keys the job on the event id AND the attempt generation, one attempt, not kept once done', async () => {
     await expect(enqueueAccountErasure({ eventId: 'evt:1' }, 0)).resolves.toBe(true);
     await enqueueAccountErasure({ eventId: 'evt:1' }, 0);
     await enqueueAccountErasure({ eventId: 'evt:1' }, 2);
@@ -314,9 +313,11 @@ describe('enqueueAccountErasure', () => {
     expect(first[1]).toEqual({ eventId: 'evt:1' });
     expect(first[2]).toMatchObject({
       jobId: `accounterasure-${shortHash('evt:1|0')}`,
-      attempts: ACCOUNT_ERASURE_JOB_ATTEMPTS,
-      backoff: { type: 'exponential', delay: ACCOUNT_ERASURE_BACKOFF_BASE_MS },
+      attempts: 1,
+      removeOnComplete: true,
     });
+    expect(ACCOUNT_ERASURE_JOB_ATTEMPTS).toBe(1);
+    expect(first[2].backoff).toBeUndefined();
     expectValidBullmqJobId(first[2].jobId);
     // A redelivery of a pending event dedupes; a retry after a failure does not.
     expect(redelivered[2].jobId).toBe(first[2].jobId);

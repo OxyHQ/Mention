@@ -296,8 +296,18 @@ const DEFINITIONS = {
   },
   account_erasure_failed_total: {
     kind: 'counter',
-    help: 'Oxy account erasure attempts that failed and will be retried, by source',
+    help: 'Oxy account erasure attempts that failed, by source (retried with a backoff up to the retry ceiling)',
     labelNames: ['source'],
+  },
+  account_erasure_stuck_total: {
+    kind: 'counter',
+    help: 'Oxy account erasure attempts that failed at the retry ceiling, so the erasure waits for an operator, by source',
+    labelNames: ['source'],
+  },
+  account_erasure_stuck: {
+    kind: 'gauge',
+    help: 'Oxy account erasures at the retry ceiling that wait for an operator (measured by the reconciliation sweep)',
+    labelNames: [],
   },
   account_event_refused_total: {
     kind: 'counter',
