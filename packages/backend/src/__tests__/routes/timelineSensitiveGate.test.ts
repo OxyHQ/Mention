@@ -184,6 +184,15 @@ beforeAll(async () => {
   await seed('actorFlagged', { ...fromActor('flagged'), metadata: { isSensitive: true } });
   await seed('actorQuote', { ...fromActor('quote'), quoteOf: classified });
 
+  // A quote flagged for itself, on no timeline here: only the quotes list has it.
+  await seed('flaggedQuote', {
+    oxyUserId: scope.user('quoted'),
+    hashtags: [],
+    postClassification: {},
+    metadata: { isSensitive: true },
+    quoteOf: classified,
+  });
+
   const pinned = { hashtags: [], postClassification: {} };
   await seed('pinnedFlagged', {
     ...pinned,
@@ -358,6 +367,7 @@ describe('a post’s quotes', () => {
   it('are all listed: the reader opened the post and asked for them', async () => {
     expect(await served(`/feed/quotes/${ids.classified}`, 'items')).toEqual([
       'actorQuote',
+      'flaggedQuote',
       'ownQuote',
       'pinnedEmbedding',
       'quoteOfClassified',
