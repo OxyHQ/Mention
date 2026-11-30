@@ -58,5 +58,7 @@ export const RETENTION_LIMITS = {
     marginMs: 10 * 60 * 1000,
     /** Posts one run remembers having walked up from before it forgets them all. */
     rememberedPosts: 100_000,
+    /** Pages of the interaction log read ahead of one expiry run. */
+    logPagesPerExpiry: 100,
   },
 } as const;

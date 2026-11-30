@@ -44,9 +44,14 @@ on:
         required: false
         type: string
       community_note_subjects_total:
-        description: 'Phase holds: how many ids the whole export holds (0 if none)'
+        description: 'Phase holds: how many ids the whole export holds'
         required: false
         type: string
+      community_note_export_is_empty:
+        description: 'Phase holds, total 0 only: the export WITH the tenant settings returned no row'
+        required: false
+        type: boolean
+        default: false
       post_age_days:
         description: 'The longer deadline, in days from import (90 or more)'
         required: true
@@ -158,6 +163,7 @@ jobs:
           WINDOW_UTC: ${{ inputs.window_utc }}
           NOTE_SUBJECTS: ${{ inputs.community_note_subjects }}
           NOTE_SUBJECTS_TOTAL: ${{ inputs.community_note_subjects_total }}
+          NOTE_EXPORT_IS_EMPTY: ${{ inputs.community_note_export_is_empty }}
         run: |
           set -euo pipefail
           PRUNE_TASK_DEF=""
@@ -198,6 +204,12 @@ jobs:
           if [[ "$PHASES" == "holds" &&
                 ! "$NOTE_SUBJECTS_TOTAL" =~ ^(0|[1-9][0-9]*)$ ]]; then
             echo "::error::Phase holds needs community_note_subjects_total."
+            exit 1
+          fi
+
+          if [[ "$PHASES" == "holds" && "$NOTE_SUBJECTS_TOTAL" == "0" &&
+                "$NOTE_EXPORT_IS_EMPTY" != "true" ]]; then
+            echo "::error::A total of 0 needs community_note_export_is_empty."
             exit 1
           fi
 
@@ -260,6 +272,7 @@ jobs:
             --arg window "$WINDOW_UTC" \
             --arg notes "$NOTE_SUBJECTS" \
             --arg notesTotal "$NOTE_SUBJECTS_TOTAL" \
+            --arg notesEmpty "$NOTE_EXPORT_IS_EMPTY" \
             '{containerOverrides:[{
                name: $name,
                command: [
@@ -277,7 +290,8 @@ jobs:
                  + (if $limit == "" then [] else [{name:"RETENTION_LIMIT", value:$limit}] end)
                  + (if $notesTotal == "" then [] else [
                      {name:"COMMUNITY_NOTE_SUBJECTS", value:$notes},
-                     {name:"COMMUNITY_NOTE_SUBJECTS_TOTAL", value:$notesTotal}
+                     {name:"COMMUNITY_NOTE_SUBJECTS_TOTAL", value:$notesTotal},
+                     {name:"COMMUNITY_NOTE_EXPORT_IS_EMPTY", value:$notesEmpty}
                    ] end)
                )
              }]}')

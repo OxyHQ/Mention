@@ -2,8 +2,8 @@
  * Recording `post_retention_holds` (`db/schema/retention.ts`): what keeps an
  * imported post for good when no record of it reaches the post by itself.
  *
- * Two things are held. A post somebody here touched through something that is
- * not kept here (a community note, an expiring interaction-log entry). And the
+ * Two things are held. A stored post somebody here touched through something that
+ * is not kept here (a community note, an expiring interaction-log entry). And the
  * ancestors of whatever somebody touched, where the chain is broken: a reply
  * never linked to its parent only NAMES it, and nothing can find such replies
  * from the parent's side (`posts.federation_in_reply_to` has no index). So the
@@ -11,6 +11,7 @@
  * the way names, whether or not its post is here yet.
  */
 
+import { isLiveEntityId } from '@oxy.so/db';
 import { chunk } from '@oxy.so/utils/text';
 import { sql } from 'drizzle-orm';
 import {
@@ -36,7 +37,9 @@ const holdable = (ref: string): boolean =>
   ref.length > 0 && Buffer.byteLength(ref) <= RETENTION_LIMITS.maxHeldRefBytes;
 
 export async function holdRefs(refs: readonly string[]): Promise<void> {
-  const unique = [...new Set(refs.filter(holdable))];
+  // Sorted: writers holding the same refs then lock them in one order, and do not
+  // deadlock.
+  const unique = [...new Set(refs.filter(holdable))].sort();
   for (const slice of chunk(unique, RETENTION_LIMITS.factsPerStatement)) {
     await withStatementTimeout(RETENTION_LIMITS.statementTimeoutMs, (tx) =>
       tx
@@ -119,18 +122,28 @@ export interface HoldOptions {
   keepThem: boolean;
 }
 
+/** The stored posts these name: by id, or else by one of their URIs. */
+async function findStored(names: readonly string[]): Promise<Link[]> {
+  const byId = await loadLinks(names);
+  const found = new Set(byId.map((post) => post.id));
+  const uris = names.filter((name) => !found.has(name) && !isLiveEntityId(name) && holdable(name));
+  const named = [...(await resolveParentUris(uris)).values()].filter((id) => !found.has(id));
+  return [...byId, ...(await loadLinks([...new Set(named)]))];
+}
+
 /**
- * Hold what `postIds` answer wherever the chain is broken, and with `keepThem`
- * the posts too. Ids naming no post here are held as they are (`keepThem`).
+ * Hold what these posts answer wherever the chain is broken, and with `keepThem`
+ * the posts too. A name no stored post answers to holds nothing: a client can
+ * send any string.
  */
 export async function holdAnswered(
-  postIds: readonly string[],
+  names: readonly string[],
   { keepThem }: HoldOptions,
 ): Promise<void> {
-  if (postIds.length === 0) return;
-  const refs = new Set<string>(keepThem ? postIds : []);
-  const seen = new Set<string>(postIds);
-  let level = await loadLinks([...seen]);
+  if (names.length === 0) return;
+  let level = await findStored([...new Set(names)]);
+  const refs = new Set<string>(keepThem ? level.map((post) => post.id) : []);
+  const seen = new Set<string>(level.map((post) => post.id));
   for (
     let depth = 0;
     level.length > 0 && depth < RETENTION_LIMITS.conversation.maxDepth;
@@ -181,17 +194,42 @@ export interface NoteImport {
   imported: number;
   /** Whether that is all the export holds. */
   complete: boolean;
+  /** This part's total disagrees with an earlier one, or with what is imported. */
+  contradicts: boolean;
+}
+
+async function recordNoteImport(total: number, imported: number, completed: boolean) {
+  const saved = await recordAdminScriptCursor(RETENTION_SCRIPT_NAME, NOTE_IMPORT_SCOPE, {
+    cursor: String(total),
+    scanned: imported,
+    completed,
+  });
+  if (!saved) throw new Error('[retention] could not record the community-note import');
 }
 
 /**
  * Hold the posts of these exported note subjects. `total` is the export's size:
  * the import is complete, and deletion allowed, once exactly that many distinct
  * subjects have been imported. Pass the same total with every part.
+ *
+ * Deletion is closed while a part is imported, and stays closed after one whose
+ * total differs from the part before it or is under what is already imported. An
+ * export of nothing is what a query without its tenant settings returns, so a
+ * total of zero must be confirmed apart.
  */
 export async function importCommunityNoteSubjects(
   subjects: readonly string[],
   total: number,
+  { confirmEmpty = false }: { confirmEmpty?: boolean } = {},
 ): Promise<NoteImport> {
+  if (total === 0 && !confirmEmpty) {
+    throw new Error(
+      '[retention] a total of 0 opens deletion with nothing held: confirm that the export, run with its tenant settings, is empty',
+    );
+  }
+  const previous = await readAdminScriptCursor(RETENTION_SCRIPT_NAME, NOTE_IMPORT_SCOPE);
+  // Closed first, so a part that fails half way leaves deletion refused.
+  await recordNoteImport(total, previous?.scanned ?? 0, false);
   for (const slice of chunk([...new Set(subjects)], RETENTION_LIMITS.factsPerStatement)) {
     await holdAnswered(slice, { keepThem: true });
     await holdRefs(slice.map((subject) => `${NOTE_IMPORT_PREFIX}${subject}`));
@@ -202,14 +240,9 @@ export async function importCommunityNoteSubjects(
       where starts_with(ref, ${NOTE_IMPORT_PREFIX})
     `),
   );
-  const complete = row.imported === total;
-  if (complete) {
-    const saved = await recordAdminScriptCursor(RETENTION_SCRIPT_NAME, NOTE_IMPORT_SCOPE, {
-      cursor: String(total),
-      scanned: row.imported,
-      completed: true,
-    });
-    if (!saved) throw new Error('[retention] could not record the community-note import');
-  }
-  return { imported: row.imported, complete };
+  const contradicts =
+    (previous !== null && Number(previous.cursor) !== total) || row.imported > total;
+  const complete = !contradicts && row.imported === total;
+  await recordNoteImport(total, row.imported, complete);
+  return { imported: row.imported, complete, contradicts };
 }

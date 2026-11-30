@@ -34,7 +34,7 @@ import {
   remoteFollowEdges,
 } from '../../db/schema/federation';
 import { federationPostImports } from '../../db/schema/federationImports';
-import { feedInteractions } from '../../db/schema/feeds';
+import { FEED_INTERACTION_EVENTS, feedInteractions } from '../../db/schema/feeds';
 import { postgates, threadgates } from '../../db/schema/gates';
 import { contentLabels, labelers, REPORT_CATEGORIES, reports } from '../../db/schema/moderation';
 import { engagementOutbox } from '../../db/schema/outbox';
@@ -56,7 +56,11 @@ import {
   createRetentionGate,
   parseRetentionWindow,
 } from '../../services/federation/retention/gate';
-import { importCommunityNoteSubjects } from '../../services/federation/retention/holds';
+import {
+  communityNotesImported,
+  holdRefs,
+  importCommunityNoteSubjects,
+} from '../../services/federation/retention/holds';
 import { RETENTION_LIMITS } from '../../services/federation/retention/limits';
 import {
   addNightDeleted,
@@ -68,7 +72,13 @@ import {
 import { FederatedRetentionNightlyJob } from '../../services/federation/retention/nightlyJob';
 import { idFloor } from '../../services/federation/retention/policy';
 import { prunePosts } from '../../services/federation/retention/prunePosts';
-import { nativeAnswerQueries } from '../../services/federation/retention/sweep';
+import {
+  holdInteractionLog,
+  publicNativeAnswerQuery,
+  UNLISTED_KINDS,
+  unlistedPageQuery,
+} from '../../services/federation/retention/sweep';
+import { ExpirySweepJob } from '../../services/scheduling/ExpirySweepJob';
 import {
   drawCommunityNotesToRate,
   writeCommunityNote,
@@ -313,6 +323,12 @@ const uriOf = (post: { federation?: { activityId?: string | null } | null }): st
   return uri;
 };
 
+/** A thread nothing keeps, for a reply that lost its parent but not its thread. */
+async function inAnotherThread(): Promise<Overrides> {
+  const root = await federated('elsewhere', { importedDaysAgo: 5 });
+  return { threadId: root.id };
+}
+
 /** Runs `then` on the nth Oxy question from now. */
 function onLookup(nth: number, then: () => Promise<unknown>): typeof lookupOxyUsers {
   let asked = 0;
@@ -353,7 +369,7 @@ beforeEach(async () => {
       remote_follow_edges, remote_actor_refs, federated_media_deletions, feed_interactions,
       postgates, threadgates, post_retention_holds cascade
   `);
-  await importCommunityNoteSubjects([], 0);
+  await importCommunityNoteSubjects([], 0, { confirmEmpty: true });
 });
 
 afterAll(async () => {
@@ -999,45 +1015,45 @@ describe('kept conversations', () => {
   it('keeps a reply never linked to the kept post it names', async () => {
     const root = await federated('root');
     await getDb().insert(bookmarks).values({ userId: 'local-u', postId: root.id });
-    const unlinked = await federated('a', {
-      federation: {
-        actorUri: actorUri('a'),
-        activityId: `${ORIGIN}/notes/unlinked`,
-        inReplyTo: root.federation?.activityId,
-      },
-    });
+    const broken = await unlinked(uriOf(root), 'a', await inAnotherThread());
 
-    await run();
+    const report = await run();
 
-    expect(await exists(unlinked.id)).toBe(true);
+    expect(await exists(broken.id)).toBe(true);
+    expect(report.standard.keptBy.conversation).toBe(1);
   });
 
   it('keeps an unlinked reply to something on this server', async () => {
-    const unlinked = await federated('a', {
-      federation: {
-        actorUri: actorUri('a'),
-        activityId: `${ORIGIN}/notes/to-us`,
-        inReplyTo: `https://${config.federation.domain}/ap/users/me/posts/gone`,
-      },
-    });
+    const broken = await unlinked(
+      `https://${config.federation.domain}/ap/users/me/posts/gone`,
+      'a',
+      await inAnotherThread(),
+    );
 
-    await run();
+    const report = await run();
 
-    expect(await exists(unlinked.id)).toBe(true);
+    expect(await exists(broken.id)).toBe(true);
+    expect(report.standard.keptBy.conversation).toBe(1);
   });
 
-  it('takes an orphan reply whose parent was never imported', async () => {
-    const orphan = await federated('a', {
-      federation: {
-        actorUri: actorUri('a'),
-        activityId: `${ORIGIN}/notes/orphan`,
-        inReplyTo: 'https://elsewhere.test/notes/never-imported',
-      },
-    });
+  it('keeps a reply linked to nothing: its conversation cannot be read', async () => {
+    const orphan = await unlinked('https://elsewhere.test/notes/never-imported');
+
+    const report = await run();
+
+    expect(await exists(orphan.id)).toBe(true);
+    expect(report.standard.keptBy.unlinkedReply).toBe(1);
+  });
+
+  it('keeps the replies under a root whose thread somebody joined by parent link alone', async () => {
+    const root = await federated('root');
+    const branch = await federated('a', { parentPostId: root.id });
+    const liked = await federated('b', { parentPostId: root.id });
+    await getDb().insert(likes).values({ userId: 'local-u', postId: liked.id });
 
     await run();
 
-    expect(await exists(orphan.id)).toBe(false);
+    expect(await surviving([root, branch, liked])).toEqual([true, true, true]);
   });
 
   it('keeps a reply in a thread too large to read through', async () => {
@@ -1266,37 +1282,141 @@ describe('kept for good: what no record on the post shows', () => {
     expect(await surviving([parent, noted])).toEqual([true, true]);
   });
 
-  it('keeps what the interaction log saw after its rows have expired', async () => {
-    const parent = await federated('p');
-    const seen = await unlinked(uriOf(parent));
-    await trackFeedInteractions([
-      {
+  /** One log entry per name, as old as told. */
+  const log = (names: string[], event: (typeof FEED_INTERACTION_EVENTS)[number], daysAgo = 100) =>
+    getDb()
+      .insert(feedInteractions)
+      .values(
+        names.map((postUri) => ({
+          userId: 'local-u',
+          feedDescriptor: 'for_you',
+          postUri,
+          event,
+          createdAt: ago(daysAgo),
+        })),
+      );
+  const held = async (): Promise<string[]> =>
+    (await getDb().select({ ref: postRetentionHolds.ref }).from(postRetentionHolds))
+      .map((row) => row.ref)
+      .filter((ref) => !ref.startsWith('note-export:'))
+      .sort();
+
+  it('writes no hold while an interaction is being recorded', async () => {
+    const post = await federated();
+
+    await trackFeedInteractions(
+      FEED_INTERACTION_EVENTS.map((event) => ({
         userId: 'local-u',
         feedDescriptor: 'for_you',
-        postUri: seen.id,
-        event: 'click',
-        timestamp: ago(100),
-      },
-    ]);
-    await getDb().delete(feedInteractions);
+        postUri: post.id,
+        event,
+        timestamp: NOW,
+      })),
+    );
+
+    expect(await held()).toEqual([]);
+  });
+
+  it.each(FEED_INTERACTION_EVENTS.filter((event) => event !== 'impression'))(
+    'keeps a post a `%s` was logged on, after the entry has expired',
+    async (event) => {
+      const acted = await federated('a');
+      // Too recent to be walked: only the log leads from it to what it names.
+      const parent = await federated('p');
+      const broken = await unlinked(uriOf(parent), 'u', {
+        ...(await inAnotherThread()),
+        importedDaysAgo: 5,
+      });
+      await log([acted.id, broken.id], event);
+
+      await new ExpirySweepJob().runSweep();
+      expect(await getDb().select().from(feedInteractions)).toEqual([]);
+      await run();
+
+      expect(await surviving([acted, parent])).toEqual([true, true]);
+    },
+  );
+
+  it('reads a live entry before deleting too', async () => {
+    const parent = await federated('p');
+    const broken = await unlinked(uriOf(parent), 'u', {
+      ...(await inAnotherThread()),
+      importedDaysAgo: 5,
+    });
+    await log([broken.id], 'click', 1);
 
     await run();
 
-    expect(await surviving([parent, seen])).toEqual([true, true]);
+    expect(await exists(parent.id)).toBe(true);
   });
 
-  it('holds a log entry written before holds were, while the row lasts', async () => {
-    const seen = await federated('a');
-    await getDb()
-      .insert(feedInteractions)
-      .values({ userId: 'local-u', feedDescriptor: 'for_you', postUri: seen.id, event: 'click' });
+  it('holds only stored posts something was done to', async () => {
+    const parent = await federated('p');
+    const scrolled = await federated('s');
+    const clicked = await federated('c');
+    const named = await federated('n');
+    await log([scrolled.id], 'impression');
+    await log(
+      [clicked.id, uriOf(named), 'anything a client sends', 'x'.repeat(2500), importedId(1)],
+      'click',
+    );
+
+    await new ExpirySweepJob().runSweep();
+
+    expect(await held()).toEqual([clicked.id, named.id].sort());
     await run();
-    await getDb().delete(feedInteractions);
-
-    await run({ resetCursor: true });
-
-    expect(await exists(seen.id)).toBe(true);
+    expect(await surviving([scrolled, clicked, named, parent])).toEqual([false, true, true, false]);
   });
+
+  it('keeps an impressed post only while the entry lasts, and holds nothing it names', async () => {
+    const parent = await federated('p');
+    const scrolled = await unlinked(uriOf(parent), 's', await inAnotherThread());
+    await log([scrolled.id], 'impression', 1);
+
+    const report = await run();
+
+    expect(report.standard.keptBy.seen).toBe(1);
+    expect(await surviving([parent, scrolled])).toEqual([false, true]);
+    expect(await held()).toEqual([]);
+  });
+
+  it('reads the log a bounded number of pages ahead of its expiry', async () => {
+    await log([(await federated()).id], 'click');
+
+    expect(await holdInteractionLog(0)).toBe(false);
+    expect(await holdInteractionLog()).toBe(true);
+  });
+
+  it('holds writers of the same references, in any order, without a deadlock', async () => {
+    for (let round = 0; round < 20; round += 1) {
+      const refs = Array.from({ length: 200 }, (_, index) => `ref-${round}-${index}`);
+      const reversed = [...refs].reverse();
+
+      await Promise.all([refs, reversed, reversed, refs].map((set) => holdRefs(set)));
+    }
+    expect(await held()).toHaveLength(20 * 200);
+  }, 60_000);
+
+  it('finds a native reply on any page of the posts that are not public', async () => {
+    const parent = await federated('p');
+    const answered = await unlinked(uriOf(parent), 'u', { importedDaysAgo: 5 });
+    // The oldest of its kind: the last the pages reach.
+    await local({
+      parentPostId: answered.id,
+      threadId: answered.id,
+      visibility: PostVisibility.FOLLOWERS_ONLY,
+      importedDaysAgo: 5,
+    });
+    await getDb().execute(sql`
+      insert into posts (id, oxy_user_id, type, visibility, federation_activity_id)
+      select 'hidden-' || n, 'remote-bulk', 'text', 'followers_only', 'https://hidden.test/' || n
+      from generate_series(1, ${RETENTION_LIMITS.sweep.pageSize + 100}) as n
+    `);
+
+    await run();
+
+    expect(await exists(parent.id)).toBe(true);
+  }, 60_000);
 
   it.each(['like', 'bookmark', 'report'] as const)(
     'keeps the parent an unlinked reply with a %s here names, wherever the reply is',
@@ -1407,11 +1527,12 @@ describe('kept for good: what no record on the post shows', () => {
       },
     });
     await like(parent.id);
-    const child = await unlinked(at, 'c');
+    const child = await unlinked(at, 'c', await inAnotherThread());
 
-    await run();
+    const report = await run();
 
     expect(await exists(child.id)).toBe(true);
+    expect(report.standard.keptBy.conversation).toBe(1);
   });
 
   it('keeps the other branches when the thread’s root is gone', async () => {
@@ -1436,6 +1557,41 @@ describe('kept for good: what no record on the post shows', () => {
     expect(await surviving([middle, cousin, liked])).toEqual([true, true, true]);
   });
 
+  it.each([
+    ['a followed account', async (_post: { id: string }) => follow(actorUri('kept'))],
+    [
+      'somebody here who had it translated',
+      async (post: { id: string }) =>
+        getDb()
+          .update(posts)
+          .set({ translatedLanguages: ['es'] })
+          .where(eq(posts.id, post.id)),
+    ],
+  ])(
+    'keeps the sibling a removed root orphaned, walked before the reply of %s',
+    async (_name, keep) => {
+      const root = await federated('root');
+      const answering = (author: string, importedDaysAgo: number) =>
+        reply(root, author, {
+          importedDaysAgo,
+          federation: {
+            actorUri: actorUri(author),
+            activityId: `${ORIGIN}/notes/sibling-${author}`,
+            inReplyTo: uriOf(root),
+          },
+        });
+      const older = await answering('sibling', 150);
+      const kept = await answering('kept', 140);
+      await keep(kept);
+      await inPostRemovalTransaction((tx) => deletePostRows(tx, eq(posts.id, root.id)));
+
+      const report = await run({ postBatchSize: 1 });
+
+      expect(await surviving([older, kept])).toEqual([true, true]);
+      expect(report.standard.keptBy.unlinkedReply).toBe(2);
+    },
+  );
+
   it('keeps a reply that no longer says what it answers', async () => {
     const root = await federated('root');
     const orphan = await reply(root, 'a');
@@ -1444,7 +1600,7 @@ describe('kept for good: what no record on the post shows', () => {
     const report = await run();
 
     expect(await exists(orphan.id)).toBe(true);
-    expect(report.standard.keptBy.orphanedReply).toBe(1);
+    expect(report.standard.keptBy.unlinkedReply).toBe(1);
   });
 
   it('keeps an old repost of a post somebody here liked', async () => {
@@ -1497,6 +1653,57 @@ describe('before the community notes are imported', () => {
     await run();
 
     expect(await surviving([first, parent, second, unnoted])).toEqual([true, true, true, false]);
+  });
+
+  it('does not open on an empty export nobody confirmed', async () => {
+    await forgetImport();
+
+    await expect(importCommunityNoteSubjects([], 0)).rejects.toThrow(/tenant settings/);
+    await expect(
+      pruneFederatedRetention({
+        dryRun: false,
+        phases: ['holds'],
+        communityNotes: { subjects: [], total: 0 },
+      }),
+    ).rejects.toThrow(/tenant settings/);
+    expect(await communityNotesImported()).toBe(false);
+    await importCommunityNoteSubjects([], 0, { confirmEmpty: true });
+    expect(await communityNotesImported()).toBe(true);
+  });
+
+  it('closes again when a later part contradicts the one that opened it', async () => {
+    await forgetImport();
+    const noted = await federated('a');
+    // A part given its own size as the total.
+    expect(await importCommunityNoteSubjects(['x1', 'x2'], 2)).toMatchObject({ complete: true });
+
+    const later = await importCommunityNoteSubjects([noted.id], 4);
+
+    expect(later).toMatchObject({ complete: false, contradicts: true });
+    expect((await run()).posts.stopped).toBe('backfill-required');
+    expect(await importCommunityNoteSubjects(['x4'], 4)).toEqual({
+      imported: 4,
+      complete: true,
+      contradicts: false,
+    });
+  });
+
+  it.each([
+    ['its own size as the total again', ['x3', 'x4'], 2],
+    ['a total under what is imported', ['x3'], 1],
+    ['an empty export after rows', [], 0],
+  ])('closes on a part with %s', async (_name, subjects, total) => {
+    await forgetImport();
+    await importCommunityNoteSubjects(['x1', 'x2'], 2);
+
+    const report = await pruneFederatedRetention({
+      dryRun: false,
+      phases: ['holds'],
+      communityNotes: { subjects, total, confirmEmpty: true },
+    });
+
+    expect(report.holds).toMatchObject({ complete: false, contradicts: true });
+    expect(await communityNotesImported()).toBe(false);
   });
 
   it('is said out loud by the nightly run, which deletes nothing', async () => {
@@ -2007,17 +2214,24 @@ describe('the plans of what a live run reads first', () => {
     return found;
   }
 
-  it('finds native posts without walking `posts`', async () => {
+  it('finds native posts without walking `posts`, however many are not public', async () => {
     await getDb().execute(sql`
-      insert into posts (id, oxy_user_id, type, federation_activity_id)
+      insert into posts (id, oxy_user_id, type, visibility, federation_activity_id)
       select 'bulk-' || n, 'remote-bulk', 'text',
-        case when n % 2000 <> 0 then 'https://bulk.test/' || n end
+        case when n % 2 = 0 then 'followers_only' else 'public' end,
+        case when n % 2000 > 1 then 'https://bulk.test/' || n end
       from generate_series(1, 40000) as n
     `);
     await getDb().execute(sql`vacuum analyze posts`);
+    const end = { at: new Date().toISOString(), id: 'bulk-9' };
 
-    for (const query of nativeAnswerQueries()) {
-      expect(await nodes(query, 'posts')).not.toContain('Seq Scan');
+    expect(await nodes(publicNativeAnswerQuery(), 'posts')).not.toContain('Seq Scan');
+    for (const kind of UNLISTED_KINDS) {
+      for (const after of [undefined, end]) {
+        expect(
+          await nodes(unlistedPageQuery(kind, after, RETENTION_LIMITS.sweep.pageSize), 'posts'),
+        ).not.toContain('Seq Scan');
+      }
     }
   }, 60_000);
 

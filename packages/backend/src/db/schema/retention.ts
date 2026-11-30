@@ -12,7 +12,7 @@ import { createdAt } from '@oxy.so/db';
  * here, or does not reach the post it matters to:
  *
  *  - a community note written or drawn to rate (CrowdSource holds it);
- *  - an interaction-log entry, which expires after 90 days;
+ *  - an interaction-log entry recording an act, which expires after 90 days;
  *  - a reply that was never linked to its parent: the URI it names, so the parent
  *    is kept whenever it is found.
  *

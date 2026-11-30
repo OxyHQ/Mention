@@ -195,12 +195,14 @@ export const POST_KEEP_REASONS = [
   'moderation',
   /** A poll, event, article, gate, correction, promotion, import or cross-post. */
   'feature',
-  /** Seen in the interaction log, translated on request, or judged by a person. */
+  /** Acted on in the interaction log, translated on request, or judged by a person. */
   'interacted',
+  /** Shown to a person here, while the log still says so. */
+  'seen',
   /** Recorded in `post_retention_holds` (`./holds.ts`). */
   'held',
-  /** A reply that no longer says what it answers. */
-  'orphanedReply',
+  /** A reply linked to no parent and no thread. */
+  'unlinkedReply',
   'pendingDelivery',
   /** Imported too recently, whatever its publication date says. */
   'tooRecent',

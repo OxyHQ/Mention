@@ -62,8 +62,9 @@ type SqlReason = Extract<
   | 'moderation'
   | 'feature'
   | 'interacted'
+  | 'seen'
   | 'held'
-  | 'orphanedReply'
+  | 'unlinkedReply'
 >;
 
 /**
@@ -101,7 +102,8 @@ export const SQL_RULES: Readonly<Record<SqlReason, SQL>> = {
     or exists (select 1 from post_imports pi where pi.post_id = p.id))`,
   // A translation is made when somebody here asks for it, and a quality signal
   // is a person's or a jury's judgement of this post.
-  interacted: sql`(exists (select 1 from feed_interactions fi where fi.post_uri = any(${POST_KEYS}))
+  interacted: sql`(exists (select 1 from feed_interactions fi
+      where fi.post_uri = any(${POST_KEYS}) and fi.event <> 'impression')
     or coalesce(cardinality(p.translated_languages), 0) > 0
     or exists (select 1 from quality_signals qs where qs.post_id = p.id))`,
   // `./holds.ts`: touched through something not recorded here, or named by an
@@ -111,10 +113,14 @@ export const SQL_RULES: Readonly<Record<SqlReason, SQL>> = {
       case when p.parent_post_id is null then p.federation_in_reply_to end]))
     or exists (select 1 from post_source_keys k
       join post_retention_holds h on h.ref = k.source_key where k.post_id = p.id))`,
-  // A reply that has lost every trace of what it answers: nothing can say whose
-  // conversation it is part of.
-  orphanedReply: sql`(p.is_reply and p.parent_post_id is null and p.thread_id is null
-    and p.federation_in_reply_to is null)`,
+  // Scrolled past. Not an interaction: it keeps the post only while the log
+  // entry lasts, and nothing is held for it.
+  seen: sql`exists (select 1 from feed_interactions fi
+    where fi.post_uri = any(${POST_KEYS}) and fi.event = 'impression')`,
+  // A reply linked to nothing: no parent, no thread. The other replies to what it
+  // answers cannot be found from here (`federation_in_reply_to` has no index), so
+  // whether it is in the conversation around a kept post cannot be told.
+  unlinkedReply: sql`(p.is_reply and p.parent_post_id is null and p.thread_id is null)`,
 };
 
 const SQL_REASONS = Object.keys(SQL_RULES) as SqlReason[];

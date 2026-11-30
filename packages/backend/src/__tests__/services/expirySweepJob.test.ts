@@ -30,6 +30,14 @@ function done(table: string, deleted = 0): ExpirySweepResult {
   return { table, deleted, truncated: false };
 }
 
+/** The interaction log, read to its end ahead of its expiry. */
+const job = (holdLog: () => Promise<boolean> = async () => true) => new ExpirySweepJob(holdLog);
+
+const sweptTables = (): string[] =>
+  sweepExpiredRowsMock.mock.calls.map(([, target]) =>
+    getTableName((target as ExpirySweepTarget).table),
+  );
+
 afterEach(() => {
   sweepExpiredRowsMock.mockReset();
   sweepOutboxMock.mockReset();
@@ -42,11 +50,9 @@ describe('ExpirySweepJob.runSweep', () => {
     );
     sweepOutboxMock.mockResolvedValue(done('engagement_outbox', 2));
 
-    const results = await new ExpirySweepJob().runSweep();
+    const results = await job().runSweep();
 
-    const swept = sweepExpiredRowsMock.mock.calls.map(([, target]) =>
-      getTableName((target as ExpirySweepTarget).table),
-    );
+    const swept = sweptTables();
     expect(swept).toEqual(SCHEDULED_EXPIRY_SWEEP_TARGETS.map((t) => getTableName(t.table)));
     expect(swept).not.toContain('engagement_outbox');
     expect(sweepOutboxMock).toHaveBeenCalledTimes(1);
@@ -63,11 +69,31 @@ describe('ExpirySweepJob.runSweep', () => {
     });
     sweepOutboxMock.mockResolvedValue(done('engagement_outbox'));
 
-    const results = await new ExpirySweepJob().runSweep();
+    const results = await job().runSweep();
 
     expect(results.map((result) => result.table)).not.toContain(failing);
     expect(results).toHaveLength(SCHEDULED_EXPIRY_SWEEP_TARGETS.length);
     expect(sweepOutboxMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['is not read to its end yet', async () => false],
+    [
+      'cannot be held',
+      async () => {
+        throw new Error('statement timeout');
+      },
+    ],
+  ])('leaves the interaction log while it %s, and sweeps the rest', async (_name, holdLog) => {
+    sweepExpiredRowsMock.mockImplementation(async (_db: unknown, target: ExpirySweepTarget) =>
+      done(getTableName(target.table)),
+    );
+    sweepOutboxMock.mockResolvedValue(done('engagement_outbox'));
+
+    const results = await job(holdLog).runSweep();
+
+    expect(sweptTables()).not.toContain('feed_interactions');
+    expect(results).toHaveLength(SCHEDULED_EXPIRY_SWEEP_TARGETS.length);
   });
 
   it('skips a tick while the previous run is still sweeping', async () => {
@@ -81,9 +107,9 @@ describe('ExpirySweepJob.runSweep', () => {
     sweepExpiredRowsMock.mockResolvedValue(done('rest'));
     sweepOutboxMock.mockResolvedValue(done('engagement_outbox'));
 
-    const job = new ExpirySweepJob();
-    const first = job.runSweep();
-    await expect(job.runSweep()).resolves.toEqual([]);
+    const sweeping = job();
+    const first = sweeping.runSweep();
+    await expect(sweeping.runSweep()).resolves.toEqual([]);
     release();
     await first;
     expect(sweepOutboxMock).toHaveBeenCalledTimes(1);

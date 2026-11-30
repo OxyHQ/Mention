@@ -14,6 +14,8 @@
  *    5.4M-row `author_follower_snapshots` backlog in under a day.
  *  - Targets run in sequence and each one's failure is caught and logged alone,
  *    so one broken table cannot keep the others from being reaped.
+ *  - `feed_interactions` is swept only once what it records has been held for
+ *    federated retention (`holdInteractionLog`).
  *  - Re-entrancy guarded: a run that outlasts its interval makes the next tick
  *    a no-op rather than a second concurrent sweep.
  *  - Every timer is unref'd, so the job never keeps the process alive.
@@ -24,7 +26,9 @@ import { sweepExpiredRows } from '@oxy.so/db/expiry';
 import { getTableName } from 'drizzle-orm';
 import { SCHEDULED_EXPIRY_SWEEP_TARGETS, sweepProcessedEngagementOutbox } from '../../db/expiry';
 import { getDb } from '../../db/postgres';
+import { feedInteractions } from '../../db/schema/feeds';
 import { logger } from '../../utils/logger';
+import { holdInteractionLog } from '../federation/retention/sweep';
 
 /** Ten minutes: short enough to drain a backlog in hours, cheap when there is none. */
 export const EXPIRY_SWEEP_INTERVAL_MS = 10 * 60 * 1000;
@@ -37,6 +41,8 @@ export class ExpirySweepJob {
   private startTimeout: ReturnType<typeof setTimeout> | null = null;
   private isRunning = false;
   private isSweeping = false;
+
+  constructor(private readonly holdLog: () => Promise<boolean> = holdInteractionLog) {}
 
   /** Start the leader-gated periodic sweep. Idempotent. */
   start(): void {
@@ -79,10 +85,14 @@ export class ExpirySweepJob {
     const results: ExpirySweepResult[] = [];
     try {
       const db = getDb();
-      const sweeps: Array<{ table: string; sweep: () => Promise<ExpirySweepResult> }> = [
+      const sweeps: Array<{ table: string; sweep: () => Promise<ExpirySweepResult | null> }> = [
         ...SCHEDULED_EXPIRY_SWEEP_TARGETS.map((target) => ({
           table: getTableName(target.table),
-          sweep: () => sweepExpiredRows(db, target),
+          sweep: async () => {
+            // An entry not yet read stays: it is the only record of what it says.
+            if (target.table === feedInteractions && !(await this.holdLog())) return null;
+            return sweepExpiredRows(db, target);
+          },
         })),
         { table: 'engagement_outbox', sweep: () => sweepProcessedEngagementOutbox(db) },
       ];
@@ -90,6 +100,7 @@ export class ExpirySweepJob {
       for (const { table, sweep } of sweeps) {
         try {
           const result = await sweep();
+          if (!result) continue;
           results.push(result);
           if (result.deleted > 0) {
             logger.info('[ExpirySweepJob] swept expired rows', {

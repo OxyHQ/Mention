@@ -12,8 +12,9 @@
  * PHASE `posts` — the owner's rules (`services/federation/retention/policy.ts`):
  *   - kept for good: native posts; anything a local person interacted with
  *     (like, bookmark, reply, quote, repost, mention, notification, report,
- *     translation, interaction log, poll, event, …); and the conversations
- *     around kept posts;
+ *     translation, a logged act, poll, event, …); the conversations around kept
+ *     posts; and a reply linked to no parent and no thread, whose conversation
+ *     cannot be read;
  *   - an account (or community) someone here follows: kept while it is followed,
  *     by `federated_follows` or by the Oxy follow graph;
  *   - unfollowed, passing the quality minimum or not determinable: 90 days;
@@ -30,8 +31,8 @@
  *
  * Two things no record here can show are kept through `post_retention_holds`
  * (`services/federation/retention/holds.ts`): community notes (CrowdSource has
- * them) and interaction-log entries (they expire). An unlinked reply somebody
- * here touched holds the parent it names the same way.
+ * them) and what the interaction log says a person did (its entries expire). An
+ * unlinked reply somebody here touched holds the parent it names the same way.
  *
  * PHASE `holds` — imports the subjects of the community notes written before
  * holds were recorded, from an operator's export. A live `posts` run REFUSES to
@@ -70,7 +71,8 @@
  *   CONFIRM_ADMIN_MUTATION              must equal `pruneFederatedRetention` for a live run
  *   RETENTION_PHASES                    `holds`, `posts`, `follow-edges` (default the last two)
  *   COMMUNITY_NOTE_SUBJECTS             phase `holds`: post ids, separated by commas or spaces
- *   COMMUNITY_NOTE_SUBJECTS_TOTAL       phase `holds`: how many the whole export holds (may be 0)
+ *   COMMUNITY_NOTE_SUBJECTS_TOTAL       phase `holds`: how many the whole export holds
+ *   COMMUNITY_NOTE_EXPORT_IS_EMPTY      phase `holds`: must be `true` for a total of 0
  *   RETENTION_POST_MAX_AGE_DAYS         the longer deadline: default and minimum 90
  *   RETENTION_SHORT_AGE_DAYS            the shorter deadline: default and minimum 30
  *   RETENTION_MAX_DELETES               posts deleted per night: default 10000, at most 100000
@@ -139,7 +141,7 @@ export interface FederatedRetentionOptions
   edgeBatchSize?: number;
   gate?: RetentionGate;
   /** Phase `holds`: some of the exported community-note subjects, and how many there are. */
-  communityNotes?: { subjects: readonly string[]; total: number };
+  communityNotes?: { subjects: readonly string[]; total: number; confirmEmpty?: boolean };
 }
 
 export interface EdgeRetentionReport {
@@ -237,11 +239,11 @@ export async function pruneFederatedRetention(
     if (!opts.communityNotes) {
       throw new Error(`[${SCRIPT_NAME}] phase holds needs the exported community-note subjects`);
     }
-    const { subjects, total } = opts.communityNotes;
+    const { subjects, total, confirmEmpty } = opts.communityNotes;
     report.holds = {
       given: subjects.length,
       total,
-      ...(opts.dryRun ? {} : await importCommunityNoteSubjects(subjects, total)),
+      ...(opts.dryRun ? {} : await importCommunityNoteSubjects(subjects, total, { confirmEmpty })),
     };
   }
   if (phases.includes('posts')) {
@@ -289,14 +291,15 @@ function readCommunityNotes(): FederatedRetentionOptions['communityNotes'] {
     throw new Error(`COMMUNITY_NOTE_SUBJECTS_TOTAL must be a whole number (got "${total}")`);
   }
   const subjects = (process.env.COMMUNITY_NOTE_SUBJECTS ?? '').split(/[\s,]+/).filter(Boolean);
-  return { subjects, total: Number(total) };
+  const confirmEmpty = process.env.COMMUNITY_NOTE_EXPORT_IS_EMPTY?.trim() === 'true';
+  return { subjects, total: Number(total), confirmEmpty };
 }
 
 /** A run stopped by its gate leaves work to resume; a reached cap is a finished run. */
 function exitCode(report: FederatedRetentionReport): number {
   const stopped = report.posts?.stopped ?? report.followEdges?.stopped;
   // Resuming does not help: the import comes first.
-  if (stopped === 'backfill-required') return 1;
+  if (stopped === 'backfill-required' || report.holds?.contradicts) return 1;
   if (stopped && stopped !== 'night-cap' && stopped !== 'scan-cap') return EXIT_RETENTION_STOPPED;
   const lanes = report.posts ? Object.values(report.posts.lanes) : [];
   if (lanes.some((lane) => lane.preflightBlocked > 0)) return 1;

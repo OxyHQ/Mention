@@ -31,7 +31,6 @@ const IS_FEDERATED = sql<boolean>`(
 )`;
 import { recordDedupedView } from '../../services/engagement/feedViewCounter';
 import { recordDwell } from '../../services/engagement/dwellAggregate';
-import { holdAnswered } from '../../services/federation/retention/holds';
 import { recordPromotionImpressions } from '../../services/monetization/promotion/impressions';
 import {
   type InteractionEntry,
@@ -92,17 +91,6 @@ export async function trackFeedInteractions(
   } catch (error) {
     // Non-critical — log and move on. Analytics must never fail a feed request.
     logger.warn('[FeedInteractionTracker] Failed to record interactions', error);
-  }
-
-  // Those rows expire, and what somebody here saw or touched is kept for good.
-  try {
-    await holdAnswered(
-      interactions.map((interaction) => interaction.postUri),
-      { keepThem: true },
-    );
-  } catch (error) {
-    // A live retention run reads the rows again while they last.
-    logger.warn('[FeedInteractionTracker] Failed to hold the posts interacted with', error);
   }
 
   // A report is a strong negative feed signal — count it (split by origin) so

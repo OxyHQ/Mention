@@ -1191,16 +1191,21 @@ Deleting is irreversible, so whatever cannot be determined keeps the post.
 | ------------------------------------------------------------------ | -------------------- |
 | Native, or anything a person here interacted with                  | for good             |
 | In the conversation around a post that is kept for good            | for good             |
+| A reply linked to no parent and no thread                          | while it stays so    |
 | By, or in a community of, an account someone here follows          | while it is followed |
 | Nobody follows it; passes the quality minimum, or cannot be judged | 90 days from import  |
 | Nobody follows it; below the quality minimum                       | 30 days from import  |
 
 - **Interaction** is a like or downvote, bookmark, reply, quote, repost,
   mention, authorship, notification, report, label, enforcement, requested
-  translation, interaction-log entry, community note (written, or drawn to be
-  rated), quality signal, poll, event, article, gate, correction, promotion,
-  import or queued engagement. Anything not public and published is kept too, and
-  so is a reply that no longer says what it answers.
+  translation, community note (written, or drawn to be rated), quality signal,
+  poll, event, article, gate, correction, promotion, import or queued
+  engagement, and any interaction-log entry but an impression: `click` (opening a
+  post, which nothing else records), `like`, `reply`, `boost`, `repost`, `save`
+  and `report`. An impression is a post scrolled past: it keeps the post only
+  while the log entry lasts. Anything not public and published is kept too, and so
+  is a reply linked to no parent and no thread: the other replies to what it
+  answers cannot be found, so its conversation cannot be read.
 - **Followed** is read from `federated_follows` (pending included, under any URI
   or handle the account is known by here or in Oxy's identity registry) and from
   Oxy's follower count for the author. An account with others linked to it counts
@@ -1227,12 +1232,18 @@ unlinked reply names) and names no account.
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | A post with a community note                                 | before the note is sent to CrowdSource                                                                          |
 | A post whose note a person is handed to rate                 | with the draw                                                                                                   |
-| A post in the interaction log, which expires after 90 days   | with the log entry                                                                                              |
+| A post the interaction log says a person acted on            | before the entry expires (the expiry job), and before a live run deletes                                        |
 | The parent URI of an unlinked reply somebody here touched    | read from likes, bookmarks, reports and native posts before a live run deletes, and again before every deletion |
 | The same, for a reply the walk finds kept for another reason | as the walk passes it                                                                                           |
 
 `posts.federation_in_reply_to` has no index, so an unlinked reply cannot be
 found from its parent: this is why the hold is written from the reply's side.
+
+Only a name a stored post answers to is held. Nothing is held while a request is
+answered, except for a community note. The log is held whether or not retention
+runs: its entries are the only record and they expire. `ExpirySweepJob` reads
+what is new (at most 100 pages of 2 000 entries a run) and sweeps
+`feed_interactions` only once it has read to the end.
 
 ### Community notes written before holds were
 
@@ -1241,20 +1252,32 @@ or people already named, 50 at a time), so the earlier ones are imported from an
 export. **A live run refuses to delete until that is done**
 (`backfill-required`); a dry run is not affected.
 
-1. After the release that records holds is serving, run on CrowdSource's database,
-   in Mention's tenant context:
+1. After the release that records holds is serving, run on CrowdSource's
+   database, in Mention's tenant context:
 
    ```sql
+   SET app.organization_id = 'org_d7139127ac384a1da3963564cb592549';
+   SET app.application_id = 'app_61e5372b942a493c94904a7d697c942b';
+
    SELECT DISTINCT external_subject_id FROM community_notes
    WHERE application_id = 'app_61e5372b942a493c94904a7d697c942b';
    ```
 
+   **Both settings are required.** The table forces row-level security: without
+   them the query returns no row and no error, which reads as an empty export.
+   Check they are in effect (`SELECT current_setting('app.organization_id'),
+   current_setting('app.application_id');`) in the same session as the export.
+
 2. Run the retention workflow with phase `holds`, `dry_run` off,
    `community_note_subjects_total` set to the number of rows, and
    `community_note_subjects` the ids. Split a long export into several runs of
-   about 150 ids, each with the same total.
+   about 150 ids, each with the **same total, the whole export's**, never the
+   part's own size.
 3. The import is complete when that many distinct ids are in; the run logs
-   `complete: true`. An empty export is a total of `0`.
+   `complete: true`. A total of `0` also needs `community_note_export_is_empty`.
+4. A part whose total differs from the one before, or is under what is already
+   imported, closes deletion again, logs `contradicts: true` and fails the run.
+   Importing any further part keeps deletion closed until that part completes it.
 
 ### The run
 

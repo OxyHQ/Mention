@@ -370,7 +370,12 @@ interface Decision {
 }
 
 /** Reasons that keep a post only for now. */
-const PASSING: ReadonlySet<PostKeepReason> = new Set(['referenced', 'tooRecent', 'passesQuality']);
+const PASSING: ReadonlySet<PostKeepReason> = new Set([
+  'referenced',
+  'seen',
+  'tooRecent',
+  'passesQuality',
+]);
 
 async function decide(
   facts: readonly PostFacts[],
