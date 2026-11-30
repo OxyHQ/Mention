@@ -95,6 +95,12 @@ import { mastodonPublicStatusUris } from './mastodonPublicStatuses';
 import { isOutboxMarkedUnavailable } from './outboxSyncCooldown';
 import { transportHandoff } from './transportHandoff';
 import {
+  type CapturedPost,
+  captureOriginTotals,
+  type OriginCapture,
+} from '../originEngagement/capture';
+import { activityPubCounts } from '../originEngagement/counts';
+import {
   bridgeStatusUri,
   fetchXTimelinePage,
   isXTimelinePageUrl,
@@ -584,7 +590,10 @@ export class OutboxSyncService {
       const unrequested: UnrequestedImport | undefined = nobodyAsked.has(actor.uri)
         ? { road: 'activitypub_outbox', origin }
         : undefined;
-      for await (const statusUri of mastodonPublicStatusUris(actor)) {
+      const listed: OriginCapture[] = [];
+      for await (const statusUri of mastodonPublicStatusUris(actor, {
+        onTotals: (objectUri, counts) => listed.push({ objectUri, counts }),
+      })) {
         let dropped = false;
         const own = {
           authorUri: actor.uri,
@@ -613,6 +622,8 @@ export class OutboxSyncService {
         // Past its probation, every further status would be fetched to be refused.
         if (isImportAdmissionEnforced() && unrequested && read >= PROBATION_POST_LIMIT) break;
       }
+      // The listing carries totals, reply totals included, for what is now held.
+      captureOriginTotals('activitypub', listed);
     } catch (err) {
       logger.warn('[FedSync] public statuses import failed', { error: String(err) });
     }
@@ -689,7 +700,10 @@ export class OutboxSyncService {
       if (collected.kind === 'failed') return collected.result;
 
       const { candidates, paging } = collected;
+      // The totals an X timeline listed, taken once its new tweets are stored.
+      const captureTimelineTotals = () => captureOriginTotals('x', collected.originTotals ?? []);
       if (candidates.length === 0) {
+        captureTimelineTotals();
         logger.debug('[FedSync] no candidate notes found');
         const nonEmptyButNotInspectable =
           !options.startPageUrl &&
@@ -719,6 +733,7 @@ export class OutboxSyncService {
         origin,
         filterContent,
       });
+      captureTimelineTotals();
       // A run that met an author Oxy has not linked yet is not done: it is not
       // stamped, so the next sync — which starts again from the cursor the last
       // COMPLETE run left — retries the note instead of paging past it.
@@ -854,6 +869,8 @@ export class OutboxSyncService {
         /** The collection exposed inline items or a page to inspect. */
         inspectable: boolean;
         remoteTotalItems?: number;
+        /** Only an X timeline reports totals apart from its candidates. */
+        originTotals?: undefined;
       }
   > {
     const res = await signedFetch(outboxUrl, AP_CONTENT_TYPE);
@@ -1069,6 +1086,8 @@ export class OutboxSyncService {
         paging: OutboxPagingState;
         inspectable: boolean;
         remoteTotalItems?: number;
+        /** What the timeline reported for its tweets and the ones it retweets. */
+        originTotals: Array<OriginCapture & { post: CapturedPost }>;
       }
   > {
     const fromTop = !(options.startPageUrl && isXTimelinePageUrl(options.startPageUrl, handle));
@@ -1086,6 +1105,7 @@ export class OutboxSyncService {
       pausedMidPage: false,
     };
     const candidates: OutboxCandidate[] = [];
+    const originTotals: Array<OriginCapture & { post: CapturedPost }> = [];
     let ceiling: Date | undefined = fromTop ? new Date() : undefined;
     let pageUrl: string | undefined = fromTop ? xTimelinePageUrl(handle) : options.startPageUrl;
 
@@ -1122,6 +1142,14 @@ export class OutboxSyncService {
       let lastOwnAt: Date | undefined;
       for (const entry of page.entries) {
         const uri = objectUri(entry);
+        if (entry.totals) {
+          // A retweet's numbers are the original's.
+          originTotals.push({
+            objectUri: bridgeStatusUri(entry.kind === 'post' ? handle : entry.author, entry.id),
+            counts: entry.totals,
+            post: entry.kind !== 'post' ? 'unknown' : held.has(uri) ? 'stored' : 'new',
+          });
+        }
         if (entry.kind === 'post') {
           const writtenAt = mirrorPostTime(uri);
           lastOwnAt = writtenAt ?? lastOwnAt;
@@ -1160,7 +1188,7 @@ export class OutboxSyncService {
       pageUrl = page.next;
     }
 
-    return { kind: 'collected', candidates, paging, inspectable: true };
+    return { kind: 'collected', candidates, paging, inspectable: true, originTotals };
   }
 
   /**
@@ -1212,6 +1240,18 @@ export class OutboxSyncService {
       ),
       { origin, filterContent: sync.filterContent, unrequested: nobodyAsked },
       existing,
+    );
+    // What a note already held says about its totals; a new one's are taken
+    // once it is stored (`storeNoteExtras`).
+    captureOriginTotals(
+      'activitypub',
+      noteCandidates
+        .filter((c) => existing.has(c.activityId))
+        .map((c) => ({
+          objectUri: c.activityId,
+          counts: activityPubCounts(c.note),
+          post: 'stored' as const,
+        })),
     );
     const newNotes = noteCandidates.filter((c) => !existing.has(c.activityId));
     const newAnnounces = announceCandidates.filter((a) => !existing.has(a.activityId));

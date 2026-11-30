@@ -540,6 +540,17 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
+    /**
+     * The totals an imported post has on its own network
+     * (`post_origin_engagement`, `connectors/originEngagement/`): `off` does
+     * nothing, `shadow` (default) counts what an import carried and which reads a
+     * view would cost, writing no row and sending no request, `enforce` stores
+     * what imports carry and re-reads viewed posts within fleet-wide budgets.
+     */
+    FEDERATION_ORIGIN_TOTALS: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -1215,6 +1226,7 @@ export const config = {
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     profileViewPolicy: environment.FEDERATION_PROFILE_VIEW_POLICY,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
+    originTotals: environment.FEDERATION_ORIGIN_TOTALS,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,

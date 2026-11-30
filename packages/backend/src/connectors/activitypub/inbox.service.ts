@@ -73,6 +73,8 @@ import {
   logSkippedNote,
   storeNotePost,
 } from './apNotePost';
+import { captureOriginTotals } from '../originEngagement/capture';
+import { activityPubCounts } from '../originEngagement/counts';
 import { INBOX_RELAYED_TYPES, resolveAnnouncedActivity } from './apRelay';
 import { admitInbound, judgeBoost, judgeProfileUpdate, judgeRelayedCreate } from './inboundGate';
 import { config } from '../../config';
@@ -1106,6 +1108,9 @@ export class InboxProcessingService {
         await this.handleCreate(activity, actorUri, relayedBy);
         return;
       }
+      captureOriginTotals('activitypub', [
+        { objectUri: objectActivityId, counts: activityPubCounts(object), post: 'stored' },
+      ]);
       const editActor = resolveAfterLookup
         ? await actorService.getOrFetchActor(actorUri)
         : eagerActor;

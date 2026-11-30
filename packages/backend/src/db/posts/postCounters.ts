@@ -78,21 +78,22 @@ interface CounterDelta {
   federatedReposts: number;
 }
 
-/** Times a post removal runs before a deadlock is reported to its caller. */
+/** Times a transaction runs before a deadlock is reported to its caller. */
 const DEADLOCK_ATTEMPTS = 8;
 /** The longest wait before the next attempt grows by this much each time. */
 const DEADLOCK_BACKOFF_MS = 50;
 
 /**
  * Run `work` in a transaction, again from the start when it loses a DEADLOCK
- * (`40P01`) — the one place a post removal is retried.
+ * (`40P01`). For every transaction that removes posts, and for the creation of a
+ * `post_origin_engagement` row (`originEngagementRepository`).
  *
  * `work` must keep its effects inside the transaction: whatever it assigns
  * outside it is overwritten, never accumulated, by the attempt that commits.
  * Every other error is thrown at once. It opens the OUTERMOST transaction only:
  * retrying a savepoint would keep the locks that made the cycle.
  */
-export async function inPostRemovalTransaction<T>(
+export async function inDeadlockRetriedTransaction<T>(
   work: (tx: Transaction) => Promise<T>,
 ): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
@@ -105,6 +106,9 @@ export async function inPostRemovalTransaction<T>(
     }
   }
 }
+
+/** {@link inDeadlockRetriedTransaction}, under the name every post removal calls it by. */
+export const inPostRemovalTransaction = inDeadlockRetriedTransaction;
 
 /**
  * Add (`1`) or take back (`-1`) what `rows` contribute to the posts they point

@@ -182,6 +182,23 @@ const DEFINITIONS = {
     help: 'What a view of a remote profile asked for, and what the profile view policy answered',
     labelNames: ['mode', 'work', 'viewer', 'decision'],
   },
+  /**
+   * One count per POST. `via` is `import` (a payload that already carried the
+   * totals) or `view` (a read for somebody looking), `post` says whether the
+   * import stored it just now (`new`), already held it (`stored`) or could not
+   * say (`unknown`). `shadow` writes nothing and counts `would_record`.
+   */
+  federation_origin_totals_total: {
+    kind: 'counter',
+    help: 'Imported posts whose origin totals were seen, by what was done with them',
+    labelNames: ['mode', 'source', 'via', 'post', 'result'],
+    maxSeries: 256,
+  },
+  federation_origin_request_total: {
+    kind: 'counter',
+    help: 'Remote reads of origin totals for viewed posts, sent, refused by a budget, or counted in shadow',
+    labelNames: ['mode', 'source', 'result'],
+  },
   feed_discovery_gated_total: {
     kind: 'counter',
     help: 'Feed discovery candidates rejected by the discovery gate',

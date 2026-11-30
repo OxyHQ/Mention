@@ -145,8 +145,11 @@ export const likes = pgTable(
  *    `accountRelationshipRemoval` move it in the transaction that moves the row
  *    (`db/posts/originEngagementRepository.ts` states the locking). Reposts need
  *    no such column: `stats_reposts_count - stats_federated_reposts_count`.
- *  - `observed_at`: when the origin was last read.
- *  - `miss_count`: consecutive reads that did not find the post there.
+ *  - `observed_at`: when the stored totals were read from the origin. A read that
+ *    returns the same totals writes nothing, so it is not the last time the
+ *    origin was asked.
+ *  - `miss_count`: consecutive reads that did not find the post there, counted
+ *    up to `MAX_MISS_COUNT` (`db/posts/originEngagementRepository.ts`).
  *
  * ## Why it is a table of its own, with no secondary index
  *

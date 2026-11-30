@@ -19,6 +19,8 @@ import type { UnrequestedImport } from '../shared/admissionPolicy';
 import { type RemoteLinkPreview, storeRemoteLinkPreviews } from '../shared/linkPreviews';
 import type { UnrequestedMediaImport } from '../shared/originMedia';
 import { getRemoteHost } from '../shared/url';
+import { captureOriginTotals } from '../originEngagement/capture';
+import { activityPubCounts, type OriginCounts } from '../originEngagement/counts';
 import { absorbTransportCopy, transportCopyFacts } from '../shared/transportCopies';
 import { resolvePostCommunity } from './apCommunity';
 import { extractApLanguage, extractApLanguages } from './apLanguage';
@@ -144,6 +146,8 @@ export interface NotePost {
   linkPreviews: RemoteLinkPreview[];
   /** A `Question`'s poll, stored once the post exists. */
   poll: FederatedPollInput | null;
+  /** The totals the Note carries about itself on its origin. */
+  originTotals: OriginCounts;
 }
 
 export interface SkippedNotePost {
@@ -307,6 +311,7 @@ export async function buildPostFromNote(
     inReplyToUri,
     linkPreviews: built.linkPreviews,
     poll: built.poll,
+    originTotals: activityPubCounts(note),
   };
 }
 
@@ -342,11 +347,18 @@ export async function storeNotePost(
   return created;
 }
 
-/** A stored note's FEP-8967 cards and poll — written once the post row exists. */
+/**
+ * A stored note's FEP-8967 cards and poll, written once the post row exists, and
+ * the totals it carried (`../originEngagement/capture`).
+ */
 export async function storeNoteExtras(
   postId: string,
-  post: Pick<NotePost, 'linkPreviews' | 'poll' | 'params'>,
+  post: Pick<NotePost, 'linkPreviews' | 'poll' | 'params' | 'originTotals'>,
 ): Promise<void> {
+  const objectUri = post.params.federation.activityId;
+  if (objectUri) {
+    captureOriginTotals('activitypub', [{ objectUri, counts: post.originTotals, post: 'new' }]);
+  }
   if (post.linkPreviews.length > 0) await storeRemoteLinkPreviews(postId, post.linkPreviews);
   if (post.poll) await syncFederatedPoll(postId, post.params.oxyUserId, post.poll);
 }
