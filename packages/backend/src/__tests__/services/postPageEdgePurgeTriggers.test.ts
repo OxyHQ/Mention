@@ -15,6 +15,7 @@ import { decisionFixture } from '@crowdsource.you/core/testing';
 
 const mocks = vi.hoisted(() => ({
   purgePostPages: vi.fn(),
+  purgeMediaEdge: vi.fn(),
   scheduleAuthorPostPagePurge: vi.fn(),
   authorSeoPolicy: vi.fn(),
   invalidatePostDetail: vi.fn(),
@@ -23,6 +24,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../services/webshell/postPageEdgePurge', () => ({
   purgePostPages: mocks.purgePostPages,
   scheduleAuthorPostPagePurge: mocks.scheduleAuthorPostPagePurge,
+}));
+vi.mock('../../services/media/mediaEdgePurge', () => ({
+  purgeMediaEdge: mocks.purgeMediaEdge,
 }));
 vi.mock('../../services/posts/postDetailCache', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/posts/postDetailCache')>()),
@@ -64,11 +68,32 @@ function purgedFor(reason: string): string[] {
     .flatMap(([ids]) => ids as string[]);
 }
 
+/** The remote media URLs of every `purgeMediaEdge` call with this reason, flattened. */
+function mediaPurgedFor(reason: string): string[] {
+  return mocks.purgeMediaEdge.mock.calls
+    .filter(([, why]) => why === reason)
+    .flatMap(([input]) => (input as { urls?: string[] }).urls ?? []);
+}
+
+/** A post's federated media: one still remote, one the cache rewrote to an Oxy id. */
+const REMOTE_PHOTO = 'https://files.remote.example/a.jpg';
+const CACHED_ORIGIN = 'https://cdn.remote.example/b.jpg';
+const withRemoteMedia = {
+  content: {
+    variants: [{ source: 'author' as const, text: 'a post with media', tag: 'en' }],
+    media: [
+      { id: REMOTE_PHOTO, type: 'image' as const },
+      { id: 'oxy-file-id', type: 'image' as const, remoteUrl: CACHED_ORIGIN },
+    ],
+  },
+};
+
 beforeAll(() => connectPostgres());
 afterAll(() => closePostgres());
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.purgePostPages.mockResolvedValue(undefined);
+  mocks.purgeMediaEdge.mockResolvedValue({ tags: 0, calls: 0, accepted: true });
   mocks.invalidatePostDetail.mockResolvedValue(undefined);
   mocks.authorSeoPolicy.mockResolvedValue({ visible: false, indexable: false });
 });
@@ -163,6 +188,38 @@ describe('a moderation decision', () => {
     expect(purgedFor('moderation')).toEqual([post.id]);
   });
 
+  it('takes the federated media of a post it restricts off the edge', async () => {
+    const post = await seedPost(scope, withRemoteMedia);
+    const decision = { ...decisionFixture({ outcome: 'violation' }), id: `dec_${randomUUID()}` };
+    usedDecisionIds.push(decision.id);
+
+    await applyDecisionEnforcement({
+      decision,
+      caseId: decision.caseId,
+      subject: { type: 'post', id: post.id },
+      mode: 'automatic',
+    });
+
+    expect(mediaPurgedFor('media_moderation').sort()).toEqual([CACHED_ORIGIN, REMOTE_PHOTO]);
+  });
+
+  it('still restricts the post when the media purge throws', async () => {
+    const post = await seedPost(scope, withRemoteMedia);
+    const decision = { ...decisionFixture({ outcome: 'violation' }), id: `dec_${randomUUID()}` };
+    usedDecisionIds.push(decision.id);
+    mocks.purgeMediaEdge.mockRejectedValueOnce(new Error('unexpected'));
+
+    const outcomes = await applyDecisionEnforcement({
+      decision,
+      caseId: decision.caseId,
+      subject: { type: 'post', id: post.id },
+      mode: 'automatic',
+    });
+
+    expect(outcomes).toEqual([{ action: 'restrict', result: 'applied' }]);
+    expect((await readPost(post.id))?.status).toBe('restricted');
+  });
+
   it('purges nothing when the decision is only observed', async () => {
     const post = await seedPost(scope);
     const decision = { ...decisionFixture({ outcome: 'violation' }), id: `dec_${randomUUID()}` };
@@ -176,6 +233,7 @@ describe('a moderation decision', () => {
     });
 
     expect(mocks.purgePostPages).not.toHaveBeenCalled();
+    expect(mocks.purgeMediaEdge).not.toHaveBeenCalled();
   });
 });
 
@@ -213,6 +271,18 @@ describe('an erased account', () => {
 
     expect(result.posts).toBe(2);
     expect(purgedFor('author_erased').sort()).toEqual([first.id, second.id].sort());
+    // No remote media, so no media purge at all.
+    expect(mocks.purgeMediaEdge).not.toHaveBeenCalled();
+  });
+
+  it('takes the remote media of the erased posts off the edge, read before the delete', async () => {
+    const erased = scope.user('erased-media');
+    await seedPost(scope, { oxyUserId: erased, ...withRemoteMedia });
+
+    await eraseAccountPosts(erased, null);
+
+    expect(mediaPurgedFor('media_erasure').sort()).toEqual([CACHED_ORIGIN, REMOTE_PHOTO]);
+    expect(mocks.purgeMediaEdge.mock.calls[0][2]).toEqual({ priority: 'sweep' });
   });
 
   it('finds the boosts, quotes and parent that repeat a post', async () => {
@@ -256,6 +326,28 @@ describe('an erased account', () => {
     );
 
     expect(purgedFor('author_erased')).toEqual([channelPost.id]);
+  });
+
+  it('takes a deleted channel’s remote media off the edge', async () => {
+    const channelPost = await seedPost(scope, {
+      oxyUserId: scope.user('channel-media'),
+      ...withRemoteMedia,
+    });
+    const row = {
+      id: channelPost.id,
+      oxyUserId: channelPost.oxyUserId,
+      parentPostId: null,
+      federationActivityId: null,
+      federationUrl: null,
+      visibility: 'public',
+    };
+
+    await deleteBatchPosts(
+      { channelPosts: [row], boosts: [], rows: [row], lastId: channelPost.id } as never,
+      false,
+    );
+
+    expect(mediaPurgedFor('media_erasure').sort()).toEqual([CACHED_ORIGIN, REMOTE_PHOTO]);
   });
 });
 

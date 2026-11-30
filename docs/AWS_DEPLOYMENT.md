@@ -148,6 +148,47 @@ only the canonical web host is purged, in `CLOUDFLARE_ZONE_ID`, as before. A web
 without a zone (mention.org today) is skipped and logged once per task. Before a zone is
 listed, the token must be able to purge it (docs/mention-org-domain-move.md, Phase 2).
 
+## Federated media on Cloudflare's edge
+
+`GET /media/proxy` and `GET /media/poster` on the API hosts answer anonymous
+requests `public, max-age=86400` (a poster `604800`), with a 302 to the Oxy copy
+or the remote bytes themselves. When a Cache Rule caches them at the edge,
+federated media Mention stops serving for a policy reason leaves the edge at once,
+on both API hosts (`packages/backend/src/services/media/mediaEdgePurge.ts`):
+
+| Removal                                                                        | Where                                              |
+| ------------------------------------------------------------------------------ | -------------------------------------------------- |
+| A blocked domain's content purged (the domain, and the off-domain media of its posts) | `scripts/purgeBlockedDomainContent.ts` (manual and automatic) |
+| The proxy refusing a blocked host (`media_proxy_blocked_host_total`), once a day per host | `routes/media.ts`                                  |
+| A moderation restrict of a post                                                | `ModerationEnforcementService.ts`                  |
+| An account erased or a channel deleted, batch by batch                         | `erasePosts.ts`, `channelCascadeQueries.ts`        |
+
+It purges by cache tag, not by URL. Each response carries `Cache-Tag:
+mention-media-url:<hash of the remote URL>` and `mention-media-host:<host>` for the
+remote host and each parent domain, so one purge reaches every variant, spelling
+and API host that was cached; no list of URLs can, and a URL purge also misses when
+the rule matches only GET and HEAD (`services/media/mediaEdgeTags.ts`). The calls
+go on the post-page purge queue (one zone and up to 100 tags a job, the same
+retries, `post_page_edge_purge_failed_total` and the same alarm, with reasons
+`media_domain_block`, `media_moderation` and `media_erasure`); a confirmed purge is
+counted as `media_edge_purged_total`. A zone's first 10 calls of one purge go at
+once and the rest 12 s apart, inside Free's tag-purge rate (5 a minute, bucket 25).
+A domain purge is one call per zone.
+
+The zones are `CLOUDFLARE_MEDIA_PURGE_ZONES` (`host=zoneId` pairs), by default
+`api.mention.earth` in the mention.earth zone and `api.mention.org` in the
+mention.org zone, which the purge token covers (oxy-infra runbook 73). The off
+switch is `EDGE_CACHE_PURGE_ENABLED`, shared with the post pages. The media
+cache's idle eviction needs no purge: it deletes an Oxy copy only after 30 days
+without an origin access, longer than the edge keeps any answer (a test pins it).
+A hand purge, plan first: `MEDIA_EDGE_PURGE_URLS=<remote url>` or
+`MEDIA_EDGE_PURGE_DOMAINS=<domain>` with `bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts`.
+
+The Cache Rule must exclude requests with an `Authorization` header: the proxy
+checks a supervised viewer's access before it answers, and an edge copy would skip
+that check. Enable it only after this code is deployed, so that every cached
+response already carries its tags.
+
 ## Behaviour switches
 
 Each switch below is a backend environment variable that both

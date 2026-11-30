@@ -364,8 +364,13 @@ const DEFINITIONS = {
   },
   post_page_edge_purge_failed_total: {
     kind: 'counter',
-    help: 'Cloudflare edge purges of post pages that were given up, by reason and stage',
+    help: 'Cloudflare edge purges (post pages, and federated media for the media_* reasons) that were given up, by reason and stage',
     labelNames: ['reason', 'stage'],
+  },
+  media_edge_purged_total: {
+    kind: 'counter',
+    help: 'Federated-media cache tags Cloudflare confirmed purged from the edge, by reason',
+    labelNames: ['reason'],
   },
   post_page_edge_purged_total: {
     kind: 'counter',

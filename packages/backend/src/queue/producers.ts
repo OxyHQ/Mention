@@ -67,6 +67,13 @@ const DELIVERY_DRAIN_BUDGET_BYTES = Math.floor(
   (QUEUE_CAPACITY[FEDERATION_DELIVERY_QUEUE].payload?.budgetBytes ?? 0) *
     DELIVERY_DRAIN_RESERVE_BUDGET_FACTOR,
 );
+/** The BullMQ job name of each kind of edge purge (a label in the queue's UI). */
+const EDGE_PURGE_JOB_NAMES: Record<PostPageEdgePurgeJobData['kind'], string> = {
+  posts: 'post-pages',
+  author: 'author-pages',
+  media: 'media-tags',
+};
+
 /** Room left to a person's own action while sweeps queue page purges. */
 const EDGE_PURGE_SWEEP_MAX_PENDING = QUEUE_CAPACITY[POST_PAGE_EDGE_PURGE_QUEUE].maxPending / 2;
 
@@ -361,7 +368,7 @@ export async function enqueuePostPageEdgePurge(
         : {}),
     },
     () =>
-      queue.add(data.kind === 'posts' ? 'post-pages' : 'author-pages', data, {
+      queue.add(EDGE_PURGE_JOB_NAMES[data.kind], data, {
         ...(jobId ? { jobId } : {}),
         priority: options.priority,
         delay: options.delayMs,

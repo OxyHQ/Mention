@@ -118,6 +118,17 @@ const PURE_IMPORT_EXEMPTIONS: ReadonlyArray<{
       'domains into a set of targets and touches no store — the module around ' +
       'it is what reads Postgres.',
   },
+  {
+    entry: 'src/scripts/purgeFederatedMediaEdge.ts',
+    module: 'src/services/media/mediaEdgePurge.ts',
+    symbols: ['mediaEdgePurgeZoneIds', 'planMediaEdgePurge', 'runMediaEdgePurge'],
+    reason:
+      'An operator purge of federated media from Cloudflare, needing only the ' +
+      'purge token. These three work out cache tags and zones and make the ' +
+      'Cloudflare call; none reads a store. The module reaches Postgres only ' +
+      'through the post-page purge it shares a failure recorder with, whose ' +
+      'dependents read (`postPageDependents`) these never call.',
+  },
 ];
 
 interface ImportRecord {

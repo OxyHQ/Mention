@@ -12,6 +12,8 @@ import { referSubjectForChildSafety } from './ContentReferralWorker';
 import { planEnforcement, type PlannedEnforcementAction } from './enforcementPlan';
 import { invalidate as invalidatePostDetailCache } from '../posts/postDetailCache';
 import { purgePostPages } from '../webshell/postPageEdgePurge';
+import { purgeMediaEdge } from '../media/mediaEdgePurge';
+import { remoteMediaUrlsOfPosts } from '../../db/posts/postMediaRemoteUrls';
 
 /**
  * After a moderation write to a post: the record cache every read starts from
@@ -24,6 +26,21 @@ async function afterPostModerated(postId: string): Promise<void> {
     logger.warn('[Moderation] post cache eviction failed after enforcement', { error }),
   );
   await purgePostPages([postId], 'moderation');
+}
+
+/**
+ * After a restrict: the post's federated media leaves Cloudflare's edge too
+ * (`services/media/mediaEdgePurge.ts`), on both API hosts. Only a restrict hides
+ * the media; a content warning and a restore leave it served. Best-effort like
+ * the page purge: a failed read or enqueue is logged, never thrown.
+ */
+async function afterPostMediaWithheld(postId: string): Promise<void> {
+  try {
+    const urls = await remoteMediaUrlsOfPosts([postId]);
+    if (urls.length > 0) await purgeMediaEdge({ urls }, 'media_moderation');
+  } catch (error) {
+    logger.warn('[Moderation] media edge purge failed after enforcement', { error });
+  }
 }
 
 /**
@@ -161,6 +178,7 @@ async function applyEffect(
       }
       await getDb().update(posts).set({ status: 'restricted' }).where(eq(posts.id, subject.id));
       await afterPostModerated(subject.id);
+      await afterPostMediaWithheld(subject.id);
       return { changed: true, previousState: { previousStatePostStatus: current.status } };
     }
 

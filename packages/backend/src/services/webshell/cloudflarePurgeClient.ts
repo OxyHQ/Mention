@@ -1,8 +1,8 @@
 /**
- * Cloudflare's purge-by-URL call (`POST /zones/:zone/purge_cache` with
- * `{ files }`), and nothing else: the token it is given may only purge
- * mention.earth's cache (oxy-infra runbook 73), so this is the whole of what
- * Mention does with Cloudflare.
+ * Cloudflare's purge call (`POST /zones/:zone/purge_cache` with `{ files }`,
+ * `{ prefixes }` or `{ tags }`), and nothing else: the token it is given may only
+ * purge the mention.earth and mention.org caches (oxy-infra runbook 73), so this
+ * is the whole of what Mention does with Cloudflare.
  *
  * Errors are split by what a retry can change. A 429, a 5xx, a timeout or a
  * refused connection may pass on the next attempt; any other 4xx (a revoked or
@@ -13,8 +13,30 @@
 
 const CLOUDFLARE_API_ORIGIN = 'https://api.cloudflare.com/client/v4';
 
-/** Cloudflare's limit of URLs per purge call on the mention.earth plan. */
+/**
+ * The URLs or prefixes one purge call carries. Cloudflare's own limit is 100 per
+ * call on every plan below Enterprise; 30 is what the post-page purge has always
+ * sent, and its job sizes and budget are counted in it.
+ */
 export const CLOUDFLARE_PURGE_MAX_URLS = 30;
+
+/**
+ * The cache tags one purge call carries: Cloudflare's limit on every plan below
+ * Enterprise ("max operations per request", developers.cloudflare.com, cache
+ * purge limits, read 2026-11-30). Tag purges have a budget of their own, much
+ * tighter on Free than URL purges (5 a minute per account, bucket 25; Business
+ * 10 a second), so a call carries as many as it may.
+ */
+export const CLOUDFLARE_PURGE_MAX_TAGS = 100;
+
+/** The most items Cloudflare takes in one call, by kind. */
+const MAX_ITEMS: Record<PurgeKind, number> = {
+  files: CLOUDFLARE_PURGE_MAX_URLS,
+  prefixes: CLOUDFLARE_PURGE_MAX_URLS,
+  tags: CLOUDFLARE_PURGE_MAX_TAGS,
+};
+
+type PurgeKind = 'files' | 'prefixes' | 'tags';
 
 /** One purge call's budget, so a hung connection cannot hold a worker slot. */
 const PURGE_REQUEST_TIMEOUT_MS = 10_000;
@@ -81,15 +103,28 @@ export async function purgeCloudflarePrefixes(
   return purgeCloudflare('prefixes', prefixes, target);
 }
 
+/**
+ * Purge every cached response carrying one of these cache tags (`Cache-Tag`),
+ * in every host of the zone. The federated-media proxy tags its responses by
+ * remote URL and remote host (`services/media/mediaEdgeTags.ts`), because no
+ * list of URLs names every spelling a client may have cached.
+ */
+export async function purgeCloudflareTags(
+  tags: readonly string[],
+  target: CloudflarePurgeTarget,
+): Promise<void> {
+  return purgeCloudflare('tags', tags, target);
+}
+
 async function purgeCloudflare(
-  kind: 'files' | 'prefixes',
+  kind: PurgeKind,
   urls: readonly string[],
   target: CloudflarePurgeTarget,
 ): Promise<void> {
   if (urls.length === 0) return;
-  if (urls.length > CLOUDFLARE_PURGE_MAX_URLS) {
+  if (urls.length > MAX_ITEMS[kind]) {
     throw new RangeError(
-      `A Cloudflare purge takes at most ${CLOUDFLARE_PURGE_MAX_URLS} URLs, got ${urls.length}`,
+      `A Cloudflare purge takes at most ${MAX_ITEMS[kind]} ${kind}, got ${urls.length}`,
     );
   }
   const fetchImpl = target.fetchImpl ?? fetch;

@@ -113,6 +113,15 @@ const cloudflareZoneId = z
   .regex(/^[0-9a-f]{32}$/, 'must be a 32-character hex Cloudflare zone id');
 
 /** `host=zoneId` pairs, comma-separated; absent or blank is `undefined` (the default applies). */
+/**
+ * The API hosts `/media/*` is served on and their Cloudflare zones: mention.earth
+ * and mention.org (oxy-infra runbooks 72 and 73). Ids, not secrets.
+ */
+const DEFAULT_MEDIA_PURGE_ZONES: ReadonlyArray<{ host: string; zoneId: string }> = [
+  { host: 'api.mention.earth', zoneId: '6c2a616f72102ee543329c87fa3b5e08' },
+  { host: 'api.mention.org', zoneId: 'ddc06f6e288850f424a6c06d24fbd605' },
+];
+
 const purgeZones = z.preprocess(
   (value) => {
     if (value === undefined || value === null) return undefined;
@@ -767,6 +776,16 @@ const environmentSchema = z
      * docs/mention-org-domain-move.md
      */
     CLOUDFLARE_PURGE_ZONES: purgeZones,
+    /**
+     * The zones the federated-media proxy (`/media/proxy`, `/media/poster`) is
+     * cached in, as `host=zoneId` pairs for the API hosts. A media purge is by
+     * cache tag, which is zone-wide, so every zone listed here is purged; the host
+     * only says which API host the zone serves. Absent or blank: both API hosts,
+     * api.mention.earth (mention.earth zone) and api.mention.org (mention.org
+     * zone), which the purge token covers (oxy-infra runbook 73).
+     * `services/media/mediaEdgePurge.ts`
+     */
+    CLOUDFLARE_MEDIA_PURGE_ZONES: purgeZones,
 
     /**
      * Instagram posts through Meta's Graph API (Business Discovery). OFF by
@@ -1396,6 +1415,9 @@ export const config = {
     zones: (environment.CLOUDFLARE_PURGE_ZONES ?? [
       { host: originHost(environment.MENTION_WEB_ORIGIN), zoneId: environment.CLOUDFLARE_ZONE_ID },
     ]) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** The zones `/media/*` is cached in (`CLOUDFLARE_MEDIA_PURGE_ZONES`). */
+    mediaZones: (environment.CLOUDFLARE_MEDIA_PURGE_ZONES ??
+      DEFAULT_MEDIA_PURGE_ZONES) as ReadonlyArray<{ host: string; zoneId: string }>,
   },
   instagramGraph: {
     /**

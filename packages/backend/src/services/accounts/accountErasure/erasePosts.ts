@@ -57,6 +57,8 @@ import { reevaluateClusters } from '../../posts/PostEquivalenceService';
 import { recomputeRecentRepliers } from '../../posts/PostRecentReplierService';
 import { invalidate as invalidatePostDetail } from '../../posts/postDetailCache';
 import { purgePostPages } from '../../webshell/postPageEdgePurge';
+import { purgeMediaEdge } from '../../media/mediaEdgePurge';
+import { remoteMediaUrlsOfPosts } from '../../../db/posts/postMediaRemoteUrls';
 import { findDependentPostIds } from '../../webshell/postPageDependents';
 import { logger } from '../../../utils/logger';
 import { ownedBySql } from '../../../utils/postAuthorship';
@@ -258,6 +260,9 @@ export async function eraseAccountPosts(
 
     // Surviving quotes and parents repeat these posts; the delete unlinks them.
     const dependentPageIds = await findDependentPostIds(allIds);
+    // Their remote media, read while `post_media` still holds it (it cascades),
+    // so it can leave Cloudflare's edge after the commit as the pages do.
+    const remoteMediaUrls = await remoteMediaUrlsOfPosts(ownIds);
     let clusterIds: string[] = [];
     const gone = await inPostRemovalTransaction(async (tx) => {
       clusterIds = await findClusterIdsForPosts(allIds, tx);
@@ -298,6 +303,9 @@ export async function eraseAccountPosts(
     // pages that repeated them, leave Cloudflare's edge after the commit.
     // Never throws.
     await purgePostPages([...allIds, ...dependentPageIds], 'author_erased', { priority: 'sweep' });
+    if (remoteMediaUrls.length > 0) {
+      await purgeMediaEdge({ urls: remoteMediaUrls }, 'media_erasure', { priority: 'sweep' });
+    }
 
     const residue = await collectPostCascadeResidue(targetsOf(rows), [
       ...CASCADED_POST_REFERENCES,

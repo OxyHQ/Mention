@@ -15,6 +15,8 @@ import { deletePostRows, inPostRemovalTransaction } from '../../../db/posts/post
 import type { PostBatch } from './channelDeletionTargets';
 import { purgePostPages } from '../../webshell/postPageEdgePurge';
 import { findDependentPostIds } from '../../webshell/postPageDependents';
+import { purgeMediaEdge } from '../../media/mediaEdgePurge';
+import { remoteMediaUrlsOfPosts } from '../../../db/posts/postMediaRemoteUrls';
 
 /** How many rows match, without touching them. */
 export async function countRows(table: PgTable, where: SQL): Promise<number> {
@@ -46,6 +48,8 @@ export async function deleteBatchPosts(batch: PostBatch, dryRun: boolean): Promi
   if (dryRun) return ids.length;
   // Read first: the delete cascades the boosts and unlinks quotes and replies.
   const dependentPageIds = await findDependentPostIds(ids);
+  // Their remote media, while `post_media` (which cascades) still names it.
+  const remoteMediaUrls = await remoteMediaUrlsOfPosts(ids);
   // A channel's repost of somebody else's post comes off that original here.
   const removed = await inPostRemovalTransaction((tx) =>
     deletePostRows(tx, inArray(posts.id, ids)),
@@ -55,5 +59,9 @@ export async function deleteBatchPosts(batch: PostBatch, dryRun: boolean): Promi
   await purgePostPages([...removed.map((row) => row.id), ...dependentPageIds], 'author_erased', {
     priority: 'sweep',
   });
+  // And their federated media, on both API hosts. Never throws.
+  if (remoteMediaUrls.length > 0) {
+    await purgeMediaEdge({ urls: remoteMediaUrls }, 'media_erasure', { priority: 'sweep' });
+  }
   return removed.length;
 }
