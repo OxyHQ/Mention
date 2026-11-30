@@ -144,6 +144,7 @@
     "@oxy.so/bloom-data": "catalog:",
     "@oxy.so/bloom-language": "2.3.0",
     "@oxy.so/bloom-language-compiler": "1.10.0",
+    "@oxy.so/bloom-lens": "1.2.0",
     "@oxy.so/contracts": "catalog:",
     "@oxy.so/core": "catalog:",
     "@oxy.so/expo-splash": "^1.1.0",
