@@ -24,7 +24,22 @@ const mocks = vi.hoisted(() => ({
   safeFetch: vi.fn(),
   create: vi.fn(),
   publicStatuses: [] as string[],
+  /** The actors each stored-note read was asked about. */
+  noteReads: [] as string[][],
 }));
+
+vi.mock('../../../services/quality/consume/importHistory', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../services/quality/consume/importHistory')>();
+  return {
+    ...actual,
+    loadStoredAuthorHistories: (uris: Iterable<string>) => {
+      const asked = [...uris];
+      mocks.noteReads.push(asked);
+      return actual.loadStoredAuthorHistories(asked);
+    },
+  };
+});
 
 vi.mock('../../../connectors/activitypub/crypto', () => ({
   getPublicKey: async () => ({
@@ -336,6 +351,32 @@ describe('the public statuses of a stranger, read for a signed-out view', () => 
       decided(mode, 'anonymous_profile', 'passed', 'admit'),
       decided(mode, 'anonymous_profile', 'no_content', 'drop'),
     ]);
+  });
+});
+
+describe('stored account notes and a walk of public statuses', () => {
+  const walk = async (options: {
+    anonymousViewer?: boolean;
+    importReason: 'discovery_backfill' | 'requested_profile';
+  }) => {
+    mocks.publicStatuses = PAGE.map(({ object }) => object.id);
+    mocks.noteReads.length = 0;
+    fetchMention.mockImplementation(async (uri: string) =>
+      uri === ACTOR_URI ? (AUTHOR as never) : null,
+    );
+    await outboxSyncService.syncPublicStatuses(
+      { uri: ACTOR_URI, acct: 'painter@remote.example' },
+      { limit: 20, ...options },
+    );
+    return mocks.noteReads.filter((asked) => asked.length > 0);
+  };
+
+  it('reads the note once for a discovery walk, not once per status', async () => {
+    expect(await walk({ importReason: 'discovery_backfill' })).toEqual([[ACTOR_URI]]);
+  });
+
+  it('reads none for a profile somebody opened', async () => {
+    expect(await walk({ importReason: 'requested_profile', anonymousViewer: true })).toEqual([]);
   });
 });
 

@@ -5,8 +5,10 @@
  * order: `from:` and `to:`, a quoted phrase, and a search with no words (a
  * handle or a pasted link answers nothing here at all).
  *
- * Untouched too: the reader's own posts, and the authors and communities they
- * follow. When who they follow cannot be read, so is the whole page.
+ * Untouched too: the reader's own posts, the authors and communities they follow,
+ * the members of lists they subscribe to and the accounts whose bell they rang.
+ * When any of that cannot be read, so is the whole page. It is read only when
+ * something on the page would move.
  *
  * The caller takes `hasMore` and the cursor from the newest-first rows before
  * asking, so moving a post within its page changes neither.
@@ -15,7 +17,9 @@
 import { config } from '../../../config';
 import { logger } from '../../../utils/logger';
 import { getFollowingIds, type OxyClient } from '../../../utils/privacyHelpers';
+import { listSubscriptionService } from '../../accounts/ListSubscriptionService';
 import { mergeFederatedFollowIds } from '../../feed/viewerFollowGraph';
+import { findActivitySubscribedAuthorIds } from '../../notifications/activitySubscriptionAuthors';
 import { overrulingOf, storedRuleReason } from '../standing';
 import { loadQualityEvidence } from './evidence';
 import { recordSignalEffects, type SignalEffect } from './metrics';
@@ -64,8 +68,12 @@ export async function orderSearchPage<T extends SearchedPost>(
     if (!viewer.oxyClient) return page;
     try {
       const followed = await getFollowingIds(viewer.id, viewer.oxyClient);
-      const communities = await mergeFederatedFollowIds(viewer.id, followed);
-      const chosen = new Set([viewer.id, ...followed, ...communities]);
+      const [communities, listed, belled] = await Promise.all([
+        mergeFederatedFollowIds(viewer.id, followed),
+        listSubscriptionService.getSubscribedListMemberIds(viewer.id),
+        findActivitySubscribedAuthorIds(viewer.id),
+      ]);
+      const chosen = new Set([viewer.id, ...followed, ...communities, ...listed, ...belled]);
       for (const post of held.keys()) {
         if (chosen.has(post.user?.id ?? '') || chosen.has(post.community?.id ?? '')) {
           held.delete(post);

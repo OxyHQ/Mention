@@ -52,6 +52,7 @@ import { normalizeMentionIds } from '../../utils/textProcessing';
 import { createFederatedRepost } from '../shared/federatedRepost';
 import {
   admitImports,
+  consultsStoredNotes,
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
@@ -405,6 +406,8 @@ interface DependencyAdmission {
     authorUri: string;
     origin: ImportOrigin;
     unrequested: ReadonlySet<string>;
+    /** Read once for the whole walk (`consultsStoredNotes`). */
+    storedHistories: StoredHistories;
     alreadyRead: number;
     onDropped: () => void;
   };
@@ -598,6 +601,10 @@ export class OutboxSyncService {
         ? { road: 'activitypub_outbox', origin }
         : undefined;
       const listed: OriginCapture[] = [];
+      // One read for the walk, not one per status.
+      const storedHistories = await loadStoredAuthorHistories(
+        consultsStoredNotes(origin) ? nobodyAsked : [],
+      );
       for await (const statusUri of mastodonPublicStatusUris(actor, {
         onTotals: (objectUri, counts) => listed.push({ objectUri, counts }),
       })) {
@@ -606,6 +613,7 @@ export class OutboxSyncService {
           authorUri: actor.uri,
           origin,
           unrequested: nobodyAsked,
+          storedHistories,
           alreadyRead: read++,
           onDropped: () => {
             dropped = true;
@@ -1257,7 +1265,7 @@ export class OutboxSyncService {
     );
     // The notes already held on these authors, when the page is one to judge.
     const storedHistories = await loadStoredAuthorHistories(
-      sync.filterContent || nobodyAsked.has(actor.uri)
+      consultsStoredNotes(origin) && (sync.filterContent || nobodyAsked.has(actor.uri))
         ? offeredNotes.map((note) => note.authorUri)
         : [],
     );
@@ -2175,10 +2183,6 @@ export class OutboxSyncService {
       logger.info('[FedSync] skipped boosted object without an attributable author');
       return null;
     }
-    // A post read on its own account shows no history: its note answers.
-    const storedHistories = own?.unrequested.has(own.authorUri)
-      ? await loadStoredAuthorHistories([own.authorUri])
-      : undefined;
     if (!own) {
       countImportAdmission(
         'activitypub_dependency',
@@ -2202,7 +2206,7 @@ export class OutboxSyncService {
           origin: own.origin,
           unrequested: own.unrequested,
           alreadyRead: own.alreadyRead,
-          storedHistories,
+          storedHistories: own.storedHistories,
         },
       ).length === 0
     ) {

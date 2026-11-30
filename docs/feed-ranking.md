@@ -320,6 +320,13 @@ expires the notes, so empty both after the revert is deployed:
 `truncate table account_quality, quality_signals;`. `post_quality` names no
 account and its rows still go with their posts.
 
+**Search is Postgres full-text.**
+`postContentVariants.searchVector` is a generated `tsvector` column,
+`to_tsvector('english', coalesce(body, ''))`, queried with
+`websearch_to_tsquery('english', ...)` in `routes/search.ts`. It is
+unconditionally English — there is no per-document `language_override`
+mechanism to get wrong.
+
 ### Consulting the evidence (`QUALITY_SIGNALS`)
 
 `packages/backend/src/services/quality/standing.ts` reads the stored rows into
@@ -336,12 +343,19 @@ one answer for every consumer; `services/quality/consume/` fetches them.
 overrules them. A stored verdict older than seven days, or of another revision,
 says nothing.
 
-| Consumer        | Under `enforce`                                                                                                                                                                                                                                                            |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Recommendations | A stranger's post a jury or a model holds as junk is left out; one a model cleared passes. When an account's history cannot be read in time, a stored rules verdict answers for its picture.                                                                               |
-| Ranking         | A stranger's post ranks lower by its account: linearly from half of the account note being junk, down to 0.6 when all of it is; times 0.5 for an account a jury ruled against whole or on two posts. Never removed for it. An account without a note or a ruling weighs 1. |
-| Search          | Nothing is removed. On a plain word search, posts held as junk move below the rest of the same page. `from:`, `to:`, a quoted phrase, the reader's own posts and followed authors and communities are left in order; so is the page when follows cannot be read.           |
-| Import          | Only posts on probation, as before. When a read is too small to show an account's image history, its stored note answers. A ruling against an account drops none of its posts: each is judged by what it is.                                                               |
+| Consumer        | Under `enforce`                                                                                                                                                                                                                                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recommendations | A stranger's post a jury or a model holds as junk, or a repost of a ruled post, is left out; one a model cleared passes. A ruled post is also left out of a stranger's thread context and of what a ranked session still holds. When an account's history cannot be read in time, a stored rules verdict answers for its picture. |
+| Ranking         | A stranger's post ranks lower by its account: linearly once more than half of its posts other than short-captioned pictures are junk, down to 0.6 when all of those are; times 0.5 for an account a jury ruled against whole or on two posts. Never removed for it. An account without a note or a ruling weighs 1.               |
+| Search          | Nothing is removed. On a plain word search, posts held as junk move below the rest of the same page. `from:`, `to:`, a quoted phrase, the reader's own posts, followed authors and communities, subscribed lists' members and belled accounts are left in order; so is the page when any of those cannot be read.                 |
+| Import          | Only the discovery backfill. When a read is too small to show an account's image history, its stored note answers. A profile somebody opened and a custom feed read for its viewer are never judged by a note. A ruling against an account drops none of its posts: each is judged by what it is.                                 |
+
+**Pictures never weigh an account.** A drawing or a photo with few words,
+whatever script its caption is in, is judged by itself. The ranking weight reads
+the junk among the account's _other_ posts only, and says nothing below six of
+them. It is derived from the note's counts (`junk - short_caption_images` over
+`sample - short_caption_images`), which is exact for an image farm and otherwise
+an under-count.
 
 **What is never touched.** Everything the screen exempts stays exempt
 (`mtn/feed/recommendation/viewerChoice.ts`): a note or a signal never hides or
@@ -370,13 +384,6 @@ and rests that task's reads, longer each time in a row.
 **Switching.** As `QUALITY_STORE`: name `QUALITY_SIGNALS` in
 `TASK_ENV_OVERRIDES_JSON` and deploy. There is little to consult unless
 `QUALITY_STORE` has been writing.
-
-**Search is Postgres full-text.**
-`postContentVariants.searchVector` is a generated `tsvector` column,
-`to_tsvector('english', coalesce(body, ''))`, queried with
-`websearch_to_tsquery('english', ...)` in `routes/search.ts`. It is
-unconditionally English — there is no per-document `language_override`
-mechanism to get wrong.
 
 ## Read-Surface Safety Gating
 

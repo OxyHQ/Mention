@@ -51,6 +51,16 @@ const AUTOMATIC_ORIGINS: ReadonlySet<ImportOrigin> = new Set<ImportOrigin>([
   'anonymous_profile',
 ]);
 
+/**
+ * Whether a stored account note may answer for an import (`QUALITY_SIGNALS`):
+ * only for the discovery backfill, which nobody opened. A profile somebody
+ * opened, signed in or not, and a custom feed read for its viewer are content
+ * they chose to see, so a note never drops anything from them.
+ */
+export function consultsStoredNotes(origin: ImportOrigin): boolean {
+  return origin === 'discovery_backfill';
+}
+
 /** The write path a decision was taken on. */
 export type ImportRoad =
   | 'activitypub_inbox'
@@ -186,7 +196,7 @@ export function admitImports<T extends AdmissionCandidate>(
     origin: ImportOrigin;
     unrequested: ReadonlySet<string>;
     alreadyRead?: number;
-    /** Account notes held for these authors (`QUALITY_SIGNALS`). */
+    /** Notes held for these authors; read only where {@link consultsStoredNotes}. */
     storedHistories?: StoredHistories;
   },
 ): readonly T[] {
@@ -201,7 +211,7 @@ export function admitImports<T extends AdmissionCandidate>(
       isReply: candidate.isReply,
       post: readCandidate(candidate),
     })),
-    storedHistories,
+    consultsStoredNotes(origin) ? storedHistories : undefined,
     (index) => !judged[index].stored,
   );
   const verdictOf = new Map(judged.map((candidate, index) => [candidate, verdicts[index]]));

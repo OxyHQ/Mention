@@ -59,7 +59,12 @@ describe('what overrules the rules', () => {
 });
 
 describe('an account’s weight', () => {
-  const note = (junk: number, sample = 20) => ({ junk, sample });
+  const note = (junk: number, sample = 20, shortCaptionImages = 0) => ({
+    junk,
+    sample,
+    shortCaptionImages,
+  });
+  const { minSample } = MtnConfig.feed.recommendationQuality.imageFarm;
 
   it('is full without a note or a ruling, and for a mostly good record', () => {
     expect(accountWeight(undefined, undefined)).toBe(1);
@@ -75,8 +80,23 @@ describe('an account’s weight', () => {
   });
 
   it('says nothing about an account with too few posts to read', () => {
-    const { minSample } = MtnConfig.feed.recommendationQuality.imageFarm;
     expect(accountWeight(note(minSample - 1, minSample - 1), undefined)).toBe(1);
+  });
+
+  it('never counts an account’s pictures against its other posts', () => {
+    // An image farm by the rules: every picture is junk, every written post is not.
+    expect(accountWeight(note(15, 20, 15), undefined)).toBe(1);
+    // Nine in ten wordless pictures and too few other posts to say anything.
+    expect(accountWeight(note(20, 20, 20 - minSample + 1), undefined)).toBe(1);
+    // Not a farm: pictures captioned with tags alone, rejected for the tags.
+    expect(accountWeight(note(8, 20, 8), undefined)).toBe(1);
+  });
+
+  it('weighs a farm by the junk among its other posts, however many pictures', () => {
+    // Eight other posts, all junk, beside twelve pictures or beside forty.
+    const few = accountWeight(note(20, 20, 12), undefined);
+    expect(few).toBeCloseTo(accountNote.weightAtAllJunk);
+    expect(accountWeight(note(48, 48, 40), undefined)).toBeCloseTo(few);
   });
 
   it('weighs an account a jury ruled against whole, or on several posts', () => {

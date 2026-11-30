@@ -55,12 +55,13 @@ vi.mock('../services/posts/PostHydrationService', () => ({
 }));
 
 import { config } from '../config';
-import { admitImports } from '../connectors/shared/admissionPolicy';
+import { admitImports, type ImportOrigin } from '../connectors/shared/admissionPolicy';
 import { writeAccountNotes } from '../db/quality/accountQualityRepository';
 import { recordQualitySignal, revokeQualitySignal } from '../db/quality/qualitySignalRepository';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { loadPostRecords, assembleShellRecords } from '../db/posts/postRepository';
 import type { PostRecordInput } from '../db/posts/postRecord';
+import { postSubscriptions } from '../db/schema/engagement';
 import { posts } from '../db/schema/posts';
 import { accountQuality, postQuality, qualitySignals } from '../db/schema/quality';
 import { ScoreCursor } from '../mtn/feed/CursorBuilder';
@@ -72,6 +73,11 @@ import type {
   FeedEngineContext,
   SourceModule,
 } from '../mtn/feed/engine/types';
+import {
+  previousRecommendationCacheNamespace,
+  recommendationCacheNamespace,
+} from '../mtn/feed/recommendation/policy';
+import { listSubscriptionService } from '../services/accounts/ListSubscriptionService';
 import { resetQualityEvidence } from '../services/quality/consume/evidence';
 import {
   loadStoredAuthorHistories,
@@ -263,6 +269,9 @@ afterEach(async () => {
   const accounts = ['viewer', 'farm', 'poor', 'good', 'a', 'b', 'c', 'importer'].map(author);
   await getDb().delete(qualitySignals).where(inArray(qualitySignals.subjectOxyUserId, accounts));
   await getDb().delete(accountQuality).where(inArray(accountQuality.oxyUserId, accounts));
+  await getDb()
+    .delete(postSubscriptions)
+    .where(inArray(postSubscriptions.subscriberId, [author('viewer')]));
   await clearPostScope(scope);
   await clearFederationScope(remote);
 });
@@ -352,6 +361,107 @@ describe('recommendations', () => {
   });
 });
 
+describe('what comes back around the screen', () => {
+  const threaded: FeedDefinition = {
+    ...sessionFeed,
+    execution: { ...sessionFeed.execution, replyContext: true, threadGrouping: true },
+  };
+
+  /** A reply by one stranger to a post of another, which only the slicer fetches. */
+  async function reply() {
+    const [parent] = await seed([text(author('a'))]);
+    const [answer] = await seed([
+      { ...text(author('b')), parentPostId: parent, isReply: true, threadId: parent },
+    ]);
+    pool = [answer];
+    redis.isReady = true;
+    return { parent, answer };
+  }
+
+  const shown = async (context: FeedEngineContext = anonymous) => {
+    const response = await engine().run(threaded, context, { limit: 10 });
+    return response.slices.flatMap((slice) =>
+      slice.items.map((item) => (item.post as unknown as { id: string }).id),
+    );
+  };
+
+  it('leaves a ruled post out of a stranger’s thread context', async () => {
+    const { parent, answer } = await reply();
+    await ruling('parent', { postId: parent });
+
+    expect(await shown()).toEqual([answer]);
+  });
+
+  it('shows that context to a reader who follows its author, and in shadow', async () => {
+    const { parent, answer } = await reply();
+    await ruling('parent', { postId: parent });
+
+    expect(await shown({ currentUserId: VIEWER, followingIds: [author('a')] })).toEqual([
+      parent,
+      answer,
+    ]);
+    quality.signals = 'shadow';
+    redis.entries.clear();
+    expect(await shown()).toEqual([parent, answer]);
+  });
+
+  it('leaves a ruled continuation out of a stranger’s own thread', async () => {
+    const [root] = await seed([text(author('a'))]);
+    const [more] = await seed([
+      { ...text(author('a')), parentPostId: root, isReply: true, threadId: root },
+    ]);
+    await getDb()
+      .update(posts)
+      .set({ threadId: root })
+      .where(inArray(posts.id, [root]));
+    await ruling('more', { postId: more });
+    pool = [root];
+    redis.isReady = true;
+
+    expect(await shown()).toEqual([root]);
+  });
+
+  it('leaves out a repost of a ruled post', async () => {
+    const [original, kept] = await seed([text(author('a')), text(author('c'))]);
+    const [repost] = await seed([
+      { oxyUserId: author('b'), boostOf: original, type: PostType.REPOST },
+    ]);
+    await ruling('original', { postId: original });
+    pool = [repost, kept];
+
+    expect(await serve(popularFeed)).toEqual([kept]);
+  });
+
+  it('drops a post a session still holds once it is ruled', async () => {
+    const seeded = await seed(['a', 'b', 'c'].map((label) => text(author(label))));
+    pool = seeded;
+    redis.isReady = true;
+    const first = await engine().run(sessionFeed, anonymous, { limit: 1 });
+    expect(ids(first)).toEqual([seeded[0]]);
+
+    await ruling('held', { postId: seeded[1] });
+    resetQualityEvidence();
+    const second = await engine().run(sessionFeed, anonymous, {
+      limit: 1,
+      cursor: first.nextCursor,
+    });
+    expect(ids(second)).toEqual([seeded[2]]);
+  });
+});
+
+describe('the signed-out page cache', () => {
+  it('keeps pages built with the evidence apart, and stands the old page in', () => {
+    quality.signals = 'off';
+    const plain = recommendationCacheNamespace('explore', 'anon');
+    quality.signals = 'shadow';
+    expect(recommendationCacheNamespace('explore', 'anon')).toBe(plain);
+    quality.signals = 'enforce';
+    expect(recommendationCacheNamespace('explore', 'anon')).not.toBe(plain);
+    expect(previousRecommendationCacheNamespace('explore', 'anon')).toBe(plain);
+    expect(recommendationCacheNamespace('following', 'anon')).toBe('anon');
+  });
+});
+
 describe('ranking', () => {
   async function weighedPool() {
     const [poor, good] = await seed([text(author('poor')), text(author('good'))]);
@@ -380,6 +490,29 @@ describe('ranking', () => {
     const { poor, good } = await weighedPool();
     quality.signals = 'shadow';
     expect(await serve(sessionFeed)).toEqual([poor, good]);
+  });
+
+  it('never ranks an artist’s writing down for their drawings', async () => {
+    const [written, good] = await seed([text(author('poor')), text(author('good'))]);
+    // Fifteen wordless pictures the farm rule rejects, five written posts it keeps.
+    await writeAccountNotes(
+      [
+        {
+          oxyUserId: author('poor'),
+          sample: 20,
+          shortCaptionImages: 15,
+          junk: 15,
+          revision,
+          reviewedAt: new Date(),
+        },
+      ],
+      getDb(),
+    );
+    pool = [written, good];
+    redis.isReady = true;
+
+    expect(await serve(sessionFeed)).toEqual([written, good]);
+    expect(effects('recommendation')).toEqual({});
   });
 
   it('does not weigh an account the reader follows', async () => {
@@ -471,6 +604,21 @@ describe('search', () => {
     expect(await order(results, browsing, broken)).toEqual([ruled, stored, plain]);
   });
 
+  it('leaves a belled account and a subscribed list’s member where they are', async () => {
+    const results = await page();
+    const [ruled, stored, plain] = results.map((post) => post.id);
+    await getDb()
+      .insert(postSubscriptions)
+      .values({ subscriberId: author('viewer'), authorId: author('a') });
+    const listed = vi
+      .spyOn(listSubscriptionService, 'getSubscribedListMemberIds')
+      .mockResolvedValueOnce([author('b')]);
+
+    const viewer = { id: author('viewer'), oxyClient: following() };
+    expect(await order(results, browsing, viewer)).toEqual([ruled, stored, plain]);
+    listed.mockRestore();
+  });
+
   it('keeps the order in shadow', async () => {
     const results = await page();
     quality.signals = 'shadow';
@@ -485,6 +633,15 @@ describe('import', () => {
     federation.importAdmission = mode;
   });
 
+  it.each(['anonymous_profile', 'custom_feed'] as const)(
+    'drops nothing from what somebody opened (%s)',
+    async (origin) => {
+      const uri = await farmActor();
+      expect(await admit(uri, true, origin)).toBe(1);
+      expect(effects('import')).toEqual({});
+    },
+  );
+
   async function farmActor() {
     federation.importAdmission = 'enforce';
     const actor = await seedActor(remote, { username: 'farm', oxyUserId: author('importer') });
@@ -493,7 +650,11 @@ describe('import', () => {
     return actor.uri;
   }
 
-  const admit = async (uri: string, unrequested: boolean) =>
+  const admit = async (
+    uri: string,
+    unrequested: boolean,
+    origin: ImportOrigin = unrequested ? 'discovery_backfill' : 'requested_profile',
+  ) =>
     admitImports(
       [
         {
@@ -505,7 +666,7 @@ describe('import', () => {
       ],
       {
         road: 'activitypub_outbox',
-        origin: unrequested ? 'discovery_backfill' : 'profile_view',
+        origin,
         unrequested: new Set(unrequested ? [uri] : []),
         storedHistories: await loadStoredAuthorHistories([uri]),
       },

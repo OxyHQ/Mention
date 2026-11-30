@@ -8,6 +8,7 @@
  *  - How much lower an account's posts rank. A weight is never a removal: a good
  *    post of an account with a poor record still passes, further down. An account
  *    with no note and no ruling weighs 1, so a new account is judged by the post.
+ *    Its short-captioned pictures never count towards it.
  *
  * Nothing here knows who is reading. Keeping a reader's own choices out of reach
  * is the caller's duty (`mtn/feed/recommendation/viewerChoice.ts`).
@@ -100,18 +101,47 @@ function isFresh(judgedAt: Date, now: number): boolean {
   return now - judgedAt.getTime() < MtnConfig.feed.qualitySignals.storedVerdictMaxAgeMs;
 }
 
+/** What a note counted, as the weight reads it. */
+export interface NoteCounts {
+  sample: number;
+  shortCaptionImages: number;
+  junk: number;
+}
+
+/**
+ * The junk share of an account's posts that are NOT short-captioned pictures, or
+ * `undefined` when there are too few of those to read. A picture with few words
+ * (a drawing, a photo, whatever script its caption is in) is judged by itself and
+ * says nothing about the account's other posts, so it leaves both sides of the
+ * share.
+ *
+ * `junk - shortCaptionImages` is exactly the junk among the other posts for an
+ * image farm, whose every such picture is junk. For any other account it is at
+ * most that: a picture the hashtag or broken-body rule rejected can only hide
+ * junk from this share, never add to it.
+ */
+export function otherPostsJunkShare({
+  sample,
+  shortCaptionImages,
+  junk,
+}: NoteCounts): number | undefined {
+  const others = sample - shortCaptionImages;
+  if (others < MtnConfig.feed.recommendationQuality.imageFarm.minSample) return undefined;
+  return Math.max(0, junk - shortCaptionImages) / others;
+}
+
 /** The rank multiplier of an account's posts, in (0, 1]. */
 export function accountWeight(
-  note: { sample: number; junk: number } | undefined,
+  note: NoteCounts | undefined,
   rulings: AccountRulings | undefined,
 ): number {
   const { accountNote, accountJury } = MtnConfig.feed.qualitySignals;
   let weight = 1;
-  if (note && note.sample >= MtnConfig.feed.recommendationQuality.imageFarm.minSample) {
-    const over = note.junk / note.sample - accountNote.fromShare;
-    if (over > 0) {
-      weight -= (over / (1 - accountNote.fromShare)) * (1 - accountNote.weightAtAllJunk);
-    }
+  const share = note ? otherPostsJunkShare(note) : undefined;
+  if (share !== undefined && share > accountNote.fromShare) {
+    weight -=
+      ((share - accountNote.fromShare) / (1 - accountNote.fromShare)) *
+      (1 - accountNote.weightAtAllJunk);
   }
   if (rulings && (rulings.whole || rulings.posts >= accountJury.minPosts)) {
     weight *= accountJury.weight;

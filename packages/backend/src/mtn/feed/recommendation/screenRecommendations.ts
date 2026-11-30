@@ -220,7 +220,11 @@ function consultEvidence(
   const effects: SignalEffect[] = [];
   for (const post of strangers) {
     const verdicts = evidence.verdicts.get(post.id) ?? [];
-    const overruling = overrulingOf(post.id, verdicts, evidence.jury, now);
+    // A repost shows what it carries, so a ruling about that post covers it.
+    const overruling =
+      post.boostOf && evidence.jury.posts.has(post.boostOf)
+        ? 'jury'
+        : overrulingOf(post.id, verdicts, evidence.jury, now);
     if (overruling === 'jury' || overruling === 'vision') {
       if (!rejected.has(post.id)) {
         rejected.set(post.id, overruling);

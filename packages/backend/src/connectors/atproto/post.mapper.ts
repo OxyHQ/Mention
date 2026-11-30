@@ -59,6 +59,7 @@ import type { QualityPost } from '../../services/quality/judge';
 import { loadStoredAuthorHistories } from '../../services/quality/consume/importHistory';
 import {
   admitImports,
+  consultsStoredNotes,
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
@@ -1241,7 +1242,9 @@ async function importPostViewBatch(
     const nobodyAsked: UnrequestedImport | undefined =
       unrequested.size > 0 ? { road: 'atproto', origin } : undefined;
     unrequestedOf = ({ did }) => (unrequested.has(did) ? nobodyAsked : undefined);
-    const storedHistories = await loadStoredAuthorHistories(unrequested);
+    const storedHistories = consultsStoredNotes(origin)
+      ? await loadStoredAuthorHistories(unrequested)
+      : undefined;
     candidates = admitImports(
       candidates.map((candidate) => ({
         ...candidate,

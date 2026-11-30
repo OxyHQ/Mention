@@ -765,13 +765,16 @@ export const MtnConfig = {
      * reader chose. Its own block: `recommendationQuality` binds ranked sessions.
      */
     qualitySignals: {
+      /** Bump when consulting changes which posts a page can hold. */
+      revision: 1,
       /** A stored verdict older than this says nothing. */
       storedVerdictMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
       /** The revision of a model judge's rows that count (`post_quality.judge`). */
       visionRevision: 1,
       /**
-       * An account whose note holds at least `fromShare` junk has its posts rank
-       * lower, linearly down to `weightAtAllJunk` for a note that is all junk.
+       * An account whose posts other than short-captioned pictures are more than
+       * `fromShare` junk has its posts rank lower, linearly down to
+       * `weightAtAllJunk` when all of those are junk. Pictures never count.
        */
       accountNote: { fromShare: 0.5, weightAtAllJunk: 0.6 },
       /**

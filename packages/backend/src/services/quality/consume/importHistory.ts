@@ -5,9 +5,11 @@
  * there leaves the history unknown, and the note recommendation already computed
  * answers it. A read large enough speaks for itself.
  *
- * Nothing about what a person asked for changes: only posts on probation are
- * judged at all (`connectors/shared/admissionPolicy.ts`). A jury ruling against
- * an account drops none of its posts here: each is judged by what it is.
+ * Only the discovery backfill consults it (`consultsStoredNotes`,
+ * `connectors/shared/admissionPolicy.ts`): nobody opened what it reads. A profile
+ * somebody opened or a custom feed they read is chosen content, and a note drops
+ * nothing from it. A jury ruling against an account drops none of its posts
+ * here: each is judged by what it is.
  *
  * FAIL-OPEN: a note that cannot be read leaves the history unknown.
  */

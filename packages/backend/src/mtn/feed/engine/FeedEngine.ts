@@ -56,6 +56,7 @@ import {
   recordRecommendationHeld,
   recordRecommendationRejected,
 } from '../feedMetrics';
+import { recommendationExclusion } from '../recommendation/exclusions';
 import { isVariedPage, screensRecommendations, varietyUnitOf } from '../recommendation/policy';
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
@@ -881,9 +882,11 @@ export class FeedEngine {
           !firstRejection([...gates.authorFree, ...gates.authorAware], post)),
     );
     const delivered = new Set(state.deliveredIds);
+    const excluded = await recommendationExclusion(definition, ctx);
     candidates = candidates.filter(
       (post) =>
         !delivered.has(post.id) &&
+        !excluded?.(post) &&
         (!(definition.id === 'for_you' || definition.id === 'explore') ||
           !isStandaloneNumber(post)),
     );
@@ -994,6 +997,7 @@ export class FeedEngine {
       enableReplyContext: exec.replyContext === true,
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
+      excludeFetched: excluded,
     });
     const maxConsecutive = ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1;
     let selected: FeedPostSlice[];
@@ -1372,6 +1376,7 @@ export class FeedEngine {
       enableReplyContext: exec.replyContext === true,
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
+      excludeFetched: await recommendationExclusion(definition, ctx),
     });
 
     // EVERY ranked page — pre-scored or ranked right here — continues under a

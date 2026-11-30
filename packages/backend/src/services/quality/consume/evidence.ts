@@ -12,6 +12,7 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
+import { config } from '../../../config';
 import { findAccountNotes } from '../../../db/quality/accountQualityRepository';
 import { findPostVerdicts } from '../../../db/quality/postQualityRepository';
 import { standingJurySignalsQuery } from '../../../db/quality/qualitySignalRepository';
@@ -47,6 +48,26 @@ function loadJuryStanding(): Promise<JuryStanding> {
       ),
     ),
   );
+}
+
+const NO_POSTS: ReadonlySet<string> = new Set();
+
+/**
+ * The posts a jury holds as junk, under `enforce`, for what judges posts the
+ * screen never saw. The same read the screen makes, kept a minute. Never rejects.
+ */
+export async function ruledPostIds(): Promise<ReadonlySet<string>> {
+  if (config.quality.signals !== 'enforce' || reads.restingForMs() > 0) return NO_POSTS;
+  try {
+    return (await loadJuryStanding()).posts;
+  } catch (error) {
+    if (reads.restingForMs() === 0) reads.struggled();
+    metrics.incrementCounter('quality_evidence_unavailable_total', 1, {
+      consumer: 'recommendation',
+    });
+    logger.warn('[Quality] jury rulings unreadable', describeQueryError(error));
+    return NO_POSTS;
+  }
 }
 
 /** Tests only: forget the rulings read and any rest. */
