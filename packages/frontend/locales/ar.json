@@ -2254,6 +2254,11 @@
       "threshold": "العتبة",
       "signInRequired": "سجّل الدخول لضبط خلاصة «لك»",
       "signInRequiredDesc": "اضبط عوامل تصفية الجودة والتفاعل والمحتوى التي تشكّل خلاصة الاكتشاف لديك.",
+      "lessLikeThis": {
+        "title": "منشورات طلبت رؤية أقل منها",
+        "unavailable": "لم يعد هذا المنشور متاحًا",
+        "loadFailed": "تعذّر تحميلها"
+      },
       "categories": {
         "quality": "الجودة",
         "engagement": "التفاعل",

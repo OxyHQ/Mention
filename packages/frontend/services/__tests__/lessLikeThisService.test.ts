@@ -51,6 +51,19 @@ it('reads whether it is offered', async () => {
   await expect(lessLikeThisService.availability()).resolves.toBe(false);
 });
 
+it('lists what can be taken back, and rejects a failed read', async () => {
+  mockGet.mockResolvedValueOnce({ data: { items: [], nextCursor: 'c1' } });
+  await expect(lessLikeThisService.list()).resolves.toEqual({ items: [], nextCursor: 'c1' });
+  mockGet.mockResolvedValueOnce({ data: { items: [] } });
+  await lessLikeThisService.list('c1');
+  expect(mockGet.mock.calls).toEqual([
+    ['/posts/less-like-this/mine', { params: {} }],
+    ['/posts/less-like-this/mine', { params: { cursor: 'c1' } }],
+  ]);
+  mockGet.mockRejectedValueOnce(new Error('offline'));
+  await expect(lessLikeThisService.list()).rejects.toThrow('offline');
+});
+
 it('says it and takes it back on the post’s own route', async () => {
   mockPost.mockResolvedValue({ data: { recorded: true } });
   mockDelete.mockResolvedValue({ data: { recorded: false } });

@@ -392,21 +392,27 @@ The app offers it in a post's menu on the recommendation feeds
 (`RECOMMENDATION_FEED_SOURCES`), for another account's public post. It keeps one
 `viewer` signal per reader and post
 (`packages/backend/src/services/quality/store/viewerSignals.ts`); a repost's
-signal is about the post it carries. Undo revokes it.
+signal is about the post it carries.
 
-| Value           | The app             | The reader's recommendations               |
-| --------------- | ------------------- | ------------------------------------------ |
-| `off` (default) | does not offer it   | nothing is read; an undo is still accepted |
-| `shadow`        | offers and keeps it | unchanged; counted (`source="viewer"`)     |
-| `enforce`       | offers and keeps it | changed as below                           |
+| Value           | The app                                | The reader's recommendations                     |
+| --------------- | -------------------------------------- | ------------------------------------------------ |
+| `off` (default) | does not offer it                      | nothing is read; listing and undo still answer   |
+| `shadow`        | does not offer it; the API still keeps | unchanged; kept taps counted (`source="viewer"`) |
+| `enforce`       | offers it                              | changed as below                                 |
 
-In `shadow` the app still takes the tapped post out of the feed on screen; the
-next read serves as before.
+`shadow` measures what the taps already kept would change (and whatever another
+client sends). The app is told to offer the button only under `enforce`: one that
+says "got it" and changes nothing is not offered.
+
+**Undo.** The toast offers it at once. Settings, For You lists every post the
+reader still has a standing tap on (`GET /posts/less-like-this/mine`), each with
+an undo, including one that is gone or no longer readable.
 
 Under `enforce`, in
 `packages/backend/src/mtn/feed/recommendation/viewerPreference.ts`:
 
-- the post, and a repost of it, leave that reader's recommendation feeds;
+- the post, and a repost of it, leave that reader's recommendation feeds, their
+  thread context included;
 - its author ranks lower for them (weight 0.5, then 0.25 from a second post of
   theirs), and a primary topic (0.7) once they said it about three posts of it;
   neither removes anything;
@@ -417,8 +423,8 @@ Under `enforce`, in
 Nothing is written into the learned behaviour: the preference is derived from the
 standing signals on every page, so an undo restores it exactly. A ranked session
 weighs the posts it already holds from its next page. The popular fallback, which
-orders by its own cursor, defers a lowered post behind the rest of the page, as it
-does a post over a variety cap.
+pages on its own cursor, moves a lowered post to the end of the page it was read
+on, so none is skipped.
 
 **Brigading.** A viewer signal changes the feeds of the person who gave it and of
 nobody else: no consumer reads another person's, the jury rulings read excludes
@@ -429,7 +435,14 @@ threshold, and defences against new and coordinated accounts; there is none.
 
 **Cost.** One read per recommendation request of a signed-in reader: their signals
 off `quality_signals_actor_idx`, joined to `posts` by primary key, 500 ms
-timeout, fail-open. Writes are limited to 30 a minute per account.
+timeout, fail-open. A failed read rests that reader's preference for a minute;
+five failures in a row, across readers, rest the task's reads with backoff.
+Writes are limited to 30 a minute per account.
+
+**Retention.** A `viewer` signal untouched for 90 days says nothing and is swept
+by the expiry job (`sweepExpiredViewerSignals`, `packages/backend/src/db/expiry.ts`),
+in bounded batches; it walks the table, and rests a day once drained. Jury rulings
+are not swept.
 
 These weights are first values, not measured against any label.
 

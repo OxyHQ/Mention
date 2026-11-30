@@ -2185,6 +2185,11 @@
       "threshold": "Umbral",
       "signInRequired": "Inicia sesión para ajustar tu feed Para ti",
       "signInRequiredDesc": "Ajusta qué filtros de calidad, interacción y contenido dan forma a tu feed de descubrimiento.",
+      "lessLikeThis": {
+        "title": "Publicaciones de las que pediste ver menos",
+        "unavailable": "Esta publicación ya no está disponible",
+        "loadFailed": "No se pudieron cargar"
+      },
       "categories": {
         "quality": "Calidad",
         "engagement": "Interacción",

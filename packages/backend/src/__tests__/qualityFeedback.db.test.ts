@@ -50,6 +50,10 @@ vi.mock('../services/posts/access/postReadAccess', () => ({
   canRequestReadPost: vi.fn(async () => access.readable),
 }));
 
+vi.mock('../utils/hydrationOptions', () => ({
+  hydrationOptionsFor: (req: { user?: { id?: string } }) => ({ viewerId: req.user?.id }),
+}));
+
 vi.mock('../services/posts/PostHydrationService', () => ({
   postHydrationService: {
     hydrateSlices: vi.fn(async (slices: unknown[]) => slices),
@@ -61,10 +65,14 @@ vi.mock('../services/posts/PostHydrationService', () => ({
 import { config } from '../config';
 import {
   getLessLikeThisAvailability,
+  listLessLikeThis,
   sayLessLikeThis,
   takeBackLessLikeThis,
 } from '../controllers/posts/lessLikeThis';
+import { sweepExpiredViewerSignals, resetViewerSignalSweep } from '../db/expiry';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
+import { recordQualitySignal } from '../db/quality/qualitySignalRepository';
+import { posts as postsTable } from '../db/schema/posts';
 import { loadPostRecords } from '../db/posts/postRepository';
 import type { PostRecordInput } from '../db/posts/postRecord';
 import { accountQuality, qualitySignals } from '../db/schema/quality';
@@ -83,7 +91,13 @@ import {
 } from '../mtn/feed/recommendation/viewerPreference';
 import { resetQualityEvidence } from '../services/quality/consume/evidence';
 import { qualityExportRecords } from '../services/quality/store/exportRecords';
-import { sayLessLike, takeBackLessLike } from '../services/quality/store/viewerSignals';
+import { QUALITY_CONSUME_LIMITS } from '../services/quality/consume/limits';
+import {
+  listLessLike,
+  sayLessLike,
+  takeBackLessLike,
+} from '../services/quality/store/viewerSignals';
+import { decodeChronoCursor } from '../utils/chronoCursor';
 import { metrics } from '../utils/metrics';
 import { clearPostScope, postScope, seedPosts } from './helpers/postFixtures';
 
@@ -306,13 +320,88 @@ describe('what saying it keeps', () => {
   });
 });
 
+describe('taking it back later', () => {
+  const list = (limit = 10, after?: Parameters<typeof listLessLike>[1]['after']) =>
+    listLessLike(VIEWER, { limit, after });
+
+  it('lists what still shapes the feeds, newest first, in pages', async () => {
+    const posts = await seed(['a', 'b', 'c'].map((label) => text(author(label))));
+    for (const [index, post] of posts.entries()) {
+      await sayLessLike(VIEWER, post);
+      await getDb()
+        .update(qualitySignals)
+        .set({ updatedAt: new Date(Date.now() - (posts.length - index) * 60_000) })
+        .where(eq(qualitySignals.sourceRef, post));
+    }
+    await sayLessLike(OTHER, posts[0]);
+
+    const first = await list(2);
+    expect(first.items.map((item) => item.postId)).toEqual([posts[2], posts[1]]);
+    expect(first.items[0].post?.id).toBe(posts[2]);
+    const second = await list(2, decodeChronoCursor(first.nextCursor));
+    expect(second.items.map((item) => item.postId)).toEqual([posts[0]]);
+    expect(second.nextCursor).toBeUndefined();
+
+    await takeBackLessLike(VIEWER, posts[1]);
+    expect((await list()).items.map((item) => item.postId)).toEqual([posts[2], posts[0]]);
+  });
+
+  it('keeps a post that can no longer be shown, so it can still be undone', async () => {
+    const [post] = await seed([text(author('a'))]);
+    await sayLessLike(VIEWER, post);
+    await getDb().update(postsTable).set({ status: 'draft' }).where(eq(postsTable.id, post));
+
+    expect((await list()).items).toMatchObject([{ postId: post, post: undefined }]);
+  });
+
+  it('sweeps taps too old to say anything, and no ruling', async () => {
+    const [old, fresh] = await seed([text(author('a')), text(author('b'))]);
+    await sayLessLike(VIEWER, old);
+    await sayLessLike(VIEWER, fresh);
+    await recordQualitySignal({
+      source: 'jury',
+      sourceRef: 'case-quality-feedback-sweep',
+      verdict: 'junk',
+      postId: old,
+    });
+    const longAgo = new Date(Date.now() - MtnConfig.feed.qualitySignals.viewerPreference.maxAgeMs);
+    await getDb()
+      .update(qualitySignals)
+      .set({ updatedAt: longAgo })
+      .where(eq(qualitySignals.postId, old));
+    expect((await list()).items.map((item) => item.postId)).toEqual([fresh]);
+
+    resetViewerSignalSweep();
+    await sweepExpiredViewerSignals(getDb(), { batchSize: 1 });
+    const left = await getDb()
+      .select({ source: qualitySignals.source, postId: qualitySignals.postId })
+      .from(qualitySignals)
+      .where(inArray(qualitySignals.postId, [old, fresh]));
+    expect(left.sort((a, b) => a.source.localeCompare(b.source))).toEqual([
+      { source: 'jury', postId: old },
+      { source: 'viewer', postId: fresh },
+    ]);
+    // Drained: the next call walks nothing.
+    expect(await sweepExpiredViewerSignals(getDb())).toMatchObject({ deleted: 0 });
+    await getDb()
+      .delete(qualitySignals)
+      .where(eq(qualitySignals.sourceRef, 'case-quality-feedback-sweep'));
+  });
+});
+
 describe('the reader’s own recommendations', () => {
   it('leaves the post out and holds the author’s others back on the popular page', async () => {
     const { tapped, one, two, same, three, four } = await mixedPool();
     await sayLessLike(VIEWER, tapped);
 
-    expect(await serve(popularFeed, reader(), 3)).toEqual([one, two, three]);
-    // A short page is still filled: nothing but the tapped post is removed.
+    // Lowered goes to the end of the page it was read on, never past the cursor.
+    const first = await engine().run(popularFeed, reader(), { limit: 3 });
+    expect(ids(first)).toEqual([one, two, same]);
+    const second = await engine().run(popularFeed, reader(), {
+      limit: 3,
+      cursor: first.nextCursor,
+    });
+    expect(ids(second)).toEqual([three, four]);
     expect(await serve(popularFeed, reader())).toEqual([one, two, three, four, same]);
   });
 
@@ -344,6 +433,37 @@ describe('the reader’s own recommendations', () => {
     expect(ids(two)).toEqual([d, e]);
     // The author's other post scored 3; halved, it falls between 2 and 1.
     expect(ids(await next(two.nextCursor))).toEqual([same, f]);
+  });
+
+  it('does not bring the tapped post back as thread context', async () => {
+    const [parent] = await seed([text(author('a'))]);
+    const [answer] = await seed([
+      { ...text(author('b')), parentPostId: parent, isReply: true, threadId: parent },
+    ]);
+    pool = [answer];
+    redis.isReady = true;
+    const threaded: FeedDefinition = {
+      ...sessionFeed,
+      execution: { ...sessionFeed.execution, replyContext: true },
+    };
+    const shown = async (context: FeedEngineContext) => {
+      redis.entries.clear();
+      const response = await engine().run(threaded, context, { limit: 10 });
+      return response.slices.flatMap((slice) =>
+        slice.items.map((item) => (item.post as unknown as { id: string }).id),
+      );
+    };
+    await sayLessLike(VIEWER, parent);
+
+    expect(await shown(reader())).toEqual([answer]);
+    expect(await shown(reader(OTHER))).toEqual([parent, answer]);
+    // Not a recommendation surface: the whole thread.
+    const plain: FeedDefinition = {
+      ...threaded,
+      execution: { preScored: true, replyContext: true },
+    };
+    const whole = await engine().run(plain, reader(), { limit: 10 });
+    expect(whole.slices.flatMap((slice) => slice.items)).toHaveLength(2);
   });
 
   it('keeps a followed author where they are, and drops only the post tapped', async () => {
@@ -416,6 +536,29 @@ describe('the switch and failure', () => {
     expect(viewerEffects()).toEqual({ reject: 1, weigh: 1 });
   });
 
+  it('rests only the reader whose read failed, and all of them after a run of failures', async () => {
+    const { tapped, all } = await mixedPool();
+    await sayLessLike(VIEWER, tapped);
+    await sayLessLike(OTHER, tapped);
+    statements.failing = true;
+    expect(await serve(popularFeed, reader())).toEqual(all);
+    statements.failing = false;
+
+    // The next reader is read; the one that failed is left alone for a while.
+    expect(await serve(popularFeed, reader(OTHER))).not.toContain(tapped);
+    statements.run = 0;
+    expect(await serve(popularFeed, reader())).toEqual(all);
+    expect(statements.run).toBe(0);
+
+    statements.failing = true;
+    const { readerFailuresBeforeRest } = QUALITY_CONSUME_LIMITS;
+    for (const person of CROWD.slice(0, readerFailuresBeforeRest)) {
+      await serve(popularFeed, reader(person));
+    }
+    statements.failing = false;
+    expect(await serve(popularFeed, reader(OTHER))).toEqual(all);
+  });
+
   it('serves today’s page when the preference cannot be read', async () => {
     const { tapped, all } = await mixedPool();
     await sayLessLike(VIEWER, tapped);
@@ -475,7 +618,7 @@ describe('what a preference adds up to', () => {
 
 describe('the endpoints', () => {
   const call = async (
-    handler: typeof sayLessLikeThis | typeof getLessLikeThisAvailability,
+    handler: typeof sayLessLikeThis | typeof getLessLikeThisAvailability | typeof listLessLikeThis,
     postId: string,
     userId: string | undefined = VIEWER,
   ) => {
@@ -491,17 +634,22 @@ describe('the endpoints', () => {
       },
     };
     await handler(
-      { params: { id: postId }, user: userId ? { id: userId } : undefined } as never,
+      {
+        params: { id: postId },
+        query: {},
+        headers: {},
+        user: userId ? { id: userId } : undefined,
+      } as never,
       res as never,
     );
     return answer;
   };
 
-  it('offers it unless off, and refuses to record while off', async () => {
+  it('offers it only where it changes the feeds, and refuses to record while off', async () => {
     const [post] = await seed([text(author('a'))]);
     for (const [mode, enabled] of [
       ['off', false],
-      ['shadow', true],
+      ['shadow', false],
       ['enforce', true],
     ] as const) {
       quality.feedback = mode;
@@ -509,6 +657,18 @@ describe('the endpoints', () => {
     }
     quality.feedback = 'off';
     expect((await call(sayLessLikeThis, post)).status).toBe(404);
+  });
+
+  it('lists the caller’s own, whatever the switch, to a signed-in caller', async () => {
+    const [post] = await seed([text(author('a'))]);
+    await sayLessLike(VIEWER, post);
+    quality.feedback = 'off';
+
+    expect((await call(listLessLikeThis, post, '')).status).toBe(401);
+    expect((await call(listLessLikeThis, post)).body).toMatchObject({
+      items: [{ postId: post, post: { id: post } }],
+    });
+    expect((await call(listLessLikeThis, post, OTHER)).body).toEqual({ items: [] });
   });
 
   it('records for a reader who may read the post, and takes it back whatever the switch', async () => {

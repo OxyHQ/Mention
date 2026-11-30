@@ -2185,6 +2185,11 @@
       "threshold": "Soglia",
       "signInRequired": "Accedi per regolare il tuo feed Per te",
       "signInRequiredDesc": "Regola quali filtri di qualità, interazioni e contenuto modellano il tuo feed di scoperta.",
+      "lessLikeThis": {
+        "title": "Post di cui hai chiesto di vedere meno",
+        "unavailable": "Questo post non è più disponibile",
+        "loadFailed": "Impossibile caricarli"
+      },
       "categories": {
         "quality": "Qualità",
         "engagement": "Interazioni",

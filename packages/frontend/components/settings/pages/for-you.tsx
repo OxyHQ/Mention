@@ -1,5 +1,6 @@
 import { GroupedSectionItem, GroupedSection } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { LessLikeThisSection } from '@/components/settings/LessLikeThisSection';
 import {
   FOR_YOU_TUNING_MODULES,
   type ForYouFeedTuning,
@@ -167,6 +168,8 @@ export default function ForYouTuningScreen() {
             </GroupedSection>
           </SettingsSection>
         ))}
+
+        <LessLikeThisSection />
       </View>
     </View>
   );

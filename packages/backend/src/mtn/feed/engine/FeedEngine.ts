@@ -891,7 +891,6 @@ export class FeedEngine {
       (post) =>
         !delivered.has(post.id) &&
         !excluded?.(post) &&
-        !preference.excludes(post) &&
         (!(definition.id === 'for_you' || definition.id === 'explore') ||
           !isStandaloneNumber(post)),
     );
@@ -1807,12 +1806,6 @@ export class FeedEngine {
           recordDiscoveryGated(rejectedBy, popularSourceId, measureOnly);
           if (!measureOnly) continue;
         }
-        // This path orders by the source's keyset, so what the reader wants less
-        // of waits behind the rest of the page, as a post over a cap does.
-        if (preference.weight(post) < 1) {
-          deferred.push(post);
-          continue;
-        }
         if (variety) {
           const unit = varietyUnitOf([post], post, chosen);
           const verdict = variety.judge(unit);
@@ -1866,7 +1859,11 @@ export class FeedEngine {
         )
       : undefined;
     // Spacing only: the page is the same set, with an author's posts apart.
-    const ordered = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
+    const spaced = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
+    // This path pages on the source's keyset, so what the reader wants less of
+    // moves to the end of ITS page: held back, it would fall behind the cursor.
+    const lowered = new Set(spaced.filter((post) => preference.weight(post) < 1));
+    const ordered = [...spaced.filter((post) => !lowered.has(post)), ...lowered];
 
     const hydrated = await postHydrationService.hydratePosts(ordered, {
       // The authenticated never-blank path reaches here too, and hydrating it as

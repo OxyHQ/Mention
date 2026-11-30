@@ -1,8 +1,22 @@
 import { createLogger } from '@oxy.so/core/logger';
+import type { HydratedPost } from '@mention/shared-types';
 import { authenticatedClient } from '@/utils/api';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 
 const logger = createLogger('LessLikeThisService');
+
+/** One post the reader said it about, newest first. */
+export interface LessLikeThisEntry {
+  postId: string;
+  saidAt: string;
+  /** Absent when the post is gone or no longer readable; still undoable. */
+  post?: HydratedPost;
+}
+
+export interface LessLikeThisPage {
+  items: LessLikeThisEntry[];
+  nextCursor?: string;
+}
 
 /**
  * "Show less like this": the reader saying it about one recommended post. It
@@ -15,6 +29,14 @@ class LessLikeThisService {
       '/posts/less-like-this/availability',
     );
     return res.data.enabled === true;
+  }
+
+  /** What the reader said and can still take back. Rejects, so a failure is never empty. */
+  async list(cursor?: string): Promise<LessLikeThisPage> {
+    const res = await authenticatedClient.get<LessLikeThisPage>('/posts/less-like-this/mine', {
+      params: cursor ? { cursor } : {},
+    });
+    return res.data;
   }
 
   /** Resolves `false` when it was not kept, or the account changed meanwhile. */

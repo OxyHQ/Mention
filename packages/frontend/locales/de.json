@@ -2162,6 +2162,11 @@
       "threshold": "Schwellenwert",
       "signInRequired": "Melde dich an, um deinen „Für dich“-Feed einzustellen",
       "signInRequiredDesc": "Lege fest, welche Qualitäts-, Interaktions- und Inhaltsfilter deinen Entdeckungsfeed prägen.",
+      "lessLikeThis": {
+        "title": "Beiträge, von denen du weniger sehen wolltest",
+        "unavailable": "Dieser Beitrag ist nicht mehr verfügbar",
+        "loadFailed": "Konnten nicht geladen werden"
+      },
       "categories": {
         "quality": "Qualität",
         "engagement": "Interaktion",

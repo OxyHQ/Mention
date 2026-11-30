@@ -2162,6 +2162,11 @@
       "threshold": "Ambang batas",
       "signInRequired": "Masuk untuk mengatur feed Untuk Kamu",
       "signInRequiredDesc": "Atur filter kualitas, interaksi, dan konten mana yang membentuk feed penemuanmu.",
+      "lessLikeThis": {
+        "title": "Postingan yang ingin Anda lihat lebih sedikit",
+        "unavailable": "Postingan ini sudah tidak tersedia",
+        "loadFailed": "Tidak dapat memuatnya"
+      },
       "categories": {
         "quality": "Kualitas",
         "engagement": "Interaksi",

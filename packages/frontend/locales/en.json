@@ -2162,6 +2162,11 @@
       "threshold": "Threshold",
       "signInRequired": "Sign in to tune your For You feed",
       "signInRequiredDesc": "Adjust which quality, engagement, and content filters shape your discovery feed.",
+      "lessLikeThis": {
+        "title": "Posts you asked to see less of",
+        "unavailable": "This post is no longer available",
+        "loadFailed": "Could not load them"
+      },
       "categories": {
         "quality": "Quality",
         "engagement": "Engagement",

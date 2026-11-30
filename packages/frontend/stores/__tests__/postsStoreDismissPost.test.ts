@@ -69,3 +69,29 @@ it('removes it from that feed alone', () => {
   for (const key of elsewhere) expect(idsOf(key)).toEqual(['tapped', 'kept']);
   expect(mockRemoveFeedItem).toHaveBeenCalledWith('for_you', 'tapped');
 });
+
+it('removes a repost of it and keeps a post that quotes it', () => {
+  const key = viewerQueryKeys.feed('viewer-a', 'for_you');
+  queryClient.setQueryData(key, {
+    pages: [
+      {
+        items: [
+          {
+            id: 'repost',
+            originalPost: { id: 'tapped' },
+            repost: { originalPost: { id: 'tapped' } },
+          },
+          { id: 'quote', originalPost: { id: 'tapped' }, quotedPost: { id: 'tapped' } },
+          { id: 'tapped' },
+        ],
+        hasMore: false,
+        pending: false,
+      },
+    ],
+    pageParams: [undefined],
+  } as unknown as FeedQueryData);
+
+  usePostsStore.getState().removePostLocally('tapped', 'for_you');
+
+  expect(idsOf(key)).toEqual(['quote']);
+});

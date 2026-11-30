@@ -12,16 +12,20 @@
  * A repost says nothing of its own: the signal is about the post it carries.
  */
 
-import { PostVisibility } from '@mention/shared-types';
+import { MtnConfig, PostVisibility } from '@mention/shared-types';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../../db/postgres';
+import { loadPostRecords } from '../../../db/posts/postRepository';
+import type { PostRecord } from '../../../db/posts/postRecord';
 import {
   countViewerSignalsOnPost,
   recordQualitySignal,
   revokeQualitySignal,
+  viewerSignalPageQuery,
 } from '../../../db/quality/qualitySignalRepository';
 import { posts } from '../../../db/schema/posts';
 import { describeQueryError } from '../../../utils/describeQueryError';
+import { encodeChronoCursor, type ChronoAnchor } from '../../../utils/chronoCursor';
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
 
@@ -80,6 +84,45 @@ export async function takeBackLessLike(viewerId: string, postId: string): Promis
   });
   if (taken) metrics.incrementCounter('quality_viewer_signal_total', 1, { op: 'take_back' });
   return taken;
+}
+
+export interface LessLikePage {
+  /** Newest first, with the post when it is still there and published. */
+  items: Array<{ postId: string; saidAt: Date; post?: PostRecord }>;
+  nextCursor?: string;
+}
+
+/**
+ * What this reader said and has not taken back, so a tap can be undone long after
+ * its toast is gone. Only what still shapes their feeds: older than
+ * `viewerPreference.maxAgeMs` says nothing and is not listed.
+ */
+export async function listLessLike(
+  viewerId: string,
+  page: { after?: ChronoAnchor; limit: number },
+): Promise<LessLikePage> {
+  const rows = await viewerSignalPageQuery({
+    actorOxyUserId: viewerId,
+    since: new Date(Date.now() - MtnConfig.feed.qualitySignals.viewerPreference.maxAgeMs),
+    after: page.after,
+    limit: page.limit + 1,
+  });
+  const shown = rows.slice(0, page.limit);
+  const records = new Map(
+    (await loadPostRecords(shown.flatMap((row) => (row.postId ? [row.postId] : []))))
+      .filter((record) => record.status === 'published')
+      .map((record) => [record.id, record]),
+  );
+  const last = shown.at(-1);
+  return {
+    items: shown.flatMap((row) =>
+      row.postId
+        ? [{ postId: row.postId, saidAt: row.updatedAt, post: records.get(row.postId) }]
+        : [],
+    ),
+    nextCursor:
+      rows.length > page.limit && last ? encodeChronoCursor(last.updatedAt, last.id) : undefined,
+  };
 }
 
 /** Never fails the tap it measures. */

@@ -2185,6 +2185,11 @@
       "threshold": "Seuil",
       "signInRequired": "Connecte-toi pour ajuster ton fil Pour toi",
       "signInRequiredDesc": "Choisis les filtres de qualité, d'interactions et de contenu qui façonnent ton fil de découverte.",
+      "lessLikeThis": {
+        "title": "Publications que vous avez demandé à moins voir",
+        "unavailable": "Cette publication n'est plus disponible",
+        "loadFailed": "Impossible de les charger"
+      },
       "categories": {
         "quality": "Qualité",
         "engagement": "Interactions",

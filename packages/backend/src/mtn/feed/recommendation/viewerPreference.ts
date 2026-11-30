@@ -12,7 +12,8 @@
  *  - It fades: an old signal says nothing.
  *
  * Behind `QUALITY_FEEDBACK`: `shadow` reads and counts, `enforce` applies.
- * FAIL-OPEN: an unreadable preference is no preference.
+ * FAIL-OPEN: an unreadable preference is no preference. A failed read rests that
+ * reader alone; only reads failing one after another rest the task's.
  */
 
 import { MtnConfig } from '@mention/shared-types';
@@ -22,6 +23,7 @@ import { QUALITY_CONSUME_LIMITS } from '../../../services/quality/consume/limits
 import { recordSignalEffects, type SignalEffect } from '../../../services/quality/consume/metrics';
 import { Backoff } from '../../../services/quality/store/writeBehind';
 import { describeQueryError } from '../../../utils/describeQueryError';
+import { LocalTtlCache } from '../../../utils/localTtlCache';
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
@@ -96,16 +98,25 @@ function measuredOnly(preference: ViewerPreference): ViewerPreference {
 }
 
 const reads = new Backoff();
+let failuresInARow = 0;
+const restingReaders = () =>
+  new LocalTtlCache<true>({
+    ttlMs: QUALITY_CONSUME_LIMITS.readerRestMs,
+    maxEntries: QUALITY_CONSUME_LIMITS.maxRestingReaders,
+  });
+let resting = restingReaders();
 /** One read per request: a session page asks again for each window it gathers. */
 const byRequest = new WeakMap<FeedEngineContext, Promise<ViewerPreference>>();
 
 /** Tests only: forget any rest of the read. */
 export function resetViewerPreferenceReads(): void {
   reads.recovered();
+  failuresInARow = 0;
+  resting = restingReaders();
 }
 
 async function read(ctx: FeedEngineContext, viewerId: string): Promise<ViewerPreference> {
-  if (reads.restingForMs() > 0) return NO_PREFERENCE;
+  if (reads.restingForMs() > 0 || resting.get(viewerId)) return NO_PREFERENCE;
   const { maxSignals, maxAgeMs } = MtnConfig.feed.qualitySignals.viewerPreference;
   try {
     const signals = await withStatementTimeout(QUALITY_CONSUME_LIMITS.readTimeoutMs, (tx) =>
@@ -115,11 +126,19 @@ async function read(ctx: FeedEngineContext, viewerId: string): Promise<ViewerPre
       ),
     );
     reads.recovered();
+    failuresInARow = 0;
     const preference = preferenceFrom(signals, explicitChoicePredicate(ctx));
     if (preference === NO_PREFERENCE) return preference;
     return config.quality.feedback === 'enforce' ? preference : measuredOnly(preference);
   } catch (error) {
-    if (reads.restingForMs() === 0) reads.struggled();
+    resting.set(viewerId, true);
+    failuresInARow += 1;
+    if (
+      failuresInARow >= QUALITY_CONSUME_LIMITS.readerFailuresBeforeRest &&
+      reads.restingForMs() === 0
+    ) {
+      reads.struggled();
+    }
     metrics.incrementCounter('quality_evidence_unavailable_total', 1, { consumer: 'preference' });
     logger.warn('[Quality] reader preference unreadable', describeQueryError(error));
     return NO_PREFERENCE;

@@ -5,6 +5,7 @@
  */
 
 import { and, asc, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
+import { chronoKeyset, type ChronoAnchor } from '../../utils/chronoCursor';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { posts } from '../schema/posts';
 import { qualitySignals } from '../schema/quality';
@@ -133,6 +134,39 @@ export function viewerSignalsQuery(
       ),
     )
     .orderBy(desc(qualitySignals.updatedAt))
+    .limit(input.limit);
+}
+
+/**
+ * One page of what a reader has said and not taken back, newest first, for them to
+ * undo: `quality_signals_actor_idx` by the reader.
+ */
+export function viewerSignalPageQuery(
+  input: { actorOxyUserId: string; since: Date; after?: ChronoAnchor; limit: number },
+  executor: DatabaseOrTransaction = getDb(),
+) {
+  return executor
+    .select({
+      id: qualitySignals.id,
+      postId: qualitySignals.postId,
+      updatedAt: qualitySignals.updatedAt,
+    })
+    .from(qualitySignals)
+    .where(
+      and(
+        eq(qualitySignals.actorOxyUserId, input.actorOxyUserId),
+        eq(qualitySignals.source, 'viewer'),
+        isNull(qualitySignals.revokedAt),
+        gt(qualitySignals.updatedAt, input.since),
+        input.after
+          ? chronoKeyset(
+              { createdAt: qualitySignals.updatedAt, id: qualitySignals.id },
+              input.after,
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(desc(qualitySignals.updatedAt), desc(qualitySignals.id))
     .limit(input.limit);
 }
 

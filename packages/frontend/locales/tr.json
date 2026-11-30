@@ -2162,6 +2162,11 @@
       "threshold": "Eşik",
       "signInRequired": "Sana özel akışını ayarlamak için giriş yap",
       "signInRequiredDesc": "Keşif akışını hangi kalite, etkileşim ve içerik filtrelerinin şekillendireceğini ayarla.",
+      "lessLikeThis": {
+        "title": "Daha az görmek istediğin gönderiler",
+        "unavailable": "Bu gönderi artık kullanılamıyor",
+        "loadFailed": "Yüklenemediler"
+      },
       "categories": {
         "quality": "Kalite",
         "engagement": "Etkileşim",

@@ -2185,6 +2185,11 @@
       "threshold": "Llindar",
       "signInRequired": "Inicia la sessió per ajustar el teu flux Per a tu",
       "signInRequiredDesc": "Ajusta quins filtres de qualitat, interacció i contingut donen forma al teu flux de descoberta.",
+      "lessLikeThis": {
+        "title": "Publicacions de les quals has demanat veure'n menys",
+        "unavailable": "Aquesta publicació ja no està disponible",
+        "loadFailed": "No s'han pogut carregar"
+      },
       "categories": {
         "quality": "Qualitat",
         "engagement": "Interacció",

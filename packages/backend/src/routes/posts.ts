@@ -53,6 +53,7 @@ import {
 import { translateDraft, translatePost } from '../controllers/posts/translation';
 import {
   getLessLikeThisAvailability,
+  listLessLikeThis,
   sayLessLikeThis,
   takeBackLessLikeThis,
 } from '../controllers/posts/lessLikeThis';
@@ -193,6 +194,7 @@ router.post('/thread', ...postWriteRateLimiters, createThread);
 router.post('/link-previews', ...linkPreviewRateLimiters, resolveLinkPreviews);
 router.get('/bookmarks/folders', getBookmarkFolders);
 router.get('/less-like-this/availability', getLessLikeThisAvailability);
+router.get('/less-like-this/mine', ...postViewRateLimiters, listLessLikeThis);
 router.post('/bookmarks/folders', createBookmarkFolder);
 router.patch('/bookmarks/by-post/:postId/folder', moveBookmarkToFolderByPostId);
 router.patch('/bookmarks/:id/folder', moveBookmarkToFolder);
