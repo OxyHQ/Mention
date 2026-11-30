@@ -371,8 +371,8 @@ jobs:
           OPTIONAL_ENV_META_GRAPH_API_VERSION: ${{ vars.META_GRAPH_API_VERSION }}
           OPTIONAL_ENV_INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT: ${{ vars.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT }}
           OPTIONAL_ENV_FEDERATED_MEDIA_DELETE_ENABLED: ${{ vars.FEDERATED_MEDIA_DELETE_ENABLED }}
-          OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED: ${{ vars.EDGE_CACHE_PURGE_ENABLED }}
           OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS: ${{ vars.FEED_ENGAGEMENT_RANKS }}
+          OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED: ${{ vars.EDGE_CACHE_PURGE_ENABLED }}
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise
           # keep injecting this retired provider credential forever.
