@@ -839,9 +839,15 @@ const environmentSchema = z
     MERCARIA_API_URL: optionalHttpOrigin,
     MERCARIA_WEB_URL: optionalHttpOrigin,
     POST_CLASSIFICATION_ENABLED: booleanFromEnv(false),
+<<<<<<< HEAD
     // An account many people are mentioning may appear in the trends, unless it is a
     // minor or private (Oxy decides) or the person switched it off. The off switch.
     TREND_PEOPLE_ENABLED: booleanFromEnv(true),
+=======
+    // Reports which topics a published post carries to Oxy's shared topic
+    // catalogue (ADR 0060), which learns relations from it. The off switch.
+    TOPIC_OBSERVATIONS_ENABLED: booleanFromEnv(true),
+>>>>>>> d90c87aa9 (wip: observation reporter and related-topic picker)
 
     DISCOVERY_GATE_ROLLOUT: z.preprocess(
       emptyAsUndefined,
@@ -1534,8 +1540,13 @@ export const config = {
   classification: {
     enabled: environment.POST_CLASSIFICATION_ENABLED,
   },
+<<<<<<< HEAD
   trendPeople: {
     enabled: environment.TREND_PEOPLE_ENABLED,
+=======
+  topicObservations: {
+    enabled: environment.TOPIC_OBSERVATIONS_ENABLED,
+>>>>>>> d90c87aa9 (wip: observation reporter and related-topic picker)
   },
   crowdSource: {
     baseUrl: environment.CROWDSOURCE_BASE_URL,
