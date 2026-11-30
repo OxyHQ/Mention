@@ -1212,6 +1212,8 @@
       "searchEnginesDesc": "Izinkan mesin pencari seperti Google menampilkan profil dan postinganmu di hasil pencariannya. Jika dimatikan, semuanya tetap publik di Mention.",
       "showLikes": "Tampilkan suka saya di profil",
       "showLikesDesc": "Tampilkan kiriman yang Anda sukai di tab Suka pada profil Anda. Suka Anda tetap terlihat di setiap kiriman.",
+      "showInTrends": "Muncul di tren",
+      "showInTrendsDesc": "Izinkan akun Anda muncul di tren saat banyak orang menyebutnya. Akun privat dan akun di bawah 18 tahun tidak pernah muncul.",
       "allowTags": "Izinkan tag",
       "allowTagsDesc": "Izinkan orang lain menandaimu di postingan",
       "allowMentions": "Izinkan sebutan",
@@ -3066,6 +3068,10 @@
       "daysAgo": "{{count}}h"
     },
     "peopleCount": "{{formatted}} orang",
+    "person": {
+      "kind": "Orang",
+      "mentionedBy": "Disebut oleh {{formatted}} orang"
+    },
     "postCount": "{{formatted}} postingan",
     "category": {
       "news": "Berita",

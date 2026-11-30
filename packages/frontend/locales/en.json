@@ -1212,6 +1212,8 @@
       "searchEnginesDesc": "Let search engines like Google show your profile and posts in their results. When this is off, they stay public on Mention.",
       "showLikes": "Show my likes on my profile",
       "showLikesDesc": "Show the posts you have liked in a Likes tab on your profile. Your like still appears on each post you like.",
+      "showInTrends": "Appear in trends",
+      "showInTrendsDesc": "Let your account show up in the trends when many people are mentioning it. Private accounts and accounts under 18 never do.",
       "allowTags": "Allow tags",
       "allowTagsDesc": "Let others tag you in posts",
       "allowMentions": "Allow mentions",
@@ -3066,6 +3068,10 @@
       "daysAgo": "{{count}}d"
     },
     "peopleCount": "{{formatted}} people",
+    "person": {
+      "kind": "Person",
+      "mentionedBy": "Mentioned by {{formatted}} people"
+    },
     "postCount": "{{formatted}} posts",
     "category": {
       "news": "News",

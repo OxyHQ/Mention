@@ -8,7 +8,8 @@
  * decides what landed.
  */
 
-import { lt } from 'drizzle-orm';
+import { and, eq, lt } from 'drizzle-orm';
+import { MtnConfig } from '@mention/shared-types';
 import { getDb } from '../../db/postgres';
 import { TRENDING_RETENTION_SECONDS, trendBatches, trending } from '../../db/schema/discovery';
 import { logger } from '../../utils/logger';
@@ -146,10 +147,13 @@ export async function saveTrendingBatch(
       })
       .returning({ id: trending.id, name: trending.name, type: trending.type });
     await saveMembershipsFailSoft(
-      inserted.map((row) => {
-        const item = sorted.find((candidate) => candidate.name === row.name);
-        return { id: row.id, name: row.name, terms: item?.terms ?? [row.name], calculatedAt };
-      }),
+      // A person is not a story: there is no term to match posts by.
+      inserted
+        .filter((row) => row.type !== 'person')
+        .map((row) => {
+          const item = sorted.find((candidate) => candidate.name === row.name);
+          return { id: row.id, name: row.name, terms: item?.terms ?? [row.name], calculatedAt };
+        }),
     );
     logger.debug(
       `[Trending] Saved ${inserted.length} trends for batch ${calculatedAt.toISOString()}`,
@@ -185,10 +189,12 @@ export async function saveTrendingBatch(
       }
     }
     await saveMembershipsFailSoft(
-      accepted.map((row) => {
-        const item = sorted.find((candidate) => candidate.name === row.name);
-        return { id: row.id, name: row.name, terms: item?.terms ?? [row.name], calculatedAt };
-      }),
+      accepted
+        .filter((row) => row.type !== 'person')
+        .map((row) => {
+          const item = sorted.find((candidate) => candidate.name === row.name);
+          return { id: row.id, name: row.name, terms: item?.terms ?? [row.name], calculatedAt };
+        }),
     );
     return { insertedCount: accepted.length, rejected: rejectedOf(accepted) };
   }
@@ -229,6 +235,19 @@ export async function cleanupOldTrends(): Promise<void> {
       .where(lt(trending.calculatedAt, cutoff))
       .returning({ id: trending.id });
     await db.delete(trendBatches).where(lt(trendBatches.calculatedAt, cutoff));
+    // A person's row is kept only as long as the onset lookback reads it for
+    // (`startedAt`/`first seen`); who was being mentioned is not history to keep.
+    await db
+      .delete(trending)
+      .where(
+        and(
+          eq(trending.type, 'person'),
+          lt(
+            trending.calculatedAt,
+            new Date(Date.now() - MtnConfig.trending.detection.onsetLookbackMs),
+          ),
+        ),
+      );
 
     if (deleted.length > 0) {
       logger.info(`[Trending] Cleaned up ${deleted.length} trends older than ${CLEANUP_DAYS} days`);

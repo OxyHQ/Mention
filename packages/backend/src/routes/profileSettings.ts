@@ -45,6 +45,7 @@ import { syraClient } from '../utils/syraPodcast';
 import { federateAsResolvedActor } from '../connectors/outboundFederation';
 import { operatedAccountSettingsRateLimiter } from '../middleware/security';
 import { logger } from '../utils/logger';
+import { trendingService } from '../services/trending/TrendingService';
 import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
 const router = Router();
@@ -496,6 +497,7 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
         'hideSaveCounts',
         'showSensitiveContent',
         'searchEngineIndexing',
+        'showInTrends',
       ] as const;
 
       privacyFields.forEach((field) => {
@@ -693,6 +695,13 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
         return sendErrorResponse(res, 400, 'Bad Request', error.message);
       }
       throw error;
+    }
+
+    // Turning "Appear in trends" off takes effect now, not at the next batch: the
+    // person's rows and the cached responses that could name them go before this
+    // returns. Turning it on needs nothing: the next batch can include them.
+    if (update['privacy.showInTrends'] === false) {
+      await trendingService.removePerson(oxyUserId);
     }
 
     // Profile banners are public-facing media: an anonymous <img> on a profile

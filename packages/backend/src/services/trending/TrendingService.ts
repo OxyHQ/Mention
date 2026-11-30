@@ -12,7 +12,9 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { trendBatches, trending, type TrendingType } from '../../db/schema/discovery';
+import { config } from '../../config';
 import { logger } from '../../utils/logger';
+import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { getRedisClient } from '../../utils/redis';
 import { createRedisLock, type DistributedLock } from '../../utils/redisLock';
 import { withRedisFallback } from '../../utils/redisHelpers';
@@ -22,8 +24,14 @@ import { topicService } from '../topics/TopicService';
 import { saveTrendGraph } from './trendGraph';
 import { mintTrendRecId } from './trendTelemetry';
 import { rankTrendCandidates, topUpWithPopular } from './trendScoring';
-import { aggregateTermCandidates } from './trendDetection';
-import { buildTrendItems, type TrendItem } from './trendItems';
+import { aggregateTermCandidates, type TrendWindow } from './trendDetection';
+import {
+  aggregatePeople,
+  buildPeopleTrends,
+  PERSON_RESPONSE_TTL_SECONDS,
+  PeopleServingGate,
+} from './trendPeople';
+import { buildTrendItems, loadTrendAppearances, type TrendItem } from './trendItems';
 import { cleanupOldTrends, saveTrendingBatch } from './trendBatchStore';
 import { getOrLoadTrendSummary } from './trendSummaryCache';
 import { loadTrendActors, loadVolumeSeries } from './trendDecoration';
@@ -209,12 +217,16 @@ export class TrendingService {
       // reads as broken.
       const ranked = topUpWithPopular(measurements, rankTrendCandidates(measurements));
 
-      const allTrends: TrendItem[] = await buildTrendItems(
+      const termTrends: TrendItem[] = await buildTrendItems(
         ranked,
         candidates,
         calculatedAt,
         window,
       );
+      // People are their own lane (see `trendPeople`): never part of the term space,
+      // and never allowed to fail the batch that carries the terms.
+      const people = await this.calculatePeople(calculatedAt, window);
+      const allTrends = [...termTrends, ...people];
 
       const popularityUpdates = allTrends
         .filter((trend) => trend.topicId)
@@ -274,6 +286,38 @@ export class TrendingService {
       metrics.incrementCounter('trending_calculation_total', 1, { result: 'failure' });
       logger.error('[Trending] Error calculating trending:', error);
       throw error;
+    }
+  }
+
+  /** The second look, at serving time, at who may be shown (see `PeopleServingGate`). */
+  private readonly peopleGate = new PeopleServingGate({
+    accountsEligibleForTrends: (ids) => getServiceOxyClient().accountsEligibleForTrends(ids),
+  });
+
+  /**
+   * The people this batch shows, or none.
+   *
+   * A failure here costs the people, never the batch that carries the terms: the
+   * aggregation, Oxy and the settings are all read on the way, and any of them
+   * failing leaves the list exactly as it was before people existed.
+   */
+  private async calculatePeople(calculatedAt: Date, window: TrendWindow): Promise<TrendItem[]> {
+    if (!config.trendPeople.enabled) return [];
+    try {
+      const candidates = await aggregatePeople(window.windowMatch, window.recentStart);
+      return await buildPeopleTrends(
+        candidates,
+        calculatedAt,
+        {
+          accountsEligibleForTrends: (ids) => getServiceOxyClient().accountsEligibleForTrends(ids),
+        },
+        (ids) => loadTrendAppearances(ids, calculatedAt),
+      );
+    } catch (error) {
+      logger.warn('[Trending] People could not be calculated; the batch goes ahead without them', {
+        error,
+      });
+      return [];
     }
   }
 
@@ -388,7 +432,7 @@ export class TrendingService {
       .orderBy(desc(trending.score), asc(trending.rank))
       .limit(limit * LANGUAGE_OVERFETCH);
 
-    const trends = selectForAudience(rows.map(serializeTrend), languages, region)
+    const selected = selectForAudience(rows.map(serializeTrend), languages, region)
       .slice(0, limit)
       .map((trend) => {
         const localized = languages
@@ -397,31 +441,58 @@ export class TrendingService {
         return localized ? { ...trend, displayName: localized } : trend;
       });
 
+    // A person is shown only if they may be and want to be RIGHT NOW: the batch
+    // decided half an hour ago, and an account can turn private since.
+    const peopleNames = selected.filter((trend) => trend.type === 'person').map((t) => t.name);
+    const admitted = peopleNames.length > 0 ? await this.peopleGate.admit(peopleNames) : new Set();
+    const trends = selected.filter((trend) => trend.type !== 'person' || admitted.has(trend.name));
+
     // Only reached on a cache MISS. The entry below is warmed right after each
     // recalculation (see warmDefaultCache), so these run on the order of once per
     // 30-minute batch per requested shape — not once per reader.
     const [series, actors] = await Promise.all([loadVolumeSeries(trends), loadTrendActors(trends)]);
 
-    const result = {
-      trending: trends.map((trend): TrendWithSeries => {
-        const points = series.get(trend.name);
-        const faces = trend.actorIds
-          ?.map((actorId) => actors.get(actorId))
-          .filter((user): user is PostUser => Boolean(user));
-        return {
+    // A person's name and face are read from Oxy here and never stored; one Oxy
+    // cannot resolve is not shown, because a tile with no one behind it is noise.
+    const shown = trends.flatMap((trend): TrendWithSeries[] => {
+      const points = series.get(trend.name);
+      const faces = trend.actorIds
+        ?.map((actorId) => actors.get(actorId))
+        .filter((user): user is PostUser => Boolean(user));
+      if (trend.type === 'person') {
+        const person = actors.get(trend.name);
+        const displayName = person?.name?.displayName || person?.username;
+        if (!person || !displayName) return [];
+        return [{ ...trend, displayName, ...(points ? { series: points } : {}), actors: [person] }];
+      }
+      return [
+        {
           ...trend,
           ...(points ? { series: points } : {}),
           ...(faces && faces.length > 0 ? { actors: faces } : {}),
-        };
-      }),
+        },
+      ];
+    });
+    const showsPeople = shown.some((trend) => trend.type === 'person');
+
+    const result = {
+      trending: shown,
       summary: latestBatch.summary,
       recId: mintTrendRecId(latestBatch.calculatedAt),
     };
 
-    if (trends.length > 0) {
+    if (shown.length > 0) {
       await withRedisFallback(
         redis,
-        (_signal) => redis.setEx(cacheKey, this.REDIS_CACHE_TTL, JSON.stringify(result)),
+        (_signal) =>
+          redis.setEx(
+            cacheKey,
+            // A response that names a person is kept for minutes, not half an hour.
+            showsPeople
+              ? Math.min(this.REDIS_CACHE_TTL, PERSON_RESPONSE_TTL_SECONDS)
+              : this.REDIS_CACHE_TTL,
+            JSON.stringify(result),
+          ),
         undefined,
         'writeTrending',
       ).catch((cacheError) => {
@@ -561,6 +632,22 @@ export class TrendingService {
     } catch (error) {
       logger.warn('[Trending] Default cache warm failed:', error);
     }
+  }
+
+  /**
+   * Take a person out of the trends, now.
+   *
+   * What a person does when they switch off "Appear in trends" and what an
+   * account erasure does: their rows go, the cached responses that could still
+   * name them go, and what the serving gate knew about them is forgotten, so the
+   * very next read cannot show them.
+   */
+  public async removePerson(accountId: string): Promise<void> {
+    await getDb()
+      .delete(trending)
+      .where(and(eq(trending.type, 'person'), eq(trending.name, accountId)));
+    this.peopleGate.forget(accountId);
+    await this.invalidateCache();
   }
 
   /**

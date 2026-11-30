@@ -2,7 +2,12 @@ import type { PostUser, TrendCategory, TrendStatus } from '@mention/shared-types
 
 export interface Trend {
   id: string;
-  type: 'hashtag' | 'topic' | 'entity';
+  /**
+   * `person` is an account many people are mentioning. Its {@link Trend.text} is the
+   * Oxy account id, never a term: it opens the profile, not a term feed, and its
+   * name and avatar come with the row in {@link Trend.actors}.
+   */
+  type: 'hashtag' | 'topic' | 'entity' | 'person';
   /**
    * The TERM — the retrieval key the trend's feed matches on. Not for display:
    * render {@link Trend.displayName}.

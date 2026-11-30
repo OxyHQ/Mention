@@ -1232,6 +1232,8 @@
       "searchEnginesDesc": "Consenti ai motori di ricerca come Google di mostrare il tuo profilo e i tuoi post nei risultati. Se lo disattivi, restano comunque pubblici su Mention.",
       "showLikes": "Mostra i miei Mi piace sul profilo",
       "showLikesDesc": "Mostra in una scheda del tuo profilo i post che ti sono piaciuti. Il tuo Mi piace resta visibile su ogni post.",
+      "showInTrends": "Compari nelle tendenze",
+      "showInTrendsDesc": "Permetti al tuo account di comparire nelle tendenze quando molte persone lo menzionano. Gli account privati e quelli dei minori di 18 anni non compaiono mai.",
       "allowTags": "Consenti tag",
       "allowTagsDesc": "Consenti ad altri di taggarti nei post",
       "allowMentions": "Consenti menzioni",
@@ -3094,6 +3096,10 @@
       "daysAgo": "{{count}} g fa"
     },
     "peopleCount": "{{formatted}} persone",
+    "person": {
+      "kind": "Persona",
+      "mentionedBy": "Menzionato da {{formatted}} persone"
+    },
     "postCount": "{{formatted}} post",
     "category": {
       "news": "Notizie",

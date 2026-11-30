@@ -802,6 +802,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   ),
   'lanes.ownerId': deleteRows('account', lanes, lanes.id, accountIs(lanes.ownerId)),
   'trending.actorIds': pullFromArray(trending, trending.actorIds, trending.id),
+  'trending.name': deleteRows(
+    'account',
+    trending,
+    trending.id,
+    (ctx) => and(eq(trending.type, 'person'), eq(trending.name, ctx.oxyUserId)) as SQL,
+  ),
   'engagement_outbox.payloadActorOxyUserId': deleteRows(
     'account',
     engagementOutbox,

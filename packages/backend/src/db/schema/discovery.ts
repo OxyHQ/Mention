@@ -30,10 +30,10 @@ import { createdAt, generatedId, inList, timestamptz, tsvector, updatedAt } from
 import { posts } from './posts';
 
 /** The vocabulary the `trending.type` CHECK enforces. */
-export const TRENDING_TYPES = ['hashtag', 'topic', 'entity'] as const;
+export const TRENDING_TYPES = ['hashtag', 'topic', 'entity', 'person'] as const;
 
 /**
- * The same three strings as a string ENUM — the PUBLIC vocabulary.
+ * The same strings as a string ENUM — the PUBLIC vocabulary.
  *
  * Both spellings exist on purpose, and `services/trending/trendRow.ts` explains why:
  * TypeScript treats enums nominally, so an enum member is not assignable to
@@ -49,6 +49,11 @@ export enum TrendingType {
   HASHTAG = 'hashtag',
   TOPIC = 'topic',
   ENTITY = 'entity',
+  /**
+   * An account that many people are mentioning. `name` is the Oxy account id
+   * (the link), never a term: a person's row is never matched to posts by text.
+   */
+  PERSON = 'person',
 }
 
 /**
@@ -62,11 +67,13 @@ const _trendingTypeCoversVocabulary: Record<(typeof TRENDING_TYPES)[number], Tre
   hashtag: TrendingType.HASHTAG,
   topic: TrendingType.TOPIC,
   entity: TrendingType.ENTITY,
+  person: TrendingType.PERSON,
 };
 const _vocabularyCoversTrendingType: Record<TrendingType, (typeof TRENDING_TYPES)[number]> = {
   [TrendingType.HASHTAG]: 'hashtag',
   [TrendingType.TOPIC]: 'topic',
   [TrendingType.ENTITY]: 'entity',
+  [TrendingType.PERSON]: 'person',
 };
 void _trendingTypeCoversVocabulary;
 void _vocabularyCoversTrendingType;

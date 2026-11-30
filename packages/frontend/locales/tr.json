@@ -1212,6 +1212,8 @@
       "searchEnginesDesc": "Google gibi arama motorlarının profilini ve gönderilerini sonuçlarında göstermesine izin ver. Kapalıyken Mention'da herkese açık kalmaya devam eder.",
       "showLikes": "Beğenilerimi profilimde göster",
       "showLikesDesc": "Beğendiğin gönderileri profilindeki Beğeniler sekmesinde göster. Beğenin her gönderide görünmeye devam eder.",
+      "showInTrends": "Trendlerde görün",
+      "showInTrendsDesc": "Çok sayıda kişi hesabından bahsettiğinde hesabının trendlerde görünmesine izin ver. Gizli hesaplar ve 18 yaşından küçüklerin hesapları asla görünmez.",
       "allowTags": "Etiketlemeye izin ver",
       "allowTagsDesc": "Başkaları seni gönderilerde etiketleyebilsin",
       "allowMentions": "Bahsetmeye izin ver",
@@ -3066,6 +3068,10 @@
       "daysAgo": "{{count}}g"
     },
     "peopleCount": "{{formatted}} kişi",
+    "person": {
+      "kind": "Kişi",
+      "mentionedBy": "{{formatted}} kişi tarafından anıldı"
+    },
     "postCount": "{{formatted}} gönderi",
     "category": {
       "news": "Haberler",
