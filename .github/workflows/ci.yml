@@ -113,7 +113,7 @@ jobs:
   # came through the merge queue it has: the queue tested THIS SHA in its
   # merge_group run and fast-forwarded main to it only after `CI complete` went
   # green. Re-running every heavy job on push re-tested an identical tree, and
-  # this org is on GitHub's free plan — 20 concurrent jobs across ALL repos,
+  # this org was on GitHub's free plan — 20 concurrent jobs across ALL repos (it is on Team now: 60),
   # with queue waits measured up to ~10 minutes under load (run 36511597363:
   # jobs created at 02:13:40 started between 02:18:42 and 02:23:14). A second
   # full run per merge is paid for in every other repo's queue time.
@@ -299,7 +299,7 @@ jobs:
       # instead.
       #
       # It was its own job ("Lockfile resolves cleanly from the base") for ~10s
-      # of work, and on this org's free plan a job is a queue slot, not just a
+      # of work, and on this org's former free plan (20 slots; Team has 60) a job is a queue slot, not just a
       # runner. Folded in here as the LAST steps, because the check rewrites
       # bun.lock in the workspace and nothing may run on that tree after it.
       # `!cancelled()` so a failure further up this job still gets the lockfile
@@ -415,7 +415,7 @@ jobs:
             scopes: frontend
             coverage: true
           # shared-types and mcp were two legs of ~45-55s each, most of it
-          # checkout, setup and install: on this org's free plan two queue
+          # checkout, setup and install: on this org's former free plan (20 slots; Team has 60) two queue
           # slots for under a minute of tests between them. One runner now
           # runs both suites as separate steps, each still gated on its own
           # scope and each still run when the other fails, so a red leg names
@@ -1296,7 +1296,7 @@ jobs:
   # It also judges the backend suite as ONE suite, from every shard's blob: the
   # coverage floors in vitest.config.ts (global and per-file) and the
   # collection gate. That was a job of its own, and folded in here because on
-  # this org's free plan a job is a queue slot, not just a runner: run
+  # this org's former free plan (20 slots; Team has 60) a job is a queue slot, not just a runner: run
   # 36511597363 spent 50s waiting for that job's runner (created 02:24:14,
   # started 02:25:04) to do 24s of work, and this job has to start after the
   # shards anyway. It adds install + merge (~20s) to this job only when the
