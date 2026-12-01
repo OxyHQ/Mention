@@ -43,6 +43,8 @@ let ITEM_THREAD_PAD = 4.0
 let ITEM_AVATAR = 36.0
 let ITEM_THREAD_LINE = 2.0
 let ITEM_THREAD_GAP = 4.0
+/// An article card's least height (`min-h-[140px]`).
+let ITEM_ARTICLE_MIN = 140.0
 /// The lane chip's widest (PostLaneChip's `MAX_CHIP_WIDTH`).
 let ITEM_LANE_MAX = 140.0
 /// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `AVATAR_OFFSET`).
@@ -413,6 +415,60 @@ struct PostQuoteCard: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.quote == b.quote }
 }
 
+/// `PostAttachmentArticle`: a card at least 140 tall, its title (18 bold, two lines) at the top and
+/// its body (13/18, three lines) at the bottom. Its press opens the article.
+struct PostArticleCard: View {
+  let title: String
+  let text: String
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(title.isEmpty ? "Untitled article" : title)
+      .font("18")
+      .leading("28px")
+      .weight(.bold)
+      .lineLimit(2)
+      .padding(.bottom, .md)
+      if !text.isEmpty { Text(text).font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(3) }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full, minHeight: ITEM_ARTICLE_MIN)
+    .background(.surface)
+    .border(.border, .thin)
+    .corner("14")
+    .onPress { onPress() }
+  }
+}
+
+/// `PostAttachmentPoll` without a live poll: the question (16 bold) and each option in its own
+/// bordered cell (14), on the muted fill, in a 15-cornered frame.
+struct PostPollCard: View {
+  let poll: PollData
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(poll.question).font("16").leading("24px").weight(.bold).padding(.bottom, .md)
+      for option in poll.options {
+        Text(option)
+        .font("14")
+        .leading("20px")
+        .padding(.all, .md)
+        .frame(width: .full)
+        .background(.surface)
+        .border(.border, .thin)
+        .corner(.lg)
+        .padding(.bottom, .sm)
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .border(.border, .thin)
+    .corner("15")
+  }
+}
+
 /// A quote whose subject cannot be shown: one muted card, no target named.
 struct PostQuoteGone: View {
   var body: some View {
@@ -668,6 +724,8 @@ public struct PostItem: View, Equatable {
   /// The translated body, drawn in place of the post's own while `isTranslated`.
   var translation: String? = none
   var onTranslate: () -> Void = {}
+  /// The post's article opened, by its id.
+  var onArticle: (String) -> Void = { _ in }
   /// The quoted post's ⋯ (its own menu), by the quoted post's id.
   var onQuoteMenu: (String) -> Void = { _ in }
 
@@ -805,6 +863,14 @@ public struct PostItem: View, Equatable {
             } else if let link = row.link {
               PostLinkCard(link: link, onPress: { onLink(link.url) })
             }
+            if let article = row.article {
+              PostArticleCard(
+                title: (article.title ?? "").trimmingStart().trimmingEnd(),
+                text: (article.body ?? "").trimmingStart().trimmingEnd(),
+                onPress: { onArticle(article.articleId ?? row.id) },
+              )
+            }
+            if let poll = row.poll { PostPollCard(poll: poll) }
             if let quote = row.quote {
               PostQuoteCard(
                 quote: quote,
