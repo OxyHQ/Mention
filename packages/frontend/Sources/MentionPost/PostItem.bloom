@@ -26,6 +26,8 @@ let ITEM_WARNING_DISC = 36.0
 let ITEM_STRIP_HEIGHT = 200.0
 /// The strip's height when a poll is among its cells (`TALL_ROW_HEIGHT`).
 let ITEM_STRIP_TALL = 264.0
+/// A nested reply's indent under its parent (`REPLY_BRANCH_INDENT`).
+let ITEM_BRANCH_INDENT = 24.0
 /// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
 let ITEM_MUTE_SIZE = 32.0
 let ITEM_MUTE_INSET = 10.0
@@ -64,6 +66,64 @@ public struct PostThread: Equatable {
   public var closed: Bool = false
   /// The hairline under the row.
   public var separator: Bool = true
+}
+
+/// Where a feed row draws its reposter (`repostPlacement`): `full`, the line and the paired
+/// avatars; `headOnly`, a reposted reply's parent drawn first: the line, no pair; `shownAbove`, the
+/// reply itself under that parent: no line (the original is still drawn).
+public enum ItemRepostPlacement: String {
+  case full
+  case headOnly
+  case shownAbove
+}
+
+/// The feed's reason a post is in front of the reader (`FeedPostSlice.socialContext`): "Liked by …"
+/// or, `reposted`, "Reposted by …". The caller maps the slice's context to it.
+public struct ItemSocial: Equatable {
+  /// `boostedBy`; else `likedBy`.
+  public let reposted: Bool
+  /// The post the action was on: the line is drawn only on that post.
+  public let postId: String
+  /// The first followed actors (the line names two).
+  public let actors: [PostUser]
+  /// How many followed actors did it.
+  public let total: Int
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.reposted == b.reposted &&
+      a.postId == b.postId &&
+      a.total == b.total &&
+      a.actors.map { $0.id } == b.actors.map { $0.id }
+  }
+}
+
+/// The social line's words (`post.repostedBy`, `post.likedBy.*`), none when no actor has a name.
+func itemSocialLabel(_ social: ItemSocial) -> String? {
+  let names = social.actors.prefix(2).map { postUserName($0) }.filter { !$0.isEmpty }
+  if names.isEmpty { return none }
+  if social.reposted {
+    return "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(names.joined(", "))"
+  }
+  if names.count < 2 || social.total == 1 {
+    return String(
+      localized: "post.likedBy.one",
+      args: ["name1": names[0]],
+      defaultValue: "Liked by {name1}",
+    )
+  }
+  if social.total == 2 {
+    return String(
+      localized: "post.likedBy.two",
+      args: ["name1": names[0], "name2": names[1]],
+      defaultValue: "Liked by {name1} and {name2}",
+    )
+  }
+  return String(
+    localized: "post.likedBy.many",
+    count: social.total - 2,
+    args: ["name1": names[0], "name2": names[1], "count": "\(social.total - 2)"],
+    defaultValue: "Liked by {name1}, {name2} and {count} others",
+  )
 }
 
 /// The name line: the name, the handle and its account mark, the time, and the edited and repost
@@ -742,10 +802,23 @@ struct PostAvatarRail: View, Equatable {
   var below: Bool = false
   let avatar: String
   var booster: String? = none
+  /// A nested reply's elbow (`replyBranch`): from the parent's trunk, 24 to the leading side of this
+  /// avatar's centre, down to the avatar's middle and into it; a 2 line with an 8 corner.
+  var branch: Bool = false
   let onPress: () -> Void
 
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
+      if branch {
+        // Pinned to the rail, out of its flow.
+        VStack(spacing: .none) {}
+        .frame(width: ITEM_BRANCH_INDENT - ITEM_AVATAR / 2.0 - 3.0, height: top + ITEM_AVATAR / 2.0)
+        .border(.border, .thin, .leading)
+        .border(.border, .thin, .bottom)
+        .corner(.sm, .bottomLeading)
+        .position({ top: "none", leading: "none" })
+        .offset(x: ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0 - ITEM_BRANCH_INDENT)
+      }
       if fromAbove {
         VStack(spacing: .none) {}
         .frame(width: ITEM_THREAD_LINE, height: top)
@@ -779,7 +852,8 @@ struct PostAvatarRail: View, Equatable {
       a.fromAbove == b.fromAbove &&
       a.below == b.below &&
       a.avatar == b.avatar &&
-      a.booster == b.booster
+      a.booster == b.booster &&
+      a.branch == b.branch
   }
 }
 
@@ -796,6 +870,8 @@ struct PostContextLine: View, Equatable {
         Icon(.cornerDownRight).size("13").foregroundStyle(.muted)
       } else if glyph == "pin" {
         Icon(.pushpin).size("13").foregroundStyle(.muted)
+      } else if glyph == "like" {
+        Icon(.heartFill).size("13").foregroundStyle(.muted)
       } else {
         Icon(.repeat2).size("13").foregroundStyle(.muted)
       }
@@ -932,6 +1008,16 @@ public struct PostItem: View, Equatable {
   var embedPlayer: ((ItemEmbed) -> View)? = none
   /// The quoted post's ⋯ (its own menu), by the quoted post's id.
   var onQuoteMenu: (String) -> Void = { _ in }
+  /// The feed's reposter for this row (`repostedBy`), over the post's own repost: a reposted reply's
+  /// parent is drawn with it (`headOnly`).
+  var repostedBy: PostUser? = none
+  var repostPlacement: ItemRepostPlacement = .full
+  /// The feed's "Liked by" / "Reposted by" line; its press is `onSocial` (the likes or reposts list).
+  var social: ItemSocial? = none
+  var onSocial: () -> Void = {}
+  /// A nested reply in Post detail (`replyBranch`): the elbow from the parent's trunk, 24 to the
+  /// leading side, into this avatar. The caller draws the indent and the trunks around the row.
+  var replyBranch: Bool = false
 
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
@@ -953,7 +1039,19 @@ public struct PostItem: View, Equatable {
       itemBodyRuns(t, full: full, more: more)
     } : none
     let shownRuns = translated ?? row.runs
-    let lines = (row.reposter == none ? 0 : 1) +
+    let reposter = repostedBy ?? row.reposter
+    let repostLine = reposter != none && repostPlacement != .shownAbove
+    // The feed's social line: only on the post the action was on, never a reposter's own repost again.
+    let reposterId = reposter?.id ?? ""
+    let socialLabel: String? = social.flatMap { s in
+      let onPost = s.postId == row.id && s.total > 0
+      let ownRepost = s.reposted &&
+        !reposterId.isEmpty &&
+        s.actors.allSatisfy { $0.id == reposterId }
+      return onPost && !ownRepost ? itemSocialLabel(s) : none
+    }
+    let lines = (repostLine ? 1 : 0) +
+      (socialLabel == none ? 0 : 1) +
       (row.pinned ? 1 : 0) +
       (row.replyTo == none && !row.replyUnknown ? 0 : 1)
     let top = thread.fromAbove ? ITEM_THREAD_PAD : ITEM_ROW_PAD
@@ -966,17 +1064,27 @@ public struct PostItem: View, Equatable {
         fromAbove: thread.fromAbove,
         below: thread.below,
         avatar: row.author.avatar ?? "",
-        booster: row.reposter.flatMap { itemRenderURL($0.avatar, variant: "w96") },
+        booster: repostPlacement == .headOnly ? none : reposter.flatMap {
+          itemRenderURL($0.avatar, variant: "w96")
+        },
+        branch: replyBranch,
         onPress: { onProfile(row.user) },
       )
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .top, spacing: .none) {
           VStack(alignment: .leading, spacing: .xs) {
-            if let by = row.reposter {
+            if let by = reposter, repostLine {
               PostContextLine(
                 glyph: "repost",
                 text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postUserName(by))",
                 onPress: { onProfile(by) },
+              )
+            }
+            if let label = socialLabel {
+              PostContextLine(
+                glyph: social?.reposted ?? false ? "repost" : "like",
+                text: label,
+                onPress: onSocial,
               )
             }
             if row.pinned {
@@ -1165,6 +1273,10 @@ public struct PostItem: View, Equatable {
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
       a.translation == b.translation &&
-      a.hiddenEmbeds == b.hiddenEmbeds
+      a.hiddenEmbeds == b.hiddenEmbeds &&
+      a.repostedBy?.id == b.repostedBy?.id &&
+      a.repostPlacement == b.repostPlacement &&
+      a.social == b.social &&
+      a.replyBranch == b.replyBranch
   }
 }
