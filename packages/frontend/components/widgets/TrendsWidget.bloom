@@ -7,6 +7,8 @@ private let maxTrendsDisplayed = 5
 private let trendSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
 
 public struct TrendsWidget: View {
+  /// `card` (the rail's widget) or `inline` (a padded block under a bottom rule, Explore's).
+  var variant: String = "card"
   var divider: Bool = false
   @Environment(\.locale) private var locale
 
@@ -19,7 +21,7 @@ public struct TrendsWidget: View {
   /// blocks the navigation.
   func open(_ trend: Trend, position: Int) {
     let client = mentionPublicClient(language: locale.identifier)
-    if trend.type == "person" {
+    if trend.type == .person {
       guard let handle = trendPersonHandle(trend) else { return }
       reportTrendPress(
         client: client,
@@ -34,7 +36,7 @@ public struct TrendsWidget: View {
     if trend.text.isBlank { return }
     reportTrendPress(
       client: client,
-      type: trend.type,
+      type: trend.type.rawValue,
       surface: "widget",
       rank: position,
       recId: trend.recId,
@@ -48,52 +50,41 @@ public struct TrendsWidget: View {
     // A settled read with nothing to show draws nothing: the widgets under it close up.
     VStack {
       if !settled || !shown.isEmpty {
-        VStack(spacing: .sm) {
-          Text(String(localized: "discovery.trending", defaultValue: "Trending"))
-          .font(.md)
-          .leading("24px")
-          .weight(.bold)
-          if !settled {
-            // The loaded list's shape (five rows and the button), so what is under it stays put.
-            VStack(spacing: .sm) {
-              SkeletonGroup {
-                for index in 0..<maxTrendsDisplayed {
-                  TrendItemRowSkeleton(showBorder: index < maxTrendsDisplayed - 1).id(index)
-                }
-              }
-              Skeleton("pill")
-              .frame(width: trendSkeleton.space.showMoreW, height: trendSkeleton.space.showMoreH)
-            }
-          } else {
-            VStack(spacing: .sm) {
-              VStack {
-                if !summary.isEmpty {
-                  Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
-                }
-                for (index, trend) in shown.enumerated() {
-                  TrendItemRow(
-                    trend: trend,
-                    onPress: { pressed in open(pressed, position: index + 1) },
-                    menuActions: WidgetItemMenuActions(
-                      onNotInterested: { hidden = hidden + [trend.id] },
-                      onShare: {},
-                    ),
-                    showBorder: index < shown.count - 1,
-                    ordinal: index + 1,
-                  )
-                  .id(trend.id)
-                }
-              }
-              Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
-              .style(.plain)
-              .size(.sm)
-              .alignSelf(.start)
-              .onPress(navigate("/explore/trending"))
-            }
+        if variant == "inline" {
+          VStack {
+            Text(String(localized: "discovery.trending", defaultValue: "Trending"))
+            .font(.md)
+            .weight(.bold)
+            .margin(.bottom, .xs)
+            TrendsContent(
+              settled: settled,
+              summary: summary,
+              shown: shown,
+              onOpen: { trend, position in open(trend, position: position) },
+              onHide: { trend in hidden = hidden + [trend.id] },
+            )
           }
-          if divider { Divider().margin(.top, .sm) }
+          .padding(.horizontal, .lg)
+          .padding(.top, .md)
+          .padding(.bottom, .sm)
+          .border(.border, .thin, .bottom)
+        } else {
+          VStack(spacing: .sm) {
+            Text(String(localized: "discovery.trending", defaultValue: "Trending"))
+            .font(.md)
+            .leading("24px")
+            .weight(.bold)
+            TrendsContent(
+              settled: settled,
+              summary: summary,
+              shown: shown,
+              onOpen: { trend, position in open(trend, position: position) },
+              onHide: { trend in hidden = hidden + [trend.id] },
+            )
+            if divider { Divider().margin(.top, .sm) }
+          }
+          .margin(.bottom, .lg)
         }
-        .margin(.bottom, .lg)
       }
     }
     // Read now and every five minutes while shown (the store's safety-net poll), in the reader's
@@ -110,6 +101,54 @@ public struct TrendsWidget: View {
         } catch { if isCancelled(error) { return } }
         settled = true
         do { try await sleep(for: .minutes(5)) } catch { return }
+      }
+    }
+  }
+}
+
+/// The widget's list in either variant: the loaded list's shape while it reads (five rows and the
+/// button, so what is under it stays put), then the summary, the rows and "Show more".
+private struct TrendsContent: View {
+  let settled: Bool
+  let summary: String
+  let shown: [Trend]
+  let onOpen: (Trend, Int) -> Unit
+  let onHide: (Trend) -> Unit
+
+  var body: some View {
+    VStack(spacing: .sm) {
+      if !settled {
+        SkeletonGroup {
+          for index in 0..<maxTrendsDisplayed {
+            TrendItemRowSkeleton(showBorder: index < maxTrendsDisplayed - 1).id(index)
+          }
+        }
+        Skeleton("pill")
+        .frame(width: trendSkeleton.space.showMoreW, height: trendSkeleton.space.showMoreH)
+      } else {
+        VStack {
+          if !summary.isEmpty {
+            Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
+          }
+          for (index, trend) in shown.enumerated() {
+            TrendItemRow(
+              trend: trend,
+              onPress: { pressed in onOpen(pressed, index + 1) },
+              getMenuActions: {
+                item in
+                WidgetItemMenuActions(onNotInterested: { onHide(item) }, onShare: {})
+              },
+              showBorder: index < shown.count - 1,
+              ordinal: index + 1,
+            )
+            .id(trend.id)
+          }
+        }
+        Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+        .style(.plain)
+        .size(.sm)
+        .alignSelf(.start)
+        .onPress(navigate("/explore/trending"))
       }
     }
   }
