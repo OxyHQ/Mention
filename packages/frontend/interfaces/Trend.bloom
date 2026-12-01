@@ -1,0 +1,56 @@
+// A trend as every surface lists it (`interfaces/Trend.ts`), and the account behind one of its
+// faces (`PostUser`, the fields a trend row reads). Codable, so `GET /trending` decodes with no TS.
+
+/// The structured name Oxy sends with an account (`UserNameResponse`): render `displayName`.
+public struct TrendActorName: Codable, Equatable {
+  public var displayName: String? = none
+}
+
+/// One of the accounts posting about a trend, resolved server-side (`PostUser`): a face beside the
+/// row, or the subject of a `person` trend.
+public struct TrendActor: Codable, Equatable {
+  public let id: String
+  public var username: String? = none
+  public var name: TrendActorName? = none
+  /// A bare Oxy file id or an absolute URL.
+  public var avatar: String? = none
+  /// What the account is (`personal`, `organization`, `bot`…).
+  public var kind: String? = none
+  /// A bot's character, drawn in the account's colour.
+  public var character: String? = none
+  public var color: String? = none
+  public var isFederated: Bool? = none
+  public var type: String? = none
+  public var instance: String? = none
+}
+
+/// One trend (`interfaces/Trend.ts`).
+public struct Trend: Equatable {
+  /// `type:name`: the trend's identity across batches, not the row's per-batch id.
+  public let id: String
+  /// `hashtag`, `topic`, `entity` or `person` (whose `text` is the Oxy account id).
+  public let type: String
+  /// The term the trend's feed matches on. Not for display.
+  public let text: String
+  /// What a reader is shown; the store falls back to the term, so it is never empty.
+  public let displayName: String
+  public var category: String? = none
+  /// When this run began, ISO.
+  public var startedAt: String? = none
+  /// When the term first trended this week, ISO.
+  public var firstSeenAt: String? = none
+  /// `hot` while it bursts.
+  public var status: String? = none
+  /// Distinct authors behind it.
+  public var authorCount: Int? = none
+  public var actors: [TrendActor]? = none
+  public var description: String = ""
+  public var volume: Double = 0
+  public var momentum: Double = 0
+  /// `up`, `down` or `flat`, from `momentum`.
+  public var direction: String = "flat"
+  /// The batch it came from (`GET /trending`'s `recId`).
+  public var recId: String? = none
+  /// Recent `volume`, oldest first; absent when the server has too little history.
+  public var series: [Double]? = none
+}
