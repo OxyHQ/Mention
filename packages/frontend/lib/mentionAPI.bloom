@@ -19,3 +19,14 @@ public func mentionPublicClient(language: String) -> HTTPClient {
   let client = HTTPClient(baseURL: URL.parse(mentionAPIBase) ?? fatal("Mention's API base URL"))
   return language.isEmpty ? client : client.adding(header: "Accept-Language", value: language)
 }
+
+/// The base URL of Oxy's API (`EXPO_PUBLIC_OXY_BASE_URL`, `config.ts`'s `OXY_BASE_URL`): production in every
+/// build, debug too, since Oxy owns the account and a local port would read as a signed-out app.
+public let oxyAPIBase = "https://api.oxy.so"
+
+/// The public (signed-out) client of Oxy's API (people search, profiles), sending the reader's language as
+/// `Accept-Language`, as `mentionPublicClient` does.
+public func oxyPublicClient(language: String) -> HTTPClient {
+  let client = HTTPClient(baseURL: URL.parse(oxyAPIBase) ?? fatal("Oxy's API base URL"))
+  return language.isEmpty ? client : client.adding(header: "Accept-Language", value: language)
+}
