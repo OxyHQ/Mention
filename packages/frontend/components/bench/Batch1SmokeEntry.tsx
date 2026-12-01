@@ -5,26 +5,23 @@
  *
  * - Each view comes from the module path the app imports it by, so the bundle compiles the real
  *   `.bloom` modules.
- * - The views draw as a signed-in viewer (`SMOKE_VIEWER`) that exists only on this screen: a
- *   stand-in Oxy runtime whose snapshot is the app's own with that account in it. The app itself
- *   stays signed out; nothing is signed in, and no token exists.
+ * - The views draw as a signed-in viewer (`SMOKE_VIEWER`) that exists only on this screen
+ *   (`SmokeSignedIn`, `smokeHarness`). The app itself stays signed out.
  * - Every query they read is answered from `batch1SmokeFixture`, in this screen's own React Query
  *   client, which never refetches: the screen reads no network.
  * - The plural strings draw both forms: DraftPreview and FollowedByRow twice, count 1 and 3.
- * - A view that throws draws `smoke:FAIL <Name> <message>` in its place and logs the error
- *   (`console.error`, logcat's ReactNativeJS); the rest still draw.
+ * - A view that throws draws `smoke:FAIL <Name> <message>` in its place and logs the error; the
+ *   rest still draw (`smokeHarness`).
  * - Each view has a `smoke:<Name>` caption; the last line is `smoke:done <drawn>/16`.
  *
  * Smoke only; never merged.
  */
-import { Component, type ReactNode, useCallback, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Text } from '@oxy.so/bloom/typography';
-import { useAuth } from '@oxy.so/services/ui/client';
-import { useOxyRuntime, type OxyRuntime } from '@oxy.so/services/runtime';
 import { toElement } from '@oxy.so/bloom-language/core';
 import type { VideoFeedTab } from '@/hooks/useVideoFeed';
 
@@ -53,136 +50,19 @@ import {
   smokeDraft,
   smokeFollowedByProfile,
 } from './batch1SmokeFixture';
-import { OxyRuntimeHandleProvider } from './smokeRuntimeHandle';
+import {
+  Section,
+  SignInProbe,
+  SmokeDone,
+  SmokeSignedIn,
+  Variant,
+  smokeStyles,
+  useSmokeFailures,
+} from './smokeHarness';
 
 export const SMOKE_VIEW_COUNT = 16;
 
 const noop = () => undefined;
-
-// ---------------------------------------------------------------------------------------------
-// The stand-in sign-in.
-
-/** The app's runtime, its snapshot carrying `SMOKE_VIEWER` with a usable private API. */
-function signedInRuntime(real: OxyRuntime): OxyRuntime {
-  let last: {
-    from: ReturnType<OxyRuntime['getSnapshot']>;
-    to: ReturnType<OxyRuntime['getSnapshot']>;
-  } | null = null;
-  return {
-    ...real,
-    getSnapshot() {
-      const from = real.getSnapshot();
-      if (last?.from !== from) {
-        last = {
-          from,
-          to: {
-            ...from,
-            status: 'authenticated',
-            account: SMOKE_VIEWER,
-            principal: SMOKE_VIEWER,
-            authResolved: true,
-            isLoading: false,
-            tokenReady: true,
-            hasAccessToken: true,
-            error: null,
-          },
-        };
-      }
-      return last.to;
-    },
-    getAccountSessionIdentity() {
-      return { ...real.getAccountSessionIdentity(), accountId: SMOKE_VIEWER.id };
-    },
-  };
-}
-
-function SmokeSignedIn({ children }: { children: ReactNode }) {
-  const real = useOxyRuntime();
-  const runtime = useMemo(() => signedInRuntime(real), [real]);
-  return <OxyRuntimeHandleProvider value={runtime}>{children}</OxyRuntimeHandleProvider>;
-}
-
-/** Says so when the stand-in did not reach `useAuth()` (another copy of the SDK's context). */
-function SignInProbe() {
-  const { user, canUsePrivateApi } = useAuth();
-  if (user?.id === SMOKE_VIEWER.id && canUsePrivateApi) return null;
-  const message = 'smoke:WARN stand-in sign-in not applied; settings pages draw signed out';
-  console.error(message);
-  return <Text style={styles.fail}>{message}</Text>;
-}
-
-// ---------------------------------------------------------------------------------------------
-// One view: caption, error boundary.
-
-interface BoundaryProps {
-  name: string;
-  onFail: (name: string) => void;
-  children: ReactNode;
-}
-
-class SmokeBoundary extends Component<BoundaryProps, { error: Error | null }> {
-  state = { error: null as Error | null };
-
-  static getDerivedStateFromError(error: unknown) {
-    return { error: error instanceof Error ? error : new Error(String(error)) };
-  }
-
-  componentDidCatch(error: unknown, info: { componentStack?: string | null }) {
-    console.error(
-      `smoke:FAIL ${this.props.name}`,
-      error instanceof Error ? (error.stack ?? error.message) : error,
-      info.componentStack ?? '',
-    );
-    this.props.onFail(this.props.name);
-  }
-
-  render() {
-    const { error } = this.state;
-    if (error) {
-      return (
-        <Text testID={`smoke-fail-${this.props.name}`} style={styles.fail}>
-          {`smoke:FAIL ${this.props.name} ${error.message}`}
-        </Text>
-      );
-    }
-    return this.props.children;
-  }
-}
-
-interface SectionProps {
-  name: string;
-  onFail: (name: string) => void;
-  /** Fixed height for a view that fills its parent (`flex: 1`), which a scroll column has not. */
-  height?: number;
-  children: ReactNode;
-}
-
-function Section({ name, onFail, height, children }: SectionProps) {
-  return (
-    <View style={styles.section} testID={`smoke-section-${name}`}>
-      <Text testID={`smoke-caption-${name}`} style={styles.caption}>{`smoke:${name}`}</Text>
-      <View style={height ? { height } : undefined}>
-        <SmokeBoundary name={name} onFail={onFail}>
-          {children}
-        </SmokeBoundary>
-      </View>
-    </View>
-  );
-}
-
-/** A labelled variant inside a section, with its own boundary (so one form failing shows). */
-function Variant({ name, label, onFail, height, children }: SectionProps & { label: string }) {
-  return (
-    <View style={styles.variant}>
-      <Text style={styles.variantLabel}>{label}</Text>
-      <View style={height ? { height } : undefined}>
-        <SmokeBoundary name={`${name}(${label})`} onFail={onFail}>
-          {children}
-        </SmokeBoundary>
-      </View>
-    </View>
-  );
-}
 
 // ---------------------------------------------------------------------------------------------
 // The screen.
@@ -191,14 +71,8 @@ export function Batch1SmokeEntry() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [client] = useState(createSmokeQueryClient);
-  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
+  const { failed, onFail } = useSmokeFailures();
   const [videoTab, setVideoTab] = useState<VideoFeedTab>('videos');
-
-  // A view counts as failed once, however many of its variants throw.
-  const onFail = useCallback((name: string) => {
-    const view = name.replace(/\(.*\)$/, '');
-    setFailed((previous) => (previous.has(view) ? previous : new Set(previous).add(view)));
-  }, []);
 
   return (
     <View
@@ -206,15 +80,15 @@ export function Batch1SmokeEntry() {
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.background }]}
     >
       <QueryClientProvider client={client}>
-        <SmokeSignedIn>
+        <SmokeSignedIn viewer={SMOKE_VIEWER}>
           <ScrollView
             contentContainerStyle={{
               paddingTop: insets.top + 8,
               paddingBottom: insets.bottom + 48,
             }}
           >
-            <Text style={styles.title}>Bloom batch 1 smoke</Text>
-            <SignInProbe />
+            <Text style={smokeStyles.title}>Bloom batch 1 smoke</Text>
+            <SignInProbe viewer={SMOKE_VIEWER} />
 
             <Section name="DraftPreview" onFail={onFail}>
               <Variant name="DraftPreview" label="count 1" onFail={onFail} height={420}>
@@ -293,9 +167,7 @@ export function Batch1SmokeEntry() {
               {toElement(ThreadSortGroup({ title: 'Sort replies' }))}
             </Section>
 
-            <Text testID="smoke-done" style={styles.caption}>
-              {`smoke:done ${SMOKE_VIEW_COUNT - failed.size}/${SMOKE_VIEW_COUNT}`}
-            </Text>
+            <SmokeDone total={SMOKE_VIEW_COUNT} failed={failed} />
           </ScrollView>
         </SmokeSignedIn>
       </QueryClientProvider>
@@ -304,11 +176,5 @@ export function Batch1SmokeEntry() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 20, fontWeight: '700', paddingHorizontal: 16, paddingBottom: 8 },
-  section: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  caption: { fontFamily: 'monospace', fontSize: 13, paddingHorizontal: 16, paddingBottom: 6 },
-  variant: { paddingTop: 4 },
-  variantLabel: { fontSize: 12, opacity: 0.7, paddingHorizontal: 16, paddingBottom: 4 },
-  fail: { color: '#dc2626', fontFamily: 'monospace', fontSize: 13, paddingHorizontal: 16 },
   reel: { backgroundColor: '#000000', paddingVertical: 8 },
 });

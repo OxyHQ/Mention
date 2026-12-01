@@ -50,7 +50,7 @@ import { registerSocketBfcacheRelease } from '@/lib/socketBfcache';
 import { initializeWebTelemetry } from '@/lib/webTelemetry';
 import { registerPendingDocuments } from '@/stores/pendingDocuments';
 import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
-import { SMOKE_BATCH1 } from '@/config';
+import { SMOKE_SCREEN } from '@/config';
 
 // Styles
 import '../global.css';
@@ -69,12 +69,15 @@ startHomeFeedBootRead();
 enableFreeze(true);
 registerChunkErrorRecovery();
 
-// The batch 1 smoke screen (`components/bench/Batch1SmokeEntry`). The flag is compared inline so
-// a build without it folds the `require` away, and the screen with it.
-const Batch1SmokeEntry: ComponentType | null =
+// A Bloom smoke screen (`components/bench/Batch<N>SmokeEntry`, `EXPO_PUBLIC_SMOKE=batch1|batch2`).
+// The flag is compared inline so a build without it folds each `require` away, and the screen
+// with it.
+const SmokeEntry: ComponentType | null =
   process.env.EXPO_PUBLIC_SMOKE === 'batch1'
     ? require('../components/bench/Batch1SmokeEntry').Batch1SmokeEntry
-    : null;
+    : process.env.EXPO_PUBLIC_SMOKE === 'batch2'
+      ? require('../components/bench/Batch2SmokeEntry').Batch2SmokeEntry
+      : null;
 
 // NATIVE ONLY: hold the OS splash until the route tree has laid out — released by
 // <NativeSplashRelease> below, its only owner — making the held OS splash the single
@@ -205,7 +208,7 @@ export default function RootLayout() {
             {appIsReady ? (
               <>
                 {/* The smoke screen asks nothing of the device: no permission prompt. */}
-                {Platform.OS !== 'web' && !SMOKE_BATCH1 && (
+                {Platform.OS !== 'web' && !SMOKE_SCREEN && (
                   <NotificationPermissionGate
                     permission={notificationPermission}
                     storage={AsyncStorage}
@@ -231,7 +234,7 @@ export default function RootLayout() {
                     <MentionAskProvider askRef={aliaRef}>
                       <OverlayInertBoundary>
                         <AuthRouter />
-                        {Batch1SmokeEntry ? <Batch1SmokeEntry /> : null}
+                        {SmokeEntry ? <SmokeEntry /> : null}
                       </OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />
