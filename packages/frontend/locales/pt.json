@@ -671,6 +671,8 @@
     "expand": "Abrir o editor completo"
   },
   "post": {
+    "loadFailed": "Não foi possível carregar a publicação",
+    "notFound": "Publicação não encontrada",
     "restrictedNotice": "A moderação restringiu esta publicação. Outras pessoas não podem vê-la.",
     "threadPosition": "Publicação {{index}} de {{total}} na sequência",
     "viewConversation": "Ver conversa",
@@ -782,6 +784,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copiar detalhes do erro",
+      "exhausted": "O erro persiste. Fecha a aplicação e volta a abri-la.",
       "title": "Ups! Algo correu mal",
       "message": "Pedimos desculpa pelo incómodo. Tenta novamente.",
       "retry": "Tentar novamente"
@@ -1524,6 +1528,7 @@
     "liveBadge": "EM DIRETO"
   },
   "common": {
+    "copied": "Copiado",
     "remove": "Remover",
     "tryAgain": "Tentar novamente",
     "loadMore": "Carregar mais",
@@ -2385,6 +2390,8 @@
     "title": "Notificações"
   },
   "poke": {
+    "action": "Dar um toque",
+    "undoAction": "Retirar o toque",
     "error": "Falha ao dar o toque",
     "undoError": "Falha ao anular o toque",
     "sent": "Toque enviado!",

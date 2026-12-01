@@ -74,10 +74,10 @@ describe('channel and person profiles are separate screens', () => {
     }
   });
 
-  it('keeps the poke on the person header, so the check above is not vacuous', () => {
+  it('keeps the poke on the person profile menu, so the check above is not vacuous', () => {
     // Without this, deleting the poke everywhere would satisfy the assertion
     // above while removing the feature.
-    expect(read('components', 'Profile', 'ProfileHeader.tsx')).toMatch(/usePoke/);
+    expect(read('components', 'Profile', 'PersonProfileMoreMenu.tsx')).toMatch(/usePoke/);
   });
 
   it('imports usePoke from exactly one component', () => {
@@ -87,7 +87,7 @@ describe('channel and person profiles are separate screens', () => {
       ),
     ).map((f) => f.slice(FRONTEND.length + 1));
 
-    expect(importers).toEqual([join('components', 'Profile', 'ProfileHeader.tsx')]);
+    expect(importers).toEqual([join('components', 'Profile', 'PersonProfileMoreMenu.tsx')]);
   });
 
   /**

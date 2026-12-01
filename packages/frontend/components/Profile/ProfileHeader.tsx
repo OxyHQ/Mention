@@ -18,11 +18,9 @@ import { PresenceIndicator } from '@/components/PresenceIndicator';
 import { Button } from '@oxy.so/bloom/button';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 
-import { RiHand } from '@oxy.so/bloom/icons/RiHand';
 import { RiLineChartLine } from '@oxy.so/bloom/icons/RiLineChartLine';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
 import { requestSettings } from '@/components/settings/settingsRoutes';
-import { usePoke } from './hooks/usePoke';
 import { useFederatedFollowSync } from './hooks/useFederatedFollowSync';
 import { LAYOUT } from './types';
 import { PROFILE_AVATAR_RING } from './ProfilePageHeader';
@@ -36,13 +34,11 @@ const PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y = 16;
 
 /**
  * A PERSON's profile header: a 90px avatar overlapping the banner on the left,
- * the poke + follow controls on the right, and — on the viewer's own profile —
+ * the interaction and follow controls on the right, and on the viewer's own profile
  * edit/analytics/settings instead.
  *
  * Person-only, and every part of it says so. The avatar collapses on scroll
- * because it overlaps a banner; the poke is addressed to somebody who can
- * receive one; the self view exists because a person can be signed in as
- * themselves. A channel satisfies none of those, and gets `ChannelHeader`.
+ * because it overlaps a banner. A channel uses `ChannelHeader`.
  */
 // Settings is an app-level action with no profile-specific dependencies.
 const goSettings = () => requestSettings('/settings');
@@ -70,12 +66,6 @@ export const ProfileHeader = memo(function ProfileHeader({
   // surface the summary sits on — not the theme background, which the profile
   // is not painted in.
   const surfaceFill = useSurfaceFill();
-  const canPoke = !isFederated;
-  const {
-    poked,
-    loading: pokeLoading,
-    toggle: togglePoke,
-  } = usePoke(profileId, isOwnProfile || Boolean(isFederated));
   useFederatedFollowSync(profileId, isFederated, actorUri);
 
   // Normalized 0 → 1 collapse driver for the avatar shrink, derived on the UI
@@ -189,20 +179,8 @@ export const ProfileHeader = memo(function ProfileHeader({
           </View>
         ) : profileId ? (
           <View className="flex-row flex-wrap justify-end items-center gap-2">
-            {(canPoke || interactionActions) && (
-              <Button.Group testID="profile-interaction-actions">
-                {canPoke && (
-                  <Button
-                    iconOnly
-                    onPress={togglePoke}
-                    disabled={pokeLoading}
-                    pressed={poked}
-                    accessibilityLabel={poked ? 'Unpoke' : 'Poke'}
-                    leadingIcon={RiHand}
-                  />
-                )}
-                {interactionActions}
-              </Button.Group>
+            {interactionActions && (
+              <Button.Group testID="profile-interaction-actions">{interactionActions}</Button.Group>
             )}
             {/* Seed from the profile DTO's authoritative viewer relationship so
                 the button paints correctly on first render. When the DTO omits it,

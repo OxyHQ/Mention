@@ -664,6 +664,8 @@
     "expand": "Open full composer"
   },
   "post": {
+    "loadFailed": "Failed to load post",
+    "notFound": "Post not found",
     "restrictedNotice": "This post was restricted by moderation. Other people can’t see it.",
     "threadPosition": "Post {{index}} of {{total}} in thread",
     "viewConversation": "View conversation",
@@ -768,6 +770,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copy error details",
+      "exhausted": "This keeps failing. Close and reopen the app.",
       "title": "Oops! Something went wrong",
       "message": "We apologize for the inconvenience. Please try again.",
       "retry": "Retry"
@@ -1504,6 +1508,7 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Copied",
     "remove": "Remove",
     "tryAgain": "Try again",
     "loadMore": "Load more",
@@ -2359,6 +2364,8 @@
     "title": "Notifications"
   },
   "poke": {
+    "action": "Poke",
+    "undoAction": "Unpoke",
     "error": "Failed to poke",
     "undoError": "Failed to undo poke",
     "sent": "Poked!",

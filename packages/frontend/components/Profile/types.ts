@@ -362,7 +362,7 @@ export interface UserNameProps {
   handle?: string | null;
   /**
    * The account's reputation percentage (0..100). 0 or absent draws no badge;
-   * 1..100 draw Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * 1..100 draw the shared trust seal. It is derived from reputation alone, so the old
    * `verified` flag no longer decides anything here.
    */
   trustScore?: number;
@@ -421,7 +421,6 @@ export interface UserNameProps {
    * default) leaves the badge inert. Only an account's own profile page passes it.
    */
   onExplainTrust?: () => void;
-  trustBadgeVariant?: 'seal';
   /**
    * Opt-in tap-to-copy for the `@handle`. Default off so the handle stays plain
    * text inside navigable parents (e.g. who-to-follow cards), letting the parent
@@ -485,7 +484,7 @@ export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
   FollowButtonComponent: FollowButtonComponent;
   /** See {@link followVerbForAccountKind}. */
   followVerb?: FollowVerb;
-  /** Contact and notification controls rendered in the group beside Poke. */
+  /** Interaction controls rendered in the group beside Follow. */
   interactionActions?: React.ReactNode;
 }
 

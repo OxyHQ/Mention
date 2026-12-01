@@ -29,7 +29,7 @@ import { RiLinkM } from "@oxy.so/bloom/icons/RiLinkM"
 import { RiMapPinLine } from "@oxy.so/bloom/icons/RiMapPinLine"
 import { Screen } from "@oxy.so/bloom/screen"
 import { useTheme } from "@oxy.so/bloom/theme"
-import { TrustBadge } from "@oxy.so/bloom/trust-badge"
+import { AccountTrustBadge } from "@/components/AccountBadge"
 
 #if os(web)
 private let isWeb = true
@@ -337,7 +337,7 @@ private struct AccountInfoContent: View {
             GroupedSectionItem(
               String(localized: "profile.about.trustScore", defaultValue: "Trust score"),
             )
-              .leadingView(TrustBadge(score: trustScore, size: "md"))
+              .leadingView(AccountTrustBadge(score: trustScore, size: 18))
               .value(
                 String(
                   localized: "profile.about.trustScoreValue",

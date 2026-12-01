@@ -671,6 +671,8 @@
     "expand": "Obre l’editor complet"
   },
   "post": {
+    "loadFailed": "No s’ha pogut carregar la publicació",
+    "notFound": "No s’ha trobat la publicació",
     "restrictedNotice": "La moderació ha restringit aquesta publicació. Les altres persones no la poden veure.",
     "threadPosition": "Publicació {{index}} de {{total}} del fil",
     "viewConversation": "Mostra la conversa",
@@ -782,6 +784,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copia els detalls de l’error",
+      "exhausted": "L’error persisteix. Tanca l’aplicació i torna-la a obrir.",
       "title": "Vaja! Alguna cosa ha anat malament",
       "message": "Disculpa les molèsties. Torna-ho a provar.",
       "retry": "Torna-ho a provar"
@@ -1524,6 +1528,7 @@
     "liveBadge": "EN DIRECTE"
   },
   "common": {
+    "copied": "Copiat",
     "remove": "Elimina",
     "tryAgain": "Torna-ho a provar",
     "loadMore": "Carrega'n més",
@@ -2385,6 +2390,8 @@
     "title": "Notificacions"
   },
   "poke": {
+    "action": "Fes un toc",
+    "undoAction": "Desfés el toc",
     "error": "No s'ha pogut donar el toc",
     "undoError": "No s'ha pogut desfer el toc",
     "sent": "Toc enviat!",

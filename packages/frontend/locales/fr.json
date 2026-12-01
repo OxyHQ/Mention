@@ -671,6 +671,8 @@
     "expand": "Ouvrir le compositeur complet"
   },
   "post": {
+    "loadFailed": "Impossible de charger la publication",
+    "notFound": "Publication introuvable",
     "restrictedNotice": "La modération a restreint ce post. Les autres personnes ne peuvent pas le voir.",
     "threadPosition": "Publication {{index}} sur {{total}} du fil",
     "viewConversation": "Voir la conversation",
@@ -782,6 +784,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copier les détails de l’erreur",
+      "exhausted": "L’erreur persiste. Fermez puis rouvrez l’application.",
       "title": "Oups ! Une erreur est survenue",
       "message": "Désolés pour la gêne occasionnée. Réessaie.",
       "retry": "Réessayer"
@@ -1524,6 +1528,7 @@
     "liveBadge": "EN DIRECT"
   },
   "common": {
+    "copied": "Copié",
     "remove": "Retirer",
     "tryAgain": "Réessayer",
     "loadMore": "Charger plus",
@@ -2385,6 +2390,8 @@
     "title": "Notifications"
   },
   "poke": {
+    "action": "Faire un signe",
+    "undoAction": "Annuler le signe",
     "error": "Impossible d'envoyer le signe",
     "undoError": "Impossible d'annuler le signe",
     "sent": "Signe envoyé !",

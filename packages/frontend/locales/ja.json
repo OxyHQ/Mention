@@ -664,6 +664,8 @@
     "expand": "全画面のエディターを開く"
   },
   "post": {
+    "loadFailed": "投稿を読み込めませんでした",
+    "notFound": "投稿が見つかりません",
     "restrictedNotice": "この投稿はモデレーションにより制限されています。他のユーザーには表示されません。",
     "threadPosition": "スレッド内の投稿 {{index}} / {{total}}",
     "viewConversation": "会話を見る",
@@ -768,6 +770,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "エラーの詳細をコピー",
+      "exhausted": "エラーが続いています。アプリを閉じてから開き直してください。",
       "title": "問題が発生しました",
       "message": "ご不便をおかけして申し訳ありません。もう一度お試しください。",
       "retry": "再試行"
@@ -1504,6 +1508,7 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "コピーしました",
     "remove": "削除",
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -2359,6 +2364,8 @@
     "title": "通知"
   },
   "poke": {
+    "action": "つつく",
+    "undoAction": "つついた操作を取り消す",
     "error": "つつけませんでした",
     "undoError": "つつきを取り消せませんでした",
     "sent": "つつきました！",

@@ -664,6 +664,8 @@
     "expand": "Vollständigen Editor öffnen"
   },
   "post": {
+    "loadFailed": "Der Beitrag konnte nicht geladen werden",
+    "notFound": "Beitrag nicht gefunden",
     "restrictedNotice": "Die Moderation hat diesen Beitrag eingeschränkt. Andere können ihn nicht sehen.",
     "threadPosition": "Beitrag {{index}} von {{total}} im Thread",
     "viewConversation": "Unterhaltung ansehen",
@@ -768,6 +770,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Fehlerdetails kopieren",
+      "exhausted": "Der Fehler tritt weiterhin auf. Schließe die App und öffne sie erneut.",
       "title": "Ups! Da ist etwas schiefgelaufen",
       "message": "Entschuldige die Unannehmlichkeiten. Bitte versuche es erneut.",
       "retry": "Erneut versuchen"
@@ -1504,6 +1508,7 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Kopiert",
     "remove": "Entfernen",
     "tryAgain": "Erneut versuchen",
     "loadMore": "Mehr laden",
@@ -2359,6 +2364,8 @@
     "title": "Benachrichtigungen"
   },
   "poke": {
+    "action": "Anstupsen",
+    "undoAction": "Anstupsen rückgängig machen",
     "error": "Anstupsen fehlgeschlagen",
     "undoError": "Anstupser konnte nicht zurückgenommen werden",
     "sent": "Angestupst!",

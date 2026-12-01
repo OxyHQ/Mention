@@ -664,6 +664,8 @@
     "expand": "Buka editor lengkap"
   },
   "post": {
+    "loadFailed": "Postingan gagal dimuat",
+    "notFound": "Postingan tidak ditemukan",
     "restrictedNotice": "Postingan ini dibatasi oleh moderasi. Orang lain tidak dapat melihatnya.",
     "threadPosition": "Postingan {{index}} dari {{total}} dalam utas",
     "viewConversation": "Lihat percakapan",
@@ -768,6 +770,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Salin detail kesalahan",
+      "exhausted": "Kesalahan terus terjadi. Tutup lalu buka kembali aplikasi.",
       "title": "Ups! Terjadi kesalahan",
       "message": "Maaf atas ketidaknyamanannya. Silakan coba lagi.",
       "retry": "Coba lagi"
@@ -1504,6 +1508,7 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Disalin",
     "remove": "Hapus",
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -2359,6 +2364,8 @@
     "title": "Notifikasi"
   },
   "poke": {
+    "action": "Colek",
+    "undoAction": "Batalkan colekan",
     "error": "Gagal mencolek",
     "undoError": "Gagal membatalkan colekan",
     "sent": "Tercolek!",

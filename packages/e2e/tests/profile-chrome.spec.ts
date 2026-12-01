@@ -7,6 +7,7 @@ const author = {
   id: '019e23ee-2d68-7000-8001-000000000078',
   username: PROFILE_HANDLE,
   kind: 'personal',
+  trustScore: 42,
   name: { displayName: 'Profile geometry' },
   avatar: 'https://media.mention.earth/profile-geometry/avatar.svg',
 };
@@ -25,7 +26,18 @@ test.beforeEach(async ({ page }) => {
       json: {
         items: Array.from({ length: 30 }, (_, index) => ({
           id: `019e23ee-2d68-7000-8000-${String(index + 100).padStart(12, '0')}`,
-          user: author,
+          user:
+            index === 1
+              ? {
+                  ...author,
+                  id: '019e23ee-2d68-7000-8001-000000000079',
+                  username: 'geometry@example.social',
+                  name: { displayName: 'Remote geometry' },
+                  trustScore: undefined,
+                  isFederated: true,
+                  instance: 'example.social',
+                }
+              : author,
           authors: [],
           attachments: {},
           content: {
@@ -196,3 +208,31 @@ for (const width of [390, 1440]) {
     expect(candidate.scriptErrors).toEqual([]);
   });
 }
+
+test('post authors share the ringless seal and align the Fediverse marker with the name', async ({
+  page,
+  candidate,
+}) => {
+  await page.goto(`/@${PROFILE_HANDLE}`);
+  const centerDifference = (name: HTMLElement, label: string) => {
+    const row = name.closest('a')?.parentElement?.parentElement;
+    const mark = row?.querySelector(`[role="img"][aria-label="${label}"]`);
+    if (!mark || mark.children.length !== 1 || mark.firstElementChild?.localName !== 'svg') {
+      return Infinity;
+    }
+    const a = name.getBoundingClientRect();
+    const b = mark.getBoundingClientRect();
+    return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2));
+  };
+  const authorName = page.getByRole('link', { name: 'Profile geometry', exact: true }).first();
+  const remoteName = page.getByRole('link', { name: 'Remote geometry', exact: true }).first();
+  await expect(authorName).toBeVisible();
+  await expect(remoteName).toBeVisible();
+  expect(
+    await authorName.evaluate(centerDifference, 'This account has earned 42% trust.'),
+  ).toBeLessThan(2);
+  expect(
+    await remoteName.evaluate(centerDifference, 'This account is from another network'),
+  ).toBeLessThan(2);
+  expect(candidate.scriptErrors).toEqual([]);
+});

@@ -671,6 +671,8 @@
     "expand": "Apri l’editor completo"
   },
   "post": {
+    "loadFailed": "Impossibile caricare il post",
+    "notFound": "Post non trovato",
     "restrictedNotice": "La moderazione ha limitato questo post. Le altre persone non possono vederlo.",
     "threadPosition": "Post {{index}} di {{total}} del thread",
     "viewConversation": "Mostra conversazione",
@@ -782,6 +784,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copia i dettagli dell’errore",
+      "exhausted": "L’errore persiste. Chiudi e riapri l’app.",
       "title": "Ops! Qualcosa è andato storto",
       "message": "Ci scusiamo per l'inconveniente. Per favore riprova.",
       "retry": "Riprova"
@@ -1524,6 +1528,7 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Copiato",
     "remove": "Rimuovi",
     "tryAgain": "Riprova",
     "loadMore": "Carica altro",
@@ -2385,6 +2390,8 @@
     "title": "Notifiche"
   },
   "poke": {
+    "action": "Dai un colpetto",
+    "undoAction": "Annulla il colpetto",
     "error": "Impossibile inviare il poke",
     "undoError": "Impossibile annullare il poke",
     "sent": "Poke inviato!",

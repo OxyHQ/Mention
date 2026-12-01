@@ -29,11 +29,7 @@ export function ProfilePageHeader({
   return (
     <PageHeader
       title={
-        <UserName
-          name={profileData.design.displayName}
-          trustScore={trustScoreOf(profileData)}
-          trustBadgeVariant="seal"
-        />
+        <UserName name={profileData.design.displayName} trustScore={trustScoreOf(profileData)} />
       }
       titleReveal="onDock"
       presentation="floating"

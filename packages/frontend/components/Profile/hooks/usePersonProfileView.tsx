@@ -48,6 +48,7 @@ import { PrivateBadge } from '../PrivateBadge.bloom';
 import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
 import { ProfileContent } from '../ProfileContent';
 import { ProfileHeader } from '../ProfileHeader';
+import { PersonProfileMoreMenu } from '../PersonProfileMoreMenu';
 import { profileBasePath, profileRouteFamily } from '../profileRoute';
 import { galleryProfilePermalink } from '@/utils/gallerySharePermalink';
 import {
@@ -67,12 +68,11 @@ import {
   type ProfileAccount,
 } from './useProfileAccount';
 import { useProfileChrome, type ProfileChrome } from './useProfileChrome';
-import { ProfileMoreMenu } from '../ProfileMoreMenu.bloom';
 import { useOperatesAccount } from './useOperatesAccount';
 import { useJustFollowed } from './useJustFollowed';
 import { useSubscription } from './useSubscription';
 import { schemaOrgEntityType } from '@/lib/profileSchemaOrg';
-import { toElement, Embed } from '@oxy.so/bloom-language/core';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Feed types cleared from the local store when a profile turns out to be private. */
 const FEED_TYPES: FeedType[] = ['posts', 'replies', 'media', 'likes', 'reposts', 'mentions'];
@@ -471,38 +471,55 @@ export function usePersonProfileView({
           FollowButtonComponent={OxyFollowButton}
           followVerb={followVerbForAccountKind(profileData.kind)}
           interactionActions={
-            canUsePrivateApi && !isOwnProfile ? (
+            !isOwnProfile && (canUsePrivateApi || !isFederated) ? (
               <>
-                <Button
-                  iconOnly
-                  leadingIcon={subscribed ? RiNotification3Fill : RiNotification3Line}
-                  onPress={toggleSubscription}
-                  disabled={subLoading}
-                  accessibilityLabel={
-                    subscribed
-                      ? t('profile.actions.unsubscribe', {
+                {canUsePrivateApi && (
+                  <>
+                    <Button
+                      iconOnly
+                      leadingIcon={subscribed ? RiNotification3Fill : RiNotification3Line}
+                      onPress={toggleSubscription}
+                      disabled={subLoading}
+                      accessibilityLabel={
+                        subscribed
+                          ? t('profile.actions.unsubscribe', {
+                              handle,
+                              defaultValue: 'Stop notifying me about new posts from @{{handle}}',
+                            })
+                          : t('profile.actions.subscribe', {
+                              handle,
+                              defaultValue: 'Notify me about new posts from @{{handle}}',
+                            })
+                      }
+                    />
+                    {!isFederated && (
+                      <Button
+                        iconOnly
+                        renderLeadingIcon={({ size, color }) => (
+                          <RiSendPlaneFill width={size} height={size} fill={color} />
+                        )}
+                        onPress={handleDM}
+                        accessibilityLabel={t('profile.actions.messageInAllo', {
                           handle,
-                          defaultValue: 'Stop notifying me about new posts from @{{handle}}',
-                        })
-                      : t('profile.actions.subscribe', {
-                          handle,
-                          defaultValue: 'Notify me about new posts from @{{handle}}',
-                        })
-                  }
-                />
-                {!isFederated && (
+                          defaultValue: 'Message @{{handle}} in Allo',
+                        })}
+                      />
+                    )}
+                  </>
+                )}
+                <PersonProfileMoreMenu
+                  profileData={profileData}
+                  viewerOperatesAccount={operatesThisAccount}
+                >
                   <Button
                     iconOnly
-                    renderLeadingIcon={({ size, color }) => (
-                      <RiSendPlaneFill width={size} height={size} fill={color} />
-                    )}
-                    onPress={handleDM}
-                    accessibilityLabel={t('profile.actions.messageInAllo', {
+                    leadingIcon={RiMoreFill}
+                    accessibilityLabel={t('profile.actions.more', {
                       handle,
-                      defaultValue: 'Message @{{handle}} in Allo',
+                      defaultValue: 'More options for @{{handle}}',
                     })}
                   />
-                )}
+                </PersonProfileMoreMenu>
               </>
             ) : undefined
           }
@@ -519,7 +536,6 @@ export function usePersonProfileView({
             // a link to somewhere else.
             onExplainNetwork={showFediverseInfo}
             onExplainTrust={explainTrust}
-            trustBadgeVariant="seal"
             copyableHandle
             asHeading
             variant="default"
@@ -608,6 +624,7 @@ export function usePersonProfileView({
     handle,
     isFederated,
     handleDM,
+    operatesThisAccount,
   ]);
 
   const summary = useMemo(() => {
@@ -686,24 +703,6 @@ export function usePersonProfileView({
             defaultValue: "Share @{{handle}}'s profile",
           })}
         />
-        {!isOwnProfile &&
-          canUsePrivateApi &&
-          toElement(
-            ProfileMoreMenu({
-              children: Embed(
-                <Button
-                  iconOnly
-                  leadingIcon={RiMoreFill}
-                  accessibilityLabel={t('profile.actions.more', {
-                    handle,
-                    defaultValue: 'More options for @{{handle}}',
-                  })}
-                />,
-              ),
-              profileData,
-              viewerOperatesAccount: operatesThisAccount,
-            }),
-          )}
       </Button.Group>
     </>
   );

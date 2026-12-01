@@ -59,7 +59,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ oxyServices: { reputation: { rules: jest.fn() } } }),
 }));
 jest.mock('@oxy.so/core', () => ({ reputationCategoryLabel: (_l: string, id: string) => id }));
-jest.mock('@oxy.so/bloom/trust-badge', () => ({ TrustBadge: () => null }));
+jest.mock('@/components/AccountBadge', () => ({ AccountTrustBadge: () => null }));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { Text };

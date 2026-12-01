@@ -671,6 +671,8 @@
     "expand": "Abrir el editor completo"
   },
   "post": {
+    "loadFailed": "No se pudo cargar la publicación",
+    "notFound": "Publicación no encontrada",
     "restrictedNotice": "La moderación ha restringido esta publicación. Otras personas no pueden verla.",
     "threadPosition": "Publicación {{index}} de {{total}} del hilo",
     "viewConversation": "Ver conversación",
@@ -782,6 +784,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copiar detalles del error",
+      "exhausted": "El error persiste. Cierra la aplicación y vuelve a abrirla.",
       "title": "¡Ups! Algo salió mal",
       "message": "Lamentamos el inconveniente. Por favor, inténtalo de nuevo.",
       "retry": "Reintentar"
@@ -1524,6 +1528,7 @@
     "liveBadge": "VIVO"
   },
   "common": {
+    "copied": "Copiado",
     "remove": "Eliminar",
     "tryAgain": "Reintentar",
     "loadMore": "Cargar más",
@@ -2385,6 +2390,8 @@
     "title": "Notificaciones"
   },
   "poke": {
+    "action": "Dar un toque",
+    "undoAction": "Retirar el toque",
     "error": "No se pudo hacer el poke",
     "undoError": "No se pudo deshacer el poke",
     "sent": "¡Poke enviado!",

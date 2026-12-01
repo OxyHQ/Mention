@@ -664,6 +664,8 @@
     "expand": "Tam düzenleyiciyi aç"
   },
   "post": {
+    "loadFailed": "Gönderi yüklenemedi",
+    "notFound": "Gönderi bulunamadı",
     "restrictedNotice": "Bu gönderi moderasyon tarafından kısıtlandı. Diğer kişiler göremez.",
     "threadPosition": "Dizideki {{total}} gönderiden {{index}}. gönderi",
     "viewConversation": "Sohbeti görüntüle",
@@ -768,6 +770,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Hata ayrıntılarını kopyala",
+      "exhausted": "Hata devam ediyor. Uygulamayı kapatıp yeniden aç.",
       "title": "Hay aksi! Bir şeyler ters gitti",
       "message": "Yaşanan sorun için özür dileriz. Lütfen tekrar dene.",
       "retry": "Tekrar dene"
@@ -1504,6 +1508,7 @@
     "liveBadge": "CANLI"
   },
   "common": {
+    "copied": "Kopyalandı",
     "remove": "Kaldır",
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",
@@ -2359,6 +2364,8 @@
     "title": "Bildirimler"
   },
   "poke": {
+    "action": "Dürt",
+    "undoAction": "Dürtmeyi geri al",
     "error": "Dürtülemedi",
     "undoError": "Dürtme geri alınamadı",
     "sent": "Dürttün!",

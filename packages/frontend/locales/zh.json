@@ -664,6 +664,8 @@
     "expand": "打开完整编辑器"
   },
   "post": {
+    "loadFailed": "无法加载帖子",
+    "notFound": "找不到帖子",
     "restrictedNotice": "此帖子已被审核限制，其他人无法看到。",
     "threadPosition": "帖子串中的第 {{index}} / {{total}} 条帖子",
     "viewConversation": "查看对话",
@@ -768,6 +770,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "复制错误详情",
+      "exhausted": "错误持续发生。请关闭应用后重新打开。",
       "title": "糟糕！出了点问题",
       "message": "给你带来不便，敬请谅解。请重试。",
       "retry": "重试"
@@ -1504,6 +1508,7 @@
     "liveBadge": "直播中"
   },
   "common": {
+    "copied": "已复制",
     "remove": "移除",
     "tryAgain": "重试",
     "loadMore": "加载更多",
@@ -2359,6 +2364,8 @@
     "title": "通知"
   },
   "poke": {
+    "action": "戳一下",
+    "undoAction": "撤销戳一下",
     "error": "戳一戳失败",
     "undoError": "撤销戳一戳失败",
     "sent": "已戳！",

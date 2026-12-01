@@ -44,6 +44,13 @@ test('profile stats show the join year and link it to About', async ({ page, can
   expect(
     await badge.evaluate((element) => [...element.children].map((child) => child.localName)),
   ).toEqual(['svg']);
+  const poke = page.getByRole('menuitem', { name: 'Poke', exact: true });
+  const more = page.getByRole('button', { name: `More options for @${handle}`, exact: true });
+  await expect(page.getByRole('button', { name: 'Poke', exact: true })).toHaveCount(0);
+  await more.click();
+  await expect(poke).toBeVisible();
+  await more.press('Escape');
+  await expect(poke).not.toBeVisible();
   const promo = page.getByTestId('sign-in-banner').filter({ visible: true });
   await expect(promo.getByRole('button')).toHaveCount(1);
   await expect(promo.getByRole('button', { name: 'Create account' })).toBeVisible();
