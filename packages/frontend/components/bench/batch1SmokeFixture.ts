@@ -18,8 +18,8 @@ import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { UserSettingsResponse } from '@/lib/viewerSettings';
 import { topicFollowUri } from '@/services/followGraph';
 
-const NOW = Date.parse('2026-11-30T12:00:00Z');
-const hoursAgo = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
+export const NOW = Date.parse('2026-11-30T12:00:00Z');
+export const hoursAgo = (hours: number) => new Date(NOW - hours * 3_600_000).toISOString();
 
 /**
  * The viewer the smoke screen signs in as. An organization, so the supervision gate in front of
@@ -32,17 +32,17 @@ export const SMOKE_VIEWER = {
   kind: 'organization',
 } as unknown as User;
 
-function person(id: string, username: string, displayName: string, color?: string): User {
+export function person(id: string, username: string, displayName: string, color?: string): User {
   return { id, username, name: { displayName }, kind: 'personal', color } as unknown as User;
 }
 
-const ANA = person('smoke-ana', 'ana', 'Ana Ruiz', '#e11d48');
-const LUIS = person('smoke-luis', 'luis', 'Luis Pérez', '#2563eb');
-const MEI = person('smoke-mei', 'mei', 'Mei Chen', '#16a34a');
-const OMAR = person('smoke-omar', 'omar', 'Omar Haddad', '#d97706');
-const SARA = person('smoke-sara', 'sara', 'Sara Lind', '#7c3aed');
+export const ANA = person('smoke-ana', 'ana', 'Ana Ruiz', '#e11d48');
+export const LUIS = person('smoke-luis', 'luis', 'Luis Pérez', '#2563eb');
+export const MEI = person('smoke-mei', 'mei', 'Mei Chen', '#16a34a');
+export const OMAR = person('smoke-omar', 'omar', 'Omar Haddad', '#d97706');
+export const SARA = person('smoke-sara', 'sara', 'Sara Lind', '#7c3aed');
 
-const postUser = (user: User): PostUser => ({
+export const postUser = (user: User): PostUser => ({
   id: user.id,
   username: user.username ?? '',
   name: { displayName: user.name?.displayName },
@@ -162,11 +162,12 @@ const SETTINGS: UserSettingsResponse = {
 } as UserSettingsResponse;
 
 /**
- * The smoke screen's own React Query client, every query its views read already answered.
- * Nothing refetches on mount, focus or reconnect, and nothing retries: the screen reads no network
- * unless the tester presses something that writes.
+ * A smoke screen's own React Query client, before any answer is seeded. Nothing refetches on
+ * mount, focus, reconnect or interval, and nothing retries: a seeded query is never read again,
+ * whatever its own options say, so the screen reads no network unless the tester presses
+ * something that writes. A query left unseeded still reads once (and the smoke test sees it).
  */
-export function createSmokeQueryClient(): QueryClient {
+export function newSmokeQueryClient(): QueryClient {
   const client = new QueryClient({
     defaultOptions: {
       queries: {
@@ -180,6 +181,24 @@ export function createSmokeQueryClient(): QueryClient {
       mutations: { retry: false },
     },
   });
+  // A view's own options (a 30-second `refetchInterval`, `staleTime: 0`) win over the client's
+  // defaults; these win over the view's.
+  const resolve = client.defaultQueryOptions.bind(client);
+  client.defaultQueryOptions = ((options: Parameters<typeof resolve>[0]) => ({
+    ...resolve(options),
+    staleTime: Number.POSITIVE_INFINITY,
+    refetchInterval: false,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    retry: false,
+  })) as typeof client.defaultQueryOptions;
+  return client;
+}
+
+/** The batch 1 screen's client, every query its views read already answered. */
+export function createSmokeQueryClient(): QueryClient {
+  const client = newSmokeQueryClient();
   const viewer = SMOKE_VIEWER.id;
 
   for (const total of FOLLOWED_BY_TOTALS) {
