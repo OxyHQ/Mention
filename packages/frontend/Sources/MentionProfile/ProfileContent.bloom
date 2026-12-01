@@ -66,8 +66,8 @@ public struct ProfileIdentity: View, Equatable {
 }
 
 /// Everything between the avatar row and the tab strip (`ProfileContent`): the identity, the
-/// counts (hidden on a private profile that isn't the reader's), the bio, the link pills and the
-/// meta line.
+/// counts (hidden on a private profile that isn't the reader's), the bio, the link pills, the
+/// meta line and the communities.
 public struct ProfileContent: View {
   let user: ProfileUser
   var design: ProfileDesign? = none
@@ -122,6 +122,9 @@ public struct ProfileContent: View {
         createdAt: facts.createdAt,
         onAboutPress: onAboutPress,
       )
+      if !isPrivate || isOwnProfile {
+        ProfileCommunities(communities: profileCommunities(user), onOpen: onLink)
+      }
     }
     .padding(.horizontal, .lg)
     .padding(.bottom, .lg)

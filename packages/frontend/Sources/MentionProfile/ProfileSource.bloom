@@ -98,6 +98,9 @@ public struct ProfileUser: Codable, Equatable {
   /// The reputation percentage, 0 to 100; absent when unknown.
   public var trustScore: Double? = none
   public var primaryLocation: String? = none
+  /// The communities the account belongs to (`useProfileData`'s `communities`). No server sends it
+  /// today, so the section draws nothing, as on the web.
+  public var communities: [ProfileCommunity]? = none
 }
 
 /// `GET /profile/by-handle`'s answer: none for every way of having nothing to show.
