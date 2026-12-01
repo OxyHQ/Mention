@@ -121,7 +121,7 @@ test('profile history returns directly between the routes the visitor opened', a
   expect(candidate.scriptErrors).toEqual([]);
 });
 
-test('the circular sidebar compose action follows the profile color scope', async ({
+test('the sidebar compose action stays rounded and follows the profile color scope', async ({
   page,
   candidate,
 }) => {
@@ -155,7 +155,7 @@ test('the circular sidebar compose action follows the profile color scope', asyn
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeVisible();
   await expect.poll(logoFill).not.toBe(homeColor);
   await expect(action).toHaveCSS('background-color', await logoFill());
-  const isCircular = () =>
+  const shape = () =>
     action.evaluate((element) => {
       const { width, height } = element.getBoundingClientRect();
       const corners = getComputedStyle(element);
@@ -167,12 +167,15 @@ test('the circular sidebar compose action follows the profile color scope', asyn
           corners.borderBottomLeftRadius,
         ].map(Number.parseFloat),
       );
-      return Math.abs(width - height) < 1 && radius >= height / 2;
+      if (radius < height / 2) return 'squared';
+      return Math.abs(width - height) < 1 ? 'circle' : 'pill';
     });
-  await expect.poll(isCircular).toBe(true);
+  await expect(action.getByText('New Post', { exact: true })).toBeVisible();
+  await expect.poll(shape).toBe('pill');
   await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible();
-  await expect.poll(isCircular).toBe(true);
+  await expect(action.getByText('New Post', { exact: true })).toHaveCount(0);
+  await expect.poll(shape).toBe('circle');
   expect(candidate.servedPaths).toContain('/@sidebar-color-fixture');
 });
 
