@@ -1,0 +1,160 @@
+import { EMOJI_CATEGORIES, MAX_RECENT_EMOJIS } from "@/utils/emojiData"
+import { chunk } from "@oxy.so/utils/text"
+import { default as AsyncStorage } from "@react-native-async-storage/async-storage"
+import { JSON } from "js"
+import { View, Text, StyleSheet, ScrollView, type ScrollViewInstance } from "react-native"
+
+#if os(web)
+private let isWeb = true
+#else
+private let isWeb = false
+#endif
+
+private let RECENT_EMOJIS_KEY = "@mention/recent_emojis"
+
+private let NUM_COLUMNS = 8
+
+private let styles = StyleSheet.create(emojiText: { fontSize: isWeb ? 28 : 26 })
+
+public struct EmojiPickerSheet: View {
+  let onClose: () -> Unit
+  let onSelectEmoji: (String) -> Unit
+  @State private var activeCategory = "smileys"
+  @State private var recentEmojis: [String] = []
+  @State private var scrollViewRef = ViewRef<ScrollViewInstance>()
+  @State private var sectionOffsets: Ref<[String: Float]> = Ref([:])
+
+  // Load recent emojis from storage
+
+  func saveRecentEmoji(_ emoji: String) async {
+    do {
+      let updated = [emoji, ..recentEmojis.filter { e in e != emoji }][0..<MAX_RECENT_EMOJIS]
+      recentEmojis = updated
+      try await AsyncStorage.setItem(RECENT_EMOJIS_KEY, JSON.stringify(updated))
+    } catch {
+
+      // Silently ignore storage errors
+    }
+  }
+
+  func handleEmojiPress(_ emoji: String) {
+    onSelectEmoji(emoji)
+    task { try await saveRecentEmoji(emoji) }
+    onClose()
+  }
+
+  // Build categories with recent emojis populated
+  let categories = EMOJI_CATEGORIES
+    .map { cat in
+      if cat.id == "recent" { return { ..cat, emojis: recentEmojis } }
+      return cat
+    }
+    .filter { cat in cat.emojis.count > 0 }
+
+  func handleCategoryPress(_ categoryId: String) {
+    activeCategory = categoryId
+    let offset = sectionOffsets.value[categoryId]
+    if offset != none && scrollViewRef != none {
+      scrollViewRef!.scrollTo(y: offset, animated: true)
+    }
+  }
+
+  func handleSectionLayout(_ categoryId: String, _ y: Float) {
+    sectionOffsets.value[categoryId] = y
+  }
+
+  var body: some View {
+    View(className: "flex-1 min-h-[350px] bg-background") {
+      Header(String(localized: "compose.emoji.title", defaultValue: "Emojis"))
+      .safeArea(false)
+      .toolbar(
+        Button(Icon(.close))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress(onClose)
+          .label(String(localized: "common.close", defaultValue: "Close")),
+      )
+      .inPage()
+      ScrollView(
+        // Category tabs
+        horizontal: true,
+        showsHorizontalScrollIndicator: false,
+        contentContainerStyle: { paddingHorizontal: 8, gap: 4 },
+        className: "border-b border-border max-h-[48px]",
+      ) {
+        for cat in categories {
+          VStack { RawText(cat.icon).font(.xl).leading("28px") }
+          .padding(.horizontal, "10")
+          .padding(.vertical, "10")
+          .border(activeCategory == cat.id ? .primary : .transparent, .thick, .bottom)
+          .onPress { handleCategoryPress(cat.id) }
+          .pressFade()
+          .id(cat.id)
+        }
+      }
+      ScrollView(
+        // Emoji grid
+        ref: scrollViewRef,
+        showsVerticalScrollIndicator: false,
+        contentContainerStyle: { paddingBottom: 16 },
+      ) {
+        for cat in categories {
+          let rows = chunk(cat.emojis, NUM_COLUMNS)
+          VStack {
+            VStack {
+              RawText(cat.name)
+              .font(.sm)
+              .weight(.semibold)
+              .textCase(.uppercase)
+              .tracking(.wide)
+              .foregroundStyle(.muted)
+            }
+            .padding(.horizontal, .lg)
+            .padding(.top, .md)
+            .padding(.bottom, "6")
+            for (rowIndex, row) in rows.enumerated() {
+              HStack {
+                for (colIndex, emoji) in row.enumerated() {
+                  VStack { Text(style: styles.emojiText) { emoji } }
+                  .aspectRatio(1)
+                  .justify(.center)
+                  .align(.center)
+                  .grow()
+                  .onPress { handleEmojiPress(emoji) }
+                  .pressFade("60")
+                  .id("\(cat.id)-\(rowIndex)-\(colIndex)")
+                }
+                // Fill remaining cells to maintain grid alignment
+                if row.count < NUM_COLUMNS {
+                  for (i, _) in (0..<(NUM_COLUMNS - row.count)).enumerated() {
+                    VStack().aspectRatio(1).justify(.center).align(.center).grow().id("pad-\(i)")
+                  }
+                }
+              }
+              .padding(.horizontal, .sm)
+              .id(rowIndex)
+            }
+          }
+          .onLayout { e in handleSectionLayout(cat.id, e.nativeEvent.layout.y) }
+          .id(cat.id)
+        }
+      }
+    }
+    .onAppear {
+      let loadRecent = {
+        do {
+          let stored = try await AsyncStorage.getItem(RECENT_EMOJIS_KEY)
+          if stored != none && !stored.isEmpty {
+            let parsed: [String] = JSON.parse(stored)
+            recentEmojis = parsed
+          }
+        } catch {
+
+          // Silently ignore storage errors
+        }
+      }
+      task { try await loadRecent() }
+    }
+  }
+}

@@ -45,6 +45,7 @@ import { invalidateProfileCounts } from '@/stores/profileCountsInvalidation';
 import { postPermalink } from '@/utils/postPermalink';
 import { PostLaneSubmenu, PostReplySettingsSubmenu, PostSourcesSubmenu } from './PostMenuSubmenus';
 import { savePostSettings } from './postSettings';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The post overflow menu, built when the reader PRESSES "⋯" — never per row.
@@ -64,7 +65,14 @@ import { savePostSettings } from './postSettings';
  * and only the actions a reader picks should cost their service graphs.
  */
 const ReportModal = lazy(() =>
-  import('@/components/report/ReportModal').then((m) => ({ default: m.ReportModal })),
+  import('@/components/report/ReportModal.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ReportModal> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ReportModal>[number]>,
+    ) =>
+      toElement((m.ReportModal as (...args: unknown[]) => ReturnType<typeof m.ReportModal>)(props)),
+  })),
 );
 const AddToListSheet = lazy(() =>
   import('@/components/Lists/AddToListSheet').then((m) => ({ default: m.AddToListSheet })),

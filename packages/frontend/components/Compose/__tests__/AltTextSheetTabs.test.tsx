@@ -1,6 +1,7 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import AltTextSheet from '../AltTextSheet';
+import { AltTextSheet } from '../AltTextSheet.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The alt-text sheet's language tabs, and the tint that made one invisible.
@@ -59,14 +60,16 @@ function renderSheet() {
   let created: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     created = TestRenderer.create(
-      <AltTextSheet
-        imageUrl="https://example.invalid/x.png"
-        languageTags={['en', 'es-ES']}
-        initialTag="en"
-        getAlt={() => ''}
-        onSave={() => {}}
-        onClose={() => {}}
-      />,
+      toElement(
+        AltTextSheet({
+          imageUrl: 'https://example.invalid/x.png',
+          languageTags: ['en', 'es-ES'],
+          initialTag: 'en',
+          getAlt: () => '',
+          onSave: () => {},
+          onClose: () => {},
+        }),
+      ),
     );
   });
   if (!created) throw new Error('AltTextSheet failed to render');

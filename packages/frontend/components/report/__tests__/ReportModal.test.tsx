@@ -1,7 +1,8 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { TouchableOpacity } from 'react-native';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
-import ReportModal from '../ReportModal';
+import { ReportModal } from '../ReportModal.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { defaultValue: string }) => options?.defaultValue ?? key,
@@ -19,7 +20,9 @@ it('exposes named buttons and the submit disabled state until a reason is chosen
   let tree: TestRenderer.ReactTestRenderer | undefined;
   const onSubmit = jest.fn();
   act(() => {
-    tree = TestRenderer.create(<ReportModal visible onClose={() => {}} onSubmit={onSubmit} />);
+    tree = TestRenderer.create(
+      toElement(ReportModal({ visible: true, onClose: () => {}, onSubmit })),
+    );
   });
   if (!tree) throw new Error('Report did not render');
   const buttons = tree.root.findAllByType(TouchableOpacity);
