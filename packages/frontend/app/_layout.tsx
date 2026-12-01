@@ -5,7 +5,7 @@ import { registerChunkErrorRecovery } from '@/lib/chunkReload';
 import NetInfo from '@react-native-community/netinfo';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
-import { useEffect, useState } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { BloomNativeWindTheme } from '@/components/BloomNativeWindTheme';
@@ -50,6 +50,7 @@ import { registerSocketBfcacheRelease } from '@/lib/socketBfcache';
 import { initializeWebTelemetry } from '@/lib/webTelemetry';
 import { registerPendingDocuments } from '@/stores/pendingDocuments';
 import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
+import { SMOKE_SCREEN } from '@/config';
 
 // Styles
 import '../global.css';
@@ -67,6 +68,15 @@ startHomeFeedBootRead();
 // and register web chunk recovery before the first route can lazy-load.
 enableFreeze(true);
 registerChunkErrorRecovery();
+
+// A batch smoke screen (`components/bench/Batch<N>SmokeEntry`). The flag is compared inline so a
+// build without it folds each `require` away, and its screen with it.
+const SmokeEntry: ComponentType | null =
+  process.env.EXPO_PUBLIC_SMOKE === 'batch1'
+    ? require('../components/bench/Batch1SmokeEntry').Batch1SmokeEntry
+    : process.env.EXPO_PUBLIC_SMOKE === 'batch3'
+      ? require('../components/bench/Batch3SmokeEntry').Batch3SmokeEntry
+      : null;
 
 // NATIVE ONLY: hold the OS splash until the route tree has laid out — released by
 // <NativeSplashRelease> below, its only owner — making the held OS splash the single
@@ -196,7 +206,8 @@ export default function RootLayout() {
           <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
             {appIsReady ? (
               <>
-                {Platform.OS !== 'web' && (
+                {/* The smoke screen asks nothing of the device: no permission prompt. */}
+                {Platform.OS !== 'web' && !SMOKE_SCREEN && (
                   <NotificationPermissionGate
                     permission={notificationPermission}
                     storage={AsyncStorage}
@@ -222,6 +233,7 @@ export default function RootLayout() {
                     <MentionAskProvider askRef={aliaRef}>
                       <OverlayInertBoundary>
                         <AuthRouter />
+                        {SmokeEntry ? <SmokeEntry /> : null}
                       </OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />
