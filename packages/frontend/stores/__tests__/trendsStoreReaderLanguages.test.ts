@@ -10,6 +10,11 @@ jest.mock('@/utils/api', () => ({
   api: { get: jest.fn(() => Promise.resolve({ data: { trending: [], summary: '' } })) },
 }));
 
+/** The read a language change starts runs on its own; let its settled promises run. */
+async function flushMicrotasks() {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+}
+
 beforeEach(() => {
   useTrendsStore.getState().resetViewerState();
   useTrendsStore.setState({ readerLanguages: [] });
@@ -33,7 +38,7 @@ it('retries a previous failed read when the language changes', async () => {
   await useTrendsStore.getState().fetchTrends();
   expect(useTrendsStore.getState().error).toBe('offline');
   useTrendsStore.getState().setReaderLanguages(['es']);
-  await Promise.resolve();
+  await flushMicrotasks();
   expect(api.get).toHaveBeenCalledTimes(2);
   expect(useTrendsStore.getState().hasFetched).toBe(true);
 });
@@ -69,7 +74,7 @@ it('settles loading if the replacement language request fails', async () => {
     .mockRejectedValueOnce(new Error('offline'));
   const oldRequest = useTrendsStore.getState().fetchTrends();
   useTrendsStore.getState().setReaderLanguages(['es']);
-  await Promise.resolve();
+  await flushMicrotasks();
   expect(useTrendsStore.getState().isLoading).toBe(false);
   expect(useTrendsStore.getState().error).toBe('offline');
   resolveOld({ data: { trending: [{ name: 'old' }] } });

@@ -1,0 +1,189 @@
+// The trends every surface shows: the rail, Explore's trending tab, Search's idle trends, the feed's
+// interstitial and a term's page. One app-wide store on the web (React and the DOM) and Android;
+// TS reads it through `stores/trendsStore.ts`, its facade.
+//
+// Realtime freshness comes from the `trends:updated` socket signal (`refreshAfterUpdate`); the
+// poll is a slow safety net for when the socket is down, kept running while any surface holds a
+// lease on it (`startPolling`).
+
+/// How often a shown list is read again while the socket is quiet.
+private let trendsPollInterval: Duration = .minutes(5)
+
+@Observable
+public final class TrendsStore {
+  /// The app's one store.
+  public static let shared = TrendsStore()
+
+  public private(set) var trends: [Trend] = []
+  public private(set) var summary: String = ""
+  /// A read the reader waits on is in flight (a silent refresh never sets it).
+  public private(set) var isLoading: Bool = false
+  public private(set) var hasFetched: Bool = false
+  /// The message of the last read the reader waited on that failed; `none` once one succeeds.
+  public private(set) var error: String? = none
+  public private(set) var hiddenTrendIds: [String] = []
+  /// The reader's content languages (ISO 639-1), which select the list server-side. Held here,
+  /// not passed per read, because the poll reads on its own: a per-read argument would give the
+  /// first read the reader's languages and every refresh after it none.
+  public private(set) var readerLanguages: [String] = []
+
+  /// How the list is read. TS's facade reads with the app's `api` client (its interceptors and the
+  /// tests' mock); elsewhere `GET /trending` with Mention's public client.
+  @ObservationIgnored public var reader: ([String]) async throws -> TrendsPage = { languages in
+    try await fetchTrends(
+      client: mentionPublicClient(language: languages.first ?? ""),
+      limit: 10,
+      languages: languages,
+    )
+  }
+
+  // An account switch (`resetViewerState`) moves the epoch: a read started for the previous
+  // viewer changes nothing. Overlapping reads for one viewer and language set can finish out of
+  // order: the newest successful read is kept, and an older success is not dropped merely because
+  // a later read started and then failed.
+  @ObservationIgnored private var viewerEpoch = 0
+  @ObservationIgnored private var nextRequestId = 0
+  @ObservationIgnored private var lastSuccessfulRequestId = 0
+  @ObservationIgnored private var lastVisibleErrorRequestId = 0
+  @ObservationIgnored private var visibleRequestId: Int? = none
+  @ObservationIgnored private var inFlight: [Int] = []
+  // Lease ids keep a late stop from a previous viewer off the new viewer's count.
+  @ObservationIgnored private var pollLeases: [Int] = []
+  @ObservationIgnored private var nextLeaseId = 1
+  @ObservationIgnored private var poll: Task<Unit>? = none
+
+  /// Whether any surface asked for trends: only then do a language change and a reconnect read.
+  private var hasRequested: Bool {
+    hasFetched || error != none || !inFlight.isEmpty || !pollLeases.isEmpty
+  }
+
+  /// Set by the identity boundary; reads again only when the set really changed, and only when a
+  /// list was already asked for (not because the app's language arrived at startup).
+  public func setReaderLanguages(_ languages: [String]) {
+    // Deduplicated, in the reader's order of preference (Translate reads the first as primary);
+    // `GET /trending` reduces, sorts and caps them for its shared cache key.
+    var next: [String] = []
+    for tag in languages {
+      let trimmed = tag.trimmed()
+      if !trimmed.isEmpty && !next.contains(trimmed) { next.append(trimmed) }
+    }
+    if next == readerLanguages { return }
+    let needsRefresh = hasRequested
+    readerLanguages = next
+    if needsRefresh {
+      let silent = !isLoading
+      _ = Task.run { _ in await self.fetchTrends(silent: silent) }
+    }
+  }
+
+  /// Reads the list. A silent read (the poll, the socket) never shows a spinner or an error; an
+  /// unchanged answer changes nothing, so no reader draws again.
+  public func fetchTrends(silent: Bool = false) async {
+    let epoch = viewerEpoch
+    let languages = readerLanguages
+    nextRequestId += 1
+    let requestId = nextRequestId
+    inFlight.append(requestId)
+    if !silent {
+      visibleRequestId = requestId
+      isLoading = true
+      self.error = none
+    }
+    defer {
+      inFlight = inFlight.filter { $0 != requestId }
+      if settleVisible(epoch, requestId) && isLoading { isLoading = false }
+    }
+    do {
+      let page = try await reader(languages)
+      if epoch != viewerEpoch || languages != readerLanguages || requestId < lastSuccessfulRequestId { return }
+      lastSuccessfulRequestId = requestId
+      let clearError = self.error != none && requestId > lastVisibleErrorRequestId
+      // A later successful silent read supersedes the visible one too: that one can no longer
+      // commit, so it must not hold a spinner open if its request stalls.
+      if let visible = visibleRequestId, visible <= requestId { visibleRequestId = none }
+      if page.trends != trends { trends = page.trends }
+      if page.summary != summary { summary = page.summary }
+      isLoading = visibleRequestId != none
+      hasFetched = true
+      if clearError { self.error = none }
+    } catch {
+      let superseded = requestId < lastSuccessfulRequestId || requestId < lastVisibleErrorRequestId
+      if epoch != viewerEpoch || languages != readerLanguages || superseded { return }
+      if !silent && settleVisible(epoch, requestId) {
+        lastVisibleErrorRequestId = requestId
+        self.error = error.localizedDescription
+        isLoading = false
+      }
+    }
+  }
+
+  /// The `trends:updated` socket signal: a new batch, read only where a list was asked for.
+  public func refreshAfterUpdate() {
+    if hasRequested { _ = Task.run { _ in await self.fetchTrends(silent: true) } }
+  }
+
+  /// After the socket reconnects: every broadcast in between was missed, so the WHOLE list is read
+  /// again (the series never develops gaps; there is no delta path). A client that never read one
+  /// has nothing stale, which keeps the reconnect storm off the API.
+  public func resyncAfterReconnect() {
+    if !hasFetched { return }
+    _ = Task.run { _ in await self.fetchTrends(silent: true) }
+  }
+
+  /// Holds the poll: the first lease reads now and every five minutes after, silently; the poll
+  /// stops when the last lease is given back (`stopPolling`). Returns the lease.
+  public func startPolling() -> Int {
+    let lease = nextLeaseId
+    nextLeaseId += 1
+    pollLeases.append(lease)
+    if poll != none { return lease }
+    _ = Task.run { _ in await self.fetchTrends() }
+    poll = Task.run { signal in
+      while true {
+        try await sleep(for: trendsPollInterval, cancellation: signal)
+        await self.fetchTrends(silent: true)
+      }
+    }
+    return lease
+  }
+
+  /// Gives a lease back; the poll stops with the last one.
+  public func stopPolling(_ lease: Int) {
+    pollLeases = pollLeases.filter { $0 != lease }
+    if !pollLeases.isEmpty { return }
+    stopPoll()
+  }
+
+  /// Hides a trend for this viewer on every surface.
+  public func hideTrend(_ id: String) {
+    if id.isEmpty || hiddenTrendIds.contains(id) { return }
+    hiddenTrendIds = hiddenTrendIds + [id]
+  }
+
+  /// A new viewer: nothing of the previous one's list, hides, reads or poll carries over.
+  public func resetViewerState() {
+    viewerEpoch += 1
+    visibleRequestId = none
+    pollLeases = []
+    inFlight = []
+    stopPoll()
+    trends = []
+    summary = ""
+    isLoading = false
+    hasFetched = false
+    error = none
+    hiddenTrendIds = []
+  }
+
+  private func stopPoll() {
+    if let running = poll { running.cancel() }
+    poll = none
+  }
+
+  /// Whether `requestId` is still the read the reader waits on, for this viewer; it stops being so.
+  private func settleVisible(_ epoch: Int, _ requestId: Int) -> Bool {
+    if epoch != viewerEpoch || visibleRequestId != requestId { return false }
+    visibleRequestId = none
+    return true
+  }
+}

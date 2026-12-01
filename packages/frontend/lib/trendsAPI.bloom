@@ -17,12 +17,31 @@ private struct TrendApiItem: Codable {
   var status: String? = none
   var authorCount: Double? = none
   var actors: [TrendActor]? = none
-  /// Recent `volume`, oldest first; one that does not decode drops the read.
-  var series: [Double]? = none
+  /// Recent `volume`, oldest first; kept only when it is an array of finite numbers.
+  var series: TrendSeries? = none
   var score: Double? = none
   var rank: Double? = none
   var calculatedAt: String? = none
   var updatedAt: String? = none
+}
+
+/// A trend's `series` as the wire sends it. The sparkline turns the points straight into SVG
+/// coordinates, so one `null`, `NaN` or string would poison the whole line rather than one point:
+/// anything but an array of finite numbers drops the series (the row draws no chart), never the
+/// read (the store's `parseSeries`).
+private struct TrendSeries: Equatable {
+  let points: [Double]?
+
+  static func decode(_ value: JSONValue, _ at: String) -> TrendSeries {
+    do {
+      let points = try Array.decode(value, at, Double.decode)
+      return TrendSeries(points: points.allSatisfy { $0.isFinite } ? points : none)
+    } catch {
+      return TrendSeries(points: none)
+    }
+  }
+
+  static func encode(_ value: TrendSeries) -> JSONValue { Array.encode(value.points ?? [], Double.encode) }
 }
 
 private struct TrendsApiResponse: Codable {
@@ -30,6 +49,26 @@ private struct TrendsApiResponse: Codable {
   var summary: String? = none
   /// The batch token, at the top level because it names the batch.
   var recId: String? = none
+}
+
+/// The handle an account is shown and routed by (`@oxy.so/core`'s `getNormalizedUserHandle`): the
+/// username without its leading `@`, `user@instance` for a federated one, none for a route-like value.
+public func normalizedUserHandle(_ actor: TrendActor) -> String? {
+  func part(_ value: String?) -> String? {
+    guard let value else { return none }
+    var trimmed = value.trimmed()
+    while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
+    if trimmed.isEmpty || trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#") {
+      return none
+    }
+    return trimmed
+  }
+  guard let username = part(actor.username) else { return none }
+  let federated = actor.isFederated == true || actor.type == "federated"
+  if federated, let instance = part(actor.instance), !username.contains("@") {
+    return "\(username)@\(instance)"
+  }
+  return username
 }
 
 /// One read of the trends: the list, the batch's summary line and its token.
@@ -68,7 +107,7 @@ private func trendOf(_ item: TrendApiItem, recId: String?) -> Trend {
     momentum: item.momentum ?? 0,
     direction: trendDirection(item.momentum ?? 0),
     recId: recId,
-    series: item.series,
+    series: item.series?.points,
     hashtag: type == .hashtag ? "#\(item.name)" : item.name,
     score: item.score ?? 0,
     rank: item.rank ?? 0,
@@ -87,7 +126,19 @@ public func fetchTrends(
   if let limit { query["limit"] = "\(limit)" }
   if !languages.isEmpty { query["lang"] = languages.joined(separator: ",") }
   let response = try await client.get("trending", as: TrendsApiResponse.self, query: query)
-  return TrendsPage(
+  return trendsPageOf(response)
+}
+
+/// `GET /trending`'s body as another client read it (TS's `api`, `stores/trendsStore.ts`), mapped
+/// as `fetchTrends` maps it.
+public func trendsPage(from body: JSONValue) throws -> TrendsPage {
+  let codec: Codec<TrendsApiResponse> = TrendsApiResponse.self
+  let decode = codec.decode
+  return trendsPageOf(try decode(body, "trending"))
+}
+
+private func trendsPageOf(_ response: TrendsApiResponse) -> TrendsPage {
+  TrendsPage(
     trends: (response.trending ?? []).map { trendOf($0, recId: response.recId) },
     summary: response.summary ?? "",
     recId: response.recId,

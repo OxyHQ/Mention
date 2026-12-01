@@ -18,7 +18,11 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   useTheme: () => ({ colors: { textSecondary: '#777' } }),
 }));
 jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: 'skeleton-box' }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'text' }));
+// The rest of typography stays real: the store's `.bloom` runtime reads it as it loads.
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'text',
+}));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'button' }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/hooks/useTrendNavigation', () => ({
