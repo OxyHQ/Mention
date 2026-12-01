@@ -124,6 +124,12 @@ test('pages.json is checked', () => {
       pages: [{ name: 'about', view: 'Pages/About', path: '/about', knownDifferences: [''] }],
     });
     assert.throws(() => readPages(file), /knownDifferences/);
+    write({ pages: [{ name: 'about', view: 'Pages/About', path: '/about', layout: 'Shell' }] });
+    assert.throws(() => readPages(file), /layout/);
+    write({
+      pages: [{ name: 'about', view: 'Pages/About', path: '/about', layout: 'Shell/MentionShell' }],
+    });
+    assert.equal(readPages(file).pages[0].layout, 'Shell/MentionShell');
     write({
       pages: [
         {

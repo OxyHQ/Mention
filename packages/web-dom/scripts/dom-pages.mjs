@@ -11,7 +11,9 @@ const VIEW = /^[A-Z][A-Za-z0-9]*\/[A-Z][A-Za-z0-9]*$/;
 
 /**
  * `pages.json`, checked: `pages` are served in production when switched on; `fixtures` are
- * built only by the gate and never routed. A page's `knownDifferences` are the behaviours
+ * built only by the gate and never routed. A page's `layout` (`Module/Shell`) is the app shell
+ * it draws inside (`bloom build … --layout`), as the React route draws inside `AppShell`; a
+ * page without one fills the document. A page's `knownDifferences` are the behaviours
  * it accepts as different from its React route, each said in a sentence and printed with
  * every gate run (the account buttons, for one: on React they open the Oxy dialog in
  * place; a DOM page links to `/signin` and `/signup`, Mention #2291).
@@ -32,6 +34,8 @@ export function readPages(file) {
     )
       failures.push(`${where}: path ${JSON.stringify(entry?.path)}`);
     if (seen.has(entry?.name)) failures.push(`${where}: ${entry.name} is named twice`);
+    if (entry?.layout !== undefined && !VIEW.test(entry.layout))
+      failures.push(`${where}: layout ${JSON.stringify(entry.layout)}`);
     const differences = entry?.knownDifferences ?? [];
     if (
       !Array.isArray(differences) ||

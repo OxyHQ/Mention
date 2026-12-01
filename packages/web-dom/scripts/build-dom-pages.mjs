@@ -72,23 +72,24 @@ function appCompiler() {
 }
 
 /** `bloom build web --renderer dom`, with the app's compiler. */
-function bloomBuild(compiler, view, development) {
-  const args = [compiler, 'build', 'web', '--renderer', 'dom', '--view', view];
+function bloomBuild(compiler, page, development) {
+  const args = [compiler, 'build', 'web', '--renderer', 'dom', '--view', page.view];
+  if (page.layout) args.push('--layout', page.layout);
   if (development) args.push('--dev');
   const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit' });
-  if (result.status !== 0) throw new Error(`${view}: bloom build web --renderer dom failed`);
+  if (result.status !== 0) throw new Error(`${page.view}: bloom build web --renderer dom failed`);
 }
 
 /** Builds one page into `<dist>/_dom/<name>/` and returns what the report records of it. */
 function buildPage(page, dist, shell, compiler) {
-  bloomBuild(compiler, page.view, true);
+  bloomBuild(compiler, page, true);
   const modules = bundledModules(readFileSync(join(BUILT, 'entry.js'), 'utf8'));
   if (modules.length === 0)
     throw new Error(`${page.name}: no module list in the development bundle`);
   const react = reactModules(modules);
   if (react.length) throw new Error(`${page.name}: React is in the bundle: ${react.join(', ')}`);
 
-  bloomBuild(compiler, page.view, false);
+  bloomBuild(compiler, page, false);
   const out = join(dist, '_dom', page.name);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -131,6 +132,7 @@ function buildPage(page, dist, shell, compiler) {
     name: page.name,
     path: page.path,
     view: page.view,
+    layout: page.layout ?? null,
     knownDifferences: page.knownDifferences ?? [],
     jsBytes,
     jsGzipBytes,
