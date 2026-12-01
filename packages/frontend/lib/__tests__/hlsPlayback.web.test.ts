@@ -42,7 +42,9 @@ jest.mock('hls.js', () => {
       static Events: { ERROR: string } = { ERROR: 'error' };
       url?: string;
       private onError?: (event: string, data: { fatal: boolean }) => void;
-      attachMedia = jest.fn(() => mockAttachMedia(this));
+      attachMedia: jest.Mock<void, [HTMLVideoElement]> = jest.fn(
+        (_element: HTMLVideoElement): void => mockAttachMedia(this),
+      );
       loadSource = jest.fn((source: string) => {
         this.url = source;
       });
