@@ -21,12 +21,24 @@ public struct TrendsWidget: View {
     let client = mentionPublicClient(language: locale.identifier)
     if trend.type == "person" {
       guard let handle = trendPersonHandle(trend) else { return }
-      reportTrendPress(client: client, type: "person", surface: "widget", rank: position, recId: trend.recId)
+      reportTrendPress(
+        client: client,
+        type: "person",
+        surface: "widget",
+        rank: position,
+        recId: trend.recId,
+      )
       navigate("/@\(handle)")()
       return
     }
     if trend.text.isBlank { return }
-    reportTrendPress(client: client, type: trend.type, surface: "widget", rank: position, recId: trend.recId)
+    reportTrendPress(
+      client: client,
+      type: trend.type,
+      surface: "widget",
+      rank: position,
+      recId: trend.recId,
+    )
     navigate("/t/[name]", name: trend.text)()
   }
 
@@ -35,67 +47,67 @@ public struct TrendsWidget: View {
     let shown = Array(visible.prefix(maxTrendsDisplayed))
     // A settled read with nothing to show draws nothing: the widgets under it close up.
     VStack {
-    if !settled || !shown.isEmpty {
-      VStack(spacing: .sm) {
-        Text(String(localized: "discovery.trending", defaultValue: "Trending"))
+      if !settled || !shown.isEmpty {
+        VStack(spacing: .sm) {
+          Text(String(localized: "discovery.trending", defaultValue: "Trending"))
           .font(.md)
           .leading("24px")
           .weight(.bold)
-        if !settled {
-          // The loaded list's shape (five rows and the button), so what is under it stays put.
-          VStack(spacing: .sm) {
-            SkeletonGroup {
-              for index in 0..<maxTrendsDisplayed {
-                TrendItemRowSkeleton(showBorder: index < maxTrendsDisplayed - 1).id(index)
+          if !settled {
+            // The loaded list's shape (five rows and the button), so what is under it stays put.
+            VStack(spacing: .sm) {
+              SkeletonGroup {
+                for index in 0..<maxTrendsDisplayed {
+                  TrendItemRowSkeleton(showBorder: index < maxTrendsDisplayed - 1).id(index)
+                }
               }
+              Skeleton("pill")
+              .frame(width: trendSkeleton.space.showMoreW, height: trendSkeleton.space.showMoreH)
             }
-            Skeleton("pill").frame(width: trendSkeleton.space.showMoreW, height: trendSkeleton.space.showMoreH)
-          }
-        } else {
-          VStack(spacing: .sm) {
-            VStack {
-              if !summary.isEmpty {
-                Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
+          } else {
+            VStack(spacing: .sm) {
+              VStack {
+                if !summary.isEmpty {
+                  Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
+                }
+                for (index, trend) in shown.enumerated() {
+                  TrendItemRow(
+                    trend: trend,
+                    onPress: { pressed in open(pressed, position: index + 1) },
+                    menuActions: WidgetItemMenuActions(
+                      onNotInterested: { hidden = hidden + [trend.id] },
+                      onShare: {},
+                    ),
+                    showBorder: index < shown.count - 1,
+                    ordinal: index + 1,
+                  )
+                  .id(trend.id)
+                }
               }
-              for (index, trend) in shown.enumerated() {
-                TrendItemRow(
-                  trend: trend,
-                  onPress: { pressed in open(pressed, position: index + 1) },
-                  menuActions: WidgetItemMenuActions(
-                    onNotInterested: { hidden = hidden + [trend.id] },
-                    onShare: {},
-                  ),
-                  showBorder: index < shown.count - 1,
-                  ordinal: index + 1,
-                )
-                .id(trend.id)
-              }
-            }
-            Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+              Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
               .style(.plain)
               .size(.sm)
               .alignSelf(.start)
               .onPress(navigate("/explore/trending"))
+            }
           }
+          if divider { Divider().margin(.top, .sm) }
         }
-        if divider {
-          Divider().margin(.top, .sm)
-        }
+        .margin(.bottom, .lg)
       }
-      .margin(.bottom, .lg)
-    }
     }
     // Read now and every five minutes while shown (the store's safety-net poll), in the reader's
     // language; a failed refresh keeps what is shown.
     .task(id: locale.identifier) {
       while true {
         do {
-          let page = try await fetchTrends(client: mentionPublicClient(language: locale.identifier), limit: 10)
+          let page = try await fetchTrends(
+            client: mentionPublicClient(language: locale.identifier),
+            limit: 10,
+          )
           trends = page.trends
           summary = page.summary
-        } catch {
-          if isCancelled(error) { return }
-        }
+        } catch { if isCancelled(error) { return } }
         settled = true
         do { try await sleep(for: .minutes(5)) } catch { return }
       }
