@@ -59,6 +59,22 @@ export async function mergeFederatedFollowIds(
   followingIds: string[],
   acceptedOutboundUris?: Promise<string[]>,
 ): Promise<string[]> {
+  const federatedIds = await loadFederatedFollowIds(localUserId, acceptedOutboundUris);
+  if (federatedIds.length > 0) {
+    const existing = new Set(followingIds);
+    for (const id of federatedIds) {
+      if (existing.has(id)) continue;
+      followingIds.push(id);
+      existing.add(id);
+    }
+  }
+  return communitiesAmong(followingIds);
+}
+
+async function loadFederatedFollowIds(
+  localUserId: string,
+  acceptedOutboundUris?: Promise<string[]>,
+): Promise<string[]> {
   const fedFollowUris = await (acceptedOutboundUris ??
     distinctRemoteActorUris({
       localUserId,
@@ -66,23 +82,9 @@ export async function mergeFederatedFollowIds(
       statuses: ['accepted'],
     }));
 
-  if (fedFollowUris.length > 0) {
-    // No `oxyUserId <> null` filter: the loop below already skips an actor with
-    // no `oxyUserId`, and `<> null` in SQL is NULL — not true — so it would match
-    // nothing and quietly empty the follow graph.
-    const fedActors = await findActorsByUris(fedFollowUris);
-
-    const existing = new Set(followingIds);
-    for (const actor of fedActors) {
-      const id = actor.oxyUserId;
-      if (!id) continue;
-      if (!existing.has(id)) {
-        followingIds.push(id);
-        existing.add(id);
-      }
-    }
-  }
-  return communitiesAmong(followingIds);
+  if (fedFollowUris.length === 0) return [];
+  const actors = await findActorsByUris(fedFollowUris);
+  return actors.flatMap(({ oxyUserId }) => (oxyUserId ? [oxyUserId] : []));
 }
 
 /**
@@ -91,8 +93,7 @@ export async function mergeFederatedFollowIds(
  *
  * For surfaces that do NOT already carry the viewer's graph (search,
  * notifications) and need it only to evaluate an `exclude-following` muted word.
- * Call it ONLY when such a rule exists: it costs one Oxy round trip plus two
- * indexed reads, which the overwhelming majority of requests should not pay.
+ * Pass the request's Oxy following read if it is also needed for hydration.
  *
  * Fail-soft per branch, like the feed context: a failed Oxy lookup or federated
  * merge degrades to the ids it did resolve rather than rejecting.
@@ -100,22 +101,22 @@ export async function mergeFederatedFollowIds(
 export async function loadFollowedAuthorIds(
   userId: string | undefined,
   oxyClient: OxyClient | undefined,
+  oxyFollowing?: Promise<readonly string[]>,
 ): Promise<ReadonlySet<string>> {
   if (!userId) return new Set<string>();
 
-  const ids: string[] = [];
-  if (oxyClient) {
-    try {
-      ids.push(...(await getFollowingIds(userId, oxyClient)));
-    } catch (error) {
+  const following = oxyFollowing ?? (oxyClient ? getFollowingIds(userId, oxyClient) : undefined);
+  // Muted words only need author ids. The separate community classification
+  // query used by feed sourcing does not contribute to this set.
+  const [followingIds, federatedIds] = await Promise.all([
+    following?.catch((error: unknown) => {
       logger.warn('[viewerFollowGraph] Failed to load following list', error);
-    }
-  }
-  try {
-    await mergeFederatedFollowIds(userId, ids);
-  } catch (error) {
-    logger.warn('[viewerFollowGraph] Failed to load federated following', error);
-  }
-
-  return new Set(ids);
+      return [];
+    }),
+    loadFederatedFollowIds(userId).catch((error: unknown) => {
+      logger.warn('[viewerFollowGraph] Failed to load federated following', error);
+      return [];
+    }),
+  ]);
+  return new Set([...(followingIds ?? []), ...federatedIds]);
 }

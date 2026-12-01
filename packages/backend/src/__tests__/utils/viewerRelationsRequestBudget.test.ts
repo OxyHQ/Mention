@@ -102,6 +102,9 @@ describe('resolveViewerPrivacyAndGraph', () => {
     expect(callCounts(oxy)).toEqual({ blocked: 1, restricted: 1, following: 1, followers: 1 });
 
     expect(second).toEqual(first);
+    expect(client.get).not.toHaveBeenCalled();
+    expect(client.mGet).toHaveBeenCalledTimes(2);
+    expect(client.mGet.mock.calls.every(([keys]) => keys.length === 4)).toBe(true);
     expect(first).toEqual({
       viewerPrivacy: { blockedIds: ['blocked-1'], restrictedIds: ['restricted-1'] },
       viewerGraph: { followingIds: ['followed-1'], followerIds: ['follower-1'] },

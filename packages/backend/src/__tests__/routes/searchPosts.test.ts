@@ -54,7 +54,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../utils/oxyHelpers', () => ({
-  createScopedOxyClient: () => ({ follows: { following: mocks.getUserFollowing } }),
+  createScopedOxyClient: () => ({
+    follows: { following: mocks.getUserFollowing, followers: async () => [] },
+    privacy: { blocked: async () => [], restricted: async () => [] },
+  }),
   getServiceOxyClient: () => ({ safety: adultSafetyFixture() }),
 }));
 
