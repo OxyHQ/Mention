@@ -14,8 +14,9 @@ import { feedService } from '@/services/feedService';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { useStorePost } from '@/hooks/useStorePost';
 import { formatFullTimestamp } from '@/utils/dateUtils';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   intro: {
@@ -107,13 +108,15 @@ export default function PostCorrectionsScreen() {
               </Button>
             </View>
           ) : corrections.length === 0 ? (
-            <EmptyState
-              title={t('post.corrections.empty', {
-                defaultValue: 'This post has not been corrected.',
-              })}
-              illustration="writing"
-              containerStyle={{ paddingTop: 40 }}
-            />
+            toElement(
+              EmptyState({
+                title: t('post.corrections.empty', {
+                  defaultValue: 'This post has not been corrected.',
+                }),
+                illustration: 'writing',
+                containerStyle: { paddingTop: 40 },
+              }),
+            )
           ) : (
             <>
               {droppedVersions > 0 ? (

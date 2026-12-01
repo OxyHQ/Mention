@@ -5,7 +5,8 @@ jest.mock('@oxy.so/bloom/skeleton', () => require('@/test-support/bloomSkeleton'
  */
 
 import TestRenderer, { act } from 'react-test-renderer';
-import { FeedFooter } from '../FeedFooter';
+import { FeedFooter, type FeedFooterProps } from '../FeedFooter.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
@@ -14,10 +15,12 @@ jest.mock('react-i18next', () => ({
 }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 
-function render(props: Partial<React.ComponentProps<typeof FeedFooter>>) {
+function render(props: Partial<FeedFooterProps>) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
-    tree = TestRenderer.create(<FeedFooter hasMore isLoadingMore={false} hasItems {...props} />);
+    tree = TestRenderer.create(
+      toElement(FeedFooter({ hasMore: true, isLoadingMore: false, hasItems: true, ...props })),
+    );
   });
   return tree;
 }

@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { watchVideo, type WatchPost } from './watchVideo';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isPostWarned, postContentWarning } from '@/utils/postWarning';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useActiveVideo = create<{ post?: WatchPost }>(() => ({}));
 
@@ -153,13 +154,15 @@ export function VideoRecommendations({
           {t('common.retry')}
         </Button>
       ) : !feed.isPending && !suggestions.length ? (
-        <EmptyState
-          compact
-          illustration="media"
-          title={t('videos.noSuggestions', {
-            defaultValue: 'No horizontal videos to suggest yet.',
-          })}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'media',
+            title: t('videos.noSuggestions', {
+              defaultValue: 'No horizontal videos to suggest yet.',
+            }),
+          }),
+        )
       ) : null}
       <View className="gap-1">
         {columns

@@ -20,7 +20,7 @@ import { type FeedFilters, feedReceivesOwnNewPost, shallowFiltersEqual } from '@
 import { resolveFeedDescriptor, useFeedImpressionTracker } from '@/utils/feedTelemetry';
 import { classifyFeedFailure, logFeedFailure } from '@/utils/feedRetry';
 import { FeedHeader } from './FeedHeader';
-import { FeedFooter } from './FeedFooter';
+import { FeedFooter } from './FeedFooter.bloom';
 import { FeedEmptyState } from './FeedEmptyState.bloom';
 import { useAdvancePastEmptyPages } from '@/hooks/useAdvancePastEmptyPages';
 import { useHoldForLeading } from './holdForLeading';
@@ -345,17 +345,19 @@ export function useFeedCore(props: FeedProps) {
   const hasPresentedRows = presentedRows.length > 0;
   const footer = useMemo(
     () =>
-      showFooter ? (
-        <FeedFooter
-          hasMore={footerHasMore}
-          isLoadingMore={isLoadingMore}
-          hasItems={hasPresentedRows}
-          loadFailed={loadMoreFailed}
-          onRetryLoadMore={feedLoadMore}
-          loadOnRequest={offersLoadMore}
-          caughtUp={caughtUp}
-        />
-      ) : null,
+      showFooter
+        ? toElement(
+            FeedFooter({
+              hasMore: footerHasMore,
+              isLoadingMore,
+              hasItems: hasPresentedRows,
+              loadFailed: loadMoreFailed,
+              onRetryLoadMore: feedLoadMore,
+              loadOnRequest: offersLoadMore,
+              caughtUp,
+            }),
+          )
+        : null,
     [
       showFooter,
       footerHasMore,

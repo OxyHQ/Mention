@@ -152,7 +152,7 @@ jest.mock('@/components/videos/VideoSuggestions', () => ({
   usePublishVideoSuggestions: jest.fn(),
 }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ VideoSkeleton: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/components/common/LinkifiedText', () => ({
   LinkifiedText: ({ text }: { text: string }) => {
     mockCaptions.push(text);

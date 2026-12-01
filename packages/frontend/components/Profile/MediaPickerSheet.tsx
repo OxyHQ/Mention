@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -25,6 +25,7 @@ import { createLogger } from '@oxy.so/core/logger';
 import { formatDuration } from '@/utils/formatDuration';
 import { SongPreviewButton } from './SongPreviewButton';
 import { useImageTransition } from '@/hooks/useImageTransition';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('MediaPickerSheet');
 
@@ -431,24 +432,34 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
         {activeSearch.isLoading ? (
           <MediaGridSkeleton />
         ) : activeSearch.isError ? (
-          <EmptyState
-            compact
-            illustration="unavailable"
-            title={t(
-              isSongTab ? 'profile.media.song.searchError' : 'profile.media.podcast.searchError',
-            )}
-          />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'unavailable',
+              title: t(
+                isSongTab ? 'profile.media.song.searchError' : 'profile.media.podcast.searchError',
+              ),
+            }),
+          )
         ) : !activeSearch.hasQuery ? (
-          <EmptyState
-            compact
-            illustration="media"
-            title={t(
-              isSongTab ? 'profile.media.song.searchHint' : 'profile.media.podcast.searchHint',
-            )}
-          />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'media',
+              title: t(
+                isSongTab ? 'profile.media.song.searchHint' : 'profile.media.podcast.searchHint',
+              ),
+            }),
+          )
         ) : isSongTab ? (
           songSearch.results.length === 0 ? (
-            <EmptyState compact illustration="media" title={t('profile.media.song.empty')} />
+            toElement(
+              EmptyState({
+                compact: true,
+                illustration: 'media',
+                title: t('profile.media.song.empty'),
+              }),
+            )
           ) : (
             <FlatList
               data={songSearch.results}
@@ -469,7 +480,13 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
             />
           )
         ) : podcastSearch.results.length === 0 ? (
-          <EmptyState compact illustration="media" title={t('profile.media.podcast.empty')} />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'media',
+              title: t('profile.media.podcast.empty'),
+            }),
+          )
         ) : (
           <FlatList
             data={podcastSearch.results}

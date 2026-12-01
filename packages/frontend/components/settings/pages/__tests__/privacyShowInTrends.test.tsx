@@ -3,7 +3,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 
-import PrivacyScreen from '../privacy';
+import { AvailablePrivacySettingsScreen as PrivacyScreen } from '../privacy.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * Settings → Privacy → "Appear in trends".
@@ -97,7 +98,7 @@ describe('Settings → Privacy → appear in trends', () => {
     await act(async () => {
       renderer = TestRenderer.create(
         <QueryClientProvider client={queryClient}>
-          <PrivacyScreen />
+          {toElement(PrivacyScreen())}
         </QueryClientProvider>,
       );
     });

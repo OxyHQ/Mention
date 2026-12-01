@@ -54,7 +54,7 @@ import { SpinnerIcon } from '@oxy.so/bloom/loading';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { SEO } from '@/components/SEO';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostActions from '@/components/Post/PostActions';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -1130,12 +1130,16 @@ function VideoStatus({
       {isLoading ? (
         <VideoSkeleton />
       ) : (
-        <EmptyState
-          title={t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet')}
-          subtitle={t(hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description')}
-          illustration={hasLoadError ? 'unavailable' : 'media'}
-          action={{ label: t('common.retry'), onPress: onRetry }}
-        />
+        toElement(
+          EmptyState({
+            title: t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
+            subtitle: t(
+              hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description',
+            ),
+            illustration: hasLoadError ? 'unavailable' : 'media',
+            action: { label: t('common.retry'), onPress: onRetry },
+          }),
+        )
       )}
     </View>
   );

@@ -1,6 +1,7 @@
 import { useScreenBack } from '@oxy.so/bloom/screen';
 import { useTranslation } from 'react-i18next';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface ProfileUnavailableProps {
   /**
@@ -29,32 +30,31 @@ export function ProfileUnavailable({
   const back = useScreenBack();
 
   if (!notFound) {
-    return (
-      <EmptyState
-        error={{
+    return toElement(
+      EmptyState({
+        error: {
           title: t('common.error', { defaultValue: 'Something went wrong' }),
           message: t('profile.loadFailed', {
             defaultValue: "This profile couldn't be loaded. Check your connection and try again.",
           }),
           onRetry,
-        }}
-        illustration="offline"
-        containerStyle={{ paddingTop: 60 }}
-      />
+        },
+        illustration: 'offline',
+        containerStyle: { paddingTop: 60 },
+      }),
     );
   }
 
-  return (
-    <EmptyState
-      illustration="notFound"
-      title={t('profile.notFound.title', { defaultValue: 'Profile not found' })}
-      subtitle={
+  return toElement(
+    EmptyState({
+      illustration: 'notFound',
+      title: t('profile.notFound.title', { defaultValue: 'Profile not found' }),
+      subtitle:
         notFoundMessage ??
         t('profile.notFound.gone', {
           defaultValue: "This account doesn't exist, or it's no longer available.",
-        })
-      }
-      action={{ label: t('common.goBack', { defaultValue: 'Go Back' }), onPress: () => back?.() }}
-    />
+        }),
+      action: { label: t('common.goBack', { defaultValue: 'Go Back' }), onPress: () => back?.() },
+    }),
   );
 }

@@ -210,7 +210,7 @@ jest.mock('@/components/notifications/NotificationSkeleton.bloom', () => {
   };
   return { ...mod, NotificationSkeleton: asView(mod.NotificationSkeleton) };
 });
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/components/Error', () => ({ Error: () => null }));
 jest.mock('@/utils/userEnrichment', () => ({ prewarmUsersByIds: jest.fn() }));
 jest.mock('@/components/settings/settingsRoutes', () => ({ requestSettings: jest.fn() }));

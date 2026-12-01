@@ -15,7 +15,17 @@ jest.setTimeout(30_000);
 
 const mockSupervision = { ready: true, supervised: false, isError: false, refetch: jest.fn() };
 jest.mock('@/hooks/useSupervisionState', () => ({ useSupervisionState: () => mockSupervision }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'empty-state' }));
+jest.mock('@/components/common/EmptyState.bloom', () => {
+  // Mention's EmptyState is a .bloom view: a .bloom importer calls it, a TS one draws it. Either way
+  // the stand-in is an element of its own type (`findByType(EmptyState)`) drawing the host `empty-state`.
+  const React = require('react');
+  function EmptyState(props: Record<string, unknown>): unknown {
+    return props.__drawn
+      ? React.createElement('empty-state', props)
+      : React.createElement(EmptyState, { ...props, __drawn: true });
+  }
+  return { EmptyState };
+});
 
 const mockAuth = {
   user: { id: 'person' },
@@ -89,7 +99,7 @@ import { experienceService } from '@/services/experienceService';
 import { confirmDialog } from '@/utils/alerts';
 import { ProfileExperience } from '../ProfileExperience';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Item } from '@oxy.so/bloom/item';
 import { ExperienceEditor } from '../ExperienceEditor';
@@ -646,13 +656,15 @@ it('withholds unrated history until current supervision permits it and hides cac
   });
   expect(JSON.stringify(renderer.toJSON())).not.toContain('Designer');
   expect(button('Add experience')).toBeUndefined();
-  expect(renderer.root.findByType(EmptyState).props.title).toBe('Unavailable for this account');
+  expect(renderer.root.findByType(EmptyState as never).props.title).toBe(
+    'Unavailable for this account',
+  );
   mockSupervision.isError = true;
   await act(async () => {
     renderer.update(<QueryClientProvider client={client}>{element()}</QueryClientProvider>);
   });
   expect(JSON.stringify(renderer.toJSON())).not.toContain('Designer');
-  expect(renderer.root.findByType(EmptyState).props.error.title).toBe(
+  expect(renderer.root.findByType(EmptyState as never).props.error.title).toBe(
     'Could not check account availability',
   );
 });
