@@ -45,7 +45,7 @@ func rowAuthor(_ user: PostUser) -> RowAuthor {
     handle: user.username ?? "",
     avatar: renderURL(user.avatar, variant: "w96"),
     isFederated: federated,
-    isChannel: user.kind == .channel && !federated,
+    isChannel: user.kind == "channel" && !federated,
   )
 }
 
