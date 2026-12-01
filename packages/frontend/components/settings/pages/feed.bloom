@@ -186,7 +186,7 @@ public struct FeedSettingsScreen: View {
                   t("settings.feed.diversity.sameAuthorPenalty"),
                 )
                 .onCommit {
-                  value in
+                  value: Float in
                   commit({ diversity: { ..settings.diversity, sameAuthorPenalty: value } })
                 }
                 .bounds(0.5, 1)
@@ -212,7 +212,7 @@ public struct FeedSettingsScreen: View {
                   t("settings.feed.diversity.sameTopicPenalty"),
                 )
                 .onCommit {
-                  value in
+                  value: Float in
                   commit({ diversity: { ..settings.diversity, sameTopicPenalty: value } })
                 }
                 .bounds(0.5, 1)
@@ -247,12 +247,12 @@ public struct FeedSettingsScreen: View {
                     t("settings.feed.recency.halfLifeHours"),
                   )
                   .onCommit {
-                    value in
+                    value: Float in
                     commit({ recency: { ..settings.recency, halfLifeHours: value.rounded() } })
                   }
                   .bounds(6, 72)
                   .step(1)
-                  .valueFormat { v in "\(v.rounded()) \(t("settings.feed.recency.hours"))" }
+                  .valueFormat { v: Float in "\(v.rounded()) \(t("settings.feed.recency.hours"))" }
                   RawText(t("settings.feed.recency.halfLifeHoursDesc"))
                   .font("xs")
                   .leading("16px")
@@ -273,12 +273,15 @@ public struct FeedSettingsScreen: View {
                     t("settings.feed.recency.maxAgeHours"),
                   )
                   .onCommit {
-                    value in
+                    value: Float in
                     commit({ recency: { ..settings.recency, maxAgeHours: value.rounded() } })
                   }
                   .bounds(24, 336)
                   .step(24)
-                  .valueFormat { v in "\((v / 24).rounded()) \(t("settings.feed.recency.days"))" }
+                  .valueFormat {
+                    v: Float in
+                    "\((v / 24).rounded()) \(t("settings.feed.recency.days"))"
+                  }
                   RawText(t("settings.feed.recency.maxAgeHoursDesc"))
                   .font("xs")
                   .leading("16px")

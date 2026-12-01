@@ -84,7 +84,7 @@ private struct TuningModuleRow: View {
           .bounds(range.min, range.max)
           .step(range.step)
           .valueFormat {
-            value in
+            value: Float in
             stepIsFractional ? value.formatted(fractionDigits: 2) : "\(value.rounded())"
           }
         }
