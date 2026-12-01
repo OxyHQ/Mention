@@ -144,6 +144,7 @@
     "hooks/useVisibleReference.ts": {"statements":[7,7],"branches":[2,2],"functions":[5,5],"lines":[5,5]},
     "hooks/useVoteStyle.ts": {"statements":[0,2],"branches":[0,0],"functions":[0,2],"lines":[0,1]},
     "hooks/useWelcome.ts": {"statements":[16,16],"branches":[7,7],"functions":[8,8],"lines":[15,15]},
+    "lib/accountEntryRoute.ts": {"statements":[26,28],"branches":[26,29],"functions":[3,3],"lines":[19,20]},
     "lib/accountScope.ts": {"statements":[24,24],"branches":[6,6],"functions":[6,6],"lines":[20,20]},
     "lib/actorCache.ts": {"statements":[19,19],"branches":[12,12],"functions":[7,7],"lines":[14,14]},
     "lib/appInitializer.ts": {"statements":[25,30],"branches":[4,6],"functions":[10,10],"lines":[23,28]},
