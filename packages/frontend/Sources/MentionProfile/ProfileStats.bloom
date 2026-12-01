@@ -55,8 +55,6 @@ public struct ProfileStats: View {
   var onRepostsPress: () -> Void = {}
   var onRepliesPress: () -> Void = {}
 
-  func open(_ href: String?) { if let h = href { navigate(h)() } }
-
   var body: some View {
     HStack(spacing: "10") {
       if let following = followingCount {
@@ -64,7 +62,7 @@ public struct ProfileStats: View {
           figure: formatCompactNumber(following),
           label: String(localized: "profile.following", defaultValue: "Following"),
         )
-        .onPress { open(followingHref) }
+        .onPress(navigate(followingHref ?? ""))
         .disabled(followingHref == none)
         .pressFade("20")
       }
@@ -76,7 +74,7 @@ public struct ProfileStats: View {
             defaultValue: "Members",
           ) : String(localized: "profile.followers", defaultValue: "Followers"),
         )
-        .onPress { open(followersHref) }
+        .onPress(navigate(followersHref ?? ""))
         .disabled(followersHref == none)
         .pressFade("20")
       }

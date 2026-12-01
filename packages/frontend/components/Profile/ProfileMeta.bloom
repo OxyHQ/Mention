@@ -18,8 +18,6 @@ public struct ProfileMeta: View {
       "Invalid Date")
   }
 
-  func openAbout() { if let aboutHref = aboutHref { navigate(aboutHref)() } }
-
   var body: some View {
     if !(!hasLocation && !hasJoinDate) {
       HStack {
@@ -40,7 +38,7 @@ public struct ProfileMeta: View {
               if let aboutHref = aboutHref { Icon(.arrowRightS).size(.sm).foreground(.muted) }
             }
             .spacing(.xs)
-            .onPress { openAbout() }
+            .onPress(navigate(aboutHref ?? ""))
             .disabled(aboutHref == none)
             .pressFade("70")
           }
