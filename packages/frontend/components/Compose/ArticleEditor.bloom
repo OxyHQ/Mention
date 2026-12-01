@@ -1,5 +1,3 @@
-import { useTheme } from "@oxy.so/bloom/theme"
-
 /// The long-form writing surface behind the composer's "article" attachment.
 ///
 /// It renders through bloom's `Dialog`, NOT a hand-rolled RN `<Modal>`. That is a
@@ -27,7 +25,6 @@ public struct ArticleEditor: View {
   let onBodyChange: (String) -> Unit
   let onSave: () -> Unit
   let onClose: () -> Unit
-  let theme = useTheme()
 
   let saveAction = VStack {
     RawText(String(localized: "common.save"))

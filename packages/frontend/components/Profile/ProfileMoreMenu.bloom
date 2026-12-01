@@ -15,7 +15,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@oxy.so/bloom/dropdown-menu"
-import { useTheme } from "@oxy.so/bloom/theme"
 import { toast } from "@oxy.so/bloom/toast"
 import { useAuth } from "@oxy.so/services/ui/client"
 
@@ -81,7 +80,6 @@ public struct ProfileMoreMenu: View {
   let viewerOperatesAccount: Bool
   var leadingItems: View? = none
   let children: View
-  let theme = useTheme()
   let { oxyServices, canUsePrivateApi, user } = useAuth()
 
   var body: some View {
