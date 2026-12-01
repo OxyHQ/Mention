@@ -1,9 +1,18 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { toElement } from '@oxy.so/bloom-language';
-import { ProfileWebTab, profileWebTabs } from '../ProfileWebTabs.bloom';
+import { ProfileWebCommunityPanel, ProfileWebTab, profileWebTabs } from '../ProfileWebTabs.bloom';
 
 // The tabs the web draws itself inside MentionProfile's screen, each behind its supervision gate.
 const mockGate = jest.fn();
+let mockPreview = false;
+const mockPanel = jest.fn();
+jest.mock('@/hooks/useCommunitiesPreview', () => ({ useCommunitiesPreview: () => mockPreview }));
+jest.mock('@/components/Community/CommunityPanel.bloom', () => ({
+  CommunityPanel: (props: unknown) => {
+    mockPanel(props);
+    return null;
+  },
+}));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
 jest.mock('@/components/SupervisedFeatureGate', () => ({
   SupervisedFeatureGate: ({ children, ...props }: { children: unknown }) => {
@@ -62,4 +71,26 @@ it('lets a supervised reader see their own experience', async () => {
   const tree = await draw('experience', true);
   expect(tree.root.findByProps({ testID: 'experience' }).props.children).toBe('u1');
   expect(mockGate).toHaveBeenCalledWith({ allowSupervised: true });
+});
+
+it("draws a community's panel only while communities are in preview, hosted when it isn't federated", async () => {
+  const draw = async (isFederated: boolean) => {
+    await act(async () => {
+      TestRenderer.create(
+        toElement(
+          ProfileWebCommunityPanel({ communityId: 'c1', username: 'club', isFederated } as never),
+        ),
+      );
+    });
+  };
+  mockPreview = false;
+  await draw(false);
+  expect(mockPanel).not.toHaveBeenCalled();
+  mockPreview = true;
+  await draw(false);
+  expect(mockPanel).toHaveBeenLastCalledWith(
+    expect.objectContaining({ communityId: 'c1', username: 'club', hosted: true }),
+  );
+  await draw(true);
+  expect(mockPanel).toHaveBeenLastCalledWith(expect.objectContaining({ hosted: false }));
 });

@@ -86,6 +86,7 @@ public struct ProfileIdentityNotes: View {
   var isPrivate: Bool = false
   var categoryLabel: ((String) -> String?)? = none
   var onLink: (String) -> Void = { _ in }
+  var communityPanel: ((ProfileUser) -> View)? = none
 
   var body: some View {
     let remote = design?.remote
@@ -104,6 +105,7 @@ public struct ProfileIdentityNotes: View {
         }
         .margin(.bottom, .md)
       }
+      if user.kind == "community" { if let panel = communityPanel { panel(user) } }
       if let moved = remote?.movedTo { ProfileMovedNote(handle: moved.handle, onLink: onLink) }
       if (remote?.memorial ?? false) || (remote?.locked ?? false) {
         HStack(spacing: .sm) {
@@ -223,6 +225,9 @@ public struct ProfileContent: View {
   var categoryLabel: ((String) -> String?)? = none
   /// Explain the fediverse marker (`showFediverseInfo`); none leaves it inert.
   var onExplainNetwork: (() -> Void)? = none
+  /// A community's panel under its label (the web's CommunityPanel: where it takes posts from and who
+  /// moderates it); none draws none.
+  var communityPanel: ((ProfileUser) -> View)? = none
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
@@ -241,6 +246,7 @@ public struct ProfileContent: View {
         isPrivate: isPrivate,
         categoryLabel: categoryLabel,
         onLink: onLink,
+        communityPanel: communityPanel,
       )
       if !isPrivate || isOwnProfile {
         ProfileStats(
