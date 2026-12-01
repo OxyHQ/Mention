@@ -58,6 +58,7 @@ export const ProfileHeader = memo(function ProfileHeader({
   FollowButtonComponent,
   followVerb,
   interactionActions,
+  moreAction,
 }: ProfileHeaderProps) {
   const router = useRouter();
   const goInsights = useCallback(() => router.push('/insights'), [router]);
@@ -175,9 +176,10 @@ export const ProfileHeader = memo(function ProfileHeader({
                 accessibilityLabel="Settings"
                 leadingIcon={RiSettings3Line}
               />
+              {moreAction}
             </Button.Group>
           </View>
-        ) : profileId ? (
+        ) : (
           <View className="flex-row flex-wrap justify-end items-center gap-2">
             {interactionActions && (
               <Button.Group testID="profile-interaction-actions">{interactionActions}</Button.Group>
@@ -185,14 +187,17 @@ export const ProfileHeader = memo(function ProfileHeader({
             {/* Seed from the profile DTO's authoritative viewer relationship so
                 the button paints correctly on first render. When the DTO omits it,
                 the app-root follow-store seed covers followed users. */}
-            <FollowButtonComponent
-              userId={profileId}
-              initiallyFollowing={initialIsFollowing}
-              username={username}
-              verb={followVerb}
-            />
+            {profileId && (
+              <FollowButtonComponent
+                userId={profileId}
+                initiallyFollowing={initialIsFollowing}
+                username={username}
+                verb={followVerb}
+              />
+            )}
+            {moreAction}
           </View>
-        ) : null}
+        )}
       </View>
     </View>
   );

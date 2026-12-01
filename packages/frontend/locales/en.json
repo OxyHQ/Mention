@@ -979,8 +979,9 @@
       "subscribe": "Notify me about new posts from @{{handle}}",
       "unsubscribe": "Stop notifying me about new posts from @{{handle}}",
       "messageInAllo": "Message @{{handle}} in Allo",
-      "openOnInstance": "Open @{{handle}} on their home instance",
-      "share": "Share @{{handle}}'s profile",
+      "openOnInstance": "View on {{domain}}",
+      "share": "Share…",
+      "copyLinkFailed": "Couldn't copy the link",
       "more": "More options for @{{handle}}",
       "askAlia": "Ask Alia about @{{handle}}"
     },

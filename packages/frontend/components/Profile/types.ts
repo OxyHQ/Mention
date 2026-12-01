@@ -486,6 +486,7 @@ export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
   followVerb?: FollowVerb;
   /** Interaction controls rendered in the group beside Follow. */
   interactionActions?: React.ReactNode;
+  moreAction?: React.ReactNode;
 }
 
 // Profile stats props

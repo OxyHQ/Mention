@@ -979,8 +979,9 @@
       "subscribe": "Beri tahu aku tentang postingan baru dari @{{handle}}",
       "unsubscribe": "Berhenti memberi tahu aku tentang postingan baru dari @{{handle}}",
       "messageInAllo": "Kirim pesan ke @{{handle}} di Allo",
-      "openOnInstance": "Buka @{{handle}} di instans asalnya",
-      "share": "Bagikan profil @{{handle}}",
+      "openOnInstance": "Lihat di {{domain}}",
+      "share": "Bagikan…",
+      "copyLinkFailed": "Tautan tidak dapat disalin",
       "more": "Opsi lain untuk @{{handle}}",
       "askAlia": "Tanya Alia tentang @{{handle}}"
     },

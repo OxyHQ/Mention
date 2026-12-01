@@ -1,22 +1,18 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
+import { writeClipboardText } from '@oxy.so/bloom/hooks';
+import { toast } from '@oxy.so/bloom/toast';
 import { DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import type { ProfileData } from '@/hooks/useProfileData';
-import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu.bloom';
+import { ProfileMoreMenu, type ProfileMoreMenuViewProps } from '../ProfileMoreMenu.bloom';
 import { toElement, Embed } from '@oxy.so/bloom-language';
-
-/**
- * Which rows the profile "…" menu offers, and whether it exists at all.
- *
- * Signed out, every shared row (lists, starter packs, mute, block, report) is a
- * write on the viewer's own account and could only answer 401 (#1126), so none
- * is offered — and with nothing left, the menu renders nothing so neither
- * profile screen renders a "…" that opens an empty menu.
- */
 
 let mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  writeClipboardText: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('@oxy.so/bloom/toast', () => ({
   ...jest.requireActual('@oxy.so/bloom/toast'),
   toast: jest.fn(),
@@ -42,8 +38,7 @@ jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 const profileData = { id: 'u1', username: 'ana' } as ProfileData;
 const channelSettings = <DropdownMenuItem>Channel settings</DropdownMenuItem>;
 
-/** The labels of the menu's rows, or `null` when the component renders nothing. */
-async function render(props: Omit<ProfileMoreMenuProps, 'profileData' | 'children'>) {
+async function renderRows(props: Omit<ProfileMoreMenuViewProps, 'profileData' | 'children'>) {
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
@@ -51,12 +46,17 @@ async function render(props: Omit<ProfileMoreMenuProps, 'profileData' | 'childre
     );
   });
   if (renderer.toJSON() === null) return null;
-  return renderer.root
-    .findAll((node) => node.type === Text && node.props.accessibilityRole === 'menuitem')
-    .map((node) => String(node.props.children));
+  return renderer.root.findAll(
+    (node) => node.type === Text && node.props.accessibilityRole === 'menuitem',
+  );
+}
+
+async function render(props: Omit<ProfileMoreMenuViewProps, 'profileData' | 'children'>) {
+  return (await renderRows(props))?.map((row) => row.props.children) ?? null;
 }
 
 beforeEach(() => {
+  jest.clearAllMocks();
   mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
 });
 
@@ -77,6 +77,28 @@ describe('ProfileMoreMenu', () => {
       'lists.addTo.menuItem',
       'starterPacks.addTo.menuItem',
     ]);
+  });
+
+  it('offers sharing and direct copying without a session', async () => {
+    mockAuth = { ...mockAuth, canUsePrivateApi: false };
+    const onShare = jest.fn();
+    const shareUrl = 'https://mention.org/@ana';
+    const rows = await renderRows({ viewerOperatesAccount: false, onShare, shareUrl });
+
+    expect(rows?.map((row) => row.props.children)).toEqual([
+      'profile.actions.share',
+      'postActions.copyLink',
+    ]);
+    await act(async () => {
+      rows?.[1].props.onPress();
+    });
+    expect(writeClipboardText).toHaveBeenCalledWith(shareUrl);
+    expect(toast).toHaveBeenCalledWith('widgetMenu.linkCopied', { type: 'success' });
+    expect(onShare).not.toHaveBeenCalled();
+    await act(async () => {
+      rows?.[0].props.onPress();
+    });
+    expect(onShare).toHaveBeenCalledTimes(1);
   });
 
   it('gives a signed-out reader no menu at all', async () => {

@@ -979,8 +979,9 @@
       "subscribe": "@{{handle}} की नई पोस्ट के बारे में मुझे सूचित करें",
       "unsubscribe": "@{{handle}} की नई पोस्ट के बारे में सूचित करना बंद करें",
       "messageInAllo": "Allo पर @{{handle}} को संदेश भेजें",
-      "openOnInstance": "@{{handle}} को उनके होम इंस्टेंस पर खोलें",
-      "share": "@{{handle}} की प्रोफ़ाइल साझा करें",
+      "openOnInstance": "{{domain}} पर देखें",
+      "share": "शेयर करें…",
+      "copyLinkFailed": "लिंक कॉपी नहीं हो सका",
       "more": "@{{handle}} के लिए और विकल्प",
       "askAlia": "@{{handle}} के बारे में Alia से पूछें"
     },

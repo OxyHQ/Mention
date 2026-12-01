@@ -979,8 +979,9 @@
       "subscribe": "@{{handle}} 发新帖时通知我",
       "unsubscribe": "@{{handle}} 发新帖时不再通知我",
       "messageInAllo": "在 Allo 中给 @{{handle}} 发消息",
-      "openOnInstance": "在 @{{handle}} 所属的实例上打开",
-      "share": "分享 @{{handle}} 的主页",
+      "openOnInstance": "在 {{domain}} 上查看",
+      "share": "分享…",
+      "copyLinkFailed": "无法复制链接",
       "more": "@{{handle}} 的更多选项",
       "askAlia": "向 Alia 询问 @{{handle}}"
     },

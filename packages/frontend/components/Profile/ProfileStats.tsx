@@ -95,14 +95,6 @@ export const ProfileStats = memo(function ProfileStats({
         value={formatCompactNumber(postsCount)}
         onPress={onPostsPress}
       />
-      {Number.isFinite(joinedYear) && (
-        <ProfileStat label={t('profile.joined')} value={String(joinedYear)} href={aboutHref} />
-      )}
-      <ProfileStat
-        label={t('profile.stats.reposts', { count: boostsCount })}
-        value={formatCompactNumber(boostsCount)}
-        onPress={onRepostsPress}
-      />
       {showReplies && (
         <ProfileStat
           label={t('profile.stats.replies', { count: repliesCount })}
@@ -110,11 +102,19 @@ export const ProfileStats = memo(function ProfileStats({
           onPress={onRepliesPress}
         />
       )}
+      <ProfileStat
+        label={t('profile.stats.reposts', { count: boostsCount })}
+        value={formatCompactNumber(boostsCount)}
+        onPress={onRepostsPress}
+      />
       {reputationTotal !== undefined && reputationTotal > 0 && (
         <ProfileStat
           label={t('profile.stats.reputation')}
           value={formatCompactNumber(reputationTotal)}
         />
+      )}
+      {Number.isFinite(joinedYear) && (
+        <ProfileStat label={t('profile.joined')} value={String(joinedYear)} href={aboutHref} />
       )}
     </View>
   );

@@ -979,8 +979,9 @@
       "subscribe": "@{{handle}}-এর নতুন পোস্ট সম্পর্কে আমাকে জানান",
       "unsubscribe": "@{{handle}}-এর নতুন পোস্ট সম্পর্কে আমাকে জানানো বন্ধ করুন",
       "messageInAllo": "Allo-তে @{{handle}}-কে বার্তা পাঠান",
-      "openOnInstance": "@{{handle}}-কে তাদের নিজস্ব ইনস্ট্যান্সে খুলুন",
-      "share": "@{{handle}}-এর প্রোফাইল শেয়ার করুন",
+      "openOnInstance": "{{domain}}-এ দেখুন",
+      "share": "শেয়ার করুন…",
+      "copyLinkFailed": "লিঙ্ক কপি করা যায়নি",
       "more": "@{{handle}}-এর জন্য আরও অপশন",
       "askAlia": "@{{handle}} সম্পর্কে Alia-কে জিজ্ঞাসা করুন"
     },

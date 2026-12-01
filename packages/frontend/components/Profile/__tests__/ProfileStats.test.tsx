@@ -91,14 +91,14 @@ describe('ProfileStats join date', () => {
       '1',
       'profile.stats.posts',
       '3',
-      'profile.joined',
-      '2023',
-      'profile.stats.reposts',
-      '4',
       'profile.stats.replies',
       '5',
+      'profile.stats.reposts',
+      '4',
       'profile.stats.reputation',
       '6',
+      'profile.joined',
+      '2023',
     ]);
   });
 

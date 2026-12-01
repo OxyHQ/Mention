@@ -49,6 +49,8 @@ test('profile stats show the join year and link it to About', async ({ page, can
   await expect(page.getByRole('button', { name: 'Poke', exact: true })).toHaveCount(0);
   await more.click();
   await expect(poke).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Share…', exact: true })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Copy link', exact: true })).toBeVisible();
   await more.press('Escape');
   await expect(poke).not.toBeVisible();
   const promo = page.getByTestId('sign-in-banner').filter({ visible: true });
@@ -73,5 +75,40 @@ test('profile stats show the join year and link it to About', async ({ page, can
   await joined.click();
   await expect(page).toHaveURL(new RegExp(`/@${handle}/about$`));
   await expect(page.getByText('Date joined', { exact: true })).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('a signed-out Bluesky profile offers public actions without Poke', async ({
+  page,
+  candidate,
+}) => {
+  const handle = 'profile-menu-fixture@bsky.social';
+  await page.route('**/profile/by-handle?**', (route) =>
+    route.fulfill({
+      json: {
+        profile: {
+          id: 'cadb5667-0199-4aea-9d2a-0dc76f40610d',
+          username: handle,
+          name: { displayName: 'Profile Menu Fixture' },
+          kind: 'personal',
+          type: 'federated',
+          isFederated: true,
+          instance: 'bsky.social',
+          actorUri: 'did:plc:profile-menu-fixture',
+        },
+      },
+    }),
+  );
+  await page.route('**/profile/design/**', (route) =>
+    route.fulfill({ json: { privacy: { profileVisibility: 'public' } } }),
+  );
+  await page.route('**/feed/mtn?**', (route) =>
+    route.fulfill({ json: { items: [], hasMore: false } }),
+  );
+  await page.goto(`/@${handle}`);
+
+  await page.getByRole('button', { name: `More options for @${handle}`, exact: true }).click();
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Share…', 'Copy link', 'View on bsky.app']);
   expect(candidate.scriptErrors).toEqual([]);
 });

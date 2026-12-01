@@ -979,8 +979,9 @@
       "subscribe": "@{{handle}} yeni gönderi paylaştığında bana bildir",
       "unsubscribe": "@{{handle}} yeni gönderi paylaştığında bana bildirme",
       "messageInAllo": "Allo'da @{{handle}} kullanıcısına mesaj gönder",
-      "openOnInstance": "@{{handle}} profilini kendi sunucusunda aç",
-      "share": "@{{handle}} profilini paylaş",
+      "openOnInstance": "{{domain}} üzerinde görüntüle",
+      "share": "Paylaş…",
+      "copyLinkFailed": "Bağlantı kopyalanamadı",
       "more": "@{{handle}} için diğer seçenekler",
       "askAlia": "Alia'ya @{{handle}} hakkında sor"
     },

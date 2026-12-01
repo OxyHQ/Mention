@@ -1015,8 +1015,9 @@
       "subscribe": "Уведомлять меня о новых постах @{{handle}}",
       "unsubscribe": "Не уведомлять меня о новых постах @{{handle}}",
       "messageInAllo": "Написать @{{handle}} в Allo",
-      "openOnInstance": "Открыть @{{handle}} на домашнем сервере",
-      "share": "Поделиться профилем @{{handle}}",
+      "openOnInstance": "Посмотреть на {{domain}}",
+      "share": "Поделиться…",
+      "copyLinkFailed": "Не удалось скопировать ссылку",
       "more": "Другие действия для @{{handle}}",
       "askAlia": "Спросить Алию о @{{handle}}"
     },

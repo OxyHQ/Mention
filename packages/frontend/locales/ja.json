@@ -979,8 +979,9 @@
       "subscribe": "@{{handle}}の新しい投稿を通知する",
       "unsubscribe": "@{{handle}}の新しい投稿の通知を停止する",
       "messageInAllo": "Allo で @{{handle}} にメッセージを送る",
-      "openOnInstance": "@{{handle}}をホームインスタンスで開く",
-      "share": "@{{handle}}のプロフィールを共有",
+      "openOnInstance": "{{domain}} で表示",
+      "share": "共有…",
+      "copyLinkFailed": "リンクをコピーできませんでした",
       "more": "@{{handle}}のその他の操作",
       "askAlia": "@{{handle}} についてAliaに聞く"
     },

@@ -1051,8 +1051,9 @@
       "subscribe": "أشعِرني بالمنشورات الجديدة من @{{handle}}",
       "unsubscribe": "أوقِف إشعاري بالمنشورات الجديدة من @{{handle}}",
       "messageInAllo": "مراسلة @{{handle}} على Allo",
-      "openOnInstance": "فتح @{{handle}} على خادمه الأصلي",
-      "share": "مشاركة الملف الشخصي لـ@{{handle}}",
+      "openOnInstance": "عرض على {{domain}}",
+      "share": "مشاركة…",
+      "copyLinkFailed": "تعذّر نسخ الرابط",
       "more": "خيارات أخرى لـ@{{handle}}",
       "askAlia": "اسأل Alia عن @{{handle}}"
     },

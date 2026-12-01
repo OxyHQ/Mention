@@ -997,8 +997,9 @@
       "subscribe": "Avvisami dei nuovi post di @{{handle}}",
       "unsubscribe": "Non avvisarmi più dei nuovi post di @{{handle}}",
       "messageInAllo": "Invia un messaggio a @{{handle}} su Allo",
-      "openOnInstance": "Apri @{{handle}} sulla sua istanza di origine",
-      "share": "Condividi il profilo di @{{handle}}",
+      "openOnInstance": "Visualizza su {{domain}}",
+      "share": "Condividi…",
+      "copyLinkFailed": "Impossibile copiare il link",
       "more": "Altre opzioni per @{{handle}}",
       "askAlia": "Chiedi ad Alia di @{{handle}}"
     },

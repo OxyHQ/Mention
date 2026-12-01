@@ -11,7 +11,6 @@ import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
-import { RiUpload2Line } from '@oxy.so/bloom/icons/RiUpload2Line';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useFollow } from '@oxy.so/services/ui/client';
 import { FollowButton as OxyFollowButton } from '@/components/FollowButton';
@@ -256,9 +255,9 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
   // jumps to `posts` rather than to a tab that is not there.
   const handleRepliesPress = handlePostsPress;
 
+  const shareUrl = webUrl(`/c/${handle}`);
   const handleShare = useCallback(async () => {
     if (!profileData) return;
-    const shareUrl = webUrl(`/c/${handle}`);
     const shareMessage = t('profile.share.message', {
       name: profileData.design.displayName,
       defaultValue: `Check out ${profileData.design.displayName}'s profile on Mention!`,
@@ -273,34 +272,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
       copiedToast: t('widgetMenu.linkCopied'),
       errorToast: t('widgetMenu.shareFailed'),
     });
-  }, [profileData, handle, t]);
-
-  // Operators only, and first: these are the actions about RUNNING this account
-  // rather than about the viewer's relationship to it. Everyone else never sees
-  // a row that would refuse them.
-  //
-  // Insights leads because reading how the channel is doing is the frequent
-  // visit and changing how it is configured is the rare one. It is the channel's
-  // answer to the [Analytics] button a person gets on their own profile header —
-  // a channel has no such header, because it is never anybody's "own profile":
-  // no session's subject can be a channel, so the menu is where its operators'
-  // actions live.
-  const leadingItems = operatesThisChannel ? (
-    <>
-      <DropdownMenuItem
-        leading={<RiBarChartBoxLine width={22} height={22} fill={colors.text} />}
-        onPress={() => router.push(`/c/${handle}/insights`)}
-      >
-        {t('insights.title', { defaultValue: 'Insights' })}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        leading={<RiSettings3Line width={22} height={22} fill={colors.text} />}
-        onPress={() => router.push(`/c/${handle}/settings`)}
-      >
-        {t('channels.settings.title', { defaultValue: 'Channel settings' })}
-      </DropdownMenuItem>
-    </>
-  ) : undefined;
+  }, [profileData, shareUrl, t]);
 
   // `viewerOperatesAccount`, never `isOwnProfile: false` as this read before.
   // That literal was true of the LOGIN identity — a channel can never be signed
@@ -318,6 +290,24 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
 
   const identity = useMemo(() => {
     if (!profileData) return null;
+    // Channel management is only available to operators.
+    const leadingItems = operatesThisChannel ? (
+      <>
+        <DropdownMenuItem
+          leading={<RiBarChartBoxLine width={22} height={22} fill={colors.text} />}
+          onPress={() => router.push(`/c/${handle}/insights`)}
+        >
+          {t('insights.title', { defaultValue: 'Insights' })}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          leading={<RiSettings3Line width={22} height={22} fill={colors.text} />}
+          onPress={() => router.push(`/c/${handle}/settings`)}
+        >
+          {t('channels.settings.title', { defaultValue: 'Channel settings' })}
+        </DropdownMenuItem>
+      </>
+    ) : undefined;
+
     return (
       <>
         {toElement(
@@ -346,12 +336,39 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
               isFollowing: profileData.isFollowing,
               username: profileData.username,
               FollowButtonComponent: OxyFollowButton,
+              moreAction: ProfileMoreMenu({
+                children: Embed(
+                  <Button
+                    iconOnly
+                    leadingIcon={RiMoreFill}
+                    accessibilityLabel={t('profile.actions.more', {
+                      handle,
+                      defaultValue: 'More options for @{{handle}}',
+                    })}
+                  />,
+                ),
+                profileData,
+                viewerOperatesAccount: operatesThisChannel,
+                leadingItems,
+                onShare: handleShare,
+                shareUrl,
+              }),
             }),
           )}
         </View>
       </>
     );
-  }, [profileData, isPrivate]);
+  }, [
+    profileData,
+    isPrivate,
+    t,
+    handle,
+    operatesThisChannel,
+    colors.text,
+    router,
+    handleShare,
+    shareUrl,
+  ]);
 
   const summary = useMemo(() => {
     if (!profileData) return null;
@@ -458,36 +475,6 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
               })
         }
       />
-      <Button
-        appearance="subtle"
-        tone="neutral"
-        iconOnly
-        leadingIcon={RiUpload2Line}
-        onPress={handleShare}
-        accessibilityLabel={t('profile.actions.share', {
-          handle,
-          defaultValue: "Share @{{handle}}'s profile",
-        })}
-      />
-      {toElement(
-        ProfileMoreMenu({
-          children: Embed(
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiMoreFill}
-              accessibilityLabel={t('profile.actions.more', {
-                handle,
-                defaultValue: 'More options for @{{handle}}',
-              })}
-            />,
-          ),
-          profileData,
-          viewerOperatesAccount: operatesThisChannel,
-          leadingItems,
-        }),
-      )}
     </>
   );
 

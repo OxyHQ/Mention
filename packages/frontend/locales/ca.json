@@ -997,8 +997,9 @@
       "subscribe": "Avisa'm de les publicacions noves de @{{handle}}",
       "unsubscribe": "Deixa d'avisar-me de les publicacions noves de @{{handle}}",
       "messageInAllo": "Envia un missatge a @{{handle}} a Allo",
-      "openOnInstance": "Obre @{{handle}} a la seva instància d'origen",
-      "share": "Comparteix el perfil de @{{handle}}",
+      "openOnInstance": "Mostra a {{domain}}",
+      "share": "Comparteix…",
+      "copyLinkFailed": "No s'ha pogut copiar l'enllaç",
       "more": "Més opcions per a @{{handle}}",
       "askAlia": "Pregunta a l'Alia sobre @{{handle}}"
     },
