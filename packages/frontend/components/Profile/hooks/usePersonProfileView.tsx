@@ -18,7 +18,7 @@ import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { RiFlowerLine } from '@oxy.so/bloom/icons/RiFlowerLine';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
-import { CommunityPanel } from '@/components/Community/CommunityPanel';
+import { CommunityPanel } from '@/components/Community/CommunityPanel.bloom';
 import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import { RiSendPlaneFill } from '@oxy.so/bloom/icons/RiSendPlaneFill';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
@@ -44,8 +44,8 @@ import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
 import UserName from '@/components/UserName';
 
 import { profileTabsOffset } from '../ProfilePageHeader';
-import { AccountCategoryLine } from '../AccountCategoryLine';
-import { PrivateBadge } from '../PrivateBadge';
+import { AccountCategoryLine } from '../AccountCategoryLine.bloom';
+import { PrivateBadge } from '../PrivateBadge.bloom';
 import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
 import { ProfileContent } from '../ProfileContent';
 import { ProfileHeader } from '../ProfileHeader';
@@ -531,7 +531,12 @@ export function usePersonProfileView({
               all four kinds carry categories. A personal account never has any,
               so this renders nothing for the overwhelming majority of
               profiles. */}
-          <AccountCategoryLine accountCategories={profileData.accountCategories} align="start" />
+          {toElement(
+            AccountCategoryLine({
+              accountCategories: profileData.accountCategories,
+              align: 'start',
+            }),
+          )}
           {/* A community's page is a remote profile like any other; this says
               what it is — a forum its members post into, which the follow
               button joins. */}
@@ -547,13 +552,16 @@ export function usePersonProfileView({
           )}
           {/* A community takes posts from here, hosted here or remote; one hosted
               here also says who moderates it. */}
-          {communitiesPreview && profileData.kind === 'community' && profileData.id && (
-            <CommunityPanel
-              communityId={profileData.id}
-              username={profileData.username}
-              hosted={isMentionCommunity(profileData)}
-            />
-          )}
+          {communitiesPreview &&
+            profileData.kind === 'community' &&
+            profileData.id &&
+            toElement(
+              CommunityPanel({
+                communityId: profileData.id,
+                username: profileData.username,
+                hosted: isMentionCommunity(profileData),
+              }),
+            )}
           {profileData.movedTo && toElement(ProfileMovedNotice({ movedTo: profileData.movedTo }))}
           {/* What a federated account's origin says about it: kept in memory of
               someone who died, or approving each follower. */}
@@ -579,7 +587,7 @@ export function usePersonProfileView({
           )}
           {isPrivate && (
             <View className="flex-row items-center gap-2 flex-wrap">
-              <PrivateBadge privacySettings={profileData.privacy} />
+              {toElement(PrivateBadge({ privacySettings: profileData.privacy }))}
             </View>
           )}
         </View>

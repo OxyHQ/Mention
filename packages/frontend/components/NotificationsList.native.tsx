@@ -1,9 +1,10 @@
-import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
+import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton.bloom';
 import type React from 'react';
 import { useCallback } from 'react';
 import { View } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import type { NotificationListItem } from '@/utils/groupNotifications';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface NotificationsListProps {
   /** Web layout identity; native keeps its existing list lifecycle. */
@@ -62,9 +63,7 @@ export function NotificationsList({
   }, [hasMore, onEndReached]);
 
   const listFooter = isFetchingMore ? (
-    <View style={{ paddingVertical: 16 }}>
-      <NotificationSkeleton count={2} />
-    </View>
+    <View style={{ paddingVertical: 16 }}>{toElement(NotificationSkeleton({ count: 2 }))}</View>
   ) : null;
 
   return (

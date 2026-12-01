@@ -138,7 +138,7 @@ import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
 import { ArticleEditor } from '@/components/Compose/ArticleEditor';
-import { EventEditor } from '@/components/Compose/EventEditor';
+import { LazyEventEditor, useOpenedOnce } from '@/components/Compose/LazyEventEditor';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
@@ -194,7 +194,7 @@ import {
 import { contentLanguageForLocale, describeContentLanguage } from '@/constants/contentLanguages';
 import type { ThreadItem } from '@/hooks/useThreadManager';
 import { useQuoteManager } from '@/hooks/useQuoteManager';
-import QuoteCard from '@/components/Compose/QuoteCard';
+import { QuoteCard } from '@/components/Compose/QuoteCard.bloom';
 import CollaboratorPicker, { type CollaboratorUser } from '@/components/Compose/CollaboratorPicker';
 import ComposeScheduleIndicator from '@/components/Compose/ComposeScheduleIndicator';
 import {
@@ -212,6 +212,7 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
+import { toElement } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
@@ -611,6 +612,9 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   const [threadArticleDraftTitle, setThreadArticleDraftTitle] = useState('');
   const [threadArticleDraftBody, setThreadArticleDraftBody] = useState('');
   const [editingThreadEventId, setEditingThreadEventId] = useState<string | null>(null);
+  // Each event editor loads the first time it opens, then stays mounted so it closes as it opens.
+  const eventEditorOpened = useOpenedOnce(isEventEditorVisible);
+  const threadEventEditorOpened = useOpenedOnce(Boolean(editingThreadEventId));
   const [threadEventDraftName, setThreadEventDraftName] = useState('');
   const [threadEventDraftDate, setThreadEventDraftDate] = useState('');
   const [threadEventDraftLocation, setThreadEventDraftLocation] = useState('');
@@ -3787,11 +3791,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         {/* Quote prefill card */}
                         {(quotedPost || quoteLoading) && (
                           <View className="mt-3" style={bottomLeftPadWithHPadStyle}>
-                            <QuoteCard
-                              post={quotedPost}
-                              loading={quoteLoading}
-                              onDismiss={clearQuote}
-                            />
+                            {toElement(
+                              QuoteCard({
+                                post: quotedPost,
+                                loading: quoteLoading,
+                                onDismiss: clearQuote,
+                              }),
+                            )}
                           </View>
                         )}
 
@@ -4334,23 +4340,25 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
             {t('events.manage', { defaultValue: 'Manage event details and attendance' })}
           </Button>
         )}
-        <EventEditor
-          capacity={eventDraftCapacity}
-          onCapacityChange={setEventDraftCapacity}
-          visible={
-            isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft)
-          }
-          name={eventDraftName}
-          date={eventDraftDate}
-          location={eventDraftLocation}
-          description={eventDraftDescription}
-          onNameChange={setEventDraftName}
-          onDateChange={setEventDraftDate}
-          onLocationChange={setEventDraftLocation}
-          onDescriptionChange={setEventDraftDescription}
-          onClose={closeEventEditor}
-          onSave={handleEventSave}
-        />
+        {eventEditorOpened && (
+          <LazyEventEditor
+            capacity={eventDraftCapacity}
+            onCapacityChange={setEventDraftCapacity}
+            visible={
+              isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft)
+            }
+            name={eventDraftName}
+            date={eventDraftDate}
+            location={eventDraftLocation}
+            description={eventDraftDescription}
+            onNameChange={setEventDraftName}
+            onDateChange={setEventDraftDate}
+            onLocationChange={setEventDraftLocation}
+            onDescriptionChange={setEventDraftDescription}
+            onClose={closeEventEditor}
+            onSave={handleEventSave}
+          />
+        )}
         <ArticleEditor
           visible={Boolean(editingThreadArticleId)}
           title={threadArticleDraftTitle}
@@ -4370,19 +4378,21 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           onClose={closeVariantArticleEditor}
           onSave={saveVariantArticle}
         />
-        <EventEditor
-          visible={Boolean(editingThreadEventId)}
-          name={threadEventDraftName}
-          date={threadEventDraftDate}
-          location={threadEventDraftLocation}
-          description={threadEventDraftDescription}
-          onNameChange={setThreadEventDraftName}
-          onDateChange={setThreadEventDraftDate}
-          onLocationChange={setThreadEventDraftLocation}
-          onDescriptionChange={setThreadEventDraftDescription}
-          onClose={closeThreadEventEditor}
-          onSave={saveThreadEvent}
-        />
+        {threadEventEditorOpened && (
+          <LazyEventEditor
+            visible={Boolean(editingThreadEventId)}
+            name={threadEventDraftName}
+            date={threadEventDraftDate}
+            location={threadEventDraftLocation}
+            description={threadEventDraftDescription}
+            onNameChange={setThreadEventDraftName}
+            onDateChange={setThreadEventDraftDate}
+            onLocationChange={setThreadEventDraftLocation}
+            onDescriptionChange={setThreadEventDraftDescription}
+            onClose={closeThreadEventEditor}
+            onSave={saveThreadEvent}
+          />
+        )}
         {/* Who one box's post is by. Opened from that box's avatar — the thing
             that already shows the answer. */}
         <PublishAsDialog

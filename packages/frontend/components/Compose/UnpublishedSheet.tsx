@@ -13,10 +13,10 @@ import type { HydratedPost } from '@mention/shared-types';
 import type { Draft } from '@/hooks/useDrafts';
 import { useScheduledPosts } from '@/hooks/useScheduledPosts';
 import { useServerDrafts } from '@/hooks/useServerDrafts';
-import DraftsList from './DraftsList';
-import ScheduledPostsList from './ScheduledPostsList';
-import ScheduledPostPreview from './ScheduledPostPreview';
-import ServerDraftPreview from './ServerDraftPreview';
+import { DraftsList } from './DraftsList.bloom';
+import { ScheduledPostsList } from './ScheduledPostsList.bloom';
+import { ScheduledPostPreview } from './ScheduledPostPreview.bloom';
+import { ServerDraftPreview } from './ServerDraftPreview.bloom';
 import { DraftPreview } from './DraftPreview.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -198,14 +198,16 @@ const UnpublishedSheet: React.FC<UnpublishedSheetProps> = ({
   if (previewServerDraft) {
     return (
       <View className="flex-1 max-h-[600px] bg-background">
-        <ServerDraftPreview
-          post={previewServerDraft}
-          onBack={closeServerDraftPreview}
-          onEdit={() => editPost(previewServerDraft)}
-          onPublish={publishServerDraft}
-          onDelete={deleteServerDraft}
-          onDone={closeServerDraftPreview}
-        />
+        {toElement(
+          ServerDraftPreview({
+            post: previewServerDraft,
+            onBack: closeServerDraftPreview,
+            onEdit: () => editPost(previewServerDraft),
+            onPublish: publishServerDraft,
+            onDelete: deleteServerDraft,
+            onDone: closeServerDraftPreview,
+          }),
+        )}
       </View>
     );
   }
@@ -230,14 +232,16 @@ const UnpublishedSheet: React.FC<UnpublishedSheetProps> = ({
   if (previewPost) {
     return (
       <View className="flex-1 max-h-[600px] bg-background">
-        <ScheduledPostPreview
-          post={previewPost}
-          onBack={closePreview}
-          onEdit={() => editPost(previewPost)}
-          onPublishNow={publishScheduledPostNow}
-          onCancel={cancelScheduledPost}
-          onCancelled={closePreview}
-        />
+        {toElement(
+          ScheduledPostPreview({
+            post: previewPost,
+            onBack: closePreview,
+            onEdit: () => editPost(previewPost),
+            onPublishNow: publishScheduledPostNow,
+            onCancel: cancelScheduledPost,
+            onCancelled: closePreview,
+          }),
+        )}
       </View>
     );
   }
@@ -280,26 +284,28 @@ const UnpublishedSheet: React.FC<UnpublishedSheetProps> = ({
           />
         </View>
 
-        {activeTab === 'drafts' ? (
-          <DraftsList
-            onLoadDraft={openDraft}
-            onPreviewDraft={openDraftPreview}
-            currentDraftId={currentDraftId}
-            onPreviewServerDraft={openServerDraftPreview}
-            onEditServerDraft={editPost}
-          />
-        ) : (
-          <ScheduledPostsList
-            posts={scheduledPosts}
-            isLoading={isLoading}
-            isError={isError}
-            onRetry={refetch}
-            onPreview={openPreview}
-            onEdit={editPost}
-            onCancel={cancelScheduledPost}
-            viewerId={viewerId}
-          />
-        )}
+        {activeTab === 'drafts'
+          ? toElement(
+              DraftsList({
+                onLoadDraft: openDraft,
+                onPreviewDraft: openDraftPreview,
+                currentDraftId,
+                onPreviewServerDraft: openServerDraftPreview,
+                onEditServerDraft: editPost,
+              }),
+            )
+          : toElement(
+              ScheduledPostsList({
+                posts: scheduledPosts,
+                isLoading,
+                isError,
+                onRetry: refetch,
+                onPreview: openPreview,
+                onEdit: editPost,
+                onCancel: cancelScheduledPost,
+                viewerId,
+              }),
+            )}
       </View>
     </View>
   );

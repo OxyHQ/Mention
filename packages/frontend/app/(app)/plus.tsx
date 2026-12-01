@@ -27,8 +27,9 @@ import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
 import { isLocalCheckoutPreview } from '@/lib/payments/checkoutPreview';
 import { PlusPaymentSheet } from '@/components/payments/PlusPaymentSheet';
-import { PlusDisplayEstimate } from '@/components/payments/PlusDisplayEstimate';
+import { PlusDisplayEstimate } from '@/components/payments/PlusDisplayEstimate.bloom';
 import { useTranslation } from 'react-i18next';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Mention Plus is sold individually and is also included with Oxy One. */
 export default function PlusScreen() {
@@ -268,7 +269,9 @@ export default function PlusScreen() {
             {t('plus.exploreOxyOne')}
           </Button>
         </View>
-        {selected === 'plus' && offer?.price && <PlusDisplayEstimate price={offer.price} />}
+        {selected === 'plus' &&
+          offer?.price &&
+          toElement(PlusDisplayEstimate({ price: offer.price }))}
         {selected === 'plus' && !hasAccess && !purchaseAvailable && !failed && !loading && (
           <EmptyState compact illustration="commerce" subtitle={t('plus.payment.notReady')} />
         )}

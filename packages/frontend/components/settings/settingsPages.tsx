@@ -18,7 +18,7 @@ import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
 import { RiPlayLine } from '@oxy.so/bloom/icons/RiPlayLine';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
-import Page0 from './pages/account';
+import { AccountSettingsContent as Page0 } from './pages/account.bloom';
 import Page1 from './pages/about';
 import Page2 from './pages/accessibility';
 import Page3 from './pages/appearance';
@@ -29,7 +29,7 @@ import TransparencySettingsPage from './pages/fediverse/transparency';
 import Page8 from './pages/feed';
 import Page9 from './pages/for-you';
 import { InterestsSettingsScreen as Page10 } from './pages/interests.bloom';
-import Page11 from './pages/language';
+import { LanguageSettingsScreen as Page11 } from './pages/language.bloom';
 import Page12 from './pages/live-presence';
 import Page13 from './pages/notifications/subscriptions';
 import Page14 from './pages/notifications';
@@ -43,8 +43,8 @@ import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/prof
 import Page21 from './pages/privacy/restricted';
 import { TagsMentionsScreen as Page22 } from './pages/privacy/tags-mentions.bloom';
 import Page23 from './pages/privacy';
-import Page24 from './pages/thread-preferences';
-import EditProfilePage from './pages/edit-profile';
+import { ThreadPreferencesScreen as Page24 } from './pages/thread-preferences.bloom';
+import { EditProfileSettingsPage as EditProfilePage } from './pages/edit-profile.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface MentionSettingsPages {
@@ -66,11 +66,11 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     deck: { title: t('deck.workspace.title', 'Deck'), content: toElement(DeckSettingsPage()) },
     account: {
       title: t('settings.account.manageAccount', { defaultValue: 'Account' }),
-      content: <Page0 />,
+      content: toElement(Page0()),
     },
     'edit-profile': {
       title: t('profile.editProfile'),
-      content: <EditProfilePage />,
+      content: toElement(EditProfilePage()),
     },
     about: {
       title: t('settings.aboutMention.title', { defaultValue: 'About' }),
@@ -118,7 +118,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     language: {
       title: t('settings.language.title'),
-      content: <Page11 />,
+      content: toElement(Page11()),
     },
     'live-presence': {
       title: t('settings.livePresence.title', {
@@ -182,7 +182,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.threadPreferences.title', {
         defaultValue: 'Thread preferences',
       }),
-      content: <Page24 />,
+      content: toElement(Page24()),
     },
   };
   const groups: SettingsNavGroup[] = [

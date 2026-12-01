@@ -3,7 +3,7 @@ import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { ProfileStats } from './ProfileStats';
-import { ProfileMeta } from './ProfileMeta';
+import { ProfileMeta } from './ProfileMeta.bloom';
 import { ProfileLinkChips } from './ProfileLinkChips';
 import { ProfileMedia } from './ProfileMedia';
 import { FollowedByRow } from './FollowedByRow.bloom';
@@ -125,11 +125,13 @@ export const ProfileContent = memo(function ProfileContent({
       />
 
       {/* Meta info (location, join date) */}
-      <ProfileMeta
-        location={profileData.primaryLocation}
-        createdAt={profileData.createdAt}
-        aboutHref={aboutHref}
-      />
+      {toElement(
+        ProfileMeta({
+          location: profileData.primaryLocation,
+          createdAt: profileData.createdAt,
+          aboutHref,
+        }),
+      )}
 
       {/* Profile media — SONG branch renders here, right after the profile meta, when
           pinned (nothing renders when empty; management now lives on the Edit

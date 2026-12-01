@@ -90,6 +90,11 @@ import { isApexHost } from '../middleware/apexFrontendProxy';
 import { createUrlBuilders } from '@oxy.so/federation';
 import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
+import { getWebShellProfileClient } from '../utils/oxyHelpers';
+import {
+  ProfileReadBudgetSpentError,
+  drawProfileRead,
+} from '../services/webshell/profileReadBudget';
 import {
   authorizeInlineScripts,
   getProfilePalettes,
@@ -149,9 +154,18 @@ function wantsActivityPub(accept: string | undefined): boolean {
 
 /** The cached profile for a handle, SWR-backed. Null when unknown or unreachable. */
 async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
-  const profile = await getShellCached(`profile:${handle}`, () => fetchProfile(handle), {
-    rethrow: true,
-  });
+  // A read Oxy is asked for draws on the page's budget (`profileReadBudget.ts`),
+  // which keeps a crawl from spending Mention's whole Oxy allowance, and waits in
+  // the page's own Oxy queue, not the one every other Oxy call of this process
+  // waits in. A spent budget is a failure like an outage: 503, nothing cached.
+  const profile = await getShellCached(
+    `profile:${handle}`,
+    async () => {
+      if (!(await drawProfileRead())) throw new ProfileReadBudgetSpentError();
+      return fetchProfile(handle, getWebShellProfileClient());
+    },
+    { rethrow: true },
+  );
   // Revalidate cached payloads too: transport lookups may return an Oxy person,
   // but only their canonical username or proven public aliases grant a URL.
   if (!profile?.username) return null;

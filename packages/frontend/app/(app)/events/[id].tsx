@@ -8,7 +8,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { EventEditor } from '@/components/Compose/EventEditor';
+import { LazyEventEditor } from '@/components/Compose/LazyEventEditor';
 import { eventsService } from '@/services/eventsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { EventState } from '@oxy.so/mention-contracts';
@@ -253,8 +253,8 @@ function EventDetail({ id, viewerId, signIn }: { id: string; viewerId?: string; 
             )}
             {editing && (
               <>
-                <EventEditor
-                  visible
+                <LazyEventEditor
+                  visible={true}
                   name={editing.name}
                   date={editing.date}
                   location={editing.location ?? ''}
