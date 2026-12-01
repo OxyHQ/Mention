@@ -473,6 +473,8 @@ struct ItemData: Equatable {
   var poll: PollData? = none
   /// The live poll's id: drawn by the caller's card (PollCard), else the fallback.
   var pollId: String? = none
+  /// The post's event (`PostAttachmentEvent`), drawn by PostItem from the post itself.
+  var event: ItemEvent? = none
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
   var isEdited: Bool = false
@@ -606,6 +608,10 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
     let bodied = !(article.body ?? "").trimmingStart().trimmingEnd().isEmpty
     if titled || bodied { row.article = article }
   }
+  if let event = shown.attachments.event ?? shown.content.event {
+    let homiio = (shown.attachments.homiioCase ?? shown.content.homiioCase) != none
+    row.event = itemEvent(event, postId: shown.id, homiio: homiio)
+  }
   row.cells = itemCells(shown, row)
   // PostAttachmentsRow plays the link inline only when it is the row's only item.
   if let link = card {
@@ -627,3 +633,41 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
 
 /// The compact count the action bar writes ("1.5K"): Mention's `formatCompactNumber`.
 func itemCompactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
+
+/// An event as its card draws it (`PostAttachmentEvent`): the date's day, month, year and time in
+/// the reader's language, empty when the date does not read.
+public struct ItemEvent: Equatable {
+  public let name: String
+  /// The day of the month, as a number ("5"; `Date.getDate`).
+  public var day: String = ""
+  /// The month, short ("Dec"; `month: 'short'`), drawn in capitals.
+  public var month: String = ""
+  /// The year ("2026"; `Date.getFullYear`).
+  public var year: String = ""
+  /// The time on a 12-hour clock ("06:30 PM"; `hour: '2-digit', minute: '2-digit', hour12: true`).
+  public var time: String = ""
+  public var location: String = ""
+  /// What its press opens (`/events/<post id>`); empty when it opens nothing (a Homiio case's post,
+  /// whose `onEventPress` no feed passes).
+  public var route: String = ""
+}
+
+/// The event's card text from its wire form, in the device's language as `toLocaleString('default')`
+/// writes it.
+func itemEvent(_ event: PostEventContent, postId: String, homiio: Bool) -> ItemEvent {
+  var out = ItemEvent(name: event.name)
+  out.location = event.location ?? ""
+  out.route = homiio || postId.isEmpty ? "" : "/events/\(percentEncoded(postId))"
+  guard let date = Date.parse(iso8601: event.date) else { return out }
+  let parts = date.components()
+  out.day = "\(parts.day)"
+  out.year = "\(parts.year)"
+  out.month = date.formatted(DateFormat.dateTime.month(.abbreviated))
+  out.time = date.formatted(
+    DateFormat.dateTime
+    .hour(.twoDigits(amPM: .abbreviated))
+    .minute(.twoDigits)
+    .locale(Locale(identifier: "", hourCycle: .oneToTwelve)),
+  )
+  return out
+}
