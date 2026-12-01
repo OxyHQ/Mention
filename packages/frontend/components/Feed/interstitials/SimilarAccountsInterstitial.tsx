@@ -7,11 +7,11 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import type { User } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import type { ProfileCardData } from '@/components/ProfileCard';
-import { SuggestedProfileCardSkeleton } from '@/components/SuggestedProfileCard';
+import { SuggestedProfileCardSkeleton } from '@/components/SuggestedProfileCard.bloom';
 import { useUserById } from '@/hooks/useCachedUser';
 import { enrichMissingAvatars } from '@/utils/userEnrichment';
-import { PersonSuggestionItem } from './PersonSuggestionItem';
-import { InterstitialShell } from './InterstitialShell';
+import { PersonSuggestionItem } from './PersonSuggestionItem.bloom';
+import { InterstitialShell } from './InterstitialShell.bloom';
 import {
   INTERSTITIAL_CARD_WIDTH,
   INTERSTITIAL_STALE_TIME_MS,
@@ -23,6 +23,7 @@ import { useInterstitialReporter, type InterstitialCardProps } from './interstit
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { dismissInterstitialItem, useDismissedInterstitialItems } from '@/stores/readerStateStore';
 import { trustScoreOf } from '@/utils/trustScore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * "Accounts similar to the one whose feed you are reading" — the profile-feed
@@ -106,37 +107,38 @@ export function SimilarAccountsInterstitial({
   );
 
   const renderItem = useCallback(
-    (account: User, position: number) => (
-      <PersonSuggestionItem
-        profile={toCardData(account)}
-        dismissLabelKey="feed.interstitial.similarAccounts.dismiss"
-        position={position}
-        report={report}
-        onDismiss={handleDismiss}
-      />
-    ),
+    (account: User, position: number) =>
+      toElement(
+        PersonSuggestionItem({
+          profile: toCardData(account),
+          dismissLabelKey: 'feed.interstitial.similarAccounts.dismiss',
+          position,
+          report,
+          onDismiss: handleDismiss,
+        }),
+      ),
     [report, handleDismiss],
   );
 
-  const renderSkeleton = useCallback(() => <SuggestedProfileCardSkeleton />, []);
+  const renderSkeleton = useCallback(() => toElement(SuggestedProfileCardSkeleton()), []);
 
   if (!subjectId) return null;
 
   const isLoading = query.isPending;
   if (!shouldRenderInterstitial(accounts.length, isLoading, limits)) return null;
 
-  return (
-    <InterstitialShell
-      title={t('feed.interstitial.similarAccounts.title')}
-      seeMoreHref={seeMoreHref}
-      items={accounts}
-      keyExtractor={accountId}
-      cardWidth={INTERSTITIAL_CARD_WIDTH.profile}
-      renderItem={renderItem}
-      isLoading={isLoading}
-      renderSkeleton={renderSkeleton}
-      report={report}
-    />
+  return toElement(
+    InterstitialShell({
+      title: t('feed.interstitial.similarAccounts.title'),
+      seeMoreHref,
+      items: accounts,
+      keyExtractor: accountId,
+      cardWidth: INTERSTITIAL_CARD_WIDTH.profile,
+      renderItem,
+      isLoading,
+      renderSkeleton,
+      report,
+    }),
   );
 }
 

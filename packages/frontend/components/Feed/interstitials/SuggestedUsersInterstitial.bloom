@@ -1,0 +1,87 @@
+import {
+  INTERSTITIAL_CARD_WIDTH,
+  resolveInterstitialLimits,
+  selectInterstitialWindow,
+  shouldRenderInterstitial,
+} from "./interstitialLayout"
+import { useInterstitialReporter } from "./interstitialTelemetry"
+import { type ProfileCardData } from "@/components/ProfileCard"
+import { useRecommendations } from "@/hooks/useRecommendations"
+import { type ProfileData } from "@/lib/recommendations"
+import { dismissInterstitialItem, useDismissedInterstitialItems } from "@/stores/readerStateStore"
+
+/// "Who to follow", inline in the feed.
+///
+/// Reads the SAME single-page recommendations cache the right-rail widget owns
+/// (`useRecommendations`, one 50-profile page keyed by viewer + filters), so on
+/// desktop — where the rail has already warmed it — the band costs zero extra
+/// requests, and on mobile the first band pays for every band after it. That one
+/// page is also deep enough to give each band its own slice: `ordinal` offsets
+/// into it, so the second card in a scroll session never shows the first card's
+/// faces.
+public struct SuggestedUsersInterstitial: View {
+  let ordinal: Float
+  let slotKey: String
+  var feedDescriptor: String? = none
+  let { recommendations, isLoading } = useRecommendations()
+  let dismissed = useDismissedInterstitialItems("suggestedUsers")
+  let report = useInterstitialReporter(
+    feedDescriptor: feedDescriptor,
+    slotKey: slotKey,
+    kind: "suggestedUsers",
+  )
+
+  let limits = resolveInterstitialLimits("suggestedUsers")
+
+  let users = selectInterstitialWindow(recommendations, ordinal, limits, profileId, dismissed)
+
+  func handleDismiss(_ id: String, _ position: Float) {
+    report("dismiss", position)
+    dismissInterstitialItem("suggestedUsers", id)
+  }
+
+  func renderItem(_ profile: ProfileData, _ position: Float) -> View {
+    PersonSuggestionItem(
+      profile: toCardData(profile),
+      dismissLabelKey: "feed.interstitial.users.dismiss",
+      position: position,
+      report: report,
+      onDismiss: handleDismiss,
+    )
+  }
+
+  func renderSkeleton() -> View { SuggestedProfileCardSkeleton() }
+
+  var body: some View {
+    if shouldRenderInterstitial(users.count, isLoading, limits) {
+      InterstitialShell(
+        title: String(localized: "feed.interstitial.users.title"),
+        seeMoreHref: "/explore/who-to-follow",
+        items: users,
+        keyExtractor: profileId,
+        cardWidth: INTERSTITIAL_CARD_WIDTH.profile,
+        renderItem: renderItem,
+        isLoading: isLoading,
+        renderSkeleton: renderSkeleton,
+        report: report,
+      )
+    }
+  }
+}
+
+private func profileId(_ profile: ProfileData) -> String { profile.id }
+
+/// The tile's view of a recommended profile.
+private func toCardData(_ profile: ProfileData) -> ProfileCardData {
+  {
+    id: profile.id,
+    username: profile.username,
+    name: profile.name,
+    avatar: profile.avatar,
+    trustScore: profile.trustScore,
+    description: profile.description ?? profile.bio,
+    isFederated: profile.isFederated,
+    instance: profile.instance,
+    federation: profile.federation,
+  }
+}
