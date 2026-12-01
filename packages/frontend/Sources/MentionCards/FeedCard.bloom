@@ -78,7 +78,11 @@ public struct FeedCard: View {
       .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: uri) }
     VStack(spacing: isRow ? .xs : .sm) {
       HStack(spacing: .md) {
-        leading ?? Avatar(feed.avatar ?? feed.creator?.avatar).size(.lg).shape(.squircle)
+        if let leading {
+          leading
+        } else {
+          Avatar(feed.avatar ?? feed.creator?.avatar).size(.lg).shape(.squircle)
+        }
         VStack {
           Text(feed.displayName).font("14").leading("18px").weight(.semibold).lines(1)
           if let creator = feed.creator {

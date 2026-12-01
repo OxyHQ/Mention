@@ -120,17 +120,21 @@ public struct ProfileCard: View {
     }
   }
 
+  /// The caller's avatar, else the initials disc when there is no picture, from the name (the
+  /// account colour's tint waits on `Avatar`'s placeholder colour).
+  func avatar(name: String?, handle: String?) -> View {
+    if let leading {
+      leading
+    } else {
+      Avatar(profile.avatar, { name: name ?? handle ?? "" })
+      .size(size == "sm" ? .lg : profileCardSizes.avatarSize.row)
+    }
+  }
+
   func row(label: String, name: String?, handle: String?) -> View {
     ListItem(label)
     .supporting(handle ?? "")
-    .prefix(
-      // The initials disc when there is no picture, from the name (the account colour's tint waits on
-      // `Avatar`'s placeholder colour).
-      leading ??
-        Avatar(profile.avatar, { name: name ?? handle ?? "" }).size(
-          size == "sm" ? .lg : profileCardSizes.avatarSize.row,
-        ),
-    )
+    .prefix(avatar(name: name, handle: handle))
     .content(
       VStack(spacing: .xxs) {
         ProfileCardIdentity(
