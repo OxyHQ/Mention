@@ -110,6 +110,7 @@ import * as shellCache from '../services/webshell/webShellOgCache';
 import { mapPostOg } from '../services/webshell/webShellRenderer';
 import { invalidateOxyAuthorVisibility } from '../services/accounts/oxyAuthorVisibilityCache';
 import { logger } from '../utils/logger';
+import * as profileReadBudget from '../services/webshell/profileReadBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
@@ -215,6 +216,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   authorVisibilityStore.clear();
+  // The suite has no Redis, so the budget counts in-process; every test starts a fresh minute.
+  profileReadBudget.resetProfileReadBudgetForTests();
 });
 
 afterEach(async () => {
@@ -772,6 +775,22 @@ describe('webShell routes (integration)', () => {
     expect(res.status).toBe(200);
     expect(profileLaneReads).toHaveBeenCalledTimes(1);
     expect(callOptions).toHaveBeenCalledWith({ deadline: 2500, retry: false });
+  });
+
+  it("answers 503 without asking Oxy once the minute's profile read budget is spent", async () => {
+    const draw = vi.spyOn(profileReadBudget, 'drawProfileRead').mockResolvedValueOnce(false);
+    stubFetch({ ok: true, body: { data: { username: 'over_budget@x.com' } } });
+
+    const refused = await request(makeApp()).get('/@over_budget@x.com');
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(byUsernameInScope).not.toHaveBeenCalled();
+
+    // Nothing was remembered: the next minute's request reads the profile.
+    const served = await request(makeApp()).get('/@over_budget@x.com');
+    expect(served.status).toBe(200);
+    expect(byUsernameInScope).toHaveBeenCalledTimes(1);
+    draw.mockRestore();
   });
 
   it('answers 503 with Retry-After when the profile queue is full, and caches nothing', async () => {
