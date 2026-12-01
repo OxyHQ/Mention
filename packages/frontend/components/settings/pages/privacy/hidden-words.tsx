@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -135,14 +135,16 @@ export default function HiddenWordsScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('settings.privacy.hiddenWordsSignInRequired', {
-            defaultValue: 'Sign in to manage muted words',
-          })}
-          description={t('settings.privacy.hiddenWordsSignInRequiredDesc', {
-            defaultValue: 'Muted words and hashtags hide matching posts from your feeds.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.privacy.hiddenWordsSignInRequired', {
+              defaultValue: 'Sign in to manage muted words',
+            }),
+            description: t('settings.privacy.hiddenWordsSignInRequiredDesc', {
+              defaultValue: 'Muted words and hashtags hide matching posts from your feeds.',
+            }),
+          }),
+        )}
       </View>
     );
   }

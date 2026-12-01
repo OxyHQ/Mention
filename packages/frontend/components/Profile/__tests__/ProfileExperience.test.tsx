@@ -98,12 +98,13 @@ jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn().mockResolvedValue(
 import { experienceService } from '@/services/experienceService';
 import { confirmDialog } from '@/utils/alerts';
 import { ProfileExperience } from '../ProfileExperience';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Item } from '@oxy.so/bloom/item';
 import { ExperienceEditor } from '../ExperienceEditor';
 import type { Organization } from '@oxy.so/contracts';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const entry: Experience = {
   id: 'role',
@@ -635,11 +636,12 @@ describe('central employer identity', () => {
 });
 
 it('withholds unrated history until current supervision permits it and hides cached content on revocation', async () => {
-  const element = () => (
-    <SupervisedFeatureGate>
-      <ProfileExperience profileId="person" isOwnProfile />
-    </SupervisedFeatureGate>
-  );
+  const element = () =>
+    toElement(
+      SupervisedFeatureGate({
+        children: Embed(<ProfileExperience profileId="person" isOwnProfile />),
+      }),
+    );
   mockSupervision.ready = false;
   await render(element());
   expect(experienceService.list).not.toHaveBeenCalled();
@@ -672,9 +674,12 @@ it('withholds unrated history until current supervision permits it and hides cac
 it('manages its own roles using minimal employer identities and never loads the public directory', async () => {
   mockSupervision.supervised = true;
   await render(
-    <SupervisedFeatureGate allowSupervised>
-      <ProfileExperience profileId="person" isOwnProfile />
-    </SupervisedFeatureGate>,
+    toElement(
+      SupervisedFeatureGate({
+        children: Embed(<ProfileExperience profileId="person" isOwnProfile />),
+        allowSupervised: true,
+      }),
+    ),
   );
   await waitUntil(() => rendered().includes('Apple'), 'the minimal employer identity');
   expect(rendered()).toContain('Designer');

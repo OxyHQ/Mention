@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -323,15 +323,17 @@ export default function RestrictedUsersScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('settings.privacy.restricted.signInRequired', {
-            defaultValue: 'Sign in to manage restricted accounts',
-          })}
-          description={t('settings.privacy.restricted.signInRequiredDesc', {
-            defaultValue:
-              'Restricted accounts can interact with you but their replies are hidden by default.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.privacy.restricted.signInRequired', {
+              defaultValue: 'Sign in to manage restricted accounts',
+            }),
+            description: t('settings.privacy.restricted.signInRequiredDesc', {
+              defaultValue:
+                'Restricted accounts can interact with you but their replies are hidden by default.',
+            }),
+          }),
+        )}
       </View>
     );
   }

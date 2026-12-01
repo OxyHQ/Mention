@@ -1,4 +1,3 @@
-import { default as PostPreviewSurface } from "./PostPreviewSurface"
 import { type Draft } from "@/hooks/useDrafts"
 import { usePrivateMediaUrls } from "@/hooks/usePrivateMediaUrls"
 import { draftToPreviewPost } from "@/utils/draftPreview"

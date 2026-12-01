@@ -1,7 +1,4 @@
-import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
-import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
-import { type BloomIcon } from "@/components/settings/RowIcon"
 import { useSettingsRouter } from "@/context/MentionSettingsContext"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
 import { queryClient } from "@/lib/queryClient"

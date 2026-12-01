@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -70,11 +70,13 @@ export default function WeeklyRecapScreen() {
           <InsightsSkeleton />
         </ScreenScrollView>
       ) : !canUsePrivateApi ? (
-        <SignInEmptyState
-          illustration="analytics"
-          label={t('insights.signInRequired')}
-          description={t('insights.signInRequiredDesc')}
-        />
+        toElement(
+          SignInEmptyState({
+            illustration: 'analytics',
+            label: t('insights.signInRequired'),
+            description: t('insights.signInRequiredDesc'),
+          }),
+        )
       ) : isError ? (
         toElement(
           EmptyState({
