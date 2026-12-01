@@ -499,6 +499,20 @@ export interface ProfileStatsProps {
   /** A community's followers are its MEMBERS, and the stat says so. */
   accountKind?: AccountKind;
   postsCount: number;
+  createdAt?: string;
+  aboutHref: Href | null;
+  /**
+   * Where the follow-graph stats lead. Passed in rather than built from a handle
+   * because the two URL families answer it differently, and a stat row is the
+   * wrong place to know which family it is on. `null` renders the count without
+   * making it a link.
+   */
+  followingHref: Href | null;
+  followersHref: Href | null;
+  onPostsPress: () => void;
+}
+
+export interface ProfileActivityStatsProps {
   boostsCount: number;
   repliesCount: number;
   /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
@@ -511,15 +525,6 @@ export interface ProfileStatsProps {
    * disagree.
    */
   showReplies?: boolean;
-  /**
-   * Where the follow-graph stats lead. Passed in rather than built from a handle
-   * because the two URL families answer it differently, and a stat row is the
-   * wrong place to know which family it is on. `null` renders the count without
-   * making it a link.
-   */
-  followingHref: Href | null;
-  followersHref: Href | null;
-  onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
 }
@@ -621,7 +626,7 @@ export interface ProfileContentProps {
    * part that genuinely does not care.
    */
   identity: React.ReactNode;
-  /** Whether the replies stat is shown; see {@link ProfileStatsProps.showReplies}. */
+  /** Whether the replies stat is shown; see {@link ProfileActivityStatsProps.showReplies}. */
   showReplies: boolean;
   aboutHref: Href | null;
   followingHref: Href | null;

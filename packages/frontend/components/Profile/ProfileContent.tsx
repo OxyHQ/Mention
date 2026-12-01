@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
-import { ProfileStats } from './ProfileStats';
+import { ProfileActivityStats, ProfileStats } from './ProfileStats';
 import { ProfileMeta } from './ProfileMeta.bloom';
 import { ProfileLinkChips } from './ProfileLinkChips';
 import { ProfileMedia } from './ProfileMedia';
@@ -50,6 +50,7 @@ export const ProfileContent = memo(function ProfileContent({
   // The block is opaque so the banner does not show through it as it scrolls
   // past — in the colour of the column, whichever that is.
   const design = profileData.design;
+  const showStats = !isPrivate || isOwnProfile;
   const collapseLongBio =
     useAppearanceStore((s) => s.mySettings?.appearance?.collapseLongBio) ?? true;
   // `collapseLongBio` is passed as the reset key so toggling it in Settings
@@ -74,22 +75,17 @@ export const ProfileContent = memo(function ProfileContent({
     >
       {identity}
 
-      {/* Stats (following, followers, posts) */}
-      {(!isPrivate || isOwnProfile) && (
+      {showStats && (
         <ProfileStats
           followingCount={followingCount}
           followerCount={followerCount}
           accountKind={profileData.kind}
           postsCount={profileData.postsCount ?? 0}
-          boostsCount={profileData.boostsCount ?? 0}
-          repliesCount={profileData.repliesCount ?? 0}
-          reputationTotal={reputationTotal}
-          showReplies={showReplies}
+          createdAt={profileData.createdAt}
+          aboutHref={aboutHref}
           followingHref={followingHref}
           followersHref={followersHref}
           onPostsPress={onPostsPress}
-          onRepostsPress={onRepostsPress}
-          onRepliesPress={onRepliesPress}
         />
       )}
 
@@ -124,13 +120,24 @@ export const ProfileContent = memo(function ProfileContent({
         )}
       />
 
-      {/* Meta info (location, join date) */}
+      {/* Private profiles keep their public join date in the metadata row. */}
       {toElement(
         ProfileMeta({
           location: profileData.primaryLocation,
-          createdAt: profileData.createdAt,
+          createdAt: showStats ? undefined : profileData.createdAt,
           aboutHref,
         }),
+      )}
+
+      {showStats && (
+        <ProfileActivityStats
+          boostsCount={profileData.boostsCount ?? 0}
+          repliesCount={profileData.repliesCount ?? 0}
+          reputationTotal={reputationTotal}
+          showReplies={showReplies}
+          onRepostsPress={onRepostsPress}
+          onRepliesPress={onRepliesPress}
+        />
       )}
 
       {/* Profile media — SONG branch renders here, right after the profile meta, when
