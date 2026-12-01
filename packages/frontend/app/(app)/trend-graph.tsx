@@ -16,6 +16,8 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 import { Embed, HStack, Header, ScrollView as LScrollView, VStack, toElement } from '@oxy.so/bloom-language';
 
+import { Text as LText } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   label: { lineHeight: 24, marginRight: 12, flexShrink: 1 },
   labelEmphasis: { fontSize: 15, fontWeight: '700' },
@@ -98,7 +100,7 @@ export default function TrendGraphScreen() {
                   No title block here. The header above already names the screen, and
                   repeating it in 28px — under an uppercase eyebrow — spent the first
                   fifth of the viewport saying the same thing three times.
-                */ Embed(<Text style={textStyles.subtitle}>{t('trendGraph.subtitle')}</Text>), Embed(<FilterRow
+                */ Embed(toElement(LText(t('trendGraph.subtitle')).padding('horizontal', 'lg').padding('bottom', 'md').padding('top', 'xs').font('sm').leading('24px').foreground('muted'))), Embed(<FilterRow
           values={data?.availableLanguages ?? []}
           selected={language}
           onSelect={setLanguage}
@@ -117,7 +119,7 @@ export default function TrendGraphScreen() {
         )), Embed(isLoading ? (
           <InsightsSkeleton />
         ) : isError ? (
-          toElement(VStack(Embed(<Text style={textStyles.errorText}>{t('trendGraph.error')}</Text>), VStack(Embed(<Text style={textStyles.retry}>{t('trendGraph.retry')}</Text>)).padding('horizontal', 'lg').padding('vertical', 'sm').background('primary').corner('infinite').when('web', (v) => v.cursor('pointer')).role('button').onPress(() => void refetch()).pressFade()).padding('horizontal', 'lg').padding('vertical', '4xl').align('center').spacing('md'))
+          toElement(VStack(Embed(toElement(LText(t('trendGraph.error')).textAlign('center').font('14').leading('24px').foreground('muted'))), VStack(Embed(toElement(LText(t('trendGraph.retry')).weight('semibold').font('14').leading('24px').foreground('onPrimary')))).padding('horizontal', 'lg').padding('vertical', 'sm').background('primary').corner('infinite').when('web', (v) => v.cursor('pointer')).role('button').onPress(() => void refetch()).pressFade()).padding('horizontal', 'lg').padding('vertical', '4xl').align('center').spacing('md'))
         ) : isEmpty ? (
           <EmptyState
             title={t('trendGraph.empty')}
@@ -151,7 +153,7 @@ export default function TrendGraphScreen() {
 /** A titled block of rows, matching the section headers used across the app. */
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const textStyles = useTextStyles();
-  return toElement(VStack(VStack(Embed(<Text style={textStyles.sectionTitle}>{title}</Text>)).padding('horizontal', 'lg').padding('vertical', 'sm'), VStack(Embed(children)).padding('horizontal', 'lg')).margin('bottom', 'sm'));
+  return toElement(VStack(VStack(Embed(toElement(LText(title).weight('medium').font('14').leading('24px').foreground('muted')))).padding('horizontal', 'lg').padding('vertical', 'sm'), VStack(Embed(children)).padding('horizontal', 'lg')).margin('bottom', 'sm'));
 }
 
 /**
@@ -229,12 +231,10 @@ function RelatedLine({ entry }: { entry: TrendTreeNode }) {
 
   return (
     <View className="ml-1 border-border pb-1 pl-3" style={styles.dashedTrunk}>
-      <Text style={textStyles.related} numberOfLines={2}>
-        {t('trendGraph.related', {
-          terms: shown.join(', '),
-          count: rest,
-        })}
-      </Text>
+      {toElement(LText(t('trendGraph.related', {
+        terms: shown.join(', '),
+        count: rest,
+      })).font('xs').leading('24px').foreground('muted').lines(2))}
     </View>
   );
 }
@@ -268,11 +268,7 @@ function TermRow({
     numberOfLines={1}
   >
     {label}
-  </Text>), Embed(<Text style={textStyles.counts}>
-    {t('trendGraph.node.posts', { count: volume })}
-    {' · '}
-    {t('trendGraph.node.authors', { count: authors })}
-  </Text>)).padding('vertical', '6').align('baseline').justify('between').when('web', (v) => v.cursor('pointer')).role('button').onPress(() => navigateToTerm(term, 'graph')).pressFade('70'));
+  </Text>), Embed(toElement(LText(t('trendGraph.node.posts', { count: volume }), ' · ', t('trendGraph.node.authors', { count: authors })).shrink('never').font('xs').leading('24px').foreground('muted')))).padding('vertical', '6').align('baseline').justify('between').when('web', (v) => v.cursor('pointer')).role('button').onPress(() => navigateToTerm(term, 'graph')).pressFade('70'));
 }
 
 /** One axis of scoping, rendered from the values the data actually holds. */

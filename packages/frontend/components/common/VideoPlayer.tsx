@@ -37,6 +37,8 @@ import { useImageTransition } from '@/hooks/useImageTransition';
 import { Embed, Icon, RawText, VStack, defineTokens, toElement } from '@oxy.so/bloom-language';
 const appColors = defineTokens({ color: { white: 'white' } });
 
+const appColors2 = defineTokens({ color: { rgba_15_18_24_0_68: 'rgba(15, 18, 24, 0.68)' } });
+
 interface VideoPlayerProps {
   src: string;
   controlsLayout?: 'default' | 'watch';
@@ -762,27 +764,13 @@ function VideoControls({
           />
           <WatchPlaybackSpeed player={player} onInteraction={onInteraction} />
           <View style={styles.watchTransport}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('videos.backTenSeconds', {
-                defaultValue: 'Back 10 seconds',
-              })}
-              onPress={() => onSkip(-10)}
-              style={styles.watchSkip}
-            >
-              {toElement(Icon(RiReplay10Line).size('lg').foreground(appColors.color.white))}
-            </Pressable>
+            {toElement(VStack(Icon(RiReplay10Line).size('lg').foreground(appColors.color.white)).padding('all', '10').background(appColors2.color.rgba_15_18_24_0_68).corner('2xl').role('button').label(t('videos.backTenSeconds', {
+              defaultValue: 'Back 10 seconds',
+            })).onPress(() => onSkip(-10)))}
             <VideoPlayPauseButton playing={isPlaying} onPress={onPlayPause} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('videos.forwardTenSeconds', {
-                defaultValue: 'Forward 10 seconds',
-              })}
-              onPress={() => onSkip(10)}
-              style={styles.watchSkip}
-            >
-              {toElement(Icon(RiForward10Line).size('lg').foreground(appColors.color.white))}
-            </Pressable>
+            {toElement(VStack(Icon(RiForward10Line).size('lg').foreground(appColors.color.white)).padding('all', '10').background(appColors2.color.rgba_15_18_24_0_68).corner('2xl').role('button').label(t('videos.forwardTenSeconds', {
+              defaultValue: 'Forward 10 seconds',
+            })).onPress(() => onSkip(10)))}
           </View>
         </>
       ) : (
@@ -884,12 +872,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 17,
-  },
-
-  watchSkip: {
-    backgroundColor: 'rgba(15, 18, 24, 0.68)',
-    borderRadius: 24,
-    padding: 10,
   },
 
   watchSpeed: {

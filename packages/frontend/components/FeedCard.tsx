@@ -2,7 +2,6 @@ import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
 import type { AvatarIdentitySummary } from '@mention/shared-types';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
-import { View } from 'react-native';
 import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import { useRouter } from '@/lib/navigation/router';
 import { Text } from '@oxy.so/bloom/typography';
@@ -14,8 +13,9 @@ import { formatCompactNumber } from '@/utils/formatNumber';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
-
 import { Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
+
+import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   name: { fontSize: 14, lineHeight: 18, fontWeight: '600' },
@@ -155,13 +155,9 @@ export function FeedCard({
         size={36}
         variant={MEDIA_VARIANT_AVATAR}
         shape="squircle"
-      />), /* Text content */ VStack(Embed(<Text style={textStyles.name} numberOfLines={1}>
-        {feed.displayName}
-      </Text>), Embed(feed.creator && (
+      />), /* Text content */ VStack(Embed(toElement(LText(feed.displayName).weight('semibold').font('14').leading('18px').lines(1))), Embed(feed.creator && (
         <ProfileHoverCard username={getNormalizedUserHandle(feed.creator) ?? undefined}>
-          <Text style={textStyles.quiet} numberOfLines={1}>
-            Feed by @{feed.creator.username}
-          </Text>
+          {toElement(LText('Feed by @', feed.creator.username).font('14').leading('18px').foreground('muted').lines(1))}
         </ProfileHoverCard>
       ))).flex('1'), /* Right side: avatar cluster or custom slot */ Embed(avatarItems.length > 0 ? (
         <AccountAvatarGroup
@@ -174,19 +170,13 @@ export function FeedCard({
         toElement(VStack(Embed(headerRight)))
       ) : null)).align('center').spacing('md'))}
       {showDescription && feed.description ? (
-        <Text style={textStyles.description} numberOfLines={variant === 'row' ? 2 : 3}>
-          {feed.description}
-        </Text>
+        toElement(LText(feed.description).font('14').leading('20px').foreground('muted').lines(variant === 'row' ? 2 : 3))
       ) : null}
       {statsLine ? (
-        <Text style={textStyles.quiet} numberOfLines={1}>
-          {statsLine}
-        </Text>
+        toElement(LText(statsLine).font('14').leading('18px').foreground('muted').lines(1))
       ) : null}
       {showLikes && feed.likeCount && feed.likeCount > 0 ? (
-        <Text style={textStyles.pinned} numberOfLines={1}>
-          Pinned by {formatCompactNumber(feed.likeCount)} {feed.likeCount === 1 ? 'user' : 'users'}
-        </Text>
+        toElement(LText('Pinned by ', formatCompactNumber(feed.likeCount), ' ', feed.likeCount === 1 ? 'user' : 'users').weight('semibold').font('14').leading('18px').foreground('muted').lines(1))
       ) : null}
     </PressableScale>
   );
@@ -201,16 +191,11 @@ export function FeedCard({
  */
 export function FeedCardSkeleton() {
   const outerStyles = useOuterStyles();
-  return (
-    <View style={outerStyles.card}>
-      <Skeleton.Row style={{ alignItems: 'center', gap: 12 }}>
-        <Skeleton.Circle size={36} />
-        <Skeleton.Col style={{ flex: 1, gap: 6 }}>
-          <Skeleton.Text style={{ width: 140, fontSize: 14 }} />
-          <Skeleton.Text style={{ width: 100, fontSize: 13 }} />
-        </Skeleton.Col>
-      </Skeleton.Row>
-      <Skeleton.Box width="80%" height={14} />
-    </View>
-  );
+  return toElement(VStack(Embed(<Skeleton.Row style={{ alignItems: 'center', gap: 12 }}>
+    <Skeleton.Circle size={36} />
+    <Skeleton.Col style={{ flex: 1, gap: 6 }}>
+      <Skeleton.Text style={{ width: 140, fontSize: 14 }} />
+      <Skeleton.Text style={{ width: 100, fontSize: 13 }} />
+    </Skeleton.Col>
+  </Skeleton.Row>), Embed(<Skeleton.Box width="80%" height={14} />)).padding('all', 'lg').frame({ width: 'full' }).background('card').corner('md').spacing('sm'));
 }

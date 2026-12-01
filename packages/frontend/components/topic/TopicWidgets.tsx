@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Text } from '@oxy.so/bloom/typography';
 import { Sparkline } from '@oxy.so/bloom/chart-cards/sparkline';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import type { PostUser, TrendRelatedDTO, TrendTopicResponse } from '@mention/shared-types';
@@ -12,6 +11,7 @@ import { trendingService } from '@/services/trendingService';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
+import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   statValue: { fontSize: 18, fontWeight: '700' },
@@ -89,7 +89,7 @@ function TopicMovementWidget({ topic }: { topic: TrendTopicResponse }) {
 
 function Stat({ value, label }: { value: string; label: string }) {
   const textStyles = useTextStyles();
-  return toElement(VStack(Embed(<Text style={textStyles.statValue}>{value}</Text>), Embed(<Text style={textStyles.quiet}>{label}</Text>)).align('start'));
+  return toElement(VStack(Embed(toElement(LText(value).weight('bold').font('18'))), Embed(toElement(LText(label).font('xs').leading('16px').foreground('muted')))).align('start'));
 }
 
 /** Trends that co-occur with this one in the batch's graph. */
@@ -101,14 +101,10 @@ function TopicRelatedWidget({ related }: { related: TrendRelatedDTO[] }) {
   return (
     <BaseWidget title={t('trend.topic.related', { defaultValue: 'Relacionados' })} divider>
       {toElement(VStack(Embed(related.map((item) => (
-        toElement(VStack(Embed(<Text style={textStyles.name} numberOfLines={1}>
-          {item.displayName ?? item.term}
-        </Text>), Embed(<Text style={textStyles.quiet}>
-          {t('trend.topic.relatedPosts', {
-            count: item.volume,
-            defaultValue: '{{count}} publicaciones',
-          })}
-        </Text>)).role('link').onPress(() => router.push(`/t/${encodeURIComponent(item.term)}`)).pressFade(), item.term)
+        toElement(VStack(Embed(toElement(LText(item.displayName ?? item.term).weight('bold').font('md').lines(1))), Embed(toElement(LText(t('trend.topic.relatedPosts', {
+          count: item.volume,
+          defaultValue: '{{count}} publicaciones',
+        })).font('xs').leading('16px').foreground('muted')))).role('link').onPress(() => router.push(`/t/${encodeURIComponent(item.term)}`)).pressFade(), item.term)
       )))).spacing('sm'))}
     </BaseWidget>
   );

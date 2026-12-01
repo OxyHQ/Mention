@@ -9,7 +9,6 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useCachedUserSnapshot } from '@/hooks/useCachedUser';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { VirtualList } from '@oxy.so/bloom/list';
-import { Text } from '@oxy.so/bloom/typography';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiGroupFill } from '@oxy.so/bloom/icons/RiGroupFill';
 import {
@@ -26,8 +25,9 @@ import {
 } from '@/hooks/useRecommendations';
 import type { ProfileData } from '@/lib/recommendations';
 import { trustLevelOf } from '@/utils/trustLevel';
-
 import { Embed, Icon, VStack, toElement } from '@oxy.so/bloom-language';
+
+import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   inviteTitle: { lineHeight: 24 },
@@ -178,11 +178,7 @@ function ProfileDiscoveryList({
             <View className="bg-primary" style={styles.inviteIconContainer}>
               {toElement(Icon(RiGroupFill).size('18').foreground('card'))}
             </View>
-            {toElement(VStack(Embed(<Text style={[textStyles.inviteTitle, styles.inviteTitle]}>
-              {t('settings.inviteContacts.inviteBannerTitle')}
-            </Text>), Embed(<Text style={[textStyles.inviteSubtitle, styles.inviteSubtitle]}>
-              {t('settings.inviteContacts.inviteBannerSubtitle')}
-            </Text>)).grow())}
+            {toElement(VStack(Embed(toElement(LText(t('settings.inviteContacts.inviteBannerTitle')).weight('bold').margin('bottom', '2xs').leading('24px').font('14'))), Embed(toElement(LText(t('settings.inviteContacts.inviteBannerSubtitle')).weight('medium').leading('24px').foreground('muted').font('xs')))).grow())}
             {toElement(Icon(RiArrowRightSLine).size('18').foreground('muted'))}
           </TouchableOpacity>
         ) : null}
@@ -311,16 +307,5 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  inviteTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: 2,
-  },
-
-  inviteSubtitle: {
-    fontSize: 12,
-    fontWeight: '500',
   }
 });

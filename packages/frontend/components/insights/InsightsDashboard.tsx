@@ -16,7 +16,6 @@ import {
   RadarChartCard,
   ContributionsCard,
 } from '@oxy.so/bloom/chart-cards';
-import { Text } from '@oxy.so/bloom/typography';
 import { Button } from '@oxy.so/bloom/button';
 import {
   Accordion,
@@ -269,10 +268,8 @@ export function InsightsDashboard({
         >
           {t('insights.weeklyRecap.title')}
         </Button>
-      ))).wrap().align('center').justify('between').spacing('sm'), Embed(<Text style={textStyles.quietSmall} accessibilityLiveRegion="polite">
-        {isFetching ? t('insights.updating') : `${range} · UTC`}
-      </Text>)).spacing('sm'))}
-      <Text style={textStyles.quiet}>{t('insights.periodScope')}</Text>
+      ))).wrap().align('center').justify('between').spacing('sm'), Embed(toElement(LText(isFetching ? t('insights.updating') : `${range} · UTC`).font('xs').leading('16px').foreground('muted').liveRegion('polite')))).spacing('sm'))}
+      {toElement(LText(t('insights.periodScope')).font('14').leading('20px').foreground('muted'))}
 
       {activeTab === 'overview' ? (
         <>
@@ -447,7 +444,7 @@ export function InsightsDashboard({
             format={formatNumber}
             legendLabels={[t('insights.fewer'), t('insights.more')]}
           />)).stretchItems().testID('insights-engagement-grid'))}
-          <Text style={textStyles.quietSmall}>{t('insights.weekdayScope')}</Text>
+          {toElement(LText(t('insights.weekdayScope')).font('xs').leading('16px').foreground('muted'))}
           {toElement(Grid(Embed(<BarListCard
             title={t('insights.engagementRatios')}
             stats={[

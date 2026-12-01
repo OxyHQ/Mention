@@ -2,13 +2,13 @@ import { StyleSheet } from 'react-native';
 import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
-import { Text } from '@oxy.so/bloom/typography';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { cn } from '@/lib/utils';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 import { Avatar as LAvatar, Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
+import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   description: { fontSize: 14, lineHeight: 20, color: t.mutedForeground },
@@ -101,37 +101,24 @@ export function ListCard({
 
   return (
     <PressableScale onPress={handlePress} style={isRow ? outerStyles.row : outerStyles.card}>
-      {toElement(HStack(LAvatar(undefined, { variant: MEDIA_VARIANT_AVATAR }).size('xl'), VStack(Embed(<Text style={textStyles.name} numberOfLines={1}>
-        {list.name}
-      </Text>), Embed(list.creator && (
+      {toElement(HStack(LAvatar(undefined, { variant: MEDIA_VARIANT_AVATAR }).size('xl'), VStack(Embed(toElement(LText(list.name).weight('semibold').font('16').leading('20px').lines(1))), Embed(list.creator && (
         <ProfileHoverCard username={getNormalizedUserHandle(list.creator) ?? undefined}>
-          <Text style={textStyles.byline} numberOfLines={1}>
-            {purposeLabel} by @{list.creator.username}
-          </Text>
+          {toElement(LText(purposeLabel, ' by @', list.creator.username).font('14').leading('18px').foreground('muted').lines(1))}
         </ProfileHoverCard>
       ))).flex('1').spacing('xs'), Embed(showPinButton && (
         toElement(VStack(/* Pin button can be added here if needed */).frame({ minWidth: '80' }).align('end'))
       ))).align('center').spacing('md'))}
       {list.description && (
-        <Text
-          style={[textStyles.description, !isRow && textStyles.descriptionSpaced]}
-          numberOfLines={isRow ? 2 : 3}
-        >
-          {list.description}
-        </Text>
+        toElement(LText(list.description).font('14').leading('20px').foreground('muted').when(!isRow, (v) => v.margin('top', 'xs')).lines(isRow ? 2 : 3))
       )}
       {(list.itemCount !== undefined || list.subscriberCount !== undefined) && (
         toElement(HStack(Embed(list.itemCount !== undefined && (
-          <Text style={textStyles.stat}>
-            {list.itemCount} {list.itemCount === 1 ? 'item' : 'items'}
-          </Text>
+          toElement(LText(list.itemCount, ' ', list.itemCount === 1 ? 'item' : 'items').weight('semibold').font('14').leading('24px').foreground('muted'))
         )), Embed(list.subscriberCount !== undefined && (
-          <Text style={textStyles.stat}>
-            {t('lists.subscriberCount', {
-              count: list.subscriberCount,
-              defaultValue: '{{count}} subscribers',
-            })}
-          </Text>
+          toElement(LText(t('lists.subscriberCount', {
+            count: list.subscriberCount,
+            defaultValue: '{{count}} subscribers',
+          })).weight('semibold').font('14').leading('24px').foreground('muted'))
         ))).align('center').spacing('md').when(!isRow, (v) => v.margin('top', 'xs')))
       )}
     </PressableScale>

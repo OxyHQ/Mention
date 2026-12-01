@@ -1,7 +1,6 @@
 import { recoverChunkError } from '@/lib/chunkReload';
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Text } from '@oxy.so/bloom/typography';
 import { logger } from '@oxy.so/core/logger';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 import { Button as LButton, Text as LText, toElement } from '@oxy.so/bloom-language';
@@ -25,7 +24,7 @@ function PostErrorFallback({ onRetry }: { onRetry: () => void }) {
   const textStyles = useTextStyles();
   return (
     <View className="border-border" style={styles.container}>
-      <Text style={textStyles.message}>This post could not be displayed.</Text>
+      {toElement(LText('This post could not be displayed.').font('14').leading('20px').foreground('muted'))}
       {toElement(LButton(LText('Tap to retry')).style('plain').size('sm').onPress(onRetry))}
     </View>
   );

@@ -9,8 +9,8 @@ import { RiCameraLine } from '@oxy.so/bloom/icons/RiCameraLine';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { MediaAttachmentIcon } from '@oxy.so/bloom/icons/MediaAttachmentIcon';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
-import { Text } from '@oxy.so/bloom/typography';
 import { Button as LButton, Embed, HStack, Icon, toElement } from '@oxy.so/bloom-language';
+import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   prompt: { fontSize: 16, lineHeight: 20, flex: 1, color: t.mutedForeground },
@@ -44,7 +44,7 @@ export const FeedHeader = memo<FeedHeaderProps>(
       source={user.avatar || undefined}
       size={32}
       variant={MEDIA_VARIANT_AVATAR}
-    />), Embed(<Text style={textStyles.prompt}>{promptText || t('compose.placeholder')}</Text>)).frame({ minWidth: 'none' }).align('center').spacing('md').grow().onPress(compose).role('button').label(t('settings.quickActions.createPost')).pressScale(), Platform.OS !== 'web' ? LButton(Icon(RiCameraLine)).shape('circle').style('plain').tint('neutral').size('xs').label(t('camera.open')).onPress(() => router.navigate('/camera')) : null, Embed(<Button
+    />), Embed(toElement(LText(promptText || t('compose.placeholder')).font('16').leading('20px').grow().foreground('muted')))).frame({ minWidth: 'none' }).align('center').spacing('md').grow().onPress(compose).role('button').label(t('settings.quickActions.createPost')).pressScale(), Platform.OS !== 'web' ? LButton(Icon(RiCameraLine)).shape('circle').style('plain').tint('neutral').size('xs').label(t('camera.open')).onPress(() => router.navigate('/camera')) : null, Embed(<Button
       appearance="plain"
       tone="neutral"
       size="xs"

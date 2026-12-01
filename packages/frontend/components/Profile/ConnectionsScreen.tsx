@@ -6,7 +6,6 @@ import {
   connectionTabFromPathname,
   type ConnectionTab,
 } from '@/components/Profile/profileTabRoute';
-import { Text } from '@oxy.so/bloom/typography';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiGroupFill } from '@oxy.so/bloom/icons/RiGroupFill';
 import {
@@ -37,8 +36,9 @@ import { webUrl } from '@/utils/webUrl';
 import { getErrorMessage } from '@/utils/apiError';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchProfileConnections } from '@/services/profileConnectionsService';
-
 import { Embed, HStack, Icon, VStack, toElement } from '@oxy.so/bloom-language';
+
+import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   mutualTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
@@ -373,15 +373,11 @@ function ConnectionsContent({
 
   const renderInviteBanner = useCallback(
     () => (
-      toElement(HStack(VStack(Icon(RiGroupFill).size('md').foreground('card')).frame({ width: '4xl', height: '4xl' }).background('primary').corner('infinite').align('center').justify('center'), VStack(Embed(<Text style={textStyles.mutualTitle}>
-        {t('settings.inviteContacts.inviteBannerTitle', {
-          defaultValue: 'Invite friends from your contacts',
-        })}
-      </Text>), Embed(<Text style={textStyles.mutualSubtitle}>
-        {t('settings.inviteContacts.inviteBannerSubtitle', {
-          defaultValue: 'Share Mention and grow your community.',
-        })}
-      </Text>)).flex('1'), Icon(RiArrowRightSLine).size('md').foreground('muted')).padding('all', 'md').background('card').border('border', 'thin').corner('xl').align('center').margin('horizontal', 'lg').margin('top', 'md').margin('bottom', 'sm').spacing('10').onPress(handleInviteFriends).pressFade('70'))
+      toElement(HStack(VStack(Icon(RiGroupFill).size('md').foreground('card')).frame({ width: '4xl', height: '4xl' }).background('primary').corner('infinite').align('center').justify('center'), VStack(Embed(toElement(LText(t('settings.inviteContacts.inviteBannerTitle', {
+        defaultValue: 'Invite friends from your contacts',
+      })).weight('bold').margin('bottom', '2xs').font('md'))), Embed(toElement(LText(t('settings.inviteContacts.inviteBannerSubtitle', {
+        defaultValue: 'Share Mention and grow your community.',
+      })).weight('medium').font('sm').foreground('muted')))).flex('1'), Icon(RiArrowRightSLine).size('md').foreground('muted')).padding('all', 'md').background('card').border('border', 'thin').corner('xl').align('center').margin('horizontal', 'lg').margin('top', 'md').margin('bottom', 'sm').spacing('10').onPress(handleInviteFriends).pressFade('70'))
     ),
     [handleInviteFriends, theme.colors.card, theme.colors.textSecondary, t, textStyles],
   );

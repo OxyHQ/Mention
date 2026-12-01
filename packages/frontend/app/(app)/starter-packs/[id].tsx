@@ -3,7 +3,6 @@ import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Screen } from '@oxy.so/bloom/screen';
-import { Text } from '@oxy.so/bloom/typography';
 import { useRouter, useLocalSearchParams, useFocusEffect } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { starterPacksService } from '@/services/starterPacksService';
@@ -153,14 +152,9 @@ export default function StarterPackDetailScreen() {
         />
       ) : (
         toElement(VStack(Icon(RiRocket2Line).size('2xl').foreground('primary')).frame({ width: '64', height: '64' }).background('primary/20').corner('lg').align('center').justify('center'))
-      )), Embed(<Text style={textStyles.name} numberOfLines={2}>
-        {pack.name}
-      </Text>), Embed(pack.description && <Text style={textStyles.description}>{pack.description}</Text>), Embed(<Text style={textStyles.count}>
-        {members.length} {members.length === 1 ? 'account' : 'accounts'}
-        {pack.useCount > 0
-          ? ` \u00B7 Used by ${formatCompactNumber(pack.useCount)} ${pack.useCount === 1 ? 'person' : 'people'}`
-          : ''}
-      </Text>), /* Follow-all: multi-mode FollowButton drops the viewer's own id,
+      )), Embed(toElement(LText(pack.name).weight('bold').textAlign('center').font('2xl').leading('24px').lines(2))), Embed(pack.description && toElement(LText(pack.description).textAlign('center').font('md').leading('22px').foreground('muted'))), Embed(toElement(LText(members.length, ' ', members.length === 1 ? 'account' : 'accounts', pack.useCount > 0
+        ? ` \u00B7 Used by ${formatCompactNumber(pack.useCount)} ${pack.useCount === 1 ? 'person' : 'people'}`
+        : '').font('14').leading('24px').foreground('muted'))), /* Follow-all: multi-mode FollowButton drops the viewer's own id,
                   self-gates on private-API readiness, and records pack usage on
                   success. Renders null when no other members remain. */ Embed(<FollowButton
         userIds={followAllUserIds}
@@ -169,10 +163,10 @@ export default function StarterPackDetailScreen() {
         followedAllLabel="Following all"
         onBulkFollow={handleBulkFollow}
         style={styles.followAllButton}
-      />), /* Joined count — only show for popular packs (>= 50) */ pack.useCount >= 50 ? HStack(Icon(RiLineChartLine).size('14').foreground('muted'), Embed(<Text style={textStyles.joined}>{formatCompactNumber(pack.useCount)} joined</Text>)).align('center').spacing('6').margin('top', 'xs') : null).padding('horizontal', '2xl').padding('top', '2xl').padding('bottom', 'lg').align('center').spacing('lg'))}
+      />), /* Joined count — only show for popular packs (>= 50) */ pack.useCount >= 50 ? HStack(Icon(RiLineChartLine).size('14').foreground('muted'), Embed(toElement(LText(formatCompactNumber(pack.useCount), ' joined').weight('semibold').font('14').leading('24px').foreground('muted')))).align('center').spacing('6').margin('top', 'xs') : null).padding('horizontal', '2xl').padding('top', '2xl').padding('bottom', 'lg').align('center').spacing('lg'))}
 
       {/* Member list — rows are full-bleed, so only the section title is inset. */}
-      {toElement(VStack(Embed(<Text style={textStyles.membersTitle}>Accounts in this pack</Text>), /* The shared user row; its follow button renders nothing on the viewer's own row. */ Embed(members.length === 0 ? (
+      {toElement(VStack(Embed(toElement(LText('Accounts in this pack').padding('horizontal', 'lg').weight('bold').margin('bottom', 'md').font('16').leading('24px'))), /* The shared user row; its follow button renders nothing on the viewer's own row. */ Embed(members.length === 0 ? (
         <EmptyState compact illustration="people" title={t('lists.emptyMembers')} />
       ) : (
         members.map((m) => (

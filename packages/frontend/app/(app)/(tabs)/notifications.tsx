@@ -62,6 +62,8 @@ import { Embed, Header, Icon, VStack, defineTokens, toElement } from '@oxy.so/bl
 const appColors = defineTokens({ color: { hexfff: '#fff' } });
 import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
 
+import { Text as LText } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   sectionLabel: {
     fontSize: 13,
@@ -752,13 +754,9 @@ const NotificationsScreen: React.FC = () => {
           activeOpacity={0.7}
         >
           {toElement(VStack(Icon(RiHand).size('18').foreground(appColors.color.hexfff)).frame({ width: '4xl', height: '4xl' }).background('primary').corner('xl').align('center').justify('center'))}
-          {toElement(VStack(Embed(<Text style={[textStyles.pokesTitle, { fontSize: 15, fontWeight: '600' }]}>
-            {t('pokes.seeAllPokes', { defaultValue: 'Poke back & discover people' })}
-          </Text>), Embed(<Text style={[textStyles.pokesSubtitle, { fontSize: 13, marginTop: 1 }]}>
-            {t('pokes.seeAllPokesSubtitle', {
-              defaultValue: 'Suggested follows, poke history & more',
-            })}
-          </Text>)).grow())}
+          {toElement(VStack(Embed(toElement(LText(t('pokes.seeAllPokes', { defaultValue: 'Poke back & discover people' })).weight('semibold').leading('24px').font('md'))), Embed(toElement(LText(t('pokes.seeAllPokesSubtitle', {
+            defaultValue: 'Suggested follows, poke history & more',
+          })).margin('top', '1').leading('24px').foreground('muted').font('sm')))).grow())}
           {toElement(Icon(RiArrowRightSLine).size('md').foreground('muted'))}
         </TouchableOpacity>
       ) : null;

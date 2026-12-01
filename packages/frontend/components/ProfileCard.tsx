@@ -19,6 +19,8 @@ import { createTokenStyles } from '@oxy.so/bloom/theme';
 
 import { Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
 
+import { Text as LText } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   handle: { fontSize: 14, lineHeight: 18, color: t.mutedForeground },
   bio: { fontSize: 14, lineHeight: 20, color: t.mutedForeground },
@@ -213,13 +215,9 @@ export function ProfileCard({
         kind={resolved.kind}
         style={IDENTITY_STYLE}
       />), Embed(meta ? (
-        <Text style={textStyles.handle} numberOfLines={1}>
-          {meta}
-        </Text>
+        toElement(LText(meta).font('14').leading('18px').foreground('muted').lines(1))
       ) : null), Embed(resolved.description ? (
-        <Text style={textStyles.bio} numberOfLines={2}>
-          {resolved.description}
-        </Text>
+        toElement(LText(resolved.description).font('14').leading('20px').foreground('muted').lines(2))
       ) : null)).flex('1').spacing('2xs').allowsHitTesting(false))
     }
     trailing={

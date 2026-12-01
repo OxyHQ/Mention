@@ -45,6 +45,9 @@ import type { LocalCapture } from './useCaptureUpload';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
 import { Button as LButton, Embed, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
+import { defineTokens } from '@oxy.so/bloom-language';
+const appColors = defineTokens({ color: { hexef4444: '#ef4444' } });
+
 const useTextStyles = createTokenStyles(() => ({
   control: { fontSize: 12, lineHeight: 16, color: '#ffffff' },
   controlSelected: { color: '#fcc800' },
@@ -492,7 +495,7 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
     toElement(VStack(Embed(<Text style={textStyles.countdown}>{countdown}</Text>)).align('center').justify('center').position({ top: 'none', left: 'none', right: 'none', bottom: 'none' }).allowsHitTesting(false))
   ) : null), Embed(recording ? (
     <View style={styles.recordingBadge} pointerEvents="none">
-      <View style={styles.recordingDot} />
+      {toElement(VStack().frame({ width: 'sm', height: 'sm' }).background(appColors.color.hexef4444).corner('xs'))}
       <Text style={textStyles.recordingTime}>
         {phase === 'starting' ? t('camera.preparing') : formatRemaining(remaining)}
       </Text>
@@ -706,8 +709,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.45)',
   },
-
-  recordingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#ef4444' },
 
   zoomRow: {
     position: 'absolute',

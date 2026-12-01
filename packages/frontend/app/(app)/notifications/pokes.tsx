@@ -9,7 +9,6 @@ import { RiHand } from '@oxy.so/bloom/icons/RiHand';
 import { toast } from '@oxy.so/bloom/toast';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { Text } from '@oxy.so/bloom/typography';
 import { EmptyState } from '@/components/common/EmptyState';
 
 import { Error as ErrorComponent } from '@/components/Error';
@@ -169,7 +168,7 @@ export default function PokesScreen() {
   const renderSectionHeader = useCallback(
     (title: string, count?: number, showAll?: boolean, onToggle?: () => void) => (
       toElement(HStack(LText(title, Embed(count != null && count > 0 ? (
-        <Text style={[textStyles.sectionCount, styles.sectionCount]}> ({count})</Text>
+        toElement(LText(' (', count, ')').weight('regular').foreground('muted').font('md'))
       ) : null)).weight('bold').font('md'), Embed(onToggle && (
         toElement(VStack(LText(showAll
           ? t('pokes.showLess', { defaultValue: 'Show less' })
@@ -181,7 +180,7 @@ export default function PokesScreen() {
 
   const renderContent = () => {
     if (!isAuthenticated) {
-      return toElement(VStack(Embed(<Text style={textStyles.signedOut}>{t('state.no_session')}</Text>)).padding('horizontal', 'xl').flex('1').justify('center').align('center'));
+      return toElement(VStack(Embed(toElement(LText(t('state.no_session')).textAlign('center').font('16').leading('24px').foreground('muted')))).padding('horizontal', 'xl').flex('1').justify('center').align('center'));
     }
 
     if (isLoading && !refreshing) {
@@ -318,10 +317,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  sectionCount: {
-    fontSize: 15,
-    fontWeight: '400',
   }
 });

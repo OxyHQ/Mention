@@ -6,10 +6,8 @@ import { useRouter, type Href } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { Carousel, CarouselItem } from '@oxy.so/bloom/carousel';
 
-import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import { RiArrowRightLine } from '@oxy.so/bloom/icons/RiArrowRightLine';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
-import { Text } from '@oxy.so/bloom/typography';
 import { useIsScreenNotMobile } from '@/hooks/useOptimizedMediaQuery';
 import {
   INTERSTITIAL_CARD_GAP,
@@ -95,9 +93,7 @@ export function InterstitialShell<TItem>({
   const impressionRef = useInterstitialImpression(report, !isLoading && items.length > 0);
 
   const header = (
-    <Text style={textStyles.title} numberOfLines={1}>
-      {title}
-    </Text>
+    toElement(LText(title).weight('bold').shrink('normal').font('16').leading('24px').lines(1))
   );
 
   return toElement(VStack(/* Placeholders sit in the same carousel as the cards they stand in for, so
@@ -168,17 +164,7 @@ function SeeMoreCard({ label, onPress }: { label: string; onPress: () => void })
   const textStyles = useTextStyles();
   const theme = useTheme();
 
-  return (
-    <PressableScale
-      onPress={onPress}
-      style={seeMoreStyles.card}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-    >
-      {toElement(VStack(Icon(RiArrowRightLine).size('18').foreground('primary')).frame({ height: '36', width: '36' }).background('primary/10').corner('infinite').align('center').justify('center'))}
-      <Text style={textStyles.seeMore}>{label}</Text>
-    </PressableScale>
-  );
+  return toElement(VStack(VStack(Icon(RiArrowRightLine).size('18').foreground('primary')).frame({ height: '36', width: '36' }).background('primary/10').corner('infinite').align('center').justify('center'), LText(label).weight('semibold').font('14').leading('24px').foreground('primary')).background('surface').border(undefined, 'thin').borderColor('border').corner('md').align('center').justify('center').spacing('sm').grow().onPress(onPress).role('button').label(label).pressScale());
 }
 
 const useSeeMoreStyles = createTokenStyles((t) => ({

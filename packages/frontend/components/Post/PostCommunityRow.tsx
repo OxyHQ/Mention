@@ -2,13 +2,13 @@ import React from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
-import { Text } from '@oxy.so/bloom/typography';
 import { Link, type Href } from '@/lib/navigation/router';
 import { ProfileHoverCard } from '../ProfileHoverCard';
 import { POST_CONTEXT_ROW_HEIGHT } from './postContextRowLayout';
 import { createTokenStyles, useColorTokens } from '@oxy.so/bloom/theme';
-
 import { Icon, VStack, toElement } from '@oxy.so/bloom-language';
+
+import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   label: { fontSize: 13, color: t.mutedForeground, fontWeight: '600' },
@@ -37,9 +37,7 @@ const PostCommunityRow: React.FC<Props> = ({ handle, href }) => {
   const { t } = useTranslation();
 
   const label = (
-    <Text style={textStyles.label} numberOfLines={1}>
-      {t('post.inCommunity', { handle })}
-    </Text>
+    toElement(LText(t('post.inCommunity', { handle })).weight('semibold').font('sm').foreground('muted').lines(1))
   );
 
   return (

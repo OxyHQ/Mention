@@ -36,6 +36,8 @@ import { Button as LButton, Embed, Group as LGroup, Header, Icon, VStack, toElem
 import { TabItem, Tabs as LTabs } from '@oxy.so/bloom-language/containers';
 import { screen } from '@oxy.so/bloom-language/router';
 
+import { Text as LText } from '@oxy.so/bloom-language';
+
 const useTextStyles = createTokenStyles((t) => ({
   category: {
     fontSize: 12,
@@ -209,7 +211,7 @@ export default screen(function TrendScreen() {
     () => (
       toElement(VStack(Embed(<Text style={textStyles.category}>
         {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
-      </Text>), Embed(<Text style={textStyles.heading}>{heading}</Text>), Embed(updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null), Embed(statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null), Embed(summary ? <Text style={textStyles.summary}>{summary}</Text> : null), /* Native has no right rail: the same widgets sit under the header. */ Embed(Platform.OS !== 'web' && term ? <TopicInlineWidgets term={term} /> : null), LTabs([sort, (value) => setSort(value as TopicSort)], TabItem('top', t('trend.topic.sortTop', { defaultValue: 'Top' })), TabItem('latest', t('trend.topic.sortLatest', { defaultValue: 'Latest' }))).style('underline').fullWidth().pressOpenTab('reselect').label(t('trend.topic.order', { defaultValue: 'Orden' }))).padding('horizontal', 'lg').padding('bottom', 'sm'))
+      </Text>), Embed(toElement(LText(heading).weight('bold').margin('bottom', 'sm').font('28').leading('32px'))), Embed(updatedLabel ? toElement(LText(updatedLabel).margin('bottom', 'md').font('xs').leading('16px').foreground('muted')) : null), Embed(statsLabel ? toElement(LText(statsLabel).margin('bottom', 'sm').font('14').leading('20px')) : null), Embed(summary ? toElement(LText(summary).margin('bottom', 'sm').font('14').leading('20px').foreground('muted')) : null), /* Native has no right rail: the same widgets sit under the header. */ Embed(Platform.OS !== 'web' && term ? <TopicInlineWidgets term={term} /> : null), LTabs([sort, (value) => setSort(value as TopicSort)], TabItem('top', t('trend.topic.sortTop', { defaultValue: 'Top' })), TabItem('latest', t('trend.topic.sortLatest', { defaultValue: 'Latest' }))).style('underline').fullWidth().pressOpenTab('reselect').label(t('trend.topic.order', { defaultValue: 'Orden' }))).padding('horizontal', 'lg').padding('bottom', 'sm'))
     ),
     [heading, summary, categoryLabel, updatedLabel, statsLabel, term, sort, t, textStyles],
   );
