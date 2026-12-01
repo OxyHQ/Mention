@@ -1,5 +1,6 @@
 import { useFederatedFollowSync } from "./hooks/useFederatedFollowSync"
 import { useJustFollowed } from "./hooks/useJustFollowed"
+import { useOperatesAccount } from "./hooks/useOperatesAccount"
 import { usePoke } from "./hooks/usePoke"
 import { useSubscription } from "./hooks/useSubscription"
 import { FollowButton } from "@/components/FollowButton"
@@ -101,5 +102,54 @@ public struct ProfileFollowSuggestions: View {
 
   var body: some View {
     SuggestedUsers(visible: justFollowed, sourceUserId: userId)
+  }
+}
+
+/// The "…" at the end of another's header group, on the web: ProfileMoreMenu around its button,
+/// withholding mute, block and report from an account the reader operates (`useOperatesAccount`).
+/// Signed out, nothing: every row writes on the reader's own account.
+public struct ProfileWebMoreMenu: View {
+  let userId: String
+  let username: String
+  var kind: String? = none
+  let { canUsePrivateApi } = useAuth()
+  let operates = useOperatesAccount({ accountId: userId, accountKind: profileAccountKind(kind) })
+
+  var body: some View {
+    if canUsePrivateApi {
+      ProfileMoreMenu(
+        profileData: ProfileMenuAccount(id: userId, username: username),
+        viewerOperatesAccount: operates,
+        children: Button(Icon(.more)).label(
+          String(
+            localized: "profile.actions.more",
+            args: ["handle": username],
+            defaultValue: "More options for @{handle}",
+          ),
+        ),
+      )
+    }
+  }
+}
+
+/// An account's kind as the TS hooks name it (`AccountKind`), none for one this build can't name.
+func profileAccountKind(
+  _ kind: String?,
+) -> ("personal" | "organization" | "project" | "bot" | "channel" | "community")? {
+  switch kind {
+  case "personal":
+    return "personal"
+  case "organization":
+    return "organization"
+  case "project":
+    return "project"
+  case "bot":
+    return "bot"
+  case "channel":
+    return "channel"
+  case "community":
+    return "community"
+  default:
+    return none
   }
 }

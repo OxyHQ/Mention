@@ -2,7 +2,6 @@ import { AddToStarterPackSheet } from "@/components/AddToStarterPackSheet"
 import { AddToListSheet } from "@/components/Lists/AddToListSheet"
 import { ReportModal } from "@/components/report/ReportModal"
 import { setPrivacyListMembership } from "@/hooks/usePrivacyControls"
-import { type ProfileData } from "@/hooks/useProfileData"
 import { muteService } from "@/services/muteService"
 import { refreshPrivacyLists } from "@/services/privacyService"
 import { reportService } from "@/services/reportService"
@@ -19,9 +18,16 @@ import { useTheme } from "@oxy.so/bloom/theme"
 import { toast } from "@oxy.so/bloom/toast"
 import { useAuth } from "@oxy.so/services/ui/client"
 
+/// The account the menu acts on: all it reads of a profile (a `ProfileData` is one, and so is
+/// MentionProfile's account).
+public struct ProfileMenuAccount {
+  public let id: String
+  public let username: String
+}
+
 /// What the profile's "…" button needs: the menu's name and its groups, built on open.
 public struct ProfileMoreMenuProps {
-  @jsNull let profileData: ProfileData?
+  @jsNull let profileData: ProfileMenuAccount?
   // Whether the viewer OPERATES this account — may speak with its voice. Being
   // the account is one case of it; running a channel, organization, project or
   // bot is the rest. Callers compute it as
@@ -77,7 +83,7 @@ public struct ProfileMoreMenuProps {
 /// `canUsePrivateApi`, never bare `isAuthenticated`, and when that leaves
 /// nothing to offer the component renders nothing, so no "…" button opens an empty menu.
 public struct ProfileMoreMenu: View {
-  let profileData: ProfileData?
+  let profileData: ProfileMenuAccount?
   let viewerOperatesAccount: Bool
   var leadingItems: View? = none
   let children: View

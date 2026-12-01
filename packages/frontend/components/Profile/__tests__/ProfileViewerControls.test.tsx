@@ -1,6 +1,6 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { toElement } from '@oxy.so/bloom-language';
-import { ProfileViewerControls } from '../ProfileViewerControls.bloom';
+import { ProfileViewerControls, ProfileWebMoreMenu } from '../ProfileViewerControls.bloom';
 
 // The web's reader controls in MentionProfile's header slot: the same rows ProfileHeader draws.
 let mockPrivateApi = true;
@@ -19,6 +19,7 @@ jest.mock('../hooks/usePoke', () => ({
 jest.mock('../hooks/useSubscription', () => ({
   useSubscription: () => ({ subscribed: true, loading: false, toggle: mockToggleBell }),
 }));
+jest.mock('../hooks/useOperatesAccount', () => ({ useOperatesAccount: () => false }));
 jest.mock('../hooks/useFederatedFollowSync', () => ({ useFederatedFollowSync: () => undefined }));
 jest.mock('@/hooks/useOpenInAllo', () => ({ useOpenInAllo: () => mockOpenInAllo }));
 jest.mock('@oxy.so/allo-sdk/links', () => ({ alloDirectMessageLinks: (id: string) => ({ id }) }));
@@ -81,4 +82,19 @@ it('keeps only the poke without a session that may use the private API', async (
   expect(labels(tree)).toEqual(['Poke']);
   const federated = await draw({ isFederated: true });
   expect(federated.root.findAllByProps({ testID: 'profile-interaction-actions' })).toHaveLength(0);
+});
+
+it('draws the more menu with a private-API session only', async () => {
+  const draws = async () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(
+        toElement(ProfileWebMoreMenu({ userId: 'u1', username: 'ana' } as never)),
+      );
+    });
+    return tree.root.findAll((n) => n.props.accessibilityLabel === 'More options for @ana').length;
+  };
+  expect(await draws()).toBeGreaterThan(0);
+  mockPrivateApi = false;
+  expect(await draws()).toBe(0);
 });

@@ -136,7 +136,11 @@ it("draws the host's controls on another's profile, with the account they act on
 
 it("draws the owner's actions, not the host's controls, on the reader's own profile", async () => {
   const controls = jest.fn(() => <Text testID="controls">c</Text>);
-  const tree = await draw({ viewerId: 'u1', viewerUsername: 'nate', controls } as Partial<Props>);
+  const tree = await draw({
+    viewerId: 'u1',
+    viewerUsername: 'nate',
+    controls,
+  } as Partial<Props>);
   expect(tree.root.findAllByProps({ testID: 'controls' })).toHaveLength(0);
   expect(tree.root.findAllByProps({ testID: 'profile-owner-actions' }).length).toBeGreaterThan(0);
 });

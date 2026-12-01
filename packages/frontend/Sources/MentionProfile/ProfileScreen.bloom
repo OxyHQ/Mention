@@ -77,6 +77,9 @@ public struct ProfileScreen: View {
   var categoryLabel: ((String) -> String?)? = none
   /// Explain the fediverse marker (the web's `showFediverseInfo`); none leaves it inert.
   var onExplainNetwork: (() -> Void)? = none
+  /// Another's profile: the "…" menu at the end of the header's group (the web's ProfileMoreMenu,
+  /// the reader's lists, mutes, blocks and reports). None: no menu.
+  var moreMenu: ((ProfileUser) -> View)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -422,6 +425,7 @@ public struct ProfileScreen: View {
             ),
           )
           .onPress { onShare(profileWebURL()) }
+          if !isOwn() { if let more = moreMenu { more(account) } }
         }
       }
     }
