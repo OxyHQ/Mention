@@ -4,6 +4,6 @@ public struct ProfileMediaRoute: Screen {
   let username = useRoutedProfileUsername()
 
   var body: some View {
-    ProfileWebScreen(username: username, tab: "media").ownScreen()
+    ProfileWebScreen(username: username, tab: "media")
   }
 }

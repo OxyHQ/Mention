@@ -13,6 +13,6 @@ public struct ProfileLaneRoute: Screen {
   let { laneId }: { laneId: String? } = useLocalSearchParams()
 
   var body: some View {
-    ProfileWebScreen(username: username, tab: "posts", laneId: laneId).ownScreen()
+    ProfileWebScreen(username: username, tab: "posts", laneId: laneId)
   }
 }

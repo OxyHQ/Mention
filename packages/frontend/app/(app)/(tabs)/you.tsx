@@ -5,6 +5,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 
 import { ProfileWebScreen } from '@/components/Profile/ProfileWebScreen.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
+import { drawScreen } from '@oxy.so/bloom-language/screen-host';
 
 /**
  * The viewer's OWN profile, as a tab.
@@ -55,5 +56,7 @@ export default function YouTab() {
     );
   }
 
-  return toElement(ProfileWebScreen({ username: user.username, isRootTab: true }));
+  // A Bloom Screen around it, as a `[username]` route draws one: the profile's list scrolls the
+  // screen, and its overlay header, toolbar and reselect rise from ProfileScreen's root.
+  return drawScreen(ProfileWebScreen({ username: user.username, isRootTab: true }));
 }

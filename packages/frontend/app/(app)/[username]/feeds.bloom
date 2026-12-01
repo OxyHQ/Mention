@@ -4,6 +4,6 @@ public struct ProfileFeedsRoute: Screen {
   let username = useRoutedProfileUsername()
 
   var body: some View {
-    ProfileWebScreen(username: username, tab: "feeds").ownScreen()
+    ProfileWebScreen(username: username, tab: "feeds")
   }
 }
