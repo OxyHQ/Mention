@@ -1,0 +1,71 @@
+// The viewer's own settings, one store for TS (stores/appearanceStore.ts, its facade), the DOM and
+// Android. The settings pages, the profile's banner and media, and every post's "Read more" read it.
+
+@Observable
+public final class AppearanceStore {
+  /// The app's one store.
+  public static let shared = AppearanceStore()
+
+  /// The viewer's settings document; `none` until one is read, or when there is none yet.
+  public private(set) var mySettings: UserAppearance? = none
+  /// A read or a save is in flight.
+  public private(set) var loading: Bool = false
+  /// The message of the last read or save that failed; `none` once one succeeds.
+  public private(set) var error: String? = none
+
+  /// How the viewer's settings are read, set once as the app starts (TS's facade reads with the
+  /// app's shared settings query). No default: a default would put an HTTP client on every web
+  /// boot. `none` from it is "no document yet".
+  @ObservationIgnored public var reader: ((String) async throws -> UserAppearance?)? = none
+  /// Whether an error is the session's end (a 401), which the store does not show.
+  @ObservationIgnored public var isUnauthorized: (Error) -> Bool = { _ in false }
+
+  // An account switch (`reset`) moves the epoch: a read or save started for the previous viewer
+  // changes nothing, and never restores the previous viewer's settings.
+  @ObservationIgnored private var viewerEpoch = 0
+  /// The viewer whose settings `mySettings` holds.
+  @ObservationIgnored private var settingsViewerId: String? = none
+
+  /// The epoch a save must still be in to land (`hold`): a reset moves it.
+  public func currentEpoch() -> Int { viewerEpoch }
+
+  /// Reads the viewer's settings; without an id, again for the viewer it last read.
+  public func loadMySettings(_ viewerId: String? = none) async {
+    guard let owner = viewerId ?? settingsViewerId, let read = reader else { return }
+    settingsViewerId = owner
+    let started = viewerEpoch
+    loading = true
+    self.error = none
+    do {
+      let doc = try await read(owner)
+      if started != viewerEpoch { return }
+      if let doc = doc, doc != mySettings { mySettings = doc }
+      loading = false
+    } catch {
+      if started != viewerEpoch { return }
+      loading = false
+      if !isUnauthorized(error) { self.error = error.message }
+    }
+  }
+
+  /// Holds `settings` as the viewer's (an optimistic paint, a save's answer, a rollback), with the
+  /// save's state, when no reset came since `epoch`.
+  public func hold(_ settings: UserAppearance?, loading: Bool, error: String?, epoch: Int) {
+    if epoch != viewerEpoch { return }
+    if settings != mySettings { mySettings = settings }
+    if loading != self.loading { self.loading = loading }
+    if error != self.error { self.error = error }
+  }
+
+  /// A new viewer: nothing of the previous one's settings, reads or saves carries over.
+  public func reset() {
+    viewerEpoch += 1
+    settingsViewerId = none
+    mySettings = none
+    loading = false
+    self.error = none
+  }
+
+  /// The account switch's reset.
+  public func resetViewerState() { reset() }
+}

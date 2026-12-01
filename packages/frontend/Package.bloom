@@ -8,7 +8,7 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionProfile", "MentionTypes"]),
+    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionProfile", "MentionSettings", "MentionTypes"]),
     // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
     // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
     .module("MentionCore"),
@@ -19,7 +19,10 @@ let package = Package(
     // `MentionProfile`: a person's profile (its source and its screens), pure Bloom, compiled
     // for the web and for Android; the app and the native host both depend on it. Its posts are
     // MentionTypes' `HydratedPost`; its feeds, lists and starter packs are MentionCards' cards.
-    .module("MentionProfile", dependencies: ["MentionCards", "MentionCore", "MentionTypes"]),
+    .module("MentionProfile", dependencies: ["MentionCards", "MentionCore", "MentionSettings", "MentionTypes"]),
+    // `MentionSettings`: the viewer's own settings (`AppearanceStore.shared`, an `@Observable`
+    // store) and their types, pure Bloom; `stores/appearanceStore.ts` is its TS facade.
+    .module("MentionSettings"),
     // `MentionTypes`: the wire types the backend and the frontend share, as Codable `.bloom`
     // (`import MentionTypes`). A link to `packages/shared-types/Sources/MentionTypes`, which
     // `scripts/generateBloomTypes.mjs` writes from the shared TS (phase A).

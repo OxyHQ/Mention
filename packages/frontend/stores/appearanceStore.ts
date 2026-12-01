@@ -1,4 +1,13 @@
-import { create } from 'zustand';
+import {
+  AppearanceStore$$shared as store,
+  AppearanceStore$currentEpoch,
+  AppearanceStore$hold,
+  AppearanceStore$loadMySettings,
+  AppearanceStore$reset,
+  AppearanceStore$resetViewerState,
+} from '@/Sources/MentionSettings/AppearanceStore.bloom';
+import type { UserAppearance as BloomUserAppearance } from '@/Sources/MentionSettings/UserAppearance.bloom';
+import { observableStore } from '@/lib/observableStore';
 import { api, publicApi, isUnauthorizedError } from '@/utils/api';
 import { queryClient } from '@/lib/queryClient';
 import type { ThemeMode } from '@oxy.so/bloom/theme';
@@ -175,7 +184,7 @@ function restoreOwnDesign(snapshots: readonly DesignSnapshot[]): void {
   for (const [key, design] of snapshots) queryClient.setQueryData(key, design);
 }
 
-interface AppearanceStore {
+interface AppearanceState {
   mySettings: UserAppearance | null;
   loading: boolean;
   error: string | null;
@@ -195,43 +204,36 @@ interface AppearanceStore {
   resetViewerState: () => void;
 }
 
-let viewerEpoch = 0;
-/** The viewer whose settings {@link AppearanceStore.mySettings} holds. */
-let settingsViewerId: string | undefined;
+/*
+ * The viewer's settings, for TS: a facade over `Sources/MentionSettings/AppearanceStore.bloom`'s
+ * `AppearanceStore.shared`, the store `.bloom` readers (the profile's bio, the settings pages) and
+ * Android read directly. Its reads, epoch and resets live there; the save (`updateMySettings`)
+ * stays here until `QueryCache.update(where:)` paints the profile's cached design from `.bloom`.
+ */
 
-export const useAppearanceStore = create<AppearanceStore>((set, get) => ({
-  mySettings: null,
-  loading: false,
-  error: null,
+// The shared settings read (`lib/viewerSettings`): the embed store and the settings pages ask
+// the same cached question at boot. `{}` is "no document yet".
+store.reader = async (viewerId: string) => {
+  const doc = await fetchViewerSettings(viewerId);
+  return doc.oxyUserId ? (doc as unknown as BloomUserAppearance) : undefined;
+};
+store.isUnauthorized = (error: unknown) => isUnauthorizedError(error);
 
-  async loadMySettings(viewerId?: string) {
-    const owner = viewerId ?? settingsViewerId;
-    if (!owner) return;
-    settingsViewerId = owner;
+const asBloom = (settings: UserAppearance | null) =>
+  (settings ?? undefined) as unknown as BloomUserAppearance | undefined;
 
-    const operationEpoch = viewerEpoch;
-    try {
-      set({ loading: true, error: null });
-      // The shared settings read (`lib/viewerSettings`): the embed store and
-      // the settings pages ask the same cached question at boot.
-      const doc = await fetchViewerSettings(owner);
-      if (operationEpoch !== viewerEpoch) return;
-      if (doc.oxyUserId) {
-        // A stored document always names its owner; `{}` is "no document yet".
-        set({ mySettings: doc as UserAppearance, loading: false });
-      } else {
-        set({ loading: false });
-      }
-    } catch (e: unknown) {
-      if (operationEpoch !== viewerEpoch) return;
-      if (isUnauthorizedError(e)) {
-        set({ loading: false, error: null });
-        return;
-      }
-      const message = e instanceof Error ? e.message : 'Failed to load settings';
-      set({ loading: false, error: message });
-    }
-  },
+/** Holds a save's state when no reset came since `epoch`. */
+function hold(
+  epoch: number,
+  settings: UserAppearance | null,
+  loading: boolean,
+  error: string | null,
+): void {
+  AppearanceStore$hold(store, asBloom(settings), loading, error ?? undefined, epoch);
+}
+
+const actions = {
+  loadMySettings: (viewerId?: string) => AppearanceStore$loadMySettings(store, viewerId),
 
   async loadForUser(userId: string) {
     if (!userId) return null;
@@ -245,11 +247,11 @@ export const useAppearanceStore = create<AppearanceStore>((set, get) => ({
   },
 
   async updateMySettings(partial: UserAppearanceUpdate) {
-    const operationEpoch = viewerEpoch;
+    const operationEpoch = AppearanceStore$currentEpoch(store);
     // Pre-edit snapshot: the rollback target if the save fails. Captured before
     // the optimistic paint below so a failure lands back on what is actually
     // stored rather than on the value the picker painted.
-    const previousSettings = get().mySettings;
+    const previousSettings = useAppearanceStore.getState().mySettings;
     // The viewer's own profile reads the SAME fields through React Query
     // (`useProfileData`), so the edit is painted there too: the banner changes
     // on the profile behind the settings sheet at the tap, not after the PUT
@@ -258,13 +260,12 @@ export const useAppearanceStore = create<AppearanceStore>((set, get) => ({
       ? paintOwnDesign(previousSettings.oxyUserId, partial)
       : [];
     try {
-      set({
-        loading: true,
-        error: null,
-        ...(previousSettings && {
-          mySettings: withOptimisticSettings(previousSettings, partial),
-        }),
-      });
+      hold(
+        operationEpoch,
+        previousSettings ? withOptimisticSettings(previousSettings, partial) : null,
+        true,
+        null,
+      );
 
       const payload: UserAppearanceUpdate = {
         ...(partial.appearance && { appearance: partial.appearance }),
@@ -284,11 +285,11 @@ export const useAppearanceStore = create<AppearanceStore>((set, get) => ({
       };
 
       const res = await api.put<UserAppearance>('profile/settings', payload);
-      if (operationEpoch !== viewerEpoch) return null;
+      if (AppearanceStore$currentEpoch(store) !== operationEpoch) return null;
       const doc = unwrapApiData<UserAppearance>(res.data);
 
       if (doc) {
-        set({ mySettings: doc, loading: false });
+        hold(operationEpoch, doc, false, null);
         // The PUT answers with the whole saved document: it is the shared
         // settings cache's new value too.
         if (doc.oxyUserId) {
@@ -312,29 +313,31 @@ export const useAppearanceStore = create<AppearanceStore>((set, get) => ({
       // Saved, but the server returned no document: the optimistic paint has
       // nothing authoritative behind it, so drop back to the stored value.
       restoreOwnDesign(ownDesign);
-      set({ mySettings: previousSettings, loading: false });
+      hold(operationEpoch, previousSettings, false, null);
       return null;
     } catch (e: unknown) {
       // The epoch guard comes first: on a viewer switch `previousSettings` holds
       // the PREVIOUS account's settings, and restoring it would leak them into
       // the new session.
-      if (operationEpoch !== viewerEpoch) return null;
+      if (AppearanceStore$currentEpoch(store) !== operationEpoch) return null;
       const message = e instanceof Error ? e.message : 'Failed to update settings';
       restoreOwnDesign(ownDesign);
-      set({ mySettings: previousSettings, loading: false, error: message });
+      hold(operationEpoch, previousSettings, false, message);
       return null;
     }
   },
 
-  reset() {
-    viewerEpoch += 1;
-    settingsViewerId = undefined;
-    set({ mySettings: null, loading: false, error: null });
-  },
+  reset: () => AppearanceStore$reset(store),
+  resetViewerState: () => AppearanceStore$resetViewerState(store),
+};
 
-  resetViewerState() {
-    viewerEpoch += 1;
-    settingsViewerId = undefined;
-    set({ mySettings: null, loading: false, error: null });
-  },
-}));
+export const useAppearanceStore = observableStore<typeof store, AppearanceState>(
+  store,
+  ['mySettings', 'loading', 'error'],
+  () => ({
+    mySettings: (store.mySettings ?? null) as unknown as UserAppearance | null,
+    loading: store.loading,
+    error: store.error ?? null,
+    ...actions,
+  }),
+);

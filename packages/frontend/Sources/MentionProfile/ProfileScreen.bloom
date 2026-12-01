@@ -4,6 +4,7 @@
 // a page at a time. The screen reads the profile itself (`profileClient`). The caller gives it
 // the post row (`row:`, MentionPost's PostItem) and the presses that leave the screen.
 
+import MentionSettings
 import MentionTypes
 
 /// A row of the profile's list: the tab strip, a post, or a line in place of the posts (loading,
@@ -443,6 +444,7 @@ struct ProfileSummary: View {
           onRepliesPress: { onTab("replies") },
           onAboutPress: onAbout,
           onLink: onLink,
+          collapseLongBio: AppearanceStore.shared.mySettings?.collapsesLongBio ?? true,
         )
       }
       .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)

@@ -11,6 +11,8 @@
 // The posts of a tab are the feed's (`GET /feed/mtn` with `authorFeedDescriptor`), read by the
 // feed's own source; this file names the descriptor only.
 
+import MentionSettings
+
 /// The client the profile is read with: Mention's API, signed out. A host with a session provides
 /// its own (`.environment(\.profileClient, client)`), the viewer's bearer on every request.
 public let profileClient = EnvironmentKey(
@@ -127,15 +129,6 @@ public struct RemoteProfileStats: Codable, Equatable {
   public var memorial: Bool? = none
   public var fields: [RemoteProfileField]? = none
   public var movedTo: RemoteProfileMove? = none
-}
-
-/// `UserAppearance['privacy']`.
-public struct ProfilePrivacy: Codable, Equatable {
-  /// `public`, `private` or `followers_only`.
-  public var profileVisibility: String? = none
-  public var searchEngineIndexing: Bool? = none
-  /// Other people may see what the account liked (the Likes tab).
-  public var showLikes: Bool? = none
 }
 
 /// `UserAppearance`: the public profile-design DTO (`GET /profile/design/:userId`), Mention's half
