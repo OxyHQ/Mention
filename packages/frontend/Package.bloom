@@ -8,6 +8,9 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionProfile"]),
+    // `MentionProfile`: a person's profile (its source and its screens), pure Bloom, compiled
+    // for the web and for Android; the app and the native host both depend on it.
+    .module("MentionProfile"),
   ]
 )
