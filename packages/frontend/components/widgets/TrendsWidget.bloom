@@ -1,0 +1,181 @@
+// The right rail's trends (`components/widgets/TrendsWidget.tsx` with `stores/trendsStore.ts`'s read):
+// `GET /trending` in a `.task`, the first five the reader has not hidden, numbered as shown. TS-free,
+// one source for the web (the DOM and React) and Android.
+
+/// How many trends the rail shows, and the height of its small plain "Show more" button.
+private let maxTrendsDisplayed = 5
+private let trendSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
+
+/// One trend as `GET /trending` sends it. The per-batch `_id` is deliberately not read: a trend's
+/// identity is `type:name` (`trendIdentity`).
+private struct TrendApiItem: Codable {
+  let name: String
+  var type: String? = none
+  var description: String? = none
+  var volume: Double? = none
+  var momentum: Double? = none
+  var displayName: String? = none
+  var category: String? = none
+  var startedAt: String? = none
+  var firstSeenAt: String? = none
+  var status: String? = none
+  var authorCount: Int? = none
+  var actors: [TrendActor]? = none
+  /// Recent `volume`, oldest first; a malformed one is dropped and the row draws no chart.
+  var series: [Double]? = none
+}
+
+private struct TrendsApiResponse: Codable {
+  var trending: [TrendApiItem]? = none
+  var summary: String? = none
+  /// The batch token, stamped onto every trend so a press can carry it back.
+  var recId: String? = none
+}
+
+/// A press on a trend (`POST /trending/events`), with where in the widget it was.
+private struct TrendEventInput: Codable {
+  let event: String
+  let type: String
+  let surface: String
+  var rank: Int? = none
+  var recId: String? = none
+}
+
+/// `momentum` as the arrow a row without a series shows.
+private func direction(_ momentum: Double) -> String {
+  if momentum > 0.3 { return "up" }
+  if momentum < -0.1 { return "down" }
+  return "flat"
+}
+
+/// The wire's trend as the rows read it (`fetchTrends`' mapping): the label resolved once here, so
+/// no renderer needs a fallback of its own.
+private func trendOf(_ item: TrendApiItem, recId: String?) -> Trend {
+  let type = item.type ?? "hashtag"
+  let label = item.displayName?.trimmed() ?? ""
+  return Trend(
+    id: "\(type):\(item.name)",
+    type: type,
+    text: item.name,
+    displayName: label.isEmpty ? item.name : label,
+    category: item.category,
+    startedAt: item.startedAt,
+    firstSeenAt: item.firstSeenAt,
+    status: item.status,
+    authorCount: item.authorCount,
+    actors: (item.actors ?? []).isEmpty ? none : item.actors,
+    description: item.description ?? "",
+    volume: item.volume ?? 0,
+    momentum: item.momentum ?? 0,
+    direction: direction(item.momentum ?? 0),
+    recId: recId,
+    series: item.series,
+  )
+}
+
+/// A person trend's account handle (`trendPersonHandle`): the actor whose id the trend's text is.
+private func personHandle(_ trend: Trend) -> String? {
+  if trend.type != "person" { return none }
+  guard let account = trend.actors?.first(where: { $0.id == trend.text }) else { return none }
+  return normalizedUserHandle(account)
+}
+
+public struct TrendsWidget: View {
+  var divider: Bool = false
+  @Environment(\.locale) private var locale
+
+  @State private var trends: [Trend] = []
+  @State private var summary = ""
+  @State private var settled = false
+  @State private var hidden: [String] = []
+
+  /// Opens a trend in place (a term's feed, a person's profile) and counts the press, which never
+  /// blocks the navigation.
+  func open(_ trend: Trend, position: Int) {
+    let client = mentionPublicClient(language: locale.identifier)
+    if trend.type == "person" {
+      guard let handle = personHandle(trend) else { return }
+      let input = TrendEventInput(event: "click", type: "person", surface: "widget", rank: position, recId: trend.recId)
+      Task { try? await client.perform(.post, "trending/events", json: TrendEventInput.encode(input)) }
+      navigate("/@\(handle)")()
+      return
+    }
+    if trend.text.isBlank { return }
+    let input = TrendEventInput(event: "click", type: trend.type, surface: "widget", rank: position, recId: trend.recId)
+    Task { try? await client.perform(.post, "trending/events", json: TrendEventInput.encode(input)) }
+    navigate("/t/[name]", name: trend.text)()
+  }
+
+  var body: some View {
+    let visible = trends.filter { !hidden.contains($0.id) }
+    let shown = Array(visible.prefix(maxTrendsDisplayed))
+    // A settled read with nothing to show draws nothing: the widgets under it close up.
+    VStack {
+    if !settled || !shown.isEmpty {
+      VStack(spacing: .sm) {
+        Text(String(localized: "discovery.trending", defaultValue: "Trending"))
+          .font(.md)
+          .leading("24px")
+          .weight(.bold)
+        if !settled {
+          // The loaded list's shape (five rows and the button), so what is under it stays put.
+          VStack(spacing: .sm) {
+            SkeletonGroup {
+              for index in 0..<maxTrendsDisplayed {
+                TrendItemRowSkeleton(showBorder: index < maxTrendsDisplayed - 1).id(index)
+              }
+            }
+            Skeleton("pill").frame(width: trendSkeleton.space.showMoreW, height: trendSkeleton.space.showMoreH)
+          }
+        } else {
+          VStack(spacing: .sm) {
+            VStack {
+              if !summary.isEmpty {
+                Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
+              }
+              for (index, trend) in shown.enumerated() {
+                TrendItemRow(
+                  trend: trend,
+                  onPress: { pressed in open(pressed, position: index + 1) },
+                  menuActions: WidgetItemMenuActions(
+                    onNotInterested: { hidden = hidden + [trend.id] },
+                    onShare: {},
+                  ),
+                  showBorder: index < shown.count - 1,
+                  ordinal: index + 1,
+                )
+                .id(trend.id)
+              }
+            }
+            Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+              .style(.plain)
+              .size(.sm)
+              .alignSelf(.start)
+              .onPress(navigate("/explore/trending"))
+          }
+        }
+        if divider {
+          Divider().margin(.top, .sm)
+        }
+      }
+      .margin(.bottom, .lg)
+    }
+    }
+    // Read now and every five minutes while shown (the store's safety-net poll), in the reader's
+    // language; a failed refresh keeps what is shown.
+    .task(id: locale.identifier) {
+      while true {
+        do {
+          let client = mentionPublicClient(language: locale.identifier)
+          let response = try await client.get("trending", as: TrendsApiResponse.self, query: ["limit": "10"])
+          trends = (response.trending ?? []).map { trendOf($0, recId: response.recId) }
+          summary = response.summary ?? ""
+        } catch {
+          if isCancelled(error) { return }
+        }
+        settled = true
+        do { try await sleep(for: .minutes(5)) } catch { return }
+      }
+    }
+  }
+}

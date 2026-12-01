@@ -1,0 +1,21 @@
+// Compact numbers, Twitter-style (`utils/formatNumber.ts`): 999 is "999", 1,500 "1.5K", 9,999
+// "9.9K" (floored, never rounded up to a threshold it has not reached), 1,000,000 "1M".
+
+/// `value` to one decimal place, never rounding up, written as JS writes the number ("1.5", "10").
+private func tenthText(_ value: Double) -> String {
+  let tenths = Int(floor(value * 10))
+  let whole = tenths / 10
+  let fraction = tenths % 10
+  return fraction == 0 ? "\(whole)" : "\(whole).\(fraction)"
+}
+
+/// `num` with a K, M or B suffix, one decimal place when it is not a whole multiple of the unit.
+public func formatCompactNumber(_ num: Double) -> String {
+  if !num.isFinite || num == 0 { return "0" }
+  let absNum = abs(num)
+  let sign = num < 0 ? "-" : ""
+  if absNum >= 1000000000 { return "\(sign)\(tenthText(absNum / 1000000000))B" }
+  if absNum >= 1000000 { return "\(sign)\(tenthText(absNum / 1000000))M" }
+  if absNum >= 1000 { return "\(sign)\(tenthText(absNum / 1000))K" }
+  return "\(sign)\(Int(floor(absNum)))"
+}
