@@ -34,7 +34,7 @@ public func profileHomeURL(_ user: ProfileUser) -> String? {
 }
 
 /// The host a home URL names, without `www.` ("View on mastodon.social").
-func profileHomeDomain(_ href: String) -> String? {
+public func profileHomeDomain(_ href: String) -> String? {
   guard let url = URL(string: href) else { return none }
   if url.scheme != "https" && url.scheme != "http" { return none }
   if url.host.isEmpty { return none }
