@@ -60,7 +60,6 @@ app/(app)/explore/_layout.bloom
 app/(app)/feeds/view.bloom
 app/(app)/insights.bloom
 app/(app)/live-rooms/live/[id].bloom
-app/(app)/notifications/private-mentions.bloom
 app/(app)/p/[id]/quotes.bloom
 app/(app)/signup.bloom
 app/(app)/starter-packs/index.bloom
