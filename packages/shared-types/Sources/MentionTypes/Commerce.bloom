@@ -9,7 +9,8 @@ public struct CommerceReference: Codable, Identifiable {
 
 public let MAX_COMMERCE_ATTACHMENTS = 4
 
-public enum CommerceReferenceKind: String, Codable, CaseIterable {
+@unknownCase(other) public enum CommerceReferenceKind: String, Codable, CaseIterable {
   case product
   case collection
+  case other
 }

@@ -15,7 +15,7 @@ public struct CreateMentionJobRequest: Codable {
     public var publish: Bool? = none
 }
 
-public enum CurrencyCode: String, Codable, CaseIterable {
+@unknownCase(other) public enum CurrencyCode: String, Codable, CaseIterable {
   case aED = "AED"
   case aFN = "AFN"
   case aLL = "ALL"
@@ -171,6 +171,7 @@ public enum CurrencyCode: String, Codable, CaseIterable {
   case zAR = "ZAR"
   case zMW = "ZMW"
   case zWG = "ZWG"
+  case other
 }
 
 /// A Mention-native application. Deliberately carries NO reference to the
@@ -196,13 +197,14 @@ public struct MentionJobApplication: Codable, Identifiable {
 
 public let MENTION_JOB_APPLICATION_STATUSES: [String] = ["new", "reviewing", "interview", "rejected", "hired", "withdrawn"]
 
-public enum MentionJobApplicationStatus: String, Codable, CaseIterable {
+@unknownCase(other) public enum MentionJobApplicationStatus: String, Codable, CaseIterable {
   case withdrawn
   case newCase = "new"
   case reviewing
   case interview
   case rejected
   case hired
+  case other
 }
 
 /// v1 employer eligibility (issue #952 "First-party Mention-authored jobs").
@@ -240,12 +242,13 @@ public struct MentionJobPosting: Codable, Identifiable {
     public var updatedAt: String
 }
 
-public enum MentionJobStatus: String, Codable, CaseIterable {
+@unknownCase(other) public enum MentionJobStatus: String, Codable, CaseIterable {
   case draft
   case published
   case paused
   case closed
   case expired
+  case other
 }
 
 /// What a post attachment resolves to once denormalized server-side — same
@@ -286,19 +289,21 @@ public struct MentionJobLocationInput: Codable {
   public var countryCode: MentionJobLocationInputCountryCode? = none
 }
 
-public enum MentionJobWorkplaceType: String, Codable, CaseIterable {
+@unknownCase(other) public enum MentionJobWorkplaceType: String, Codable, CaseIterable {
   case onsite
   case hybrid
   case remote
+  case other
 }
 
-public enum MentionJobEmploymentType: String, Codable, CaseIterable {
+@unknownCase(unknown) public enum MentionJobEmploymentType: String, Codable, CaseIterable {
   case other
   case fullTime = "full_time"
   case partTime = "part_time"
   case contractCase = "contract"
   case temporary
   case internship
+  case unknown
 }
 
 public struct MentionJobSalary: Codable {
@@ -310,9 +315,10 @@ public struct MentionJobSalary: Codable {
     public var interval: MentionJobSalaryInterval
 }
 
-public enum MentionJobApplicationMode: String, Codable, CaseIterable {
+@unknownCase(other) public enum MentionJobApplicationMode: String, Codable, CaseIterable {
   case mention
   case externalCase = "external"
+  case other
 }
 
 public struct MentionJobApplicationAnswer: Codable {
@@ -337,21 +343,23 @@ public struct MentionJobLocation: Codable {
 }
 
 /// Bookkeeping for the retryable, idempotent Clarity indexing sync — never client-writable.
-public enum MentionJobClaritySyncStatus: String, Codable, CaseIterable {
+@unknownCase(other) public enum MentionJobClaritySyncStatus: String, Codable, CaseIterable {
   case pending
   case synced
   case failed
+  case other
 }
 
-public enum MentionJobSalaryInterval: String, Codable, CaseIterable {
+@unknownCase(other) public enum MentionJobSalaryInterval: String, Codable, CaseIterable {
   case hour
   case day
   case week
   case month
   case year
+  case other
 }
 
-public enum CountryCode: String, Codable, CaseIterable {
+@unknownCase(other) public enum CountryCode: String, Codable, CaseIterable {
   case aD = "AD"
   case aE = "AE"
   case aF = "AF"
@@ -601,9 +609,10 @@ public enum CountryCode: String, Codable, CaseIterable {
   case zA = "ZA"
   case zM = "ZM"
   case zW = "ZW"
+  case other
 }
 
-public enum MentionJobLocationInputCountryCode: String, Codable, CaseIterable {
+@unknownCase(other) public enum MentionJobLocationInputCountryCode: String, Codable, CaseIterable {
   case aD = "AD"
   case aE = "AE"
   case aF = "AF"
@@ -853,4 +862,5 @@ public enum MentionJobLocationInputCountryCode: String, Codable, CaseIterable {
   case zA = "ZA"
   case zM = "ZM"
   case zW = "ZW"
+  case other
 }

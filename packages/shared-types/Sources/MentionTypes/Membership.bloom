@@ -16,11 +16,12 @@ public struct CreateMembershipContentRequestPoll: Codable {
     public var endsAt: String
 }
 
-public enum MembershipBenefit: String, Codable, CaseIterable {
+@unknownCase(other) public enum MembershipBenefit: String, Codable, CaseIterable {
   case contentRead = "content_read"
   case discussionWrite = "discussion_write"
   case pollsVote = "polls_vote"
   case mediaDownload = "media_download"
+  case other
 }
 
 public struct MembershipCommunity: Codable, Identifiable {
@@ -87,12 +88,13 @@ public struct MembershipTier: Codable, Identifiable {
     public var benefits: [MembershipBenefit]
 }
 
-public enum MembershipCommunityState: String, Codable, CaseIterable {
+@unknownCase(other) public enum MembershipCommunityState: String, Codable, CaseIterable {
   case draft
   case paused
   case closed
   case active
   case suspended
+  case other
 }
 
 public struct CommunityMembership: Codable, Identifiable {
@@ -106,41 +108,47 @@ public struct CommunityMembership: Codable, Identifiable {
     @jsNull public var cancelledAt: String?
 }
 
-public enum MembershipState: String, Codable, CaseIterable {
+@unknownCase(other) public enum MembershipState: String, Codable, CaseIterable {
   case expired
   case active
   case gracePeriod = "grace_period"
   case cancelled
   case refunded
   case revoked
+  case other
 }
 
-public enum CreateMembershipContentRequestKind: String, Codable, CaseIterable {
+@unknownCase(other) public enum CreateMembershipContentRequestKind: String, Codable, CaseIterable {
   case poll
   case article
   case post
   case discussion
+  case other
 }
 
-public enum MembershipCommunityVisibility: String, Codable, CaseIterable {
+@unknownCase(other) public enum MembershipCommunityVisibility: String, Codable, CaseIterable {
   case publicCase = "public"
   case unlisted
+  case other
 }
 
-public enum MembershipContentKind: String, Codable, CaseIterable {
+@unknownCase(other) public enum MembershipContentKind: String, Codable, CaseIterable {
   case poll
   case article
   case post
   case discussion
+  case other
 }
 
-public enum MembershipTierKind: String, Codable, CaseIterable {
+@unknownCase(other) public enum MembershipTierKind: String, Codable, CaseIterable {
   case free
   case paid
+  case other
 }
 
-public enum MembershipTierStatus: String, Codable, CaseIterable {
+@unknownCase(other) public enum MembershipTierStatus: String, Codable, CaseIterable {
   case draft
   case active
   case retired
+  case other
 }

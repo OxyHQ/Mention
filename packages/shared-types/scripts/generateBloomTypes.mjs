@@ -506,23 +506,24 @@ function conformances(lines) {
 }
 
 // A wire enum is open (core28's ruling A, Bloom's `@unknownCase(other)`): a value an older build
-// does not list decodes as `.other` instead of failing the whole object. UNKNOWN_CASE=1 turns it on
-// until the compiler that reads it is released.
+// does not list decodes as `.other` instead of failing the whole object (Bloom #1461).
+// UNKNOWN_CASE=0 leaves every enum closed.
 function openEnum(name, body, raws, docText) {
-  if (process.env.UNKNOWN_CASE !== '1') {
+  if (process.env.UNKNOWN_CASE === '0') {
     return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
   }
-  const lines = body.split('\n');
-  const hasOther = raws.includes('other');
-  if (!hasOther && lines.some((l) => /^\s*case other\b/.test(l))) {
-    todo.push(`${name}: a case named other that is not "other" (left closed)`);
+  // The unknown case is the enum's own (core31's ruling A: its TS union and allCases leave it
+  // out), so it never takes a raw value or a name a real case has: `other` when free, else
+  // `unknown` (FeedCategory and MentionJobEmploymentType list a real "other").
+  const names = body.split('\n').map((l) => l.match(/^\s*case (\w+)/)?.[1]).filter(Boolean);
+  const unknown = ['other', 'unknown', 'unknownValue'].find(
+    (n) => !raws.includes(n) && !names.includes(n),
+  );
+  if (!unknown) {
+    todo.push(`${name}: no free name for its unknown case (left closed)`);
     return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
   }
-  const other = hasOther
-    ? (lines.find((l) => new RegExp(`= "other"$|^\\s*case other$`).test(l)) || '').match(/case (\w+)/)?.[1] || 'other'
-    : 'other';
-  const all = hasOther ? body : `${body}\n  case other`;
-  return `${docText}@unknownCase(${other}) public enum ${name}: String, Codable, CaseIterable {\n${all}\n}\n`;
+  return `${docText}@unknownCase(${unknown}) public enum ${name}: String, Codable, CaseIterable {\n${body}\n  case ${unknown}\n}\n`;
 }
 
 function enumText(name, cases, docText) {

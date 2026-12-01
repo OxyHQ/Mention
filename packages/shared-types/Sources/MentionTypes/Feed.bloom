@@ -1,6 +1,6 @@
 // Generated from `src/feed.ts` by scripts/generateBloomTypes.mjs: do not edit.
 
-public enum FeedType: String, Codable, CaseIterable {
+@unknownCase(other) public enum FeedType: String, Codable, CaseIterable {
   case posts
   case media
   case replies
@@ -23,4 +23,5 @@ public enum FeedType: String, Codable, CaseIterable {
   case mutuals
   case friendsPopular = "friends_popular"
   case friendsOfFriends = "friends_of_friends"
+  case other
 }
