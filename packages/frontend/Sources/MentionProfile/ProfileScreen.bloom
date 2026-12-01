@@ -246,13 +246,18 @@ public struct ProfileScreen: View {
   }
 
   /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once per visit.
-  func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+  func readCards(
+    read: ProfileUser? = none,
+    tab: String? = none,
+    hidden: Bool? = none,
+    open: Bool = false,
+  ) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
     if !profileCollectionTabs.contains(key) || (hidden ?? isHidden()) || collectionGate != none {
       return
     }
-    let found = await profileCollectionCards(client, account.id, key)
+    let found = await profileCollectionCards(open ? signedOut(client) : client, account.id, key)
     if (tab ?? active()) == key {
       cards = found
       cardsTab = key
@@ -290,26 +295,33 @@ public struct ProfileScreen: View {
   }
 
   /// Read the account, its design and the tab's first page. Again (`again`, a pull to refresh):
-  /// the page stays drawn while it reads, and a failed read keeps it.
-  func readProfile(again: Bool = false) async {
-    if !again { load = .loading }
+  /// the page stays drawn while it reads, and a failed read keeps it. A session the API refuses
+  /// (401: a lapsed bearer) reads the page signed out (`open`) rather than drawing the error: the
+  /// public profile is the same page, without the reader's relationship.
+  func readProfile(again: Bool = false, open: Bool = false) async {
+    if !again && !open { load = .loading }
+    let api = open ? signedOut(client) : client
     do {
-      guard let found = try await profileByHandle(client, username) else {
+      guard let found = try await profileByHandle(api, username) else {
         load = .notFound
         return
       }
       user = found
       onAccount(found)
       var read: ProfileDesign? = none
-      do { read = try await profileDesign(client, found.id) } catch { read = none }
+      do { read = try await profileDesign(api, found.id) } catch { read = none }
       design = read
       load = .loaded
       // A private profile's posts are hidden from everyone but the reader it belongs to.
       let hidden = profileIsPrivate(read) && !(viewerId == found.id && !profileIsFederated(found))
       await readPinned(read: found, tab: active(), hidden: hidden, again: again)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
-      await readCards(read: found, tab: active(), hidden: hidden)
+      await readCards(read: found, tab: active(), hidden: hidden, open: open)
     } catch {
+      if !open, HTTPError.cast(error)?.status == 401, client.headers["Authorization"] != none {
+        await readProfile(again: again, open: true)
+        return
+      }
       print("BLOOM_NATIVE profile error \(error.message)")
       if !again { load = .failed }
     }
@@ -722,6 +734,15 @@ struct ProfileSummary: View {
     .alignment(.top)
     .background(.surfaceFill)
   }
+}
+
+/// `client` without the reader's bearer: the same server and language, signed out.
+func signedOut(_ client: HTTPClient) -> HTTPClient {
+  var open = HTTPClient(baseURL: client.baseURL, timeoutSeconds: client.timeoutSeconds)
+  for (name, value) in client.headers {
+    if name.lowercased() != "authorization" { open = open.adding(header: name, value: value) }
+  }
+  return open
 }
 
 /// Whether the account hides its posts from readers who aren't let in (`isProfilePrivate`): private
