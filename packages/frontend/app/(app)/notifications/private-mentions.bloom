@@ -1,5 +1,4 @@
 import { SEO } from "@/components/SEO"
-import { PrivateMentionRow } from "@/components/privateMentions/PrivateMentionRow"
 import { usePrivateMentionConversations } from "@/hooks/usePrivateMentionConversations"
 import { type PrivateMentionConversation } from "@mention/shared-types"
 import { List } from "@oxy.so/bloom/list"
