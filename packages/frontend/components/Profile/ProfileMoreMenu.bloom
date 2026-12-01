@@ -1,6 +1,5 @@
 import { AddToStarterPackSheet } from "@/components/AddToStarterPackSheet"
 import { AddToListSheet } from "@/components/Lists/AddToListSheet"
-import { ReportModal } from "@/components/report/ReportModal"
 import { setPrivacyListMembership } from "@/hooks/usePrivacyControls"
 import { type ProfileData } from "@/hooks/useProfileData"
 import { muteService } from "@/services/muteService"

@@ -44,7 +44,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useComposeExit, type ComposePresentation } from './useComposeExit';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import PostArticlePreview from '@/components/Post/PostArticlePreview';
+import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
 import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
 import RoomCard from '@/components/RoomCard';
@@ -139,14 +139,14 @@ import { CreateRoomSheet } from '@/components/rooms/CreateRoomSheet';
 import { LinkPreviewCard } from '@oxy.so/bloom/link-preview';
 import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 // Static on purpose: none of these is a sheet (the sheets below are lazy).
-import { PollCreator } from '@/components/Compose/PollCreator';
+import { PollCreator } from '@/components/Compose/PollCreator.bloom';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
 import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
 import { LazyEventEditor, useOpenedOnce } from '@/components/Compose/LazyEventEditor';
-import { LocationDisplay } from '@/components/Compose/LocationDisplay';
-import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
-import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
-import InteractionSettingsPills from '@/components/Compose/InteractionSettingsPills';
+import { LocationDisplay } from '@/components/Compose/LocationDisplay.bloom';
+import { AttachmentCarouselItem } from '@/components/Compose/AttachmentCarouselItem.bloom';
+import { ComposeAltButton } from '@/components/Compose/ComposeAltButton.bloom';
+import { InteractionSettingsPills } from '@/components/Compose/InteractionSettingsPills.bloom';
 import { ComposeIdentityHeader } from '@/components/Compose/ComposeIdentityHeader.bloom';
 import ComposeThreadItem from '@/components/Compose/ComposeThreadItem';
 import PublishAsDialog from '@/components/Compose/PublishAsDialog';
@@ -200,7 +200,7 @@ import type { ThreadItem } from '@/hooks/useThreadManager';
 import { useQuoteManager } from '@/hooks/useQuoteManager';
 import { QuoteCard } from '@/components/Compose/QuoteCard.bloom';
 import CollaboratorPicker, { type CollaboratorUser } from '@/components/Compose/CollaboratorPicker';
-import ComposeScheduleIndicator from '@/components/Compose/ComposeScheduleIndicator';
+import { ComposeScheduleIndicator } from '@/components/Compose/ComposeScheduleIndicator.bloom';
 import {
   areMentionDataEqual,
   mergeMentionData,
@@ -220,7 +220,18 @@ import { toElement, Embed } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
-const AltTextSheet = lazy(() => import('@/components/Compose/AltTextSheet'));
+const AltTextSheet = lazy(() =>
+  import('@/components/Compose/AltTextSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.AltTextSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.AltTextSheet>[number]>,
+    ) =>
+      toElement(
+        (m.AltTextSheet as (...args: unknown[]) => ReturnType<typeof m.AltTextSheet>)(props),
+      ),
+  })),
+);
 const LanguagePickerSheet = lazy(() =>
   import('@/components/Compose/LanguagePickerSheet.bloom').then((m) => ({
     default: (
@@ -279,9 +290,44 @@ const CommunityPickerSheet = lazy(() =>
       ),
   })),
 );
-const EmojiPickerSheet = lazy(() => import('@/components/Compose/EmojiPickerSheet'));
-const SourcesSheet = lazy(() => import('@/components/Compose/SourcesSheet'));
-const ScheduleSheet = lazy(() => import('@/components/Compose/ScheduleSheet'));
+const EmojiPickerSheet = lazy(() =>
+  import('@/components/Compose/EmojiPickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.EmojiPickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.EmojiPickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.EmojiPickerSheet as (...args: unknown[]) => ReturnType<typeof m.EmojiPickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
+const SourcesSheet = lazy(() =>
+  import('@/components/Compose/SourcesSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.SourcesSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.SourcesSheet>[number]>,
+    ) =>
+      toElement(
+        (m.SourcesSheet as (...args: unknown[]) => ReturnType<typeof m.SourcesSheet>)(props),
+      ),
+  })),
+);
+const ScheduleSheet = lazy(() =>
+  import('@/components/Compose/ScheduleSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ScheduleSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ScheduleSheet>[number]>,
+    ) =>
+      toElement(
+        (m.ScheduleSheet as (...args: unknown[]) => ReturnType<typeof m.ScheduleSheet>)(props),
+      ),
+  })),
+);
 const PodcastPickerSheet = lazy(() => import('@/components/Compose/PodcastPickerSheet'));
 const CommercePickerSheet = lazy(() => import('@/components/Compose/CommercePickerSheet'));
 const JobPickerSheet = lazy(() => import('@/components/Compose/JobPickerSheet'));
@@ -2463,13 +2509,14 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
    * node makes that unrepresentable rather than merely tested.
    */
   const scheduleTimeSlot = useMemo(
-    () => (
-      <ComposeScheduleIndicator
-        scheduledLabel={scheduledAt ? formatScheduledShort(scheduledAt) : null}
-        onPress={handleSchedulePress}
-        disabled={isPosting}
-      />
-    ),
+    () =>
+      toElement(
+        ComposeScheduleIndicator({
+          scheduledLabel: scheduledAt ? formatScheduledShort(scheduledAt) : null,
+          onPress: handleSchedulePress,
+          disabled: isPosting,
+        }),
+      ),
     [scheduledAt, handleSchedulePress, isPosting],
   );
 
@@ -3548,121 +3595,123 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
                                 if (key === ARTICLE_ATTACHMENT_KEY) {
                                   if (!(hasArticleContent && article)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeArticle}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: PostArticlePreview({
+                                        title: article.title,
+                                        body: article.body,
+                                        onPress: openArticleEditor,
+                                        style: styles.articleAttachmentPreview,
+                                      }),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeArticle,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      <PostArticlePreview
-                                        title={article.title}
-                                        body={article.body}
-                                        onPress={openArticleEditor}
-                                        style={styles.articleAttachmentPreview}
-                                      />
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
                                 if (key === EVENT_ATTACHMENT_KEY) {
                                   if (!(hasEventContent && event)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeEvent}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <PostAttachmentEvent
+                                          name={event.name}
+                                          date={event.date}
+                                          location={event.location}
+                                          onPress={openEventEditor}
+                                          style={styles.articleAttachmentPreview}
+                                        />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeEvent,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      <PostAttachmentEvent
-                                        name={event.name}
-                                        date={event.date}
-                                        location={event.location}
-                                        onPress={openEventEditor}
-                                        style={styles.articleAttachmentPreview}
-                                      />
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
                                 if (key === ROOM_ATTACHMENT_KEY) {
                                   if (!(hasRoomContent && attachedRoom)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeRoom}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <RoomCard
+                                          room={{
+                                            _id: attachedRoom.roomId,
+                                            title: attachedRoom.title,
+                                            status: attachedRoom.status || 'scheduled',
+                                            topic: attachedRoom.topic,
+                                            participants: [],
+                                            host: attachedRoom.host || '',
+                                          }}
+                                          variant="compact"
+                                          style={styles.articleAttachmentPreview}
+                                        />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeRoom,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      <RoomCard
-                                        room={{
-                                          _id: attachedRoom.roomId,
-                                          title: attachedRoom.title,
-                                          status: attachedRoom.status || 'scheduled',
-                                          topic: attachedRoom.topic,
-                                          participants: [],
-                                          host: attachedRoom.host || '',
-                                        }}
-                                        variant="compact"
-                                        style={styles.articleAttachmentPreview}
-                                      />
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
                                 if (key === PODCAST_ATTACHMENT_KEY) {
                                   if (!(hasPodcastContent && podcast)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removePodcast}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <PostPodcastAttachment
+                                          podcast={podcast}
+                                          width={320}
+                                          height={120}
+                                          showSaveButton={false}
+                                          onPress={openPodcastPicker}
+                                        />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removePodcast,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      <PostPodcastAttachment
-                                        podcast={podcast}
-                                        width={320}
-                                        height={120}
-                                        showSaveButton={false}
-                                        onPress={openPodcastPicker}
-                                      />
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3670,81 +3719,84 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   (ref) => commerceReferenceKey(ref) === key,
                                 );
                                 if (commerceRef)
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={() =>
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <CommerceCard referenceId={key} className="w-[280px]" />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: () =>
                                         setCommerce((previous) =>
                                           previous.filter(
                                             (ref) => commerceReferenceKey(ref) !== key,
                                           ),
-                                        )
-                                      }
-                                    >
-                                      <CommerceCard referenceId={key} className="w-[280px]" />
-                                    </AttachmentCarouselItem>
+                                        ),
+                                    }),
+                                    key,
                                   );
                                 if (key === JOB_ATTACHMENT_KEY) {
                                   if (!(hasJobContent && job)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeJob}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <>
+                                          {/* Not `JobCard` (which navigates to the job page on
+                                    press): tapping this preview mid-compose must not
+                                    push the author away from an unsaved draft, so it
+                                    reopens the picker to change the selection instead. */}
+                                          <Pressable
+                                            onPress={openJobPicker}
+                                            style={[
+                                              styles.articleAttachmentPreview,
+                                              { justifyContent: 'center' },
+                                            ]}
+                                          >
+                                            <RiBriefcase4Line
+                                              width={20}
+                                              height={20}
+                                              fill={theme.colors.primary}
+                                            />
+                                            <Text
+                                              numberOfLines={2}
+                                              style={{
+                                                color: theme.colors.text,
+                                                fontSize: 15,
+                                                fontWeight: '700',
+                                                marginTop: 8,
+                                              }}
+                                            >
+                                              {job.title}
+                                            </Text>
+                                            <Text
+                                              numberOfLines={1}
+                                              style={{
+                                                color: theme.colors.textSecondary,
+                                                fontSize: 13,
+                                                marginTop: 2,
+                                              }}
+                                            >
+                                              {job.employerName}
+                                            </Text>
+                                          </Pressable>
+                                        </>,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeJob,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      {/* Not `JobCard` (which navigates to the job page on
-                                    press): tapping this preview mid-compose must not
-                                    push the author away from an unsaved draft, so it
-                                    reopens the picker to change the selection instead. */}
-                                      <Pressable
-                                        onPress={openJobPicker}
-                                        style={[
-                                          styles.articleAttachmentPreview,
-                                          { justifyContent: 'center' },
-                                        ]}
-                                      >
-                                        <RiBriefcase4Line
-                                          width={20}
-                                          height={20}
-                                          fill={theme.colors.primary}
-                                        />
-                                        <Text
-                                          numberOfLines={2}
-                                          style={{
-                                            color: theme.colors.text,
-                                            fontSize: 15,
-                                            fontWeight: '700',
-                                            marginTop: 8,
-                                          }}
-                                        >
-                                          {job.title}
-                                        </Text>
-                                        <Text
-                                          numberOfLines={1}
-                                          style={{
-                                            color: theme.colors.textSecondary,
-                                            fontSize: 13,
-                                            marginTop: 2,
-                                          }}
-                                        >
-                                          {job.employerName}
-                                        </Text>
-                                      </Pressable>
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3754,28 +3806,26 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                     (detected) => detected.url === linkUrl,
                                   );
                                   if (!link) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      // Removing a link card deletes only THAT link from the
-                                      // text — the other links (and their cards) stay.
-                                      onRemove={() =>
-                                        setPostContent(removeUrlFromText(postContent, link.url))
-                                      }
-                                      wrapperStyle={styles.linkAttachmentWrapper}
-                                    >
-                                      <LinkPreviewCard
-                                        url={link.url}
-                                        title={link.title}
-                                        description={link.description}
-                                        image={linkPreviewImageSources(link.image)}
-                                        siteName={link.siteName}
-                                      />
-                                    </AttachmentCarouselItem>
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <LinkPreviewCard
+                                          url={link.url}
+                                          title={link.title}
+                                          description={link.description}
+                                          image={linkPreviewImageSources(link.image)}
+                                          siteName={link.siteName}
+                                        />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: () =>
+                                        setPostContent(removeUrlFromText(postContent, link.url)),
+                                      wrapperStyle: styles.linkAttachmentWrapper,
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3784,35 +3834,40 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   const mediaItem = mediaIds.find((m) => m.id === mediaId);
                                   if (!mediaItem) return null;
                                   const mediaUrl = getFileDownloadUrl(mediaItem.id);
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={() => removeMedia(mediaItem.id)}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <>
+                                          <ComposeMediaPreview
+                                            type={mediaItem.type}
+                                            uri={mediaUrl}
+                                            imageStyle={styles.mediaPreviewImage}
+                                          />
+                                          {mediaItem.type === 'image'
+                                            ? toElement(
+                                                ComposeAltButton({
+                                                  hasAlt: Boolean(mediaItem.alt?.trim()),
+                                                  raised: total > 1,
+                                                  onPress: () => openAltTextSheet(mediaItem),
+                                                }),
+                                              )
+                                            : null}
+                                        </>,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: () => removeMedia(mediaItem.id),
+                                      wrapperStyle: [
                                         styles.mediaPreviewItem,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.backgroundSecondary,
                                         },
-                                      ]}
-                                    >
-                                      <ComposeMediaPreview
-                                        type={mediaItem.type}
-                                        uri={mediaUrl}
-                                        imageStyle={styles.mediaPreviewImage}
-                                      />
-                                      {mediaItem.type === 'image' ? (
-                                        <ComposeAltButton
-                                          hasAlt={Boolean(mediaItem.alt?.trim())}
-                                          raised={total > 1}
-                                          onPress={() => openAltTextSheet(mediaItem)}
-                                        />
-                                      ) : null}
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3823,20 +3878,21 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         ) : null}
 
                         {/* Poll Creator */}
-                        {showPollCreator && (
-                          <PollCreator
-                            pollTitle={pollTitle}
-                            onTitleChange={setPollTitle}
-                            durationDays={pollDurationDays}
-                            onDurationChange={setPollDurationDays}
-                            pollOptions={pollOptions}
-                            onAddOption={addPollOption}
-                            onOptionChange={updatePollOption}
-                            onRemoveOption={removePollOption}
-                            onRemove={removePoll}
-                            style={bottomLeftPadStyle}
-                          />
-                        )}
+                        {showPollCreator &&
+                          toElement(
+                            PollCreator({
+                              pollTitle,
+                              onTitleChange: setPollTitle,
+                              durationDays: pollDurationDays,
+                              onDurationChange: setPollDurationDays,
+                              pollOptions,
+                              onAddOption: addPollOption,
+                              onOptionChange: updatePollOption,
+                              onRemoveOption: removePollOption,
+                              onRemove: removePoll,
+                              style: bottomLeftPadStyle,
+                            }),
+                          )}
 
                         <View style={styles.toolbarWrapper}>
                           <ComposeToolbar
@@ -3895,13 +3951,14 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         )}
 
                         {/* Location Display */}
-                        {location && (
-                          <LocationDisplay
-                            location={location}
-                            onRemove={removeLocation}
-                            style={bottomLeftPadStyle}
-                          />
-                        )}
+                        {location &&
+                          toElement(
+                            LocationDisplay({
+                              location,
+                              onRemove: removeLocation,
+                              style: bottomLeftPadStyle,
+                            }),
+                          )}
 
                         {/* Quote prefill card */}
                         {(quotedPost || quoteLoading) && (
@@ -3919,14 +3976,16 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         {/* Main post interaction settings (beast mode with thread items) */}
                         {postingMode === 'beast' && threadItems.length > 0 && (
                           <View style={bottomLeftPadWithHPadStyle}>
-                            <InteractionSettingsPills
-                              replyPermission={replyPermission}
-                              quotesDisabled={quotesDisabled}
-                              isSensitive={isSensitive}
-                              onReplyPermissionChange={setReplyPermission}
-                              onQuotesDisabledChange={setQuotesDisabled}
-                              onSensitiveToggle={handleSensitiveToggle}
-                            />
+                            {toElement(
+                              InteractionSettingsPills({
+                                replyPermission,
+                                quotesDisabled,
+                                isSensitive,
+                                onReplyPermissionChange: setReplyPermission,
+                                onQuotesDisabledChange: setQuotesDisabled,
+                                onSensitiveToggle: handleSensitiveToggle,
+                              }),
+                            )}
                           </View>
                         )}
                       </View>

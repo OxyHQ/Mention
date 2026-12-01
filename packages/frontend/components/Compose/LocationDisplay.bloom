@@ -1,0 +1,48 @@
+import { Card } from "@oxy.so/bloom/card"
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native"
+
+private let styles = StyleSheet.create(container: { padding: 12, marginTop: 8 })
+
+public struct LocationDisplay: View {
+  let location: { latitude: Float, longitude: Float, address: String? }?
+  let onRemove: () -> Unit
+  var isGettingLocation: Bool = false
+  var style: StyleProp<ViewStyle>? = none
+
+  var body: some View {
+    if !(location == none && !isGettingLocation) {
+      Card(
+        appearance: "subtle",
+        border: "thin",
+        radius: "radius-8",
+        style: [styles.container, style],
+      ) {
+        HStack(alignment: .center) {
+          Icon(.mapPin).size(.sm).foreground(.primary)
+          if isGettingLocation {
+            Group {
+              Loading().size(.sm)
+              RawText(
+                String(localized: "compose.location.getting", defaultValue: "Getting location..."),
+              )
+              .weight(.medium)
+              .grow()
+              .font("14")
+              .foreground(.muted)
+            }
+          } else {
+            Group {
+              RawText(location?.address ?? "")
+              .weight(.medium)
+              .grow()
+              .font("14")
+              .foreground(.foreground)
+              VStack { Icon(.close).size(.sm).foreground(.muted) }.onPress(onRemove).pressFade()
+            }
+          }
+        }
+        .spacing(.sm)
+      }
+    }
+  }
+}

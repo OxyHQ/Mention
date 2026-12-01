@@ -6,7 +6,7 @@ import type { TFunction } from 'i18next';
 import type { SurfaceRenderFn } from '@oxy.so/bloom/surfaces';
 
 import { useScheduleManager } from '../useScheduleManager';
-import type { ScheduleOption, ScheduleSheetProps } from '@/components/Compose/ScheduleSheet';
+import type { ScheduleOption, ScheduleSheetProps } from '@/components/Compose/ScheduleSheet.bloom';
 import { presentSheet } from '@/utils/sheet';
 
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn(() => Promise.resolve()) }));

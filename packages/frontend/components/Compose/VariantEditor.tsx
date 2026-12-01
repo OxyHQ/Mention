@@ -8,8 +8,8 @@ import { Loading } from '@oxy.so/bloom/loading';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
-import PostArticlePreview from '@/components/Post/PostArticlePreview';
-import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
+import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
+import { ComposeAltButton } from '@/components/Compose/ComposeAltButton.bloom';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
@@ -18,6 +18,7 @@ import { MEDIA_CARD_HEIGHT, MEDIA_CARD_WIDTH, type ComposerMediaItem } from '@/u
 import type { ComposeVariantItem } from '@/utils/composeVariants';
 import { AVATAR_SIZE, BOTTOM_LEFT_PAD, HPAD } from './composeLayout';
 import type { MentionData, MentionTextValue } from '@/utils/mentions';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface VariantEditorProps {
   /** `MAIN_ITEM_ID` for the main post, or the thread item's id. */
@@ -182,18 +183,18 @@ const VariantEditor = memo(function VariantEditor({
                   uri={getFileDownloadUrl(media.id)}
                   imageStyle={styles.mediaImage}
                 />
-                {media.type === 'image' ? (
-                  <ComposeAltButton
-                    hasAlt={
-                      ownMedia
-                        ? Boolean(media.alt?.trim())
-                        : item.media.mode === 'inherit' && Boolean(item.media.alt[media.id]?.trim())
-                    }
-                    onPress={() =>
-                      ownMedia ? onOwnAltPress(itemId, media) : onSharedAltPress(itemId, media)
-                    }
-                  />
-                ) : null}
+                {media.type === 'image'
+                  ? toElement(
+                      ComposeAltButton({
+                        hasAlt: ownMedia
+                          ? Boolean(media.alt?.trim())
+                          : item.media.mode === 'inherit' &&
+                            Boolean(item.media.alt[media.id]?.trim()),
+                        onPress: () =>
+                          ownMedia ? onOwnAltPress(itemId, media) : onSharedAltPress(itemId, media),
+                      }),
+                    )
+                  : null}
                 {ownMedia ? (
                   <TouchableOpacity
                     onPress={() => onRemoveOwnMedia(itemId, media.id)}
@@ -248,12 +249,14 @@ const VariantEditor = memo(function VariantEditor({
                 activeOpacity={0.85}
                 onPress={handleArticlePress}
               >
-                <PostArticlePreview
-                  title={item.article.title}
-                  body={item.article.body}
-                  onPress={handleArticlePress}
-                  style={styles.articlePreview}
-                />
+                {toElement(
+                  PostArticlePreview({
+                    title: item.article.title,
+                    body: item.article.body,
+                    onPress: handleArticlePress,
+                    style: styles.articlePreview,
+                  }),
+                )}
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={handleArticleReset}

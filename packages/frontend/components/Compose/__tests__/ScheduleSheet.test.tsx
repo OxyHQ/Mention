@@ -1,6 +1,7 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import ScheduleSheet, { parseDateTime } from '../ScheduleSheet';
+import { ScheduleSheet, parseDateTime } from '../ScheduleSheet.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mockToast = jest.fn();
 
@@ -55,14 +56,16 @@ const renderSheet = (onSelect: (date: Date) => void, scheduledAt: Date | null = 
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ScheduleSheet
-        scheduledAt={scheduledAt}
-        options={[]}
-        onSelect={onSelect}
-        onClear={() => {}}
-        onClose={() => {}}
-        formatLabel={(date) => date.toISOString()}
-      />,
+      toElement(
+        ScheduleSheet({
+          scheduledAt,
+          options: [],
+          onSelect,
+          onClear: () => {},
+          onClose: () => {},
+          formatLabel: (date) => date.toISOString(),
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('ScheduleSheet failed to render');
