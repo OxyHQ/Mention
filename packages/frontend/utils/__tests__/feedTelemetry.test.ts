@@ -722,4 +722,22 @@ describe('server view counts from the batch response', () => {
     expect(mockSendFeedInteractions).toHaveBeenCalledTimes(1);
     expect(mockSendFeedInteractions).toHaveBeenCalledWith([viewerBPlayback]);
   });
+
+  it('does not send an empty batch when sign-out discards queued playback', () => {
+    mockTelemetryViewer = 'viewer-a';
+    reportVideoPlayback(
+      {
+        event: 'video_playback',
+        surface: 'watch',
+        feedDescriptor: 'videos',
+        playedMs: 3000,
+        activeMs: 3000,
+        swipedAway: false,
+      },
+      'viewer-a',
+    );
+    mockTelemetryViewer = null;
+    flushFeedInteractions();
+    expect(mockSendFeedInteractions).not.toHaveBeenCalled();
+  });
 });
