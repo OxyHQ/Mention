@@ -7,6 +7,8 @@
 // chart (the direction arrow instead, one honest bit from `momentum`), and a flat series still draws
 // flat. The arrow and the chart are alternatives, never both.
 
+import MentionCore
+
 /// The sparkline's box (50 × 24) and a face's side (18, what the server stores per trend).
 private let trendSizes = defineTokens(
   { space: { trendW: 50, trendH: 24, dot: 16 }, avatarSize: { face: 18 } },
@@ -24,26 +26,6 @@ public struct TrendFace {
   public var displayName: String? = none
   public var username: String? = none
   public var uri: String? = none
-}
-
-/// The handle an account is shown and routed by (`@oxy.so/core`'s `getNormalizedUserHandle`): the
-/// username without its leading `@`, `user@instance` for a federated one, none for a route-like value.
-public func normalizedUserHandle(_ actor: TrendActor) -> String? {
-  func part(_ value: String?) -> String? {
-    guard let value else { return none }
-    var trimmed = value.trimmed()
-    while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
-    if trimmed.isEmpty || trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#") {
-      return none
-    }
-    return trimmed
-  }
-  guard let username = part(actor.username) else { return none }
-  let federated = actor.isFederated == true || actor.type == "federated"
-  if federated, let instance = part(actor.instance), !username.contains("@") {
-    return "\(username)@\(instance)"
-  }
-  return username
 }
 
 /// The line above the name: what KIND of thing this is (its category, never its provenance), and how
@@ -207,16 +189,16 @@ public struct TrendItemRow: View {
       .align(.center)
       .justify(.between)
       .padding(.vertical, isLarge ? .md : "6")
-    // The hairline under it (`showBorder`), as the TS row's `itemBorder`.
+    // The hairline under it (`showBorder`), as the TS row's `itemBorder`. The press carries no role,
+    // as the TS row's TouchableOpacity has none.
     if showBorder {
       row
       .border(.border, "0.5", .bottom)
-      .role(.button)
       .onPress { onPress(trend) }
       .pressFade("70")
       .cursor(.pointer)
     } else {
-      row.role(.button).onPress { onPress(trend) }.pressFade("70").cursor(.pointer)
+      row.onPress { onPress(trend) }.pressFade("70").cursor(.pointer)
     }
   }
 }
