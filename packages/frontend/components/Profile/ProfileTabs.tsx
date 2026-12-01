@@ -439,7 +439,7 @@ const ProfileFeeds = memo(function ProfileFeeds({
  * component just renders whatever it gets back; it does not re-derive that
  * split client-side.
  */
-const ProfileJobs = memo(function ProfileJobs({
+export const ProfileJobs = memo(function ProfileJobs({
   employerOxyUserId,
   isOwnProfile,
   viewerId,
