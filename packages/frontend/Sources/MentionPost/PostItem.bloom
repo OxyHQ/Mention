@@ -45,6 +45,8 @@ let ITEM_THREAD_LINE = 2.0
 let ITEM_THREAD_GAP = 4.0
 /// An article card's least height (`min-h-[140px]`).
 let ITEM_ARTICLE_MIN = 140.0
+/// A community note longer than this is collapsed to three lines (`COLLAPSED_NOTE_CHARS`).
+let ITEM_NOTE_CHARS = 140
 /// The lane chip's widest (PostLaneChip's `MAX_CHIP_WIDTH`).
 let ITEM_LANE_MAX = 140.0
 /// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `AVATAR_OFFSET`).
@@ -194,6 +196,9 @@ struct PostLinkCard: View, Equatable {
           .font(.xs)
           .leading("16px")
           .weight(.medium)
+          // Uppercase and tracked wide (`SITE_NAME_LETTER_SPACING`, 0.025em).
+          .textCase(.uppercase)
+          .tracking(.wide)
           .foregroundStyle(.muted)
           .lineLimit(1)
         }
@@ -457,7 +462,7 @@ struct PostPollCard: View {
         .frame(width: .full)
         .background(.surface)
         .border(.border, .thin)
-        .corner(.lg)
+        .corner(.sm)
         .padding(.bottom, .sm)
       }
     }
@@ -466,6 +471,83 @@ struct PostPollCard: View {
     .background(.mutedFill)
     .border(.border, .thin)
     .corner("15")
+  }
+}
+
+/// `CommunityNoteCard` (the post variant): "Community note" over its byline, the note (three lines
+/// and "Show more" past 140 characters until the reader opens it), and its chips: the source (or
+/// "Sources (n)") and "About this note".
+struct PostNoteCard: View {
+  let note: CommunityNoteSummary
+  let onSource: (String) -> Void
+  let onAbout: () -> Void
+  @State private var expanded: Bool = false
+
+  var body: some View {
+    let collapsed = !expanded && note.text.characters.count > ITEM_NOTE_CHARS
+    VStack(alignment: .leading, spacing: .sm) {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(String(localized: "communityNotes.card.title", defaultValue: "Community note"))
+        .font("14")
+        .weight(.bold)
+        Text(
+          String(
+            localized: "communityNotes.card.byline",
+            defaultValue: "Written by people on Mention",
+          ),
+        )
+        .font(.xs)
+        .foregroundStyle(.muted)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        if collapsed {
+          Text(note.text).font("14").leading("20px").lineLimit(3)
+          Text(String(localized: "communityNotes.card.more", defaultValue: "Show more"))
+          .font("14")
+          .weight(.semibold)
+          .foregroundStyle(.primary)
+        } else {
+          Text(note.text).font("14").leading("20px")
+        }
+      }
+      .onPress { if collapsed { expanded = true } }
+      HStack(spacing: .sm) {
+        if let first = note.sourceUrls.first {
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.linkM).size("14")
+            Text(
+              note.sourceUrls.count
+                > 1 ? "\(String(localized: "communityNotes.card.sources", defaultValue: "Sources")) (\(note.sourceUrls.count))" : String(
+                localized: "communityNotes.card.source",
+                defaultValue: "Source",
+              ),
+            )
+            .font(.sm)
+            .weight(.semibold)
+          }
+          .padding(.horizontal, .md)
+          .padding(.vertical, "6")
+          .background(.background)
+          .corner(.full)
+          .onPress { onSource(first) }
+        }
+        HStack(alignment: .center, spacing: .xs) {
+          Icon(.information).size("14")
+          Text(String(localized: "communityNotes.card.about", defaultValue: "About this note"))
+          .font(.sm)
+          .weight(.semibold)
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, "6")
+        .background(.background)
+        .corner(.full)
+        .onPress { onAbout() }
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .corner(.lg)
   }
 }
 
@@ -726,6 +808,8 @@ public struct PostItem: View, Equatable {
   var onTranslate: () -> Void = {}
   /// The post's article opened, by its id.
   var onArticle: (String) -> Void = { _ in }
+  /// "About this note" on a community note.
+  var onNoteAbout: () -> Void = {}
   /// The quoted post's ⋯ (its own menu), by the quoted post's id.
   var onQuoteMenu: (String) -> Void = { _ in }
 
@@ -882,6 +966,10 @@ public struct PostItem: View, Equatable {
               PostQuoteGone()
             }
           }
+          // Below everything the author posted, above the actions: context ABOUT the post.
+          if let note = post.communityNote {
+            if !closed { PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout) }
+          }
           PostActionRow(
             row: row,
             onLike: onLike,
@@ -921,6 +1009,7 @@ public struct PostItem: View, Equatable {
       a.post.engagement.replies == b.post.engagement.replies &&
       a.post.engagement.saves == b.post.engagement.saves &&
       a.post.lane?.id == b.post.lane?.id &&
+      a.post.communityNote?.id == b.post.communityNote?.id &&
       a.post.repost?.originalPost?.id == b.post.repost?.originalPost?.id &&
       a.thread == b.thread &&
       a.muted == b.muted &&

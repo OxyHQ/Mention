@@ -264,11 +264,12 @@ func itemCard(_ runs: [ItemRun], _ documents: [Document], quoted: [String]) -> I
   let host = (parsed?.host ?? "").droppingPrefix("www.")
   let path = parsed?.path ?? ""
   let title = document?.title ?? (host + (path == "/" ? "" : path))
-  let site = (document?.publisher ?? host).uppercased()
+  // LinkPreviewCard says a bare origin once: no site when it is the title.
+  let site = document?.publisher ?? host
   return ItemLink(
     url: url,
     title: title,
-    site: site == title.uppercased() ? "" : site,
+    site: site == title ? "" : site,
     description: document?.description,
     image: document?.imageUrl,
     source: firstURL ?? "",
