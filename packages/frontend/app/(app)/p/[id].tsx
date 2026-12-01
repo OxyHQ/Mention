@@ -1,9 +1,3 @@
-import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
-import { useLocalSearchParams } from '@/lib/navigation/router';
-import PostDetailScreen from '@/components/Post/PostDetailScreen';
-
-export default function PostRoute() {
-  const panel = useOptionalPanelRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <PostDetailScreen postId={id ?? ''} onBack={panel?.back} />;
-}
+// `/p/[id]`: the screen is `[id].bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './[id].bloom';

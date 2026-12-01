@@ -1,0 +1,13 @@
+import { Redirect } from "expo-router"
+
+/// The old URL of the reposts tab (`/@name/boosts`): links already out there keep working.
+public struct ProfileBoostsRedirect: Screen {
+  let username: String
+
+  var body: some View {
+    Group {
+      Redirect(href: "/\(username)/reposts")
+    }
+    .ownScreen()
+  }
+}

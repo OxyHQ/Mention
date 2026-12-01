@@ -1,0 +1,7 @@
+import { default as RepostScreen } from "@/components/RepostScreen"
+
+public struct RepostPage: Screen {
+  var body: some View {
+    RepostScreen().ownScreen()
+  }
+}
