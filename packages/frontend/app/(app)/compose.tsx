@@ -1,4 +1,5 @@
-import ComposeScreen from '@/components/Compose/LazyComposeScreen';
+import { LazyComposeScreen as ComposeScreen } from '@/components/Compose/LazyComposeScreen.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * `/compose` — the composer as a DESTINATION.
@@ -11,5 +12,5 @@ import ComposeScreen from '@/components/Compose/LazyComposeScreen';
  * routes rather than one. `(tabs)/write.tsx` is the other.
  */
 export default function ComposeRoute() {
-  return <ComposeScreen presentation="pushed" />;
+  return toElement(ComposeScreen({ presentation: 'pushed' }));
 }

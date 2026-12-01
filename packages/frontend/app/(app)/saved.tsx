@@ -22,7 +22,7 @@ import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { feedService, type SavedPostsPage } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { logger } from '@oxy.so/core/logger';
-import SavedPostsList, { type SavedPost } from '@/components/saved/SavedPostsList';
+import { SavedPostsList, type SavedPost } from '@/components/saved/SavedPostsList';
 import { usePostsStore } from '@/stores/postsStore';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -345,17 +345,19 @@ const SavedPostsScreen: React.FC = () => {
             </Tabs>
           </StickySection>
 
-          <SavedPostsList
-            restorationKey={JSON.stringify(
-              viewerQueryKeys.savedPosts(viewerId, debouncedSearch, selectedFolder),
-            )}
-            posts={posts}
-            empty={listEmpty}
-            footer={listFooter}
-            hasNextPage={Boolean(hasNextPage)}
-            onEndReached={handleEndReached}
-            onLongPress={handleLongPress}
-          />
+          {toElement(
+            SavedPostsList({
+              restorationKey: JSON.stringify(
+                viewerQueryKeys.savedPosts(viewerId, debouncedSearch, selectedFolder),
+              ),
+              posts,
+              empty: listEmpty,
+              footer: listFooter,
+              hasNextPage: Boolean(hasNextPage),
+              onEndReached: handleEndReached,
+              onLongPress: handleLongPress,
+            }),
+          )}
         </Screen>
       </HeaderDockProvider>
 

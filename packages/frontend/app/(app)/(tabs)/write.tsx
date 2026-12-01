@@ -1,4 +1,5 @@
-import ComposeScreen from '@/components/Compose/LazyComposeScreen';
+import { LazyComposeScreen as ComposeScreen } from '@/components/Compose/LazyComposeScreen.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * `/write` — the composer as a PLACE, one of the five root tabs.
@@ -18,5 +19,5 @@ import ComposeScreen from '@/components/Compose/LazyComposeScreen';
  * the post they were replying to.
  */
 export default function WriteTab() {
-  return <ComposeScreen presentation="tab" />;
+  return toElement(ComposeScreen({ presentation: 'tab' }));
 }

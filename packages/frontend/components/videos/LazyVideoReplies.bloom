@@ -1,0 +1,29 @@
+import { type ReplyDraft } from "@/components/Post/replyDraft"
+import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
+import { type Href } from "@/lib/navigation/router"
+import { Suspense, lazy } from "react"
+
+// The supporting-panel host is the sole lazy boundary for replies and their composer.
+private let VideoRepliesPanel = lazy {
+  import("./VideoReplies.bloom").then { m in ({ default: m.VideoReplies }) }
+}
+
+public struct LazyVideoReplies: View {
+  let postId: String
+  var focusComposerNonce: Float? = none
+  var draft: ReplyDraft? = none
+  var onClose: (() -> Unit)? = none
+  var onNavigate: ((Href) -> Unit)? = none
+
+  var body: some View {
+    Suspense(fallback: FeedSkeleton()) {
+      VideoRepliesPanel(
+        postId: postId,
+        focusComposerNonce: focusComposerNonce,
+        draft: draft,
+        onClose: onClose,
+        onNavigate: onNavigate,
+      )
+    }
+  }
+}

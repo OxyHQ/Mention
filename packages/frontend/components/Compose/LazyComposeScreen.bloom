@@ -1,0 +1,17 @@
+import { type ComposePresentation } from "./useComposeExit"
+import { FormSkeleton } from "@/components/loading/ContentSkeleton"
+import { Suspense, lazy } from "react"
+
+// The composer is served by two routes, `/compose` and the `/write` tab. Each
+// route is its own async chunk, so a static import from both would make Metro
+// share the composer between them and hoist it into `__common`, which every
+// page load downloads. Both routes render through this one boundary instead,
+// so the composer is a single chunk fetched when someone opens it.
+private let ComposeScreen = lazy { import("./ComposeScreen") }
+
+public struct LazyComposeScreen: View {
+  var presentation: ComposePresentation? = none
+  var body: some View {
+    Suspense(fallback: FormSkeleton()) { ComposeScreen(presentation: presentation) }
+  }
+}
