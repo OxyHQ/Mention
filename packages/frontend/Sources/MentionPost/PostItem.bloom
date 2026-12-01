@@ -82,6 +82,9 @@ struct PostNameLine: View, Equatable {
   /// press opens the quote).
   var nameOpens: Bool = false
   var onName: () -> Void = {}
+  /// The time on the name's line (a post's header); false: the caller draws it (a quote's header
+  /// centres it on its 20 row, as the TSX does).
+  var timeInline: Bool = true
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .none) {
@@ -102,12 +105,14 @@ struct PostNameLine: View, Equatable {
       } else if author.isChannel {
         Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
       }
-      Text("· \(time)")
-      .font(.md)
-      .leading(.close)
-      .foregroundStyle(.muted)
-      .lineLimit(1)
-      .padding(.leading, .sm)
+      if timeInline {
+        Text("· \(time)")
+        .font(.md)
+        .leading(.close)
+        .foregroundStyle(.muted)
+        .lineLimit(1)
+        .padding(.leading, .sm)
+      }
       if edited { Icon(.pencil).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
       if locked { Icon(.lock).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
       // PostLaneChip: muted, one line, at most 140 wide, the first thing on the line to give way.
@@ -145,7 +150,8 @@ struct PostNameLine: View, Equatable {
       a.lane == b.lane &&
       a.laneOpens == b.laneOpens &&
       a.boost == b.boost &&
-      a.nameOpens == b.nameOpens
+      a.nameOpens == b.nameOpens &&
+      a.timeInline == b.timeInline
   }
 }
 
@@ -390,7 +396,10 @@ struct PostQuoteCard: View, Equatable {
     VStack(alignment: .leading, spacing: .xs) {
       HStack(spacing: .sm) {
         Avatar(quote.author.avatar ?? "").size(.xs)
-        PostNameLine(author: quote.author, time: quote.time).shrink(.normal)
+        PostNameLine(author: quote.author, time: quote.time, timeInline: false).shrink(.normal)
+        // The time is the header row's own item, centred on its 20 (the avatar's), where the
+        // TSX's quote header puts it: 0.625 under the name's line.
+        Text("· \(quote.time)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).alignSelf(.center)
         // The nested row's ⋯: the quoted post's own menu.
         Icon(.moreFill)
         .size("18")
@@ -415,6 +424,9 @@ struct PostQuoteCard: View, Equatable {
     .padding(.vertical, .md)
     .border(.border, .hairline)
     .corner(.lg)
+    // The TSX card clips what it draws to its corner (overflow hidden): its corners and the
+    // header's avatar are rasterized through that clip.
+    .clipped()
     .onPress { onOpen() }
   }
 
@@ -457,28 +469,35 @@ struct PostPollCard: View {
   let poll: PollData
 
   var body: some View {
+    // The fill is the inside's, clipped by the bordered frame (as the TSX paints it), so the
+    // corners' arcs blend the fill under the border's inner edge, not under the border.
     VStack(alignment: .leading, spacing: .none) {
-      Text(poll.question).font("16").leading("24px").weight(.bold).padding(.bottom, .md)
-      for option in poll.options {
-        Text(option)
-        .font("14")
-        .leading("20px")
-        .padding(.all, .md)
-        .frame(width: .full)
-        .background(.card)
-        .border(.border, .thin)
-        // The cells' corners as the TSX draws them (16).
-        .corner(.lg)
-        .padding(.bottom, .sm)
-        // Each cell spans the card.
-        .alignSelf(.stretch)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(poll.question).font("16").leading("24px").weight(.bold).padding(.bottom, .md)
+        for option in poll.options {
+          Text(option)
+          .font("14")
+          .leading("20px")
+          .padding(.all, .md)
+          .frame(width: .full)
+          .background(.card)
+          .border(.border, .thin)
+          // The cells' corners as the TSX draws them (16).
+          .corner(.lg)
+          .padding(.bottom, .sm)
+          // Each cell spans the card.
+          .alignSelf(.stretch)
+        }
       }
+      .padding(.all, .lg)
+      .frame(width: .full)
+      .background(.mutedFill)
     }
-    .padding(.all, .lg)
     .frame(width: .full)
-    .background(.mutedFill)
     .border(.border, .thin)
     .corner("15")
+    // Clipped to its corner, as the TSX card is (overflow hidden).
+    .clipped()
   }
 }
 
