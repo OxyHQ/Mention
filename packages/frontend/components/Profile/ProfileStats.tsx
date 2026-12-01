@@ -1,115 +1,139 @@
-import { memo, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useRouter } from '@/lib/navigation/router';
+import { memo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { Link, type Href } from '@/lib/navigation/router';
 import { formatCompactNumber } from '@/utils/formatNumber';
-import type { ProfileStatsProps } from './types';
+import type { ProfileActivityStatsProps, ProfileStatsProps } from './types';
 
-/**
- * Profile statistics component
- * Displays following, followers, posts, boosts, and replies counts with navigation.
- * A follow-graph count that is `undefined` is unknown and its stat is omitted.
- * The reputation stat is drawn only for a positive total: zero, private, federated
- * and loading are all "nothing to show", never a placeholder that reads as bad standing.
- */
+interface ProfileStatProps {
+  label: string;
+  value: string;
+  href?: Href | null;
+  onPress?: () => void;
+  inline?: boolean;
+}
+
+function ProfileStat({ label, value, href, onPress, inline }: ProfileStatProps) {
+  const [hovered, setHovered] = useState(false);
+  const labelText = (
+    <Text className="text-muted-foreground" style={styles.label}>
+      {label}
+    </Text>
+  );
+  const valueText = (
+    <Text
+      className="text-foreground"
+      style={[styles.value, inline && styles.inlineValue, hovered && styles.underlined]}
+    >
+      {value}
+    </Text>
+  );
+  const body = (
+    <>
+      {inline ? valueText : labelText}
+      {inline ? labelText : valueText}
+    </>
+  );
+  const style = inline ? styles.inlineItem : styles.item;
+
+  if (!href && !onPress) return <View style={style}>{body}</View>;
+
+  const trigger = (
+    <Pressable
+      accessibilityRole={href ? 'link' : 'button'}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      style={style}
+    >
+      {body}
+    </Pressable>
+  );
+
+  return href ? (
+    <Link href={href} asChild>
+      {trigger}
+    </Link>
+  ) : (
+    trigger
+  );
+}
+
+/** Unknown follow totals and registration dates are omitted. */
 export const ProfileStats = memo(function ProfileStats({
   followingCount,
   followerCount,
   accountKind,
   postsCount,
-  boostsCount: repostsCount,
-  repliesCount,
-  reputationTotal,
-  showReplies = true,
+  createdAt,
+  aboutHref,
   followingHref,
   followersHref,
   onPostsPress,
-  onRepostsPress,
-  onRepliesPress,
 }: ProfileStatsProps) {
-  const router = useRouter();
   const { t } = useTranslation();
-
-  const handleFollowingPress = useCallback(() => {
-    if (followingHref) router.push(followingHref);
-  }, [followingHref, router]);
-
-  const handleFollowersPress = useCallback(() => {
-    if (followersHref) router.push(followersHref);
-  }, [followersHref, router]);
+  const joinedYear = createdAt ? new Date(createdAt).getUTCFullYear() : NaN;
 
   return (
-    <View className="gap-2.5" style={styles.container}>
-      {followingCount !== undefined && (
-        <TouchableOpacity
-          className="gap-1"
-          style={styles.statItem}
-          onPress={handleFollowingPress}
-          disabled={!followingHref}
-        >
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(followingCount)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.following')}
-          </Text>
-        </TouchableOpacity>
-      )}
-
+    <View style={styles.container} testID="profile-stats">
       {followerCount !== undefined && (
-        <TouchableOpacity
-          className="gap-1"
-          style={styles.statItem}
-          onPress={handleFollowersPress}
-          disabled={!followersHref}
-        >
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(followerCount)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
-          </Text>
-        </TouchableOpacity>
+        <ProfileStat
+          label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
+          value={formatCompactNumber(followerCount)}
+          href={followersHref}
+        />
       )}
+      {followingCount !== undefined && (
+        <ProfileStat
+          label={t('profile.following')}
+          value={formatCompactNumber(followingCount)}
+          href={followingHref}
+        />
+      )}
+      <ProfileStat
+        label={t('profile.stats.posts', { count: postsCount })}
+        value={formatCompactNumber(postsCount)}
+        onPress={onPostsPress}
+      />
+      {Number.isFinite(joinedYear) && (
+        <ProfileStat label={t('profile.joined')} value={String(joinedYear)} href={aboutHref} />
+      )}
+    </View>
+  );
+});
 
-      <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onPostsPress}>
-        <Text className="text-foreground" style={styles.statNumber}>
-          {formatCompactNumber(postsCount ?? 0)}
-        </Text>
-        <Text className="text-muted-foreground" style={styles.statLabel}>
-          {t('profile.stats.posts', { count: postsCount ?? 0 })}
-        </Text>
-      </TouchableOpacity>
+export const ProfileActivityStats = memo(function ProfileActivityStats({
+  boostsCount,
+  repliesCount,
+  reputationTotal,
+  showReplies = true,
+  onRepostsPress,
+  onRepliesPress,
+}: ProfileActivityStatsProps) {
+  const { t } = useTranslation();
 
-      <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onRepostsPress}>
-        <Text className="text-foreground" style={styles.statNumber}>
-          {formatCompactNumber(repostsCount ?? 0)}
-        </Text>
-        <Text className="text-muted-foreground" style={styles.statLabel}>
-          {t('profile.stats.reposts', { count: repostsCount ?? 0 })}
-        </Text>
-      </TouchableOpacity>
-
+  return (
+    <View style={styles.activity}>
+      <ProfileStat
+        label={t('profile.stats.reposts', { count: boostsCount })}
+        value={formatCompactNumber(boostsCount)}
+        onPress={onRepostsPress}
+        inline
+      />
       {showReplies && (
-        <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onRepliesPress}>
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(repliesCount ?? 0)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.stats.replies', { count: repliesCount ?? 0 })}
-          </Text>
-        </TouchableOpacity>
+        <ProfileStat
+          label={t('profile.stats.replies', { count: repliesCount })}
+          value={formatCompactNumber(repliesCount)}
+          onPress={onRepliesPress}
+          inline
+        />
       )}
-
       {reputationTotal !== undefined && reputationTotal > 0 && (
-        <View className="gap-1" style={styles.statItem}>
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(reputationTotal)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.stats.reputation')}
-          </Text>
-        </View>
+        <ProfileStat
+          label={t('profile.stats.reputation')}
+          value={formatCompactNumber(reputationTotal)}
+          inline
+        />
       )}
     </View>
   );
@@ -119,17 +143,39 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    columnGap: 24,
+    rowGap: 8,
+    marginBottom: 16,
+  },
+  activity: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
     marginBottom: 12,
   },
-  statItem: {
+  item: {
+    alignItems: 'flex-start',
+    gap: 2,
+  },
+  inlineItem: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
   },
-  statNumber: {
-    fontSize: 15,
+  value: {
+    fontSize: 17,
+    lineHeight: 21,
     fontWeight: '700',
   },
-  statLabel: {
-    fontSize: 15,
+  inlineValue: {
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  label: {
+    fontSize: 14,
+    lineHeight: 18,
+  },
+  underlined: {
+    textDecorationLine: 'underline',
   },
 });
