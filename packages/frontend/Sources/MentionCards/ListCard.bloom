@@ -2,7 +2,8 @@
 // `card` is a bordered, rounded surface for standalone grids; `row` a full-width result row with a
 // bottom hairline, sharing one visual language with the feed (search).
 //
-// Hand port beside its TS (lang-mention-34 owns it once gated). Gaps against React: the press
+// The `.bloom` screens and Android draw this; the TSX stays the TS callers' until this keeps
+// their contract (the corpus lane owns it once gated). Gaps against React: the press
 // scale (`PressableScale`) and the web's hover card on the byline.
 
 /// A list's creator, as the byline reads it.

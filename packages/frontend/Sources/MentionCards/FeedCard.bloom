@@ -2,8 +2,10 @@
 // layout: the 36 squircle avatar, the name, "Feed by @handle", the description, the stats, and the
 // members' faces on the right. `row` is the full-width variant result lists share with the feed.
 //
-// Hand port beside its TS (lang-mention-34 owns it once gated). Gaps against React, with their
+// The `.bloom` screens and Android draw this; the TSX stays the TS callers' until this keeps
+// their contract (the corpus lane owns it once gated). Gaps against React, with their
 // owners: the press scale (`PressableScale`) and the web's hover card on the byline.
+import MentionCore
 
 /// The member faces' diameter, and the skeleton's byline.
 private let feedCardSizes = defineTokens({ avatarSize: { member: 28 }, space: { bylineW: 100 } })

@@ -10,6 +10,10 @@
 // lists and starter packs. Posts and saved are behind the authenticated API, so their tabs show
 // "No results" until the session reaches `.bloom` (de-ts-1); Saved is not offered.
 
+import MentionCards
+import MentionCore
+import MentionTrends
+
 /// Before a keystroke turns into a request.
 private let searchDebounce: Duration = .milliseconds(500)
 

@@ -11,6 +11,10 @@
 // in the TS store), pull to refresh and sticky day headings (the list on Kotlin), and the realtime
 // socket (the screen reads on open and on retry).
 
+import MentionCards
+import MentionCore
+import MentionTrends
+
 /// History days per request.
 private let historyPageSize = 5
 

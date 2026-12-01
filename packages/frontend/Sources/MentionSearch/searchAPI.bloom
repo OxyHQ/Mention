@@ -6,6 +6,7 @@
 // "All" tab is TWO requests, people and `GET /search/overview` (hashtags, lists, feeds, starter
 // packs in one), as the TS screen runs them. Posts and saved are behind the authenticated API: a
 // signed-out reader never asks for them (`searchAllSources(false)`).
+import MentionCore
 
 /// How many rows a single-category tab asks for per page (`SEARCH_PAGE_LIMIT`).
 public let searchPageLimit = 20
