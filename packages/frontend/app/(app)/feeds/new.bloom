@@ -1,0 +1,13 @@
+import { default as FeedBuilder } from "@/components/feeds/LazyFeedBuilder"
+
+private struct NewFeedScreen: View {
+  var body: some View {
+    FeedBuilder()
+  }
+}
+
+public struct AvailableNewFeedScreen: Screen {
+  var body: some View {
+    SupervisedFeatureGate() { NewFeedScreen() }.ownScreen()
+  }
+}
