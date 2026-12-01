@@ -371,14 +371,14 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
 }
 
 /// A cell of the attachment row (`PostAttachmentsRow`'s items).
-struct ItemCell: Equatable {
+public struct ItemCell: Equatable {
   /// `media`, `poll`, `article`, `event`, `room`, `podcast`, `commerce`, `job`, `homiioCase`,
   /// `vibbrEvent` or `link`.
-  let kind: String
+  public let kind: String
   /// A media cell's index in the row's `media`.
-  var media: Int = 0
+  public var media: Int = 0
   /// A commerce cell's reference.
-  var ref: String = ""
+  public var ref: String = ""
 }
 
 /// The attachment row's cells in `PostAttachmentsRow`'s order: what the post's descriptors name, in
