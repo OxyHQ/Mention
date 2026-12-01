@@ -45,7 +45,7 @@ func itemAuthor(_ user: PostUser) -> ItemAuthor {
     handle: user.username ?? "",
     avatar: itemRenderURL(user.avatar, variant: "w96"),
     isFederated: federated,
-    isChannel: user.kind == "channel" && !federated,
+    isChannel: user.kind == .channel && !federated,
   )
 }
 
@@ -359,6 +359,9 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
       if let url = item.thumbUrl ?? item.url ?? itemRenderURL(item.id, variant: "w640") {
         out.append(ItemMedia(kind: "image", url: url, aspect: aspect, key: item.id))
       }
+    default:
+      // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
+      ()
     }
   }
   return out
