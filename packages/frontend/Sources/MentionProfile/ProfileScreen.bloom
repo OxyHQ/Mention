@@ -57,6 +57,21 @@ public struct ProfileScreen: View {
   /// Open a place a card names (`/feeds/:id`, `/lists/:id`, `/starter-packs/:id`, `/@handle`), a
   /// web path the host maps to its route. None: the same place on mention.org.
   var onPlace: ((String) -> Void)? = none
+  /// The signed-in reader's id and handle (none: signed out). The reader's own local profile draws
+  /// Edit profile, Analytics and Settings in place of the follow.
+  var viewerId: String? = none
+  var viewerUsername: String? = none
+  /// Another's profile, read by a signed-in host: the header's controls (the poke, the bell, the
+  /// message and the follow), drawn with the reader's session. None: the signed-out header.
+  var controls: ((ProfileUser) -> View)? = none
+  /// Under the summary, another's profile only (the suggestions a follow brings up).
+  var belowSummary: ((ProfileUser) -> View)? = none
+  var onEditProfile: () -> Void = {}
+  var onInsights: () -> Void = {}
+  var onSettings: () -> Void = {}
+  /// Open another tab as the host's own route (the web's `/@handle/<tab>`). None: the screen
+  /// switches its list in place (Android).
+  var onSelectTab: ((String) -> Void)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -88,17 +103,30 @@ public struct ProfileScreen: View {
 
   func isPrivate() -> Bool { design?.privacy?.profileVisibility == "private" }
 
+  /// The reader's own profile (`viewerOwnsProfile`): a local account whose id is the reader's.
+  func isOwn() -> Bool {
+    guard let account = user, let reader = viewerId else { return false }
+    return !profileIsFederated(account) && reader == account.id
+  }
+
   func tabs() -> [ProfileTabItem] {
     profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
   }
 
   /// The next page of the active tab's posts, or its first when the tab changed (`fresh`). A grid
-  /// tab whose own feed is empty shows the posts tab's media (`useProfileMediaFeed`).
-  func readPosts(fresh: Bool = false) async {
-    guard let account = user else { return }
-    let filter = active()
+  /// tab whose own feed is empty shows the posts tab's media (`useProfileMediaFeed`). A read right
+  /// after the account or the tab changed names them (`read`, `tab`, `hidden`): the web's async
+  /// funcs still see the state of the draw that made them until core32's live-state fix.
+  func readPosts(
+    fresh: Bool = false,
+    read: ProfileUser? = none,
+    tab key: String? = none,
+    hidden: Bool? = none,
+  ) async {
+    guard let account = read ?? user else { return }
+    let filter = key ?? active()
     let grid = profileGridTabs.contains(filter)
-    if (!profileFeedTabs.contains(filter) && !grid) || (isPrivate()) { return }
+    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isPrivate()) { return }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
@@ -109,15 +137,15 @@ public struct ProfileScreen: View {
         source,
         after: fresh ? none : next,
       ) : try await profileFeedPage(client, account.id, source, after: fresh ? none : next)
-      var read = source
+      var feed = source
       if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(client, account.id, "posts", limit: 60)
-        read = "posts"
+        feed = "posts"
       }
-      if active() == filter {
+      if (key ?? active()) == filter {
         posts = fresh ? page.posts : posts + page.posts
         postsTab = filter
-        paging = read
+        paging = feed
         next = page.nextCursor
         ended = page.nextCursor == none
       }
@@ -133,13 +161,13 @@ public struct ProfileScreen: View {
   }
 
   /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once per visit.
-  func readCards() async {
-    guard let account = user else { return }
-    let key = active()
-    if !profileCollectionTabs.contains(key) || isPrivate() { return }
-    let read = await profileCollectionCards(client, account.id, key)
-    if active() == key {
-      cards = read
+  func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+    guard let account = read ?? user else { return }
+    let key = tab ?? active()
+    if !profileCollectionTabs.contains(key) || (hidden ?? isPrivate()) { return }
+    let found = await profileCollectionCards(client, account.id, key)
+    if (tab ?? active()) == key {
+      cards = found
       cardsTab = key
     }
   }
@@ -161,10 +189,13 @@ public struct ProfileScreen: View {
         return
       }
       user = found
-      do { design = try await profileDesign(client, found.id) } catch { design = none }
+      var read: ProfileDesign? = none
+      do { read = try await profileDesign(client, found.id) } catch { read = none }
+      design = read
       load = .loaded
-      await readPosts(fresh: true)
-      await readCards()
+      let hidden = read?.privacy?.profileVisibility == "private"
+      await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
+      await readCards(read: found, tab: active(), hidden: hidden)
     } catch {
       print("BLOOM_NATIVE profile error \(error.message)")
       load = .failed
@@ -173,6 +204,11 @@ public struct ProfileScreen: View {
 
   func select(_ key: String) {
     if key == active() { return }
+    // The web's tabs are routes: the host opens the tab's own (a history entry, as RouterTabs pushes).
+    if let route = onSelectTab {
+      route(key)
+      return
+    }
     chosen = key
     failure = none
     posts = []
@@ -182,8 +218,8 @@ public struct ProfileScreen: View {
     cards = []
     cardsTab = ""
     Task {
-      await readPosts(fresh: true)
-      await readCards()
+      await readPosts(fresh: true, tab: key)
+      await readCards(tab: key)
     }
   }
 
@@ -301,6 +337,13 @@ public struct ProfileScreen: View {
           ProfileSummary(
             user: account,
             design: design,
+            isOwnProfile: isOwn(),
+            isSelf: isOwn() && viewerUsername == account.username,
+            controls: isOwn() ? none : controls,
+            below: isOwn() ? none : belowSummary,
+            onEditProfile: onEditProfile,
+            onInsights: onInsights,
+            onSettings: onSettings,
             onConnections: onConnections,
             // The about screen: the host's route, else the same page on mention.org.
             onAbout: onAbout ??
@@ -431,6 +474,13 @@ struct ProfileListCell: View {
 struct ProfileSummary: View {
   let user: ProfileUser
   var design: ProfileDesign? = none
+  var isOwnProfile: Bool = false
+  var isSelf: Bool = false
+  var controls: ((ProfileUser) -> View)? = none
+  var below: ((ProfileUser) -> View)? = none
+  var onEditProfile: () -> Void = {}
+  var onInsights: () -> Void = {}
+  var onSettings: () -> Void = {}
   var onConnections: (ConnectionList) -> Void = { _ in }
   var onAbout: (() -> Void)? = none
   var onSignIn: () -> Void = {}
@@ -454,14 +504,21 @@ struct ProfileSummary: View {
         ProfileHeader(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           name: profileDisplayName(user.name, user.username),
-          isOwnProfile: false,
+          isOwnProfile: isOwnProfile,
+          isSelf: isSelf,
           // Signed out, React Native draws no follow (the header's sign-in banner asks instead).
           hasAccount: true,
+          onEditProfile: onEditProfile,
+          onInsights: onInsights,
+          onSettings: onSettings,
+          controls: controls,
+          account: user,
         )
         .padding(.horizontal, .lg)
         ProfileContent(
           user: user,
           design: design,
+          isOwnProfile: isOwnProfile,
           isPrivate: design?.privacy?.profileVisibility == "private",
           showReplies: user.kind != "channel",
           onFollowingPress: { onConnections(.following) },
@@ -472,6 +529,7 @@ struct ProfileSummary: View {
           onAboutPress: onAbout,
           onLink: onLink,
         )
+        if let more = below { more(user) }
       }
       .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
     }

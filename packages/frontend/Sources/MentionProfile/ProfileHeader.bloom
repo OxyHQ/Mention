@@ -87,6 +87,10 @@ public struct ProfileHeader: View {
   var interactionActions: View? = none
   /// The follow button (`FollowButtonComponent`).
   var followButton: View? = none
+  /// Another's profile: the host's own controls row for `account` in place of the poke, the
+  /// interaction actions and the follow (the web's, drawn with the reader's session).
+  var controls: ((ProfileUser) -> View)? = none
+  var account: ProfileUser? = none
   /// The live presence dot at the avatar's corner (`PresenceIndicator`), another's profile only.
   var presence: View? = none
   /// While the account is live, its live avatar (`LiveAvatar`, 90 with its ring) in place of the
@@ -135,6 +139,8 @@ public struct ProfileHeader: View {
           }
           .wrap()
           .justify(.end)
+        } else if let own = controls, let shown = account {
+          own(shown)
         } else if hasAccount {
           HStack(alignment: .center, spacing: .sm) {
             if canPoke || interactionActions != none {
