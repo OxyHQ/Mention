@@ -38,7 +38,7 @@ import {
   type DialogControlProps,
 } from '@oxy.so/bloom/dialog';
 import { useTranslation } from 'react-i18next';
-import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
+import { FeedSubscribeButton } from '@/components/FeedSubscribeButton.bloom';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import type { PostUser } from '@mention/shared-types';
@@ -152,11 +152,9 @@ const FeedHeaderBar = React.memo(function FeedHeaderBar({
         <>
           {/* Subscribing to a feed IS liking it: one `FeedLike` row, the same
           subscription the marketplace and the saved-feeds list read. */}
-          <FeedSubscribeButton
-            isSubscribed={isSubscribed}
-            isSubscribing={isSubscribing}
-            onPress={onToggleSubscribe}
-          />
+          {toElement(
+            FeedSubscribeButton({ isSubscribed, isSubscribing, onPress: onToggleSubscribe }),
+          )}
 
           <Button
             appearance="subtle"
@@ -257,11 +255,9 @@ const FeedInfoContent = React.memo(function FeedInfoContent({
 
       {/* Action buttons */}
       <View className="flex-row gap-2.5 pt-1">
-        <FeedSubscribeButton
-          isSubscribed={isSubscribed}
-          isSubscribing={isSubscribing}
-          onPress={onToggleSubscribe}
-        />
+        {toElement(
+          FeedSubscribeButton({ isSubscribed, isSubscribing, onPress: onToggleSubscribe }),
+        )}
         <Button
           style={{ flex: 1 }}
           appearance={isPinned ? 'solid' : 'subtle'}

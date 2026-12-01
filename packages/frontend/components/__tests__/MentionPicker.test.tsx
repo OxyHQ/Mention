@@ -1,7 +1,8 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import MentionPicker from '../MentionPicker';
+import { MentionPicker, type MentionPickerProps } from '../MentionPicker.bloom';
 import type { MentionUser } from '@/utils/mentionSearch';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 let mockListProps: Record<string, unknown> | null = null;
 jest.mock('@oxy.so/bloom/chat-composer', () => ({
@@ -29,19 +30,21 @@ beforeEach(() => {
   mockListProps = null;
 });
 
-function render(props: Partial<React.ComponentProps<typeof MentionPicker>> = {}) {
+function render(props: Partial<MentionPickerProps> = {}) {
   const onSelect = jest.fn();
   const onActiveIndexChange = jest.fn();
   act(() => {
     TestRenderer.create(
-      <MentionPicker
-        users={[alice, bob]}
-        loading={false}
-        activeIndex={1}
-        onActiveIndexChange={onActiveIndexChange}
-        onSelect={onSelect}
-        {...props}
-      />,
+      toElement(
+        MentionPicker({
+          users: [alice, bob],
+          loading: false,
+          activeIndex: 1,
+          onActiveIndexChange,
+          onSelect,
+          ...props,
+        }),
+      ),
     );
   });
   return { onSelect, onActiveIndexChange };

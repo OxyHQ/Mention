@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { toast } from '@oxy.so/bloom/toast';
 import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard';
-import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
+import { FeedSubscribeButton } from '@/components/FeedSubscribeButton.bloom';
 import {
   customFeedsService,
   type MarketplaceFeed,
@@ -30,6 +30,7 @@ import {
 } from './interstitialTelemetry';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { dismissInterstitialItem, useDismissedInterstitialItems } from '@/stores/readerStateStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Custom feeds the viewer does not already read, inline in the feed.
@@ -236,11 +237,13 @@ function SuggestedFeedItem({
       }}
       headerRight={
         <View className="flex-row items-center gap-1">
-          <FeedSubscribeButton
-            isSubscribed={isSubscribed}
-            isSubscribing={isSubscribing}
-            onPress={() => onSubscribe({ feedId: id, position })}
-          />
+          {toElement(
+            FeedSubscribeButton({
+              isSubscribed,
+              isSubscribing,
+              onPress: () => onSubscribe({ feedId: id, position }),
+            }),
+          )}
           <DismissButton
             onPress={() => onDismiss(id, position)}
             accessibilityLabel={t('feed.interstitial.feeds.dismiss', { name: feed.title })}

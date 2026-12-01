@@ -1,16 +1,17 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Image } from 'expo-image';
-import { PosterWithBackdrop } from '../MediaBackdrop';
+import { PosterWithBackdrop, type PosterWithBackdropProps } from '../MediaBackdrop.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const URI = 'https://cdn.example/poster.jpg';
 const BASE = { uri: URI, boxAspectRatio: 16 / 9 };
 
 let renderer: TestRenderer.ReactTestRenderer;
 
-function render(props: React.ComponentProps<typeof PosterWithBackdrop>) {
+function render(props: PosterWithBackdropProps) {
   act(() => {
-    renderer = TestRenderer.create(<PosterWithBackdrop {...props} />);
+    renderer = TestRenderer.create(toElement(PosterWithBackdrop({ ...props })));
   });
 }
 
@@ -98,7 +99,9 @@ describe('PosterWithBackdrop', () => {
     load(180, 320);
 
     act(() => {
-      renderer.update(<PosterWithBackdrop {...BASE} uri="https://cdn.example/other.jpg" />);
+      renderer.update(
+        toElement(PosterWithBackdrop({ ...BASE, uri: 'https://cdn.example/other.jpg' })),
+      );
     });
 
     expect(images()).toHaveLength(1);

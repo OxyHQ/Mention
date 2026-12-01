@@ -67,7 +67,7 @@ jest.mock('@/services/communityService', () => ({ communityService: {} }));
 jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
-jest.mock('@/hooks/useCommunitiesPreview', () => ({ useCommunitiesPreview: () => true }));
+jest.mock('@/hooks/useCommunitiesPreview.bloom', () => ({ useCommunitiesPreview: () => true }));
 let mockOffersLess = false;
 const mockUseLessLikeThis = jest.fn((wanted: boolean) => wanted && mockOffersLess);
 jest.mock('@/hooks/useLessLikeThisAvailable', () => ({

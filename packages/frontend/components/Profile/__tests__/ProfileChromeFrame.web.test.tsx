@@ -14,7 +14,7 @@ let mockPathname = '/@nate';
 let mockSupervision = { ready: true, isError: false, supervised: false };
 let mockCommunitiesPreview = true;
 jest.mock('@/hooks/useSupervisionState', () => ({ useSupervisionState: () => mockSupervision }));
-jest.mock('@/hooks/useCommunitiesPreview', () => ({
+jest.mock('@/hooks/useCommunitiesPreview.bloom', () => ({
   useCommunitiesPreview: () => mockCommunitiesPreview,
 }));
 const mockPush = jest.fn();

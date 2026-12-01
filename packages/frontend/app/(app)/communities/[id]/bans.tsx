@@ -20,7 +20,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { communityService } from '@/services/communityService';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
-import { CommunitiesPreviewGate } from '@/hooks/useCommunitiesPreview';
+import { CommunitiesPreviewGate } from '@/hooks/useCommunitiesPreview.bloom';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
@@ -133,9 +133,5 @@ function CommunityBansScreen() {
 }
 
 export default function CommunityBansRoute() {
-  return (
-    <CommunitiesPreviewGate>
-      <CommunityBansScreen />
-    </CommunitiesPreviewGate>
-  );
+  return toElement(CommunitiesPreviewGate({ children: Embed(<CommunityBansScreen />) }));
 }

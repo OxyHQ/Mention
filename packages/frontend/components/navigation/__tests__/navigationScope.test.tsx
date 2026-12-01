@@ -31,7 +31,7 @@ jest.mock('@/components/ui/AccountAvatar', () => ({ AccountAvatar: () => null })
 jest.mock('@oxy.so/bloom/hooks', () => ({ useHaptics: () => jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/hooks/useUnreadCount', () => ({ useUnreadCount: () => 0 }));
-jest.mock('@/hooks/useCommunitiesPreview', () => ({ useCommunitiesPreview: () => false }));
+jest.mock('@/hooks/useCommunitiesPreview.bloom', () => ({ useCommunitiesPreview: () => false }));
 jest.mock('@/components/settings/settingsRoutes', () => ({ requestSettings: jest.fn() }));
 
 import { MentionNavigation } from '../MentionNavigation';
