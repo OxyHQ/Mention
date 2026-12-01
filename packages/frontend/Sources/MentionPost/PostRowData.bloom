@@ -370,6 +370,87 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
   return out
 }
 
+/// A cell of the attachment row (`PostAttachmentsRow`'s items).
+struct ItemCell: Equatable {
+  /// `media`, `poll`, `article`, `event`, `room`, `podcast`, `commerce`, `job`, `homiioCase`,
+  /// `vibbrEvent` or `link`.
+  let kind: String
+  /// A media cell's index in the row's `media`.
+  var media: Int = 0
+  /// A commerce cell's reference.
+  var ref: String = ""
+}
+
+/// The attachment row's cells in `PostAttachmentsRow`'s order: what the post's descriptors name, in
+/// their order (else its poll, article, event, room, podcast and job), the media they left, the
+/// event, room and podcast they left, the Homiio case, the Vibbr event, the job, then the link.
+func itemCells(_ shown: ItemParts, _ row: ItemData) -> [ItemCell] {
+  let a = shown.attachments
+  let c = shown.content
+  let hasPoll = row.pollId != none || row.poll != none
+  let hasArticle = row.article != none
+  let hasEvent = !((a.event ?? c.event)?.name ?? "").trimmingStart().trimmingEnd().isEmpty
+  let hasRoom = !((a.room ?? c.room)?.roomId ?? "").isEmpty
+  let hasPodcast = !((a.podcast ?? c.podcast)?.syraPodcastId ?? "").isEmpty
+  let hasJob = !((a.job ?? c.job)?.mentionJobId ?? "").isEmpty
+  var cells: [ItemCell] = []
+  var used: [Int] = []
+  func has(_ kind: String) -> Bool { cells.contains(where: { $0.kind == kind }) }
+  func addMedia(_ id: String) {
+    guard let i = row.media.firstIndex(where: { $0.key == id }) else { return }
+    if used.contains(i) { return }
+    used.append(i)
+    cells.append(ItemCell(kind: "media", media: i))
+  }
+  if let descriptors = c.attachments, !descriptors.isEmpty {
+    for d in descriptors {
+      switch d.type {
+      case .poll:
+        if hasPoll && !has("poll") { cells.append(ItemCell(kind: "poll")) }
+      case .article:
+        if hasArticle && !has("article") { cells.append(ItemCell(kind: "article")) }
+      case .event:
+        if hasEvent && !has("event") { cells.append(ItemCell(kind: "event")) }
+      case .room:
+        if hasRoom && !has("room") { cells.append(ItemCell(kind: "room")) }
+      case .podcast:
+        if hasPodcast && !has("podcast") { cells.append(ItemCell(kind: "podcast")) }
+      case .commerce:
+        let id = d.id ?? ""
+        if !id.isEmpty && !cells.contains(where: { $0.kind == "commerce" && $0.ref == id }) {
+          cells.append(ItemCell(kind: "commerce", ref: id))
+        }
+      case .job:
+        if hasJob && !has("job") { cells.append(ItemCell(kind: "job")) }
+      case .media:
+        addMedia(d.id ?? "")
+      default:
+        ()
+      }
+    }
+  } else {
+    if hasPoll { cells.append(ItemCell(kind: "poll")) }
+    if hasArticle { cells.append(ItemCell(kind: "article")) }
+    if hasEvent { cells.append(ItemCell(kind: "event")) }
+    if hasRoom { cells.append(ItemCell(kind: "room")) }
+    if hasPodcast { cells.append(ItemCell(kind: "podcast")) }
+    if hasJob { cells.append(ItemCell(kind: "job")) }
+  }
+  for m in row.media { addMedia(m.key) }
+  if hasEvent && !has("event") { cells.append(ItemCell(kind: "event")) }
+  if hasRoom && !has("room") { cells.append(ItemCell(kind: "room")) }
+  if hasPodcast && !has("podcast") { cells.append(ItemCell(kind: "podcast")) }
+  if !((a.homiioCase ?? c.homiioCase)?.caseId ?? "").isEmpty {
+    cells.append(ItemCell(kind: "homiioCase"))
+  }
+  if !((a.vibbrEvent ?? c.vibbrEvent)?.eventId ?? "").isEmpty {
+    cells.append(ItemCell(kind: "vibbrEvent"))
+  }
+  if hasJob && !has("job") { cells.append(ItemCell(kind: "job")) }
+  if row.link != none { cells.append(ItemCell(kind: "link")) }
+  return cells
+}
+
 /// Everything one row draws.
 struct ItemData: Equatable {
   let id: String
@@ -382,6 +463,8 @@ struct ItemData: Equatable {
   /// The link plays inline (`PostAttachmentExternalEmbed`): the row's only attachment, not
   /// sensitive. The reader's choice for its provider is the caller's (`hiddenEmbeds`).
   var embed: ItemEmbed? = none
+  /// The attachment row's cells (`itemCells`): one is drawn across the column, more as a strip.
+  var cells: [ItemCell] = []
   var quote: ItemQuote? = none
   /// The post's article (`PostAttachmentArticle`): its title and body.
   var article: PostArticleContent? = none
@@ -390,9 +473,6 @@ struct ItemData: Equatable {
   var poll: PollData? = none
   /// The live poll's id: drawn by the caller's card (PollCard), else the fallback.
   var pollId: String? = none
-  /// The post carries a card that reads its own data (a Homiio case, a Vibbr event, a podcast, a
-  /// shop item, an event, a room, a job, a live poll): the caller's `card` draws it.
-  var fetchesCard: Bool = false
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
   var isEdited: Bool = false
@@ -433,12 +513,12 @@ struct ItemData: Equatable {
       a.media == b.media &&
       a.link == b.link &&
       a.embed == b.embed &&
+      a.cells == b.cells &&
       a.quote == b.quote &&
       a.quoteGone == b.quoteGone &&
       a.article?.articleId == b.article?.articleId &&
       a.article?.title == b.article?.title &&
       a.pollId == b.pollId &&
-      a.fetchesCard == b.fetchesCard &&
       a.poll?.question == b.poll?.question &&
       a.isEdited == b.isEdited &&
       a.isBoost == b.isBoost &&
@@ -516,15 +596,6 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
   row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
   row.link = card
   row.pollId = shown.content.pollId
-  let a = shown.attachments
-  row.fetchesCard = a.homiioCase != none ||
-    a.vibbrEvent != none ||
-    a.podcast != none ||
-    a.event != none ||
-    a.room != none ||
-    a.job != none ||
-    !(a.commerce ?? shown.content.commerce ?? []).isEmpty ||
-    shown.content.pollId != none
   row.poll = shown.attachments.poll ?? shown.content.poll
   // PostAttachmentsRow draws an article with a title or a body. PostItem.tsx reads it from the
   // attachments only (never `content.article`), its body else its excerpt.
@@ -535,10 +606,10 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
     let bodied = !(article.body ?? "").trimmingStart().trimmingEnd().isEmpty
     if titled || bodied { row.article = article }
   }
+  row.cells = itemCells(shown, row)
   // PostAttachmentsRow plays the link inline only when it is the row's only item.
   if let link = card {
-    let alone = row.media.isEmpty && !row.fetchesCard && row.poll == none && row.article == none
-    if alone && !row.sensitive { row.embed = itemEmbed(link.url) }
+    if row.cells.count == 1 && !row.sensitive { row.embed = itemEmbed(link.url) }
   }
   row.quoteGone = post.quotedPostUnavailable ?? false
   if let quoted = post.quotedPost {

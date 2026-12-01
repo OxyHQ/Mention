@@ -24,6 +24,8 @@ let ITEM_MEDIA_MIN = 100.0
 /// `ContentWarning`'s glyph disc (`size-9`).
 let ITEM_WARNING_DISC = 36.0
 let ITEM_STRIP_HEIGHT = 200.0
+/// The strip's height when a poll is among its cells (`TALL_ROW_HEIGHT`).
+let ITEM_STRIP_TALL = 264.0
 /// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
 let ITEM_MUTE_SIZE = 32.0
 let ITEM_MUTE_INSET = 10.0
@@ -337,52 +339,89 @@ struct PostMediaBox: View, Equatable {
   }
 }
 
-/// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), each picture 200 tall at its own
-/// aspect, and a link beside them a 280 card of the same height.
-struct PostMediaStrip: View, Equatable {
-  let media: [ItemMedia]
-  var link: ItemLink? = none
-  /// Which cells are behind the sensitive cover.
+/// A strip cell's width (`PostAttachmentsRow`): a picture at its own aspect (100 at the least), a
+/// link, poll, shop item or job 280, an article 200, an event 240, a room 260, a Homiio case, a
+/// Vibbr event or a podcast 340.
+func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Double {
+  switch cell.kind {
+  case "media":
+    return max(height * media[cell.media].aspect, ITEM_MEDIA_MIN)
+  case "article":
+    return 200.0
+  case "event":
+    return 240.0
+  case "room":
+    return 260.0
+  case "homiioCase", "vibbrEvent", "podcast":
+    return 340.0
+  default:
+    return ITEM_LINK_CELL
+  }
+}
+
+/// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), every cell one height (200, or
+/// 264 when a poll is among them) and its kind's width (`itemCellWidth`). The cards that read their
+/// own data are the caller's (`card`), else a link that opens the post.
+struct PostCellStrip: View {
+  let post: HydratedPost
+  let row: ItemData
+  /// Which media cells are behind the sensitive cover, by media index.
   var concealed: [Bool] = []
+  var card: ((HydratedPost, ItemCell) -> View)? = none
   let onTap: (Int) -> Void
   var onLink: () -> Void = {}
   var onReveal: (Int) -> Void = { _ in }
+  var onArticle: () -> Void = {}
+  var onOpen: () -> Void = {}
 
   var body: some View {
+    let height = row.cells.contains(
+      where: { $0.kind == "poll" },
+    ) ? ITEM_STRIP_TALL : ITEM_STRIP_HEIGHT
     ScrollArea {
       HStack(spacing: .md) {
-        for (i, m) in media.enumerated() {
-          if i < concealed.count && concealed[i] {
-            PostMediaCover(onReveal: { onReveal(i) })
-            .frame(
-              width: max(ITEM_STRIP_HEIGHT * m.aspect, ITEM_MEDIA_MIN),
-              height: ITEM_STRIP_HEIGHT,
-            )
-            .corner("15")
+        for cell in row.cells {
+          let width = itemCellWidth(cell, row.media, height: height)
+          if cell.kind == "media" {
+            let i = cell.media
+            if i < concealed.count && concealed[i] {
+              PostMediaCover(onReveal: { onReveal(i) })
+              .frame(width: width, height: height)
+              .corner("15")
+            } else {
+              Image(row.media[i].url)
+              .contentFit(.cover)
+              .frame(width: width, height: height)
+              .background(.surface)
+              .corner("15")
+              .onPress { onTap(i) }
+            }
+          } else if cell.kind == "link" {
+            if let link = row.link {
+              PostLinkCard(link: link, fill: true, onPress: onLink)
+              .frame(width: width, height: height)
+            }
+          } else if cell.kind == "article" {
+            if let article = row.article {
+              PostArticleCard(
+                title: (article.title ?? "").trimmingStart().trimmingEnd(),
+                text: (article.body ?? "").trimmingStart().trimmingEnd(),
+                onPress: onArticle,
+              )
+              .frame(width: width, height: height)
+            }
+          } else if cell.kind == "poll" && row.pollId == none {
+            if let poll = row.poll { PostPollCard(poll: poll).frame(width: width, height: height) }
+          } else if let draw = card {
+            ZStack { draw(post, cell) }.frame(width: width, height: height)
           } else {
-            Image(m.url)
-            .contentFit(.cover)
-            .frame(
-              width: max(ITEM_STRIP_HEIGHT * m.aspect, ITEM_MEDIA_MIN),
-              height: ITEM_STRIP_HEIGHT,
-            )
-            .background(.surface)
-            .corner("15")
-            .onPress { onTap(i) }
+            PostCardFallback(onOpen: onOpen).frame(width: width, height: height)
           }
-        }
-        if let card = link {
-          PostLinkCard(link: card, fill: true, onPress: onLink)
-          .frame(width: ITEM_LINK_CELL, height: ITEM_STRIP_HEIGHT)
         }
       }
       .padding(.trailing, .md)
     }
     .axis(.horizontal)
-  }
-
-  static func == (a: Self, b: Self) -> Bool {
-    a.media == b.media && a.link == b.link && a.concealed == b.concealed
   }
 }
 
@@ -876,10 +915,11 @@ public struct PostItem: View, Equatable {
   var onArticle: (String) -> Void = { _ in }
   /// "About this note" on a community note.
   var onNoteAbout: () -> Void = {}
-  /// The cards that read their own data (PollCard, HomiioCaseCard, VibbrEventCard, the podcast's,
-  /// CommerceCard, the embed's): the caller draws them for the post. Without one, the row says where
+  /// The cards that read their own data (the live poll, the event, the room, the podcast, the shop
+  /// item, the job, the Homiio case, the Vibbr event): the caller draws each cell of them for the post.
+  /// In a strip the cell is framed to its width and the row's height. Without one, the row says where
   /// the card is (a link that opens the post), never nothing.
-  var card: ((HydratedPost) -> View)? = none
+  var card: ((HydratedPost, ItemCell) -> View)? = none
   /// The providers the reader chose not to play inline (`externalEmbedsStore`'s `hide`): their
   /// links are link cards.
   var hiddenEmbeds: [String] = []
@@ -1002,53 +1042,58 @@ public struct PostItem: View, Equatable {
         if !closed {
           VStack(alignment: .leading, spacing: .md) {
             if !closed {
-              if row.media.count == 1 && row.link == none {
-                PostMediaBox(
-                  media: row.media[0],
-                  concealed: hidden(row, row.media[0]),
-                  muted: muted,
-                  mutable: true,
-                  onMute: { onMute() },
-                  onReveal: { reveal(row.media[0].key) },
-                )
-                .onPress { onMedia(0) }
-              } else if row.media.count > 0 {
-                // Beside media a link is one more cell of the carousel, not a card under it.
-                PostMediaStrip(
-                  media: row.media,
-                  link: row.link,
+              if row.cells.count > 1 {
+                PostCellStrip(
+                  post: post,
+                  row: row,
                   concealed: row.media.map { m in hidden(row, m) },
+                  card: card,
                   onTap: { i in onMedia(i) },
                   onLink: { onLink(row.link?.url ?? "") },
                   onReveal: { i in reveal(row.media[i].key) },
+                  onArticle: { onArticle(row.article?.articleId ?? row.id) },
+                  onOpen: { onOpen(row.id) },
                 )
-              } else if let link = row.link {
-                if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
-                  PostEmbedCard(
-                    link: link,
-                    embed: embed,
-                    player: embedPlayer,
-                    onOpen: { onLink(link.url) },
+              } else if let cell = row.cells.first {
+                if cell.kind == "media" {
+                  PostMediaBox(
+                    media: row.media[cell.media],
+                    concealed: hidden(row, row.media[cell.media]),
+                    muted: muted,
+                    mutable: true,
+                    onMute: { onMute() },
+                    onReveal: { reveal(row.media[cell.media].key) },
                   )
-                } else {
-                  PostLinkCard(link: link, onPress: { onLink(link.url) })
-                }
-              }
-              if row.fetchesCard {
-                if let draw = card {
-                  draw(post)
+                  .onPress { onMedia(cell.media) }
+                } else if cell.kind == "link" {
+                  if let link = row.link {
+                    if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
+                      PostEmbedCard(
+                        link: link,
+                        embed: embed,
+                        player: embedPlayer,
+                        onOpen: { onLink(link.url) },
+                      )
+                    } else {
+                      PostLinkCard(link: link, onPress: { onLink(link.url) })
+                    }
+                  }
+                } else if cell.kind == "article" {
+                  if let article = row.article {
+                    PostArticleCard(
+                      title: (article.title ?? "").trimmingStart().trimmingEnd(),
+                      text: (article.body ?? "").trimmingStart().trimmingEnd(),
+                      onPress: { onArticle(article.articleId ?? row.id) },
+                    )
+                  }
+                } else if cell.kind == "poll" && row.pollId == none {
+                  if let poll = row.poll { PostPollCard(poll: poll) }
+                } else if let draw = card {
+                  draw(post, cell)
                 } else {
                   PostCardFallback(onOpen: { onOpen(row.id) })
                 }
               }
-              if let article = row.article {
-                PostArticleCard(
-                  title: (article.title ?? "").trimmingStart().trimmingEnd(),
-                  text: (article.body ?? "").trimmingStart().trimmingEnd(),
-                  onPress: { onArticle(article.articleId ?? row.id) },
-                )
-              }
-              if let poll = row.poll { PostPollCard(poll: poll) }
               if let quote = row.quote {
                 PostQuoteCard(
                   quote: quote,
