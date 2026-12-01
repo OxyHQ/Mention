@@ -72,6 +72,7 @@ import {
   type HydrationRevisions,
 } from '../../services/posts/hydrationRevisions';
 import { loadMuteWords } from '../../services/moderation/safety/viewerSafety';
+import { canRequestReadPost } from '../../services/posts/access/postReadAccess';
 import { dropSliceItems } from '../feed/sliceItems';
 import { showsSensitivePost } from '../feed/feedSafety';
 
@@ -378,7 +379,22 @@ class MtnFeedController {
         ),
         MtnConfig.feed.maxLimit,
       );
-      const videoFilters = parseVideoFeedFilters(descriptor, req.query);
+      const requestedVideoFilters = parseVideoFeedFilters(descriptor, req.query);
+      const relatedTo = queryString(req.query.relatedTo)?.trim();
+      if (
+        req.query.relatedTo !== undefined &&
+        (!relatedTo ||
+          relatedTo.length > 128 ||
+          descriptor !== 'videos' ||
+          req.query.cursor !== undefined ||
+          (requestedVideoFilters?.orientation && requestedVideoFilters.orientation !== 'landscape'))
+      ) {
+        reply(400, { success: false, error: 'Invalid related video request' });
+        return;
+      }
+      const videoFilters: FeedEngineContext['videoFilters'] = relatedTo
+        ? { ...requestedVideoFilters, orientation: 'landscape', relatedTo }
+        : requestedVideoFilters;
 
       const currentUserId = req.user?.id;
 
@@ -418,9 +434,12 @@ class MtnFeedController {
           languages: resolveViewerBaseLanguages([], requestLanguageTags),
           ...(videoFilters ? { filters: videoFilters as Record<string, unknown> } : {}),
         });
-      const anonCacheKey = !currentUserId
-        ? anonKeyIn(recommendationCacheNamespace(descriptor, anonNamespace))
-        : undefined;
+      // Contextual pages depend on the anchor's current read permissions and
+      // classification. Leave anonymous shared caching to the catalog pages.
+      const anonCacheKey =
+        !currentUserId && !relatedTo
+          ? anonKeyIn(recommendationCacheNamespace(descriptor, anonNamespace))
+          : undefined;
       if (anonCacheKey) {
         const cached = await anonFeedCache.read(
           anonCacheKey,
@@ -556,7 +575,7 @@ class MtnFeedController {
         // Only definitions that consume the seen set prefetch it. The hot ranked
         // presets resolve without waiting for the viewer context.
         const seenPostIdsPrefetch =
-          currentUserId && definition?.execution?.seenPosts
+          currentUserId && !relatedTo && definition?.execution?.seenPosts
             ? feedSeenPostsService.getSeenPostIds(currentUserId)
             : undefined;
         return { definition, resolveContext, seenPostIdsPrefetch };
@@ -587,7 +606,7 @@ class MtnFeedController {
           : Promise.resolve<string[] | null>(null),
         definitionRead,
       ]);
-      const { definition, resolveContext, seenPostIdsPrefetch } = resolved;
+      const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
@@ -632,7 +651,7 @@ class MtnFeedController {
       }
 
       if (
-        definition === null &&
+        resolvedDefinition === null &&
         feedProfile === 'protected' &&
         (await isWithheldFromProtectedProfile(descriptor, resolveContext))
       ) {
@@ -643,6 +662,25 @@ class MtnFeedController {
         });
         return;
       }
+
+      if (relatedTo && !(await canRequestReadPost(req, relatedTo))) {
+        reply(404, { success: false, error: 'Post not found' });
+        return;
+      }
+      const definition =
+        relatedTo && resolvedDefinition
+          ? {
+              ...resolvedDefinition,
+              execution: {
+                ...resolvedDefinition.execution,
+                anonymousRankedFirst: true,
+                popularFallback: undefined,
+                seenPosts: false,
+                sessionPagination: false,
+                threadGrouping: false,
+              },
+            }
+          : resolvedDefinition;
 
       if (context.socialGraphUnavailable && GRAPH_FEED_SOURCES.has(feedSource)) {
         throw graphUnavailable('following list unreadable');
@@ -669,6 +707,10 @@ class MtnFeedController {
         hydrationRevisions = captured;
       } else {
         response = await runFeed();
+      }
+      if (relatedTo) {
+        response.hasMore = false;
+        delete response.nextCursor;
       }
       // What the sources found, before this viewer's own rules narrow the page:
       // a page those rules empty is not an author nobody has imported yet.
@@ -869,7 +911,7 @@ class MtnFeedController {
       const viewCounts: FeedPostViewCounts = {};
       counts.forEach((count, index) => {
         const entry = parsed.interactions[index];
-        if (!entry || count === null) return;
+        if (entry?.event !== 'impression' || count === null) return;
         viewCounts[entry.postUri] = count;
       });
 

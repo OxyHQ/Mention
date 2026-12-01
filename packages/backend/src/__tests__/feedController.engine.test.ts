@@ -11,13 +11,18 @@ const engineRun = vi.fn(async (_definition?: unknown, _context?: Record<string, 
   slices: [],
   items: [{ id: 'p1', user: { id: 'u1', username: 'ana' } }],
   hasMore: false,
-  nextCursor: undefined,
+  nextCursor: undefined as string | undefined,
   totalCount: 1,
 }));
 vi.mock('../mtn/feed/engine/FeedEngine', () => ({
   feedEngine: {
     run: (...a: unknown[]) => engineRun(...(a as [])),
   },
+}));
+
+const canReadWatchAnchor = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('../services/posts/access/postReadAccess', () => ({
+  canRequestReadPost: canReadWatchAnchor,
 }));
 
 vi.mock('../runtime/oxyClient', () => ({
@@ -261,6 +266,57 @@ describe('MtnFeedController.getFeed → engine', () => {
     const body = res.body as { success: boolean; data: { items: unknown[] } };
     expect(body.success).toBe(true);
     expect(body.data.items).toHaveLength(1);
+  });
+
+  it('uses the readable Watch anchor for one anonymous shelf without touching the catalog cache', async () => {
+    const req = { query: { descriptor: 'videos', relatedTo: 'watch-post' } } as never;
+    const res = makeRes();
+    engineRun.mockResolvedValueOnce({
+      slices: [],
+      items: [{ id: 'p1', user: { id: 'u1', username: 'ana' } }],
+      hasMore: true,
+      nextCursor: 'another-page',
+      totalCount: 1,
+    });
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(canReadWatchAnchor).toHaveBeenCalledWith(req, 'watch-post');
+    expect(engineRun.mock.calls[0]?.[0]).toMatchObject({
+      execution: { seenPosts: false, sessionPagination: false, threadGrouping: false },
+    });
+    expect(engineRun.mock.calls[0]?.[1]).toMatchObject({
+      videoFilters: { orientation: 'landscape', relatedTo: 'watch-post' },
+    });
+    expect(anonCache.buildKey).not.toHaveBeenCalled();
+    expect(anonCache.write).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect((res.body as { data: unknown }).data).toMatchObject({ hasMore: false });
+    expect((res.body as { data: unknown }).data).not.toHaveProperty('nextCursor');
+  });
+
+  it('returns 404 for an inaccessible Watch anchor before candidate generation', async () => {
+    const req = { query: { descriptor: 'videos', relatedTo: 'hidden-post' } } as never;
+    const res = makeRes();
+    canReadWatchAnchor.mockResolvedValueOnce(false);
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(res.statusCode).toBe(404);
+    expect(engineRun).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { descriptor: 'videos', relatedTo: ['first', 'second'] },
+    { descriptor: 'videos', relatedTo: 'anchor', cursor: 'a-page' },
+    { descriptor: 'videos', relatedTo: 'anchor', orientation: 'portrait' },
+    { descriptor: 'for_you', relatedTo: 'anchor' },
+  ])('rejects invalid Watch shelf parameters: %j', async (query) => {
+    const res = makeRes();
+    await mtnFeedController.getFeed({ query } as never, res as never);
+    expect(res.statusCode).toBe(400);
+    expect(canReadWatchAnchor).not.toHaveBeenCalled();
+    expect(engineRun).not.toHaveBeenCalled();
   });
 
   it.each([

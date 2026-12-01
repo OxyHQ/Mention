@@ -213,6 +213,23 @@ describe('FeedEngine — explicit saved content', () => {
 });
 
 describe('FeedEngine — ranked mode', () => {
+  it('lets Watch relevance outrank generic engagement and gives its inventory a longer recency horizon', async () => {
+    const related = scored(1, 2, { _watchRelatedness: 5 });
+    const generic = scored(2, 5);
+    registry.register(sourceReturning('videos', [generic, related]));
+
+    const response = await engine.run(
+      { ...videosDefinition, execution: { threadGrouping: false } },
+      { videoFilters: { orientation: 'landscape', relatedTo: id(3) } },
+      { limit: 3 },
+    );
+
+    expect(response.items.map((post) => post.id)).toEqual([related.id, generic.id]);
+    expect(rankPosts.mock.calls[0]?.[2]).toMatchObject({
+      feedSettings: { recency: { halfLifeHours: 30 * 24, maxAgeHours: Number.POSITIVE_INFINITY } },
+    });
+  });
+
   it.each([false, true])(
     'forwards bell interest through ranking with Redis session=%s and preserves trusted dedupe',
     async (session) => {
@@ -769,6 +786,37 @@ describe('FeedEngine — ranked pagination coverage', () => {
 });
 
 describe('FeedEngine — ranking session guards', () => {
+  it.each([forYouDefinition, videosDefinition])(
+    'refreshes old $id cursors after the topic affinity score changes',
+    async (preset) => {
+      registry.register(sourceReturning('source', [scored(1, 4), scored(2, 3)]));
+      const definition: FeedDefinition = {
+        id: preset.id,
+        title: preset.title,
+        mode: 'ranked',
+        sources: [{ module: 'source', enabled: true }],
+        filters: [],
+        signals: preset.signals,
+      };
+      const viewer = { currentUserId: 'viewer' };
+      const oldCursor = ScoreCursor.build(4, id(1), {
+        asOf: Date.UTC(2026, 9, 21),
+        rankingVersion: 2,
+      });
+      await expect(
+        engine.run(definition, viewer, { limit: 1, cursor: oldCursor }),
+      ).rejects.toMatchObject({
+        statusCode: 410,
+        code: 'FEED_CURSOR_EXPIRED',
+      });
+
+      const first = await engine.run(definition, viewer, { limit: 1 });
+      expect(ScoreCursor.parse(first.nextCursor)?.rankingVersion).toBe(3);
+      const second = await engine.run(definition, viewer, { limit: 1, cursor: first.nextCursor });
+      expect(second.items.map((post) => post.id)).toEqual([id(2)]);
+    },
+  );
+
   it('requires a refresh for old custom ranking scores after the engagement scale changes', async () => {
     const definition: FeedDefinition = {
       id: 'custom',
