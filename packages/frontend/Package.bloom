@@ -8,6 +8,9 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionCore"]),
+    // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
+    // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
+    .module("MentionCore"),
   ]
 )
