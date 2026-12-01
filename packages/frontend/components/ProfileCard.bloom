@@ -110,13 +110,28 @@ public struct ProfileCard: View {
       localized: "user.unknown",
       defaultValue: "Unknown user",
     ) : none) : displayName
-    // Bloom ListItem's geometry: 8 between the avatar, the text and the trailing slot; the slot is
-    // there even when empty (the follow button draws nothing signed out), so the text ends 20 in.
-    HStack(spacing: .sm) {
-      // The initials disc when there is no picture, from the name (the account colour tint waits on
-      // `Avatar`'s `account:` on Kotlin).
-      Avatar(profile.avatar, { name: name ?? handle ?? "" })
-      .size(size == "sm" ? .lg : profileCardSizes.avatarSize.row)
+    let label = name ?? handle.map { "@\($0)" } ?? ""
+    // Bloom's ListItem, as the TSX: its geometry (10 around and between, 8 vertical) and its trailing
+    // slot, kept even when empty (the follow button draws nothing signed out), so the text ends 20 in.
+    // The hairline is drawn only when shown: a transparent one would still take its half point.
+    if showDivider {
+      row(label: label, name: name, handle: handle).border(.border, "0.5", .bottom)
+    } else {
+      row(label: label, name: name, handle: handle)
+    }
+  }
+
+  func row(label: String, name: String?, handle: String?) -> View {
+    ListItem(label)
+    .supporting(handle ?? "")
+    .prefix(
+      // The initials disc when there is no picture, from the name (the account colour's tint waits on
+      // `Avatar`'s placeholder colour).
+      Avatar(profile.avatar, { name: label }).size(
+        size == "sm" ? .lg : profileCardSizes.avatarSize.row,
+      ),
+    )
+    .content(
       VStack(spacing: .xxs) {
         ProfileCardIdentity(
           // No name: `@handle` once, as the name, and no handle line (`UserName`).
@@ -129,16 +144,9 @@ public struct ProfileCard: View {
         if let description = profile.description, !description.isEmpty {
           Text(description).font("14").leading("20px").foreground(.muted).lines(2)
         }
-      }
-      .flex("1")
-      if let accessory { HStack(spacing: .md) { accessory }.align(.center) }
-    }
-    .align(.center)
-    .padding(.leading, .md)
-    .padding(.trailing, accessory == none ? .xl : .md)
-    .padding(.vertical, .sm)
-    .border(showDivider ? .border : .transparent, "0.5", .bottom)
-    .role(.button)
+      }.flex("1"),
+    )
+    .trailing(HStack(spacing: .md) { if let accessory { accessory } }.align(.center))
     .onPress {
       if let onPress {
         onPress()
@@ -158,6 +166,11 @@ public struct ProfileCardSkeleton: View {
   var showDivider: Bool = true
 
   var body: some View {
+    // The hairline only when shown, as the TSX's `showDivider && 'border-b'`.
+    if showDivider { placeholder().border(.border, "0.5", .bottom) } else { placeholder() }
+  }
+
+  func placeholder() -> View {
     HStack(spacing: .md) {
       Skeleton("circle")
       .frame(width: size == "sm" ? "36" : "44", height: size == "sm" ? "36" : "44")
@@ -171,7 +184,6 @@ public struct ProfileCardSkeleton: View {
     .align(.center)
     .padding(.horizontal, .md)
     .padding(.vertical, .sm)
-    .border(showDivider ? .border : .transparent, "0.5", .bottom)
   }
 }
 
