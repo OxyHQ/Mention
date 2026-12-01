@@ -1,7 +1,11 @@
 // Generated from `src/common.ts` by scripts/generateBloomTypes.mjs: do not edit.
 
 public struct GeoJSONPoint: Codable {
-    public var type: String
+    public var type: GeoJSONPointType
     public var coordinates: [Double]
     public var address: String? = none
+}
+
+public enum GeoJSONPointType: String, Codable, CaseIterable {
+  case point = "Point"
 }
