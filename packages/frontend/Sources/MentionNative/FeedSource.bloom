@@ -54,15 +54,6 @@ public enum FeedSource {
     }
   }
 
-  /// The videos feed's page after `cursor` (Mention's API; a bench build has no videos yet).
-  public static func videos(after cursor: String?) async throws -> FeedPage {
-    var query: [String: String] = ["descriptor": "videos", "limit": "10", "orientation": "portrait"]
-    if let c = cursor { query = query.setting("cursor", c) }
-    let answer = try await api.get("/feed/mtn", as: ApiFeedAnswer.self, query: query)
-    let got = answer.data
-    return FeedPage(items: got.items, next: got.hasMore ? got.nextCursor : none)
-  }
-
   public static func post(_ mode: FeedMode, _ id: String) async throws -> PostPage {
     switch mode {
     case .fixture:
