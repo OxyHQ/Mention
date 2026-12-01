@@ -227,7 +227,9 @@ public struct ProfileScreen: View {
         ),
       )
     } else if postsTab == key && profileGridTabs.contains(key) {
-      let grid = profileMediaRows(profileMediaCells(posts))
+      let grid = profileMediaRows(
+        key == "videos" ? profileVideoCells(posts) : profileMediaCells(posts),
+      )
       for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
       if grid.isEmpty && ended {
         out
