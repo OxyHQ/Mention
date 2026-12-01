@@ -1,0 +1,6 @@
+/// `/settings`: opens the shared settings modal on its root page.
+public struct SettingsRootRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "account").ownScreen()
+  }
+}

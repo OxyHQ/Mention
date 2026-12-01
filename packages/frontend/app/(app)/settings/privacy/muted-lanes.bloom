@@ -1,0 +1,6 @@
+/// The web address of the `privacy/muted-lanes` settings page: it opens the shared settings modal there.
+public struct SettingsPrivacyMutedLanesRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "privacy/muted-lanes").ownScreen()
+  }
+}

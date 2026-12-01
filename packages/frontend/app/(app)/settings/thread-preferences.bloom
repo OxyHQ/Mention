@@ -1,0 +1,6 @@
+/// The web address of the `thread-preferences` settings page: it opens the shared settings modal there.
+public struct SettingsThreadPreferencesRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "thread-preferences").ownScreen()
+  }
+}
