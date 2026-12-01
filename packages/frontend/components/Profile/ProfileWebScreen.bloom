@@ -99,9 +99,15 @@ public struct ProfileWebScreen: View {
       onSettings: { host.openSettings("/settings") },
       onSelectTab: tabsAsRoutes && !isRootTab ? {
         key in
-        // `posts` is the bare profile: every link in the wild points at `/@handle`.
-        router.push(key == "posts" ? "/@\(handle())" : sub(key))
+        // `posts` is the bare profile: every link in the wild points at `/@handle`; a lane is
+        // `/@handle/lane/<id>`.
+        if let lane = profileTabLane(key) {
+          router.push(sub("lane/\(lane)"))
+        } else {
+          router.push(key == "posts" ? "/@\(handle())" : sub(key))
+        }
       } : none,
+      onManageLanes: { router.push("/lanes") },
       categoryLabel: { id in host.categoryLabel(id) },
       onExplainNetwork: { showFediverseInfo() },
       // #2325's top bar: the bell and the Allo message after Ask Alia (never on one's own profile).
@@ -140,8 +146,9 @@ public struct ProfileWebScreen: View {
       },
       tabView: {
         key, account in
-        if feedTabs.contains(key) {
-          ProfileWebFeed(tab: key, profileId: account.id, laneId: laneId)
+        // A lane's tab is its posts, by the lane's own feed.
+        if feedTabs.contains(profileTabSurface(key)) {
+          ProfileWebFeed(tab: profileTabSurface(key), profileId: account.id, laneId: profileTabLane(key))
         } else {
           ProfileWebTab(tab: key, profileId: account.id, isOwnProfile: owns(account))
         }

@@ -81,6 +81,8 @@ const user = {
   _count: { followers: 12, following: 3 },
 };
 let profile: Record<string, unknown> = user;
+/** The publisher's lanes with a tab (`GET /lanes?ownerId=`). */
+let lanes: { id: string; name: string }[] = [];
 /** The API refuses the bearer (a lapsed session). */
 let refuseBearer = false;
 const requests: { path: string; headers: Record<string, string> }[] = [];
@@ -90,6 +92,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   requests.length = 0;
   profile = user;
+  lanes = [];
   refuseBearer = false;
   mockUser = { id: 'me', username: 'me' };
   globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -113,7 +116,9 @@ beforeEach(() => {
           ? { data: { oxyUserId: 'u1', privacy: { profileVisibility: 'public' } } }
           : url.pathname === '/feed/mtn'
             ? { data: { items: [], nextCursor: null } }
-            : {};
+            : url.pathname === '/lanes'
+              ? { data: lanes }
+              : {};
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -210,6 +215,56 @@ describe('ProfileWebScreen', () => {
       expect(mockReplace).not.toHaveBeenCalled();
       tree.unmount();
     }
+  });
+
+  it("splices the publisher's lanes after Posts, read signed out, each its own route", async () => {
+    lanes = [
+      { id: 'L1', name: 'Essays' },
+      { id: 'L2', name: 'Notes' },
+    ];
+    const tree = await draw(web);
+    const read = requests.find((r) => r.path === 'https://api.test/lanes');
+    expect(read).toBeDefined();
+    const lower = Object.fromEntries(
+      Object.entries(read?.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v]),
+    );
+    expect(lower.authorization).toBeUndefined();
+    const texts = strip(tree)
+      .findAll((n) => typeof n.props.children === 'string')
+      .map((n) => n.props.children as string);
+    const posts = texts.indexOf('Posts');
+    expect(texts.indexOf('Essays')).toBeGreaterThan(posts);
+    expect(texts.indexOf('Notes')).toBeGreaterThan(texts.indexOf('Essays'));
+    expect(texts.indexOf('Replies')).toBeGreaterThan(texts.indexOf('Notes'));
+    // Another's profile: no Lanes.
+    expect(texts).not.toContain('Lanes');
+    await act(async () => strip(tree).props.onValueChange('lane:L2'));
+    expect(mockPush).toHaveBeenCalledWith('/@nate/lane/L2');
+  });
+
+  it('selects the lane its route names, and switches lanes in place on the You tab', async () => {
+    lanes = [{ id: 'L1', name: 'Essays' }];
+    const routed = await draw({ ...web, laneId: 'L1' });
+    expect(strip(routed).props.value).toBe('lane:L1');
+    routed.unmount();
+    mockUser = { id: 'u1', username: 'nate' };
+    const root = await draw({ ...web, isRootTab: true });
+    await act(async () => strip(root).props.onValueChange('lane:L1'));
+    expect(mockPush).not.toHaveBeenCalled();
+    const feed = root.root.findByType('Feed' as never);
+    expect(feed.props).toMatchObject({ type: 'posts', userId: undefined, filters: { laneId: 'L1' } });
+  });
+
+  it("ends the reader's own strip with Lanes, which opens the lane management", async () => {
+    mockUser = { id: 'u1', username: 'nate' };
+    const tree = await draw(web);
+    const texts = strip(tree)
+      .findAll((n) => typeof n.props.children === 'string')
+      .map((n) => n.props.children as string);
+    expect(texts[texts.length - 1]).toBe('Lanes');
+    await act(async () => strip(tree).props.onValueChange('manage-lanes'));
+    expect(mockPush).toHaveBeenCalledWith('/lanes');
+    expect(strip(tree).props.value).toBe('posts');
   });
 
   it('sends a channel on /@handle to /c/handle', async () => {
