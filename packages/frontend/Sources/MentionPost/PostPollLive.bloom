@@ -1,0 +1,68 @@
+// PostPollLive: a post's live poll (components/Post/PollCard.tsx), pure. The caller reads the poll
+// (`GET /polls/:id`, one cached answer per viewer and poll) and votes (`POST /polls/:id/vote`,
+// whose answer replaces the poll); this view only draws what it is handed and reports a press.
+// It is what PostItem's `card:` slot draws for a post with a poll id, until then the post's own
+// static poll (`PostPollCard`).
+
+import MentionTypes
+
+/// Every option's votes together.
+func pollTotalVotes(_ poll: PollDetail) -> Int {
+  var total = 0
+  for option in poll.options { total = total + option.voteCount }
+  return total
+}
+
+/// An option's share of the votes, 0 to 100, rounded as the TSX writes it (`Math.round`).
+func pollPercent(_ votes: Int, of total: Int) -> Int {
+  total > 0 ? Int((Double(votes) * 100.0 / Double(total)).rounded()) : 0
+}
+
+/// A poll as PollCard draws it: an outline card (16 corners, 12 inside), the question (16
+/// semibold, three lines at most), each option as Bloom's StatBar with its share at the end,
+/// then "N votes · Active" (or "Ended").
+public struct PostPollLive: View {
+  public let poll: PollDetail
+  /// Its end time has passed (the caller reads the clock).
+  public var ended: Bool = false
+  /// A vote is on its way: no option takes another press.
+  public var voting: Bool = false
+  /// The option's `_id` pressed.
+  public var onVote: (String) -> Void = { _ in }
+
+  public var body: some View {
+    let total = pollTotalVotes(poll)
+    // Voted once on a single-choice poll, or ended: the options are shown, not pressed.
+    let locked = ended || (!poll.viewerSelectedOptionIds.isEmpty && !poll.isMultipleChoice)
+    VStack(alignment: .leading, spacing: .none) {
+      Text(poll.question).font("16").leading("24px").weight(.semibold).lineLimit(3).padding(.bottom, .sm)
+      VStack(alignment: .leading, spacing: .xs) {
+        for option in poll.options {
+          let percent = pollPercent(option.voteCount, of: total)
+          StatBar(option.text, Double(percent), 100.0)
+          .trailing(Text("\(percent)%").font("14").leading("20px").weight(.semibold))
+          // The option's tap target: 6 over and under its labelled bar; a locked poll dims it.
+          .padding(.vertical, "6")
+          .opacity(locked ? "90" : "opaque")
+          .label("\(option.text), \(percent)%")
+          .role(.button)
+          .onPress { if !locked && !voting { onVote(option._id) } }
+          .alignSelf(.stretch)
+        }
+      }
+      .alignSelf(.stretch)
+      HStack(spacing: "6") {
+        Text("\(total) votes").font(.xs).leading("16px").foregroundStyle(.muted)
+        Text("\u{00B7}").foregroundStyle(.muted)
+        Text(ended ? "Ended" : "Active").font(.xs).leading("16px").foregroundStyle(.muted)
+      }
+      .padding(.top, "10")
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    // Bloom's outline Card, one fill level over its surface (`.raisedFill` once Bloom #1455 lands).
+    .background(.mutedFill)
+    .border(.border, .thin)
+    .corner(.lg)
+  }
+}
