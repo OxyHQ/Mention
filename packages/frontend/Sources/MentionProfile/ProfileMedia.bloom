@@ -97,6 +97,44 @@ public func profileMediaCells(_ posts: [ProfilePost]) -> [ProfileMediaCell] {
   return out
 }
 
+/// `isVideoExtension`: an address ending in a video file's extension.
+func mediaVideoExtension(_ ref: String) -> Bool {
+  let lower = ref.lowercased()
+  for ext in [".mp4", ".mov", ".m4v", ".webm", ".mpg", ".mpeg", ".avi", ".mkv"] {
+    if lower.hasSuffix(ext) { return true }
+  }
+  return false
+}
+
+/// The Videos tab's cells (`VideosGrid`): only a post's own videos (`isVideoMediaRef`: the item's
+/// type, or its address's extension), each once; a picture, or a repost's or quote's media, is not
+/// one, so a page of pictures draws "No videos yet" as the web does.
+public func profileVideoCells(_ posts: [ProfilePost]) -> [ProfileMediaCell] {
+  var out: [ProfileMediaCell] = []
+  for shown in posts {
+    let p = shown.post
+    let concealed = postWarned(p.metadata)
+    var seen: [String: Bool] = [:]
+    for (i, item) in (p.content.media ?? []).enumerated() {
+      let key = item.id.isEmpty ? (item.url ?? "") : item.id
+      if key.isEmpty || (seen[key] ?? false) { continue }
+      if item.type != .video && !mediaVideoExtension(key) { continue }
+      seen = seen.setting(key, true)
+      out
+      .append(
+        ProfileMediaCell(
+          postId: p.id,
+          uri: concealed ? none : (item.thumbUrl ?? item.posterUrl),
+          isVideo: true,
+          concealed: concealed,
+          index: i,
+        ),
+      )
+    }
+  }
+  return out
+}
+
 /// A page of a grid tab's posts (`filter`: media or videos).
 public func profileMediaPage(
   _ client: HTTPClient,
