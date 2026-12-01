@@ -105,7 +105,7 @@ public struct ProfileCard: View {
   var body: some View {
     let handle = profileCardHandle(profile)
     let displayName = profile.displayName?.trimmed()
-    let name: String? = (displayName?.isEmpty ?? true) ? ((handle?.isEmpty ?? true) ? String(
+    let name: String? = (displayName ?? "").isEmpty ? ((handle ?? "").isEmpty ? String(
       localized: "user.unknown",
       defaultValue: "Unknown user",
     ) : none) : displayName

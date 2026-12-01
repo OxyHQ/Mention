@@ -479,37 +479,26 @@ public struct SearchScreen: View {
     }
   }
 
-  /// One section of the results: a header on the "all" tab only, then its rows.
-  func section(_ title: String, visible: Bool, count: Int, rows: () -> View) -> View? {
-    if visible && count > 0 {
-      VStack {
-        if activeTab == "all" { sectionHeader(title) }
-        rows()
-      }
-    }
-  }
-
   func resultRows() -> View {
     let isAll = activeTab == "all"
     VStack {
-      section(
-        String(localized: "search.sections.users", defaultValue: "People"),
-        visible: isAll || activeTab == "users",
-        count: results.users.count,
-      ) {
+      // A section of the results: a header on the "all" tab only, then its rows.
+      if (isAll || activeTab == "users") && !results.users.isEmpty {
         VStack {
+          if isAll {
+            sectionHeader(String(localized: "search.sections.users", defaultValue: "People"))
+          }
           for user in results.users {
             ProfileCard(profile: profileCardData(user), onPress: { openPerson(user) })
             .id("user-\(user.id)")
           }
         }
       }
-      section(
-        String(localized: "search.sections.feeds", defaultValue: "Feeds"),
-        visible: isAll || activeTab == "feeds",
-        count: results.feeds.count,
-      ) {
+      if (isAll || activeTab == "feeds") && !results.feeds.isEmpty {
         VStack {
+          if isAll {
+            sectionHeader(String(localized: "search.sections.feeds", defaultValue: "Feeds"))
+          }
           for feed in results.feeds {
             if let data = feedCardData(feed) {
               FeedCard(feed: data, onPress: { openFeed(data.id) }, variant: "row")
@@ -518,21 +507,19 @@ public struct SearchScreen: View {
           }
         }
       }
-      section(
-        String(localized: "search.sections.hashtags", defaultValue: "Hashtags"),
-        visible: isAll || activeTab == "hashtags",
-        count: results.hashtags.count,
-      ) {
+      if (isAll || activeTab == "hashtags") && !results.hashtags.isEmpty {
         VStack {
+          if isAll {
+            sectionHeader(String(localized: "search.sections.hashtags", defaultValue: "Hashtags"))
+          }
           for hashtag in results.hashtags { hashtagRow(hashtag).id("hashtag-\(hashtag.tag)") }
         }
       }
-      section(
-        String(localized: "search.sections.lists", defaultValue: "Lists"),
-        visible: isAll || activeTab == "lists",
-        count: results.lists.count,
-      ) {
+      if (isAll || activeTab == "lists") && !results.lists.isEmpty {
         VStack {
+          if isAll {
+            sectionHeader(String(localized: "search.sections.lists", defaultValue: "Lists"))
+          }
           for list in results.lists {
             if let data = listCardData(list) {
               ListCard(list: data, onPress: { openList(data.id) }, variant: "row")
@@ -541,12 +528,13 @@ public struct SearchScreen: View {
           }
         }
       }
-      section(
-        String(localized: "search.sections.starterPacks", defaultValue: "Starter Packs"),
-        visible: isAll || activeTab == "starterPacks",
-        count: results.starterPacks.count,
-      ) {
+      if (isAll || activeTab == "starterPacks") && !results.starterPacks.isEmpty {
         VStack {
+          if isAll {
+            sectionHeader(
+              String(localized: "search.sections.starterPacks", defaultValue: "Starter Packs"),
+            )
+          }
           for pack in results.starterPacks {
             if let data = starterPackCardData(pack) {
               StarterPackCard(

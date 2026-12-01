@@ -46,7 +46,7 @@ public struct ExploreScreen: View {
   var body: some View {
     let active = exploreTabId(tab)
     VStack {
-      Tabs(Binding(get: active, set: go)) {
+      Tabs(Binding(get: active, set: { id in go(id) })) {
         for item in exploreTabs { TabItem(item.id, String(localized: item.label)) }
       }
       .pressOpenTab(.reselect)

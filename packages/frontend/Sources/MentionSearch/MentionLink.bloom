@@ -38,10 +38,10 @@ public func mentionLinkPath(_ link: MentionLink) -> String {
   case .trendGraph:
     return "/trend-graph"
   case let .search(query):
-    guard let query, !query.isEmpty else { return "/search" }
-    return "/search?q=\(percentEncoded(query))"
+    if let text = query, !text.isEmpty { return "/search?q=\(percentEncoded(text))" }
+    return "/search"
   case let .explore(tab):
-    guard let tab, !tab.isEmpty else { return "/explore" }
-    return "/explore/\(tab)"
+    if let segment = tab, !segment.isEmpty { return "/explore/\(segment)" }
+    return "/explore"
   }
 }
