@@ -21,13 +21,13 @@ public func connectionListLabel(_ list: ConnectionList) -> String {
 /// A person of the list: the account with its id (VirtualList's rows are Identifiable).
 struct ConnectionRow: Identifiable, Equatable {
   let id: String
-  var user: PostUser? = none
+  var user: ConnectionUser? = none
   var note: String? = none
 }
 
 /// An account in a list (`ProfileCard`): the avatar, the name over the handle. A press opens it.
 public struct ProfileCardRow: View, Equatable {
-  let user: PostUser
+  let user: ConnectionUser
   let onPress: () -> Void
 
   var body: some View {
@@ -67,7 +67,7 @@ public struct ConnectionsScreen: View {
   @State private var account: ProfileUser? = none
   @State private var missing: Bool = false
   @State private var chosen: ConnectionList? = none
-  @State private var people: [PostUser] = []
+  @State private var people: [ConnectionUser] = []
   @State private var shownList: ConnectionList? = none
   @State private var next: String? = none
   @State private var ended: Bool = false

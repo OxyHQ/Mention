@@ -157,8 +157,9 @@ public struct ProfileDesignAnswer: Codable, Equatable {
   public var data: ProfileDesign? = none
 }
 
-/// `PostUser` (`@mention/shared-types/post`): an account in a list (a follower, a post's author).
-public struct PostUser: Codable, Equatable {
+/// An account in a connections list (`ConnectionUser`, the fields of `PostUser` a row draws). Its own
+/// lenient shape, not MentionTypes' `PostUser`, whose `name` is required: a list keeps every row.
+public struct ConnectionUser: Codable, Equatable {
   public let id: String
   public var username: String? = none
   public var name: ProfileName? = none
@@ -173,7 +174,7 @@ public struct PostUser: Codable, Equatable {
 
 /// `ProfileConnectionsPage`: a page of an account's followers or following.
 public struct ProfileConnectionsPage: Codable, Equatable {
-  public var users: [PostUser] = []
+  public var users: [ConnectionUser] = []
   public var hasMore: Bool = false
   /// Opaque; none on the last page.
   public var nextCursor: String? = none
