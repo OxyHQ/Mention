@@ -60,12 +60,16 @@ const post = (id: string) => ({
 });
 
 const calls: string[] = [];
+const descriptors: string[] = [];
 let profile: Record<string, unknown> = user;
 let pinned: unknown = null;
 let design: Record<string, unknown> = { oxyUserId: 'u1', postsCount: 2 };
 function answer(url: string): unknown {
-  const path = new URL(url).pathname;
+  const parsed = new URL(url);
+  const path = parsed.pathname;
   calls.push(path);
+  const descriptor = parsed.searchParams.get('descriptor');
+  if (descriptor) descriptors.push(descriptor);
   if (path === '/profile/by-handle') return { profile };
   if (path.startsWith('/profile/design/')) return { data: design };
   if (path === '/feed/user/u1/pinned') return { item: pinned };
@@ -76,6 +80,7 @@ function answer(url: string): unknown {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   calls.length = 0;
+  descriptors.length = 0;
   profile = user;
   pinned = null;
   design = { oxyUserId: 'u1', postsCount: 2 };
@@ -206,4 +211,21 @@ it("draws a tab the host names with the host's view", async () => {
   } as Partial<Props>);
   expect(tree.root.findAllByProps({ testID: 'host-jobs' }).length).toBeGreaterThan(0);
   expect(texts(tree)).not.toContain('Coming soon');
+});
+
+it("reads a lane's own feed on its posts tab, with no pinned post", async () => {
+  pinned = post('pin');
+  const tree = await draw({ laneId: 'L1' } as Partial<Props>);
+  expect(descriptors).toEqual(['lane|L1']);
+  expect(calls).not.toContain('/feed/user/u1/pinned');
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+});
+
+it("draws the host's gate in place of a collection tab's cards, and reads none", async () => {
+  const tree = await draw({
+    tab: 'feeds',
+    collectionGate: <Text testID="gate">gated</Text>,
+  } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'gate' }).length).toBeGreaterThan(0);
+  expect(calls.some((c) => c.startsWith('/feeds') || c.startsWith('/lists'))).toBe(false);
 });

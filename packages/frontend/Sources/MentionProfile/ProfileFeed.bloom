@@ -41,11 +41,11 @@ public func profileFeedPage(
   _ filter: String,
   after cursor: String? = none,
   limit: Int = PROFILE_FEED_PAGE,
+  lane: String? = none,
 ) async throws -> ProfileFeedPage {
-  var query: [String: String] = [
-    "descriptor": authorFeedDescriptor(userId, filter),
-    "limit": "\(limit)",
-  ]
+  // A lane is its own feed (`lane|<id>`): it knows its publisher, so the id is the whole descriptor.
+  let descriptor = lane.map { "lane|\($0)" } ?? authorFeedDescriptor(userId, filter)
+  var query: [String: String] = ["descriptor": descriptor, "limit": "\(limit)"]
   if let c = cursor { query = query.setting("cursor", c) }
   let response = try await client.send(.get, "/feed/mtn", query: query)
   let body = try response.json()

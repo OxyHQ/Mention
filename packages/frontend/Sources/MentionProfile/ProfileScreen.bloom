@@ -43,6 +43,9 @@ let PROFILE_LIST_END = 100.0
 public struct ProfileScreen: View {
   let username: String
   var tab: String? = none
+  /// One of the account's lanes (`/@handle/lane/:laneId`): the posts tab shows that lane's posts,
+  /// with no pinned post at its head.
+  var laneId: String? = none
   /// A post of the list (MentionPost's `PostItem`, its presses bound by the caller).
   let row: (HydratedPost) -> View
   /// Open the account's followers or following (the connections route).
@@ -94,6 +97,9 @@ public struct ProfileScreen: View {
   /// The tabs whose content is the host's (the web's shop, jobs, experience and writers), and its
   /// view of one for the account. A tab neither draws: the same place on mention.org.
   var hostTabs: [String] = []
+  /// What the Feeds, Lists and Starter Packs tabs draw while the host keeps the reader out of them
+  /// (the web's SupervisedFeatureGate: checking, failed, or a supervised account). None: the cards.
+  var collectionGate: View? = none
   var tabView: ((String, ProfileUser) -> View)? = none
 
   @Environment(\.profileClient) private var client
@@ -186,7 +192,13 @@ public struct ProfileScreen: View {
         account.id,
         source,
         after: fresh ? none : next,
-      ) : try await profileFeedPage(client, account.id, source, after: fresh ? none : next)
+      ) : try await profileFeedPage(
+        client,
+        account.id,
+        source,
+        after: fresh ? none : next,
+        lane: source == "posts" ? laneId : none,
+      )
       var feed = source
       if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(client, account.id, "posts", limit: 60)
@@ -214,7 +226,9 @@ public struct ProfileScreen: View {
   func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
-    if !profileCollectionTabs.contains(key) || (hidden ?? isHidden()) { return }
+    if !profileCollectionTabs.contains(key) || (hidden ?? isHidden()) || collectionGate != none {
+      return
+    }
     let found = await profileCollectionCards(client, account.id, key)
     if (tab ?? active()) == key {
       cards = found
@@ -226,7 +240,9 @@ public struct ProfileScreen: View {
   /// (`canLoadPinnedPost`): a private profile's stays unread.
   func readPinned(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
     guard let account = read ?? user else { return }
-    if (tab ?? active()) != "posts" || (hidden ?? isHidden()) || pinnedRead { return }
+    if (tab ?? active()) != "posts" || laneId != none || (hidden ?? isHidden()) || pinnedRead {
+      return
+    }
     pinnedRead = true
     pinned = await profilePinnedPost(client, account.id)
   }
@@ -296,6 +312,8 @@ public struct ProfileScreen: View {
     let key = active()
     if isHidden() {
       out.append(ProfileRow(id: "\u{0}private"))
+    } else if profileCollectionTabs.contains(key) && collectionGate != none {
+      out.append(ProfileRow(id: "\u{0}gate"))
     } else if profileCollectionTabs.contains(key) {
       if cardsTab != key {
         out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
@@ -402,6 +420,7 @@ public struct ProfileScreen: View {
               pinnedRow: pinnedRow,
               account: account,
               tabView: tabView,
+              gate: collectionGate,
             )
           },
         )
@@ -496,12 +515,15 @@ struct ProfileListCell: View {
   var pinnedRow: ((HydratedPost) -> View)? = none
   var account: ProfileUser? = none
   var tabView: ((String, ProfileUser) -> View)? = none
+  var gate: View? = none
 
   var body: some View {
     if let p = item.post {
       if item.pinned, let head = pinnedRow { head(p.post) } else { row(p.post) }
     } else if let key = item.host, let draw = tabView, let shown = account {
       draw(key, shown)
+    } else if item.id == "\u{0}gate", let shown = gate {
+      shown
     } else if item.id == "\u{0}private" {
       ProfilePrivateTab()
     } else if let card = item.card {
