@@ -1,4 +1,3 @@
-import { useMentionSettings } from "@/context/MentionSettingsContext"
 import { getNativeLanguageName } from "@oxy.so/core"
 import { useAuth, useOxy } from "@oxy.so/services/ui/client"
 
@@ -12,10 +11,10 @@ import { useAuth, useOxy } from "@oxy.so/services/ui/client"
 /// choice, and a translation only ever happens on an explicit reader action.
 public struct LanguageSettingsScreen: View {
   let { showBottomSheet } = useAuth()
-  let { afterClose } = useMentionSettings()
+  @Environment(\.mentionSettings) var settings
   let { currentLanguage, currentLanguages } = useOxy()
 
-  func openLanguageSelector() { afterClose { showBottomSheet?.("LanguageSelector") } }
+  func openLanguageSelector() { settings.afterClose { showBottomSheet?.("LanguageSelector") } }
 
   // Account locales when there are any (signed in, or a guest override was
   // set), else the single resolved device/fallback locale — the same

@@ -96,8 +96,6 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
 jest.mock('@oxy.so/bloom/admonition', () => ({ Admonition: () => null }));
 jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
-jest.mock('@/context/MentionSettingsContext', () => ({ useSettingsBack: () => jest.fn() }));
-
 jest.mock('@oxy.so/core/logger', () => ({
   ...jest.requireActual('@oxy.so/core/logger'),
   createLogger: () => ({ debug: jest.fn(), error: jest.fn(), warn: jest.fn(), info: jest.fn() }),

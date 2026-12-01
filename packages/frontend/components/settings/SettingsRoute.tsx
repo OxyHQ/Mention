@@ -1,5 +1,5 @@
-import { useMentionSettings } from '@/context/MentionSettingsContext';
 import { useRouter } from '@/lib/navigation/router';
+import { useMentionSettings } from './MentionSettingsProvider';
 import { useEffect, useRef } from 'react';
 
 /**

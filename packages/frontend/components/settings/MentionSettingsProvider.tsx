@@ -1,5 +1,16 @@
-import { MentionSettingsContext } from '@/context/MentionSettingsContext';
+import {
+  MentionSettingsScope,
+  mentionSettings,
+  type MentionSettingsActions,
+} from '@/context/MentionSettingsContext.bloom';
 import { useDialogControl } from '@oxy.so/bloom/dialog';
+import {
+  Embed,
+  toElement,
+  useEnvironment,
+  type EnvironmentKey,
+  type EnvironmentValue,
+} from '@oxy.so/bloom-language/core';
 import { useRouter, type Href } from '@/lib/navigation/router';
 import {
   lazy,
@@ -24,6 +35,15 @@ import {
 const MentionSettingsModal = lazy(() => import('./MentionSettingsModal'));
 
 export { SETTINGS_PAGE_IDS, settingsPageFromRoute };
+
+// `.bloom` pages read the actions with `@Environment(\.mentionSettings)`. The TS
+// facade types an environment value as a primitive, so TS goes through this one cast.
+const settingsKey = mentionSettings as unknown as EnvironmentKey<EnvironmentValue>;
+
+/** The settings actions for the TS pages left; a `.bloom` page reads the environment. */
+export function useMentionSettings(): MentionSettingsActions {
+  return useEnvironment(settingsKey) as unknown as MentionSettingsActions;
+}
 
 /** One shared settings surface; pages contain business controls, never chrome or scrollers. */
 export function MentionSettingsProvider({ children }: PropsWithChildren) {
@@ -72,9 +92,14 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
     () => ({ open, close, page, navigate, afterClose }),
     [open, close, page, navigate, afterClose],
   );
+  // The pages read the actions with `@Environment(\.mentionSettings)`.
+  const content = useMemo(
+    () => toElement(MentionSettingsScope({ actions: value, content: Embed(children) })),
+    [children, value],
+  );
   return (
-    <MentionSettingsContext.Provider value={value}>
-      {children}
+    <>
+      {content}
       {openRequest > 0 && (
         <Suspense fallback={null}>
           <MentionSettingsModal
@@ -87,6 +112,6 @@ export function MentionSettingsProvider({ children }: PropsWithChildren) {
           />
         </Suspense>
       )}
-    </MentionSettingsContext.Provider>
+    </>
   );
 }

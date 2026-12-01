@@ -2,7 +2,6 @@ import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
 import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { type BloomIcon } from "@/components/settings/RowIcon"
-import { useSettingsRouter } from "@/context/MentionSettingsContext"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
 import { queryClient } from "@/lib/queryClient"
 import {
@@ -47,7 +46,7 @@ private let FILTER_TOGGLES: [{ icon: BloomIcon, titleKey: String, descKey: Strin
 ]
 
 private struct PrivacySettingsScreen: View {
-  let router = useSettingsRouter()
+  @Environment(\.mentionSettings) var settings
 
   let { isAuthenticated, isAuthResolved, canUsePrivateApi, isPrivateApiPending, user } = useAuth()
   let viewerId = user?.id
@@ -131,7 +130,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/profile-visibility") }
+                    .onPress { settings.navigate("/settings/privacy/profile-visibility") }
                     .label(String(localized: "settings.privacy.privateProfile")),
                 )
                 GroupedSectionItem(String(localized: "settings.privacy.searchEngines"))
@@ -186,7 +185,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/tags-mentions") }
+                    .onPress { settings.navigate("/settings/privacy/tags-mentions") }
                     .label(String(localized: "settings.privacy.tagsAndMentions")),
                 )
                 GroupedSectionItem(String(localized: "settings.privacy.onlineStatus.title"))
@@ -202,7 +201,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/online-status") }
+                    .onPress { settings.navigate("/settings/privacy/online-status") }
                     .label(String(localized: "settings.privacy.onlineStatus.title")),
                 )
               },
@@ -223,7 +222,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/restricted") }
+                    .onPress { settings.navigate("/settings/privacy/restricted") }
                     .label(String(localized: "settings.privacy.restrictedProfiles")),
                 )
                 GroupedSectionItem(String(localized: "settings.privacy.mutedAccounts.title"))
@@ -234,7 +233,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/muted-accounts") }
+                    .onPress { settings.navigate("/settings/privacy/muted-accounts") }
                     .label(String(localized: "settings.privacy.mutedAccounts.title")),
                 )
                 GroupedSectionItem(String(localized: "settings.privacy.blockedProfiles"))
@@ -250,7 +249,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/blocked") }
+                    .onPress { settings.navigate("/settings/privacy/blocked") }
                     .label(String(localized: "settings.privacy.blockedProfiles")),
                 )
               },
@@ -271,7 +270,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/hidden-words") }
+                    .onPress { settings.navigate("/settings/privacy/hidden-words") }
                     .label(String(localized: "settings.privacy.hiddenWords")),
                 )
                 // Beside muted words because a reader looking for "stop
@@ -295,7 +294,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/muted-lanes") }
+                    .onPress { settings.navigate("/settings/privacy/muted-lanes") }
                     .label(String(localized: "lanes.muted.title", defaultValue: "Muted lanes")),
                 )
                 GroupedSectionItem(String(localized: "settings.privacy.hideLikeShareCounts"))
@@ -311,7 +310,7 @@ private struct PrivacySettingsScreen: View {
                     .size(.sm)
                     .style(.subtle)
                     .tint(.neutral)
-                    .onPress { router.push("/settings/privacy/hide-counts") }
+                    .onPress { settings.navigate("/settings/privacy/hide-counts") }
                     .label(String(localized: "settings.privacy.hideLikeShareCounts")),
                 )
               },

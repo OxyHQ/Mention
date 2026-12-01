@@ -1,6 +1,5 @@
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { DataExportButton } from "@/components/settings/DataExportButton"
-import { useMentionSettings } from "@/context/MentionSettingsContext"
 import { useProfileData } from "@/hooks/useProfileData"
 import { useAppearanceStore } from "@/stores/appearanceStore"
 import { confirmDialog } from "@/utils/alerts"
@@ -16,7 +15,7 @@ public struct AccountSettingsContent: View {
   let { data: profile, error: isError, loading, refresh: refetch } = useProfileData(user?.username)
   let { resetTheme } = useBloomTheme()
   let resetAppearance = useAppearanceStore { state in state.reset }
-  let { afterClose, navigate } = useMentionSettings()
+  @Environment(\.mentionSettings) var settings
   let identityRows = useOxyIdentityRows()
   func logout() async throws {
     if !((try await confirmDialog(
@@ -33,7 +32,7 @@ public struct AccountSettingsContent: View {
     }
     resetAppearance()
     resetTheme()
-    navigate("/")
+    settings.navigate("/")
   }
 
   var body: some View {
@@ -76,7 +75,7 @@ public struct AccountSettingsContent: View {
             ),
           ),
         )
-        .onPress { afterClose { task { try await signIn() } } }
+        .onPress { settings.afterClose { task { try await signIn() } } }
       }
     } else {
       SettingsProfilePage(

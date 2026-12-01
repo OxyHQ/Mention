@@ -1,7 +1,6 @@
 import { showFediverseInfo } from "@/components/Fediverse/FediverseInfoDialog"
 import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
-import { useSettingsRouter as useRouter } from "@/context/MentionSettingsContext"
 import { confirmDialog } from "@/utils/alerts"
 import { api } from "@/utils/api"
 import { localFederatedHandle } from "@/utils/localFederatedHandle"
@@ -21,7 +20,7 @@ private let logger = createLogger("FediverseSettings")
 /// effect). Turning sharing off requires a confirm; both directions
 /// optimistically update and revert if the Oxy write fails.
 private struct FediverseSharingBody: View {
-  let router = useRouter()
+  @Environment(\.mentionSettings) var settings
   let { user, oxyServices } = useAuth()
 
   @State private var sharing: Bool = user?.fediverseSharing != false
@@ -109,7 +108,7 @@ private struct FediverseSharingBody: View {
               .size(.sm)
               .style(.subtle)
               .tint(.neutral)
-              .onPress { router.push("/settings/fediverse/transparency") }
+              .onPress { settings.navigate("/settings/fediverse/transparency") }
               .label(String(localized: "transparency.title")),
           )
         },

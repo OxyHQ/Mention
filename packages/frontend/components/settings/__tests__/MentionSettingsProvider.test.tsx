@@ -1,7 +1,11 @@
-import { useMentionSettings, type MentionSettingsActions } from '@/context/MentionSettingsContext';
+import {
+  MentionSettingsActions$back,
+  type MentionSettingsActions,
+} from '@/context/MentionSettingsContext.bloom';
 import TestRenderer, { act } from 'react-test-renderer';
 import {
   MentionSettingsProvider,
+  useMentionSettings,
   SETTINGS_PAGE_IDS,
   settingsPageFromRoute,
 } from '../MentionSettingsProvider';
@@ -66,7 +70,7 @@ it('opens after selected page and compact initial view commit, including reopeni
       </MentionSettingsProvider>,
     );
   });
-  await act(async () => actions.open());
+  await act(async () => actions.open(undefined));
   expect(mockOpen.mock.results.at(-1)?.value).toEqual({
     page: 'account',
     initialView: 'navigation',
@@ -98,6 +102,21 @@ it('keeps subpages in one modal and waits for dismissal before SDK actions', asy
   expect(openSdk).toHaveBeenCalledTimes(1);
   act(() => mockModal.onClose());
   expect(openSdk).toHaveBeenCalledTimes(1);
+});
+
+it('goes back from a sub-page to its parent, and from a page to the account page', async () => {
+  act(() => {
+    renderer = TestRenderer.create(
+      <MentionSettingsProvider>
+        <Probe />
+      </MentionSettingsProvider>,
+    );
+  });
+  await act(async () => actions.open('privacy/blocked'));
+  act(() => MentionSettingsActions$back(actions));
+  expect(mockModal.page).toBe('privacy');
+  act(() => MentionSettingsActions$back(actions));
+  expect(mockModal.page).toBe('account');
 });
 
 it('bridges old deep links without leaving a settings screen in the stack', async () => {

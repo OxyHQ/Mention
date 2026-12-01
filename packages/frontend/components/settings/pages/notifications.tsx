@@ -1,7 +1,7 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { useSettingsRouter as useRouter } from '@/context/MentionSettingsContext';
+import { useMentionSettings } from '@/components/settings/MentionSettingsProvider';
 import { useViewerSettingsSection } from '@/hooks/useViewerSettings';
 import { Button } from '@oxy.so/bloom/button';
 import { Loading } from '@oxy.so/bloom/loading';
@@ -36,7 +36,7 @@ const DEFAULT_PREFS: NotificationPreferences = {
 
 export default function NotificationSettingsScreen() {
   const { t } = useTranslation();
-  const router = useRouter();
+  const { navigate } = useMentionSettings();
 
   const { canUsePrivateApi, isPrivateApiPending } = useAuth();
 
@@ -155,7 +155,7 @@ export default function NotificationSettingsScreen() {
                     size="sm"
                     appearance="subtle"
                     tone="neutral"
-                    onPress={() => router.push('/settings/notifications/subscriptions')}
+                    onPress={() => navigate('/settings/notifications/subscriptions')}
                     accessibilityLabel={t('subscription.list.title', {
                       defaultValue: 'Activity notifications',
                     })}

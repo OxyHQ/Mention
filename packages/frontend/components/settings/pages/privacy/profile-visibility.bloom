@@ -2,7 +2,6 @@ import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
 import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { type BloomIcon } from "@/components/settings/RowIcon"
-import { useSettingsBack } from "@/context/MentionSettingsContext"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
 import { alertDialog } from "@/utils/alerts"
 import { RiEarthLine } from "@oxy.so/bloom/icons/RiEarthLine"
@@ -22,7 +21,7 @@ private struct VisibilityOptionConfig {
 }
 
 private struct ProfileVisibilityScreen: View {
-  let back = useSettingsBack()
+  @Environment(\.mentionSettings) var settings
   let { isAuthResolved, canUsePrivateApi, isPrivateApiPending } = useAuth()
   let { value: privacy, isLoading: loading, update } = useViewerSettingsSection("privacy")
   let profileVisibility: VisibilityOption = privacy.profileVisibility || "public"
@@ -30,7 +29,7 @@ private struct ProfileVisibilityScreen: View {
 
   func handleSave(_ newVisibility: VisibilityOption) async throws {
     if newVisibility == profileVisibility {
-      back()
+      settings.back()
       return
     }
 
@@ -45,7 +44,7 @@ private struct ProfileVisibilityScreen: View {
       Task
       .run { _ in
         try await sleep(for: .milliseconds(300))
-        back()
+        settings.back()
       }
     } catch {
       let err = error.jsValue

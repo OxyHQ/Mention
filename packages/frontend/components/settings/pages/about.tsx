@@ -10,10 +10,7 @@ import {
   INSTANCE_SOURCE_URL,
   WEB_BASE_URL,
 } from '@/config';
-import {
-  useMentionSettings,
-  useSettingsRouter as useRouter,
-} from '@/context/MentionSettingsContext';
+import { useMentionSettings } from '@/components/settings/MentionSettingsProvider';
 import { alertDialog, confirmDialog } from '@/utils/alerts';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { Button } from '@oxy.so/bloom/button';
@@ -27,9 +24,7 @@ import { Image, Text, View } from 'react-native';
 export default function AboutScreen() {
   const { t } = useTranslation();
   const { colors } = useTheme();
-  const router = useRouter();
-
-  const { afterClose } = useMentionSettings();
+  const { afterClose, navigate } = useMentionSettings();
   const { showBottomSheet } = useAuth() as {
     showBottomSheet?: (screen: string) => void;
   };
@@ -242,7 +237,7 @@ export default function AboutScreen() {
                     size="sm"
                     appearance="subtle"
                     tone="neutral"
-                    onPress={() => router.push('/settings/fediverse/transparency')}
+                    onPress={() => navigate('/settings/fediverse/transparency')}
                     accessibilityLabel={t('transparency.title')}
                   >
                     {t('common.open', { defaultValue: 'Open' })}

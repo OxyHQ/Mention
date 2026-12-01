@@ -111,8 +111,6 @@ jest.mock('expo-router', () => ({
   Link: () => null,
 }));
 
-jest.mock('@/context/MentionSettingsContext', () => ({ useSettingsBack: () => jest.fn() }));
-
 /** Account-scope subscriptions still open: each removal must release its own. */
 const mockAuthListeners = new Set<object>();
 const mockAuth = {

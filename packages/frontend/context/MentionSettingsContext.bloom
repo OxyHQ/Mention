@@ -1,0 +1,48 @@
+/// What the one shared settings surface does for its pages. Pages read it with
+/// `@Environment(\.mentionSettings)`; `MentionSettingsProvider` sets it.
+public struct MentionSettingsActions {
+  /// Opens the dialog on `page`, or on its navigation when none.
+  let open: (String?) -> Void
+  let close: () -> Void
+  /// The page the dialog shows.
+  let page: String
+  /// A settings route opens its page; any other route closes the dialog, then goes there.
+  let navigate: (String) -> Void
+  /// Runs `action` once the dialog has closed (at once when it is not open).
+  let afterClose: (() -> Void) -> Void
+
+  /// Back from a sub-page to its parent page, else to the account page.
+  func back() {
+    if let cut = page.lastIndex(of: "/") { open(page[..<cut]) } else { open("account") }
+  }
+}
+
+/// Outside a provider (a test, a page drawn alone) the actions do nothing.
+public let mentionSettings = EnvironmentKey(
+  "mentionSettings",
+  default: MentionSettingsActions(
+    open: { _ in },
+    close: {},
+    page: "account",
+    navigate: { _ in },
+    afterClose: { action in action() },
+  ),
+)
+
+/// Sets the actions on everything inside, `.bloom` views and the TS ones they hold.
+public struct MentionSettingsScope: View {
+  let actions: MentionSettingsActions
+  let content: View
+
+  var body: some View {
+    MentionSettingsContent(content: content).environment(mentionSettings, actions)
+  }
+}
+
+private struct MentionSettingsContent: View {
+  let content: View
+
+  var body: some View {
+    content
+  }
+}

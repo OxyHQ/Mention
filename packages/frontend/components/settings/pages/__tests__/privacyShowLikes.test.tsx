@@ -36,9 +36,6 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-jest.mock('@/context/MentionSettingsContext', () => ({
-  useSettingsRouter: () => ({ push: jest.fn() }),
-}));
 jest.mock('@/components/SupervisedFeatureGate', () => ({
   SupervisedFeatureGate: ({ children }: { children: React.ReactNode }) => children,
 }));
