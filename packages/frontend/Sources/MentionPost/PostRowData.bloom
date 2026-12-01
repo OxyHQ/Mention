@@ -64,6 +64,8 @@ struct ItemLink: Equatable {
   var site: String = ""
   var description: String? = none
   var image: String? = none
+  /// The address as the body wrote it: the body leaves it out (`withoutCardLinks`).
+  var source: String = ""
 }
 
 /// A picture, a GIF or a video below the text.
@@ -269,7 +271,59 @@ func itemCard(_ runs: [ItemRun], _ documents: [Document], quoted: [String]) -> I
     site: site == title.uppercased() ? "" : site,
     description: document?.description,
     image: document?.imageUrl,
+    source: firstURL ?? "",
   )
+}
+
+/// The text's lines.
+func itemLines(_ text: String) -> [String] {
+  var lines: [String] = []
+  var line = ""
+  for c in text.characters {
+    if c == "\n" {
+      lines.append(line)
+      line = ""
+    } else {
+      line = line + c
+    }
+  }
+  lines.append(line)
+  return lines
+}
+
+/// `withoutCardLinks`: the body without the addresses a card (or the quote's embed) already shows,
+/// each removed when it is alone on its line, or when it ends the body; then no run of more than one
+/// blank line, and no trailing space.
+func itemWithoutLinks(_ text: String, _ urls: [String]) -> String {
+  if urls.isEmpty { return text }
+  var lines = itemLines(text)
+  for url in urls {
+    if url.isEmpty { continue }
+    if let k = lines.firstIndex(where: { l in l.trimmingStart().trimmingEnd() == url }) {
+      lines.remove(at: k)
+      continue
+    }
+    // Last on the body's last line, after its words.
+    var last = lines.count - 1
+    while last > 0 && lines[last].trimmingStart().trimmingEnd().isEmpty { last = last - 1 }
+    let tail = lines[last].trimmingEnd()
+    let n = url.characters.count
+    if tail.characters.count > n && tail.characters.count >= n && tail.hasSuffix(url) {
+      lines[last] = tail.prefix(tail.characters.count - n)
+    }
+  }
+  var out = ""
+  var blanks = 0
+  for (i, l) in lines.enumerated() {
+    if l.trimmingStart().trimmingEnd().isEmpty {
+      blanks = blanks + 1
+      if blanks > 1 { continue }
+    } else {
+      blanks = 0
+    }
+    out = i == 0 ? l : out + "\n" + l
+  }
+  return out.trimmingEnd()
 }
 
 /// The media under the text, at the card's renditions (`PostAttachmentsRow`'s `thumb`: a picture's
@@ -397,7 +451,11 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
       reposter = repost.actor
     }
   }
-  let runs = itemBodyRuns(shown.content.text ?? "", full: full, more: more)
+  let rawText = shown.content.text ?? ""
+  let card = itemCard(itemLinkify(rawText), shown.documents, quoted: post.quotedPostUrls ?? [])
+  // The body leaves out what the card (or the quote's embed) shows.
+  let bodyText = itemWithoutLinks(rawText, [card?.source ?? ""] + (post.quotedPostUrls ?? []))
+  let runs = itemBodyRuns(bodyText, full: full, more: more)
   var row = ItemData(
     id: shown.id,
     user: shown.user,
@@ -406,7 +464,9 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
   )
   row.runs = runs
   row.isEdited = shown.metadata.isEdited ?? false
-  row.isBoost = reposter != none
+  // PostHeader's repost mark (`showBoost`) reads the SHOWN post's own `repost`: a repost drawn as its
+  // original, under its "Reposted by" line, has none.
+  row.isBoost = false
   row.reposter = reposter
   row.pinned = post.metadata.isPinned ?? false
   row.replyTo = post.replyContext?.parentAuthor
@@ -414,8 +474,8 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
     row.replyUnknown = post.parentPostId != none && context.parentAuthor == none
   }
   row.replies = itemCount(shown.engagement.replies)
-  // PostActions counts a repost's `boosts`.
-  row.reposts = itemCount(shown.engagement.boosts)
+  // PostItem hands PostActions `reposts` as its boosts.
+  row.reposts = itemCount(shown.engagement.reposts)
   row.likes = itemCount(shown.engagement.likes)
   row.saves = itemCount(shown.engagement.saves)
   row.isLiked = shown.viewerState.isLiked
@@ -428,7 +488,7 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
   row.lane = reposter == none ? post.lane : none
   row.isPrivate = shown.metadata.visibility == .DIRECT
   row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
-  row.link = itemCard(runs, shown.documents, quoted: post.quotedPostUrls ?? [])
+  row.link = card
   row.quoteGone = post.quotedPostUnavailable ?? false
   if let quoted = post.quotedPost {
     row.quote = ItemQuote(
