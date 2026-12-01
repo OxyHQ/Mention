@@ -404,7 +404,8 @@ public struct AvatarRail: View, Equatable {
       if let pair = booster {
         AvatarPair(author: avatar, booster: pair).onPress { onPress() }
       } else {
-        Avatar(avatar, { name: name }).size(.lg).onPress { onPress() }
+        // No picture: Bloom's default avatar, as React Native's PostItem shows it (no initials).
+        Avatar(avatar).size(.lg).onPress { onPress() }
       }
       if below {
         VStack(spacing: .none) {}.frame(height: THREAD_GAP)
