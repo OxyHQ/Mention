@@ -7,6 +7,7 @@
 // badges, the cards of Mention's own kinds (Homiio, Vibbr, Syra, commerce).
 
 import FeedIsland
+import VideosIsland
 
 /// `name` of an Oxy user: the structured name.
 public struct ApiName: Codable, Equatable {
@@ -37,6 +38,8 @@ public struct ApiMedia: Codable, Equatable {
   public var url: String? = none
   public var width: Double? = none
   public var height: Double? = none
+  /// A video's poster.
+  public var posterUrl: String? = none
 }
 
 public struct ApiAttachments: Codable, Equatable {
@@ -354,4 +357,31 @@ public func feedRow(_ item: ApiPost, now: Date, revealed: Revealed = Revealed(),
     )
   }
   return row
+}
+
+/// `videoIslandReel`: a video post as the Videos tab's reel (its first video), none without one.
+public func reelOf(_ item: ApiPost) -> VideoReel? {
+  let shown = item.repost?.originalPost
+  let media = (shown?.attachments?.media ?? item.attachments?.media) ?? []
+  guard let video = media.first(where: { $0.type == "video" }) else { return none }
+  guard let url = video.url else { return none }
+  let user = shown?.user ?? item.user
+  let engagement = shown?.engagement ?? item.engagement
+  let viewer = shown?.viewerState ?? item.viewerState
+  let metadata = shown?.metadata ?? item.metadata
+  let warning = (metadata?.spoilerText ?? "").trimmingStart().trimmingEnd()
+  let caption = warning.isEmpty ? (shown?.content?.text ?? item.content?.text ?? "").trimmingStart().trimmingEnd() : ""
+  var reel = VideoReel(id: shown?.id ?? item.id, url: url, author: rowAuthor(user))
+  reel.poster = video.posterUrl
+  reel.caption = caption
+  reel.expandable = caption.characters.count > 80
+  reel.likes = engagement?.likes ?? 0
+  reel.replies = engagement?.replies ?? 0
+  reel.reposts = engagement?.reposts ?? 0
+  reel.isLiked = viewer?.isLiked ?? false
+  reel.isReposted = viewer?.isReposted ?? false
+  reel.isSaved = viewer?.isSaved ?? false
+  reel.concealed = !warning.isEmpty || (metadata?.isSensitive ?? false)
+  reel.warning = warning
+  return reel
 }
