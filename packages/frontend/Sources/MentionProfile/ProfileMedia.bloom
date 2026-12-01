@@ -108,7 +108,7 @@ public func profileMediaPage(
 }
 
 /// One cell: the picture (or the video's poster, with the play mark), the stack mark on a post of
-/// several, and the covered tile for a warned post. A press opens the post.
+/// several, and the covered tile for a warned post. A press opens the post. Its row gives it a third.
 public struct ProfileMediaTile: View, Equatable {
   let cell: ProfileMediaCell
   /// The gap after it (none after a row's last cell).
@@ -144,7 +144,6 @@ public struct ProfileMediaTile: View, Equatable {
     .aspectRatio(1.0)
     .onPress { onOpen(cell.postId) }
     .padding(.trailing, gap)
-    .grow()
   }
 
   static func == (a: Self, b: Self) -> Bool { a.cell == b.cell }
@@ -163,6 +162,9 @@ public struct ProfileMediaRow: View, Equatable {
           gap: i + 1 < PROFILE_GRID_COLUMNS ? PROFILE_GRID_GAP : 0.0,
           onOpen: onOpen,
         )
+        // The row's share is the row's to give: a grow inside the tile's own body has no row to
+        // grow in on Kotlin (Compose's weight is a RowScope modifier), so the first tile took the row.
+        .grow()
       }
       if cells.count < PROFILE_GRID_COLUMNS {
         for i in cells.count..<PROFILE_GRID_COLUMNS {
