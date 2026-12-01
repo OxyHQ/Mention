@@ -203,7 +203,7 @@ public struct SearchScreen: View {
   /// the term's feed; the press is counted on its own.
   func openTrend(_ trend: Trend, position: Int) {
     let client = mentionPublicClient(language: locale.identifier)
-    if trend.type == "person" {
+    if trend.type == .person {
       guard let handle = trendPersonHandle(trend) else { return }
       reportTrendPress(
         client: client,
@@ -218,7 +218,7 @@ public struct SearchScreen: View {
     if trend.text.isBlank { return }
     reportTrendPress(
       client: client,
-      type: trend.type,
+      type: trend.type.rawValue,
       surface: "search",
       rank: position,
       recId: trend.recId,

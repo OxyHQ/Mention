@@ -23,13 +23,13 @@ private struct TrendingTopicItem: Codable {
   var description: String? = none
   var volume: Double? = none
   var momentum: Double? = none
-  var authorCount: Int? = none
+  var authorCount: Double? = none
   var startedAt: String? = none
   var firstSeenAt: String? = none
   var status: String? = none
   var actors: [TrendActor]? = none
   var score: Double? = none
-  var rank: Int? = none
+  var rank: Double? = none
   var calculatedAt: String? = none
 }
 
@@ -47,7 +47,7 @@ private struct TrendingHistoryResponse: Codable {
 /// A history topic as the rows read it (`topicToTrend`): the label resolved once, no batch token
 /// (a press on history is not a press on a recommendation).
 private func topicTrend(_ topic: TrendingTopicItem) -> Trend {
-  let type = (topic.type ?? "").isEmpty ? "hashtag" : (topic.type ?? "hashtag")
+  let type = TrendType(rawValue: topic.type ?? "") ?? .hashtag
   let label = topic.displayName?.trimmed() ?? ""
   return Trend(
     id: topic.name,
@@ -64,7 +64,7 @@ private func topicTrend(_ topic: TrendingTopicItem) -> Trend {
     volume: topic.volume ?? 0,
     momentum: topic.momentum ?? 0,
     direction: trendDirection(topic.momentum ?? 0),
-    hashtag: type == "hashtag" ? "#\(topic.name)" : topic.name,
+    hashtag: type == .hashtag ? "#\(topic.name)" : topic.name,
     score: topic.score ?? 0,
     rank: topic.rank ?? 0,
     created_at: topic.calculatedAt ?? "",
@@ -113,7 +113,7 @@ public struct ExploreTrending: View {
   func open(_ trend: Trend, section: String, position: Int) {
     let client = mentionPublicClient(language: locale.identifier)
     let surface = section == "now" ? "explore" : "history"
-    if trend.type == "person" {
+    if trend.type == .person {
       guard let handle = trendPersonHandle(trend) else { return }
       reportTrendPress(
         client: client,
@@ -128,7 +128,7 @@ public struct ExploreTrending: View {
     if trend.text.isBlank { return }
     reportTrendPress(
       client: client,
-      type: trend.type,
+      type: trend.type.rawValue,
       surface: surface,
       rank: position,
       recId: trend.recId,
