@@ -4,24 +4,36 @@ import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { colorViewerForUser } from '@/lib/colorEntitlement';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 
+const GRANT_REFRESH_MS = 15_000;
+const DENIED_REFRESH_MS = 60_000;
+
 /** Private, non-persisted capability read. Account/session changes never reuse permission. */
 export function useMentionColorViewer() {
   const { user, oxyServices, canUsePrivateApi } = useAuth();
+  const userId = user?.id;
   const { activeSessionId } = useOxy();
   const [, refreshAtExpiry] = useReducer((version: number) => version + 1, 0);
   const query = useQuery({
-    queryKey: viewerQueryKeys.mentionPersonalization(user?.id, activeSessionId, canUsePrivateApi),
-    enabled: canUsePrivateApi && !!user?.id && !!activeSessionId,
+    queryKey: viewerQueryKeys.mentionPersonalization(userId, activeSessionId, canUsePrivateApi),
+    enabled: canUsePrivateApi && !!userId && !!activeSessionId,
     queryFn: async () => {
-      const subject = user!.id;
+      if (!userId) throw new Error('Personalization subject unavailable');
       const result = await oxyServices.users.me({ cache: false });
-      if (result.id !== subject) throw new Error('Personalization subject changed');
+      if (result.id !== userId) throw new Error('Personalization subject changed');
       return result;
     },
     staleTime: 0,
     gcTime: 0,
     retry: false,
-    refetchInterval: 15000,
+    refetchInterval: ({ state }) => {
+      // Recheck active grants and recover failed reads promptly. A confirmed
+      // denial can wait longer for new grants: focus, settings visits and
+      // Mention Plus purchases already trigger a fresh read.
+      if (state.status !== 'success' || !state.data || state.data.id !== userId) {
+        return GRANT_REFRESH_MS;
+      }
+      return colorViewerForUser(state.data).mentionMono ? GRANT_REFRESH_MS : DENIED_REFRESH_MS;
+    },
     refetchOnWindowFocus: 'always',
   });
   // Missing or failed authority never retains a premium selection.

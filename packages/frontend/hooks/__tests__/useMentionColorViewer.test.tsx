@@ -8,13 +8,23 @@ let mockAuth = {
   activeSessionId: 'session-a',
 };
 let mockQuery: { data?: unknown; isError: boolean } = { isError: false };
-let mockOptions: any;
+type QueryState = { status: 'pending' | 'error' | 'success'; data?: unknown };
+interface QueryOptions {
+  queryKey: readonly unknown[];
+  gcTime: number;
+  staleTime: number;
+  enabled: boolean;
+  queryFn: () => Promise<unknown>;
+  refetchInterval: (entry: { state: QueryState }) => number;
+  refetchOnWindowFocus: string;
+}
+let mockOptions: QueryOptions;
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ ...mockAuth, oxyServices: { users: { me: mockMe } } }),
   useOxy: () => mockAuth,
 }));
 jest.mock('@tanstack/react-query', () => ({
-  useQuery: (options: unknown) => {
+  useQuery: (options: QueryOptions) => {
     mockOptions = options;
     return mockQuery;
   },
@@ -114,6 +124,32 @@ describe('Mention capability read isolation', () => {
     act(() => renderer.update(<Probe />));
     expect(mockOptions.enabled).toBe(false);
     expect(viewer.mentionMono).toBe(false);
+  });
+
+  it('only slows background polling after a successful denial for the active account', () => {
+    act(() => {
+      renderer = TestRenderer.create(<Probe />);
+    });
+    const intervalFor = (state: QueryState) => mockOptions.refetchInterval({ state });
+    const data = (id: string, allowed: boolean, expiresAt: string | null = null) => ({
+      id,
+      personalization: { mentionMono: { allowed, expiresAt } },
+    });
+
+    expect(intervalFor({ status: 'pending' })).toBe(15_000);
+    expect(intervalFor({ status: 'error', data: data('a', true) })).toBe(15_000);
+    expect(intervalFor({ status: 'success', data: data('b', false) })).toBe(15_000);
+    expect(intervalFor({ status: 'success', data: data('a', true) })).toBe(15_000);
+    expect(intervalFor({ status: 'success', data: data('a', false) })).toBe(60_000);
+    expect(intervalFor({ status: 'success', data: { id: 'a' } })).toBe(60_000);
+    expect(
+      intervalFor({
+        status: 'success',
+        data: data('a', true, new Date(Date.now() - 1).toISOString()),
+      }),
+    ).toBe(60_000);
+    expect(mockOptions.refetchOnWindowFocus).toBe('always');
+    expect(mockOptions.staleTime).toBe(0);
   });
 
   it('does not render or schedule a timer for a grant without an expiry', () => {
