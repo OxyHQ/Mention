@@ -40,6 +40,7 @@ import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import { usePostInteractions } from './postInteractions';
 import { showRepostMenu } from './showRepostMenu';
+import { benchRowHeight, useBenchPostItem } from '@/components/bench/feedBenchCounters';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
 import { useColorTokens } from '@oxy.so/bloom/theme';
@@ -198,6 +199,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   // instantiated per row; each command resolves the post when pressed.
   const interactions = usePostInteractions();
   const postId = post?.id;
+  useBenchPostItem(postId);
   // The article modal is held as "the post it is open FOR", not as a bare
   // boolean: FlashList reuses this component instance for a different post
   // when a cell is recycled, and a modal open for one post must not show up
@@ -1009,11 +1011,13 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const postBody = (
     <>
       {spoilerText ? (
-        <ContentWarning
-          text={spoilerText}
-          revealed={isContentWarningOpen}
-          onToggle={toggleContentWarning}
-        />
+        <View onLayout={benchRowHeight(isContentWarningOpen ? 'cw-open' : 'cw-closed', postId)}>
+          <ContentWarning
+            text={spoilerText}
+            revealed={isContentWarningOpen}
+            onToggle={toggleContentWarning}
+          />
+        </View>
       ) : null}
       {content.title && !isContentGated ? (
         <BloomText
@@ -1272,7 +1276,10 @@ const PostItemContent: React.FC<PostItemProps> = ({
               {communityNote?.status === 'shown' && !isNested && !isContentGated && (
                 // Below everything the author posted, above the actions: the
                 // note is context ABOUT the post, never part of it.
-                <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
+                <View
+                  style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}
+                  onLayout={benchRowHeight('community-note', postId)}
+                >
                   <CommunityNoteCard note={communityNote} onPressAbout={openCommunityNoteAbout} />
                 </View>
               )}

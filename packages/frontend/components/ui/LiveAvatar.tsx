@@ -4,6 +4,7 @@ import type { AvatarProps } from '@oxy.so/bloom/avatar';
 import { AccountAvatar } from './AccountAvatar';
 import { useLiveUser } from '@/stores/livePresenceStore';
 import { useRouter } from '@/lib/navigation/router';
+import { benchCountLiveAvatar } from '@/components/bench/feedBenchCounters';
 
 export interface LiveAvatarProps extends AvatarProps {
   /**
@@ -25,6 +26,7 @@ export interface LiveAvatarProps extends AvatarProps {
  * explicit `live` prop still wins over the derived state.
  */
 export function LiveAvatar({ userId, onPress, live, liveLabel, ...rest }: LiveAvatarProps) {
+  benchCountLiveAvatar();
   const router = useRouter();
   const { t } = useTranslation();
   const { isLive, roomId } = useLiveUser(userId);

@@ -39,6 +39,7 @@ import {
   feedRowStyles,
 } from './feedRows';
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
+import { benchCountRow, benchScrollOffset } from '@/components/bench/feedBenchCounters';
 import { NewPostsPill } from './NewPostsPill';
 
 // FlashList v2 auto-measures every row, so no estimate is needed. `drawDistance`
@@ -370,6 +371,7 @@ const Feed = (props: FeedProps) => {
   // Memoize renderPostItem to prevent recreating on every render
   const renderPostItem = useCallback(
     ({ item: row }: { item: NativeFeedRow; index: number }) => {
+      benchCountRow();
       // An auxiliary row (sticky header, a profile's pinned post) IS a real list
       // row, so the list reports whether it is on screen — but the players inside
       // it are keyed by post id, which this list cannot know. Scope the subtree to
@@ -501,6 +503,7 @@ const Feed = (props: FeedProps) => {
   const reportScrollOffset = useCallback(
     (offsetY: number) => {
       if (scrollEnabled === false || !isVisible) return;
+      benchScrollOffset(offsetY);
       setFeedScrollOffset(feedState.feedScrollKey, offsetY);
       scrollOffsetRef.current = offsetY;
       syncHeaderOnScreen();
