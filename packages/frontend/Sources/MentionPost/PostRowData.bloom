@@ -66,6 +66,8 @@ struct ItemLink: Equatable {
   var image: String? = none
   /// The address as the body wrote it: the body leaves it out (`withoutCardLinks`).
   var source: String = ""
+  /// The title is the document's own (not the address standing in for one).
+  var titled: Bool = false
 }
 
 /// A picture, a GIF or a video below the text.
@@ -273,6 +275,7 @@ func itemCard(_ runs: [ItemRun], _ documents: [Document], quoted: [String]) -> I
     description: document?.description,
     image: document?.imageUrl,
     source: firstURL ?? "",
+    titled: !(document?.title ?? "").isEmpty,
   )
 }
 
@@ -376,6 +379,9 @@ struct ItemData: Equatable {
   var runs: [ItemRun] = []
   var media: [ItemMedia] = []
   var link: ItemLink? = none
+  /// The link plays inline (`PostAttachmentExternalEmbed`): the row's only attachment, not
+  /// sensitive. The reader's choice for its provider is the caller's (`hiddenEmbeds`).
+  var embed: ItemEmbed? = none
   var quote: ItemQuote? = none
   /// The post's article (`PostAttachmentArticle`): its title and body.
   var article: PostArticleContent? = none
@@ -426,6 +432,7 @@ struct ItemData: Equatable {
       a.runs == b.runs &&
       a.media == b.media &&
       a.link == b.link &&
+      a.embed == b.embed &&
       a.quote == b.quote &&
       a.quoteGone == b.quoteGone &&
       a.article?.articleId == b.article?.articleId &&
@@ -527,6 +534,11 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
     let titled = !(article.title ?? "").trimmingStart().trimmingEnd().isEmpty
     let bodied = !(article.body ?? "").trimmingStart().trimmingEnd().isEmpty
     if titled || bodied { row.article = article }
+  }
+  // PostAttachmentsRow plays the link inline only when it is the row's only item.
+  if let link = card {
+    let alone = row.media.isEmpty && !row.fetchesCard && row.poll == none && row.article == none
+    if alone && !row.sensitive { row.embed = itemEmbed(link.url) }
   }
   row.quoteGone = post.quotedPostUnavailable ?? false
   if let quoted = post.quotedPost {
