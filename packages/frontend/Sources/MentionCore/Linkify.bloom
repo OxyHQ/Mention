@@ -1,90 +1,290 @@
-// Text as `LinkifiedText` segments it (`components/common/LinkifiedText.tsx`), as pure Bloom: the
-// same file on the web and on Android. Addresses open outside; mentions, hashtags and cashtags
-// open the app's own paths. A post's body (MentionPost's PostItem) and a profile's bio draw it.
+// Text as `LinkifiedText` cuts it (`components/common/LinkifiedText.tsx` over `scanLinkifyEntities`),
+// as pure Bloom: the same file on the web and on Android, held to the TS by
+// `utils/__tests__/linkifyBloom.test.ts`. The scan is `scanTextEntities`'s regex for the kinds a
+// reading surface links (`mentionDisplay`, `federatedHandle`, `url`, `hashtag`, `cashtag`), written
+// out character by character: at each position the alternatives are tried in the regex's order,
+// the leftmost match wins, and scanning resumes after it. A bare `@name` stays prose on purpose
+// (`linkifyPattern.ts`: it would name whoever holds that name here).
 
-/// A run of text: plain (`kind` empty), an address (`url`, `href` the address), a place of the app
-/// (`route`, `href` its path: `/@name`, `/hashtag/tag`, `/search/$TAG`), or a caller's own kind
-/// (`more`, a "Read more" at the end).
+/// A run of text: plain (`kind` empty), an address (`url`, `href` the address to open), a place of
+/// the app (`route`, `href` its path: `/@name`, `/hashtag/tag`, `/search/%24TAG`,
+/// `/mention?uri=…`), or a caller's own kind (`more`, a "Read more" at the end).
 public struct LinkRun: Equatable {
   public let text: String
   public var kind: String = ""
   public var href: String = ""
 }
 
-/// A character a handle runs on (`@name`, `@name@host.social`), a tag's, or a cashtag's.
-func linkRunsOn(_ c: Character, _ sigil: Character) -> Bool {
-  if c.isLetter || c.isNumber || c == "_" { return true }
-  if sigil == "@" { return c == "." || c == "-" || c == "@" }
-  return false
+/// The hosts that serve this app's own profile pages (`OWN_PROFILE_HOSTS`: the public instance's
+/// web hosts): a URL naming a profile on one of them reads as the mention it is.
+let linkOwnHosts: [String] = ["mention.earth", "mention.org"]
+
+/// A letter, number or `_` (`HASHTAG_CONTINUE_CLASS`): what a tag runs on, and what may not stand
+/// right before a sigil.
+func linkContinues(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
+
+/// What a handle's local part and host run on (`HANDLE_BODY_SOURCE`).
+func linkHandleChar(_ c: Character) -> Bool { linkContinues(c) || c == "." || c == "-" }
+
+func linkUpperASCII(_ c: Character) -> Bool { "ABCDEFGHIJKLMNOPQRSTUVWXYZ".contains("\(c)") }
+
+/// The characters `from..<to` as text.
+func linkSpan(_ chars: [Character], _ from: Int, _ to: Int) -> String {
+  var out = ""
+  var i = from
+  while i < to {
+    out = out + chars[i]
+    i = i + 1
+  }
+  return out
 }
 
-/// The punctuation a link or a handle does not end on (`trimUrlTrailingPunctuation`).
-func linkTrailing(_ c: Character) -> Bool {
-  c == "." ||
-    c == "," ||
-    c == "!" ||
-    c == "?" ||
-    c == ":" ||
-    c == ";" ||
-    c == ")" ||
-    c == "'" ||
-    c == "\"" ||
-    c == "-"
+/// Whether `chars` spell `word` from `at`.
+func linkHas(_ chars: [Character], _ at: Int, _ word: String) -> Bool {
+  var i = at
+  for c in word.characters {
+    if i >= chars.count || chars[i] != c { return false }
+    i = i + 1
+  }
+  return true
 }
 
-/// `text`'s runs as `LinkifiedText` segments it: addresses (`url`, opened outside), mentions,
-/// tags and cashtags (`route`, the app's paths), the rest plain.
+/// The first `target` at or after `from`, or -1.
+func linkFind(_ chars: [Character], _ from: Int, _ target: Character) -> Int {
+  var i = from
+  while i < chars.count {
+    if chars[i] == target { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+/// `url` without the punctuation that only trailed it (`trimUrlTrailingPunctuation`): a closing
+/// bracket goes only when unbalanced.
+func linkTrimURL(_ raw: [Character]) -> Int {
+  var end = raw.count
+  while end > 0 {
+    let c = raw[end - 1]
+    if c == ")" || c == "]" {
+      let opener: Character = c == ")" ? "(" : "["
+      var closes = 0
+      var opens = 0
+      var i = 0
+      while i < end {
+        if raw[i] == c { closes = closes + 1 }
+        if raw[i] == opener { opens = opens + 1 }
+        i = i + 1
+      }
+      if closes <= opens { break }
+    } else if !".,;:!?\"'’”»".contains("\(c)") {
+      break
+    }
+    end = end - 1
+  }
+  return end
+}
+
+/// An address as it opens (`toOpenableUrl`): a bare `www.` one over https.
+func linkOpenable(_ url: String) -> String {
+  let lower = url.lowercased()
+  if lower.hasPrefix("http://") || lower.hasPrefix("https://") { return url }
+  return "https://\(url)"
+}
+
+/// A handle as a profile route reads it (`getNormalizedUserHandle({ username })`): trimmed, its
+/// leading `@`s dropped; none when empty or when it holds `/`, `?` or `#`.
+func linkHandle(_ value: String) -> String? {
+  var handle = value.trimmed()
+  while handle.hasPrefix("@") { handle = handle.dropFirst() }
+  if handle.isEmpty || handle.contains("/") || handle.contains("?") || handle.contains("#") {
+    return none
+  }
+  return handle
+}
+
+/// The handle a URL names when it is a profile page on this app's own hosts
+/// (`ownProfileLinkHandle`: `/@name` or `/ap/users/name`), else none.
+func linkOwnProfile(_ url: String) -> String? {
+  guard let parsed = URL(string: linkOpenable(url)) else { return none }
+  let scheme = parsed.scheme.lowercased()
+  if scheme != "https" && scheme != "http" && scheme != "https:" && scheme != "http:" {
+    return none
+  }
+  var host = parsed.host.lowercased()
+  if host.hasPrefix("www.") { host = host.dropFirst(4) }
+  if !linkOwnHosts.contains(host) { return none }
+  var path = parsed.path
+  if path.hasSuffix("/") { path = path.dropLast() }
+  var segment = ""
+  if path.hasPrefix("/@") {
+    segment = path.dropFirst(2)
+  } else if path.hasPrefix("/ap/users/") {
+    segment = path.dropFirst(10)
+  } else {
+    return none
+  }
+  if segment.isEmpty || segment.contains("/") { return none }
+  var handle = percentDecoded(segment).trimmed()
+  while handle.hasPrefix("@") { handle = handle.dropFirst() }
+  handle = handle.trimmed()
+  if handle.isEmpty || handle.contains("/") || handle.contains("?") || handle.contains("#") {
+    return none
+  }
+  return handle
+}
+
+/// A match: the characters `start..<end` it took, as runs (an entity and the plain around it).
+struct LinkMatch: Equatable {
+  let end: Int
+  let runs: [LinkRun]
+}
+
+/// `[@Label](target)` at `at` (`mentionDisplay`): the label, opening the handle's profile, or a
+/// remote account by its address (`/mention?uri=`).
+func linkMentionDisplay(_ chars: [Character], _ at: Int) -> LinkMatch? {
+  if !linkHas(chars, at, "[@") { return none }
+  let close = linkFind(chars, at + 2, "]")
+  if close <= at + 2 || close + 1 >= chars.count || chars[close + 1] != "(" { return none }
+  let targetEnd = linkFind(chars, close + 2, ")")
+  if targetEnd <= close + 2 { return none }
+  let label = linkSpan(chars, at + 2, close)
+  let target = linkSpan(chars, close + 2, targetEnd)
+  let lower = target.lowercased()
+  if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
+    let run = LinkRun(text: label, kind: "route", href: "/mention?uri=\(percentEncoded(target))")
+    return LinkMatch(end: targetEnd + 1, runs: [run])
+  }
+  if let handle = linkHandle(target) {
+    return LinkMatch(
+      end: targetEnd + 1,
+      runs: [LinkRun(text: label, kind: "route", href: "/@\(handle)")],
+    )
+  }
+  return LinkMatch(end: targetEnd + 1, runs: [LinkRun(text: label)])
+}
+
+/// An address at `at` (`url`): `http(s)://` or `www.` and what follows up to whitespace, less the
+/// punctuation that trailed it. One naming a profile here is that mention (`@name`).
+func linkURL(_ chars: [Character], _ at: Int) -> LinkMatch? {
+  var rest = -1
+  if linkHas(chars, at, "https://") {
+    rest = at + 8
+  } else if linkHas(chars, at, "http://") {
+    rest = at + 7
+  } else if linkHas(chars, at, "www.") {
+    rest = at + 4
+  }
+  if rest < 0 || rest >= chars.count || chars[rest].isWhitespace { return none }
+  var end = rest
+  while end < chars.count && !chars[end].isWhitespace { end = end + 1 }
+  var raw: [Character] = []
+  var i = at
+  while i < end {
+    raw.append(chars[i])
+    i = i + 1
+  }
+  let kept = linkTrimURL(raw)
+  let url = linkSpan(chars, at, at + kept)
+  let trailing = linkSpan(chars, at + kept, end)
+  var runs: [LinkRun] = []
+  if let handle = linkOwnProfile(url) {
+    runs.append(LinkRun(text: "@\(handle)", kind: "route", href: "/@\(handle)"))
+  } else {
+    runs.append(LinkRun(text: url, kind: "url", href: linkOpenable(url)))
+  }
+  if !trailing.isEmpty { runs.append(LinkRun(text: trailing)) }
+  return LinkMatch(end: end, runs: runs)
+}
+
+/// A tag, a cashtag or a two-part handle whose sigil is at `at`.
+func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
+  let n = chars.count
+  if at >= n { return none }
+  let c = chars[at]
+  if c == "#" {
+    // `#` and a letter, then letters, numbers and `_`.
+    if at + 1 >= n || !chars[at + 1].isLetter { return none }
+    var end = at + 2
+    while end < n && linkContinues(chars[end]) { end = end + 1 }
+    let tag = linkSpan(chars, at + 1, end)
+    let run = LinkRun(text: "#\(tag)", kind: "route", href: "/hashtag/\(percentEncoded(tag))")
+    return LinkMatch(end: end, runs: [run])
+  }
+  if c == "$" {
+    // `$` and one to six capitals, then maybe `.` and one or two (`$BRK.B`).
+    var end = at + 1
+    while end < n && end < at + 7 && linkUpperASCII(chars[end]) { end = end + 1 }
+    if end == at + 1 { return none }
+    if end + 1 < n && chars[end] == "." && linkUpperASCII(chars[end + 1]) {
+      end = end + 2
+      if end < n && linkUpperASCII(chars[end]) { end = end + 1 }
+    }
+    let tag = linkSpan(chars, at + 1, end)
+    let run = LinkRun(text: "$\(tag)", kind: "route", href: "/search/\(percentEncoded("$\(tag)"))")
+    return LinkMatch(end: end, runs: [run])
+  }
+  if c == "@" {
+    // `@local@host.tld`: the host needs a dot with a character on each side; its trailing dots
+    // and hyphens are prose.
+    var local = at + 1
+    while local < n && linkHandleChar(chars[local]) { local = local + 1 }
+    if local == at + 1 || local >= n || chars[local] != "@" { return none }
+    var end = local + 1
+    while end < n && linkHandleChar(chars[end]) { end = end + 1 }
+    var dotted = false
+    var i = local + 2
+    while i < end - 1 {
+      if chars[i] == "." { dotted = true }
+      i = i + 1
+    }
+    if !dotted { return none }
+    var kept = end
+    while kept > local + 1 && (chars[kept - 1] == "." || chars[kept - 1] == "-") { kept = kept - 1 }
+    let domain = linkSpan(chars, local + 1, kept)
+    if !domain.contains(".") {
+      return LinkMatch(end: end, runs: [LinkRun(text: linkSpan(chars, at, end))])
+    }
+    let value = "\(linkSpan(chars, at + 1, local))@\(domain)"
+    var runs = [LinkRun(text: "@\(value)", kind: "route", href: "/@\(value)")]
+    if kept < end { runs.append(LinkRun(text: linkSpan(chars, kept, end))) }
+    return LinkMatch(end: end, runs: runs)
+  }
+  return none
+}
+
+/// `text`'s runs as `LinkifiedText` cuts it: addresses (`url`, opened outside), mentions, tags and
+/// cashtags (`route`, the app's paths), the rest plain, with adjacent plain text as one run.
 public func linkifyRuns(_ text: String) -> [LinkRun] {
-  var out: [LinkRun] = []
-  var plain = ""
   let chars = text.characters
   let n = chars.count
-  var i = 0
-  while i < n {
-    let c = chars[i]
-    let starts = i == 0 || chars[i - 1].isWhitespace || chars[i - 1] == "("
-    if starts && (c == "@" || c == "#" || c == "$") {
-      var j = i + 1
-      var word = ""
-      while j < n && linkRunsOn(chars[j], c) {
-        word = word + chars[j]
-        j = j + 1
-      }
-      while word.count > 0 && linkTrailing(word.characters.last ?? "") { word = word.dropLast() }
-      let lettered = (word.characters.first ?? "").isLetter
-      if word.count > 0 && (c != "$" || lettered) {
-        if !plain.isEmpty { out.append(LinkRun(text: plain)) }
-        plain = ""
-        let href = c == "@" ? "/@\(word)" : (c == "#" ? "/hashtag/\(word)" : "/search/$\(word)")
-        out.append(LinkRun(text: "\(c)\(word)", kind: "route", href: href))
-        i = i + 1 + word.characters.count
-        continue
-      }
+  var out: [LinkRun] = []
+  var plain = ""
+  var p = 0
+  while p < n {
+    var found: LinkMatch? = linkMentionDisplay(chars, p) ?? linkURL(chars, p)
+    var lead = ""
+    if found == none && p == 0 { found = linkSigil(chars, 0) }
+    if found == none && !linkContinues(chars[p]) {
+      // The sigil's boundary (`[^continue]`) is prose before it.
+      found = linkSigil(chars, p + 1)
+      if found != none { lead = "\(chars[p])" }
     }
-    if starts && c == "h" {
-      var probe = ""
-      var k = i
-      while k < n && k < i + 8 {
-        probe = probe + chars[k]
-        k = k + 1
-      }
-      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
-        var j = i
-        var link = ""
-        while j < n && !chars[j].isWhitespace {
-          link = link + chars[j]
-          j = j + 1
+    if let m = found {
+      plain = plain + lead
+      for r in m.runs {
+        if r.kind.isEmpty {
+          plain = plain + r.text
+        } else {
+          if !plain.isEmpty { out.append(LinkRun(text: plain)) }
+          plain = ""
+          out.append(r)
         }
-        while link.count > 0 && linkTrailing(link.characters.last ?? "") { link = link.dropLast() }
-        if !plain.isEmpty { out.append(LinkRun(text: plain)) }
-        plain = ""
-        out.append(LinkRun(text: link, kind: "url", href: link))
-        i = i + link.characters.count
-        continue
       }
+      p = m.end
+    } else {
+      plain = plain + chars[p]
+      p = p + 1
     }
-    plain = plain + c
-    i = i + 1
   }
   if !plain.isEmpty { out.append(LinkRun(text: plain)) }
   return out

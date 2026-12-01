@@ -1,0 +1,109 @@
+import { getNormalizedUserHandle } from '@oxy.so/core';
+import { toOpenableUrl, trimUrlTrailingPunctuation } from '@mention/shared-types/textEntities';
+
+import { linkifyRuns } from '@/Sources/MentionCore/Linkify.bloom';
+import { scanLinkifyEntities } from '../linkifyPattern';
+
+// MentionCore's TS-free Linkify (a bio and a post body on Android) must cut a text into the same runs
+// LinkifiedText draws on the web: the same words pressable, each opening the same place.
+type Run = { text: string; kind: string; href: string };
+
+/** The runs `components/common/LinkifiedText.tsx` draws for `text`, as LinkRun values. */
+function tsRuns(text: string): Run[] {
+  const out: Run[] = [];
+  const plain = (t: string) => {
+    if (t) out.push({ text: t, kind: '', href: '' });
+  };
+  let last = 0;
+  for (const e of scanLinkifyEntities(text)) {
+    plain(text.slice(last, e.start));
+    last = e.end;
+    if (e.kind === 'mentionDisplay') {
+      const source = /^https?:\/\//i.test(e.value);
+      const handle = source
+        ? undefined
+        : (getNormalizedUserHandle({ username: e.value }) ?? undefined);
+      const href = source
+        ? `/mention?uri=${encodeURIComponent(e.value)}`
+        : handle
+          ? `/@${handle}`
+          : '';
+      out.push({ text: String(e.label ?? e.raw), kind: href ? 'route' : '', href });
+    } else if (e.kind === 'federatedHandle') {
+      out.push({ text: e.raw, kind: 'route', href: `/@${e.value}` });
+    } else if (e.kind === 'url') {
+      const { url, trailing } = trimUrlTrailingPunctuation(e.value);
+      out.push({ text: url, kind: 'url', href: toOpenableUrl(url) });
+      plain(trailing);
+    } else if (e.kind === 'hashtag') {
+      out.push({ text: e.raw, kind: 'route', href: `/hashtag/${encodeURIComponent(e.value)}` });
+    } else if (e.kind === 'cashtag') {
+      out.push({
+        text: e.raw,
+        kind: 'route',
+        href: `/search/${encodeURIComponent(`$${e.value}`)}`,
+      });
+    }
+  }
+  plain(text.slice(last));
+  return merged(out);
+}
+
+/** Adjacent plain runs as one: either side may split prose without drawing it differently. */
+function merged(runs: Run[]): Run[] {
+  const out: Run[] = [];
+  for (const r of runs) {
+    const prev = out[out.length - 1];
+    if (prev && prev.kind === '' && r.kind === '') prev.text += r.text;
+    else out.push({ ...r });
+  }
+  return out;
+}
+
+const INPUTS: string[] = [
+  '',
+  'plain words only',
+  'hello @alice',
+  'hello @alice.',
+  'hi @alice@mastodon.social!',
+  '(@bob@example.com)',
+  'email me at me@example.com',
+  'see https://example.com/a?b=1.',
+  'see http://example.com, then more',
+  'www.example.com/path',
+  'visit example.com today',
+  'https://mention.earth/@alice',
+  'https://mention.org/@alice.',
+  '#bloom and #Bloom2026',
+  'a#b is not a tag',
+  '#café #日本語',
+  '#100',
+  '$AAPL is up, $5 is not',
+  '$tsla',
+  '[@Alice](alice) said hi',
+  '[@Remote](https://example.social/users/r) wrote',
+  'line one\n@carol@x.y line two',
+  'trailing https://example.com/x).',
+  "quote 'https://example.com/q'",
+  'two links https://a.com https://b.com',
+  'unicode @ñandú@host.es',
+  'ends with #',
+  '@',
+  'https://',
+];
+
+describe('MentionCore linkifyRuns', () => {
+  it.each(INPUTS.map((text) => [JSON.stringify(text), text]))(
+    '%s cuts as LinkifiedText',
+    (_, text) => {
+      const bloom = merged(
+        (linkifyRuns(text) as Array<{ text: string; kind?: string; href?: string }>).map((r) => ({
+          text: r.text,
+          kind: r.kind ?? '',
+          href: r.href ?? '',
+        })),
+      );
+      expect(bloom).toEqual(tsRuns(text));
+    },
+  );
+});
