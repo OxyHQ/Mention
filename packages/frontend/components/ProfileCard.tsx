@@ -215,7 +215,7 @@ export function ProfileCard({
         kind={resolved.kind}
         style={IDENTITY_STYLE}
       />), Embed(meta ? (
-        toElement(LText(meta).font('14').leading('18px').foreground('muted').lines(1))
+        toElement(LText(Embed(meta)).font('14').leading('18px').foreground('muted').lines(1))
       ) : null), Embed(resolved.description ? (
         toElement(LText(resolved.description).font('14').leading('20px').foreground('muted').lines(2))
       ) : null)).flex('1').spacing('2xs').allowsHitTesting(false))

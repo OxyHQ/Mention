@@ -368,9 +368,10 @@ it('aligns focused actions with the full-width text and keeps them before metada
   const feedActions = host(feed, 'PostActions');
   const detailActions = host(detail, 'PostActions');
   expect(feedActions.parent?.props.style).toEqual({ paddingLeft: 64, paddingRight: 12 });
-  // The body's inset, as a `paddingHorizontal` or as the language's two edges.
-  const inset = (style: { paddingHorizontal?: number; paddingLeft?: number } | undefined) =>
-    style?.paddingHorizontal ?? style?.paddingLeft;
+  // The body's inset, as a `paddingHorizontal` or as the language's leading and trailing edges.
+  const inset = (
+    style: { paddingHorizontal?: number; paddingLeft?: number; paddingStart?: number } | undefined,
+  ) => style?.paddingHorizontal ?? style?.paddingStart ?? style?.paddingLeft;
   const bodyInset = inset(host(detail, 'PostContentText').parent?.props.style);
   expect(detailActions.parent?.props.style).toEqual({
     paddingLeft: bodyInset,

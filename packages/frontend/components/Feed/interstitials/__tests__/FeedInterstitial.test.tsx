@@ -676,7 +676,15 @@ function renderedText(renderer: TestRenderer.ReactTestRenderer): string[] {
  * catches the host view each one renders).
  */
 function pressables(renderer: TestRenderer.ReactTestRenderer): ReactTestInstance[] {
-  return renderer.root.findAllByType(TouchableOpacity);
+  // A PressableScale (mocked as a TouchableOpacity), or a language view's press (`.onPress(…)`),
+  // which React Native's Pressable draws.
+  const language = renderer.root.findAll(
+    (node) =>
+      typeof node.type !== 'string' &&
+      (node.type as { displayName?: string; name?: string }).displayName === 'Pressable' &&
+      !('forwardedRef' in node.props),
+  );
+  return [...renderer.root.findAllByType(TouchableOpacity), ...language];
 }
 
 /** The dismiss control for one suggestion, found by its accessible name. */
