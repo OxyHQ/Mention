@@ -2,7 +2,7 @@ import { handleKey } from '@mention/shared-types/handle';
 import { useDebouncedCallback } from '@oxy.so/bloom/hooks';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FeedSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -73,7 +73,7 @@ import { ExternalActorFollowButton } from '@/components/search/ExternalActorFoll
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { Error } from '@/components/Error';
+import { Error } from '@/components/Error.bloom';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
@@ -84,7 +84,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
 import { trustScoreOf } from '@/utils/trustScore';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
 type SearchTab = 'all' | ResultTab;
@@ -1336,16 +1336,16 @@ function SearchIndex() {
             );
           }
           if (item.state === 'error') {
-            return (
-              <Error
-                title={t('search.error.title', 'Search failed')}
-                message={t(
+            return toElement(
+              Error({
+                title: t('search.error.title', 'Search failed'),
+                message: t(
                   'search.error.message',
                   "We couldn't complete that search. Check your connection and try again.",
-                )}
-                onRetry={retrySearch}
-                hideBackButton
-              />
+                ),
+                onRetry: retrySearch,
+                hideBackButton: true,
+              }),
             );
           }
           // A resolved cross-network actor is a normal row, so it keeps the
@@ -1559,9 +1559,5 @@ function SearchIndex() {
 }
 
 export default function AvailableSearchIndex() {
-  return (
-    <SupervisedFeatureGate>
-      <SearchIndex />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<SearchIndex />) }));
 }

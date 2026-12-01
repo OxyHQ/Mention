@@ -1,7 +1,7 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
@@ -32,7 +32,7 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 
 import { SEO } from '@/components/SEO';
 import { requestSettings } from '@/components/settings/settingsRoutes';
-import type { BloomIcon } from '@/components/settings/RowIcon';
+import type { BloomIcon } from '@/components/settings/RowIcon.bloom';
 
 import { customFeedsService } from '@/services/customFeedsService';
 import { useFeedPreferences } from '@/hooks/useFeedPreferences';
@@ -42,7 +42,7 @@ import { formatCompactNumber } from '@/utils/formatNumber';
 import { foldSearchText } from '@/utils/foldSearchText';
 import { logger } from '@oxy.so/core/logger';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * Live trends offered on this screen.
@@ -614,9 +614,5 @@ const styles = StyleSheet.create({
 });
 
 export default function AvailableFeedsScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <FeedsScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<FeedsScreen />) }));
 }

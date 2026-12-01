@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useMemo, type ReactNode } from 'react';
 import { useLocalSearchParams } from '@/lib/navigation/router';
@@ -94,15 +94,15 @@ export default function ChannelInsightsScreen() {
 
   let content: ReactNode;
   if (!isAuthenticated) {
-    content = (
-      <SignInEmptyState
-        illustration="analytics"
-        label={t('channels.signInRequired', { defaultValue: 'Sign in to manage your channels' })}
-        description={t('channels.signInRequiredDesc', {
+    content = toElement(
+      SignInEmptyState({
+        illustration: 'analytics',
+        label: t('channels.signInRequired', { defaultValue: 'Sign in to manage your channels' }),
+        description: t('channels.signInRequiredDesc', {
           defaultValue:
             'A channel is an account people follow without following the people who write for it.',
-        })}
-      />
+        }),
+      }),
     );
   } else if (!readsReady || accountsPending) {
     content = <InsightsSkeleton />;

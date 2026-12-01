@@ -1,0 +1,55 @@
+import { useRouter } from "@/lib/navigation/router"
+import { RiArrowLeftLine } from "@oxy.so/bloom/icons/RiArrowLeftLine"
+import { useContentSafeAreaInsets } from "@oxy.so/bloom/layout"
+import { View, type ViewStyle } from "react-native"
+
+/// A whole screen that failed to load: the shared EmptyState in its error form
+/// — the "could not load" sticker, a retry — with a quieter way back beneath it.
+public struct Error: View {
+  var title: String? = none
+  var message: String? = none
+  var onRetry: (() -> Promise<Unit>?)? = none
+  var onGoBack: (() -> Unit)? = none
+  var hideBackButton: Bool = false
+  var sideBorders: Bool? = none
+  var style: ViewStyle? = none
+  let titleOrDefault = title ?? "Something went wrong"
+  let messageOrDefault = message ?? "An unexpected error occurred. Please try again."
+  let router = useRouter()
+  let insets = useContentSafeAreaInsets()
+
+  func handleGoBack() {
+    if let onGoBack = onGoBack {
+      onGoBack()
+    } else if router.canGoBack() {
+      router.back()
+    } else {
+      router.push("/")
+    }
+  }
+
+  var body: some View {
+    View(
+      className: "flex-1 justify-center items-center py-8 px-6",
+      style: [{ paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32 }, style],
+    ) {
+      EmptyState(
+        error: {
+          title: titleOrDefault,
+          message: messageOrDefault,
+          onRetry: onRetry != none ? {
+            let pending = onRetry()
+            if let pending = pending { try await pending }
+          } : none,
+        },
+        footer: hideBackButton ? none : (Button {
+          Icon(RiArrowLeftLine)
+          Text(router.canGoBack() ? "Go back" : "Go home")
+        }
+          .style("subtle")
+          .tint("neutral")
+          .onPress(handleGoBack)),
+      )
+    }
+  }
+}

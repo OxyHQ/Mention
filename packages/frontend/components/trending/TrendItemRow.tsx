@@ -13,7 +13,7 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { WidgetItemMenu, type WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
 import type { Trend } from '@/interfaces/Trend';
-import type { BloomIcon } from '@/components/settings/RowIcon';
+import type { BloomIcon } from '@/components/settings/RowIcon.bloom';
 import { getTrendBadge } from './trendBadge';
 
 /** Faces shown beside a trend. Matches what the server stores per trend. */

@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -267,14 +267,16 @@ export default function BlockedUsersScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('settings.privacy.blocked.signInRequired', {
-            defaultValue: 'Sign in to manage blocked accounts',
-          })}
-          description={t('settings.privacy.blocked.signInRequiredDesc', {
-            defaultValue: 'You can block or unblock people once signed in.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.privacy.blocked.signInRequired', {
+              defaultValue: 'Sign in to manage blocked accounts',
+            }),
+            description: t('settings.privacy.blocked.signInRequiredDesc', {
+              defaultValue: 'You can block or unblock people once signed in.',
+            }),
+          }),
+        )}
       </View>
     );
   }
