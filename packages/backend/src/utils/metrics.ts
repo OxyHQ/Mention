@@ -337,6 +337,21 @@ const DEFINITIONS = {
     help: 'Derived feed view and skip signals',
     labelNames: ['signal', 'descriptor'],
   },
+  feed_video_playback_total: {
+    kind: 'counter',
+    help: 'Foreground video exposures and playback outcomes by surface, feed and media duration band',
+    labelNames: ['surface', 'descriptor', 'duration_band', 'outcome'],
+  },
+  feed_video_played_ms: {
+    kind: 'histogram',
+    help: 'First-pass media milliseconds played per foreground video exposure',
+    labelNames: ['surface', 'descriptor', 'duration_band'],
+  },
+  feed_video_watched_ms: {
+    kind: 'histogram',
+    help: 'Actively watched wall-clock milliseconds per foreground video exposure',
+    labelNames: ['surface', 'descriptor', 'duration_band'],
+  },
   feed_report_total: {
     kind: 'counter',
     help: 'Reports originating from feed surfaces',

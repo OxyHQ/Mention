@@ -90,7 +90,7 @@ export default function WatchRoute() {
             </WatchPlayerSurface>
           </View>
           {hasSidebar ? null : <WatchVideoDetails key={post.id} post={post} />}
-          <VideoRecommendations current={post} columns={width >= 600 ? 3 : 2} />
+          <VideoRecommendations postId={post.id} columns={width >= 600 ? 3 : 2} active={focused} />
         </View>
       ) : pending ? (
         <WatchVideoSkeleton showDetails={!hasSidebar} />
