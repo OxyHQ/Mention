@@ -28,6 +28,9 @@ private struct TrendingTopicItem: Codable {
   var firstSeenAt: String? = none
   var status: String? = none
   var actors: [TrendActor]? = none
+  var score: Double? = none
+  var rank: Int? = none
+  var calculatedAt: String? = none
 }
 
 private struct TrendingDayItem: Codable {
@@ -61,6 +64,10 @@ private func topicTrend(_ topic: TrendingTopicItem) -> Trend {
     volume: topic.volume ?? 0,
     momentum: topic.momentum ?? 0,
     direction: trendDirection(topic.momentum ?? 0),
+    hashtag: type == "hashtag" ? "#\(topic.name)" : topic.name,
+    score: topic.score ?? 0,
+    rank: topic.rank ?? 0,
+    created_at: topic.calculatedAt ?? "",
   )
 }
 
