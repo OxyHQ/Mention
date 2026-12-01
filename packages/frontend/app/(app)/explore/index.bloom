@@ -1,0 +1,15 @@
+import { default as Feed } from "@/components/Feed/Feed"
+import { TrendsWidget } from "@/components/widgets/TrendsWidget"
+import { useReselectReloadKey } from "@/hooks/useReselectReloadKey"
+
+/// Explore › All — the default tab (route `/explore`). The "What's trending" strip
+/// rides above the ranked explore feed as the feed's scroll-away header (memoized
+/// for a stable element identity so the Feed doesn't re-render on every parent render).
+public struct ExploreAllScreen: Screen {
+  let trendsHeader = TrendsWidget(variant: "inline")
+  let reloadKey = useReselectReloadKey()
+
+  var body: some View {
+    Feed(type: "explore", listHeaderComponent: trendsHeader, reloadKey: reloadKey).ownScreen()
+  }
+}
