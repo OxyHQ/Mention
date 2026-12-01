@@ -111,6 +111,7 @@ struct PostNameLine: View, Equatable {
         .leading(.close)
         .foregroundStyle(.muted)
         .lineLimit(1)
+        .shrink(.never)
         .padding(.leading, .sm)
       }
       if edited { Icon(.pencil).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
@@ -399,14 +400,24 @@ struct PostQuoteCard: View, Equatable {
         PostNameLine(author: quote.author, time: quote.time, timeInline: false).shrink(.normal)
         // The time is the header row's own item, centred on its 20 (the avatar's), where the
         // TSX's quote header puts it: 0.625 under the name's line.
-        Text("· \(quote.time)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).alignSelf(.center)
-        // The nested row's ⋯: the quoted post's own menu.
+        // It never gives way: the handle does first, then the name (a long name is cut, the time stays).
+        Text("· \(quote.time)")
+        .font(.md)
+        .leading(.close)
+        .foregroundStyle(.muted)
+        .lineLimit(1)
+        .shrink(.never)
+        .alignSelf(.center)
+        // The nested row's ⋯: the quoted post's own menu, its button 8 wider on each side (the
+        // trailing 8 shows when a long header fills the row).
         Icon(.moreFill)
         .size("18")
         .foregroundStyle(.muted)
-        .padding(.leading, .sm)
+        .padding(.horizontal, .sm)
         .onPress { onMenu() }
       }
+      // The row spans the card, so a long name and handle give way inside it, not past its edge.
+      .alignSelf(.stretch)
       .padding(.horizontal, .md)
       if !quote.runs.isEmpty {
         PostBody(
@@ -422,6 +433,8 @@ struct PostQuoteCard: View, Equatable {
       }
     }
     .padding(.vertical, .md)
+    // The card spans the column, so a long header gives way inside it instead of widening it.
+    .frame(width: .full)
     .border(.border, .hairline)
     .corner(.lg)
     // The TSX card clips what it draws to its corner (overflow hidden): its corners and the
