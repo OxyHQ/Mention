@@ -3537,7 +3537,8 @@
       "starterPacks": "Starter Packs"
     },
     "trending": {
-      "title": "Trending now"
+      "title": "Trending now",
+      "empty": "No trending topics available"
     }
   },
   "discovery": {

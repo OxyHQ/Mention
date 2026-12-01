@@ -2792,6 +2792,7 @@
   "explore.tabs.media": "Multimèdia",
   "explore.tabs.starterPacks": "Paquets d'inici",
   "explore.trending.title": "Tendències ara",
+  "explore.trending.empty": "No hi ha temes en tendència disponibles",
   "discovery.whoToFollow": "A qui seguir",
   "discovery.trending": "Tendències",
   "suggestions.title": "Suggerits per a tu",

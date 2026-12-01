@@ -3537,7 +3537,8 @@
       "starterPacks": "入门合集"
     },
     "trending": {
-      "title": "正在热议"
+      "title": "正在热议",
+      "empty": "暂无热门话题"
     }
   },
   "discovery": {

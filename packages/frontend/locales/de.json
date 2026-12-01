@@ -3537,7 +3537,8 @@
       "starterPacks": "Starter-Packs"
     },
     "trending": {
-      "title": "Gerade im Trend"
+      "title": "Gerade im Trend",
+      "empty": "Keine Trendthemen verfügbar"
     }
   },
   "discovery": {
