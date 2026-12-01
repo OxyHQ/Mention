@@ -309,15 +309,21 @@ struct SidebarFooter: View {
 struct SignInBanner: View {
   @Environment(\.safeAreaInsets) private var safeArea
 
+  /// React Native's `paddingBottom: Math.max(20, safeAreaBottom)`.
+  func bottomRoom() -> Double {
+    let inset: Double = safeArea.bottom
+    return max(20, inset)
+  }
+
   var body: some View {
     VStack(spacing: .none) {
-      EdgeScrim(.bottom).color(.page).frame(width: .full, height: 96)
+      EdgeScrim(.bottom).color(.surfaceFill).frame(width: .full, height: "96")
       VStack(spacing: .lg) {
         VStack(spacing: .xs) {
-          Text("Don’t miss what’s happening").font(.title2Bold).textAlign(.center).frame(width: .full)
+          Text("Don’t miss what’s happening").font(.title2).weight(.bold).textAlign(.center).frame(width: .full)
           Text("People on Mention are the first to know.")
             .font(.body)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.muted)
             .textAlign(.center)
             .frame(width: .full)
         }
@@ -327,8 +333,8 @@ struct SignInBanner: View {
         }
       }
       .padding(.horizontal, .lg)
-      .padding(.bottom, max(20, safeArea.bottom))
-      .background(.page)
+      .padding(.bottom, bottomRoom())
+      .background(.surfaceFill)
     }
   }
 }
