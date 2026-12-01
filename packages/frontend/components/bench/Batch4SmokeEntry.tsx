@@ -17,9 +17,9 @@
  * - The dialogs draw open: ArticleEditor (`visible`), EmbedConsentDialog (its control, opened on
  *   mount) and ProfilePreview (its hover card, `open`). On a phone they sit over the column;
  *   dismiss them to read it.
- * - ActionMenu's two functions are called, not drawn: `showActionMenu` then `hideActionMenu` (in
- *   the ActionMenuGroup entry), which counts as drawn when they do not throw. The menu they open
- *   is closed again a moment later.
+ * - ActionMenu counts through its inline `ActionMenuGroup` draw. Its menu opens on demand only:
+ *   the `smoke:open-action-menu` button, above the last line and not counted, calls
+ *   `showActionMenu`, so a tester can check it closes by BACK and by its row.
  * - The counted strings draw both forms: the lanes at 1 and 4 posts.
  * - A view that throws draws `smoke:FAIL <Name> <message>` in its place and logs the error; the
  *   rest still draw. Each view has a `smoke:<Name>` caption; the last line is
@@ -38,6 +38,7 @@ import { HoverCard, HoverCardTrigger } from '@oxy.so/bloom/hover-card';
 import { RiEditLine } from '@oxy.so/bloom/icons/RiEditLine';
 import { RiLinkM } from '@oxy.so/bloom/icons/RiLinkM';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
+import { Screen } from '@oxy.so/bloom/screen';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Text } from '@oxy.so/bloom/typography';
 import { Embed, toElement } from '@oxy.so/bloom-language/core';
@@ -46,14 +47,10 @@ import { useJobForm } from '@/components/Jobs/jobForm';
 // The route, the `.bloom` its route file re-exports.
 import PrivateMentionsScreen from '@/app/(app)/notifications/private-mentions.bloom';
 
-// The 27 component files (28 views: ActionMenu's view is ActionMenuGroup, and its two functions
-// are called in that entry; EmptyStateArt is drawn in EmptyState's).
+// The 27 component files (28 views: ActionMenu's view is ActionMenuGroup, whose menu opens from
+// the button at the end; EmptyStateArt is drawn in EmptyState's).
 import { AccountInfoScreen } from '@/components/AccountInfoScreen.bloom';
-import {
-  ActionMenuGroup,
-  hideActionMenu,
-  showActionMenu,
-} from '@/components/common/ActionMenu.bloom';
+import { ActionMenuGroup, showActionMenu } from '@/components/common/ActionMenu.bloom';
 import { EmptyStateArt, EmptyStateView } from '@/components/common/EmptyState.bloom';
 import { CommunityNotesScreen } from '@/components/CommunityNotes/CommunityNotesScreen.bloom';
 import { NoteSubmittedSheet } from '@/components/CommunityNotes/NoteSubmittedSheet.bloom';
@@ -121,53 +118,20 @@ const SHEET_HEIGHT = 440;
 const noop = () => undefined;
 const noopAsync = async () => undefined;
 
-/** How long a menu the screen opened stays up before the screen closes it again. */
-const MENU_CLOSE_DELAY_MS = 1500;
-
 // ---------------------------------------------------------------------------------------------
-// ActionMenu's two functions: called once, after the first draw.
+// ActionMenu's menu, opened by hand.
 
-/** The menu the ActionMenu entry opens and closes. */
-function openAndCloseActionMenu() {
+/** The menu `smoke:open-action-menu` opens: one group, whose row closes it. */
+function openActionMenu() {
   showActionMenu({
     label: 'Smoke menu',
     groups: [
-      [{ label: 'Smoke action', icon: null, onPress: noop }],
-      [],
-      [{ label: 'Smoke destructive action', icon: null, onPress: noop, color: '#dc2626' }],
+      [
+        { label: 'Smoke action', icon: null, onPress: noop },
+        { label: 'Smoke destructive action', icon: null, onPress: noop, color: '#dc2626' },
+      ],
     ],
   });
-  hideActionMenu();
-}
-
-/**
- * Calls `call` once after it mounts. A throw is rethrown while drawing, so the section's
- * boundary draws it as `smoke:FAIL`; a return says so. The menu it opened is closed later.
- */
-function CallProbe({ label, call }: { label: string; call: () => void }) {
-  const [outcome, setOutcome] = useState<'pending' | 'returned' | Error>('pending');
-  useEffect(() => {
-    try {
-      call();
-      setOutcome('returned');
-    } catch (error) {
-      setOutcome(error instanceof Error ? error : new Error(String(error)));
-    }
-    const close = setTimeout(() => {
-      try {
-        hideActionMenu();
-      } catch {
-        // Closing is housekeeping; a throw here is the next call's to report.
-      }
-    }, MENU_CLOSE_DELAY_MS);
-    return () => clearTimeout(close);
-  }, [call]);
-  if (outcome instanceof Error) throw outcome;
-  return (
-    <Text style={smokeStyles.variantLabel}>
-      {outcome === 'returned' ? `${label}: returned` : `${label}: calling`}
-    </Text>
-  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -316,16 +280,6 @@ export function Batch4SmokeEntry() {
                   </Variant>
                   <Variant name="ActionMenuGroup" label="no actions" onFail={onFail}>
                     {toElement(ActionMenuGroup({ actions: [] }))}
-                  </Variant>
-                  <Variant
-                    name="ActionMenuGroup"
-                    label="showActionMenu, then hideActionMenu"
-                    onFail={onFail}
-                  >
-                    <CallProbe
-                      label="showActionMenu + hideActionMenu"
-                      call={openAndCloseActionMenu}
-                    />
                   </Variant>
                 </Section>
 
@@ -573,7 +527,9 @@ export function Batch4SmokeEntry() {
                 </Section>
 
                 <Section name="ReplyPreferencesSheet" onFail={onFail} height={SHEET_HEIGHT}>
-                  {toElement(ReplyPreferencesSheet())}
+                  {/* On native its ScrollView is a ScreenScrollView: as on the post screen, it
+                      sits in a Screen. */}
+                  <Screen>{toElement(ReplyPreferencesSheet())}</Screen>
                 </Section>
 
                 <Section name="SearchBar" onFail={onFail}>
@@ -591,6 +547,13 @@ export function Batch4SmokeEntry() {
                 >
                   {toElement(AvailablePrivacySettingsScreen())}
                 </Section>
+
+                {/* Not a view: opens ActionMenu's menu on demand. Not counted. */}
+                <View style={styles.menuButton}>
+                  <Button testID="smoke-open-action-menu" onPress={openActionMenu}>
+                    smoke:open-action-menu
+                  </Button>
+                </View>
 
                 <Text testID="smoke-done" style={smokeStyles.caption}>
                   {`smoke:done ${SMOKE_VIEW_COUNT - failed.size}/${SMOKE_VIEW_COUNT}`}
@@ -613,5 +576,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: '#334155',
   },
+  menuButton: { paddingHorizontal: 16, paddingVertical: 12 },
   tabRow: { flexDirection: 'row', gap: 24, paddingHorizontal: 16, paddingVertical: 12 },
 });

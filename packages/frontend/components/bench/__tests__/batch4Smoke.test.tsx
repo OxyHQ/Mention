@@ -400,10 +400,15 @@ function expectAllDrawn({ texts, errors }: Drawn) {
   }
   expect(failures).toEqual([]);
   const captions = texts.filter(
-    (text) => text.startsWith('smoke:') && !/^smoke:(done|FAIL|WARN)/.test(text),
+    (text) => text.startsWith('smoke:') && !/^smoke:(done|FAIL|WARN|open-action-menu)/.test(text),
   );
   expect(captions).toEqual(CAPTIONS.map((name) => `smoke:${name}`));
   expect(texts).toContain('smoke:done 28/28');
+  // The menu opens on demand only, from a button that is not one of the views.
+  expect(texts).toContain('smoke:open-action-menu');
+  // The column's last line (the open dialogs draw after it, in the overlay root).
+  const smokeLines = texts.filter((text) => text.startsWith('smoke:'));
+  expect(smokeLines[smokeLines.length - 1]).toBe('smoke:done 28/28');
   expect(network).toEqual([]);
 }
 
@@ -419,7 +424,6 @@ function expectSampleData({ texts }: Drawn) {
   expect(all).toMatch(/Readers/); // the tier
   expect(all).toMatch(/Omar Haddad/); // a liker
   expect(all).toMatch(/Inés Okafor/); // the hover card
-  expect(all).toMatch(/showActionMenu \+ hideActionMenu: returned/);
 }
 
 /** The counted strings, as English draws them: both forms reached the screen. */
