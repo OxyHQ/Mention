@@ -8,6 +8,10 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionTypes"]),
+    // `MentionTypes`: the wire types the backend and the frontend share, as Codable `.bloom`
+    // (`import MentionTypes`). A link to `packages/shared-types/Sources/MentionTypes`, which
+    // `scripts/generateBloomTypes.mjs` writes from the shared TS (phase A).
+    .module("MentionTypes"),
   ]
 )

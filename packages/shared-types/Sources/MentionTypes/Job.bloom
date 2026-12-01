@@ -1,0 +1,856 @@
+// Generated from `src/job.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public struct CreateMentionJobRequest: Codable {
+    public var employerOxyUserId: String
+    public var title: String
+    public var description: String
+    public var location: MentionJobLocationInput? = none
+    public var workplaceType: MentionJobWorkplaceType? = none
+    public var employmentType: MentionJobEmploymentType? = none
+    public var salary: MentionJobSalary? = none
+    public var skills: [String]? = none
+    public var applicationMode: MentionJobApplicationMode
+    public var externalApplyUrl: String? = none
+  /// Publish immediately instead of saving a draft. Defaults to `false`.
+    public var publish: Bool? = none
+}
+
+public enum CurrencyCode: String, Codable, CaseIterable {
+  case aED = "AED"
+  case aFN = "AFN"
+  case aLL = "ALL"
+  case aMD = "AMD"
+  case aOA = "AOA"
+  case aRS = "ARS"
+  case aUD = "AUD"
+  case aWG = "AWG"
+  case aZN = "AZN"
+  case bAM = "BAM"
+  case bBD = "BBD"
+  case bDT = "BDT"
+  case bHD = "BHD"
+  case bIF = "BIF"
+  case bMD = "BMD"
+  case bND = "BND"
+  case bOB = "BOB"
+  case bRL = "BRL"
+  case bSD = "BSD"
+  case bTN = "BTN"
+  case bWP = "BWP"
+  case bYN = "BYN"
+  case bZD = "BZD"
+  case cAD = "CAD"
+  case cDF = "CDF"
+  case cHF = "CHF"
+  case cLP = "CLP"
+  case cNY = "CNY"
+  case cOP = "COP"
+  case cRC = "CRC"
+  case cUP = "CUP"
+  case cVE = "CVE"
+  case cZK = "CZK"
+  case dJF = "DJF"
+  case dKK = "DKK"
+  case dOP = "DOP"
+  case dZD = "DZD"
+  case eGP = "EGP"
+  case eRN = "ERN"
+  case eTB = "ETB"
+  case eUR = "EUR"
+  case fJD = "FJD"
+  case fKP = "FKP"
+  case gBP = "GBP"
+  case gEL = "GEL"
+  case gHS = "GHS"
+  case gIP = "GIP"
+  case gMD = "GMD"
+  case gNF = "GNF"
+  case gTQ = "GTQ"
+  case gYD = "GYD"
+  case hKD = "HKD"
+  case hNL = "HNL"
+  case hTG = "HTG"
+  case hUF = "HUF"
+  case iDR = "IDR"
+  case iLS = "ILS"
+  case iNR = "INR"
+  case iQD = "IQD"
+  case iRR = "IRR"
+  case iSK = "ISK"
+  case jMD = "JMD"
+  case jOD = "JOD"
+  case jPY = "JPY"
+  case kES = "KES"
+  case kGS = "KGS"
+  case kHR = "KHR"
+  case kMF = "KMF"
+  case kPW = "KPW"
+  case kRW = "KRW"
+  case kWD = "KWD"
+  case kYD = "KYD"
+  case kZT = "KZT"
+  case lAK = "LAK"
+  case lBP = "LBP"
+  case lKR = "LKR"
+  case lRD = "LRD"
+  case lSL = "LSL"
+  case lYD = "LYD"
+  case mAD = "MAD"
+  case mDL = "MDL"
+  case mGA = "MGA"
+  case mKD = "MKD"
+  case mMK = "MMK"
+  case mNT = "MNT"
+  case mOP = "MOP"
+  case mRU = "MRU"
+  case mUR = "MUR"
+  case mVR = "MVR"
+  case mWK = "MWK"
+  case mXN = "MXN"
+  case mYR = "MYR"
+  case mZN = "MZN"
+  case nAD = "NAD"
+  case nGN = "NGN"
+  case nIO = "NIO"
+  case nOK = "NOK"
+  case nPR = "NPR"
+  case nZD = "NZD"
+  case oMR = "OMR"
+  case pAB = "PAB"
+  case pEN = "PEN"
+  case pGK = "PGK"
+  case pHP = "PHP"
+  case pKR = "PKR"
+  case pLN = "PLN"
+  case pYG = "PYG"
+  case qAR = "QAR"
+  case rON = "RON"
+  case rSD = "RSD"
+  case rUB = "RUB"
+  case rWF = "RWF"
+  case sAR = "SAR"
+  case sBD = "SBD"
+  case sCR = "SCR"
+  case sDG = "SDG"
+  case sEK = "SEK"
+  case sGD = "SGD"
+  case sHP = "SHP"
+  case sLE = "SLE"
+  case sOS = "SOS"
+  case sRD = "SRD"
+  case sSP = "SSP"
+  case sTN = "STN"
+  case sVC = "SVC"
+  case sYP = "SYP"
+  case sZL = "SZL"
+  case tHB = "THB"
+  case tJS = "TJS"
+  case tMT = "TMT"
+  case tND = "TND"
+  case tOP = "TOP"
+  case tRY = "TRY"
+  case tTD = "TTD"
+  case tWD = "TWD"
+  case tZS = "TZS"
+  case uAH = "UAH"
+  case uGX = "UGX"
+  case uSD = "USD"
+  case uYU = "UYU"
+  case uZS = "UZS"
+  case vED = "VED"
+  case vES = "VES"
+  case vND = "VND"
+  case vUV = "VUV"
+  case wST = "WST"
+  case xAF = "XAF"
+  case xCD = "XCD"
+  case xCG = "XCG"
+  case xOF = "XOF"
+  case xPF = "XPF"
+  case yER = "YER"
+  case zAR = "ZAR"
+  case zMW = "ZMW"
+  case zWG = "ZWG"
+}
+
+/// A Mention-native application. Deliberately carries NO reference to the
+/// applicant's posts, follows, likes, DMs or social graph — only the fields the
+/// applicant explicitly chose to disclose in the consent screen
+/// (`SubmitMentionJobApplicationRequest`). See issue #952 "Applications".
+public struct MentionJobApplication: Codable {
+    public var id: String
+    public var jobId: String
+    public var applicantOxyUserId: String
+    public var displayName: String? = none
+    public var contactMethod: String? = none
+  /// An Oxy file id (uploaded via the existing media upload path), never inline bytes.
+    public var resumeFileId: String? = none
+    public var coverNote: String? = none
+    public var portfolioLinks: [String]? = none
+    public var answers: [MentionJobApplicationAnswer]? = none
+    public var status: MentionJobApplicationStatus
+    public var assignedToOxyUserId: String? = none
+    public var createdAt: String
+    public var updatedAt: String
+}
+
+public let MENTION_JOB_APPLICATION_STATUSES: [String] = ["new", "reviewing", "interview", "rejected", "hired", "withdrawn"]
+
+public enum MentionJobApplicationStatus: String, Codable, CaseIterable {
+  case withdrawn
+  case newCase = "new"
+  case reviewing
+  case interview
+  case rejected
+  case hired
+}
+
+/// v1 employer eligibility (issue #952 "First-party Mention-authored jobs").
+/// `channel`, `bot` and `personal` accounts may never be named as a job's
+/// employer — enforced backend-side by `services/jobsBoard/jobAuthority.ts`, which layers
+/// this restriction on top of `assertCanPublishAsAccount`'s own kind gate.
+public let MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS: [String] = ["organization", "project"]
+
+public struct MentionJobPosting: Codable {
+    public var id: String
+  /// The Oxy organization/project account this job is published under.
+    public var employerOxyUserId: String
+  /// Who created the row, for audit only — current management authority is always re-checked live.
+    public var authorOxyUserId: String
+    public var title: String
+    public var description: String
+    public var location: MentionJobLocation? = none
+    public var workplaceType: MentionJobWorkplaceType? = none
+    public var employmentType: MentionJobEmploymentType? = none
+    public var salary: MentionJobSalary? = none
+    public var skills: [String]
+    public var applicationMode: MentionJobApplicationMode
+  /// Required when `applicationMode` is `'external'`.
+    public var externalApplyUrl: String? = none
+    public var status: MentionJobStatus
+  /// URL-safe, unique — the canonical public job page path segment.
+    public var slug: String
+    public var canonicalUrl: String
+  /// Count of Mention-native applications; 0 for `applicationMode: 'external'`.
+    public var applicationCount: Int
+    public var claritySyncStatus: MentionJobClaritySyncStatus
+    public var publishedAt: String? = none
+    public var closesAt: String? = none
+    public var createdAt: String
+    public var updatedAt: String
+}
+
+public enum MentionJobStatus: String, Codable, CaseIterable {
+  case draft
+  case published
+  case paused
+  case closed
+  case expired
+}
+
+/// What a post attachment resolves to once denormalized server-side — same
+/// pattern as `PostPodcastContent`: the client names an id, the server fills
+/// in everything else at write time so a stale/adversarial client can never
+/// forge an employer name or a closed job's apparent status.
+public struct PostJobContent: Codable {
+    public var mentionJobId: String
+    public var title: String
+    public var employerName: String
+    public var employerOxyUserId: String
+    public var status: MentionJobStatus
+    public var canonicalUrl: String
+    public var location: MentionJobLocation? = none
+    public var workplaceType: MentionJobWorkplaceType? = none
+    public var employmentType: MentionJobEmploymentType? = none
+}
+
+/// Every field optional; `null` on a clearable field (`location`, `salary`, …) clears it.
+public struct UpdateMentionJobRequest: Codable {
+    public var title: String? = none
+    public var description: String? = none
+    public var location: MentionJobLocationInput? = none
+    public var workplaceType: MentionJobWorkplaceType? = none
+    public var employmentType: MentionJobEmploymentType? = none
+    public var salary: MentionJobSalary? = none
+    public var skills: [String]? = none
+    public var applicationMode: MentionJobApplicationMode? = none
+    public var externalApplyUrl: String? = none
+}
+
+/// What a client sends for a location: EXACTLY ONE of a place id (from
+/// `GET /jobs/places/search`) or a country code for a country-only role. The
+/// server resolves the rest.
+/// TODO(dets1): in TS a union, `MentionJobLocationInput`; merged until the tagged-union enum.
+public struct MentionJobLocationInput: Codable {
+  public var placeId: String? = none
+  public var countryCode: MentionJobLocationInputCountryCode? = none
+}
+
+public enum MentionJobWorkplaceType: String, Codable, CaseIterable {
+  case onsite
+  case hybrid
+  case remote
+}
+
+public enum MentionJobEmploymentType: String, Codable, CaseIterable {
+  case other
+  case fullTime = "full_time"
+  case partTime = "part_time"
+  case contract
+  case temporary
+  case internship
+}
+
+public struct MentionJobSalary: Codable {
+  /// Whole, non-negative amounts; at least one of `min`/`max`, and `min <= max`.
+    public var min: Double? = none
+    public var max: Double? = none
+  /// ISO 4217, from `CURRENCY_CODES`. Mention never converts between currencies, same contract as Clarity.
+    public var currency: CurrencyCode
+    public var interval: MentionJobSalaryInterval
+}
+
+public enum MentionJobApplicationMode: String, Codable, CaseIterable {
+  case mention
+  case external
+}
+
+public struct MentionJobApplicationAnswer: Codable {
+    public var question: String
+    public var answer: String
+}
+
+/// A job's location as Mention stores and serves it. Never free text.
+/// 
+/// - A physical place (`placeId` set) is a Clarity/GeoNames place. `countryCode`,
+/// `region` and `city` are DERIVED from `clarity.places.get(placeId)` by the
+/// backend at write time — a client can name the place, never its fields.
+/// - A country-only role (`placeId` absent) carries `countryCode` alone.
+public struct MentionJobLocation: Codable {
+  /// GeoNames id of a Clarity place (`https://www.geonames.org/<placeId>`).
+    public var placeId: String? = none
+    public var countryCode: CountryCode
+  /// First-order subdivision name (the place itself when it IS a region).
+    public var region: String? = none
+  /// The place name, when the place is a city.
+    public var city: String? = none
+}
+
+/// Bookkeeping for the retryable, idempotent Clarity indexing sync — never client-writable.
+public enum MentionJobClaritySyncStatus: String, Codable, CaseIterable {
+  case pending
+  case synced
+  case failed
+}
+
+public enum MentionJobSalaryInterval: String, Codable, CaseIterable {
+  case hour
+  case day
+  case week
+  case month
+  case year
+}
+
+public enum CountryCode: String, Codable, CaseIterable {
+  case aD = "AD"
+  case aE = "AE"
+  case aF = "AF"
+  case aG = "AG"
+  case aI = "AI"
+  case aL = "AL"
+  case aM = "AM"
+  case aO = "AO"
+  case aQ = "AQ"
+  case aR = "AR"
+  case aS = "AS"
+  case aT = "AT"
+  case aU = "AU"
+  case aW = "AW"
+  case aX = "AX"
+  case aZ = "AZ"
+  case bA = "BA"
+  case bB = "BB"
+  case bD = "BD"
+  case bE = "BE"
+  case bF = "BF"
+  case bG = "BG"
+  case bH = "BH"
+  case bI = "BI"
+  case bJ = "BJ"
+  case bL = "BL"
+  case bM = "BM"
+  case bN = "BN"
+  case bO = "BO"
+  case bQ = "BQ"
+  case bR = "BR"
+  case bS = "BS"
+  case bT = "BT"
+  case bV = "BV"
+  case bW = "BW"
+  case bY = "BY"
+  case bZ = "BZ"
+  case cA = "CA"
+  case cC = "CC"
+  case cD = "CD"
+  case cF = "CF"
+  case cG = "CG"
+  case cH = "CH"
+  case cI = "CI"
+  case cK = "CK"
+  case cL = "CL"
+  case cM = "CM"
+  case cN = "CN"
+  case cO = "CO"
+  case cR = "CR"
+  case cU = "CU"
+  case cV = "CV"
+  case cW = "CW"
+  case cX = "CX"
+  case cY = "CY"
+  case cZ = "CZ"
+  case dE = "DE"
+  case dJ = "DJ"
+  case dK = "DK"
+  case dM = "DM"
+  case dO = "DO"
+  case dZ = "DZ"
+  case eC = "EC"
+  case eE = "EE"
+  case eG = "EG"
+  case eH = "EH"
+  case eR = "ER"
+  case eS = "ES"
+  case eT = "ET"
+  case fI = "FI"
+  case fJ = "FJ"
+  case fK = "FK"
+  case fM = "FM"
+  case fO = "FO"
+  case fR = "FR"
+  case gA = "GA"
+  case gB = "GB"
+  case gD = "GD"
+  case gE = "GE"
+  case gF = "GF"
+  case gG = "GG"
+  case gH = "GH"
+  case gI = "GI"
+  case gL = "GL"
+  case gM = "GM"
+  case gN = "GN"
+  case gP = "GP"
+  case gQ = "GQ"
+  case gR = "GR"
+  case gS = "GS"
+  case gT = "GT"
+  case gU = "GU"
+  case gW = "GW"
+  case gY = "GY"
+  case hK = "HK"
+  case hM = "HM"
+  case hN = "HN"
+  case hR = "HR"
+  case hT = "HT"
+  case hU = "HU"
+  case iD = "ID"
+  case iE = "IE"
+  case iL = "IL"
+  case iM = "IM"
+  case iN = "IN"
+  case iO = "IO"
+  case iQ = "IQ"
+  case iR = "IR"
+  case iS = "IS"
+  case iT = "IT"
+  case jE = "JE"
+  case jM = "JM"
+  case jO = "JO"
+  case jP = "JP"
+  case kE = "KE"
+  case kG = "KG"
+  case kH = "KH"
+  case kI = "KI"
+  case kM = "KM"
+  case kN = "KN"
+  case kP = "KP"
+  case kR = "KR"
+  case kW = "KW"
+  case kY = "KY"
+  case kZ = "KZ"
+  case lA = "LA"
+  case lB = "LB"
+  case lC = "LC"
+  case lI = "LI"
+  case lK = "LK"
+  case lR = "LR"
+  case lS = "LS"
+  case lT = "LT"
+  case lU = "LU"
+  case lV = "LV"
+  case lY = "LY"
+  case mA = "MA"
+  case mC = "MC"
+  case mD = "MD"
+  case mE = "ME"
+  case mF = "MF"
+  case mG = "MG"
+  case mH = "MH"
+  case mK = "MK"
+  case mL = "ML"
+  case mM = "MM"
+  case mN = "MN"
+  case mO = "MO"
+  case mP = "MP"
+  case mQ = "MQ"
+  case mR = "MR"
+  case mS = "MS"
+  case mT = "MT"
+  case mU = "MU"
+  case mV = "MV"
+  case mW = "MW"
+  case mX = "MX"
+  case mY = "MY"
+  case mZ = "MZ"
+  case nA = "NA"
+  case nC = "NC"
+  case nE = "NE"
+  case nF = "NF"
+  case nG = "NG"
+  case nI = "NI"
+  case nL = "NL"
+  case nO = "NO"
+  case nP = "NP"
+  case nR = "NR"
+  case nU = "NU"
+  case nZ = "NZ"
+  case oM = "OM"
+  case pA = "PA"
+  case pE = "PE"
+  case pF = "PF"
+  case pG = "PG"
+  case pH = "PH"
+  case pK = "PK"
+  case pL = "PL"
+  case pM = "PM"
+  case pN = "PN"
+  case pR = "PR"
+  case pS = "PS"
+  case pT = "PT"
+  case pW = "PW"
+  case pY = "PY"
+  case qA = "QA"
+  case rE = "RE"
+  case rO = "RO"
+  case rS = "RS"
+  case rU = "RU"
+  case rW = "RW"
+  case sA = "SA"
+  case sB = "SB"
+  case sC = "SC"
+  case sD = "SD"
+  case sE = "SE"
+  case sG = "SG"
+  case sH = "SH"
+  case sI = "SI"
+  case sJ = "SJ"
+  case sK = "SK"
+  case sL = "SL"
+  case sM = "SM"
+  case sN = "SN"
+  case sO = "SO"
+  case sR = "SR"
+  case sS = "SS"
+  case sT = "ST"
+  case sV = "SV"
+  case sX = "SX"
+  case sY = "SY"
+  case sZ = "SZ"
+  case tC = "TC"
+  case tD = "TD"
+  case tF = "TF"
+  case tG = "TG"
+  case tH = "TH"
+  case tJ = "TJ"
+  case tK = "TK"
+  case tL = "TL"
+  case tM = "TM"
+  case tN = "TN"
+  case tO = "TO"
+  case tR = "TR"
+  case tT = "TT"
+  case tV = "TV"
+  case tW = "TW"
+  case tZ = "TZ"
+  case uA = "UA"
+  case uG = "UG"
+  case uM = "UM"
+  case uS = "US"
+  case uY = "UY"
+  case uZ = "UZ"
+  case vA = "VA"
+  case vC = "VC"
+  case vE = "VE"
+  case vG = "VG"
+  case vI = "VI"
+  case vN = "VN"
+  case vU = "VU"
+  case wF = "WF"
+  case wS = "WS"
+  case yE = "YE"
+  case yT = "YT"
+  case zA = "ZA"
+  case zM = "ZM"
+  case zW = "ZW"
+}
+
+public enum MentionJobLocationInputCountryCode: String, Codable, CaseIterable {
+  case aD = "AD"
+  case aE = "AE"
+  case aF = "AF"
+  case aG = "AG"
+  case aI = "AI"
+  case aL = "AL"
+  case aM = "AM"
+  case aO = "AO"
+  case aQ = "AQ"
+  case aR = "AR"
+  case aS = "AS"
+  case aT = "AT"
+  case aU = "AU"
+  case aW = "AW"
+  case aX = "AX"
+  case aZ = "AZ"
+  case bA = "BA"
+  case bB = "BB"
+  case bD = "BD"
+  case bE = "BE"
+  case bF = "BF"
+  case bG = "BG"
+  case bH = "BH"
+  case bI = "BI"
+  case bJ = "BJ"
+  case bL = "BL"
+  case bM = "BM"
+  case bN = "BN"
+  case bO = "BO"
+  case bQ = "BQ"
+  case bR = "BR"
+  case bS = "BS"
+  case bT = "BT"
+  case bV = "BV"
+  case bW = "BW"
+  case bY = "BY"
+  case bZ = "BZ"
+  case cA = "CA"
+  case cC = "CC"
+  case cD = "CD"
+  case cF = "CF"
+  case cG = "CG"
+  case cH = "CH"
+  case cI = "CI"
+  case cK = "CK"
+  case cL = "CL"
+  case cM = "CM"
+  case cN = "CN"
+  case cO = "CO"
+  case cR = "CR"
+  case cU = "CU"
+  case cV = "CV"
+  case cW = "CW"
+  case cX = "CX"
+  case cY = "CY"
+  case cZ = "CZ"
+  case dE = "DE"
+  case dJ = "DJ"
+  case dK = "DK"
+  case dM = "DM"
+  case dO = "DO"
+  case dZ = "DZ"
+  case eC = "EC"
+  case eE = "EE"
+  case eG = "EG"
+  case eH = "EH"
+  case eR = "ER"
+  case eS = "ES"
+  case eT = "ET"
+  case fI = "FI"
+  case fJ = "FJ"
+  case fK = "FK"
+  case fM = "FM"
+  case fO = "FO"
+  case fR = "FR"
+  case gA = "GA"
+  case gB = "GB"
+  case gD = "GD"
+  case gE = "GE"
+  case gF = "GF"
+  case gG = "GG"
+  case gH = "GH"
+  case gI = "GI"
+  case gL = "GL"
+  case gM = "GM"
+  case gN = "GN"
+  case gP = "GP"
+  case gQ = "GQ"
+  case gR = "GR"
+  case gS = "GS"
+  case gT = "GT"
+  case gU = "GU"
+  case gW = "GW"
+  case gY = "GY"
+  case hK = "HK"
+  case hM = "HM"
+  case hN = "HN"
+  case hR = "HR"
+  case hT = "HT"
+  case hU = "HU"
+  case iD = "ID"
+  case iE = "IE"
+  case iL = "IL"
+  case iM = "IM"
+  case iN = "IN"
+  case iO = "IO"
+  case iQ = "IQ"
+  case iR = "IR"
+  case iS = "IS"
+  case iT = "IT"
+  case jE = "JE"
+  case jM = "JM"
+  case jO = "JO"
+  case jP = "JP"
+  case kE = "KE"
+  case kG = "KG"
+  case kH = "KH"
+  case kI = "KI"
+  case kM = "KM"
+  case kN = "KN"
+  case kP = "KP"
+  case kR = "KR"
+  case kW = "KW"
+  case kY = "KY"
+  case kZ = "KZ"
+  case lA = "LA"
+  case lB = "LB"
+  case lC = "LC"
+  case lI = "LI"
+  case lK = "LK"
+  case lR = "LR"
+  case lS = "LS"
+  case lT = "LT"
+  case lU = "LU"
+  case lV = "LV"
+  case lY = "LY"
+  case mA = "MA"
+  case mC = "MC"
+  case mD = "MD"
+  case mE = "ME"
+  case mF = "MF"
+  case mG = "MG"
+  case mH = "MH"
+  case mK = "MK"
+  case mL = "ML"
+  case mM = "MM"
+  case mN = "MN"
+  case mO = "MO"
+  case mP = "MP"
+  case mQ = "MQ"
+  case mR = "MR"
+  case mS = "MS"
+  case mT = "MT"
+  case mU = "MU"
+  case mV = "MV"
+  case mW = "MW"
+  case mX = "MX"
+  case mY = "MY"
+  case mZ = "MZ"
+  case nA = "NA"
+  case nC = "NC"
+  case nE = "NE"
+  case nF = "NF"
+  case nG = "NG"
+  case nI = "NI"
+  case nL = "NL"
+  case nO = "NO"
+  case nP = "NP"
+  case nR = "NR"
+  case nU = "NU"
+  case nZ = "NZ"
+  case oM = "OM"
+  case pA = "PA"
+  case pE = "PE"
+  case pF = "PF"
+  case pG = "PG"
+  case pH = "PH"
+  case pK = "PK"
+  case pL = "PL"
+  case pM = "PM"
+  case pN = "PN"
+  case pR = "PR"
+  case pS = "PS"
+  case pT = "PT"
+  case pW = "PW"
+  case pY = "PY"
+  case qA = "QA"
+  case rE = "RE"
+  case rO = "RO"
+  case rS = "RS"
+  case rU = "RU"
+  case rW = "RW"
+  case sA = "SA"
+  case sB = "SB"
+  case sC = "SC"
+  case sD = "SD"
+  case sE = "SE"
+  case sG = "SG"
+  case sH = "SH"
+  case sI = "SI"
+  case sJ = "SJ"
+  case sK = "SK"
+  case sL = "SL"
+  case sM = "SM"
+  case sN = "SN"
+  case sO = "SO"
+  case sR = "SR"
+  case sS = "SS"
+  case sT = "ST"
+  case sV = "SV"
+  case sX = "SX"
+  case sY = "SY"
+  case sZ = "SZ"
+  case tC = "TC"
+  case tD = "TD"
+  case tF = "TF"
+  case tG = "TG"
+  case tH = "TH"
+  case tJ = "TJ"
+  case tK = "TK"
+  case tL = "TL"
+  case tM = "TM"
+  case tN = "TN"
+  case tO = "TO"
+  case tR = "TR"
+  case tT = "TT"
+  case tV = "TV"
+  case tW = "TW"
+  case tZ = "TZ"
+  case uA = "UA"
+  case uG = "UG"
+  case uM = "UM"
+  case uS = "US"
+  case uY = "UY"
+  case uZ = "UZ"
+  case vA = "VA"
+  case vC = "VC"
+  case vE = "VE"
+  case vG = "VG"
+  case vI = "VI"
+  case vN = "VN"
+  case vU = "VU"
+  case wF = "WF"
+  case wS = "WS"
+  case yE = "YE"
+  case yT = "YT"
+  case zA = "ZA"
+  case zM = "ZM"
+  case zW = "ZW"
+}

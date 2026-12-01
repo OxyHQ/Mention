@@ -1,0 +1,5 @@
+// Generated from `src/externalEmbeds.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// Canonical, ordered list of supported external embed providers. The order is
+/// the display order in the settings UI.
+public let EXTERNAL_EMBED_SOURCES: [String] = ["youtube", "youtubeShorts", "vimeo", "twitch", "giphy", "spotify", "appleMusic", "soundcloud", "flickr", "bandcamp"]
