@@ -73,7 +73,7 @@ jest.mock('@/components/ListCard', () => {
     ),
   };
 });
-jest.mock('@/components/common/EmptyState', () => {
+jest.mock('@/components/common/EmptyState.bloom', () => {
   const { Text: MockText } = jest.requireActual('react-native');
   return {
     EmptyState: ({

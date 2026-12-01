@@ -1,6 +1,6 @@
 import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
@@ -29,6 +29,7 @@ import { logger } from '@oxy.so/core/logger';
 import { actorWriter } from '@/lib/actorCache';
 import type { User } from '@oxy.so/core';
 import { displayNameOrHandle } from '@/utils/displayName';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface MemberProfile {
   id: string;
@@ -291,13 +292,15 @@ function EditListMembersScreen() {
         </Text>
 
         {members.length === 0 ? (
-          <EmptyState
-            compact
-            illustration="people"
-            title={t('lists.emptyMembersSubtext', {
-              defaultValue: 'Add people to curate this list',
-            })}
-          />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'people',
+              title: t('lists.emptyMembersSubtext', {
+                defaultValue: 'Add people to curate this list',
+              }),
+            }),
+          )
         ) : (
           <Card appearance="outline" radius="radius-12">
             {members.map((m, index) => {

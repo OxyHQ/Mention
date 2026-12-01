@@ -4,6 +4,7 @@ import type { AppShellSidebarProps } from '@oxy.so/bloom/app-shell';
 import { ProfileButton } from '@oxy.so/services/ui/client';
 
 const mockSelectDestination = jest.fn();
+const mockCompose = jest.fn();
 const mockTheme = {
   mode: 'light',
   colors: {
@@ -24,6 +25,7 @@ const mockAuth = {
 
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => mockTheme }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/fab', () => ({ Fab: 'Fab' }));
 jest.mock('@oxy.so/bloom/sidebar', () => ({ Sidebar: 'Sidebar' }));
 jest.mock('@oxy.so/bloom/tab-pager', () => ({
   useTabPager: () => ({ selectDestination: mockSelectDestination }),
@@ -45,7 +47,7 @@ import { useMentionSidebar } from '../useMentionSidebar';
 
 let sidebar!: AppShellSidebarProps;
 function Probe() {
-  sidebar = useMentionSidebar({ label: 'New post', icon: () => null, onPress: jest.fn() });
+  sidebar = useMentionSidebar({ label: 'New post', icon: () => null, onPress: mockCompose });
   return null;
 }
 
@@ -54,6 +56,7 @@ beforeEach(() => {
   mockAuth.isAuthenticated = true;
   mockAuth.isAuthResolved = true;
   mockCloseDrawer.mockClear();
+  mockCompose.mockClear();
   mockSignIn.mockClear();
   mockOpenAccountDialog.mockClear();
   mockSelectDestination.mockClear();
@@ -84,9 +87,9 @@ it('leaves the rows to the destinations and sends the logo Home through them', (
 });
 
 it.each([
-  ['light', '#191919', '#fafafa'],
-  ['dark', '#c9ff63', '#182500'],
-])('uses the logo color for the compose button in %s mode', (mode, background, foreground) => {
+  ['light', false, '#191919', '#fafafa'],
+  ['dark', true, '#c9ff63', '#182500'],
+])('renders the sidebar FAB in %s mode', (mode, collapsed, background, foreground) => {
   act(() => {
     TestRenderer.create(<Probe />);
   });
@@ -99,13 +102,29 @@ it.each([
     rendered = TestRenderer.create(sidebarElement);
   });
 
-  const { logo, primaryAction } = rendered.root.findByType('Sidebar' as never).props;
+  const { logo, primaryAction, footer } = rendered.root.findByType('Sidebar' as never).props;
+  expect(primaryAction).toBeUndefined();
   let renderedLogo!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderedLogo = TestRenderer.create(logo.icon);
   });
   expect(renderedLogo.root.findByType('LogoIcon' as never).props.color).toBe(background);
-  expect(primaryAction.colors).toEqual({ background, foreground });
+  let renderedFooter!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderedFooter = TestRenderer.create(footer({ collapsed }));
+  });
+  expect(renderedFooter.root.findByType(ProfileButton)).toBeTruthy();
+  const action = renderedFooter.root.findByType('Fab' as never);
+  expect(action.props).toMatchObject({
+    shape: 'circle',
+    iconOnly: collapsed,
+    label: collapsed ? undefined : 'New post',
+    labelStyle: { color: foreground },
+    accessibilityLabel: 'New post',
+    colors: { background, foreground },
+  });
+  act(() => action.props.onPress());
+  expect(mockCompose).toHaveBeenCalledTimes(1);
 });
 
 it('closes the drawer before the Oxy shared add-account flow', () => {

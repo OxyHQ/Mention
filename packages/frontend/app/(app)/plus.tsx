@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useCheckoutConfiguration } from '@/hooks/useCheckoutConfiguration';
 import { captureCheckoutReview, type CheckoutReview } from '@/lib/payments/checkoutReview';
 import { PreparedPlusCheckout } from '@/components/payments/PreparedPlusCheckout';
@@ -6,7 +6,7 @@ import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { toast } from '@oxy.so/bloom/toast';
 import { useLocalSearchParams, useRouter } from '@/lib/navigation/router';
 import { localProviderTestBinding } from '@/lib/payments/localProviderTest';
-import { CheckoutPreviewBadge } from '@/components/payments/CheckoutPreviewBadge';
+import { CheckoutPreviewBadge } from '@/components/payments/CheckoutPreviewBadge.bloom';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -27,8 +27,9 @@ import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
 import { isLocalCheckoutPreview } from '@/lib/payments/checkoutPreview';
 import { PlusPaymentSheet } from '@/components/payments/PlusPaymentSheet';
-import { PlusDisplayEstimate } from '@/components/payments/PlusDisplayEstimate';
+import { PlusDisplayEstimate } from '@/components/payments/PlusDisplayEstimate.bloom';
 import { useTranslation } from 'react-i18next';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Mention Plus is sold individually and is also included with Oxy One. */
 export default function PlusScreen() {
@@ -268,12 +269,24 @@ export default function PlusScreen() {
             {t('plus.exploreOxyOne')}
           </Button>
         </View>
-        {selected === 'plus' && offer?.price && <PlusDisplayEstimate price={offer.price} />}
-        {selected === 'plus' && !hasAccess && !purchaseAvailable && !failed && !loading && (
-          <EmptyState compact illustration="commerce" subtitle={t('plus.payment.notReady')} />
-        )}
+        {selected === 'plus' &&
+          offer?.price &&
+          toElement(PlusDisplayEstimate({ price: offer.price }))}
+        {selected === 'plus' &&
+          !hasAccess &&
+          !purchaseAvailable &&
+          !failed &&
+          !loading &&
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'commerce',
+              subtitle: t('plus.payment.notReady'),
+            }),
+          )}
       </ScreenScrollView>
-      {isLocalCheckoutPreview() && <CheckoutPreviewBadge providerTest={developmentCheckout} />}
+      {isLocalCheckoutPreview() &&
+        toElement(CheckoutPreviewBadge({ providerTest: developmentCheckout }))}
       {paymentOpen &&
         (developmentCheckout ? (
           preparation && preparation.scope === scope ? (

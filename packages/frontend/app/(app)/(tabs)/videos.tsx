@@ -32,7 +32,7 @@ import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
 import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
 import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
 import { postContentWarning } from '@/utils/postWarning';
-import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs';
+import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs.bloom';
 import { usePublishVideoSuggestions } from '@/components/videos/VideoSuggestions';
 import { RiHeartFill } from '@oxy.so/bloom/icons/RiHeartFill';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
@@ -54,7 +54,7 @@ import { SpinnerIcon } from '@oxy.so/bloom/loading';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { SEO } from '@/components/SEO';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostActions from '@/components/Post/PostActions';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -106,6 +106,7 @@ import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // ── Tuning constants ─────────────────────────────────────────────
 // One-screen vertical pager: keep the live-player window tight so only the
@@ -1129,12 +1130,16 @@ function VideoStatus({
       {isLoading ? (
         <VideoSkeleton />
       ) : (
-        <EmptyState
-          title={t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet')}
-          subtitle={t(hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description')}
-          illustration={hasLoadError ? 'unavailable' : 'media'}
-          action={{ label: t('common.retry'), onPress: onRetry }}
-        />
+        toElement(
+          EmptyState({
+            title: t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
+            subtitle: t(
+              hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description',
+            ),
+            illustration: hasLoadError ? 'unavailable' : 'media',
+            action: { label: t('common.retry'), onPress: onRetry },
+          }),
+        )
       )}
     </View>
   );
@@ -1955,7 +1960,7 @@ export default function VideosScreen() {
                 onPress={() => router.push('/video-upload')}
               />
             }
-            title={<VideoFeedTabs value={activeFeed} onValueChange={handleSelectFeed} />}
+            title={toElement(VideoFeedTabs({ value: activeFeed, onValueChange: handleSelectFeed }))}
           />
         }
       >

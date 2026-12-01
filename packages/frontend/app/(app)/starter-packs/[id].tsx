@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -23,6 +23,7 @@ import { formatCompactNumber } from '@/utils/formatNumber';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { logger } from '@oxy.so/core/logger';
 import { RiRocket2Line } from '@oxy.so/bloom/icons/RiRocket2Line';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   name: { fontSize: 22, lineHeight: 24, fontWeight: '700', textAlign: 'center' },
@@ -196,22 +197,22 @@ export default function StarterPackDetailScreen() {
       <View className="pt-2 pb-8">
         <Text style={textStyles.membersTitle}>Accounts in this pack</Text>
         {/* The shared user row; its follow button renders nothing on the viewer's own row. */}
-        {members.length === 0 ? (
-          <EmptyState compact illustration="people" title={t('lists.emptyMembers')} />
-        ) : (
-          members.map((m) => (
-            <ProfileCard
-              key={m.id}
-              profile={{
-                id: m.id,
-                username: m.username,
-                name: { displayName: m.displayName },
-                avatar: m.avatar,
-              }}
-              showFollowButton
-            />
-          ))
-        )}
+        {members.length === 0
+          ? toElement(
+              EmptyState({ compact: true, illustration: 'people', title: t('lists.emptyMembers') }),
+            )
+          : members.map((m) => (
+              <ProfileCard
+                key={m.id}
+                profile={{
+                  id: m.id,
+                  username: m.username,
+                  name: { displayName: m.displayName },
+                  avatar: m.avatar,
+                }}
+                showFollowButton
+              />
+            ))}
       </View>
     </>
   ) : null;
@@ -245,7 +246,7 @@ export default function StarterPackDetailScreen() {
       >
         <ScreenScrollView>
           {error ? (
-            <EmptyState illustration="unavailable" title={error} />
+            toElement(EmptyState({ illustration: 'unavailable', title: error }))
           ) : loading ? (
             <DetailSkeleton />
           ) : (

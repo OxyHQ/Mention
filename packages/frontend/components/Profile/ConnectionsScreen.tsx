@@ -1,6 +1,6 @@
 import { Screen } from '@oxy.so/bloom/screen';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader';
+import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader.bloom';
 import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
 import {
   connectionTabFromPathname,
@@ -21,7 +21,7 @@ import { View, TouchableOpacity, Platform } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { useAuth, type CacheableUser } from '@oxy.so/services/ui/client';
 import { Error as ErrorComponent } from '@/components/Error';
@@ -37,6 +37,7 @@ import { webUrl } from '@/utils/webUrl';
 import { getErrorMessage } from '@/utils/apiError';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchProfileConnections } from '@/services/profileConnectionsService';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   mutualTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
@@ -523,13 +524,13 @@ function ConnectionsContent({
       return <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />;
     }
 
-    return (
-      <EmptyState
-        title={getEmptyMessage()}
-        subtitle={getEmptySubtitle() || undefined}
-        illustration="people"
-        containerStyle={{ paddingTop: 60 }}
-      />
+    return toElement(
+      EmptyState({
+        title: getEmptyMessage(),
+        subtitle: getEmptySubtitle() || undefined,
+        illustration: 'people',
+        containerStyle: { paddingTop: 60 },
+      }),
     );
   };
 
@@ -562,7 +563,7 @@ function ConnectionsContent({
       scroll="content"
       colorPreset={color?.colorPreset}
       seed={color?.seed}
-      header={<ConnectionsHeader username={username} profileData={profileData} />}
+      header={toElement(ConnectionsHeader({ username, profileData }))}
     >
       {list}
     </Screen>

@@ -1,0 +1,258 @@
+import {
+  useAppearanceStore,
+  type PostReadMoreAction,
+  type PostTextExpand,
+} from "@/stores/appearanceStore"
+import { SettingsGeneralPage } from "@oxy.so/bloom/settings-modal"
+import { useBloomTheme } from "@oxy.so/bloom/theme"
+import { toast } from "@oxy.so/bloom/toast"
+import { useAccountThemeControls } from "@oxy.so/services/ui/client"
+
+private typealias ThemeMode = "system" | "light" | "dark"
+
+public struct AppearanceSettingsScreen: View {
+  let mySettings = useAppearanceStore { state in state.mySettings }
+  let updateMySettings = useAppearanceStore { state in state.updateMySettings }
+  let { mode: bloomMode } = useBloomTheme()
+  let { source, changeThemeSource, changeThemeMode } = useAccountThemeControls()
+
+  let themeMode: ThemeMode = bloomMode == "adaptive" || bloomMode == "system" ? "system" : bloomMode
+  let postTextExpand: PostTextExpand = mySettings?.appearance?.postTextExpand ?? "default"
+  let postReadMoreAction: PostReadMoreAction = mySettings?.appearance?.postReadMoreAction ??
+    "openPost"
+  let collapseLongBio: Bool = mySettings?.appearance?.collapseLongBio ?? true
+  @State private var settingsSaving = false
+
+  func saveSettings(
+    _ updates: { postTextExpand: PostTextExpand?, postReadMoreAction: PostReadMoreAction?, collapseLongBio: Bool? },
+  ) async {
+    settingsSaving = true
+    let expand = updates.postTextExpand ?? postTextExpand
+    let readMoreAction = updates.postReadMoreAction ?? postReadMoreAction
+    let collapseBio = updates.collapseLongBio ?? collapseLongBio
+    defer { settingsSaving = false }
+    do {
+      let result = try await updateMySettings(
+        appearance: {
+          postTextExpand: expand,
+          postReadMoreAction: readMoreAction,
+          collapseLongBio: collapseBio,
+        },
+      )
+      if !result {
+        toast
+        .error(
+          String(
+            localized: "settings.saveFailed",
+            defaultValue: "Could not save settings. Please try again.",
+          ),
+        )
+      }
+    } catch {
+      toast
+      .error(
+        (error as? JSError)?.message ??
+          String(
+            localized: "settings.saveFailed",
+            defaultValue: "Could not save settings. Please try again.",
+          ),
+      )
+    }
+  }
+
+  // Color mode is owned by the theme bridge: it updates Bloom immediately and,
+  // when the theme source is `account`, writes back to the Oxy account theme.
+  func onThemeModeChange(_ mode: ThemeMode) {
+    settingsSaving = true
+    task {
+      do { try await changeThemeMode(mode) } catch let error {
+        toast
+        .error(
+          (error as? JSError)?.message ??
+            String(localized: "settings.saveFailed", defaultValue: "Could not save settings."),
+        )
+      }
+      settingsSaving = false
+    }
+  }
+
+  func onPostTextExpandChange(_ value: PostTextExpand) {
+    task { await saveSettings({ postTextExpand: value }) }
+  }
+
+  func onPostReadMoreActionChange(_ value: PostReadMoreAction) {
+    task { await saveSettings({ postReadMoreAction: value }) }
+  }
+
+  func onCollapseLongBioChange(_ value: "collapse" | "full") {
+    task { await saveSettings({ collapseLongBio: value == "collapse" }) }
+  }
+
+  var body: some View {
+    SettingsGeneralPage(
+      sections: [
+        {
+          key: "theme",
+          label: String(localized: "settings.theme.title", defaultValue: "Color mode"),
+          rows: [
+            {
+              key: "sync",
+              label: String(
+                localized: "settings.theme.source.useAccount",
+                defaultValue: "Sync theme with account",
+              ),
+              description: String(
+                localized: "settings.theme.source.useAccountDesc",
+                defaultValue: "Use your Oxy account theme on this device",
+              ),
+              control: (Toggle(
+                Binding(
+                  get: source == "account",
+                  set: { on in changeThemeSource(on ? "account" : "app") },
+                ),
+              ).label(
+                String(
+                  localized: "settings.theme.source.useAccount",
+                  defaultValue: "Sync theme with account",
+                ),
+              )),
+            },
+            {
+              key: "mode",
+              label: String(localized: "settings.theme.title", defaultValue: "Color mode"),
+              control: (SettingsSelect(
+                String(localized: "settings.theme.title", defaultValue: "Color mode"),
+                Binding(get: themeMode, set: onThemeModeChange),
+                [
+                  {
+                    value: "system",
+                    label: String(localized: "settings.theme.system", defaultValue: "System"),
+                  },
+                  {
+                    value: "light",
+                    label: String(localized: "settings.theme.light", defaultValue: "Light"),
+                  },
+                  {
+                    value: "dark",
+                    label: String(localized: "settings.theme.dark", defaultValue: "Dark"),
+                  },
+                ],
+              )),
+            },
+          ],
+        },
+        {
+          key: "reading",
+          label: String(localized: "settings.appearance.title", defaultValue: "Appearance"),
+          action: settingsSaving ? Loading().size(.sm) : none,
+          rows: [
+            {
+              key: "length",
+              label: String(
+                localized: "settings.appearance.postTextLength.title",
+                defaultValue: "Post text length",
+              ),
+              control: (SettingsSelect(
+                String(
+                  localized: "settings.appearance.postTextLength.title",
+                  defaultValue: "Post text length",
+                ),
+                Binding(get: postTextExpand, set: onPostTextExpandChange),
+                [
+                  {
+                    value: "default",
+                    label: String(
+                      localized: "settings.appearance.postTextLength.default",
+                      defaultValue: "Default",
+                    ),
+                  },
+                  {
+                    value: "more",
+                    label: String(
+                      localized: "settings.appearance.postTextLength.more",
+                      defaultValue: "More",
+                    ),
+                  },
+                  {
+                    value: "muchMore",
+                    label: String(
+                      localized: "settings.appearance.postTextLength.muchMore",
+                      defaultValue: "Much more",
+                    ),
+                  },
+                  {
+                    value: "all",
+                    label: String(
+                      localized: "settings.appearance.postTextLength.all",
+                      defaultValue: "Show all",
+                    ),
+                  },
+                ],
+              )),
+            },
+            {
+              key: "read-more",
+              label: String(
+                localized: "settings.appearance.readMoreAction.title",
+                defaultValue: "On \"Read more\" tap",
+              ),
+              control: (SettingsSelect(
+                String(
+                  localized: "settings.appearance.readMoreAction.title",
+                  defaultValue: "On \"Read more\" tap",
+                ),
+                Binding(get: postReadMoreAction, set: onPostReadMoreActionChange),
+                [
+                  {
+                    value: "openPost",
+                    label: String(
+                      localized: "settings.appearance.readMoreAction.openPost",
+                      defaultValue: "Open post",
+                    ),
+                  },
+                  {
+                    value: "expandInline",
+                    label: String(
+                      localized: "settings.appearance.readMoreAction.expandInline",
+                      defaultValue: "Expand here",
+                    ),
+                  },
+                ],
+              )),
+            },
+            {
+              key: "bio",
+              label: String(
+                localized: "settings.appearance.collapseBio.title",
+                defaultValue: "Profile bios",
+              ),
+              control: (SettingsSelect(
+                String(
+                  localized: "settings.appearance.collapseBio.title",
+                  defaultValue: "Profile bios",
+                ),
+                Binding(get: collapseLongBio ? "collapse" : "full", set: onCollapseLongBioChange),
+                [
+                  {
+                    value: "collapse",
+                    label: String(
+                      localized: "settings.appearance.collapseBio.collapse",
+                      defaultValue: "Collapse if long",
+                    ),
+                  },
+                  {
+                    value: "full",
+                    label: String(
+                      localized: "settings.appearance.collapseBio.full",
+                      defaultValue: "Always show full",
+                    ),
+                  },
+                ],
+              )),
+            },
+          ],
+        },
+      ],
+    )
+  }
+}

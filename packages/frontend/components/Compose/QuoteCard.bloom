@@ -1,0 +1,93 @@
+import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
+import { AccountAvatar } from "@/components/ui/AccountAvatar"
+import { type HydratedPost, type HydratedPostSummary } from "@mention/shared-types"
+import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+
+// The fetched quoted post; null while loading or if not found.
+// Whether the underlying fetch is in flight.
+// Called when the user taps the close button.
+
+/// Compact preview for a quoted post inside the composer.
+///
+/// Mirrors the visual treatment of the parent-post preview in the reply flow
+/// (compose.tsx:1203-1214) but renders an inline, dismissible card so the
+/// composer stays light. Falls back to a skeleton while loading.
+///
+/// When the host hook (`useQuoteManager`) hits a 404 / private / network error,
+/// it sets `fallbackUrl` and the composer appends that URL to the text instead
+/// of rendering this card — so an "unknown post" state isn't represented here.
+public struct QuoteCard: View {
+  let post: Foreign<"HydratedPost | HydratedPostSummary">?
+  let loading: Bool
+  let onDismiss: () -> Unit
+
+  let previewText = {
+    if post == none { return "" }
+    let text = post.content?.text
+    if text is String { return text }
+    ""
+  }()
+
+  let userName = post?.user?.name?.displayName ?? ""
+
+  let userHandle = getNormalizedUserHandle(post?.user) ?? ""
+
+  var body: some View {
+    if loading {
+      Card(FeedSkeleton(count: 1))
+      .style(.subtle)
+      .outline(.thin)
+      .radius(.lg)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+    } else if post != none {
+      Card {
+        HStack(alignment: .start) {
+          // `avatar` is a bare Oxy file id OR an absolute URL, for local and
+          //              federated authors alike — Bloom's Avatar accepts both shapes
+          //              (and `null`) directly and ignores `variant` for an absolute URL,
+          //              so nothing needs branching or coercing here.
+          AccountAvatar(
+            account: post.user,
+            source: post?.user?.avatar,
+            variant: MEDIA_VARIANT_AVATAR,
+            size: 28,
+            style: { marginRight: 10 },
+          )
+          VStack {
+            HStack {
+              if !userName.isEmpty {
+                RawText(userName).foreground(.foreground).font("14").weight(.semibold).lines(1)
+              }
+              if !userHandle.isEmpty {
+                RawText("@", userHandle).foreground(.muted).margin(.left, .xs).font(.sm).lines(1)
+              }
+            }
+            .align(.center)
+            if !previewText.isEmpty {
+              RawText(previewText).foreground(.foreground).margin(.top, .xs).font("14").lines(3)
+            }
+          }
+          .padding(.right, .xxl)
+          .flex("1")
+        }
+        VStack { Icon(.close).size("14").foregroundStyle(.foreground) }
+        .padding(.all, "6")
+        .background(.background)
+        .corner(.infinite)
+        .position(right: .sm, top: .sm)
+        .onPress(onDismiss)
+        .role(.button)
+        .label(String(localized: "compose.quote.dismiss", defaultValue: "Remove quoted post"))
+        .hitSlop(.sm)
+        .pressFade()
+      }
+      .style(.subtle)
+      .outline(.thin)
+      .radius(.lg)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+    }
+  }
+}

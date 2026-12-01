@@ -85,7 +85,7 @@ jest.mock('@/components/Post/PostAttachmentsRow', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: jest.fn() }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: jest.fn() }));
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn() }));
 jest.mock('@/lib/queryClient', () => ({
   queryClient: { invalidateQueries: jest.fn(), setQueryData: jest.fn(), getQueryData: jest.fn() },

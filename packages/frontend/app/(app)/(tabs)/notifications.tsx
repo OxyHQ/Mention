@@ -45,20 +45,21 @@ import {
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { getNextNotificationPage } from '@/lib/notificationPagination';
 import { NotificationsList } from '@/components/NotificationsList';
-import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton';
+import { NotificationSkeleton } from '@/components/notifications/NotificationSkeleton.bloom';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { toast } from '@oxy.so/bloom/toast';
 import { confirmDialog } from '@/utils/alerts';
 import { SEO } from '@/components/SEO';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { Error as ErrorDisplay } from '@/components/Error';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
 import { prewarmUsersByIds } from '@/utils/userEnrichment';
 import { SYSTEM_NOTIFICATION_ACTOR_ID } from '@mention/shared-types/notification';
 import type { NotificationIntent } from '@/types/notificationIntent';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   sectionLabel: {
@@ -683,13 +684,14 @@ const NotificationsScreen: React.FC = () => {
   }, [activeTab, t]);
 
   const renderEmptyState = useCallback(
-    () => (
-      <EmptyState
-        title={emptyStateConfig.title}
-        subtitle={emptyStateConfig.subtitle}
-        illustration="activity"
-      />
-    ),
+    () =>
+      toElement(
+        EmptyState({
+          title: emptyStateConfig.title,
+          subtitle: emptyStateConfig.subtitle,
+          illustration: 'activity',
+        }),
+      ),
     [emptyStateConfig],
   );
 
@@ -713,7 +715,7 @@ const NotificationsScreen: React.FC = () => {
     // render the list — gated on `canUsePrivateApi`, never bare
     // `isAuthenticated` (pattern from settings/fediverse/index.tsx).
     if (!isAuthResolved || isPrivateApiPending) {
-      return <NotificationSkeleton />;
+      return toElement(NotificationSkeleton());
     }
 
     if (!canUsePrivateApi) {
@@ -731,11 +733,7 @@ const NotificationsScreen: React.FC = () => {
     }
 
     if (isLoading && !refreshing) {
-      return (
-        <View className="flex-1">
-          <NotificationSkeleton />
-        </View>
-      );
+      return <View className="flex-1">{toElement(NotificationSkeleton())}</View>;
     }
 
     if (error && !notificationsData) {
@@ -783,20 +781,20 @@ const NotificationsScreen: React.FC = () => {
         </TouchableOpacity>
       ) : null;
 
-    return (
-      <NotificationsList
-        restorationKey={JSON.stringify([...viewerQueryKeys.notifications(user?.id), activeTab])}
-        items={sectionedItems}
-        renderRow={renderNotification}
-        header={pokesHeader}
-        emptyState={renderEmptyState()}
-        tabKey={activeTab}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        onEndReached={handleLoadMore}
-        hasMore={!!hasNextPage}
-        isFetchingMore={isFetchingNextPage}
-      />
+    return toElement(
+      NotificationsList({
+        restorationKey: JSON.stringify([...viewerQueryKeys.notifications(user?.id), activeTab]),
+        items: sectionedItems,
+        renderRow: renderNotification,
+        header: pokesHeader,
+        emptyState: renderEmptyState(),
+        tabKey: activeTab,
+        refreshing,
+        onRefresh: handleRefresh,
+        onEndReached: handleLoadMore,
+        hasMore: !!hasNextPage,
+        isFetchingMore: isFetchingNextPage,
+      }),
     );
   };
 

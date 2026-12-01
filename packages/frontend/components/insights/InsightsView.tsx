@@ -10,10 +10,11 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { usePostsStore } from '@/stores/postsStore';
 import type { HydratedPost } from '@mention/shared-types';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { InsightsDashboard } from './InsightsDashboard';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface InsightsViewProps {
   /**
@@ -143,18 +144,20 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
         // known and lives in the shared publish-as authority rather than
         // here; what this branch owes such a reader is a plain statement
         // that the numbers could not be loaded.
-        <EmptyState
-          error={{
-            title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
-            message: t('insights.unavailable.message', {
-              defaultValue:
-                'These insights could not be loaded. You may not have access to this account, or the service may be temporarily unavailable.',
-            }),
-            onRetry: async () => {
-              await refetch();
+        toElement(
+          EmptyState({
+            error: {
+              title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
+              message: t('insights.unavailable.message', {
+                defaultValue:
+                  'These insights could not be loaded. You may not have access to this account, or the service may be temporarily unavailable.',
+              }),
+              onRetry: async () => {
+                await refetch();
+              },
             },
-          }}
-        />
+          }),
+        )
       ) : stats && engagementRatios ? (
         <InsightsDashboard
           stats={stats}
@@ -167,7 +170,12 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
           isFetching={isFetching}
         />
       ) : (
-        <EmptyState illustration="analytics" title={t('insights.weeklyRecap.noDataAvailable')} />
+        toElement(
+          EmptyState({
+            illustration: 'analytics',
+            title: t('insights.weeklyRecap.noDataAvailable'),
+          }),
+        )
       )}
     </ScreenScrollView>
   );

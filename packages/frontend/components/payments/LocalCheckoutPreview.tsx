@@ -8,7 +8,7 @@ import {
 } from '@/lib/payments/merchantInstallmentPreview';
 import { useCheckoutFeedback } from '@/hooks/useCheckoutFeedback';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import { EmptyState, EmptyStateArt } from '@/components/common/EmptyState';
+import { EmptyState, EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Image as ShapeImage } from '@oxy.so/bloom/shapes';
@@ -33,7 +33,8 @@ import type {
   CheckoutScenario,
   PreviewOutcome,
 } from '@/lib/payments/checkoutPreview';
-import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry';
+import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Local memory-only adapter. This file deliberately has no payment, storage or entitlement APIs. */
 export function LocalCheckoutPreview({
@@ -242,11 +243,13 @@ export function LocalCheckoutPreview({
             <Text>{t('common.loading')}</Text>
           </View>
         ) : (
-          <EmptyState
-            compact
-            illustration={failed ? 'unavailable' : 'commerce'}
-            title={t(failed ? 'plus.payment.failed' : 'plus.payment.notReady')}
-          />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: failed ? 'unavailable' : 'commerce',
+              title: t(failed ? 'plus.payment.failed' : 'plus.payment.notReady'),
+            }),
+          )
         )}
       </Dialog>
     );
@@ -727,11 +730,11 @@ export function LocalCheckoutPreview({
           : undefined
       }
       resultIllustration={
-        step === 'success' ? (
-          <EmptyStateArt name="commerce" />
-        ) : step === 'failure' ? (
-          <EmptyStateArt name="unavailable" />
-        ) : undefined
+        step === 'success'
+          ? toElement(EmptyStateArt({ name: 'commerce' }))
+          : step === 'failure'
+            ? toElement(EmptyStateArt({ name: 'unavailable' }))
+            : undefined
       }
       request={request}
       paymentMethods={[
@@ -794,13 +797,15 @@ export function LocalCheckoutPreview({
         ]),
       )}
       cardEntry={
-        step === 'card' ? (
-          <LocalCheckoutCardEntry
-            card={draft.card}
-            onCard={chooseCard}
-            onDone={() => continueWithDraft(pendingDraft.current)}
-          />
-        ) : undefined
+        step === 'card'
+          ? toElement(
+              LocalCheckoutCardEntry({
+                card: draft.card,
+                onCard: chooseCard,
+                onDone: () => continueWithDraft(pendingDraft.current),
+              }),
+            )
+          : undefined
       }
     />
   );

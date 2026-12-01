@@ -1,0 +1,69 @@
+import { profileHrefForUser } from "@/components/Profile/profileRoute"
+import { ProfileCard } from "@/components/ProfileCard"
+import { useRouter } from "@/lib/navigation/router"
+import { type PostUser } from "@mention/shared-types"
+
+// Owner + accepted collaborators, already hydrated on the post (`post.authors`).
+// This panel renders them directly — there is NO fetch here, unlike the
+// likes/boosts {@link EngagementList}.
+// Overrides the header. A signed CHANNEL post lists the channel and the
+// person who wrote it, who are not collaborators — nobody co-authored
+// anything, one account published what one person wrote.
+
+/// The collaborators of a multi-author post. Surfaces each author's full identity
+/// — displayName + @username (federated authors render `@user@domain`) — which
+/// the compact byline (first names only) omits. Reuses {@link ProfileCard} for
+/// every row and the same {@link profileHrefForUser} navigation as
+/// {@link EngagementList}.
+///
+/// Presented with `presentSheet`, the same
+/// one the post's ⋯ menu uses — centered card on desktop, bottom sheet on mobile.
+public struct CollaboratorsList: View {
+  let authors: [PostUser]
+  let onClose: () -> Unit
+  var title: String? = none
+  let router = useRouter()
+
+  func handleUserPress(_ user: PostUser) {
+    onClose()
+    let href = profileHrefForUser(user)
+    if href { router.push(href) }
+  }
+
+  func renderUser(_ item: PostUser) -> View {
+    ProfileCard(
+      profile: {
+        id: item.id,
+        username: item.username,
+        name: item.name,
+        avatar: item.avatar,
+        trustScore: item.trustScore,
+        isFederated: item.isFederated,
+        kind: item.kind,
+        instance: item.instance,
+        federation: item.federation,
+      },
+      showFollowButton: true,
+      onPress: { handleUserPress(item) },
+    )
+  }
+
+  var body: some View {
+    VStack {
+      Header(title ?? String(localized: "collab.collaboratorsTitle", defaultValue: "Collaborators"))
+      .safeArea(false)
+      .toolbar(
+        Button(Icon(.close))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .label(String(localized: "common.close", defaultValue: "Close"))
+          .onPress(onClose),
+      )
+      .inPage()
+      VirtualList(authors) { item in renderUser(item) }.itemKey({ item in item.id })
+    }
+    .background(.background)
+    .flex("1")
+  }
+}

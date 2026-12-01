@@ -1,7 +1,7 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { refreshPrivacyLists } from '@/services/privacyService';
 import { searchService } from '@/services/searchService';
@@ -25,6 +25,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const restrictedLogger = createLogger('RestrictedUsers');
 
@@ -407,9 +408,16 @@ export default function RestrictedUsersScreen() {
           </SettingsSection>
         )}
 
-        {searchQuery.length > 0 && !searching && searchResults.length === 0 && (
-          <EmptyState compact illustration="search" title={t('settings.privacy.noUsersFound')} />
-        )}
+        {searchQuery.length > 0 &&
+          !searching &&
+          searchResults.length === 0 &&
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'search',
+              title: t('settings.privacy.noUsersFound'),
+            }),
+          )}
 
         <SettingsSection label={t('settings.privacy.restrictedUsers')}>
           <GroupedSection>
@@ -417,10 +425,12 @@ export default function RestrictedUsersScreen() {
               <ListSkeleton />
             ) : restrictedUsers.length === 0 ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('settings.privacy.noRestrictedUsers')}
-                  illustration="privacy"
-                />
+                {toElement(
+                  EmptyState({
+                    title: t('settings.privacy.noRestrictedUsers'),
+                    illustration: 'privacy',
+                  }),
+                )}
               </View>
             ) : (
               restrictedUsers.map((user) => {

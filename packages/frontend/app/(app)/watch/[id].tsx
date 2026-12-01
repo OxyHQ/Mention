@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useEffect } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +21,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from '@/lib/navigation/
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { usePostsStore } from '@/stores/postsStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function WatchRoute() {
   const { id, mediaIndex } = useLocalSearchParams<{ id: string; mediaIndex?: string }>();
@@ -94,7 +95,7 @@ export default function WatchRoute() {
       ) : pending ? (
         <WatchVideoSkeleton showDetails={!hasSidebar} />
       ) : (
-        <EmptyState illustration="notFound" title={t('videos.unavailable')} />
+        toElement(EmptyState({ illustration: 'notFound', title: t('videos.unavailable') }))
       )}
     </Screen>
   );

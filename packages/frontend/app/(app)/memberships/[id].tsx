@@ -1,5 +1,5 @@
 import { MembershipDirectory } from '@/components/Memberships/MembershipDirectory';
-import { MembershipTierEditor } from '@/components/Memberships/MembershipTierEditor';
+import { MembershipTierEditor } from '@/components/Memberships/MembershipTierEditor.bloom';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,8 +13,8 @@ import { Card } from '@oxy.so/bloom/card';
 import { TextField, TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { useIsFocused, useLocalSearchParams, useRouter } from '@/lib/navigation/router';
-import { SignInRequired } from '@/components/common/SignInRequired';
-import { EmptyState } from '@/components/common/EmptyState';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { membershipsService } from '@/services/membershipsService';
 import { getErrorMessage } from '@/utils/apiError';
@@ -25,9 +25,10 @@ import {
   membershipKeys,
   membershipQueryPolicy,
 } from '@/components/Memberships/membershipQueries';
-import { MembershipContentCard } from '@/components/Memberships/MembershipContentCard';
+import { MembershipContentCard } from '@/components/Memberships/MembershipContentCard.bloom';
 import { MembershipComposer } from '@/components/Memberships/MembershipComposer';
 import type { MembershipCommunity, MembershipLandingResponse } from '@mention/shared-types';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function MembershipCommunityScreen() {
   const params = useLocalSearchParams<{ id: string; thread?: string }>();
@@ -129,15 +130,17 @@ export default function MembershipCommunityScreen() {
         {landing.isPending || landing.isFetching ? (
           <ListSkeleton />
         ) : landing.isError ? (
-          <EmptyState
-            error={{
-              title: t('memberships.unavailable', 'Community unavailable'),
-              message: t('memberships.retry', 'Try again to check your access.'),
-              onRetry: async () => {
-                await landing.refetch();
+          toElement(
+            EmptyState({
+              error: {
+                title: t('memberships.unavailable', 'Community unavailable'),
+                message: t('memberships.retry', 'Try again to check your access.'),
+                onRetry: async () => {
+                  await landing.refetch();
+                },
               },
-            }}
-          />
+            }),
+          )
         ) : landing.data && focused ? (
           <>
             <Card>
@@ -194,13 +197,15 @@ export default function MembershipCommunityScreen() {
                     </View>
                   ))}
                 {!canUsePrivateApi ? (
-                  <SignInRequired
-                    label={t('memberships.signIn', 'Sign in to join a community')}
-                    description={t(
-                      'memberships.privateHelp',
-                      'Only authorized members can read community posts and files.',
-                    )}
-                  />
+                  toElement(
+                    SignInRequired({
+                      label: t('memberships.signIn', 'Sign in to join a community'),
+                      description: t(
+                        'memberships.privateHelp',
+                        'Only authorized members can read community posts and files.',
+                      ),
+                    }),
+                  )
                 ) : hasCurrentMembership(landing.data.membership) && landing.data.membership ? (
                   <>
                     <Button
@@ -270,20 +275,24 @@ export default function MembershipCommunityScreen() {
                     {t('memberships.allPosts', 'All community posts')}
                   </Button>
                 ) : null}
-                {parent.isError ? (
-                  <EmptyState
-                    illustration="notFound"
-                    title={t('memberships.contentUnavailable', 'This content is unavailable.')}
-                  />
-                ) : thread && parent.data && !parent.isFetching ? (
-                  <MembershipContentCard
-                    content={parent.data}
-                    viewerId={user.id}
-                    manager={landing.data.canManage}
-                    benefits={landing.data.viewerBenefits}
-                    onChange={refresh}
-                  />
-                ) : null}
+                {parent.isError
+                  ? toElement(
+                      EmptyState({
+                        illustration: 'notFound',
+                        title: t('memberships.contentUnavailable', 'This content is unavailable.'),
+                      }),
+                    )
+                  : thread && parent.data && !parent.isFetching
+                    ? toElement(
+                        MembershipContentCard({
+                          content: parent.data,
+                          viewerId: user.id,
+                          manager: landing.data.canManage,
+                          benefits: landing.data.viewerBenefits,
+                          onChange: refresh,
+                        }),
+                      )
+                    : null}
                 {landing.data.viewerBenefits.includes('discussion_write') &&
                 (!thread || (parent.data && !parent.isError && !parent.isFetching)) ? (
                   <MembershipComposer
@@ -298,42 +307,47 @@ export default function MembershipCommunityScreen() {
                 {contents.isPending || (contents.isFetching && !contents.isFetchingNextPage) ? (
                   <ListSkeleton />
                 ) : contents.isError ? (
-                  <EmptyState
-                    error={{
-                      title: t('memberships.contentUnavailable', 'Member content unavailable'),
-                      message: t('memberships.retry', 'Try again to check your access.'),
-                      onRetry: async () => {
-                        await refresh();
+                  toElement(
+                    EmptyState({
+                      error: {
+                        title: t('memberships.contentUnavailable', 'Member content unavailable'),
+                        message: t('memberships.retry', 'Try again to check your access.'),
+                        onRetry: async () => {
+                          await refresh();
+                        },
                       },
-                    }}
-                  />
+                    }),
+                  )
                 ) : !contents.hasNextPage &&
                   contents.data?.pages.every((page) => page.items.length === 0) &&
                   (!thread || parent.data) ? (
-                  <EmptyState
-                    illustration={thread ? 'conversation' : 'membership'}
-                    title={t(
-                      thread ? 'feed.emptyState.thread.title' : 'feed.emptyState.posts.title',
-                    )}
-                  />
+                  toElement(
+                    EmptyState({
+                      illustration: thread ? 'conversation' : 'membership',
+                      title: t(
+                        thread ? 'feed.emptyState.thread.title' : 'feed.emptyState.posts.title',
+                      ),
+                    }),
+                  )
                 ) : (
                   contents.data?.pages.map((page) =>
-                    page.items.map((content) => (
-                      <MembershipContentCard
-                        key={content.id}
-                        content={content}
-                        viewerId={user.id}
-                        manager={landing.data.canManage}
-                        benefits={landing.data.viewerBenefits}
-                        onChange={refresh}
-                        onThread={() =>
-                          router.push({
-                            pathname: '/memberships/[id]',
-                            params: { id, thread: content.id },
-                          })
-                        }
-                      />
-                    )),
+                    page.items.map((content) =>
+                      toElement(
+                        MembershipContentCard({
+                          content,
+                          viewerId: user.id,
+                          manager: landing.data.canManage,
+                          benefits: landing.data.viewerBenefits,
+                          onChange: refresh,
+                          onThread: () =>
+                            router.push({
+                              pathname: '/memberships/[id]',
+                              params: { id, thread: content.id },
+                            }),
+                        }),
+                        content.id,
+                      ),
+                    ),
                   )
                 )}
                 {contents.hasNextPage ? (
@@ -349,14 +363,16 @@ export default function MembershipCommunityScreen() {
                 ) : null}
               </>
             ) : !canUsePrivateApi ? null : (
-              <EmptyState
-                illustration="privacy"
-                title={t('memberships.locked', 'Content is for members')}
-                subtitle={t(
-                  'memberships.lockedHelp',
-                  'Join an available tier to read and participate.',
-                )}
-              />
+              toElement(
+                EmptyState({
+                  illustration: 'privacy',
+                  title: t('memberships.locked', 'Content is for members'),
+                  subtitle: t(
+                    'memberships.lockedHelp',
+                    'Join an available tier to read and participate.',
+                  ),
+                }),
+              )
             )}
           </>
         ) : null}
@@ -495,15 +511,13 @@ function MembershipManagement({
         <Text className="font-semibold text-foreground">
           {t('memberships.tiers', 'Membership tiers')}
         </Text>
-        {landing.tiers.map((tier) => (
-          <MembershipTierEditor
-            key={tier.id}
-            communityId={landing.community.id}
-            tier={tier}
-            onChange={onChange}
-          />
-        ))}
-        <MembershipTierEditor communityId={landing.community.id} onChange={onChange} />
+        {landing.tiers.map((tier) =>
+          toElement(
+            MembershipTierEditor({ communityId: landing.community.id, tier, onChange }),
+            tier.id,
+          ),
+        )}
+        {toElement(MembershipTierEditor({ communityId: landing.community.id, onChange }))}
         <Text className="font-semibold text-foreground">
           {t('memberships.reports', 'Content reports')}
         </Text>
@@ -513,7 +527,13 @@ function MembershipManagement({
           </Text>
         ) : reports.isSuccess && !reports.isFetching ? (
           reports.data.length === 0 ? (
-            <EmptyState compact illustration="privacy" title={t('memberships.noReports')} />
+            toElement(
+              EmptyState({
+                compact: true,
+                illustration: 'privacy',
+                title: t('memberships.noReports'),
+              }),
+            )
           ) : (
             reports.data.map((report) => (
               <View key={report.id} className="gap-2">

@@ -1,0 +1,102 @@
+import { IllustrationSlot } from "@/assets/illustrations/ThemedIllustration"
+import { EMPTY_STATE_ILLUSTRATIONS, type EmptyStateIllustration } from "@/lib/emptyStateIllustrations"
+import { type EmptyStateAction } from "@oxy.so/bloom/empty-state"
+import { RiRefreshLine } from "@oxy.so/bloom/icons/RiRefreshLine"
+
+/// An empty state's artwork: Mention's illustration `name`, smaller in a constrained layout.
+public struct EmptyStateArt: View {
+  let name: EmptyStateIllustration
+  var compact: Bool = false
+
+  var body: some View {
+    IllustrationSlot(art: EMPTY_STATE_ILLUSTRATIONS[name], size: compact ? 76 : 120)
+  }
+}
+
+/// What failed: drawn in place of the title and subtitle, with a retry when `onRetry` is given.
+public struct EmptyStateError {
+  let title: String
+  let message: String
+  var onRetry: (() async throws -> Void)? = none
+}
+
+/// The room a caller gives the empty state: the insets and sizes Mention's screens set on it.
+public struct EmptyStateInsets {
+  var paddingTop: Float? = none
+  var paddingVertical: Float? = none
+  var paddingHorizontal: Float? = none
+  var minHeight: Float? = none
+  var flex: Float? = none
+  /// `"center"` centres the empty state in the room `flex` gives it.
+  var justifyContent: String? = none
+}
+
+/// Mention's empty state: Bloom's, with Mention's illustrations, and an error's retry.
+public struct EmptyStateView: View {
+  var title: String? = none
+  var subtitle: String? = none
+  var error: EmptyStateError? = none
+  var action: EmptyStateAction? = none
+  var illustration: EmptyStateIllustration? = none
+  /// Uses smaller artwork in pickers, panels, and other constrained layouts.
+  var compact: Bool = false
+  var footer: View? = none
+  var containerStyle: EmptyStateInsets? = none
+  var testID: String? = none
+
+  @State private var isRetrying = false
+
+  func handleRetry() async throws {
+    guard let onRetry = error?.onRetry, !isRetrying else { return }
+    isRetrying = true
+    defer { isRetrying = false }
+    try await onRetry()
+  }
+
+  var body: some View {
+    if error != none || !(title ?? "").isEmpty || !(subtitle ?? "").isEmpty || action != none {
+      let headline = error?.title ?? title
+      // Bloom's EmptyState centres its content already (`justifyContent`): the room is what varies.
+      let inset = containerStyle ?? EmptyStateInsets()
+      (headline != none ? EmptyState(headline!) : EmptyState())
+        .style(compact ? .compact : .comfortable)
+        .illustration(EmptyStateArt(name: illustration ?? (error != none ? "unavailable" : "general"), compact: compact))
+        .description(error?.message ?? subtitle)
+        .action(actionButton())
+        .caption(footer)
+        .testID(testID)
+        .when(inset.paddingTop != none) { v in v.padding("top", inset.paddingTop ?? 0) }
+        .when(inset.paddingVertical != none) { v in v.padding("vertical", inset.paddingVertical ?? 0) }
+        .when(inset.paddingHorizontal != none) { v in v.padding("horizontal", inset.paddingHorizontal ?? 0) }
+        .frame(minHeight: inset.minHeight)
+        .when(inset.flex == 1) { v in v.flex("1") }
+    }
+  }
+
+  /// The retry of an error, else the caller's action.
+  func actionButton() -> View? {
+    if let error {
+      if error.onRetry != none {
+        Button {
+          Icon(RiRefreshLine)
+          Text(String(localized: "common.retry", defaultValue: "Try again"))
+        }
+        .loading(isRetrying)
+        .onPress { try await handleRetry() }
+      }
+    } else if let action {
+      Button {
+        if let icon = action.icon { Icon(icon) }
+        Text(action.label)
+      }
+      .disabled(action.disabled ?? false)
+      .loading(action.loading ?? false)
+      .label(action.accessibilityLabel)
+      .testID(action.testID)
+      .onPress { action.onPress?() }
+    }
+  }
+}
+
+/// Mention's empty state (the name its importers use).
+public let EmptyState = EmptyStateView

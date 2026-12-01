@@ -7,6 +7,7 @@ import { useDeckSettings } from '@/components/deck/deckSettings';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 import { type AppShellSidebarProps, useAppShell } from '@oxy.so/bloom/app-shell';
 import { Button } from '@oxy.so/bloom/button';
+import { Fab } from '@oxy.so/bloom/fab';
 import { Sidebar, type SidebarProps } from '@oxy.so/bloom/sidebar';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
 import { ProfileButton, useAuth } from '@oxy.so/services/ui/client';
@@ -145,10 +146,43 @@ function MentionSidebarFooter({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-function MentionSidebar({ primaryAction, ...props }: SidebarProps) {
+function MentionSidebar({ primaryAction, footer, ...props }: SidebarProps) {
   // The shell applies the active screen's color scope around the sidebar slot.
   const colors = useMentionNavigationColors();
-  return <Sidebar {...props} primaryAction={primaryAction && { ...primaryAction, colors }} />;
+  return (
+    <Sidebar
+      {...props}
+      footer={
+        primaryAction
+          ? (state) => (
+              <View style={{ gap: 12 }}>
+                <Fab
+                  testID="sidebar-primary-action"
+                  size={state.collapsed ? 'xs' : 'md'}
+                  shape="circle"
+                  iconOnly={state.collapsed}
+                  icon={primaryAction.icon}
+                  label={state.collapsed ? undefined : primaryAction.label}
+                  labelStyle={{ color: colors.foreground }}
+                  colors={colors}
+                  material="flat"
+                  accessibilityLabel={primaryAction.label}
+                  title={primaryAction.label}
+                  disabled={primaryAction.disabled}
+                  onPress={primaryAction.onPress}
+                  style={
+                    state.collapsed
+                      ? { alignSelf: 'center' }
+                      : { alignSelf: 'stretch', width: '100%' }
+                  }
+                />
+                {typeof footer === 'function' ? footer(state) : footer}
+              </View>
+            )
+          : footer
+      }
+    />
+  );
 }
 
 // The chrome around the sidebar's rows. The rows themselves, their selection,

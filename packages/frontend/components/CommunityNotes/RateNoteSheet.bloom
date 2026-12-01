@@ -1,0 +1,103 @@
+import { NoteSheetHeader } from "./NoteSheetHeader"
+import { type CommunityNoteRating } from "@mention/shared-types"
+import {
+  COMMUNITY_NOTE_HELPFUL_REASONS,
+  COMMUNITY_NOTE_NOT_HELPFUL_REASONS,
+} from "@mention/shared-types/communityNotes"
+
+private let REASON_DEFAULTS: [String: String] = [
+  "full_explanation": "Full explanation",
+  "relevant": "Relevant to the post",
+  "reliable_source": "Reliable source",
+  "neutral": "Neutral or unbiased",
+  "easy_to_understand": "Easy to understand",
+  "incorrect": "Incorrect information",
+  "unreliable_source": "Source is unreliable or missing",
+  "missing_key_points": "Misses key points",
+  "opinion_or_biased": "Opinion or biased language",
+  "hard_to_understand": "Hard to understand",
+  "not_needed": "The post doesn't need a note",
+  "other": "Something else",
+]
+
+/// Second step of rating: WHY. The reasons are what makes a rating useful to
+/// CrowdSource's scoring, so at least one is required. A rating is final.
+public struct RateNoteSheet: View {
+  let rating: CommunityNoteRating
+  let onSubmit: ([String]) -> Unit
+  let onClose: () -> Unit
+  @State private var selected: [String] = []
+  let helpful = rating == "helpful"
+  let reasons: [String] = helpful ? COMMUNITY_NOTE_HELPFUL_REASONS : COMMUNITY_NOTE_NOT_HELPFUL_REASONS
+
+  let labelFor = {
+    reason: String in
+    String(
+      localized: "communityNotes.rate.reason.\(reason)",
+      defaultValue: REASON_DEFAULTS[reason] ?? reason,
+    )
+  }
+
+  var body: some View {
+    VStack {
+      NoteSheetHeader(onClose: onClose)
+      VStack {
+        RawText(
+          helpful ? String(
+            localized: "communityNotes.rate.helpfulTitle",
+            defaultValue: "Why is the community note helpful?",
+          ) : String(
+            localized: "communityNotes.rate.notHelpfulTitle",
+            defaultValue: "Why is the community note not helpful?",
+          ),
+        )
+        .foregroundStyle(.foreground)
+        .font("24")
+        .weight(.bold)
+        VStack {
+          for (index, reason) in reasons.enumerated() {
+            let checked = selected.contains(reason)
+            VStack {
+              Checkbox(
+                Binding(
+                  get: checked,
+                  set: {
+                    next in
+                    selected = next ? [..selected, reason] : selected.filter { r in r != reason }
+                  },
+                ),
+                labelFor(reason),
+              )
+            }
+            .padding(.horizontal, .lg)
+            .padding(.vertical, "14")
+            .when(index > 0, { v in v.border("border", "thin", "top") })
+            .id(reason)
+          }
+        }
+        .border(.border, .thin)
+        .clipped()
+        .corner(.lg)
+        Button(Text(String(localized: "communityNotes.rate.submit", defaultValue: "Rate")))
+        .style(.solid)
+        .tint(.accent)
+        .size(.lg)
+        .disabled(selected.count == 0)
+        .onPress { onSubmit(selected) }
+        RawText(
+          String(
+            localized: "communityNotes.rate.final",
+            defaultValue: "You won't be able to change or delete your rating.",
+          ),
+        )
+        .foregroundStyle(.muted)
+        .textAlign(.center)
+        .font(.sm)
+      }
+      .padding(.horizontal, .xl)
+      .spacing(.xl)
+    }
+    .padding(.bottom, .xxl)
+    .background(.background)
+  }
+}

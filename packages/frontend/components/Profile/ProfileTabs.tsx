@@ -13,7 +13,7 @@ import { Feed } from '@/components/Feed/index';
 // so it is always already loaded. A `lazy()` here saved nothing and painted the
 // tab with no pinned post first, then pushed the whole feed down under it (#1216).
 import PinnedPostItem from '@/components/Feed/PostItem';
-import { ProfileWriters } from './ProfileWriters';
+import { ProfileWriters } from './ProfileWriters.bloom';
 import MediaGrid from './MediaGrid';
 import VideosGrid from './VideosGrid';
 import { FeedCard } from '@/components/FeedCard';
@@ -27,18 +27,19 @@ import { ListCard, type ListCardData } from '@/components/ListCard';
 import { starterPacksService } from '@/services/starterPacksService';
 import { listsService } from '@/services/listsService';
 import { jobsService } from '@/services/jobsService';
-import OrganizationJobRow from '@/components/Jobs/OrganizationJobRow';
+import { OrganizationJobRow } from '@/components/Jobs/OrganizationJobRow.bloom';
 import { useOperatesAccount } from './hooks/useOperatesAccount';
 import type { FeedType, MentionJobPosting } from '@mention/shared-types';
 import type { ProfileTabsProps } from './types';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Button } from '@oxy.so/bloom/button';
 import { useReselectReloadKey } from '@/hooks/useReselectReloadKey';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import { pinnedPostQueryOptions } from './pinnedPostQuery';
 import { LazyProfileShop } from '@/components/sharedRouteScreens';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const ProfileExperience = lazy(() =>
   import('./ProfileExperience').then((module) => ({ default: module.ProfileExperience })),
@@ -196,7 +197,7 @@ export const ProfileTabs = memo(function ProfileTabs({
   if (tab === 'writers') {
     return (
       <SupervisedFeatureGate>
-        <ProfileWriters channelOxyUserId={profileId} />
+        {toElement(ProfileWriters({ channelOxyUserId: profileId }))}
       </SupervisedFeatureGate>
     );
   }
@@ -379,12 +380,12 @@ const ProfileFeeds = memo(function ProfileFeeds({
   }
 
   if (feeds.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.feeds.empty', { defaultValue: 'No feeds yet' })}
-        illustration="discover"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.feeds.empty', { defaultValue: 'No feeds yet' }),
+        illustration: 'discover',
+        containerStyle: { minHeight: 200 },
+      }),
     );
   }
 
@@ -490,15 +491,15 @@ const ProfileJobs = memo(function ProfileJobs({
         </Button>
       )}
 
-      {jobs.length === 0 ? (
-        <EmptyState
-          title={t('profile.jobs.empty', { defaultValue: 'No jobs yet' })}
-          illustration="work"
-          containerStyle={{ minHeight: 200 }}
-        />
-      ) : (
-        jobs.map((job) => <OrganizationJobRow key={job.id} job={job} />)
-      )}
+      {jobs.length === 0
+        ? toElement(
+            EmptyState({
+              title: t('profile.jobs.empty', { defaultValue: 'No jobs yet' }),
+              illustration: 'work',
+              containerStyle: { minHeight: 200 },
+            }),
+          )
+        : jobs.map((job) => toElement(OrganizationJobRow({ job }), job.id))}
     </View>
   );
 });
@@ -557,12 +558,12 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
   }
 
   if (packs.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' })}
-        illustration="collections"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' }),
+        illustration: 'collections',
+        containerStyle: { minHeight: 200 },
+      }),
     );
   }
 
@@ -632,12 +633,12 @@ const ProfileLists = memo(function ProfileLists({
   }
 
   if (lists.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.lists.empty', { defaultValue: 'No lists yet' })}
-        illustration="collections"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.lists.empty', { defaultValue: 'No lists yet' }),
+        illustration: 'collections',
+        containerStyle: { minHeight: 200 },
+      }),
     );
   }
 

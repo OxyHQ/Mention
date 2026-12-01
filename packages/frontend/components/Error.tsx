@@ -3,7 +3,8 @@ import { useRouter } from '@/lib/navigation/router';
 import { Button } from '@oxy.so/bloom/button';
 import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
 import { useContentSafeAreaInsets } from '@oxy.so/bloom/layout';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface ErrorProps {
   title?: string;
@@ -45,18 +46,18 @@ export function Error({
       className="flex-1 justify-center items-center py-8 px-6"
       style={[{ paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32 }, style]}
     >
-      <EmptyState
-        error={{
-          title,
-          message,
-          onRetry: onRetry
-            ? async () => {
-                await onRetry();
-              }
-            : undefined,
-        }}
-        footer={
-          hideBackButton ? undefined : (
+      {toElement(
+        EmptyState({
+          error: {
+            title,
+            message,
+            onRetry: onRetry
+              ? async () => {
+                  await onRetry();
+                }
+              : undefined,
+          },
+          footer: hideBackButton ? undefined : (
             <Button
               appearance="subtle"
               tone="neutral"
@@ -65,9 +66,9 @@ export function Error({
             >
               {router.canGoBack() ? 'Go back' : 'Go home'}
             </Button>
-          )
-        }
-      />
+          ),
+        }),
+      )}
     </View>
   );
 }

@@ -1,0 +1,58 @@
+import { useRouter } from "@/lib/navigation/router"
+import { type Href } from "@/lib/navigation/router"
+
+/// Profile metadata component
+/// Displays location and join date
+public struct ProfileMeta: View {
+  var location: String? = none
+  var createdAt: String? = none
+  let aboutHref: Href?
+  let router = useRouter()
+
+  let hasLocation = (location != none && !location.isEmpty)
+  let hasJoinDate = (createdAt != none && !createdAt.isEmpty)
+
+  let formatJoinDate = {
+    date: String in
+    ((try? Date(date, strategy: .iso8601))?.formatted(
+      .dateTime.month(.wide).year(),
+      locale: "en-US",
+    ) ??
+      "Invalid Date")
+  }
+
+  func openAbout() { if let aboutHref = aboutHref { router.push(aboutHref) } }
+
+  var body: some View {
+    if !(!hasLocation && !hasJoinDate) {
+      HStack {
+        if hasLocation {
+          HStack(alignment: .center) {
+            Icon(.mapPin).size(.sm).foreground(.muted)
+            RawText(location ?? "").foreground(.muted).font(.md)
+          }
+          .spacing(.xs)
+        }
+        if let createdAt = createdAt {
+          if !createdAt.isEmpty {
+            HStack(alignment: .center) {
+              Icon(.flower).size(.sm).foreground(.muted)
+              RawText(String(localized: "profile.joined"), " ", formatJoinDate(createdAt))
+              .foreground(.muted)
+              .font(.md)
+              if let aboutHref = aboutHref { Icon(.arrowRightS).size(.sm).foreground(.muted) }
+            }
+            .spacing(.xs)
+            .onPress(openAbout)
+            .disabled(aboutHref == none)
+            .pressFade("70")
+          }
+        }
+      }
+      .wrap()
+      .margin(.bottom, .md)
+      .horizontalSpacing(.lg)
+      .verticalSpacing(.xs)
+    }
+  }
+}

@@ -14,10 +14,21 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/EmptyState.bloom', () => {
+  // Mention's EmptyState is a .bloom view: a .bloom importer calls it, a TS one draws it. Either way
+  // the stand-in is an element of its own type (`findByType(EmptyState)`) drawing the host `EmptyState`.
+  const React = require('react');
+  function EmptyState(props: Record<string, unknown>): unknown {
+    return props.__drawn
+      ? React.createElement('EmptyState', props)
+      : React.createElement(EmptyState, { ...props, __drawn: true });
+  }
+  return { EmptyState };
+});
 
-import NotFoundScreen from '../NotFoundScreen';
+import { NotFoundScreen } from '../NotFoundScreen.bloom';
 import PlusNotFound from '../../app/(app)/+not-found';
+import { toElement } from '@oxy.so/bloom-language';
 
 function emptyStateOf(renderer: TestRenderer.ReactTestRenderer) {
   return renderer.root.findByType('EmptyState' as unknown as React.ElementType);
@@ -28,7 +39,7 @@ beforeEach(() => mockReplace.mockClear());
 it('draws the notFound illustration with the 404 copy, and its one action goes home', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<NotFoundScreen />);
+    renderer = TestRenderer.create(toElement(NotFoundScreen()));
   });
   const empty = emptyStateOf(renderer);
   expect(empty.props).toMatchObject({

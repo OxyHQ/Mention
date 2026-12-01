@@ -1,6 +1,8 @@
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { LiveRoomsWidget } from '../LiveRoomsWidget';
-import { WhoToFollowWidget } from '../WhoToFollowWidget';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { WhoToFollowWidget } from '../WhoToFollowWidget.bloom';
 
 const mockLiveRoomsStore = jest.fn();
 const mockUseRecommendations = jest.fn();
@@ -10,6 +12,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   createTokenStyles: () => () => ({}),
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#777' } }),
 }));
@@ -21,7 +24,10 @@ jest.mock('@oxy.so/bloom/skeleton', () => ({
   Row: 'skeleton-row',
   Text: 'skeleton-text',
 }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'text' }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'text',
+}));
 jest.mock('@oxy.so/bloom/icons/RiBroadcastLine', () => ({ RiBroadcastLine: 'broadcast-icon' }));
 jest.mock('@oxy.so/bloom/icons/RiCustomerServiceLine', () => ({
   RiCustomerServiceLine: 'service-icon',
@@ -41,7 +47,57 @@ jest.mock('@/components/ProfileCard', () => ({
   ProfileCard: 'profile-card',
   ProfileCardSkeletonList: 'profile-card-skeleton-list',
 }));
-jest.mock('../BaseWidget', () => ({ BaseWidget: 'widget' }));
+jest.mock('../BaseWidget.bloom', () => {
+  // `BaseWidget`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ BaseWidget: 'widget' }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, BaseWidget: asView(mod.BaseWidget) };
+});
 jest.mock('../WidgetItemMenu', () => ({ WidgetItemMenu: 'widget-item-menu' }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('@/utils/shareLink', () => ({ shareLink: jest.fn() }));
@@ -89,7 +145,7 @@ it('omits recommendations when the settled result has no users', () => {
     refetch: jest.fn(),
   });
   act(() => {
-    renderer = TestRenderer.create(<WhoToFollowWidget />);
+    renderer = TestRenderer.create(toElement(WhoToFollowWidget()));
   });
   expect(screen().toJSON()).toBeNull();
 });
@@ -119,7 +175,11 @@ it('keeps widgets visible while their initial results are loading', () => {
   renderer = undefined;
 
   act(() => {
-    renderer = TestRenderer.create(<WhoToFollowWidget />);
+    // The loading skeleton is Bloom's, drawn in a theme.
+    renderer = TestRenderer.create(
+      <BloomThemeProvider>{toElement(WhoToFollowWidget())}</BloomThemeProvider>,
+    );
   });
-  expect(screen().toJSON()).not.toBeNull();
+  // The provider may draw a host of its own: the widget itself is what must be there.
+  expect(screen().root.findAllByType('widget' as never)).toHaveLength(1);
 });

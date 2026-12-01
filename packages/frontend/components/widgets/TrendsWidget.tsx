@@ -7,12 +7,13 @@ import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from '@/lib/navigation/router';
-import { BaseWidget } from './BaseWidget';
+import { BaseWidget } from './BaseWidget.bloom';
 import { useTrendsStore } from '@/stores/trendsStore';
 import type { Trend } from '@/interfaces/Trend';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
 import { TrendItemRow, TrendItemRowSkeleton } from '@/components/trending/TrendItemRow';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles(() => ({
   trendName: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
@@ -138,9 +139,5 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
     );
   }
 
-  return (
-    <BaseWidget title={t('discovery.trending')} divider={divider}>
-      {content}
-    </BaseWidget>
-  );
+  return toElement(BaseWidget({ children: content, title: t('discovery.trending'), divider }));
 }

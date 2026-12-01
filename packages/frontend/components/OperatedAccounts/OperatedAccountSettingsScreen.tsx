@@ -11,12 +11,13 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { AccountSettings, type AccountSettingsProps } from '@oxy.so/services/screens';
 import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { noteIdentityChanged } from '@/lib/actorCache';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { ChannelBylineSettings } from './ChannelBylineSettings';
-import { CommunityModerationSettings } from './CommunityModerationSettings';
+import { CommunityModerationSettings } from './CommunityModerationSettings.bloom';
 import { useOperatedAccountArchive } from './useOperatedAccountArchive';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** The member-operated account kinds (`isMemberOperatedKind`) Mention manages. */
 export type OperatedAccountKind = 'channel' | 'community';
@@ -109,7 +110,7 @@ export function OperatedAccountSettingsScreen({
   } else if (!readsReady || accountsPending) {
     body = <FormSkeleton />;
   } else if (!node) {
-    body = <EmptyState title={copy.operatorOnly} illustration="privacy" />;
+    body = toElement(EmptyState({ title: copy.operatorOnly, illustration: 'privacy' }));
   } else {
     body = <OperatedAccountSettings accountId={node.accountId} kind={kind} />;
   }
@@ -158,7 +159,7 @@ function OperatedAccountSettings({
           {kind === 'channel' ? (
             <ChannelBylineSettings accountId={accountId} />
           ) : (
-            <CommunityModerationSettings accountId={accountId} />
+            toElement(CommunityModerationSettings({ accountId }))
           )}
         </>
       }

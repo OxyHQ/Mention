@@ -92,7 +92,7 @@ jest.mock('@/hooks/usePostLanguage', () => ({
   }),
 }));
 
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: () => undefined }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: () => undefined }));
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn() }));
 jest.mock('@/utils/feedTelemetry', () => ({ reportFeedInteraction: () => undefined }));
 
