@@ -11,7 +11,10 @@ const VIEW = /^[A-Z][A-Za-z0-9]*\/[A-Z][A-Za-z0-9]*$/;
 
 /**
  * `pages.json`, checked: `pages` are served in production when switched on; `fixtures` are
- * built only by the gate and never routed.
+ * built only by the gate and never routed. A page's `knownDifferences` are the behaviours
+ * it accepts as different from its React route, each said in a sentence and printed with
+ * every gate run (the account buttons, for one: on React they open the Oxy dialog in
+ * place; a DOM page links to `/signin` and `/signup`, Mention #2291).
  */
 export function readPages(file) {
   const manifest = JSON.parse(readFileSync(file, 'utf8'));
@@ -29,6 +32,12 @@ export function readPages(file) {
     )
       failures.push(`${where}: path ${JSON.stringify(entry?.path)}`);
     if (seen.has(entry?.name)) failures.push(`${where}: ${entry.name} is named twice`);
+    const differences = entry?.knownDifferences ?? [];
+    if (
+      !Array.isArray(differences) ||
+      differences.some((d) => typeof d !== 'string' || d.length === 0)
+    )
+      failures.push(`${where}: knownDifferences must be sentences`);
     seen.add(entry?.name);
   };
   const pages = Array.isArray(manifest.pages) ? manifest.pages : [];

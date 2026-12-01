@@ -131,6 +131,7 @@ function buildPage(page, dist, shell, compiler) {
     name: page.name,
     path: page.path,
     view: page.view,
+    knownDifferences: page.knownDifferences ?? [],
     jsBytes,
     jsGzipBytes,
     cssBytes: Buffer.byteLength(css),

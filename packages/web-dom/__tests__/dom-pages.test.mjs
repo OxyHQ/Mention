@@ -120,6 +120,21 @@ test('pages.json is checked', () => {
       fixtures: [{ name: 'about', view: 'Fixtures/About', path: '/x' }],
     });
     assert.throws(() => readPages(file), /twice/);
+    write({
+      pages: [{ name: 'about', view: 'Pages/About', path: '/about', knownDifferences: [''] }],
+    });
+    assert.throws(() => readPages(file), /knownDifferences/);
+    write({
+      pages: [
+        {
+          name: 'about',
+          view: 'Pages/About',
+          path: '/about',
+          knownDifferences: ['Sign in links to /signin instead of opening the dialog in place.'],
+        },
+      ],
+    });
+    assert.equal(readPages(file).pages[0].knownDifferences.length, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

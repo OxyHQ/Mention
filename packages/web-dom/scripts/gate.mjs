@@ -265,6 +265,7 @@ async function gatePages({ dist, fixtures }) {
           readyMs: run.readyMs,
           wallMs: run.wallMs,
           problems: run.problems.length,
+          knownDifferences: page.knownDifferences,
         });
         await run.context.close();
       }
