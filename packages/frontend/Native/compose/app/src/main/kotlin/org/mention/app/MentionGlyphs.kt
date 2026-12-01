@@ -1,6 +1,6 @@
 // Mention's brand mark as a glyph of the app's (`Icon("mentionLogo")`), registered at start. Not one
 // of Bloom's icons: the app's own mark (`assets/logo.tsx`), drawn in the colour its caller passes.
-package org.mention.app.native_
+package org.mention.app
 
 import so.oxy.bloom.ui.IconData
 

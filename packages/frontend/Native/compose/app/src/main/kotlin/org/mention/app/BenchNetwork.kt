@@ -3,7 +3,7 @@
 // every other request refused. Logs `BLOOM_BENCH feed-page <n>` the first time a page is served and
 // `BLOOM_BENCH net-blocked <host>` once per refused host, as React Native's bench does. A build
 // without `fixture/` installs nothing.
-package org.mention.app.native_
+package org.mention.app
 
 import android.content.Context
 import android.util.Log

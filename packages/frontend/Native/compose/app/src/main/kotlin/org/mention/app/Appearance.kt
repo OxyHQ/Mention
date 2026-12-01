@@ -1,7 +1,7 @@
 // The reader's appearance: their colour (a Bloom preset, Mention's `blue` until they choose) and
 // their scheme (the system's unless they pinned one), as React Native's `useAccountThemeSync` keeps
 // them. Signed out it is Mention's default; the account's theme writes it once sign-in lands.
-package org.mention.app.native_
+package org.mention.app
 
 import android.content.Context
 import so.oxy.bloom.ui.BloomPresets

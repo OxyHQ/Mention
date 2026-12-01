@@ -1,7 +1,7 @@
 // Mention on Android (Bloom ADR 0004, N-P2): the app's root is Bloom's Compose runtime drawing the
 // app's `MentionApp` (its NavigationStack and screens, compiled from `.bloom`). No React Native,
 // no Hermes, no JavaScript engine.
-package org.mention.app.native_
+package org.mention.app
 
 import android.content.Intent
 import android.os.Bundle
