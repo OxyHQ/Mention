@@ -260,8 +260,11 @@ jest.mock('../DraftPreview.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      // `/core`, which the importer has already loaded: the root also loads every chrome family,
+      // synchronously, inside whichever test first draws this mock (seconds on a cold CI runner).
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {
