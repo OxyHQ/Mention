@@ -12,6 +12,8 @@ public enum Route: Routable {
   case home
   case videos
   case notifications
+  case profile
+  case compose
   case post(id: String)
 }
 
@@ -22,15 +24,19 @@ public struct MentionApp: View {
     NavigationStack(
       root: Route.home,
       tabs: [
-        Tab(route: Route.home, title: "Home", icon: "home"),
-        Tab(route: Route.videos, title: "Clips", icon: "play"),
+        Tab(route: Route.home, title: "Home", icon: "home5"),
+        Tab(route: Route.videos, title: "Clips", icon: "video"),
         Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
+        Tab(route: Route.profile, title: "Profile", icon: "avatar"),
       ],
+      action: Tab(route: Route.compose, title: "New Post", icon: "quillPen"),
     ) { route in
       switch route {
       case .home: HomeScreen()
       case .videos: VideosScreen()
       case .notifications: SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
+      case .profile: SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+      case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
       case .post(let id): PostScreen(id: id)
       }
     }
