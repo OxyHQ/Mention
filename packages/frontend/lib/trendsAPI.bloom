@@ -15,12 +15,12 @@ private struct TrendApiItem: Codable {
   var startedAt: String? = none
   var firstSeenAt: String? = none
   var status: String? = none
-  var authorCount: Int? = none
+  var authorCount: Double? = none
   var actors: [TrendActor]? = none
   /// Recent `volume`, oldest first; one that does not decode drops the read.
   var series: [Double]? = none
   var score: Double? = none
-  var rank: Int? = none
+  var rank: Double? = none
   var calculatedAt: String? = none
   var updatedAt: String? = none
 }
