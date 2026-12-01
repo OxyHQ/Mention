@@ -432,7 +432,7 @@ struct PostCellStrip: View {
   var onLink: () -> Void = {}
   var onReveal: (Int) -> Void = { _ in }
   var onArticle: () -> Void = {}
-  /// The event's route (`/events/<post id>`), when it has one.
+  /// An event's or a room's route (`/events/<post id>`, `/live-rooms/live/<id>`), when it has one.
   var onEvent: (String) -> Void = { _ in }
   var onOpen: () -> Void = {}
 
@@ -478,6 +478,11 @@ struct PostCellStrip: View {
           } else if cell.kind == "event" {
             if let event = row.event {
               PostEventCard(event: event, height: height, onOpen: { onEvent(event.route) })
+              .frame(width: width, height: height)
+            }
+          } else if cell.kind == "room" {
+            if let room = row.room {
+              PostRoomCard(room: room, height: height, onOpen: { onEvent(room.route) })
               .frame(width: width, height: height)
             }
           } else if let draw = card {
@@ -728,6 +733,8 @@ public struct PostCardFallback: View {
 /// The event card's date column (`w-[60px]`) and its least height (`minHeight: 140`).
 let ITEM_EVENT_DATE = 60.0
 let ITEM_EVENT_MIN = 140.0
+/// The room card's disc (RoomCard compact's 34).
+let ITEM_ROOM_DISC = 34.0
 
 struct PostEventCard: View, Equatable {
   let event: ItemEvent
@@ -793,6 +800,54 @@ struct PostEventCard: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool { a.event == b.event && a.height == b.height }
+}
+
+/// RoomCard's live disc: `LIVE_INDICATOR_COLOR` (styles/colors.ts).
+private let roomTokens = defineTokens({ color: { live: "#FF4458" } })
+
+/// A post's room (`PostAttachmentRoom`, RoomCard compact): a 34 disc (the live red with a white
+/// broadcast glyph while live, else the surface with a calendar), the title (14 semibold, one line)
+/// over its detail (12 muted, one line, 2 below), and a chevron (18 muted) when it opens. An outline
+/// card with 16 corners and 12 in; in a strip, the row's height with the content at its top.
+struct PostRoomCard: View, Equatable {
+  let room: ItemRoom
+  var height: Double? = none
+  var onOpen: () -> Void = {}
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack {
+          Icon(room.live ? .broadcast : .calendar)
+          .size(.sm)
+          .foregroundStyle(room.live ? .white : .foreground)
+        }
+        .frame(width: ITEM_ROOM_DISC, height: ITEM_ROOM_DISC)
+        .background(room.live ? roomTokens.color.live : .surface)
+        .corner(.full)
+        VStack(alignment: .leading, spacing: .none) {
+          Text(room.title).font("14").weight(.semibold).lineLimit(1)
+          Text(room.detail)
+          .font(.xs)
+          .leading("16px")
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .padding(.top, "2xs")
+        }
+        .grow()
+        if !room.route.isEmpty { Icon(.arrowRightS).size("18").foregroundStyle(.muted) }
+      }
+      .frame(width: .full)
+    }
+    .padding(.all, .md)
+    .frame(width: .full, height: height)
+    .background(.raisedFill)
+    .border(.border, .thin)
+    .corner(.lg)
+    .onPress { onOpen() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.room == b.room && a.height == b.height }
 }
 
 /// A quote whose subject cannot be shown: one muted card, no target named.
@@ -1077,7 +1132,7 @@ public struct PostItem: View, Equatable {
   var onArticle: (String) -> Void = { _ in }
   /// "About this note" on a community note.
   var onNoteAbout: () -> Void = {}
-  /// The cards that read their own data (the live poll, the room, the podcast, the shop
+  /// The cards that read their own data (the live poll, the podcast, the shop
   /// item, the job, the Homiio case, the Vibbr event): the caller draws each cell of them for the post.
   /// In a strip the cell is framed to its width and the row's height. Without one, the row says where
   /// the card is (a link that opens the post), never nothing.
@@ -1290,6 +1345,10 @@ public struct PostItem: View, Equatable {
                       onOpen: { if !event.route.isEmpty { onLink(event.route) } },
                     )
                     .frame(width: .full)
+                  }
+                } else if cell.kind == "room" {
+                  if let room = row.room {
+                    PostRoomCard(room: room, onOpen: { if !room.route.isEmpty { onLink(room.route) } })
                   }
                 } else if let draw = card {
                   draw(post, cell)
