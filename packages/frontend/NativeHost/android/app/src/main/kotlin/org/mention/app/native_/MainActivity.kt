@@ -1,16 +1,22 @@
-// Mention's native host (Bloom ADR 0004, N-P2): the app's root is Bloom's Compose runtime drawing
-// `MentionNative`'s `App` (its NavigationStack and screens, compiled from `.bloom`). No React
-// Native, no Hermes, no JavaScript engine.
+// Mention on Android (Bloom ADR 0004, N-P2): the app's root is Bloom's Compose runtime drawing the
+// app's `MentionApp` (its NavigationStack and screens, compiled from `.bloom`). No React Native,
+// no Hermes, no JavaScript engine.
 package org.mention.app.native_
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.toArgb
 import bloom.mention.mentionnative.FeedMode
 import bloom.mention.mentionnative.MentionApp
 import bloom.mention.mentionnative.feedMode
+import bloom.mention.mentionnative.logoAction
+import so.oxy.bloom.ui.AppGlyphs
+import so.oxy.bloom.ui.BloomPresets
 import so.oxy.bloom.ui.BloomThemeProvider
 
 class MainActivity : ComponentActivity() {
@@ -18,10 +24,38 @@ class MainActivity : ComponentActivity() {
     // A bench build (the fixture in its assets) reads the fixture and nothing else; any other build
     // reads Mention's API.
     val mode = if (BenchNetwork.install(this)) FeedMode.fixture else FeedMode.api
+    AppGlyphs.register("mentionLogo", MentionLogo)
+    keepAppearance(intent)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     setContent {
-      CompositionLocalProvider(feedMode.local provides mode) { BloomThemeProvider { MentionApp() } }
+      val look = Appearance.read(this)
+      val dark = look.dark ?: isSystemInDarkTheme()
+      val palette = BloomPresets.palette(look.preset, dark)
+      // Mention's page is its panel's surface (`card`): the shell's page and the status bar's band
+      // are that fill, and every lens samples it.
+      val page = palette?.card?.let { mapOf("background" to (it.toArgb().toLong() and 0xFFFFFFFFL)) }
+      BloomThemeProvider(preset = look.preset, dark = dark, colors = page) {
+        CompositionLocalProvider(
+          feedMode.local provides mode,
+          // React Native's `MentionNavigationLogo`: the action tone in an explicit dark mode.
+          logoAction.local provides (look.dark == true),
+        ) { MentionApp() }
+      }
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    keepAppearance(intent)
+    recreate()
+  }
+
+  // A preview of a reader's appearance (`--es colorPreset <name> --es scheme dark|light|system`),
+  // kept until the next one: what the signed-in reader's account theme sets once sign-in lands.
+  private fun keepAppearance(intent: Intent?) {
+    val preset = intent?.getStringExtra("colorPreset")
+    val scheme = intent?.getStringExtra("scheme")
+    if (preset != null || scheme != null) Appearance.write(this, preset, scheme)
   }
 }
