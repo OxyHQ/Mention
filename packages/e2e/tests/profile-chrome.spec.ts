@@ -236,3 +236,94 @@ test('post authors share the ringless seal and align the Fediverse marker with t
   ).toBeLessThan(2);
   expect(candidate.scriptErrors).toEqual([]);
 });
+
+test('connection tabs share their header surface and span its full width', async ({ page }) => {
+  await page.goto(`/@${PROFILE_HANDLE}/followers`);
+  const header = page.getByTestId('profile-connections-header');
+  const tabs = header.getByRole('tablist');
+  await expect(tabs).toBeVisible();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(async () => {
+        const [bar, strip] = await Promise.all([header.boundingBox(), tabs.boundingBox()]);
+        return bar && strip
+          ? Math.abs(strip.x - bar.x) + Math.abs(strip.width - bar.width)
+          : Infinity;
+      })
+      .toBeLessThan(1);
+    const surface = await header.evaluate((element) => {
+      const row = element.firstElementChild;
+      return row && getComputedStyle(row).backgroundColor;
+    });
+    expect(surface).toBeTruthy();
+    expect(surface).not.toBe('rgba(0, 0, 0, 0)');
+  }
+  await tabs.getByRole('tab', { name: 'Following', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/@${PROFILE_HANDLE}/following`);
+});
+
+test('Experience and Starter Packs show illustrated states at Bloom’s default sizes', async ({
+  page,
+}) => {
+  await page.route('**/api/experience/users/**', (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  for (const [tab, title, description] of [
+    ['experience', 'No experience yet', 'This person hasn’t added any experience yet.'],
+    [
+      'starter_packs',
+      'No starter packs yet',
+      'Starter packs shared by this account will appear here.',
+    ],
+  ]) {
+    await page.goto(`/@${PROFILE_HANDLE}/${tab}`);
+    const heading = page.getByRole('heading', { name: title, exact: true });
+    const state = page.getByRole('group', { name: new RegExp(title) });
+    await expect(heading).toHaveCSS('font-size', '16px');
+    await expect(state.getByText(description, { exact: true })).toHaveCSS('font-size', '14px');
+    await expect(state.locator('svg').first()).toBeVisible();
+  }
+});
+
+test('old federated profile links open the verified move destination', async ({
+  page,
+  candidate,
+}) => {
+  const old = 'move-old@old.example';
+  const destination = 'move-new@new.example';
+  const oldId = '019e23ee-2d68-7000-8001-000000000080';
+  const destinationId = '019e23ee-2d68-7000-8001-000000000081';
+  const targetUri = 'https://new.example/users/move-new';
+  await page.route('**/profile/by-handle?**', (route) => {
+    const current = new URL(route.request().url()).searchParams.get('handle') === destination;
+    return route.fulfill({
+      json: {
+        profile: {
+          id: current ? destinationId : oldId,
+          username: current ? destination : old,
+          name: { displayName: current ? 'Current profile' : 'Retired profile' },
+          kind: 'personal',
+          type: 'federated',
+          isFederated: true,
+        },
+      },
+    });
+  });
+  await page.route('**/profile/design/**', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          privacy: { profileVisibility: 'public' },
+          ...(new URL(route.request().url()).pathname.endsWith(oldId) && {
+            remote: { movedTo: { handle: destination, actorUri: targetUri } },
+          }),
+        },
+      },
+    }),
+  );
+  await page.goto(`/@${old}/followers`);
+  await expect(page).toHaveURL((url) => url.pathname === `/@${destination}`);
+  await expect(page.getByRole('heading', { name: 'Current profile', exact: true })).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
+});

@@ -889,7 +889,6 @@
   "profile": {
     "editProfile": "编辑资料",
     "followsYou": "关注了你",
-    "movedTo": "此账号已迁移至 @{{handle}}",
     "tabs": {
       "posts": "帖子",
       "replies": "回复",
@@ -994,7 +993,8 @@
     },
     "videos": {
       "empty": {
-        "title": "暂无视频"
+        "title": "暂无视频",
+        "subtitle": "此账号分享的视频将显示在这里。"
       }
     },
     "bio": {
@@ -1006,10 +1006,12 @@
     "blockUser": "屏蔽 @{{username}}",
     "blocked": "已屏蔽 @{{username}}",
     "feeds": {
-      "empty": "暂无信息流"
+      "empty": "暂无信息流",
+      "emptyDescription": "此账号发布的信息流将显示在这里。"
     },
     "lists": {
-      "empty": "暂无列表"
+      "empty": "暂无列表",
+      "emptyDescription": "此账号创建的公开列表将显示在这里。"
     },
     "moreOptions": "@{{username}} 的选项",
     "muteFailed": "屏蔽用户失败",
@@ -1021,7 +1023,8 @@
     },
     "reportUser": "举报",
     "starterPacks": {
-      "empty": "暂无入门合集"
+      "empty": "暂无入门合集",
+      "emptyDescription": "此账号分享的入门包将显示在这里。"
     },
     "signInRequired": "登录以查看你的个人资料",
     "signInRequiredDesc": "登录后，你的帖子、回复和收藏会显示在这里。",
@@ -1031,7 +1034,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "此组织的空缺职位将显示在这里。"
     },
     "experience": {
       "noOrganizations": "未找到匹配的组织",
@@ -1042,6 +1046,7 @@
       "emptyOwner": "添加职位，分享你的职业历程。",
       "emptyVisitor": "此用户尚未添加工作经历。",
       "loadError": "无法加载工作经历，请重试。",
+      "loadErrorTitle": "工作经历不可用",
       "saveError": "无法保存更改，请重试。",
       "deleteError": "无法删除此工作经历，请重试。",
       "present": "至今",
@@ -2697,6 +2702,7 @@
     "collections": "系列",
     "search": "搜索 Mercaria 商品",
     "empty": "未找到商品",
+    "profileEmptyDescription": "此商店添加的商品和系列将显示在这里。",
     "more": "加载更多",
     "visitStore": "在 Mercaria 访问商店",
     "shopUnavailable": "此商店不可用",

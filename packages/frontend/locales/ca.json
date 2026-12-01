@@ -903,7 +903,6 @@
   "profile": {
     "editProfile": "Edita el perfil",
     "followsYou": "Et segueix",
-    "movedTo": "Aquest compte s'ha traslladat a @{{handle}}",
     "tabs": {
       "posts": "Publicacions",
       "replies": "Respostes",
@@ -1012,7 +1011,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Encara no hi ha vídeos"
+        "title": "Encara no hi ha vídeos",
+        "subtitle": "Els vídeos que comparteixi aquest compte apareixeran aquí."
       }
     },
     "bio": {
@@ -1024,10 +1024,12 @@
     "blockUser": "Bloqueja @{{username}}",
     "blocked": "S'ha bloquejat @{{username}}",
     "feeds": {
-      "empty": "Encara no hi ha fluxos"
+      "empty": "Encara no hi ha fluxos",
+      "emptyDescription": "Els canals que publiqui aquest compte apareixeran aquí."
     },
     "lists": {
-      "empty": "Encara no hi ha llistes"
+      "empty": "Encara no hi ha llistes",
+      "emptyDescription": "Les llistes públiques que creï aquest compte apareixeran aquí."
     },
     "moreOptions": "Opcions per a @{{username}}",
     "muteFailed": "No s'ha pogut silenciar l'usuari",
@@ -1039,7 +1041,8 @@
     },
     "reportUser": "Denuncia",
     "starterPacks": {
-      "empty": "Encara no hi ha paquets d'inici"
+      "empty": "Encara no hi ha paquets d'inici",
+      "emptyDescription": "Els paquets d’inici que comparteixi aquest compte apareixeran aquí."
     },
     "signInRequired": "Inicia la sessió per veure el teu perfil",
     "signInRequiredDesc": "Les teves publicacions, respostes i elements desats apareixen aquí quan inicies la sessió.",
@@ -1049,7 +1052,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Les ofertes de feina d’aquesta organització apareixeran aquí."
     },
     "experience": {
       "noOrganizations": "No hi ha cap organització que coincideixi",
@@ -1060,6 +1064,7 @@
       "emptyOwner": "Afegeix els teus càrrecs i comparteix la teva trajectòria professional.",
       "emptyVisitor": "Aquesta persona encara no ha afegit cap experiència.",
       "loadError": "No s’ha pogut carregar l’experiència. Torna-ho a provar.",
+      "loadErrorTitle": "Experiència no disponible",
       "saveError": "No s’han pogut desar els canvis. Torna-ho a provar.",
       "deleteError": "No s’ha pogut eliminar aquesta experiència. Torna-ho a provar.",
       "present": "Actualitat",
@@ -2723,6 +2728,7 @@
     "collections": "Col·leccions",
     "search": "Cercar productes a Mercaria",
     "empty": "No s’han trobat articles",
+    "profileEmptyDescription": "Els productes i les col·leccions que afegeixi aquesta botiga apareixeran aquí.",
     "more": "Carregar-ne més",
     "visitStore": "Visitar la botiga a Mercaria",
     "shopUnavailable": "Aquesta botiga no està disponible",

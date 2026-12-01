@@ -42,7 +42,6 @@ import UserName from '@/components/UserName';
 
 import { AccountCategoryLine } from '../AccountCategoryLine.bloom';
 import { PrivateBadge } from '../PrivateBadge.bloom';
-import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
 import { ProfileContent } from '../ProfileContent';
 import { ProfileHeader } from '../ProfileHeader';
 import { PersonProfileMoreMenu } from '../PersonProfileMoreMenu';
@@ -573,7 +572,6 @@ export function usePersonProfileView({
                 hosted: isMentionCommunity(profileData),
               }),
             )}
-          {profileData.movedTo && toElement(ProfileMovedNotice({ movedTo: profileData.movedTo }))}
           {/* What a federated account's origin says about it: kept in memory of
               someone who died, or approving each follower. */}
           {(profileData.memorial || profileData.locked) && (

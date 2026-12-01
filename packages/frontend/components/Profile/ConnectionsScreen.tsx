@@ -24,7 +24,6 @@ import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { useAuth, type CacheableUser } from '@oxy.so/services/ui/client';
-import { Error as ErrorComponent } from '@/components/Error';
 import { ProfileUnavailable } from '@/components/Profile/ProfileUnavailable';
 import { useProfileData, type ProfileData } from '@/hooks/useProfileData';
 import { resolveProfileColor, type ProfileColor } from '@oxy.so/bloom/color-presets';
@@ -482,8 +481,8 @@ function ConnectionsContent({
   // Fetching the next page of a list is not a pull-to-refresh.
   const activeRefreshing = activeQuery.isFetching && !(listKind !== null && isFetchingNextPage);
   const { refetch: refetchActive } = activeQuery;
-  const refreshCurrent = useCallback(() => {
-    void refetchActive();
+  const refreshCurrent = useCallback(async () => {
+    await refetchActive();
   }, [refetchActive]);
 
   // Who-may-know is about the VIEWER, so it is the one tab that does not need
@@ -506,14 +505,14 @@ function ConnectionsContent({
     }
 
     if (activeError && !activeLoading) {
-      return (
-        <ErrorComponent
-          title={t('common.error', { defaultValue: 'Error' })}
-          message={activeError}
-          onRetry={refreshCurrent}
-          hideBackButton={true}
-          style={{ flex: 1, paddingVertical: 40 }}
-        />
+      return toElement(
+        EmptyState({
+          error: {
+            title: t('common.error', { defaultValue: 'Error' }),
+            message: activeError,
+            onRetry: refreshCurrent,
+          },
+        }),
       );
     }
 
@@ -529,7 +528,6 @@ function ConnectionsContent({
         title: getEmptyMessage(),
         subtitle: getEmptySubtitle() || undefined,
         illustration: 'people',
-        containerStyle: { paddingTop: 60 },
       }),
     );
   };
@@ -550,7 +548,6 @@ function ConnectionsContent({
       initialNumToRender={10}
       recycleItems={true}
       maintainVisibleContentPosition={true}
-      contentContainerStyle={{ paddingBottom: 20 }}
       refreshing={activeRefreshing}
       onRefresh={refreshCurrent}
       onEndReached={listKind !== null ? loadMoreConnections : undefined}

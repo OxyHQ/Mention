@@ -159,6 +159,14 @@ export function ProfileShop({
       }
     }
   };
+  const emptyShop = () =>
+    toElement(
+      EmptyState({
+        illustration: 'commerce',
+        title: t('commerce.empty'),
+        subtitle: t('commerce.profileEmptyDescription'),
+      }),
+    );
   if (store.isPending) append('loading', <ListSkeleton />);
   else if (!available || store.data?.state !== 'available')
     append(
@@ -275,11 +283,7 @@ export function ProfileShop({
       else {
         const refs = shelf.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
         if (refs.length) appendCards(refs, `featured-${collection.ref.id}-`);
-        else
-          append(
-            `featured-${collection.ref.id}-empty`,
-            toElement(EmptyState({ illustration: 'commerce', title: t('commerce.empty') })),
-          );
+        else append(`featured-${collection.ref.id}-empty`, emptyShop());
         if (shelf.hasNextPage)
           append(
             `featured-${collection.ref.id}-more`,
@@ -309,11 +313,7 @@ export function ProfileShop({
           EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
         ),
       );
-    else if (!productRefs.length)
-      append(
-        'products-empty',
-        toElement(EmptyState({ illustration: 'commerce', title: t('commerce.empty') })),
-      );
+    else if (!productRefs.length) append('products-empty', emptyShop());
     else appendCards(productRefs);
     if (products.hasNextPage)
       append(
@@ -345,11 +345,7 @@ export function ProfileShop({
             EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
           ),
         );
-      else if (!collectionRefs.length)
-        append(
-          'collections-empty',
-          toElement(EmptyState({ illustration: 'commerce', title: t('commerce.empty') })),
-        );
+      else if (!collectionRefs.length) append('collections-empty', emptyShop());
       else appendCards(collectionRefs);
       if (collections.hasNextPage)
         append(

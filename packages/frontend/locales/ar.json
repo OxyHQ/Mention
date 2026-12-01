@@ -945,7 +945,6 @@
   "profile": {
     "editProfile": "تعديل الملف الشخصي",
     "followsYou": "يتابعك",
-    "movedTo": "انتقل هذا الحساب إلى @{{handle}}",
     "tabs": {
       "posts": "المنشورات",
       "replies": "الردود",
@@ -1066,7 +1065,8 @@
     },
     "videos": {
       "empty": {
-        "title": "لا توجد فيديوهات بعد"
+        "title": "لا توجد فيديوهات بعد",
+        "subtitle": "ستظهر هنا الفيديوهات التي يشاركها هذا الحساب."
       }
     },
     "bio": {
@@ -1078,10 +1078,12 @@
     "blockUser": "حظر @{{username}}",
     "blocked": "تم حظر @{{username}}",
     "feeds": {
-      "empty": "لا توجد خلاصات بعد"
+      "empty": "لا توجد خلاصات بعد",
+      "emptyDescription": "ستظهر هنا خلاصات هذا الحساب المنشورة."
     },
     "lists": {
-      "empty": "لا توجد قوائم بعد"
+      "empty": "لا توجد قوائم بعد",
+      "emptyDescription": "ستظهر هنا القوائم العامة التي أنشأها هذا الحساب."
     },
     "moreOptions": "خيارات @{{username}}",
     "muteFailed": "فشل كتم المستخدم",
@@ -1093,7 +1095,8 @@
     },
     "reportUser": "إبلاغ",
     "starterPacks": {
-      "empty": "لا توجد حزم بداية بعد"
+      "empty": "لا توجد حزم بداية بعد",
+      "emptyDescription": "ستظهر هنا حزم البدء التي يشاركها هذا الحساب."
     },
     "signInRequired": "سجّل الدخول لعرض ملفك الشخصي",
     "signInRequiredDesc": "ستظهر منشوراتك وردودك وعناصرك المحفوظة هنا بمجرد تسجيل الدخول.",
@@ -1103,7 +1106,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "ستظهر هنا الوظائف الشاغرة في هذه المؤسسة."
     },
     "experience": {
       "noOrganizations": "لا توجد مؤسسات مطابقة",
@@ -1114,6 +1118,7 @@
       "emptyOwner": "أضف وظائفك وشارك مسيرتك المهنية.",
       "emptyVisitor": "لم يضف هذا الشخص أي خبرة بعد.",
       "loadError": "تعذّر تحميل الخبرات. حاول مرة أخرى.",
+      "loadErrorTitle": "الخبرة غير متاحة",
       "saveError": "تعذّر حفظ الخبرة. حاول مرة أخرى.",
       "deleteError": "تعذّر حذف الخبرة. حاول مرة أخرى.",
       "present": "حتى الآن",
@@ -2801,6 +2806,7 @@
     "collections": "المجموعات",
     "search": "البحث عن منتجات Mercaria",
     "empty": "لم يتم العثور على منتجات",
+    "profileEmptyDescription": "ستظهر هنا المنتجات والمجموعات التي يضيفها هذا المتجر.",
     "more": "تحميل المزيد",
     "visitStore": "زيارة المتجر على Mercaria",
     "shopUnavailable": "هذا المتجر غير متاح",

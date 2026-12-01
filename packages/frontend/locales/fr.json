@@ -903,7 +903,6 @@
   "profile": {
     "editProfile": "Modifier le profil",
     "followsYou": "S'abonne à toi",
-    "movedTo": "Ce compte a déménagé vers @{{handle}}",
     "tabs": {
       "posts": "Posts",
       "replies": "Réponses",
@@ -1012,7 +1011,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Aucune vidéo pour l'instant"
+        "title": "Aucune vidéo pour l'instant",
+        "subtitle": "Les vidéos partagées par ce compte apparaîtront ici."
       }
     },
     "bio": {
@@ -1024,10 +1024,12 @@
     "blockUser": "Bloquer @{{username}}",
     "blocked": "@{{username}} a été bloqué",
     "feeds": {
-      "empty": "Aucun fil pour l'instant"
+      "empty": "Aucun fil pour l'instant",
+      "emptyDescription": "Les fils publiés par ce compte apparaîtront ici."
     },
     "lists": {
-      "empty": "Aucune liste pour l'instant"
+      "empty": "Aucune liste pour l'instant",
+      "emptyDescription": "Les listes publiques créées par ce compte apparaîtront ici."
     },
     "moreOptions": "Options pour @{{username}}",
     "muteFailed": "Impossible de masquer ce compte",
@@ -1039,7 +1041,8 @@
     },
     "reportUser": "Signaler",
     "starterPacks": {
-      "empty": "Aucun pack de démarrage pour l'instant"
+      "empty": "Aucun pack de démarrage pour l'instant",
+      "emptyDescription": "Les packs de démarrage partagés par ce compte apparaîtront ici."
     },
     "signInRequired": "Connectez-vous pour voir votre profil",
     "signInRequiredDesc": "Vos publications, réponses et éléments enregistrés apparaissent ici une fois connecté.",
@@ -1049,7 +1052,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Les postes à pourvoir dans cette organisation apparaîtront ici."
     },
     "experience": {
       "noOrganizations": "Aucune organisation ne correspond",
@@ -1060,6 +1064,7 @@
       "emptyOwner": "Ajoutez vos postes et partagez votre parcours professionnel.",
       "emptyVisitor": "Cette personne n’a pas encore ajouté d’expérience.",
       "loadError": "Impossible de charger l’expérience. Réessayez.",
+      "loadErrorTitle": "Expérience indisponible",
       "saveError": "Impossible d’enregistrer vos modifications. Réessayez.",
       "deleteError": "Impossible de supprimer cette expérience. Réessayez.",
       "present": "Aujourd’hui",
@@ -2723,6 +2728,7 @@
     "collections": "Collections",
     "search": "Rechercher des produits sur Mercaria",
     "empty": "Aucun article trouvé",
+    "profileEmptyDescription": "Les produits et les collections ajoutés par cette boutique apparaîtront ici.",
     "more": "Afficher plus",
     "visitStore": "Visiter la boutique sur Mercaria",
     "shopUnavailable": "Cette boutique est indisponible",

@@ -889,7 +889,6 @@
   "profile": {
     "editProfile": "Profil bearbeiten",
     "followsYou": "Folgt dir",
-    "movedTo": "Dieses Konto ist umgezogen zu @{{handle}}",
     "tabs": {
       "posts": "Beiträge",
       "replies": "Antworten",
@@ -994,7 +993,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Noch keine Videos"
+        "title": "Noch keine Videos",
+        "subtitle": "Hier erscheinen Videos, die dieses Konto teilt."
       }
     },
     "bio": {
@@ -1006,10 +1006,12 @@
     "blockUser": "@{{username}} blockieren",
     "blocked": "@{{username}} wurde blockiert",
     "feeds": {
-      "empty": "Noch keine Feeds"
+      "empty": "Noch keine Feeds",
+      "emptyDescription": "Hier erscheinen Feeds, die dieses Konto veröffentlicht."
     },
     "lists": {
-      "empty": "Noch keine Listen"
+      "empty": "Noch keine Listen",
+      "emptyDescription": "Hier erscheinen öffentliche Listen, die dieses Konto erstellt."
     },
     "moreOptions": "Optionen für @{{username}}",
     "muteFailed": "Nutzer konnte nicht stummgeschaltet werden",
@@ -1021,7 +1023,8 @@
     },
     "reportUser": "Melden",
     "starterPacks": {
-      "empty": "Noch keine Starter-Packs"
+      "empty": "Noch keine Starter-Packs",
+      "emptyDescription": "Hier erscheinen Starterpakete, die dieses Konto teilt."
     },
     "signInRequired": "Melde dich an, um dein Profil zu sehen",
     "signInRequiredDesc": "Deine Beiträge, Antworten und gespeicherten Elemente erscheinen hier, sobald du dich anmeldest.",
@@ -1031,7 +1034,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Hier erscheinen die offenen Stellen dieser Organisation."
     },
     "experience": {
       "noOrganizations": "Keine passenden Organisationen",
@@ -1042,6 +1046,7 @@
       "emptyOwner": "Füge deine Stellen hinzu und teile deinen beruflichen Werdegang.",
       "emptyVisitor": "Diese Person hat noch keine Berufserfahrung hinzugefügt.",
       "loadError": "Die Berufserfahrung konnte nicht geladen werden. Versuche es erneut.",
+      "loadErrorTitle": "Berufserfahrung nicht verfügbar",
       "saveError": "Deine Änderungen konnten nicht gespeichert werden. Versuche es erneut.",
       "deleteError": "Diese Berufserfahrung konnte nicht gelöscht werden. Versuche es erneut.",
       "present": "Heute",
@@ -2697,6 +2702,7 @@
     "collections": "Kollektionen",
     "search": "Mercaria-Produkte suchen",
     "empty": "Keine Artikel gefunden",
+    "profileEmptyDescription": "Hier erscheinen Produkte und Kollektionen, die dieser Shop hinzufügt.",
     "more": "Mehr laden",
     "visitStore": "Shop auf Mercaria besuchen",
     "shopUnavailable": "Dieser Shop ist nicht verfügbar",

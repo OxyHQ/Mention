@@ -889,7 +889,6 @@
   "profile": {
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
-    "movedTo": "Akun ini telah pindah ke @{{handle}}",
     "tabs": {
       "posts": "Postingan",
       "replies": "Balasan",
@@ -994,7 +993,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Belum ada video"
+        "title": "Belum ada video",
+        "subtitle": "Video yang dibagikan oleh akun ini akan muncul di sini."
       }
     },
     "bio": {
@@ -1006,10 +1006,12 @@
     "blockUser": "Blokir @{{username}}",
     "blocked": "@{{username}} telah diblokir",
     "feeds": {
-      "empty": "Belum ada feed"
+      "empty": "Belum ada feed",
+      "emptyDescription": "Umpan yang diterbitkan oleh akun ini akan muncul di sini."
     },
     "lists": {
-      "empty": "Belum ada daftar"
+      "empty": "Belum ada daftar",
+      "emptyDescription": "Daftar publik yang dibuat oleh akun ini akan muncul di sini."
     },
     "moreOptions": "Opsi untuk @{{username}}",
     "muteFailed": "Gagal membisukan pengguna",
@@ -1021,7 +1023,8 @@
     },
     "reportUser": "Laporkan",
     "starterPacks": {
-      "empty": "Belum ada paket awal"
+      "empty": "Belum ada paket awal",
+      "emptyDescription": "Paket awal yang dibagikan oleh akun ini akan muncul di sini."
     },
     "signInRequired": "Masuk untuk melihat profilmu",
     "signInRequiredDesc": "Postingan, balasan, dan item tersimpanmu akan muncul di sini setelah kamu masuk.",
@@ -1031,7 +1034,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Lowongan dari organisasi ini akan muncul di sini."
     },
     "experience": {
       "noOrganizations": "Tidak ada organisasi yang cocok",
@@ -1042,6 +1046,7 @@
       "emptyOwner": "Tambahkan jabatan dan bagikan perjalanan profesional Anda.",
       "emptyVisitor": "Orang ini belum menambahkan pengalaman.",
       "loadError": "Pengalaman tidak dapat dimuat. Coba lagi.",
+      "loadErrorTitle": "Pengalaman tidak tersedia",
       "saveError": "Perubahan tidak dapat disimpan. Coba lagi.",
       "deleteError": "Pengalaman ini tidak dapat dihapus. Coba lagi.",
       "present": "Sekarang",
@@ -2697,6 +2702,7 @@
     "collections": "Koleksi",
     "search": "Cari produk Mercaria",
     "empty": "Tidak ada barang ditemukan",
+    "profileEmptyDescription": "Produk dan koleksi yang ditambahkan toko ini akan muncul di sini.",
     "more": "Muat lagi",
     "visitStore": "Kunjungi toko di Mercaria",
     "shopUnavailable": "Toko ini tidak tersedia",

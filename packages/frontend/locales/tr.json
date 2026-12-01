@@ -889,7 +889,6 @@
   "profile": {
     "editProfile": "Profili düzenle",
     "followsYou": "Seni takip ediyor",
-    "movedTo": "Bu hesap @{{handle}} adresine taşındı",
     "tabs": {
       "posts": "Gönderiler",
       "replies": "Yanıtlar",
@@ -994,7 +993,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Henüz video yok"
+        "title": "Henüz video yok",
+        "subtitle": "Bu hesabın paylaştığı videolar burada görünür."
       }
     },
     "bio": {
@@ -1006,10 +1006,12 @@
     "blockUser": "@{{username}} kullanıcısını engelle",
     "blocked": "@{{username}} engellendi",
     "feeds": {
-      "empty": "Henüz akış yok"
+      "empty": "Henüz akış yok",
+      "emptyDescription": "Bu hesabın yayımladığı akışlar burada görünür."
     },
     "lists": {
-      "empty": "Henüz liste yok"
+      "empty": "Henüz liste yok",
+      "emptyDescription": "Bu hesabın oluşturduğu herkese açık listeler burada görünür."
     },
     "moreOptions": "@{{username}} için seçenekler",
     "muteFailed": "Kullanıcı susturulamadı",
@@ -1021,7 +1023,8 @@
     },
     "reportUser": "Bildir",
     "starterPacks": {
-      "empty": "Henüz başlangıç paketi yok"
+      "empty": "Henüz başlangıç paketi yok",
+      "emptyDescription": "Bu hesabın paylaştığı başlangıç paketleri burada görünür."
     },
     "signInRequired": "Profilini görmek için giriş yap",
     "signInRequiredDesc": "Giriş yaptığında gönderilerin, yanıtların ve kaydettiklerin burada görünür.",
@@ -1031,7 +1034,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Bu kuruluşun açık pozisyonları burada görünür."
     },
     "experience": {
       "noOrganizations": "Eşleşen kuruluş yok",
@@ -1042,6 +1046,7 @@
       "emptyOwner": "Görevlerinizi ekleyin ve mesleki geçmişinizi paylaşın.",
       "emptyVisitor": "Bu kişi henüz deneyim eklememiş.",
       "loadError": "Deneyim yüklenemedi. Tekrar deneyin.",
+      "loadErrorTitle": "Deneyim bilgisi kullanılamıyor",
       "saveError": "Değişiklikleriniz kaydedilemedi. Tekrar deneyin.",
       "deleteError": "Bu deneyim silinemedi. Tekrar deneyin.",
       "present": "Günümüz",
@@ -2697,6 +2702,7 @@
     "collections": "Koleksiyonlar",
     "search": "Mercaria ürünlerini ara",
     "empty": "Ürün bulunamadı",
+    "profileEmptyDescription": "Bu mağazanın eklediği ürünler ve koleksiyonlar burada görünür.",
     "more": "Daha fazla yükle",
     "visitStore": "Mağazayı Mercaria’da ziyaret et",
     "shopUnavailable": "Bu mağaza kullanılamıyor",

@@ -903,7 +903,6 @@
   "profile": {
     "editProfile": "Modifica Profilo",
     "followsYou": "Ti segue",
-    "movedTo": "Questo account si è trasferito su @{{handle}}",
     "tabs": {
       "posts": "Post",
       "replies": "Risposte",
@@ -1012,7 +1011,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Ancora nessun video"
+        "title": "Ancora nessun video",
+        "subtitle": "Qui compariranno i video condivisi da questo account."
       }
     },
     "bio": {
@@ -1024,10 +1024,12 @@
     "blockUser": "Blocca @{{username}}",
     "blocked": "@{{username}} è stato bloccato",
     "feeds": {
-      "empty": "Ancora nessun feed"
+      "empty": "Ancora nessun feed",
+      "emptyDescription": "Qui compariranno i feed pubblicati da questo account."
     },
     "lists": {
-      "empty": "Ancora nessuna lista"
+      "empty": "Ancora nessuna lista",
+      "emptyDescription": "Qui compariranno le liste pubbliche create da questo account."
     },
     "moreOptions": "Opzioni per @{{username}}",
     "muteFailed": "Impossibile silenziare l'utente",
@@ -1039,7 +1041,8 @@
     },
     "reportUser": "Segnala",
     "starterPacks": {
-      "empty": "Ancora nessuno starter pack"
+      "empty": "Ancora nessuno starter pack",
+      "emptyDescription": "Qui compariranno i pacchetti iniziali condivisi da questo account."
     },
     "signInRequired": "Accedi per vedere il tuo profilo",
     "signInRequiredDesc": "I tuoi post, le risposte e gli elementi salvati compaiono qui una volta effettuato l'accesso.",
@@ -1049,7 +1052,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Qui compariranno le posizioni aperte di questa organizzazione."
     },
     "experience": {
       "noOrganizations": "Nessuna organizzazione corrispondente",
@@ -1060,6 +1064,7 @@
       "emptyOwner": "Aggiungi i tuoi ruoli e condividi il tuo percorso professionale.",
       "emptyVisitor": "Questa persona non ha ancora aggiunto esperienze.",
       "loadError": "Impossibile caricare l’esperienza. Riprova.",
+      "loadErrorTitle": "Esperienza non disponibile",
       "saveError": "Impossibile salvare le modifiche. Riprova.",
       "deleteError": "Impossibile eliminare questa esperienza. Riprova.",
       "present": "Presente",
@@ -2723,6 +2728,7 @@
     "collections": "Collezioni",
     "search": "Cerca prodotti su Mercaria",
     "empty": "Nessun articolo trovato",
+    "profileEmptyDescription": "Qui compariranno i prodotti e le collezioni aggiunti da questo negozio.",
     "more": "Carica altro",
     "visitStore": "Visita il negozio su Mercaria",
     "shopUnavailable": "Questo negozio non è disponibile",

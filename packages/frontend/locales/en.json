@@ -889,7 +889,6 @@
   "profile": {
     "editProfile": "Edit Profile",
     "followsYou": "Follows you",
-    "movedTo": "This account has moved to @{{handle}}",
     "tabs": {
       "posts": "Posts",
       "replies": "Replies",
@@ -994,7 +993,8 @@
     },
     "videos": {
       "empty": {
-        "title": "No videos yet"
+        "title": "No videos yet",
+        "subtitle": "Videos shared by this account will appear here."
       }
     },
     "bio": {
@@ -1006,10 +1006,12 @@
     "blockUser": "Block @{{username}}",
     "blocked": "@{{username}} has been blocked",
     "feeds": {
-      "empty": "No feeds yet"
+      "empty": "No feeds yet",
+      "emptyDescription": "Feeds published by this account will appear here."
     },
     "lists": {
-      "empty": "No lists yet"
+      "empty": "No lists yet",
+      "emptyDescription": "Public lists created by this account will appear here."
     },
     "moreOptions": "Options for @{{username}}",
     "muteFailed": "Failed to mute user",
@@ -1021,7 +1023,8 @@
     },
     "reportUser": "Report",
     "starterPacks": {
-      "empty": "No starter packs yet"
+      "empty": "No starter packs yet",
+      "emptyDescription": "Starter packs shared by this account will appear here."
     },
     "signInRequired": "Sign in to see your profile",
     "signInRequiredDesc": "Your posts, replies and saved items live here once you sign in.",
@@ -1031,7 +1034,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Open roles from this organization will appear here."
     },
     "experience": {
       "noOrganizations": "No matching organizations",
@@ -1042,6 +1046,7 @@
       "emptyOwner": "Add your roles and share your professional journey.",
       "emptyVisitor": "This person hasn’t added any experience yet.",
       "loadError": "Experience could not be loaded. Please try again.",
+      "loadErrorTitle": "Experience unavailable",
       "saveError": "Your changes could not be saved. Please try again.",
       "deleteError": "This experience could not be deleted. Please try again.",
       "present": "Present",
@@ -2697,6 +2702,7 @@
     "collections": "Collections",
     "search": "Search Mercaria products",
     "empty": "No items found",
+    "profileEmptyDescription": "Products and collections added by this shop will appear here.",
     "more": "Load more",
     "visitStore": "Visit store on Mercaria",
     "shopUnavailable": "This shop is unavailable",

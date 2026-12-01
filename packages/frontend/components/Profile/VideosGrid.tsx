@@ -162,6 +162,9 @@ export default function VideosGrid({
     toElement(
       EmptyState({
         title: t('profile.videos.empty.title', { defaultValue: 'No videos yet' }),
+        subtitle: t('profile.videos.empty.subtitle', {
+          defaultValue: 'Videos shared by this account will appear here.',
+        }),
         illustration: 'media',
         containerStyle: { flex: 1 },
       }),

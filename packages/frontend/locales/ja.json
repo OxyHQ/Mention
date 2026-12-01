@@ -889,7 +889,6 @@
   "profile": {
     "editProfile": "プロフィールを編集",
     "followsYou": "あなたをフォローしています",
-    "movedTo": "このアカウントは @{{handle}} に移転しました",
     "tabs": {
       "posts": "投稿",
       "replies": "返信",
@@ -994,7 +993,8 @@
     },
     "videos": {
       "empty": {
-        "title": "動画はまだありません"
+        "title": "動画はまだありません",
+        "subtitle": "このアカウントが共有した動画がここに表示されます。"
       }
     },
     "bio": {
@@ -1006,10 +1006,12 @@
     "blockUser": "@{{username}}をブロック",
     "blocked": "@{{username}}をブロックしました",
     "feeds": {
-      "empty": "フィードはまだありません"
+      "empty": "フィードはまだありません",
+      "emptyDescription": "このアカウントが公開したフィードがここに表示されます。"
     },
     "lists": {
-      "empty": "リストはまだありません"
+      "empty": "リストはまだありません",
+      "emptyDescription": "このアカウントが作成した公開リストがここに表示されます。"
     },
     "moreOptions": "@{{username}}のオプション",
     "muteFailed": "ユーザーをミュートできませんでした",
@@ -1021,7 +1023,8 @@
     },
     "reportUser": "報告",
     "starterPacks": {
-      "empty": "スターターパックはまだありません"
+      "empty": "スターターパックはまだありません",
+      "emptyDescription": "このアカウントが共有したスターターパックがここに表示されます。"
     },
     "signInRequired": "サインインしてプロフィールを表示",
     "signInRequiredDesc": "サインインすると、投稿・返信・保存した項目がここに表示されます。",
@@ -1031,7 +1034,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "この組織の募集中の求人がここに表示されます。"
     },
     "experience": {
       "noOrganizations": "一致する組織はありません",
@@ -1042,6 +1046,7 @@
       "emptyOwner": "役職を追加して、これまでの経歴を共有しましょう。",
       "emptyVisitor": "このユーザーはまだ職歴を追加していません。",
       "loadError": "職歴を読み込めませんでした。もう一度お試しください。",
+      "loadErrorTitle": "職歴を表示できません",
       "saveError": "変更を保存できませんでした。もう一度お試しください。",
       "deleteError": "この職歴を削除できませんでした。もう一度お試しください。",
       "present": "現在",
@@ -2697,6 +2702,7 @@
     "collections": "コレクション",
     "search": "Mercaria の商品を検索",
     "empty": "商品が見つかりません",
+    "profileEmptyDescription": "このショップが追加した商品やコレクションがここに表示されます。",
     "more": "さらに読み込む",
     "visitStore": "Mercaria でショップを開く",
     "shopUnavailable": "このショップは利用できません",
