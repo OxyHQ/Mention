@@ -99,7 +99,7 @@ struct HomeScreen: View {
   func handle(_ intent: FeedIntent) {
     let kind = intent.kind
     if kind == "open" || kind == "quote" {
-      push(Route.post(id: intent.postId))
+      push(Route.p(id: intent.postId))
     } else if kind == "more" {
       Task { await load() }
     } else if kind == "warning" {
@@ -157,7 +157,7 @@ struct PostScreen: View {
 
   func handle(_ intent: FeedIntent) {
     if intent.kind == "open" && intent.postId != id {
-      push(Route.post(id: intent.postId))
+      push(Route.p(id: intent.postId))
     } else if intent.kind == "menu" {
       menuFor = intent.postId
     }
@@ -207,7 +207,7 @@ struct SignedOutScreen: View {
 /// reel's post opens on its own route.
 struct VideosScreen: View {
   var body: some View {
-    VideosReel(onOpen: { id in push(Route.post(id: id)) })
+    VideosReel(onOpen: { id in push(Route.p(id: id)) })
   }
 }
 
