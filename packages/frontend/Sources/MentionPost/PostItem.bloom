@@ -1,0 +1,742 @@
+// The post row every list of Mention shares (feed, profile, search, explore, Post detail's
+// replies), drawn as components/Feed/PostItem.tsx draws it: the context lines (reposted by,
+// pinned, replying to), the avatar, the name line, the content warning, the body, the media, a
+// link's card, the quoted post and the action bar. One source for the web (React, DOM) and the
+// native app (Kotlin/Compose).
+//
+// It is pure: it takes the post (MentionTypes' `HydratedPost`) and what each press does. No store,
+// no navigation: the caller binds the closures (`row: { p in PostItem(post: p, onOpen: …) }`).
+// The only state it keeps is the reader's own reveal of a content warning or of sensitive media.
+//
+// Geometry is PostItem's: 12 around, a 36 avatar, the text at 60, and the blocks under the text
+// (media, quote, actions) at 64, PostItem's `AVATAR_OFFSET` gutter.
+
+import MentionTypes
+
+/// The repost line's height, and how far its glyph hangs into the avatar's column.
+let CONTEXT_LINE = 18.0
+let CONTEXT_HANG = -16.0
+/// How far the avatar moves down for each context line (its height and the 4 under it).
+let CONTEXT_DROP = 22.0
+/// PostItem's media box: at most 420 tall, at least 100 wide; a strip's cells 200 tall.
+let MEDIA_MAX = 420.0
+let MEDIA_MIN = 100.0
+/// `ContentWarning`'s glyph disc (`size-9`).
+let WARNING_DISC = 36.0
+let STRIP_HEIGHT = 200.0
+/// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
+let MUTE_SIZE = 32.0
+let MUTE_INSET = 10.0
+/// The repost pair: each 24 bubble 5.4 off the 36 box's centre (Bloom's cluster layout for two).
+let PAIR_SHIFT = 5.4
+let PAIR_BACK = -5.4
+let PAIR_BOX = 36.0
+/// A link card's cover height (Bloom's `LinkPreviewCard`), and its cell's width in the carousel.
+let LINK_COVER = 160.0
+let LINK_CELL = 280.0
+/// A row's room above and below (PostItem's `VPAD`), and above a post whose parent is drawn
+/// above it (`xs`).
+let ROW_PAD = 12.0
+let THREAD_PAD = 4.0
+/// The avatar's column: the 36 avatar, 12 in. A thread's line is 2 wide down its middle, and
+/// starts 4 under the avatar.
+let AVATAR = 36.0
+let THREAD_LINE = 2.0
+let THREAD_GAP = 4.0
+/// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `AVATAR_OFFSET`).
+let BLOCK_INSET = 16.0
+
+/// A row's place in a thread (PostItem's thread props).
+public struct PostThread: Equatable {
+  /// `isThreadChild`: the post above is this one's parent, its line drawn down to this avatar.
+  public var fromAbove: Bool = false
+  /// `isThreadParent`: the line goes on under the avatar to the row's bottom.
+  public var below: Bool = false
+  /// The row closes onto the next: no room under it.
+  public var closed: Bool = false
+  /// The hairline under the row.
+  public var separator: Bool = true
+}
+
+/// The name line: the name, the handle and its account mark, the time, and the edited and repost
+/// marks. The handle gives way first, then the name; the time and the marks never do.
+struct PostNameLine: View, Equatable {
+  let author: RowAuthor
+  let time: String
+  var edited: Bool = false
+  var boost: Bool = false
+  /// The name opens the author's profile, as UserName's link does (not in a quote card, whose
+  /// press opens the quote).
+  var nameOpens: Bool = false
+  var onName: () -> Void = {}
+
+  var body: some View {
+    HStack(alignment: .bottom, spacing: .none) {
+      if nameOpens {
+        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal).onPress { onName() }
+      } else {
+        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+      }
+      // The handle and the time at PostItem's `row.leading.tight` (1.25).
+      Text(" @\(author.handle)")
+      .font(.md)
+      .leading(.close)
+      .foregroundStyle(.muted)
+      .lineLimit(1)
+      .shrink(.first)
+      if author.isFederated {
+        Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+      } else if author.isChannel {
+        Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+      }
+      Text("· \(time)")
+      .font(.md)
+      .leading(.close)
+      .foregroundStyle(.muted)
+      .lineLimit(1)
+      .padding(.leading, .sm)
+      if edited { Icon(.pencil).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
+      if boost { Icon(.repeat2).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.author == b.author &&
+      a.time == b.time &&
+      a.edited == b.edited &&
+      a.boost == b.boost &&
+      a.nameOpens == b.nameOpens
+  }
+}
+
+/// The body, as runs: links, mentions and tags in the primary ink, each opening its own place.
+struct PostBody: View, Equatable {
+  let runs: [RowRun]
+  let onRun: (RowRun) -> Void
+
+  var body: some View {
+    Text(
+      ..runs.map {
+        r in
+        r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+      },
+    )
+    // PostContentText's 15/20.
+    .font(.md)
+    .leading("20px")
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs }
+}
+
+/// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title and the
+/// description.
+struct PostLinkCard: View, Equatable {
+  let link: RowLink
+  /// In the carousel beside media: the cover fills what the text leaves of the cell.
+  var fill: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let image = link.image {
+        if fill {
+          Image(image).contentFit(.cover).frame(width: .full).grow().background(.surface)
+        } else {
+          Image(image)
+          .contentFit(.cover)
+          .frame(width: .full, height: LINK_COVER)
+          .background(.surface)
+        }
+      }
+      VStack(alignment: .leading, spacing: .xs) {
+        if !link.site.isEmpty {
+          Text(link.site).font(.xs).weight(.medium).foregroundStyle(.muted).lineLimit(1)
+        }
+        Text(link.title).font(.md).weight(.semibold).lineLimit(2)
+        if let description = link.description {
+          Text(description).font(.sm).foregroundStyle(.muted).lineLimit(2)
+        }
+      }
+      .padding(.md)
+    }
+    .border(.border, .thin)
+    .corner(.xl)
+  }
+}
+
+/// PostItem's pair for a repost: the author in front, the reposter behind, 36 across.
+struct PostAvatarPair: View, Equatable {
+  let author: String
+  let booster: String
+
+  var body: some View {
+    ZStack {
+      Avatar(booster)
+      .size(.sm)
+      .border(.background, .thin)
+      .corner(.full)
+      .offset(x: PAIR_SHIFT, y: PAIR_BACK)
+      Avatar(author)
+      .size(.sm)
+      .border(.background, .thin)
+      .corner(.full)
+      .offset(x: PAIR_BACK, y: PAIR_SHIFT)
+    }
+    .frame(width: PAIR_BOX, height: PAIR_BOX)
+  }
+}
+
+/// `SensitiveMediaCover` as Android draws it (no blur: opaque #191919), the media's own size: the
+/// eye, "Sensitive content" and "Tap to reveal". Its press reveals the item.
+struct PostMediaCover: View {
+  let onReveal: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .xs) {
+      Icon(.eyeOff).size(.lg).foregroundStyle(.white)
+      Text(String(localized: "post.sensitiveContent", defaultValue: "Sensitive content"))
+      .font(.md)
+      .weight(.semibold)
+      .foregroundStyle(.white)
+      .textAlign(.center)
+      Text(String(localized: "post.sensitiveContentTap", defaultValue: "Tap to reveal"))
+      .font(.sm)
+      .foregroundStyle(.white.opacity(0.6))
+    }
+    .padding(.horizontal, .xxl)
+    .frame(width: .full, height: .full)
+    // #191919: white at 0x19 / 0xff over black.
+    .background(.white.opacity(0.098))
+    .background(.black)
+    .onPress { onReveal() }
+  }
+}
+
+/// VideoPlayer's preview mute button: a 32 circle of black at 55% with a 20% white rim, its glyph
+/// 18 in white, 10 in from the video's bottom and trailing edges. Its press is its own.
+struct PostMuteButton: View, Equatable {
+  let muted: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    ZStack { Icon(muted ? .volumeMute : .volumeUp).size("18").foregroundStyle(.white) }
+    .frame(width: MUTE_SIZE, height: MUTE_SIZE)
+    .background(.black.opacity(0.55))
+    .border(.white.opacity(0.2), .thin)
+    .corner(.full)
+    .onPress { onPress() }
+    .padding(.all, MUTE_INSET)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.muted == b.muted }
+}
+
+/// A picture, or a video, at the column's width (PostItem's single media box). A video plays
+/// looping while it is on screen, its poster until the first frame.
+struct PostMediaBox: View, Equatable {
+  let media: RowMedia
+  var concealed: Bool = false
+  var muted: Bool = true
+  /// Whether the mute button is drawn (a quote card's video has none).
+  var mutable: Bool = false
+  var onMute: () -> Void = {}
+  var onReveal: () -> Void = {}
+
+  var body: some View {
+    let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
+    let stream = media.kind == "video" ? media.video.flatMap { URL.parse($0) } : none
+    ZStack {
+      if concealed {
+        // Nothing of it is requested or played while covered.
+        PostMediaCover(onReveal: onReveal).frame(width: .full).aspectRatio(aspect)
+      } else if let url = stream {
+        Video(url: url, poster: URL.parse(media.url))
+        .muted(muted)
+        .loops()
+        .autoplay()
+        .frame(width: .full)
+        .aspectRatio(aspect)
+        if mutable { PostMuteButton(muted: muted, onPress: onMute) }
+      } else {
+        Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
+      }
+    }
+    .alignment(.bottomTrailing)
+    .frame(maxWidth: max(MEDIA_MAX * aspect, MEDIA_MIN))
+    .background(.surface)
+    .corner("15")
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.media == b.media && a.concealed == b.concealed && a.muted == b.muted && a.mutable == b.mutable
+  }
+}
+
+/// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), each picture 200 tall at its own
+/// aspect, and a link beside them a 280 card of the same height.
+struct PostMediaStrip: View, Equatable {
+  let media: [RowMedia]
+  var link: RowLink? = none
+  /// Which cells are behind the sensitive cover.
+  var concealed: [Bool] = []
+  let onTap: (Int) -> Void
+  var onLink: () -> Void = {}
+  var onReveal: (Int) -> Void = { _ in }
+
+  var body: some View {
+    ScrollArea {
+      HStack(spacing: .md) {
+        for (i, m) in media.enumerated() {
+          if i < concealed.count && concealed[i] {
+            PostMediaCover(onReveal: { onReveal(i) })
+            .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
+            .corner("15")
+          } else {
+            Image(m.url)
+            .contentFit(.cover)
+            .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
+            .background(.surface)
+            .corner("15")
+            .onPress { onTap(i) }
+          }
+        }
+        if let card = link {
+          PostLinkCard(link: card, fill: true)
+          .frame(width: LINK_CELL, height: STRIP_HEIGHT)
+          .onPress { onLink() }
+        }
+      }
+      .padding(.trailing, .md)
+    }
+    .axis(.horizontal)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.media == b.media && a.link == b.link && a.concealed == b.concealed
+  }
+}
+
+/// The post a post quotes, as a card (PostItem `isNested`). Its press opens the quoted post.
+struct PostQuoteCard: View, Equatable {
+  let quote: RowQuote
+  let onOpen: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      HStack(spacing: .sm) {
+        Avatar(quote.author.avatar ?? "").size(.xs)
+        PostNameLine(author: quote.author, time: quote.time).shrink(.normal)
+      }
+      .padding(.horizontal, .md)
+      if !quote.text.isEmpty { Text(quote.text).font(.md).padding(.horizontal, .md) }
+      if let first = quote.media.first {
+        PostMediaBox(media: first, onReveal: { onOpen() })
+        .padding(.horizontal, .md)
+        .padding(.top, .sm)
+      }
+    }
+    .padding(.vertical, .md)
+    .border(.border, .hairline)
+    .corner(.lg)
+    .onPress { onOpen() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.quote == b.quote }
+}
+
+/// A quote whose subject cannot be shown: one muted card, no target named.
+struct PostQuoteGone: View {
+  var body: some View {
+    Text(
+      String(localized: "post.quoteUnavailable", defaultValue: "This quoted post is unavailable"),
+    )
+    .font("14")
+    .foregroundStyle(.muted)
+    .padding(.all, .md)
+    .frame(width: .full)
+    .border(.border, .hairline)
+    .corner(.lg)
+  }
+}
+
+/// `ContentWarning`: closed, a card that stands for the post's body and everything under it
+/// ("CONTENT WARNING", the author's words, a "Show" pill); opened, one line that closes it again.
+struct PostWarningGate: View {
+  let warning: String
+  let open: Bool
+  let onToggle: () -> Void
+
+  var body: some View {
+    let label = String(localized: "post.contentWarning", defaultValue: "Content warning")
+    if open {
+      HStack(alignment: .center, spacing: "6") {
+        Icon(.alert).size("13").foregroundStyle(.muted)
+        Text(warning.isEmpty ? label : "\(label) · \(warning)")
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .lineLimit(1)
+        .shrink(.normal)
+        Text(String(localized: "post.contentWarningHide", defaultValue: "Hide"))
+        .font(.sm)
+        .weight(.semibold)
+        .foregroundStyle(.primary)
+        .onPress { onToggle() }
+      }
+      .padding(.bottom, "6")
+    } else {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { Icon(.alert).size("18").foregroundStyle(.muted) }
+        .frame(width: WARNING_DISC, height: WARNING_DISC)
+        .background(.background)
+        .corner(.full)
+        VStack(alignment: .leading, spacing: .xxs) {
+          Text(label.uppercased()).font(.xs).weight(.semibold).foregroundStyle(.muted)
+          if !warning.isEmpty {
+            Text(warning).font(.md).weight(.semibold).foregroundStyle(.foreground).lineLimit(3)
+          }
+        }
+        .grow()
+        .shrink(.normal)
+        Text(String(localized: "post.contentWarningShow", defaultValue: "Show"))
+        .font(.sm)
+        .weight(.semibold)
+        .foregroundStyle(.onPrimary)
+        .padding(.horizontal, "14")
+        .padding(.vertical, "6")
+        .background(.primary)
+        .corner(.full)
+      }
+      .padding(.all, .md)
+      .background(.mutedFill)
+      .border(.border, .hairline)
+      .corner(.lg)
+      .padding(.top, .xxs)
+      .onPress { onToggle() }
+    }
+  }
+}
+
+/// The avatar's column: room for the context lines above it, then the avatar; in a thread, the
+/// line in from the post above (to the avatar's top) and the line on under it (from 4 under the
+/// avatar to the row's bottom: the column stretches to the row's height).
+struct PostAvatarRail: View, Equatable {
+  /// The room above the avatar: the row's own and its context lines'.
+  let top: Double
+  var fromAbove: Bool = false
+  var below: Bool = false
+  let avatar: String
+  var booster: String? = none
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      if fromAbove {
+        VStack(spacing: .none) {}
+        .frame(width: THREAD_LINE, height: top)
+        .background(.border)
+        .corner(.full)
+      } else {
+        VStack(spacing: .none) {}.frame(height: top)
+      }
+      if let pair = booster {
+        PostAvatarPair(author: avatar, booster: pair).onPress { onPress() }
+      } else {
+        // No picture: Bloom's default avatar, as React Native's PostItem shows it (no initials).
+        Avatar(avatar).size(.lg).onPress { onPress() }
+      }
+      if below {
+        VStack(spacing: .none) {}.frame(height: THREAD_GAP)
+        VStack(spacing: .none) {}.frame(width: THREAD_LINE).grow().background(.border).corner(.full)
+      }
+    }
+    .frame(width: AVATAR)
+    .padding(.leading, .md)
+    .alignSelf(.stretch)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.top == b.top &&
+      a.fromAbove == b.fromAbove &&
+      a.below == b.below &&
+      a.avatar == b.avatar &&
+      a.booster == b.booster
+  }
+}
+
+/// A context line above the name, its glyph hung in the avatar's column: "Replying to" (the corner
+/// arrow), "Pinned" (the pushpin) or "Reposted by" (the repost glyph).
+struct PostContextLine: View, Equatable {
+  let glyph: String
+  let text: String
+  var onPress: () -> Void = {}
+
+  var body: some View {
+    HStack(spacing: "3") {
+      if glyph == "reply" {
+        Icon(.cornerDownRight).size("13").foregroundStyle(.muted)
+      } else if glyph == "pin" {
+        Icon(.pushpin).size("13").foregroundStyle(.muted)
+      } else {
+        Icon(.repeat2).size("13").foregroundStyle(.muted)
+      }
+      Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
+    }
+    .frame(height: CONTEXT_LINE)
+    .offset(x: CONTEXT_HANG)
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.glyph == b.glyph && a.text == b.text }
+}
+
+/// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
+/// save at the end.
+struct PostActionRow: View, Equatable {
+  let row: RowData
+  let onLike: () -> Void
+  let onReply: () -> Void
+  let onRepost: () -> Void
+  let onSend: () -> Void
+  let onShare: () -> Void
+  let onSave: () -> Void
+
+  var body: some View {
+    let shown = !row.hideCounts
+    ActionBar {
+      Action(.like, String(localized: "videos.like", defaultValue: "Like"))
+      .count(shown ? row.likes : 0)
+      .active(row.isLiked)
+      .tint(.error)
+      .onPress { onLike() }
+      Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
+      .count(shown ? row.replies : 0)
+      .onPress { onReply() }
+      Action(.repost, String(localized: "post.repostOptions", defaultValue: "Repost options"))
+      .count(shown ? row.reposts : 0)
+      .active(row.isReposted)
+      .tint(.success)
+      .onPress { onRepost() }
+      Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo"))
+      .onPress { onSend() }
+      Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { onShare() }
+    }
+    .trailing {
+      Action(.bookmark, String(localized: "postActions.save", defaultValue: "Save"))
+      .count(shown ? row.saves : 0)
+      .active(row.isSaved)
+      .onPress { onSave() }
+    }
+    .countFormat(compactCount)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.row.likes == b.row.likes &&
+      a.row.replies == b.row.replies &&
+      a.row.reposts == b.row.reposts &&
+      a.row.saves == b.row.saves &&
+      a.row.isLiked == b.row.isLiked &&
+      a.row.isReposted == b.row.isReposted &&
+      a.row.isSaved == b.row.isSaved &&
+      a.row.hideCounts == b.row.hideCounts
+  }
+}
+
+/// One post's row: what PostItem draws for a post, a repost, a quote or a reply, in its place in a
+/// thread (`thread`).
+public struct PostItem: View, Equatable {
+  let post: HydratedPost
+  var thread: PostThread = PostThread()
+  /// Whether videos play without sound (the reader's choice; `onMute` toggles it).
+  var muted: Bool = true
+  /// The clock the age is written against; none: now.
+  var now: Date? = none
+  /// The whole body, with no "Read more" (Post detail).
+  var full: Bool = false
+  /// A post opened: this one, its quote, its parent ("Replying to").
+  let onOpen: (String) -> Void
+  /// A person opened: the author, the reposter, the parent's author. The caller routes by `kind`
+  /// (`/c/<handle>` for a channel, else `/@<handle>`).
+  let onProfile: (PostUser) -> Void
+  /// A body link: an address (`https://…`, opened outside) or an app route (`/@x`, `/hashtag/x`).
+  var onLink: (String) -> Void = { _ in }
+  /// A picture or a video pressed, by its index.
+  var onMedia: (Int) -> Void = { _ in }
+  var onLike: () -> Void = {}
+  var onReply: () -> Void = {}
+  var onRepost: () -> Void = {}
+  var onSend: () -> Void = {}
+  var onShare: () -> Void = {}
+  var onSave: () -> Void = {}
+  var onMenu: () -> Void = {}
+  var onMute: () -> Void = {}
+
+  /// The reader opened the content warning.
+  @State private var warningOpen: Bool = false
+  /// Sensitive media the reader revealed, by media id.
+  @State private var revealed: [String: Bool] = [:]
+
+  func hidden(_ row: RowData, _ m: RowMedia) -> Bool {
+    (row.sensitive || !row.warning.isEmpty) && !warningOpen && !(revealed[m.key] ?? false)
+  }
+
+  func reveal(_ key: String) { revealed = revealed.setting(key, true) }
+
+  var body: some View {
+    let row = rowData(
+      post,
+      now: now ?? Date.now,
+      full: full,
+      more: String(localized: "profile.bio.readMore", defaultValue: "Read more"),
+    )
+    let lines = (row.reposter == none ? 0 : 1) +
+      (row.pinned ? 1 : 0) +
+      (row.replyTo == none && !row.replyUnknown ? 0 : 1)
+    let top = thread.fromAbove ? THREAD_PAD : ROW_PAD
+    // A closed warning stands for the body and everything under it.
+    let closed = !row.warning.isEmpty && !warningOpen
+    HStack(alignment: .top, spacing: .none) {
+      PostAvatarRail(
+        top: top + CONTEXT_DROP * Double(lines),
+        fromAbove: thread.fromAbove,
+        below: thread.below,
+        avatar: row.author.avatar ?? "",
+        booster: row.reposter.flatMap { renderURL($0.avatar, variant: "w96") },
+        onPress: { onProfile(row.user) },
+      )
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .none) {
+          VStack(alignment: .leading, spacing: .xs) {
+            if let by = row.reposter {
+              PostContextLine(
+                glyph: "repost",
+                text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postUserName(by))",
+                onPress: { onProfile(by) },
+              )
+            }
+            if row.pinned {
+              PostContextLine(
+                glyph: "pin",
+                text: String(localized: "post.pinned", defaultValue: "Pinned"),
+              )
+            }
+            if let parent = row.replyTo {
+              PostContextLine(
+                glyph: "reply",
+                text: "\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(parent.username ?? postUserName(parent))",
+                onPress: { onProfile(parent) },
+              )
+            } else if row.replyUnknown {
+              PostContextLine(
+                glyph: "reply",
+                text: String(
+                  localized: "post.replyingToUnknown",
+                  defaultValue: "Replying to a post",
+                ),
+                onPress: { onOpen(post.parentPostId ?? "") },
+              )
+            }
+            PostNameLine(
+              author: row.author,
+              time: row.time,
+              edited: row.isEdited,
+              boost: row.isBoost,
+              nameOpens: true,
+              onName: { onProfile(row.user) },
+            )
+            if !row.warning.isEmpty {
+              PostWarningGate(
+                warning: row.warning,
+                open: warningOpen,
+                onToggle: { warningOpen = !warningOpen },
+              )
+            }
+            if !closed && !row.runs.isEmpty {
+              PostBody(
+                runs: row.runs,
+                onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+              )
+            }
+          }
+          .padding(.leading, .md)
+          .shrink(.normal)
+          .grow()
+          // Level with the name, under the context lines (PostItem's `menuColumn`).
+          Icon(.moreFill)
+          .size("18")
+          .foregroundStyle(.muted)
+          .padding(.horizontal, .sm)
+          .padding(.top, CONTEXT_DROP * Double(lines))
+          .onPress { onMenu() }
+        }
+        .padding(.trailing, .md)
+        .onPress { onOpen(row.id) }
+        VStack(alignment: .leading, spacing: .md) {
+          if !closed {
+            if row.media.count == 1 && row.link == none {
+              PostMediaBox(
+                media: row.media[0],
+                concealed: hidden(row, row.media[0]),
+                muted: muted,
+                mutable: true,
+                onMute: { onMute() },
+                onReveal: { reveal(row.media[0].key) },
+              )
+              .onPress { onMedia(0) }
+            } else if row.media.count > 0 {
+              // Beside media a link is one more cell of the carousel, not a card under it.
+              PostMediaStrip(
+                media: row.media,
+                link: row.link,
+                concealed: row.media.map { m in hidden(row, m) },
+                onTap: { i in onMedia(i) },
+                onLink: { onLink(row.link?.url ?? "") },
+                onReveal: { i in reveal(row.media[i].key) },
+              )
+            } else if let link = row.link {
+              PostLinkCard(link: link).onPress { onLink(link.url) }
+            }
+            if let quote = row.quote {
+              PostQuoteCard(quote: quote, onOpen: { onOpen(quote.id) })
+            } else if row.quoteGone {
+              PostQuoteGone()
+            }
+          }
+          PostActionRow(
+            row: row,
+            onLike: onLike,
+            onReply: { if row.canReply { onReply() } else { onOpen(row.id) } },
+            onRepost: onRepost,
+            onSend: onSend,
+            onShare: onShare,
+            onSave: onSave,
+          )
+        }
+        .padding(.leading, BLOCK_INSET)
+        .padding(.trailing, .md)
+        .padding(.top, row.runs.isEmpty || closed ? 4.0 : 12.0)
+      }
+      .padding(.top, top)
+      .padding(.bottom, thread.closed ? 0.0 : ROW_PAD)
+      .grow()
+    }
+    .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+  }
+
+  /// A row is drawn again when what it shows changed: the post's identity, its edit, the reader's
+  /// state and the counts (the closures are the caller's and never compared).
+  static func == (a: Self, b: Self) -> Bool {
+    a.post.id == b.post.id &&
+      a.post.metadata.updatedAt == b.post.metadata.updatedAt &&
+      a.post.viewerState.isLiked == b.post.viewerState.isLiked &&
+      a.post.viewerState.isReposted == b.post.viewerState.isReposted &&
+      a.post.viewerState.isSaved == b.post.viewerState.isSaved &&
+      a.post.engagement.likes == b.post.engagement.likes &&
+      a.post.engagement.reposts == b.post.engagement.reposts &&
+      a.post.engagement.replies == b.post.engagement.replies &&
+      a.post.engagement.saves == b.post.engagement.saves &&
+      a.thread == b.thread &&
+      a.muted == b.muted &&
+      a.full == b.full &&
+      a.now == b.now
+  }
+}
