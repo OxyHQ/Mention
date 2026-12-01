@@ -60,24 +60,34 @@ function hasAttribute(tag, attribute, value) {
  * still cover every inline script.
  */
 export function withoutReactBoot(shell) {
-  const strip = (html) =>
-    html
-      .replace(/[ \t]*<script\b[^>]*\bsrc\s*=[^>]*>\s*<\/script>\n?/gi, '')
-      .replace(/[ \t]*<link\b[^>]*>\n?/gi, (tag) =>
-        hasAttribute(tag, 'rel', 'modulepreload') ||
-        (hasAttribute(tag, 'rel', 'preload') && hasAttribute(tag, 'as', 'script'))
-          ? ''
-          : tag,
-      )
-      .replace(/[ \t]*<style\b[^>]*\bid\s*=\s*["']?expo-reset["']?[^>]*>[\s\S]*?<\/style>\n?/i, '');
-  // Until nothing changes: a removal never leaves behind a tag the next pass would take.
-  let previous;
-  let html = shell;
-  do {
-    previous = html;
-    html = strip(html);
-  } while (html !== previous);
-  return html;
+  // Each tag to leave out is found once in the shell as written and cut by its offsets, so
+  // nothing is rewritten in place: the result holds only text that was in the shell around
+  // the cuts, and every cut is a whole tag the shell had.
+  const cuts = [];
+  for (const match of shell.matchAll(/[ \t]*<script\b[^>]*\bsrc\s*=[^>]*>\s*<\/script>\n?/gi)) {
+    cuts.push([match.index, match.index + match[0].length]);
+  }
+  for (const match of shell.matchAll(/[ \t]*<link\b[^>]*>\n?/gi)) {
+    const tag = match[0];
+    if (
+      hasAttribute(tag, 'rel', 'modulepreload') ||
+      (hasAttribute(tag, 'rel', 'preload') && hasAttribute(tag, 'as', 'script'))
+    ) {
+      cuts.push([match.index, match.index + tag.length]);
+    }
+  }
+  const reset =
+    /[ \t]*<style\b[^>]*\bid\s*=\s*["']?expo-reset["']?[^>]*>[\s\S]*?<\/style>\n?/i.exec(shell);
+  if (reset) cuts.push([reset.index, reset.index + reset[0].length]);
+  cuts.sort((a, b) => a[0] - b[0]);
+  let html = '';
+  let at = 0;
+  for (const [start, end] of cuts) {
+    if (start < at) continue;
+    html += shell.slice(at, start);
+    at = end;
+  }
+  return html + shell.slice(at);
 }
 
 /**

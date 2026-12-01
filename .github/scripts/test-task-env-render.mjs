@@ -38,6 +38,7 @@ const OPTIONAL_SAMPLES = {
   APPLE_TEAM_ID: 'ABCDE12345',
   ANDROID_APP_SIGNING_SHA256: Array(32).fill('AB').join(':'),
   FEDERATION_FOLLOW_SYNC_OVERRIDE: '1764500000000-2000-4000',
+  MENTION_WEB_DOM_ROUTES: 'transparency,about-page',
 };
 /** A switch value that is accepted and is not the default, where it is not `off`. */
 const SWITCH_SAMPLES = {
