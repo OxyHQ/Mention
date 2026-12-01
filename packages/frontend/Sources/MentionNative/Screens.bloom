@@ -312,7 +312,7 @@ struct SignInBanner: View {
   /// React Native's `paddingBottom: Math.max(20, safeAreaBottom)`.
   func bottomRoom() -> Double {
     let inset: Double = safeArea.bottom
-    return max(20, inset)
+    return max(20.0, inset)
   }
 
   var body: some View {
