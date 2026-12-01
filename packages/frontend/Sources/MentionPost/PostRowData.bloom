@@ -519,8 +519,11 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
     !(a.commerce ?? shown.content.commerce ?? []).isEmpty ||
     shown.content.pollId != none
   row.poll = shown.attachments.poll ?? shown.content.poll
-  // PostAttachmentsRow draws an article with a title or a body.
-  if let article = shown.attachments.article ?? shown.content.article {
+  // PostAttachmentsRow draws an article with a title or a body. PostItem.tsx reads it from the
+  // attachments only (never `content.article`), its body else its excerpt.
+  if let wire = shown.attachments.article {
+    var article = wire
+    article.body = wire.body ?? wire.excerpt
     let titled = !(article.title ?? "").trimmingStart().trimmingEnd().isEmpty
     let bodied = !(article.body ?? "").trimmingStart().trimmingEnd().isEmpty
     if titled || bodied { row.article = article }
