@@ -92,7 +92,10 @@ function fakePlayer(duration: number) {
   };
 }
 
-let latest: Pick<ReturnType<typeof useReelChrome>, 'progressStyle' | 'onTrackLayout'> | null = null;
+let latest: {
+  progressStyle: { width?: string };
+  onTrackLayout: ReturnType<typeof useReelChrome>['onTrackLayout'];
+} | null = null;
 
 function Harness({
   player,
@@ -234,7 +237,9 @@ describe('the reel playhead', () => {
       const grant = responder.mock.lastCall?.[0].onPanResponderGrant;
       expect(grant).toBeDefined();
       const touch = { nativeEvent: { locationX: 10 } } as GestureResponderEvent;
-      act(() => grant?.(touch, {} as PanResponderGestureState));
+      act(() => {
+        grant?.(touch, {} as PanResponderGestureState);
+      });
       expect(player.currentTime).toBe(1);
       sample(1000, 1.25);
       sample(1250, 1.5);
