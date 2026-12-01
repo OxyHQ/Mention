@@ -116,6 +116,11 @@ validate_env_value() {
       [[ "$value" =~ ^[0-9]{13}-([0-9]{1,5})-([0-9]{1,5})$ ]] &&
         (( 10#${BASH_REMATCH[1]} <= 20000 && 10#${BASH_REMATCH[2]} <= 20000 ))
       ;;
+    MENTION_WEB_DOM_ROUTES)
+      # The pages served with no React: names of packages/web-dom/pages.json,
+      # comma-separated (commaSeparatedDomPages in the config schema).
+      [[ "$value" =~ ^[a-z0-9]+(-[a-z0-9]+)*(,[a-z0-9]+(-[a-z0-9]+)*)*$ ]]
+      ;;
     *)
       echo "::error::$name has no validation rule in optional-task-bindings.sh; add one before making it optional." >&2
       return 2

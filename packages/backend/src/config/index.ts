@@ -162,6 +162,19 @@ const host = z
 
 const optionalHost = z.preprocess(emptyAsUndefined, host.optional());
 
+/** A page name of `packages/web-dom/pages.json`: lowercase letters, digits and dashes. */
+const domPageName = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'must be a DOM page name');
+
+/** A comma-separated list of DOM page names; absent or blank is the empty list. */
+const commaSeparatedDomPages = z.preprocess((value) => {
+  if (value === undefined || value === null) return [];
+  if (Array.isArray(value)) return value;
+  return String(value)
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+}, z.array(domPageName));
+
 const commaSeparatedDomains = (fallback: readonly string[] = []) =>
   z.preprocess((value) => {
     if (value === undefined || value === null || value === '') return [...fallback];
@@ -486,6 +499,11 @@ const environmentSchema = z
     // hostname. Required in production — see the `missing` checks below; optional
     // elsewhere so a local `expo export` can be served without one.
     MENTION_SHELL_ACCESS_KEY: optionalString(32),
+    // The apex pages served with no React (Bloom ADR 0004): each name is a page of
+    // `packages/web-dom/pages.json`, drawn by Bloom's DOM renderer and served at its
+    // route instead of the app's shell (`services/webshell/domPages.ts`). Empty, the
+    // default, serves every route through the React app as before.
+    MENTION_WEB_DOM_ROUTES: commaSeparatedDomPages,
     OXY_API_URL: z.preprocess(emptyAsUndefined, httpOrigin.default('https://api.oxy.so')),
     CLARITY_API_URL: z.preprocess(emptyAsUndefined, httpOrigin.default('https://api.clarity.surf')),
     OXY_MEDIA_CDN_ORIGIN: z.preprocess(
@@ -1480,6 +1498,8 @@ export const config = {
     hosts: webHostsOf(environment.MENTION_WEB_ORIGIN, webAliasOrigins),
     shellOrigin: environment.WEB_SHELL_ORIGIN,
     shellAccessKey: environment.MENTION_SHELL_ACCESS_KEY,
+    /** The DOM pages switched on (`MENTION_WEB_DOM_ROUTES`); empty serves every route with React. */
+    domRoutes: new Set(environment.MENTION_WEB_DOM_ROUTES) as ReadonlySet<string>,
     apiOrigin: environment.MENTION_API_ORIGIN,
     /** More origins of this same API (`MENTION_API_ALIAS_ORIGINS`), for the CSP. */
     apiAliasOrigins: aliasOriginsOf(

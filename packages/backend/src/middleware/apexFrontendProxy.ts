@@ -39,6 +39,7 @@ import {
   shellInlineScriptHashes,
 } from '../services/webshell/webShellDocument';
 import { appRoutePolicy } from '../services/webshell/appRoutePolicy';
+import { type DomPage, DOM_PAGES, domDocumentFor } from '../services/webshell/domPages';
 
 /**
  * The frontend apex hosts: `mention.earth`, derived from the SAME `MENTION_WEB_ORIGIN`
@@ -240,8 +241,17 @@ function conditionalHeaders(req: Request): Record<string, string> {
  * and PRESERVING the CDN's compression end-to-end. Fail-soft: never throws,
  * never hangs.
  */
-async function proxyToFrontend(req: Request, res: Response): Promise<void> {
-  const target = `${FRONTEND_CDN_ORIGIN}${req.originalUrl}`;
+async function proxyToFrontend(
+  req: Request,
+  res: Response,
+  domDocument: string | null = null,
+): Promise<void> {
+  // A page served with no React (`domPages.ts`) is its own document in the export;
+  // the query string stays the request's, which the page reads as the shell would.
+  const queryAt = req.originalUrl.indexOf('?');
+  const target = domDocument
+    ? `${FRONTEND_CDN_ORIGIN}${domDocument}${queryAt < 0 ? '' : req.originalUrl.slice(queryAt)}`
+    : `${FRONTEND_CDN_ORIGIN}${req.originalUrl}`;
 
   // Forward the client's REAL Accept-Encoding so the CDN can answer with Brotli/
   // gzip; that compressed body is relayed verbatim below. A client that advertised
@@ -289,6 +299,22 @@ async function proxyToFrontend(req: Request, res: Response): Promise<void> {
   }
 
   const contentType = upstream.headers['content-type'];
+  if (
+    domDocument &&
+    !(upstream.statusCode === 200 && isHtmlContentType(contentType)) &&
+    upstream.statusCode !== 304
+  ) {
+    // The export has no such page (a backend that deployed before the frontend, or
+    // a name switched on that was never built): the app's shell answers instead.
+    upstream.resume();
+    logger.warn('[apexProxy] DOM page missing from the export; serving the app shell', {
+      document: domDocument,
+      status: upstream.statusCode,
+    });
+    await proxyToFrontend(req, res);
+    return;
+  }
+  if (domDocument) res.setHeader('X-Mention-Renderer', 'dom');
   if (isContentHashedAsset(req.path) && isHtmlContentType(contentType)) {
     // The SPA fallback must never be cached at a hashed static-asset URL.
     upstream.resume();
@@ -382,27 +408,45 @@ async function proxyToFrontend(req: Request, res: Response): Promise<void> {
 
 export const __apexProxyForTests = { requestUpstream, PROXY_FETCH_TIMEOUT_MS };
 
+/** Which pages are served with no React; tests name their own. */
+export interface ApexFrontendProxyOptions {
+  /** The pages the export holds (`DOM_PAGES`). */
+  domPages?: readonly DomPage[];
+  /** The pages switched on (`MENTION_WEB_DOM_ROUTES`). */
+  domRoutes?: ReadonlySet<string>;
+}
+
 /**
  * Host-aware apex frontend reverse-proxy middleware. STRICT no-op (`next()`) for the
  * API host so every existing API route is untouched. Only GET/HEAD are proxied
  * (the static SPA has no write surface — the app writes to `api.mention.earth`);
  * any other method on the apex is answered `405`. `OPTIONS` never reaches here — the
  * CORS middleware short-circuits preflight upstream.
+ *
+ * A path that a switched-on DOM page answers (`domPages.ts`) gets that page's
+ * document instead of the shell; every other path, and every path by default, gets
+ * the shell as before.
  */
-export async function apexFrontendProxy(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  if (!isApexHost(req)) {
-    next();
-    return;
-  }
-  labelMiddlewareResponse(res, '/apex-proxy');
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.setHeader('Allow', 'GET, HEAD');
-    res.status(405).end();
-    return;
-  }
-  await proxyToFrontend(req, res);
+export function createApexFrontendProxy(options: ApexFrontendProxyOptions = {}) {
+  const domPages = options.domPages ?? DOM_PAGES;
+  const domRoutes = options.domRoutes ?? config.web.domRoutes;
+  return async function apexFrontendProxy(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    labelMiddlewareResponse(res, '/apex-proxy');
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.setHeader('Allow', 'GET, HEAD');
+      res.status(405).end();
+      return;
+    }
+    await proxyToFrontend(req, res, domDocumentFor(req.path, domRoutes, domPages));
+  };
 }
+
+export const apexFrontendProxy = createApexFrontendProxy();

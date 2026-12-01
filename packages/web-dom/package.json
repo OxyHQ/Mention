@@ -1,0 +1,21 @@
+{
+  "name": "@mention/web-dom",
+  "version": "1.0.0",
+  "description": "Mention web pages drawn with no React: Bloom's DOM renderer (Bloom ADR 0004), served per route behind MENTION_WEB_DOM_ROUTES",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-dom-pages.mjs",
+    "gate": "node scripts/gate.mjs",
+    "test": "node --test __tests__/*.test.mjs",
+    "lint": "node --test __tests__/*.test.mjs",
+    "clean": "rm -rf .bloom"
+  },
+  "devDependencies": {
+    "@oxy.so/bloom": "catalog:",
+    "@oxy.so/bloom-language": "2.8.0",
+    "@oxy.so/bloom-language-compiler": "1.15.0",
+    "@playwright/test": "1.65.1"
+  }
+}

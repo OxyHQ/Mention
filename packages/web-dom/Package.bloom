@@ -1,0 +1,19 @@
+// Mention's pages drawn with no React (Bloom ADR 0004): each one is built by
+// `bloom build web --renderer dom --view Module/View` (scripts/build-dom-pages.mjs) and served
+// at its route by the backend's apex proxy only when MENTION_WEB_DOM_ROUTES names it.
+//
+// A package of its own, not the app's (`packages/frontend/Package.bloom`): the DOM build checks
+// every module of its package with TS imports refused, and the app's modules still migrate with
+// them allowed. A page moves here when every module it reaches is Bloom (pages.json).
+let package = Package(
+  name: "MentionWeb",
+  platforms: [.web],
+  dependencies: [
+    .package("Bloom", from: "24.0.0"),
+  ],
+  app: App(id: "earth.mention.web", version: "1.0.0", build: 1, displayName: "Mention"),
+  targets: [
+    // Test-only pages that prove the serving path end to end (scripts/gate.mjs). Never routed.
+    .module("Fixtures"),
+  ]
+)
