@@ -1,0 +1,98 @@
+import { SEO } from "@/components/SEO"
+import { WEB_BASE_URL } from "@/config"
+import { useProfileSEOPolicy } from "@/hooks/useProfileSEOPolicy"
+import { profilePageJsonLd } from "@/lib/profileSchemaOrg"
+
+/// A profile's head on the web (`usePersonProfileView`'s `seo`): its title, description, image,
+/// canonical address, robots and schema.org `ProfilePage`, under the server's word while the
+/// page's first draw is the one the server rendered (`useProfileSEOPolicy`). MentionProfile's
+/// `ProfileScreen` draws it through its `seo:` slot once the account is read; with no account
+/// (`username` none) it is the "unavailable" head, never indexed.
+///
+/// A private or followers-only account shows only its name: no bio, no image, no schema, and
+/// `noindex,nofollow`. Every tab but posts is `noindex,follow` (one indexed page per account).
+public struct ProfileWebSEO: View {
+  var username: String? = none
+  var displayName: String = ""
+  var bio: String? = none
+  /// The avatar's and the banner's addresses (the image is the avatar, else the banner).
+  var avatarUri: String? = none
+  var bannerUri: String? = none
+  /// The account's kind (`schemaOrgEntityType`).
+  var kind: String? = none
+  /// `public`, `private` or `followers_only`; none while unknown (details withheld).
+  var visibility: String? = none
+  var searchEngineIndexing: Bool? = none
+  var tab: String = "posts"
+  let policy = useProfileSEOPolicy(profileVisibilityValue(visibility), searchEngineIndexing)
+
+  /// The address the profile is canonically known by (`profileBasePath('person', …)`).
+  func profileUrl(_ handle: String) -> String {
+    let site: String = WEB_BASE_URL
+    let base = site.hasSuffix("/") ? String(site.dropLast()) : site
+    return "\(base)/@\(handle)"
+  }
+
+  var body: some View {
+    if let handle = username {
+      SEO(
+        title: given(policy.server?.title) ??
+          String(
+            localized: "seo.profile.title",
+            args: ["name": displayName, "username": handle],
+            defaultValue: "\(displayName) (@\(handle)) on Mention",
+          ),
+        description: given(policy.server?.description) ??
+          String(
+            localized: "seo.profile.description",
+            args: ["name": displayName, "bio": policy.detailsAllowed ? bio ?? "" : ""],
+            defaultValue: "View \(displayName)'s profile on Mention. \(policy.detailsAllowed ? bio ?? "" : "")",
+          ),
+        image: given(policy.server?.image) ??
+          (policy.detailsAllowed ? avatarUri ?? bannerUri : none),
+        type: "profile",
+        url: given(policy.server?.url) ?? profileUrl(handle),
+        ready: true,
+        robots: policy.robots == "index,follow" &&
+          tab != "posts" ? "noindex,follow" : policy.robots,
+        jsonLd: policy.server?.jsonLd ??
+          (policy.detailsAllowed ? profilePageJsonLd(
+            {
+              kind: kind,
+              name: displayName,
+              handle: handle,
+              bio: given(bio),
+              url: profileUrl(handle),
+              image: avatarUri,
+            },
+          ) : none),
+      )
+    } else {
+      SEO(
+        title: "Profile unavailable",
+        description: "This profile could not be loaded.",
+        robots: "noindex,nofollow",
+      )
+    }
+  }
+}
+
+/// A value the server's head gave, none for an empty one (the server's `<title>` may be blank).
+func given(_ value: String?) -> String? {
+  guard let text = value else { return none }
+  return text.isEmpty ? none : text
+}
+
+/// A profile's visibility as the TS policy names it, none for one this build can't name.
+func profileVisibilityValue(_ value: String?) -> ("public" | "private" | "followers_only")? {
+  switch value {
+  case "public":
+    return "public"
+  case "private":
+    return "private"
+  case "followers_only":
+    return "followers_only"
+  default:
+    return none
+  }
+}
