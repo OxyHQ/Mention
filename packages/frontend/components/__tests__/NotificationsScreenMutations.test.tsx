@@ -142,8 +142,9 @@ jest.mock('@/components/notifications/NotificationSkeleton.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {
@@ -170,7 +171,7 @@ jest.mock('@/components/notifications/NotificationSkeleton.bloom', () => {
   };
   return { ...mod, NotificationSkeleton: asView(mod.NotificationSkeleton) };
 });
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/components/Error', () => ({ Error: () => null }));
 jest.mock('@/utils/userEnrichment', () => ({ prewarmUsersByIds: jest.fn() }));
 jest.mock('@/components/settings/settingsRoutes', () => ({ requestSettings: jest.fn() }));

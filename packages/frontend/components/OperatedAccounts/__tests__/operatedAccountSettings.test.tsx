@@ -68,7 +68,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: unknown }) => children,
   ScreenScrollView: ({ children }: { children: unknown }) => children,
 }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('../ChannelBylineSettings', () => ({ ChannelBylineSettings: () => null }));
 jest.mock('../CommunityModerationSettings.bloom', () => {
   // `CommunityModerationSettings`: the migrated module's view(s); each mocked component is drawn as the view's node.
@@ -92,8 +92,9 @@ jest.mock('../CommunityModerationSettings.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {

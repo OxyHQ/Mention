@@ -30,8 +30,9 @@ import { commerceService } from '@/services/commerceService';
 import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
 import { commerceReferenceKey } from '@/utils/commerceReferences';
 import { CommerceCard } from '@/components/Post/Attachments/CommerceCard';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type ShopRow =
   | { kind: 'content'; key: string; element: ReactElement }
@@ -162,7 +163,7 @@ export function ProfileShop({
   else if (!available || store.data?.state !== 'available')
     append(
       'unavailable',
-      <EmptyState illustration="unavailable" title={t('commerce.shopUnavailable')} />,
+      toElement(EmptyState({ illustration: 'unavailable', title: t('commerce.shopUnavailable') })),
     );
   else {
     const currentStore = store.data.store;
@@ -227,7 +228,9 @@ export function ProfileShop({
     if (showCuration && featured.isError)
       append(
         'featured-error',
-        <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
+        toElement(
+          EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
+        ),
       );
     if (selectedCollections.length)
       append(
@@ -265,7 +268,9 @@ export function ProfileShop({
       else if (shelf.isError)
         append(
           `featured-${collection.ref.id}-error`,
-          <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
+          toElement(
+            EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
+          ),
         );
       else {
         const refs = shelf.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
@@ -273,11 +278,13 @@ export function ProfileShop({
         else
           append(
             `featured-${collection.ref.id}-empty`,
-            <EmptyState
-              illustration="commerce"
-              title={t('commerce.empty')}
-              subtitle={t('emptyStates.shopShelf')}
-            />,
+            toElement(
+              EmptyState({
+                illustration: 'commerce',
+                title: t('commerce.empty'),
+                subtitle: t('emptyStates.shopShelf'),
+              }),
+            ),
           );
         if (shelf.hasNextPage)
           append(
@@ -304,16 +311,20 @@ export function ProfileShop({
     else if (products.isError)
       append(
         'products-error',
-        <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
+        toElement(
+          EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
+        ),
       );
     else if (!productRefs.length)
       append(
         'products-empty',
-        <EmptyState
-          illustration={showCuration ? 'commerce' : 'search'}
-          title={t('commerce.empty')}
-          subtitle={t(showCuration ? 'emptyStates.shopProducts' : 'emptyStates.shopSearch')}
-        />,
+        toElement(
+          EmptyState({
+            illustration: showCuration ? 'commerce' : 'search',
+            title: t('commerce.empty'),
+            subtitle: t(showCuration ? 'emptyStates.shopProducts' : 'emptyStates.shopSearch'),
+          }),
+        ),
       );
     else appendCards(productRefs);
     if (products.hasNextPage)
@@ -342,16 +353,20 @@ export function ProfileShop({
       else if (collections.isError)
         append(
           'collections-error',
-          <EmptyState illustration="unavailable" title={t('commerce.catalogUnavailable')} />,
+          toElement(
+            EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
+          ),
         );
       else if (!collectionRefs.length)
         append(
           'collections-empty',
-          <EmptyState
-            illustration="collections"
-            title={t('commerce.empty')}
-            subtitle={t('emptyStates.shopCollections')}
-          />,
+          toElement(
+            EmptyState({
+              illustration: 'collections',
+              title: t('commerce.empty'),
+              subtitle: t('emptyStates.shopCollections'),
+            }),
+          ),
         );
       else appendCards(collectionRefs);
       if (collections.hasNextPage)

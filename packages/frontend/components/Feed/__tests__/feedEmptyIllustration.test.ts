@@ -3,9 +3,9 @@ import {
   EMPTY_STATE_ILLUSTRATIONS,
   type EmptyStateIllustration,
 } from '@/lib/emptyStateIllustrations';
-import { feedEmptyIllustration } from '../FeedEmptyState';
+import { feedEmptyIllustration } from '../FeedEmptyState.bloom';
 
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: 'EmptyState' }));
 jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
 
 describe('feedEmptyIllustration', () => {

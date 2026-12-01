@@ -26,6 +26,18 @@ import { APPLE_PAY_DOMAIN_ASSOCIATION } from './applePayDomainAssociation';
 export const MENTION_APP_ID = 'earth.mention.app';
 
 /**
+ * The native Mention (Bloom → Kotlin/Compose, no React Native): its Play
+ * listing and the app that replaces `earth.mention.app`. It is signed with the
+ * same Oxy ecosystem key (Play App Signing uses that key too), so it shares
+ * {@link ANDROID_SIGNING_CERT_SHA256}. Its dev variant (`org.mention.app.dev`)
+ * is debug-signed and deliberately not listed.
+ */
+export const MENTION_NATIVE_APP_ID = 'org.mention.app';
+
+/** Every Android package that may own Mention's https links, in order. */
+export const ANDROID_APP_IDS = [MENTION_APP_ID, MENTION_NATIVE_APP_ID] as const;
+
+/**
  * SHA-256 fingerprints of every certificate a production Android build of
  * Mention can be signed with.
  *
@@ -77,18 +89,13 @@ export const APPLE_APP_LINK_COMPONENTS = [
 export function buildAssetLinks(
   additionalFingerprints: readonly string[] = config.appAssociation.androidSigningCertSha256,
 ) {
-  return [
-    {
-      relation: ['delegate_permission/common.handle_all_urls'],
-      target: {
-        namespace: 'android_app',
-        package_name: MENTION_APP_ID,
-        sha256_cert_fingerprints: [
-          ...new Set([...ANDROID_SIGNING_CERT_SHA256, ...additionalFingerprints]),
-        ],
-      },
-    },
+  const sha256_cert_fingerprints = [
+    ...new Set([...ANDROID_SIGNING_CERT_SHA256, ...additionalFingerprints]),
   ];
+  return ANDROID_APP_IDS.map((package_name) => ({
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: { namespace: 'android_app', package_name, sha256_cert_fingerprints },
+  }));
 }
 
 export function buildAppleAppSiteAssociation(

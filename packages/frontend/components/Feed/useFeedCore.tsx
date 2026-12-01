@@ -20,13 +20,14 @@ import { type FeedFilters, feedReceivesOwnNewPost, shallowFiltersEqual } from '@
 import { resolveFeedDescriptor, useFeedImpressionTracker } from '@/utils/feedTelemetry';
 import { classifyFeedFailure, logFeedFailure } from '@/utils/feedRetry';
 import { FeedHeader } from './FeedHeader';
-import { FeedFooter } from './FeedFooter';
-import { FeedEmptyState } from './FeedEmptyState';
+import { FeedFooter } from './FeedFooter.bloom';
+import { FeedEmptyState } from './FeedEmptyState.bloom';
 import { useAdvancePastEmptyPages } from '@/hooks/useAdvancePastEmptyPages';
 import { useHoldForLeading } from './holdForLeading';
 import { type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * EVERYTHING A FEED IS, except how it scrolls.
@@ -314,18 +315,19 @@ export function useFeedCore(props: FeedProps) {
 
   const isThread = type === 'replies' && Boolean(filters?.parentPostId || filters?.postId);
   const emptyState = useMemo(
-    () => (
-      <FeedEmptyState
-        isLoading={feedState.isLoading || holdForLeading}
-        error={feedState.error}
-        errorKind={feedState.errorKind}
-        hasItems={Boolean(merged.listLeadingComponent) && !holdForLeading}
-        type={type}
-        onRetry={handleRetry}
-        pending={feedState.pending}
-        isThread={isThread}
-      />
-    ),
+    () =>
+      toElement(
+        FeedEmptyState({
+          isLoading: feedState.isLoading || holdForLeading,
+          error: feedState.error,
+          errorKind: feedState.errorKind,
+          hasItems: Boolean(merged.listLeadingComponent) && !holdForLeading,
+          type,
+          onRetry: handleRetry,
+          pending: feedState.pending,
+          isThread,
+        }),
+      ),
     [
       feedState.isLoading,
       holdForLeading,
@@ -343,17 +345,19 @@ export function useFeedCore(props: FeedProps) {
   const hasPresentedRows = presentedRows.length > 0;
   const footer = useMemo(
     () =>
-      showFooter ? (
-        <FeedFooter
-          hasMore={footerHasMore}
-          isLoadingMore={isLoadingMore}
-          hasItems={hasPresentedRows}
-          loadFailed={loadMoreFailed}
-          onRetryLoadMore={feedLoadMore}
-          loadOnRequest={offersLoadMore}
-          caughtUp={caughtUp}
-        />
-      ) : null,
+      showFooter
+        ? toElement(
+            FeedFooter({
+              hasMore: footerHasMore,
+              isLoadingMore,
+              hasItems: hasPresentedRows,
+              loadFailed: loadMoreFailed,
+              onRetryLoadMore: feedLoadMore,
+              loadOnRequest: offersLoadMore,
+              caughtUp,
+            }),
+          )
+        : null,
     [
       showFooter,
       footerHasMore,

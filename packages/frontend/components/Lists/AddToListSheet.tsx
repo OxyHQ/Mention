@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,6 +14,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { listsService } from '@/services/listsService';
 import { createLogger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('AddToListSheet');
 
@@ -163,15 +164,17 @@ export function AddToListSheet({ targetUserId, targetLabel, onClose }: AddToList
           </TouchableOpacity>
         </View>
       ) : rows.length === 0 ? (
-        <EmptyState
-          compact
-          illustration="collections"
-          title={t('lists.addTo.empty', { defaultValue: 'You have no lists yet' })}
-          action={{
-            label: t('lists.createList', { defaultValue: 'Create list' }),
-            onPress: goCreate,
-          }}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'collections',
+            title: t('lists.addTo.empty', { defaultValue: 'You have no lists yet' }),
+            action: {
+              label: t('lists.createList', { defaultValue: 'Create list' }),
+              onPress: goCreate,
+            },
+          }),
+        )
       ) : (
         <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
           {rows.map((row) => (

@@ -13,8 +13,9 @@ import { trendingService } from '@/services/trendingService';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { buildTrendTree, type TrendTreeNode } from '@/utils/trendGraphTree';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   label: { lineHeight: 24, marginRight: 12, flexShrink: 1 },
@@ -141,11 +142,13 @@ export default function TrendGraphScreen() {
               </TouchableOpacity>
             </View>
           ) : isEmpty ? (
-            <EmptyState
-              title={t('trendGraph.empty')}
-              illustration="insights"
-              containerStyle={{ paddingTop: 40 }}
-            />
+            toElement(
+              EmptyState({
+                title: t('trendGraph.empty'),
+                illustration: 'insights',
+                containerStyle: { paddingTop: 40 },
+              }),
+            )
           ) : (
             <>
               {tree.stories.length > 0 ? (

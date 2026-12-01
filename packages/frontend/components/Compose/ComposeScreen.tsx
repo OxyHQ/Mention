@@ -67,9 +67,10 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { Switch } from '@oxy.so/bloom/switch';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
-import ComposeMentionSummary, {
+import {
+  ComposeMentionSummary,
   useComposeRecipients,
-} from '@/components/Compose/ComposeMentionSummary';
+} from '@/components/Compose/ComposeMentionSummary.bloom';
 import { AudienceMenu, type ComposeAudience } from '@/components/Compose/AudienceMenu';
 import { isPrivateMention } from '@/utils/postReplies';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
@@ -137,7 +138,7 @@ import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 // Static on purpose: none of these is a sheet (the sheets below are lazy).
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import { ArticleEditor } from '@/components/Compose/ArticleEditor';
+import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
 import { LazyEventEditor, useOpenedOnce } from '@/components/Compose/LazyEventEditor';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
@@ -217,10 +218,64 @@ import { toElement } from '@oxy.so/bloom-language/core';
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
 const AltTextSheet = lazy(() => import('@/components/Compose/AltTextSheet'));
-const LanguagePickerSheet = lazy(() => import('@/components/Compose/LanguagePickerSheet'));
-const ComposeLanguageSheet = lazy(() => import('@/components/Compose/ComposeLanguageSheet'));
-const LanePickerSheet = lazy(() => import('@/components/Compose/LanePickerSheet'));
-const CommunityPickerSheet = lazy(() => import('@/components/Compose/CommunityPickerSheet'));
+const LanguagePickerSheet = lazy(() =>
+  import('@/components/Compose/LanguagePickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.LanguagePickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.LanguagePickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.LanguagePickerSheet as (...args: unknown[]) => ReturnType<typeof m.LanguagePickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
+const ComposeLanguageSheet = lazy(() =>
+  import('@/components/Compose/ComposeLanguageSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ComposeLanguageSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ComposeLanguageSheet>[number]>,
+    ) =>
+      toElement(
+        (
+          m.ComposeLanguageSheet as (
+            ...args: unknown[]
+          ) => ReturnType<typeof m.ComposeLanguageSheet>
+        )(props),
+      ),
+  })),
+);
+const LanePickerSheet = lazy(() =>
+  import('@/components/Compose/LanePickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.LanePickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.LanePickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.LanePickerSheet as (...args: unknown[]) => ReturnType<typeof m.LanePickerSheet>)(props),
+      ),
+  })),
+);
+const CommunityPickerSheet = lazy(() =>
+  import('@/components/Compose/CommunityPickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.CommunityPickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.CommunityPickerSheet>[number]>,
+    ) =>
+      toElement(
+        (
+          m.CommunityPickerSheet as (
+            ...args: unknown[]
+          ) => ReturnType<typeof m.CommunityPickerSheet>
+        )(props),
+      ),
+  })),
+);
 const EmojiPickerSheet = lazy(() => import('@/components/Compose/EmojiPickerSheet'));
 const SourcesSheet = lazy(() => import('@/components/Compose/SourcesSheet'));
 const ScheduleSheet = lazy(() => import('@/components/Compose/ScheduleSheet'));
@@ -3400,11 +3455,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                           {/* Who this post will address, including anybody a pasted
                         profile link resolves to — the only place that mention is
                         visible, since the body shows their URL. */}
-                          <ComposeMentionSummary
-                            texts={[postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)]}
-                            mentions={mentions}
-                            isPrivate={isDirect}
-                          />
+                          {toElement(
+                            ComposeMentionSummary({
+                              texts: [postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)],
+                              mentions,
+                              isPrivate: isDirect,
+                            }),
+                          )}
                         </ComposeIdentityHeader>
 
                         {homiioCase ? (
@@ -4326,15 +4383,17 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           </View>
         </KeyboardAvoidingView>
 
-        <ArticleEditor
-          visible={isArticleEditorVisible}
-          title={articleDraftTitle}
-          body={articleDraftBody}
-          onTitleChange={setArticleDraftTitle}
-          onBodyChange={setArticleDraftBody}
-          onClose={closeArticleEditor}
-          onSave={handleArticleSave}
-        />
+        {toElement(
+          ArticleEditor({
+            visible: isArticleEditorVisible,
+            title: articleDraftTitle,
+            body: articleDraftBody,
+            onTitleChange: setArticleDraftTitle,
+            onBodyChange: setArticleDraftBody,
+            onClose: closeArticleEditor,
+            onSave: handleArticleSave,
+          }),
+        )}
         {editPostId && editingHasEvent && !editingScheduledPost && !editingServerDraft && (
           <Button onPress={() => router.push(`/events/${encodeURIComponent(editPostId)}`)}>
             {t('events.manage', { defaultValue: 'Manage event details and attendance' })}
@@ -4359,25 +4418,29 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
             onSave={handleEventSave}
           />
         )}
-        <ArticleEditor
-          visible={Boolean(editingThreadArticleId)}
-          title={threadArticleDraftTitle}
-          body={threadArticleDraftBody}
-          onTitleChange={setThreadArticleDraftTitle}
-          onBodyChange={setThreadArticleDraftBody}
-          onClose={closeThreadArticleEditor}
-          onSave={saveThreadArticle}
-        />
+        {toElement(
+          ArticleEditor({
+            visible: Boolean(editingThreadArticleId),
+            title: threadArticleDraftTitle,
+            body: threadArticleDraftBody,
+            onTitleChange: setThreadArticleDraftTitle,
+            onBodyChange: setThreadArticleDraftBody,
+            onClose: closeThreadArticleEditor,
+            onSave: saveThreadArticle,
+          }),
+        )}
         {/* The article in a non-primary language: the same article, written again. */}
-        <ArticleEditor
-          visible={Boolean(variantArticleItemId)}
-          title={variantArticleTitle}
-          body={variantArticleBody}
-          onTitleChange={setVariantArticleTitle}
-          onBodyChange={setVariantArticleBody}
-          onClose={closeVariantArticleEditor}
-          onSave={saveVariantArticle}
-        />
+        {toElement(
+          ArticleEditor({
+            visible: Boolean(variantArticleItemId),
+            title: variantArticleTitle,
+            body: variantArticleBody,
+            onTitleChange: setVariantArticleTitle,
+            onBodyChange: setVariantArticleBody,
+            onClose: closeVariantArticleEditor,
+            onSave: saveVariantArticle,
+          }),
+        )}
         {threadEventEditorOpened && (
           <LazyEventEditor
             visible={Boolean(editingThreadEventId)}

@@ -6,7 +6,8 @@ import { useViewableVisible } from '@oxy.so/bloom/video-playback';
 import { useVisibleReference } from '@/hooks/useVisibleReference';
 import { syraPodcastCards } from '@/lib/references/syraPodcastCards';
 import { PodcastCard } from './PodcastCard';
-import { PodcastSaveButton } from './PodcastSaveButton';
+import { PodcastSaveButton } from './PodcastSaveButton.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Even cached pre-migration feed objects contribute ONLY their ID. */
 export function PostPodcastAttachment({
@@ -45,7 +46,9 @@ export function PostPodcastAttachment({
           width="100%"
           height={height}
           onPress={onPress}
-          saveButton={showSaveButton ? <PodcastSaveButton podcastId={value.id} /> : undefined}
+          saveButton={
+            showSaveButton ? toElement(PodcastSaveButton({ podcastId: value.id })) : undefined
+          }
         />
       ) : (
         <View className="flex-1 justify-center bg-card p-4">

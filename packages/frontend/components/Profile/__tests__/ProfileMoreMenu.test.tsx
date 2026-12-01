@@ -2,7 +2,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import { DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import type { ProfileData } from '@/hooks/useProfileData';
-import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu';
+import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language';
 
 /**
  * Which rows the profile "…" menu offers, and whether it exists at all.
@@ -16,8 +17,14 @@ import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu';
 let mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { error: '#f00' } }) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { error: '#f00' } }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -40,9 +47,7 @@ async function render(props: Omit<ProfileMoreMenuProps, 'profileData' | 'childre
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
-      <ProfileMoreMenu profileData={profileData} {...props}>
-        <Text>more</Text>
-      </ProfileMoreMenu>,
+      toElement(ProfileMoreMenu({ children: Embed(<Text>more</Text>), profileData, ...props })),
     );
   });
   if (renderer.toJSON() === null) return null;

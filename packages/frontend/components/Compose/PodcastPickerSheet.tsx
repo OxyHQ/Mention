@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
@@ -11,6 +11,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useInfiniteCatalogSearch, ResultsFooter } from '@/hooks/useInfiniteCatalogSearch';
 import type { PodcastAttachmentData } from '@/hooks/usePodcastManager';
 import { useImageTransition } from '@/hooks/useImageTransition';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface PodcastSearchResult {
   syraPodcastId: string;
@@ -109,21 +110,31 @@ const PodcastPickerSheet = memo(function PodcastPickerSheet({
         {search.isLoading ? (
           <ListSkeleton />
         ) : search.isError ? (
-          <EmptyState
-            compact
-            illustration="unavailable"
-            title={t('compose.podcast.searchError')}
-            subtitle={t('emptyStates.tryAgain')}
-          />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'unavailable',
+              title: t('compose.podcast.searchError'),
+              subtitle: t('emptyStates.tryAgain'),
+            }),
+          )
         ) : !search.hasQuery ? (
-          <EmptyState compact illustration="media" title={t('compose.podcast.searchHint')} />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'media',
+              title: t('compose.podcast.searchHint'),
+            }),
+          )
         ) : search.results.length === 0 ? (
-          <EmptyState
-            compact
-            illustration="search"
-            title={t('compose.podcast.empty')}
-            subtitle={t('emptyStates.podcastSearch')}
-          />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'search',
+              title: t('compose.podcast.empty'),
+              subtitle: t('emptyStates.podcastSearch'),
+            }),
+          )
         ) : (
           <FlatList
             data={search.results}

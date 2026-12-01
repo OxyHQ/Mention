@@ -6,13 +6,14 @@ import { actorWriter } from '@/lib/actorCache';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Text } from '@oxy.so/bloom/typography';
 import { enrichMissingAvatars } from '@/utils/userEnrichment';
-import { SuggestedUserCard } from './SuggestedUserCard';
-import type { SuggestedUserData } from './SuggestedUserCard';
+import { SuggestedUserCard } from './SuggestedUserCard.bloom';
+import type { SuggestedUserData } from './SuggestedUserCard.bloom';
 import { logger } from '@oxy.so/core/logger';
 import type { ProfileData } from '@/lib/recommendations';
 import { useRecommendations } from '@/hooks/useRecommendations';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles(() => ({
   heading: { fontSize: 15, fontWeight: '700', paddingHorizontal: 16, marginBottom: 4 },
@@ -114,14 +115,12 @@ export const SuggestedUsers = memo(function SuggestedUsers({
   return (
     <View className="pt-3">
       <Text style={textStyles.heading}>{title || t('suggestions.title')}</Text>
-      {displayedUsers.map((suggested) => (
-        <SuggestedUserCard
-          key={suggested.id}
-          user={suggested}
-          onDismiss={handleDismiss}
-          hideDismiss={hideDismiss}
-        />
-      ))}
+      {displayedUsers.map((suggested) =>
+        toElement(
+          SuggestedUserCard({ user: suggested, onDismiss: handleDismiss, hideDismiss }),
+          suggested.id,
+        ),
+      )}
     </View>
   );
 });

@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type { Href } from '@/lib/navigation/router';
 import { useMemo, useState } from 'react';
@@ -24,9 +24,10 @@ import { MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS } from '@mention/shared-types/job';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { jobsService, getJobErrorMessage, isJobEntitlementError } from '@/services/jobsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { jobLocationInputFrom, useJobForm } from '@/components/Jobs/jobForm';
 import { LazyJobFormFields } from '@/components/sharedRouteScreens';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const ELIGIBLE_KINDS: readonly string[] = MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS;
 
@@ -60,32 +61,32 @@ function EmployerPickerDialog({
       title={t('jobs.create.employerPickerTitle', { defaultValue: 'Publish as' })}
       label={t('jobs.create.employerPickerTitle', { defaultValue: 'Publish as' })}
     >
-      {accounts.length === 0 ? (
-        <EmptyState
-          compact
-          illustration="work"
-          title={t('jobs.create.noEmployers', {
-            defaultValue:
-              'You do not operate an organization or project account yet. Create one to publish a job.',
-          })}
-        />
-      ) : (
-        accounts.map((account) => (
-          <Item
-            key={account.accountId}
-            onPress={() => onSelect(account)}
-            leading={
-              <Avatar source={account.account.avatar} size={36} variant={MEDIA_VARIANT_AVATAR} />
-            }
-            title={displayNameOrHandle(
-              account.account.name?.displayName,
-              `@${account.account.username}`,
-            )}
-            subtitle={`@${account.account.username} · ${account.kind}`}
-            selected={account.accountId === selectedId}
-          />
-        ))
-      )}
+      {accounts.length === 0
+        ? toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'work',
+              title: t('jobs.create.noEmployers', {
+                defaultValue:
+                  'You do not operate an organization or project account yet. Create one to publish a job.',
+              }),
+            }),
+          )
+        : accounts.map((account) => (
+            <Item
+              key={account.accountId}
+              onPress={() => onSelect(account)}
+              leading={
+                <Avatar source={account.account.avatar} size={36} variant={MEDIA_VARIANT_AVATAR} />
+              }
+              title={displayNameOrHandle(
+                account.account.name?.displayName,
+                `@${account.account.username}`,
+              )}
+              subtitle={`@${account.account.username} · ${account.kind}`}
+              selected={account.accountId === selectedId}
+            />
+          ))}
     </Dialog>
   );
 }
@@ -186,88 +187,91 @@ export default function CreateJobScreen() {
         />
       }
     >
-      <SignInRequired
-        label={t('jobs.signInRequired', { defaultValue: 'Sign in to publish jobs' })}
-        description={t('jobs.signInRequiredDesc', {
-          defaultValue: 'Jobs are published by an organization or project account you operate.',
-        })}
-      >
-        <ScreenScrollView
-          contentView
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 64, paddingTop: 8 }}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Employer picker */}
-          <Field label={t('jobs.create.employer', { defaultValue: 'Publish as' })}>
-            <Card border="thin" elevation="none" radius="radius-16">
-              <Item
-                onPress={() => setEmployerPickerOpen(true)}
-                leading={
-                  employer ? (
-                    <Avatar
-                      source={employer.account.avatar}
-                      size={36}
-                      variant={MEDIA_VARIANT_AVATAR}
-                    />
-                  ) : undefined
-                }
-                title={
-                  employer
-                    ? displayNameOrHandle(
-                        employer.account.name?.displayName,
-                        `@${employer.account.username}`,
-                      )
-                    : accountsLoading
-                      ? t('common.loading', { defaultValue: 'Loading…' })
-                      : t('jobs.create.selectEmployer', {
-                          defaultValue: 'Select an organization or project',
-                        })
-                }
-                subtitle={employer ? `@${employer.account.username}` : undefined}
+      {toElement(
+        SignInRequired({
+          children: Embed(
+            <ScreenScrollView
+              contentView
+              contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 64, paddingTop: 8 }}
+              keyboardShouldPersistTaps="handled"
+            >
+              {/* Employer picker */}
+              <Field label={t('jobs.create.employer', { defaultValue: 'Publish as' })}>
+                <Card border="thin" elevation="none" radius="radius-16">
+                  <Item
+                    onPress={() => setEmployerPickerOpen(true)}
+                    leading={
+                      employer ? (
+                        <Avatar
+                          source={employer.account.avatar}
+                          size={36}
+                          variant={MEDIA_VARIANT_AVATAR}
+                        />
+                      ) : undefined
+                    }
+                    title={
+                      employer
+                        ? displayNameOrHandle(
+                            employer.account.name?.displayName,
+                            `@${employer.account.username}`,
+                          )
+                        : accountsLoading
+                          ? t('common.loading', { defaultValue: 'Loading…' })
+                          : t('jobs.create.selectEmployer', {
+                              defaultValue: 'Select an organization or project',
+                            })
+                    }
+                    subtitle={employer ? `@${employer.account.username}` : undefined}
+                  />
+                </Card>
+              </Field>
+              <EmployerPickerDialog
+                open={employerPickerOpen}
+                accounts={eligibleAccounts}
+                selectedId={employer?.accountId ?? null}
+                onSelect={(account) => {
+                  setEmployer(account);
+                  setEmployerPickerOpen(false);
+                }}
+                onClose={() => setEmployerPickerOpen(false)}
               />
-            </Card>
-          </Field>
-          <EmployerPickerDialog
-            open={employerPickerOpen}
-            accounts={eligibleAccounts}
-            selectedId={employer?.accountId ?? null}
-            onSelect={(account) => {
-              setEmployer(account);
-              setEmployerPickerOpen(false);
-            }}
-            onClose={() => setEmployerPickerOpen(false)}
-          />
 
-          <LazyJobFormFields form={form} />
+              <LazyJobFormFields form={form} />
 
-          {/* Submit */}
-          <View className="flex-row gap-3 mt-6">
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              size="lg"
-              style={{ flex: 1 }}
-              loading={createMutation.isPending && !publishingIntent}
-              disabled={!canSubmitBase || createMutation.isPending}
-              onPress={() => submit(false)}
-            >
-              {t('jobs.create.saveDraft', { defaultValue: 'Save draft' })}
-            </Button>
-            <Button
-              appearance="solid"
-              tone="accent"
-              size="lg"
-              style={{ flex: 1 }}
-              loading={createMutation.isPending && publishingIntent}
-              disabled={!canPublish || createMutation.isPending}
-              onPress={() => submit(true)}
-            >
-              {t('jobs.create.publish', { defaultValue: 'Publish' })}
-            </Button>
-          </View>
-          {accountsLoading ? <ListSkeleton count={2} /> : null}
-        </ScreenScrollView>
-      </SignInRequired>
+              {/* Submit */}
+              <View className="flex-row gap-3 mt-6">
+                <Button
+                  appearance="subtle"
+                  tone="neutral"
+                  size="lg"
+                  style={{ flex: 1 }}
+                  loading={createMutation.isPending && !publishingIntent}
+                  disabled={!canSubmitBase || createMutation.isPending}
+                  onPress={() => submit(false)}
+                >
+                  {t('jobs.create.saveDraft', { defaultValue: 'Save draft' })}
+                </Button>
+                <Button
+                  appearance="solid"
+                  tone="accent"
+                  size="lg"
+                  style={{ flex: 1 }}
+                  loading={createMutation.isPending && publishingIntent}
+                  disabled={!canPublish || createMutation.isPending}
+                  onPress={() => submit(true)}
+                >
+                  {t('jobs.create.publish', { defaultValue: 'Publish' })}
+                </Button>
+              </View>
+              {accountsLoading ? <ListSkeleton count={2} /> : null}
+            </ScreenScrollView>,
+          ),
+          label: t('jobs.signInRequired', { defaultValue: 'Sign in to publish jobs' }),
+          description: t('jobs.signInRequiredDesc', {
+            defaultValue: 'Jobs are published by an organization or project account you operate.',
+          }),
+        }),
+      )}
     </Screen>
   );
 }

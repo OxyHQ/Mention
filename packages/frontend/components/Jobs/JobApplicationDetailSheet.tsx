@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -18,6 +18,7 @@ import { openExternalLink } from '@/utils/openExternalLink';
 import { formatTimeAgo } from '@/utils/dateUtils';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { jobApplicationsService, getJobErrorMessage } from '@/services/jobApplicationsService';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const STATUS_TONE: Record<
   MentionJobApplicationStatus,
@@ -243,13 +244,15 @@ const JobApplicationDetailSheet = ({
                 </Text>
               </View>
             ))}
-            {(notesQuery.data?.notes ?? []).length === 0 ? (
-              <EmptyState
-                compact
-                illustration="writing"
-                title={t('jobs.applications.noNotes', { defaultValue: 'No notes yet' })}
-              />
-            ) : null}
+            {(notesQuery.data?.notes ?? []).length === 0
+              ? toElement(
+                  EmptyState({
+                    compact: true,
+                    illustration: 'writing',
+                    title: t('jobs.applications.noNotes', { defaultValue: 'No notes yet' }),
+                  }),
+                )
+              : null}
           </View>
         )}
 

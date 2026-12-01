@@ -62,7 +62,7 @@ jest.mock('@oxy.so/bloom/button', () => ({
     return <Press accessibilityLabel={accessibilityLabel} onPress={onPress} />;
   },
 }));
-jest.mock('@/components/common/EmptyState', () => ({
+jest.mock('@/components/common/EmptyState.bloom', () => ({
   EmptyState: ({ title, error }: { title: string; error: { onRetry: () => void } }) => {
     const { Pressable: Press, Text: Label } = require('react-native');
     return (

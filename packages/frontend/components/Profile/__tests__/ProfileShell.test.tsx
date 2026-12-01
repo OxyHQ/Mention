@@ -69,7 +69,7 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('../ProfileSkeleton.bloom', () => {
   // `ProfileSkeleton`: the migrated module's view(s); each mocked component is drawn as the view's node.
   // The language is read when a view is drawn, not here: a factory runs mid-import.
@@ -92,8 +92,9 @@ jest.mock('../ProfileSkeleton.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {

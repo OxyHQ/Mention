@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import { organizationDirectoryQueryKeys } from '@/lib/viewerQueryKeys';
@@ -29,6 +29,7 @@ import {
 import { TextField, TextFieldInput, TextFieldLabel } from '@oxy.so/bloom/text-field';
 import { useTranslation } from 'react-i18next';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Selection and neutral creation both address Oxy's one organization directory. */
 export function ExperienceEmployerField({
@@ -201,14 +202,15 @@ export function ExperienceEmployerField({
                 </View>
               ) : (
                 <>
-                  {!results.hasNextPage &&
-                  results.data?.pages.every((page) => !page.items.length) ? (
-                    <EmptyState
-                      compact
-                      illustration="search"
-                      title={t('profile.experience.noOrganizations')}
-                    />
-                  ) : null}
+                  {!results.hasNextPage && results.data?.pages.every((page) => !page.items.length)
+                    ? toElement(
+                        EmptyState({
+                          compact: true,
+                          illustration: 'search',
+                          title: t('profile.experience.noOrganizations'),
+                        }),
+                      )
+                    : null}
                   {results.data?.pages
                     .flatMap((page) => page.items)
                     .map((organization) => (

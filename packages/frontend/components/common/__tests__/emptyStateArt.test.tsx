@@ -5,9 +5,14 @@ import {
   EMPTY_STATE_ILLUSTRATIONS,
   type EmptyStateIllustration,
 } from '@/lib/emptyStateIllustrations';
-import { EmptyStateArt } from '../EmptyState';
+import { EmptyStateArt } from '../EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
-jest.mock('react-native-svg', () => ({ SvgXml: 'SvgXml' }));
+// The language's core (which the .bloom EmptyState loads) draws Bloom's spinner with the rest of the SVG module.
+jest.mock('react-native-svg', () => ({
+  ...jest.requireActual('react-native-svg'),
+  SvgXml: 'SvgXml',
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
   ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { primaryLight: '#f4eaff', vivid: '#ba35aa', secondary: '#0077aa' } }),
@@ -16,7 +21,7 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 it('draws bundled offline SVG as decoration at the compact dialog size', async () => {
   let tree!: ReactTestRenderer;
   await act(async () => {
-    tree = TestRenderer.create(<EmptyStateArt name="offline" compact />);
+    tree = TestRenderer.create(toElement(EmptyStateArt({ name: 'offline', compact: true })));
   });
 
   expect(tree.root.findByType(SvgXml).props).toMatchObject({
@@ -33,11 +38,7 @@ it('loads distinct SVGs with marked paint for every empty-state entry', async ()
   let tree!: ReactTestRenderer;
   await act(async () => {
     tree = TestRenderer.create(
-      <View>
-        {names.map((name) => (
-          <EmptyStateArt key={name} name={name} />
-        ))}
-      </View>,
+      <View>{names.map((name) => toElement(EmptyStateArt({ name }), name))}</View>,
     );
   });
 

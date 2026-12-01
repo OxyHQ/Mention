@@ -1,0 +1,15 @@
+/// Tells an author their post was restricted. Only people who may still read a
+/// restricted post receive it, so its status is the whole condition.
+public struct RestrictedPostNotice: View {
+  let status: String?
+
+  var body: some View {
+    if status == "restricted" {
+      VStack { Admonition(Text(String(localized: "post.restrictedNotice"))).style(.warning) }
+      .padding(.horizontal, .lg)
+      .padding(.top, .md)
+      .padding(.bottom, .xs)
+      .testID("restricted-post-notice")
+    }
+  }
+}

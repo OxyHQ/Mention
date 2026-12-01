@@ -5,8 +5,20 @@ import { PostEngagementProvider } from './PostEngagementProvider';
 import { LazyVideoReplies } from '@/components/videos/LazyVideoReplies';
 import type { PostEngagementPanel } from './postEngagementPanels';
 import { loadPostInsightsSheet } from '@/components/insights/loadInsightsScreens';
+import { toElement } from '@oxy.so/bloom-language/core';
 
-const EngagementList = lazy(() => import('./EngagementList'));
+const EngagementList = lazy(() =>
+  import('./EngagementList.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.EngagementList> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.EngagementList>[number]>,
+    ) =>
+      toElement(
+        (m.EngagementList as (...args: unknown[]) => ReturnType<typeof m.EngagementList>)(props),
+      ),
+  })),
+);
 const PostInsightsSheet = lazy(loadPostInsightsSheet);
 
 /** The outer descriptor keeps the workspace's sizing/order; its children own their screens. */

@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import type React from 'react';
@@ -19,6 +19,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { createLogger } from '@oxy.so/core/logger';
 import { normalizeApiError } from '@/utils/apiError';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('GifPickerSheet');
 
@@ -180,19 +181,23 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
           <Text className="mt-3 text-sm text-muted-foreground">{t('compose.gif.loading')}</Text>
         </View>
       ) : search.isError ? (
-        <EmptyState
-          compact
-          illustration="unavailable"
-          title={t('compose.gif.loadFailed')}
-          action={{ label: t('common.retry'), onPress: () => void search.refetch() }}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'unavailable',
+            title: t('compose.gif.loadFailed'),
+            action: { label: t('common.retry'), onPress: () => void search.refetch() },
+          }),
+        )
       ) : gifs.length === 0 ? (
-        <EmptyState
-          compact
-          illustration={searchQuery.trim() ? 'search' : 'media'}
-          title={t('compose.gif.empty')}
-          subtitle={t('emptyStates.gifSearch')}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: searchQuery.trim() ? 'search' : 'media',
+            title: t('compose.gif.empty'),
+            subtitle: t('emptyStates.gifSearch'),
+          }),
+        )
       ) : (
         <FlatList
           data={gifs}

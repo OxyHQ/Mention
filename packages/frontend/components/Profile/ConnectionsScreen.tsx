@@ -21,7 +21,7 @@ import { View, TouchableOpacity, Platform } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { useAuth, type CacheableUser } from '@oxy.so/services/ui/client';
 import { Error as ErrorComponent } from '@/components/Error';
@@ -524,13 +524,13 @@ function ConnectionsContent({
       return <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />;
     }
 
-    return (
-      <EmptyState
-        title={getEmptyMessage()}
-        subtitle={getEmptySubtitle() || undefined}
-        illustration="people"
-        containerStyle={{ paddingTop: 60 }}
-      />
+    return toElement(
+      EmptyState({
+        title: getEmptyMessage(),
+        subtitle: getEmptySubtitle() || undefined,
+        illustration: 'people',
+        containerStyle: { paddingTop: 60 },
+      }),
     );
   };
 

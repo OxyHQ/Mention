@@ -12,7 +12,8 @@ jest.mock('@oxy.so/bloom/list', () => ({
 }));
 
 // The mocks above must be installed first.
-import { NotificationsList } from '../NotificationsList.native';
+import { NotificationsList } from '../NotificationsList.native.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language';
 
 describe('the notifications list’s surface and refresh', () => {
   function render(items: unknown[]) {
@@ -20,16 +21,18 @@ describe('the notifications list’s surface and refresh', () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(
-        <NotificationsList
-          restorationKey="viewer-1:notifications:all"
-          items={items as never[]}
-          renderRow={() => <Text>row</Text>}
-          header={null}
-          emptyState={<Text>empty</Text>}
-          tabKey="all"
-          refreshing={false}
-          onRefresh={() => undefined}
-        />,
+        toElement(
+          NotificationsList({
+            restorationKey: 'viewer-1:notifications:all',
+            items: items as never[],
+            renderRow: () => <Text>row</Text>,
+            header: null,
+            emptyState: Embed(<Text>empty</Text>),
+            tabKey: 'all',
+            refreshing: false,
+            onRefresh: () => undefined,
+          }),
+        ),
       );
     });
     const props = mockListProps.at(-1)!;

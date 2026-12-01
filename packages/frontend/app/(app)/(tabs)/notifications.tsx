@@ -52,7 +52,7 @@ import { confirmDialog } from '@/utils/alerts';
 import { SEO } from '@/components/SEO';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { Error as ErrorDisplay } from '@/components/Error';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
@@ -684,13 +684,14 @@ const NotificationsScreen: React.FC = () => {
   }, [activeTab, t]);
 
   const renderEmptyState = useCallback(
-    () => (
-      <EmptyState
-        title={emptyStateConfig.title}
-        subtitle={emptyStateConfig.subtitle}
-        illustration="activity"
-      />
-    ),
+    () =>
+      toElement(
+        EmptyState({
+          title: emptyStateConfig.title,
+          subtitle: emptyStateConfig.subtitle,
+          illustration: 'activity',
+        }),
+      ),
     [emptyStateConfig],
   );
 
@@ -780,20 +781,20 @@ const NotificationsScreen: React.FC = () => {
         </TouchableOpacity>
       ) : null;
 
-    return (
-      <NotificationsList
-        restorationKey={JSON.stringify([...viewerQueryKeys.notifications(user?.id), activeTab])}
-        items={sectionedItems}
-        renderRow={renderNotification}
-        header={pokesHeader}
-        emptyState={renderEmptyState()}
-        tabKey={activeTab}
-        refreshing={refreshing}
-        onRefresh={handleRefresh}
-        onEndReached={handleLoadMore}
-        hasMore={!!hasNextPage}
-        isFetchingMore={isFetchingNextPage}
-      />
+    return toElement(
+      NotificationsList({
+        restorationKey: JSON.stringify([...viewerQueryKeys.notifications(user?.id), activeTab]),
+        items: sectionedItems,
+        renderRow: renderNotification,
+        header: pokesHeader,
+        emptyState: renderEmptyState(),
+        tabKey: activeTab,
+        refreshing,
+        onRefresh: handleRefresh,
+        onEndReached: handleLoadMore,
+        hasMore: !!hasNextPage,
+        isFetchingMore: isFetchingNextPage,
+      }),
     );
   };
 
