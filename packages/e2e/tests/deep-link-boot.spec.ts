@@ -121,7 +121,10 @@ test('profile history returns directly between the routes the visitor opened', a
   expect(candidate.scriptErrors).toEqual([]);
 });
 
-test('the sidebar compose action follows the profile color scope', async ({ page, candidate }) => {
+test('the circular sidebar compose action follows the profile color scope', async ({
+  page,
+  candidate,
+}) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.route('https://api.oxy.so/profiles/username/sidebar-color-fixture**', (route) =>
     route.fulfill({
@@ -152,6 +155,24 @@ test('the sidebar compose action follows the profile color scope', async ({ page
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeVisible();
   await expect.poll(logoFill).not.toBe(homeColor);
   await expect(action).toHaveCSS('background-color', await logoFill());
+  const isCircular = () =>
+    action.evaluate((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      const corners = getComputedStyle(element);
+      const radius = Math.min(
+        ...[
+          corners.borderTopLeftRadius,
+          corners.borderTopRightRadius,
+          corners.borderBottomRightRadius,
+          corners.borderBottomLeftRadius,
+        ].map(Number.parseFloat),
+      );
+      return Math.abs(width - height) < 1 && radius >= height / 2;
+    });
+  await expect.poll(isCircular).toBe(true);
+  await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible();
+  await expect.poll(isCircular).toBe(true);
   expect(candidate.servedPaths).toContain('/@sidebar-color-fixture');
 });
 
