@@ -14,39 +14,39 @@
 import MentionTypes
 
 /// The repost line's height, and how far its glyph hangs into the avatar's column.
-let CONTEXT_LINE = 18.0
-let CONTEXT_HANG = -16.0
+let ITEM_CONTEXT_LINE = 18.0
+let ITEM_CONTEXT_HANG = -16.0
 /// How far the avatar moves down for each context line (its height and the 4 under it).
-let CONTEXT_DROP = 22.0
+let ITEM_CONTEXT_DROP = 22.0
 /// PostItem's media box: at most 420 tall, at least 100 wide; a strip's cells 200 tall.
-let MEDIA_MAX = 420.0
-let MEDIA_MIN = 100.0
+let ITEM_MEDIA_MAX = 420.0
+let ITEM_MEDIA_MIN = 100.0
 /// `ContentWarning`'s glyph disc (`size-9`).
-let WARNING_DISC = 36.0
-let STRIP_HEIGHT = 200.0
+let ITEM_WARNING_DISC = 36.0
+let ITEM_STRIP_HEIGHT = 200.0
 /// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
-let MUTE_SIZE = 32.0
-let MUTE_INSET = 10.0
+let ITEM_MUTE_SIZE = 32.0
+let ITEM_MUTE_INSET = 10.0
 /// The repost pair: each 24 bubble 5.4 off the 36 box's centre (Bloom's cluster layout for two).
-let PAIR_SHIFT = 5.4
-let PAIR_BACK = -5.4
-let PAIR_BOX = 36.0
+let ITEM_PAIR_SHIFT = 5.4
+let ITEM_PAIR_BACK = -5.4
+let ITEM_PAIR_BOX = 36.0
 /// A link card's cover height (Bloom's `LinkPreviewCard`), and its cell's width in the carousel.
-let LINK_COVER = 160.0
-let LINK_CELL = 280.0
+let ITEM_LINK_COVER = 160.0
+let ITEM_LINK_CELL = 280.0
 /// A row's room above and below (PostItem's `VPAD`), and above a post whose parent is drawn
 /// above it (`xs`).
-let ROW_PAD = 12.0
-let THREAD_PAD = 4.0
+let ITEM_ROW_PAD = 12.0
+let ITEM_THREAD_PAD = 4.0
 /// The avatar's column: the 36 avatar, 12 in. A thread's line is 2 wide down its middle, and
 /// starts 4 under the avatar.
-let AVATAR = 36.0
-let THREAD_LINE = 2.0
-let THREAD_GAP = 4.0
+let ITEM_AVATAR = 36.0
+let ITEM_THREAD_LINE = 2.0
+let ITEM_THREAD_GAP = 4.0
 /// The lane chip's widest (PostLaneChip's `MAX_CHIP_WIDTH`).
-let LANE_MAX = 140.0
+let ITEM_LANE_MAX = 140.0
 /// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `AVATAR_OFFSET`).
-let BLOCK_INSET = 16.0
+let ITEM_BLOCK_INSET = 16.0
 
 /// A row's place in a thread (PostItem's thread props).
 public struct PostThread: Equatable {
@@ -63,7 +63,7 @@ public struct PostThread: Equatable {
 /// The name line: the name, the handle and its account mark, the time, and the edited and repost
 /// marks. The handle gives way first, then the name; the time and the marks never do.
 struct PostNameLine: View, Equatable {
-  let author: RowAuthor
+  let author: ItemAuthor
   let time: String
   var edited: Bool = false
   /// A private mention: the lock after the edited mark.
@@ -86,8 +86,8 @@ struct PostNameLine: View, Equatable {
       } else {
         Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
       }
-      // The handle and the time at PostItem's `row.leading.tight` (1.25).
-      Text(" @\(author.handle)")
+      // The handle (after a no-break space, as PostHeader writes it) and the time at `leading-tight` (1.25).
+      Text("\u{00A0}@\(author.handle)")
       .font(.md)
       .leading(.close)
       .foregroundStyle(.muted)
@@ -114,7 +114,7 @@ struct PostNameLine: View, Equatable {
           .leading(.close)
           .foregroundStyle(.muted)
           .lineLimit(1)
-          .frame(maxWidth: LANE_MAX)
+          .frame(maxWidth: ITEM_LANE_MAX)
           .shrink(.first)
           .padding(.leading, .sm)
           .onPress { onLane() }
@@ -124,7 +124,7 @@ struct PostNameLine: View, Equatable {
           .leading(.close)
           .foregroundStyle(.muted)
           .lineLimit(1)
-          .frame(maxWidth: LANE_MAX)
+          .frame(maxWidth: ITEM_LANE_MAX)
           .shrink(.first)
           .padding(.leading, .sm)
         }
@@ -147,8 +147,8 @@ struct PostNameLine: View, Equatable {
 
 /// The body, as runs: links, mentions and tags in the primary ink, each opening its own place.
 struct PostBody: View, Equatable {
-  let runs: [RowRun]
-  let onRun: (RowRun) -> Void
+  let runs: [ItemRun]
+  let onRun: (ItemRun) -> Void
 
   var body: some View {
     Text(
@@ -168,9 +168,10 @@ struct PostBody: View, Equatable {
 /// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title and the
 /// description.
 struct PostLinkCard: View, Equatable {
-  let link: RowLink
+  let link: ItemLink
   /// In the carousel beside media: the cover fills what the text leaves of the cell.
   var fill: Bool = false
+  var onPress: () -> Void = {}
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
@@ -180,7 +181,7 @@ struct PostLinkCard: View, Equatable {
         } else {
           Image(image)
           .contentFit(.cover)
-          .frame(width: .full, height: LINK_COVER)
+          .frame(width: .full, height: ITEM_LINK_COVER)
           .background(.surface)
         }
       }
@@ -195,9 +196,14 @@ struct PostLinkCard: View, Equatable {
       }
       .padding(.md)
     }
+    // LinkPreviewCard spans the column.
+    .frame(width: .full)
     .border(.border, .thin)
     .corner(.xl)
+    .onPress { onPress() }
   }
+
+  static func == (a: Self, b: Self) -> Bool { a.link == b.link && a.fill == b.fill }
 }
 
 /// PostItem's pair for a repost: the author in front, the reposter behind, 36 across.
@@ -211,14 +217,14 @@ struct PostAvatarPair: View, Equatable {
       .size(.sm)
       .border(.background, .thin)
       .corner(.full)
-      .offset(x: PAIR_SHIFT, y: PAIR_BACK)
+      .offset(x: ITEM_PAIR_SHIFT, y: ITEM_PAIR_BACK)
       Avatar(author)
       .size(.sm)
       .border(.background, .thin)
       .corner(.full)
-      .offset(x: PAIR_BACK, y: PAIR_SHIFT)
+      .offset(x: ITEM_PAIR_BACK, y: ITEM_PAIR_SHIFT)
     }
-    .frame(width: PAIR_BOX, height: PAIR_BOX)
+    .frame(width: ITEM_PAIR_BOX, height: ITEM_PAIR_BOX)
   }
 }
 
@@ -256,12 +262,12 @@ struct PostMuteButton: View, Equatable {
 
   var body: some View {
     ZStack { Icon(muted ? .volumeMute : .volumeUp).size("18").foregroundStyle(.white) }
-    .frame(width: MUTE_SIZE, height: MUTE_SIZE)
+    .frame(width: ITEM_MUTE_SIZE, height: ITEM_MUTE_SIZE)
     .background(.black.opacity(0.55))
     .border(.white.opacity(0.2), .thin)
     .corner(.full)
     .onPress { onPress() }
-    .padding(.all, MUTE_INSET)
+    .padding(.all, ITEM_MUTE_INSET)
   }
 
   static func == (a: Self, b: Self) -> Bool { a.muted == b.muted }
@@ -270,7 +276,7 @@ struct PostMuteButton: View, Equatable {
 /// A picture, or a video, at the column's width (PostItem's single media box). A video plays
 /// looping while it is on screen, its poster until the first frame.
 struct PostMediaBox: View, Equatable {
-  let media: RowMedia
+  let media: ItemMedia
   var concealed: Bool = false
   var muted: Bool = true
   /// Whether the mute button is drawn (a quote card's video has none).
@@ -298,7 +304,7 @@ struct PostMediaBox: View, Equatable {
       }
     }
     .alignment(.bottomTrailing)
-    .frame(maxWidth: max(MEDIA_MAX * aspect, MEDIA_MIN))
+    .frame(maxWidth: max(ITEM_MEDIA_MAX * aspect, ITEM_MEDIA_MIN))
     .background(.surface)
     .corner("15")
   }
@@ -311,8 +317,8 @@ struct PostMediaBox: View, Equatable {
 /// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), each picture 200 tall at its own
 /// aspect, and a link beside them a 280 card of the same height.
 struct PostMediaStrip: View, Equatable {
-  let media: [RowMedia]
-  var link: RowLink? = none
+  let media: [ItemMedia]
+  var link: ItemLink? = none
   /// Which cells are behind the sensitive cover.
   var concealed: [Bool] = []
   let onTap: (Int) -> Void
@@ -325,21 +331,26 @@ struct PostMediaStrip: View, Equatable {
         for (i, m) in media.enumerated() {
           if i < concealed.count && concealed[i] {
             PostMediaCover(onReveal: { onReveal(i) })
-            .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
+            .frame(
+              width: max(ITEM_STRIP_HEIGHT * m.aspect, ITEM_MEDIA_MIN),
+              height: ITEM_STRIP_HEIGHT,
+            )
             .corner("15")
           } else {
             Image(m.url)
             .contentFit(.cover)
-            .frame(width: max(STRIP_HEIGHT * m.aspect, MEDIA_MIN), height: STRIP_HEIGHT)
+            .frame(
+              width: max(ITEM_STRIP_HEIGHT * m.aspect, ITEM_MEDIA_MIN),
+              height: ITEM_STRIP_HEIGHT,
+            )
             .background(.surface)
             .corner("15")
             .onPress { onTap(i) }
           }
         }
         if let card = link {
-          PostLinkCard(link: card, fill: true)
-          .frame(width: LINK_CELL, height: STRIP_HEIGHT)
-          .onPress { onLink() }
+          PostLinkCard(link: card, fill: true, onPress: onLink)
+          .frame(width: ITEM_LINK_CELL, height: ITEM_STRIP_HEIGHT)
         }
       }
       .padding(.trailing, .md)
@@ -354,17 +365,27 @@ struct PostMediaStrip: View, Equatable {
 
 /// The post a post quotes, as a card (PostItem `isNested`). Its press opens the quoted post.
 struct PostQuoteCard: View, Equatable {
-  let quote: RowQuote
+  let quote: ItemQuote
   let onOpen: () -> Void
+  var onLink: (String) -> Void = { _ in }
+  var onMenu: () -> Void = {}
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
       HStack(spacing: .sm) {
         Avatar(quote.author.avatar ?? "").size(.xs)
         PostNameLine(author: quote.author, time: quote.time).shrink(.normal)
+        // The nested row's ⋯: the quoted post's own menu.
+        Icon(.moreFill).size("18").foregroundStyle(.muted).onPress { onMenu() }
       }
       .padding(.horizontal, .md)
-      if !quote.text.isEmpty { Text(quote.text).font(.md).padding(.horizontal, .md) }
+      if !quote.runs.isEmpty {
+        PostBody(
+          runs: quote.runs,
+          onRun: { r in if r.kind == "more" { onOpen() } else { onLink(r.href) } },
+        )
+        .padding(.horizontal, .md)
+      }
       if let first = quote.media.first {
         PostMediaBox(media: first, onReveal: { onOpen() })
         .padding(.horizontal, .md)
@@ -422,7 +443,7 @@ struct PostWarningGate: View {
     } else {
       HStack(alignment: .center, spacing: .md) {
         ZStack { Icon(.alert).size("18").foregroundStyle(.muted) }
-        .frame(width: WARNING_DISC, height: WARNING_DISC)
+        .frame(width: ITEM_WARNING_DISC, height: ITEM_WARNING_DISC)
         .background(.background)
         .corner(.full)
         VStack(alignment: .leading, spacing: .xxs) {
@@ -468,7 +489,7 @@ struct PostAvatarRail: View, Equatable {
     VStack(alignment: .center, spacing: .none) {
       if fromAbove {
         VStack(spacing: .none) {}
-        .frame(width: THREAD_LINE, height: top)
+        .frame(width: ITEM_THREAD_LINE, height: top)
         .background(.border)
         .corner(.full)
       } else {
@@ -481,11 +502,15 @@ struct PostAvatarRail: View, Equatable {
         Avatar(avatar).size(.lg).onPress { onPress() }
       }
       if below {
-        VStack(spacing: .none) {}.frame(height: THREAD_GAP)
-        VStack(spacing: .none) {}.frame(width: THREAD_LINE).grow().background(.border).corner(.full)
+        VStack(spacing: .none) {}.frame(height: ITEM_THREAD_GAP)
+        VStack(spacing: .none) {}
+        .frame(width: ITEM_THREAD_LINE)
+        .grow()
+        .background(.border)
+        .corner(.full)
       }
     }
-    .frame(width: AVATAR)
+    .frame(width: ITEM_AVATAR)
     .padding(.leading, .md)
     .alignSelf(.stretch)
   }
@@ -517,8 +542,8 @@ struct PostContextLine: View, Equatable {
       }
       Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
     }
-    .frame(height: CONTEXT_LINE)
-    .offset(x: CONTEXT_HANG)
+    .frame(height: ITEM_CONTEXT_LINE)
+    .offset(x: ITEM_CONTEXT_HANG)
     .onPress { onPress() }
   }
 
@@ -528,13 +553,17 @@ struct PostContextLine: View, Equatable {
 /// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
 /// save at the end.
 struct PostActionRow: View, Equatable {
-  let row: RowData
+  let row: ItemData
   let onLike: () -> Void
   let onReply: () -> Void
   let onRepost: () -> Void
   let onSend: () -> Void
   let onShare: () -> Void
   let onSave: () -> Void
+  /// The translate action (PostActions' `onTranslate`): drawn only when the reader can translate.
+  var canTranslate: Bool = false
+  var isTranslated: Bool = false
+  var onTranslate: () -> Void = {}
 
   var body: some View {
     let shown = !row.hideCounts
@@ -561,8 +590,18 @@ struct PostActionRow: View, Equatable {
       .count(shown ? row.saves : 0)
       .active(row.isSaved)
       .onPress { onSave() }
+      if canTranslate {
+        Action(
+          .translate2,
+          String(localized: "compose.languages.overwriteConfirm", defaultValue: "Translate"),
+        )
+        .active(isTranslated)
+        .onPress { onTranslate() }
+      }
     }
-    .countFormat(compactCount)
+    .countFormat(itemCompactCount)
+    // EngagementBar spans the column: the save (and translate) sit at its end.
+    .frame(width: .full)
   }
 
   static func == (a: Self, b: Self) -> Bool {
@@ -573,7 +612,9 @@ struct PostActionRow: View, Equatable {
       a.row.isLiked == b.row.isLiked &&
       a.row.isReposted == b.row.isReposted &&
       a.row.isSaved == b.row.isSaved &&
-      a.row.hideCounts == b.row.hideCounts
+      a.row.hideCounts == b.row.hideCounts &&
+      a.canTranslate == b.canTranslate &&
+      a.isTranslated == b.isTranslated
   }
 }
 
@@ -607,39 +648,50 @@ public struct PostItem: View, Equatable {
   var onSave: () -> Void = {}
   var onMenu: () -> Void = {}
   var onMute: () -> Void = {}
+  /// The reader can translate this post (their language is not the post's): the translate action.
+  var canTranslate: Bool = false
+  /// The body shown is the reader's translation (`translation`), the action active.
+  var isTranslated: Bool = false
+  /// The translated body, drawn in place of the post's own while `isTranslated`.
+  var translation: String? = none
+  var onTranslate: () -> Void = {}
+  /// The quoted post's ⋯ (its own menu), by the quoted post's id.
+  var onQuoteMenu: (String) -> Void = { _ in }
 
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
   /// Sensitive media the reader revealed, by media id.
   @State private var revealed: [String: Bool] = [:]
 
-  func hidden(_ row: RowData, _ m: RowMedia) -> Bool {
+  func hidden(_ row: ItemData, _ m: ItemMedia) -> Bool {
     (row.sensitive || !row.warning.isEmpty) && !warningOpen && !(revealed[m.key] ?? false)
   }
 
   func reveal(_ key: String) { revealed = revealed.setting(key, true) }
 
   var body: some View {
-    let row = rowData(
-      post,
-      now: now ?? Date.now,
-      full: full,
-      more: String(localized: "profile.bio.readMore", defaultValue: "Read more"),
-    )
+    let more = String(localized: "profile.bio.readMore", defaultValue: "Read more")
+    let row = itemData(post, now: now ?? Date.now, full: full, more: more)
+    // The reader's translation, in place of the post's own body.
+    let translated: [ItemRun]? = isTranslated ? translation.map {
+      t in
+      itemBodyRuns(t, full: full, more: more)
+    } : none
+    let shownRuns = translated ?? row.runs
     let lines = (row.reposter == none ? 0 : 1) +
       (row.pinned ? 1 : 0) +
       (row.replyTo == none && !row.replyUnknown ? 0 : 1)
-    let top = thread.fromAbove ? THREAD_PAD : ROW_PAD
+    let top = thread.fromAbove ? ITEM_THREAD_PAD : ITEM_ROW_PAD
     let chip = row.lane.flatMap { l in feedDescriptor == "lane|\(l.id)" ? none : l }
     // A closed warning stands for the body and everything under it.
     let closed = !row.warning.isEmpty && !warningOpen
     HStack(alignment: .top, spacing: .none) {
       PostAvatarRail(
-        top: top + CONTEXT_DROP * Double(lines),
+        top: top + ITEM_CONTEXT_DROP * Double(lines),
         fromAbove: thread.fromAbove,
         below: thread.below,
         avatar: row.author.avatar ?? "",
-        booster: row.reposter.flatMap { renderURL($0.avatar, variant: "w96") },
+        booster: row.reposter.flatMap { itemRenderURL($0.avatar, variant: "w96") },
         onPress: { onProfile(row.user) },
       )
       VStack(alignment: .leading, spacing: .none) {
@@ -695,7 +747,7 @@ public struct PostItem: View, Equatable {
             }
             if !closed && !row.runs.isEmpty {
               PostBody(
-                runs: row.runs,
+                runs: shownRuns,
                 onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
               )
             }
@@ -708,7 +760,7 @@ public struct PostItem: View, Equatable {
           .size("18")
           .foregroundStyle(.muted)
           .padding(.horizontal, .sm)
-          .padding(.top, CONTEXT_DROP * Double(lines))
+          .padding(.top, ITEM_CONTEXT_DROP * Double(lines))
           .onPress { onMenu() }
         }
         .padding(.trailing, .md)
@@ -736,10 +788,15 @@ public struct PostItem: View, Equatable {
                 onReveal: { i in reveal(row.media[i].key) },
               )
             } else if let link = row.link {
-              PostLinkCard(link: link).onPress { onLink(link.url) }
+              PostLinkCard(link: link, onPress: { onLink(link.url) })
             }
             if let quote = row.quote {
-              PostQuoteCard(quote: quote, onOpen: { onOpen(quote.id) })
+              PostQuoteCard(
+                quote: quote,
+                onOpen: { onOpen(quote.id) },
+                onLink: onLink,
+                onMenu: { onQuoteMenu(quote.id) },
+              )
             } else if row.quoteGone {
               PostQuoteGone()
             }
@@ -752,14 +809,19 @@ public struct PostItem: View, Equatable {
             onSend: onSend,
             onShare: onShare,
             onSave: onSave,
+            canTranslate: canTranslate,
+            isTranslated: isTranslated,
+            onTranslate: onTranslate,
           )
         }
-        .padding(.leading, BLOCK_INSET)
+        .padding(.leading, ITEM_BLOCK_INSET)
         .padding(.trailing, .md)
         .padding(.top, row.runs.isEmpty || closed ? 4.0 : 12.0)
+        // The column's width: the action bar spreads across it and a link card spans it.
+        .frame(width: .full)
       }
       .padding(.top, top)
-      .padding(.bottom, thread.closed ? 0.0 : ROW_PAD)
+      .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
       .grow()
     }
     .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
@@ -783,6 +845,9 @@ public struct PostItem: View, Equatable {
       a.muted == b.muted &&
       a.full == b.full &&
       a.now == b.now &&
-      a.feedDescriptor == b.feedDescriptor
+      a.feedDescriptor == b.feedDescriptor &&
+      a.canTranslate == b.canTranslate &&
+      a.isTranslated == b.isTranslated &&
+      a.translation == b.translation
   }
 }
