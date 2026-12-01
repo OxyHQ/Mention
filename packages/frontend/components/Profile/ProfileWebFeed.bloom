@@ -39,9 +39,7 @@ public struct ProfileWebFeed: View {
       userId: laneId == none ? profileId : none,
       filters: laneId != none ? { laneId: laneId } : none,
       hideHeader: true,
-      listLeadingComponent: pinned.post != none ? Embed(
-        PostItem(post: pinned.post!, showPinned: true),
-      ) : none,
+      listLeadingComponent: pinned.post != none ? PostItem(post: pinned.post!, showPinned: true) : none,
       leadingPostId: pinned.post?.id,
       leadingPending: pinned.pending,
       contentContainerStyle: { paddingBottom: 100 },

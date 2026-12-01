@@ -127,6 +127,8 @@ it('reads the account and draws its summary, strip and posts on the web', async 
     '/profile/design/u1',
     '/feed/user/u1/pinned',
     '/feed/mtn',
+    // The lanes' tabs, after the tab's first page.
+    '/lanes',
   ]);
   expect(texts(tree)).toEqual(expect.arrayContaining(['Nate', 'Followers', 'Joined', '2020']));
   expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
@@ -298,6 +300,8 @@ it('reads the account, the pinned post and the first page again on a pull, the p
     '/profile/design/u1',
     '/feed/user/u1/pinned',
     '/feed/mtn',
+    // The lanes' tabs, after the tab's first page.
+    '/lanes',
   ]);
   expect(tree.root.findAllByProps({ testID: 'pinned-pin2' }).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);

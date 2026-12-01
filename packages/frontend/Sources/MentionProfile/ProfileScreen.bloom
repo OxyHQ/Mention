@@ -466,6 +466,8 @@ public struct ProfileScreen: View {
   var body: some View {
     ZStack {
       if let account = user {
+        // The column's width, never its rows': a ZStack's child is as wide as its content on the web.
+        VStack(spacing: .none) {
         VirtualList(
           rows(),
           {
@@ -528,6 +530,8 @@ public struct ProfileScreen: View {
         // A tab opens at the top with the summary showing, as a tab's own route does on the web
         // (`app/(app)/[username]/<tab>`): the list is the tab's.
         .id("list:\(active())")
+        }
+        .frame(width: .full, height: .full)
       } else if load == .notFound {
         ProfileUnavailable(notFound: true, onRetry: { Task { await readProfile() } })
       } else if load == .failed {
@@ -548,7 +552,11 @@ public struct ProfileScreen: View {
       // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
       // group of open on its home instance (a federated account) and share.
       if let account = user {
+        // Another's profile only, outlined and neutral (ProfilePageHeader's).
+        if !isOwn() {
         Button(Icon(.sparkling))
+        .style(.outline)
+        .tint(.neutral)
         .label(
           String(
             localized: "profile.actions.askAlia",
@@ -557,6 +565,7 @@ public struct ProfileScreen: View {
           ),
         )
         .onPress { onAsk(account.username) }
+        }
         ButtonGroup {
           if let actor = account.federation?.actorUri {
             Button(Icon(.externalLink))
@@ -722,6 +731,8 @@ struct ProfileSummary: View {
           account: user,
         )
         .padding(.horizontal, .lg)
+        // The row's width (the controls at its end): a leading column does not stretch it on the web.
+        .frame(width: .full)
         ProfileContent(
           user: user,
           design: design,
@@ -742,6 +753,8 @@ struct ProfileSummary: View {
         if let more = below { more(user) }
       }
       .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
+      // The stack's width: a ZStack's child is as wide as its content on the web.
+      .frame(width: .full)
     }
     .alignment(.top)
     .background(.surfaceFill)
