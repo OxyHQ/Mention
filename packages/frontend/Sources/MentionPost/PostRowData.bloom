@@ -373,6 +373,13 @@ struct ItemData: Equatable {
   var media: [ItemMedia] = []
   var link: ItemLink? = none
   var quote: ItemQuote? = none
+  /// The post's article (`PostAttachmentArticle`): its title and body.
+  var article: PostArticleContent? = none
+  /// A poll with no live record (`pollId`): its question and options as PostAttachmentPoll draws
+  /// them without one.
+  var poll: PollData? = none
+  /// The live poll's id: drawn by the caller's card (PollCard), else the fallback.
+  var pollId: String? = none
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
   var isEdited: Bool = false
@@ -414,6 +421,10 @@ struct ItemData: Equatable {
       a.link == b.link &&
       a.quote == b.quote &&
       a.quoteGone == b.quoteGone &&
+      a.article?.articleId == b.article?.articleId &&
+      a.article?.title == b.article?.title &&
+      a.pollId == b.pollId &&
+      a.poll?.question == b.poll?.question &&
       a.isEdited == b.isEdited &&
       a.isBoost == b.isBoost &&
       a.pinned == b.pinned &&
@@ -489,6 +500,14 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
   row.isPrivate = shown.metadata.visibility == .DIRECT
   row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
   row.link = card
+  row.pollId = shown.content.pollId
+  row.poll = shown.attachments.poll ?? shown.content.poll
+  // PostAttachmentsRow draws an article with a title or a body.
+  if let article = shown.attachments.article ?? shown.content.article {
+    let titled = !(article.title ?? "").trimmingStart().trimmingEnd().isEmpty
+    let bodied = !(article.body ?? "").trimmingStart().trimmingEnd().isEmpty
+    if titled || bodied { row.article = article }
+  }
   row.quoteGone = post.quotedPostUnavailable ?? false
   if let quoted = post.quotedPost {
     row.quote = ItemQuote(
