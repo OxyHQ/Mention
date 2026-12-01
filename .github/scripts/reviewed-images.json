@@ -7,7 +7,7 @@
       "dockerfile": "packages/backend/Dockerfile",
       "context": ".",
       "target": null,
-      "buildInputsSha256": "e95da2f4bde0218d6c7c41924f8490b0e45af919d901851bfc1044795b97ba04"
+      "buildInputsSha256": "0ae8c75acacad8e3810a98b3cce503b662da994507f3024ee2a6d8bd10cae159"
     },
     {
       "name": "mention-mcp",
@@ -15,7 +15,7 @@
       "dockerfile": "packages/mcp/Dockerfile",
       "context": ".",
       "target": null,
-      "buildInputsSha256": "9286a93dbb3ac81d6a968aff081887eb956e9c511344a4ba9952abf7a9f700c0"
+      "buildInputsSha256": "e9262c2e6e98680971ab360a5abd4bb74d07417738b2cf188ffd71340239d2a5"
     }
   ]
 }

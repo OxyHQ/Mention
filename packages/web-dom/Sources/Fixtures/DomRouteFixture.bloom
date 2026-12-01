@@ -1,0 +1,33 @@
+// The DOM route fixture: a test-only page that proves the no-React serving path end to end
+// (scripts/gate.mjs). It is never routed in production. It exercises what a real page needs
+// from the runtime: state and its fine-grained updates, a control driven by the keyboard, the
+// theme's tokens in light and dark, a button and `.task`.
+
+public struct DomRouteFixture: View {
+  @State private var notify = false
+  @State private var ready = "loading"
+  @State private var presses = 0
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: .md) {
+        Text("Mention without React").font(.xl).weight(.bold)
+        Text("This page is drawn by Bloom's DOM renderer.").foregroundStyle(.muted)
+        GroupedSection {
+          GroupedSectionItem("Notify me")
+            .wrapControl()
+            .description("A switch driven by the pointer and the keyboard")
+            .trailing(Toggle($notify).label("Notify me"))
+        }
+        Text(notify ? "Notifications on" : "Notifications off").foregroundStyle(.muted)
+        Text(ready).foregroundStyle(.muted)
+        Button("Press") { presses = presses + 1 }
+        Text("Pressed \(presses) times").foregroundStyle(.muted)
+      }
+      .padding(.all, .lg)
+    }
+    .task {
+      ready = "ready"
+    }
+  }
+}

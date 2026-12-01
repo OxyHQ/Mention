@@ -1,0 +1,4 @@
+{
+  "pages": [],
+  "fixtures": [{ "name": "fixture", "view": "Fixtures/DomRouteFixture", "path": "/__dom-fixture" }]
+}

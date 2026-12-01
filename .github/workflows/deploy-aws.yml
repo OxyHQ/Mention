@@ -371,6 +371,7 @@ jobs:
             APPLE_TEAM_ID
             ANDROID_APP_SIGNING_SHA256
             FEDERATION_FOLLOW_SYNC_OVERRIDE
+            MENTION_WEB_DOM_ROUTES
           OPTIONAL_ENV_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           OPTIONAL_ENV_ANDROID_APP_SIGNING_SHA256: ${{ vars.ANDROID_APP_SIGNING_SHA256 }}
           OPTIONAL_ENV_INSTAGRAM_GRAPH_ENABLED: ${{ vars.INSTAGRAM_GRAPH_ENABLED }}
@@ -380,6 +381,9 @@ jobs:
           OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS: ${{ vars.FEED_ENGAGEMENT_RANKS }}
           OPTIONAL_ENV_FEDERATION_FOLLOW_SYNC_OVERRIDE: ${{ vars.FEDERATION_FOLLOW_SYNC_OVERRIDE }}
           OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED: ${{ vars.EDGE_CACHE_PURGE_ENABLED }}
+          # The pages served with no React (packages/web-dom/pages.json); unset or empty
+          # serves every route through the React app.
+          OPTIONAL_ENV_MENTION_WEB_DOM_ROUTES: ${{ vars.MENTION_WEB_DOM_ROUTES }}
           # BEHAVIOUR SWITCHES, each from the repository variable of the same
           # name and ALWAYS rendered: validated when set, the code default when
           # unset or empty, so deleting the variable and redeploying the

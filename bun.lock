@@ -275,6 +275,14 @@
         "typescript": "catalog:",
       },
     },
+    "packages/web-dom": {
+      "name": "@mention/web-dom",
+      "version": "1.0.0",
+      "devDependencies": {
+        "@oxy.so/bloom": "catalog:",
+        "@playwright/test": "1.65.1",
+      },
+    },
   },
   "patchedDependencies": {
     "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch",
@@ -1024,6 +1032,8 @@
     "@mention/mcp": ["@mention/mcp@workspace:packages/mcp"],
 
     "@mention/shared-types": ["@mention/shared-types@workspace:packages/shared-types"],
+
+    "@mention/web-dom": ["@mention/web-dom@workspace:packages/web-dom"],
 
     "@mercaria.co/sdk": ["@mercaria.co/sdk@0.8.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-01Uowau+JQS7lJHSbeEnyYRU5Ry9fF4dhRAcyAkSlNFUhcLa2z3aoXY7+3uZh8MZdNCydB9W3iqo7uKueqgQcg=="],
 

@@ -10,6 +10,7 @@ import { advanceTimersByTimeAsync } from './helpers/fakeTimers';
 import {
   __apexProxyForTests,
   apexFrontendProxy,
+  createApexFrontendProxy,
   isApexHost,
   isApexWebPlaneRequest,
 } from '../middleware/apexFrontendProxy';
@@ -25,7 +26,7 @@ const SPA_SHELL =
  * us prove that on the apex host a colliding path (`/feed`) is proxied to the SPA
  * rather than hitting the API, while on the API host it hits the API.
  */
-function makeApp() {
+function makeApp(proxy = apexFrontendProxy) {
   const app = express();
   app.set('trust proxy', oxyTrustProxy);
 
@@ -35,7 +36,7 @@ function makeApp() {
     res.json({ who: 'api-welcome' });
   });
 
-  app.use(apexFrontendProxy);
+  app.use(proxy);
 
   // Stub API routes (only reached by the API host after the proxy no-ops).
   app.get('/feed', (_req, res) => res.json({ who: 'api-feed' }));
@@ -56,6 +57,8 @@ function stubCdn(overrides?: {
   fail?: boolean;
   headers?: Record<string, string>;
   body?: string;
+  /** A status for the URLs this matches, `status` for the rest. */
+  statusFor?: (url: string) => number | undefined;
 }) {
   const requestMock = mock(
     (
@@ -81,7 +84,7 @@ function stubCdn(overrides?: {
             statusCode?: number;
             headers?: Record<string, string>;
           };
-          incoming.statusCode = overrides?.status ?? 200;
+          incoming.statusCode = overrides?.statusFor?.(String(url)) ?? overrides?.status ?? 200;
           incoming.headers = {
             'content-type': overrides?.contentType ?? 'text/html; charset=utf-8',
             'cache-control': overrides?.cacheControl ?? 'public, max-age=0, must-revalidate',
@@ -400,6 +403,114 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(root.body).toEqual({ who: 'api-welcome' });
     expect(feed.body).toEqual({ who: 'api-feed' });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  describe('pages served with no React (MENTION_WEB_DOM_ROUTES)', () => {
+    const PAGES = [{ name: 'fixture', path: '/settings/fediverse/transparency' }];
+    const DOM_DOCUMENT =
+      '<!DOCTYPE html><html lang="en"><head><title>Mention</title>' +
+      '<link rel="stylesheet" href="/_dom/fixture/bloom-0123456789.css">' +
+      '<script type="module" src="/_dom/fixture/entry-0123456789.js"></script></head>' +
+      '<body><div id="root"></div></body></html>';
+    const domProxy = (on: string[]) =>
+      createApexFrontendProxy({ domPages: PAGES, domRoutes: new Set(on) });
+
+    it('serves the app shell for every route by default', async () => {
+      const fetchMock = stubCdn();
+
+      const res = await request(makeApp())
+        .get('/settings/fediverse/transparency')
+        .set('X-Forwarded-Host', APEX);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['x-mention-renderer']).toBeUndefined();
+      expect(String(fetchMock.mock.calls[0][0])).toBe(
+        'https://shell.mention.earth/settings/fediverse/transparency',
+      );
+    });
+
+    it("serves a switched-on page's DOM document, with the route's own status and headers", async () => {
+      const fetchMock = stubCdn({ body: DOM_DOCUMENT });
+
+      const res = await request(makeApp(domProxy(['fixture'])))
+        .get('/settings/fediverse/transparency?from=menu')
+        .set('X-Forwarded-Host', APEX);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['x-mention-renderer']).toBe('dom');
+      expect(res.headers['cache-control']).toBe('no-cache');
+      // A settings page is a signed-in tool: noindex, as the shell's answer is.
+      expect(res.headers['x-robots-tag']).toBe('noindex');
+      expect(res.text).toContain('/_dom/fixture/entry-0123456789.js');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(String(fetchMock.mock.calls[0][0])).toBe(
+        'https://shell.mention.earth/_dom/fixture/?from=menu',
+      );
+    });
+
+    it('serves the HEAD of a switched-on page from its DOM document', async () => {
+      const fetchMock = stubCdn({ body: DOM_DOCUMENT });
+
+      const res = await request(makeApp(domProxy(['fixture'])))
+        .head('/settings/fediverse/transparency')
+        .set('X-Forwarded-Host', APEX);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['x-mention-renderer']).toBe('dom');
+      expect(String(fetchMock.mock.calls[0][0])).toBe('https://shell.mention.earth/_dom/fixture/');
+    });
+
+    it('leaves every other route to the app shell while a page is switched on', async () => {
+      const fetchMock = stubCdn();
+
+      const res = await request(makeApp(domProxy(['fixture'])))
+        .get('/explore')
+        .set('X-Forwarded-Host', APEX);
+
+      expect(res.headers['x-mention-renderer']).toBeUndefined();
+      expect(String(fetchMock.mock.calls[0][0])).toBe('https://shell.mention.earth/explore');
+    });
+
+    it('falls back to the app shell when the export does not hold the page', async () => {
+      const fetchMock = stubCdn({
+        statusFor: (url) => (url.includes('/_dom/') ? 404 : undefined),
+      });
+
+      const res = await request(makeApp(domProxy(['fixture'])))
+        .get('/settings/fediverse/transparency')
+        .set('X-Forwarded-Host', APEX);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['x-mention-renderer']).toBeUndefined();
+      expect(res.text).toContain('/_expo/static/js/web/entry.js');
+      expect(fetchMock.mock.calls.map((call) => String(call[0]))).toEqual([
+        'https://shell.mention.earth/_dom/fixture/',
+        'https://shell.mention.earth/settings/fediverse/transparency',
+      ]);
+    });
+
+    it('relays a 304 for the DOM document the browser already holds', async () => {
+      stubCdn({ status: 304, body: '' });
+
+      const res = await request(makeApp(domProxy(['fixture'])))
+        .get('/settings/fediverse/transparency')
+        .set('X-Forwarded-Host', APEX)
+        .set('If-None-Match', '"dom-etag"');
+
+      expect(res.status).toBe(304);
+      expect(res.headers['x-mention-renderer']).toBe('dom');
+    });
+
+    it("authorizes the shell's inline scripts on a DOM document, which keeps them", async () => {
+      stubCdn({ body: DOM_DOCUMENT });
+      const authorize = spyOn(shellDocument, 'authorizeInlineScripts');
+
+      await request(makeApp(domProxy(['fixture'])))
+        .get('/settings/fediverse/transparency')
+        .set('X-Forwarded-Host', APEX);
+
+      expect(authorize).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('answers 405 for a non-GET/HEAD method on the apex host without proxying', async () => {

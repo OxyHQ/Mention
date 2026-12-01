@@ -92,6 +92,15 @@ expect 'engagement-ranks-unset' '.environmentRemovals == ["ATPROTO_ENABLED","FEE
   OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS
 expect_refusal 'engagement-ranks-boolean' OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=true
 expect_refusal 'engagement-ranks-case' OPTIONAL_TASK_ENV=FEED_ENGAGEMENT_RANKS OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS=ON
+expect 'dom-routes-one' '.environment.MENTION_WEB_DOM_ROUTES == "transparency"' \
+  OPTIONAL_TASK_ENV=MENTION_WEB_DOM_ROUTES OPTIONAL_ENV_MENTION_WEB_DOM_ROUTES=transparency
+expect 'dom-routes-two' '.environment.MENTION_WEB_DOM_ROUTES == "transparency,about-page"' \
+  OPTIONAL_TASK_ENV=MENTION_WEB_DOM_ROUTES OPTIONAL_ENV_MENTION_WEB_DOM_ROUTES=transparency,about-page
+expect 'dom-routes-unset' '.environmentRemovals == ["ATPROTO_ENABLED","MENTION_WEB_DOM_ROUTES"]' \
+  OPTIONAL_TASK_ENV=MENTION_WEB_DOM_ROUTES
+expect_refusal 'dom-routes-case' OPTIONAL_TASK_ENV=MENTION_WEB_DOM_ROUTES OPTIONAL_ENV_MENTION_WEB_DOM_ROUTES=Transparency
+expect_refusal 'dom-routes-space' OPTIONAL_TASK_ENV=MENTION_WEB_DOM_ROUTES 'OPTIONAL_ENV_MENTION_WEB_DOM_ROUTES=a, b'
+expect_refusal 'dom-routes-trailing-comma' OPTIONAL_TASK_ENV=MENTION_WEB_DOM_ROUTES OPTIONAL_ENV_MENTION_WEB_DOM_ROUTES=a,
 
 # App link identities reach the running task through the same optional path.
 fingerprint='AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB:AB'
