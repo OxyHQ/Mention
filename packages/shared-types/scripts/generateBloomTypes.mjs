@@ -503,11 +503,31 @@ function conformances(lines) {
     : 'Codable';
 }
 
+// A wire enum is open (core28's ruling A, Bloom's `@unknownCase(other)`): a value an older build
+// does not list decodes as `.other` instead of failing the whole object. UNKNOWN_CASE=1 turns it on
+// until the compiler that reads it is released.
+function openEnum(name, body, raws, docText) {
+  if (process.env.UNKNOWN_CASE !== '1') {
+    return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
+  }
+  const lines = body.split('\n');
+  const hasOther = raws.includes('other');
+  if (!hasOther && lines.some((l) => /^\s*case other\b/.test(l))) {
+    todo.push(`${name}: a case named other that is not "other" (left closed)`);
+    return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
+  }
+  const other = hasOther
+    ? (lines.find((l) => new RegExp(`= "other"$|^\\s*case other$`).test(l)) || '').match(/case (\w+)/)?.[1] || 'other'
+    : 'other';
+  const all = hasOther ? body : `${body}\n  case other`;
+  return `${docText}@unknownCase(${other}) public enum ${name}: String, Codable, CaseIterable {\n${all}\n}\n`;
+}
+
 function enumText(name, cases, docText) {
   const body = cases
     .map((c) => (caseName(c) === c ? `  case ${c}` : `  case ${caseName(c)} = "${c}"`))
     .join('\n');
-  return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
+  return openEnum(name, body, cases, docText);
 }
 
 function constText(name, decl) {
@@ -557,7 +577,10 @@ for (let i = 0; i < wanted.length; i++) {
         return n === raw ? `  case ${n}` : `  case ${KEYWORDS.has(n) ? `${n}Case` : n} = "${raw}"`;
       })
       .join('\n');
-    emit(file, `${d}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`);
+    const raws = decl.members.map((m) =>
+      m.initializer && ts.isStringLiteral(m.initializer) ? m.initializer.text : m.name.getText(),
+    );
+    emit(file, openEnum(name, body, raws, d));
     continue;
   }
   const type = checker.getTypeAtLocation(decl.name);
