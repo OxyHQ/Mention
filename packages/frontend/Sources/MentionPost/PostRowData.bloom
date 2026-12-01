@@ -345,6 +345,10 @@ struct RowData: Equatable {
   var warning: String = ""
   /// The media sits behind the sensitive cover until the reader reveals it.
   var sensitive: Bool = false
+  /// The author's lane for this post (`› Lane`), none on a repost (its line is the reposter's).
+  var lane: LaneSummary? = none
+  /// A private mention (`visibility: direct`): the lock after the time.
+  var isPrivate: Bool = false
 
   static func == (a: Self, b: Self) -> Bool {
     a.id == b.id &&
@@ -371,7 +375,10 @@ struct RowData: Equatable {
       a.warning == b.warning &&
       a.sensitive == b.sensitive &&
       a.reposter?.id == b.reposter?.id &&
-      a.replyTo?.id == b.replyTo?.id
+      a.replyTo?.id == b.replyTo?.id &&
+      a.lane?.id == b.lane?.id &&
+      a.lane?.name == b.lane?.name &&
+      a.isPrivate == b.isPrivate
   }
 }
 
@@ -416,6 +423,8 @@ func rowData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> RowDa
   row.hideCounts = shown.metadata.hideEngagementCounts ?? false
   row.warning = (shown.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
   row.sensitive = shown.metadata.isSensitive ?? false
+  row.lane = reposter == none ? post.lane : none
+  row.isPrivate = shown.metadata.visibility == .DIRECT
   row.media = rowMedia(shown.attachments.media ?? shown.content.media ?? [])
   row.link = cardOf(runs, shown.documents, quoted: post.quotedPostUrls ?? [])
   row.quoteGone = post.quotedPostUnavailable ?? false
