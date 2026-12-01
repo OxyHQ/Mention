@@ -61,12 +61,14 @@ const post = (id: string) => ({
 
 const calls: string[] = [];
 let profile: Record<string, unknown> = user;
+let pinned: unknown = null;
 let design: Record<string, unknown> = { oxyUserId: 'u1', postsCount: 2 };
 function answer(url: string): unknown {
   const path = new URL(url).pathname;
   calls.push(path);
   if (path === '/profile/by-handle') return { profile };
   if (path.startsWith('/profile/design/')) return { data: design };
+  if (path === '/feed/user/u1/pinned') return { item: pinned };
   if (path === '/feed/mtn') return { data: { items: [post('p1'), post('p2')], nextCursor: null } };
   return {};
 }
@@ -75,6 +77,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   calls.length = 0;
   profile = user;
+  pinned = null;
   design = { oxyUserId: 'u1', postsCount: 2 };
   globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const body = JSON.stringify(answer(String(input instanceof Request ? input.url : input)));
@@ -114,7 +117,12 @@ const texts = (tree: TestRenderer.ReactTestRenderer) =>
 
 it('reads the account and draws its summary, strip and posts on the web', async () => {
   const tree = await draw();
-  expect(calls).toEqual(['/profile/by-handle', '/profile/design/u1', '/feed/mtn']);
+  expect(calls).toEqual([
+    '/profile/by-handle',
+    '/profile/design/u1',
+    '/feed/user/u1/pinned',
+    '/feed/mtn',
+  ]);
   expect(texts(tree)).toEqual(expect.arrayContaining(['Nate', 'Followers', 'Joined', '2020']));
   expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ testID: 'row-p2' }).length).toBeGreaterThan(0);
@@ -170,4 +178,36 @@ it('says what the account is under its handle: category, community, move, origin
   expect(texts(tree)).not.toContain('Sports');
   // Followers only hides the posts as a private profile does.
   expect(calls).not.toContain('/feed/mtn');
+});
+
+it("heads the posts tab with the pinned post, through the host's pinned row", async () => {
+  pinned = post('pin');
+  const tree = await draw({
+    pinnedRow: (p: { id: string }) => <Text testID={`pinned-${p.id}`}>{p.id}</Text>,
+  } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'pinned-pin' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+});
+
+it("keeps a private profile's posts from another reader, and shows them to its owner", async () => {
+  design = { oxyUserId: 'u1', privacy: { profileVisibility: 'private' } };
+  const other = await draw({ viewerId: 'someone-else' } as Partial<Props>);
+  expect(texts(other)).toEqual(
+    expect.arrayContaining(['This profile is private', 'Follow this account to see their posts']),
+  );
+  expect(calls).not.toContain('/feed/mtn');
+  calls.length = 0;
+  const own = await draw({ viewerId: 'u1', viewerUsername: 'nate' } as Partial<Props>);
+  expect(calls).toContain('/feed/mtn');
+  expect(own.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+});
+
+it("draws a tab the host names with the host's view", async () => {
+  const tree = await draw({
+    tab: 'jobs',
+    hostTabs: ['jobs'],
+    tabView: (key: string, u: { id: string }) => <Text testID={`host-${key}`}>{u.id}</Text>,
+  } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'host-jobs' }).length).toBeGreaterThan(0);
+  expect(texts(tree)).not.toContain('Coming soon');
 });

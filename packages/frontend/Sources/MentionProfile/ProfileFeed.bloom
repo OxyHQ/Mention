@@ -64,3 +64,15 @@ public func profileFeedPage(
   page.nextCursor = more ? data?["nextCursor"]?.string : none
   return page
 }
+
+/// The account's pinned post (`GET /feed/user/:id/pinned`, `feedService.getPinnedPost`): none when
+/// it has none, or when the answer doesn't read (a pinned post is never worth a failed tab).
+public func profilePinnedPost(_ client: HTTPClient, _ userId: String) async -> HydratedPost? {
+  do {
+    let response = try await client.send(.get, "/feed/user/\(userId)/pinned")
+    let body = try response.json()
+    guard let item = body.object?["item"] else { return none }
+    if item.object == none { return none }
+    return try HydratedPost.decode(item, "HydratedPost")
+  } catch { return none }
+}

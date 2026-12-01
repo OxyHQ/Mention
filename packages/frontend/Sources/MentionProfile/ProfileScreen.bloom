@@ -22,6 +22,10 @@ struct ProfileRow: Identifiable, Equatable {
   var card: ProfileCollectionCard? = none
   /// The loading rows of that tab (its key).
   var skeleton: String? = none
+  /// The pinned post heading the posts tab (`PinnedPostItem`'s `showPinned`).
+  var pinned: Bool = false
+  /// A tab the host draws (`tabView:`).
+  var host: String? = none
 }
 
 /// What the screen has read of the account.
@@ -80,6 +84,13 @@ public struct ProfileScreen: View {
   /// Another's profile: the "…" menu at the end of the header's group (the web's ProfileMoreMenu,
   /// the reader's lists, mutes, blocks and reports). None: no menu.
   var moreMenu: ((ProfileUser) -> View)? = none
+  /// The pinned post at the head of the posts tab (the web's PostItem with its Pinned line). None:
+  /// the pinned post through `row:`.
+  var pinnedRow: ((HydratedPost) -> View)? = none
+  /// The tabs whose content is the host's (the web's shop, jobs, experience and writers), and its
+  /// view of one for the account. A tab neither draws: the same place on mention.org.
+  var hostTabs: [String] = []
+  var tabView: ((String, ProfileUser) -> View)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -101,6 +112,9 @@ public struct ProfileScreen: View {
   /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
   @State private var cards: [ProfileCollectionCard] = []
   @State private var cardsTab: String = ""
+  /// The pinned post, read once the posts tab shows (none: none pinned, or not read yet).
+  @State private var pinned: HydratedPost? = none
+  @State private var pinnedRead: Bool = false
 
   func active() -> String { chosen ?? tab ?? "posts" }
 
@@ -117,6 +131,9 @@ public struct ProfileScreen: View {
     guard let account = user, let reader = viewerId else { return false }
     return !profileIsFederated(account) && reader == account.id
   }
+
+  /// The account's posts are kept from this reader: a private profile that isn't theirs.
+  func isHidden() -> Bool { isPrivate() && !isOwn() }
 
   func tabs() -> [ProfileTabItem] {
     profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
@@ -135,7 +152,7 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
     let grid = profileGridTabs.contains(filter)
-    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isPrivate()) { return }
+    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isHidden()) { return }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
@@ -173,12 +190,21 @@ public struct ProfileScreen: View {
   func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
-    if !profileCollectionTabs.contains(key) || (hidden ?? isPrivate()) { return }
+    if !profileCollectionTabs.contains(key) || (hidden ?? isHidden()) { return }
     let found = await profileCollectionCards(client, account.id, key)
     if (tab ?? active()) == key {
       cards = found
       cardsTab = key
     }
+  }
+
+  /// The pinned post, once, when the posts tab shows a profile the reader may see
+  /// (`canLoadPinnedPost`): a private profile's stays unread.
+  func readPinned(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+    guard let account = read ?? user else { return }
+    if (tab ?? active()) != "posts" || (hidden ?? isHidden()) || pinnedRead { return }
+    pinnedRead = true
+    pinned = await profilePinnedPost(client, account.id)
   }
 
   /// A card's place: the host's route, else the same page on mention.org.
@@ -202,7 +228,9 @@ public struct ProfileScreen: View {
       do { read = try await profileDesign(client, found.id) } catch { read = none }
       design = read
       load = .loaded
-      let hidden = profileIsPrivate(read)
+      // A private profile's posts are hidden from everyone but the reader it belongs to.
+      let hidden = profileIsPrivate(read) && !(viewerId == found.id && !profileIsFederated(found))
+      await readPinned(read: found, tab: active(), hidden: hidden)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden)
     } catch {
@@ -227,25 +255,23 @@ public struct ProfileScreen: View {
     cards = []
     cardsTab = ""
     Task {
+      await readPinned(tab: key)
       await readPosts(fresh: true, tab: key)
       await readCards(tab: key)
     }
   }
 
+  /// The host draws this tab (`tabView:` has a view for it).
+  func hostTab(_ key: String) -> Bool {
+    if profileFeedTabs.contains(key) || profileGridTabs.contains(key) { return false }
+    return tabView != none && hostTabs.contains(key)
+  }
+
   func rows() -> [ProfileRow] {
     var out = [ProfileRow(id: "\u{0}tabs")]
     let key = active()
-    if isPrivate() {
-      out
-      .append(
-        ProfileRow(
-          id: "\u{0}note",
-          note: String(
-            localized: "profile.private.subtext",
-            defaultValue: "Follow this account to see their posts",
-          ),
-        ),
-      )
+    if isHidden() {
+      out.append(ProfileRow(id: "\u{0}private"))
     } else if profileCollectionTabs.contains(key) {
       if cardsTab != key {
         out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
@@ -254,6 +280,8 @@ public struct ProfileScreen: View {
       } else {
         for (i, card) in cards.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
       }
+    } else if hostTab(key) {
+      out.append(ProfileRow(id: "\u{0}host:\(key)", host: key))
     } else if !profileFeedTabs.contains(key) && !profileGridTabs.contains(key) {
       out
       .append(
@@ -307,6 +335,14 @@ public struct ProfileScreen: View {
         )
       }
     } else if postsTab == key {
+      if key == "posts" {
+        if let head = pinned {
+          out
+          .append(
+            ProfileRow(id: "\u{0}pinned", post: ProfilePost(id: head.id, post: head), pinned: true),
+          )
+        }
+      }
       for p in posts { out.append(ProfileRow(id: p.id, post: p)) }
       if posts.isEmpty && ended {
         out
@@ -339,6 +375,9 @@ public struct ProfileScreen: View {
               onOpen: onOpen,
               onWeb: { href in if let url = URL(string: href) { openURL(url) } },
               onPlace: { path in open(path) },
+              pinnedRow: pinnedRow,
+              account: account,
+              tabView: tabView,
             )
           },
         )
@@ -443,10 +482,17 @@ struct ProfileListCell: View {
   let onOpen: (String) -> Void
   let onWeb: (String) -> Void
   let onPlace: (String) -> Void
+  var pinnedRow: ((HydratedPost) -> View)? = none
+  var account: ProfileUser? = none
+  var tabView: ((String, ProfileUser) -> View)? = none
 
   var body: some View {
     if let p = item.post {
-      row(p.post)
+      if item.pinned, let head = pinnedRow { head(p.post) } else { row(p.post) }
+    } else if let key = item.host, let draw = tabView, let shown = account {
+      draw(key, shown)
+    } else if item.id == "\u{0}private" {
+      ProfilePrivateTab()
     } else if let card = item.card {
       ProfileCollectionRow(card: card, onPlace: onPlace)
     } else if let tab = item.skeleton {
@@ -478,6 +524,33 @@ struct ProfileListCell: View {
     } else {
       ProfileTabStrip(tabs: tabs, active: active, onSelect: onSelect)
     }
+  }
+}
+
+/// A private profile's tab, for a reader who isn't let in: the lock, why, and how to be let in.
+struct ProfilePrivateTab: View {
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      Icon(.lock).size("3xl").foregroundStyle(.muted).margin(.bottom, .lg)
+      Text(String(localized: "profile.private.message", defaultValue: "This profile is private"))
+      .font(.lg)
+      .weight(.semibold)
+      .foregroundStyle(.foreground)
+      .textAlign(.center)
+      .margin(.bottom, .sm)
+      Text(
+        String(
+          localized: "profile.private.subtext",
+          defaultValue: "Follow this account to see their posts",
+        ),
+      )
+      .font(.sm)
+      .foregroundStyle(.muted)
+      .textAlign(.center)
+    }
+    .justify(.center)
+    .padding("3xl")
+    .frame(minHeight: "200")
   }
 }
 
