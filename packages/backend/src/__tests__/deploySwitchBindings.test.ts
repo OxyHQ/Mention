@@ -64,6 +64,50 @@ function schemaValue(name: string, value?: string): string | null {
 const defaults = parseRuntimeEnvironment({}) as unknown as Parsed;
 const release = switchNames('deploy-aws.yml');
 
+describe("the follow sync's breaker override", () => {
+  const name = 'FEDERATION_FOLLOW_SYNC_OVERRIDE';
+  /** Whether the deploy renders `value`, given as the optional repository variable. */
+  const deploys = (value: string): boolean =>
+    spawnSync('bash', [bindingsScript], {
+      env: {
+        PATH: process.env.PATH ?? '',
+        APP: 'mention',
+        AWS_REGION: 'us-west-2',
+        AWS_ACCOUNT_ID: '000000000000',
+        OPTIONAL_TASK_ENV: name,
+        [`OPTIONAL_ENV_${name}`]: value,
+      },
+    }).status === 0;
+
+  it.each(['deploy-aws.yml', 'deploy-backend-config.yml'])(
+    'is read from its repository variable in %s',
+    (workflow) => {
+      expect(read(`.github/workflows/${workflow}`)).toContain(
+        `OPTIONAL_ENV_${name}: \${{ vars.${name} }}`,
+      );
+    },
+  );
+
+  it.each([
+    '1764500000000-2000-4000',
+    '1764500000000-20000-0',
+    '1764500000000-20001-0',
+    '1764500000000-0-20001',
+    '1764500000000-2000',
+    'enforce',
+  ])('is accepted by the deploy exactly as by the config schema: %s', (value) => {
+    expect(deploys(value)).toBe(schemaValue(name, value) !== null);
+  });
+
+  it('names a held cursor and what it may take', () => {
+    expect(
+      parseRuntimeEnvironment({ [name]: '1764500000000-2000-4000' })
+        .FEDERATION_FOLLOW_SYNC_OVERRIDE,
+    ).toEqual({ heldAtMs: 1_764_500_000_000, maxRemovals: 2_000, maxFollows: 4_000 });
+    expect(parseRuntimeEnvironment({}).FEDERATION_FOLLOW_SYNC_OVERRIDE).toBeUndefined();
+  });
+});
+
 describe('the behaviour switches a deploy renders', () => {
   it('are the same list in the release and the configuration redeploy', () => {
     expect(release.length).toBeGreaterThan(0);

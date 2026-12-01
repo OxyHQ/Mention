@@ -47,6 +47,7 @@ vi.mock('../../queue/queues', () => {
     getSubscriberNotificationQueue: queue('subscriber-notifications'),
     getAccountErasureQueue: queue('account-erasure'),
     getPostPageEdgePurgeQueue: queue('post-page-edge-purge'),
+    getFollowSyncQueue: queue('federation-follow-sync'),
   };
 });
 

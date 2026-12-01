@@ -56,8 +56,13 @@ function KeyboardShortcutsHost() {
 export default function AppLayout() {
   const { t } = useTranslation();
   useDeckSync();
-  const sidebar = useMentionSidebar();
   const { selectTab } = useTabPager();
+  const composeAction = {
+    icon: RiQuillPenLine,
+    label: t('sidebar.compose'),
+    onPress: () => selectTab('write'),
+  };
+  const sidebar = useMentionSidebar(composeAction);
   const activeDeckPanel = useDeckSettings((state) => state.activePanel);
   const deckRevealPanel = useDeckSettings((state) => state.revealPanel);
   const deckViewer = useDeckSettings((state) => state.viewer);
@@ -225,11 +230,11 @@ export default function AppLayout() {
           presentation="framed"
           drawer="reveal"
           sidebar={sidebar}
-          // The sidebar's compose row and the bar's FAB: the composer page.
+          // The bottom bar's icon-only action opens the same composer page as the sidebar.
           primaryAction={{
-            icon: RiQuillPenLine,
-            accessibilityLabel: t('sidebar.compose'),
-            onPress: () => selectTab('write'),
+            icon: composeAction.icon,
+            accessibilityLabel: composeAction.label,
+            onPress: composeAction.onPress,
           }}
           header={null}
           gutter={8}

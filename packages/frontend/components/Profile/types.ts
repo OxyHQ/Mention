@@ -1,7 +1,6 @@
 import type { ViewStyle, TextStyle, StyleProp } from 'react-native';
 import type { Href } from '@/lib/navigation/router';
 import type { AccountKind } from '@oxy.so/core';
-import type { TrustLevel } from '@oxy.so/contracts';
 import type { ProfileData } from '@/hooks/useProfileData';
 
 /**
@@ -362,11 +361,11 @@ export interface UserNameProps {
   name?: string | null;
   handle?: string | null;
   /**
-   * The account's reputation level (0..4). 0 or absent draws no badge; 1..4 draw
-   * Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * The account's reputation percentage (0..100). 0 or absent draws no badge;
+   * 1..100 draw Bloom's `TrustBadge`. It is derived from reputation alone, so the old
    * `verified` flag no longer decides anything here.
    */
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   isFederated?: boolean;
   /**
    * The account's Oxy kind. Passed alongside `isFederated` so the identity
@@ -452,7 +451,7 @@ export interface ProfileHeaderBaseProps {
  */
 export interface ChannelHeaderProps extends ProfileHeaderBaseProps {
   displayName?: string;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   UserNameComponent: UserNameComponent;
   isPrivate: boolean;
   privacySettings?: ProfileData['privacy'];

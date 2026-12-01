@@ -55,7 +55,7 @@ import {
   type ProfileTab,
 } from './Profile';
 import { SuggestedUsers } from './suggestions/SuggestedUsers';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 
 interface ChannelProfileProps {
   username: string;
@@ -326,7 +326,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
           displayName={profileData.design.displayName}
           username={profileData.username}
           avatarUri={profileData.design.avatar}
-          trustLevel={trustLevelOf(profileData)}
+          trustScore={trustScoreOf(profileData)}
           isPrivate={isPrivate}
           privacySettings={profileData.privacy}
           accountCategories={profileData.accountCategories}

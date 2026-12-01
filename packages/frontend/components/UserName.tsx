@@ -14,7 +14,7 @@ import type { UserNameProps } from '@/components/Profile/types';
 const UserName: React.FC<UserNameProps> = ({
   name,
   handle,
-  trustLevel,
+  trustScore,
   isFederated,
   kind,
   isAgent,
@@ -183,14 +183,14 @@ const UserName: React.FC<UserNameProps> = ({
     <>
       <View className={nameRowClassName} style={styles.nameRow}>
         {primaryText != null && nameText}
-        {/* The trust badge: Bloom draws it from the account's reputation level
-                    (grey at 1 up to the verified blue at 4) and nothing at level 0.
+        {/* The trust badge: Bloom draws it from the account's reputation
+                    percentage (grey blending to the verified blue at 100) and nothing at 0.
                     INERT here, like the fediverse marker: a row's tap is never
                     swallowed by it. Only the account's own profile page opens the
                     explainer, by passing `onExplainTrust`. */}
-        {trustLevel ? (
+        {trustScore ? (
           <TrustBadge
-            level={trustLevel}
+            score={trustScore}
             size={badgeSize}
             onPress={onExplainTrust}
             style={{ transform: [{ translateY: baselineNudge }] }}
