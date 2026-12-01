@@ -39,6 +39,8 @@ const ROOTS = [
   'CustomFeedListResponse',
   'externalEmbedLabels',
   'EXTERNAL_EMBED_SOURCES',
+  'FeedInterstitialSlot',
+  'FeedPostSlice',
   'FeedType',
   'getEventUrl',
   'getHomiioCaseUrl',
