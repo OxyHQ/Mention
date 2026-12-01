@@ -340,6 +340,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
               moreAction: ProfileMoreMenu({
                 children: Embed(
                   <Button
+                    appearance="subtle"
                     iconOnly
                     leadingIcon={RiMoreFill}
                     accessibilityLabel={t('profile.actions.more', {

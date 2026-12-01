@@ -57,7 +57,6 @@ export const ProfileHeader = memo(function ProfileHeader({
   isFollowing: initialIsFollowing,
   FollowButtonComponent,
   followVerb,
-  interactionActions,
   moreAction,
 }: ProfileHeaderProps) {
   const router = useRouter();
@@ -181,9 +180,6 @@ export const ProfileHeader = memo(function ProfileHeader({
           </View>
         ) : (
           <View className="flex-row flex-wrap justify-end items-center gap-2">
-            {interactionActions && (
-              <Button.Group testID="profile-interaction-actions">{interactionActions}</Button.Group>
-            )}
             {/* Seed from the profile DTO's authoritative viewer relationship so
                 the button paints correctly on first render. When the DTO omits it,
                 the app-root follow-store seed covers followed users. */}

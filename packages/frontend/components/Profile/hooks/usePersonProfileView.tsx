@@ -462,42 +462,6 @@ export function usePersonProfileView({
           profileId={profileData.id}
           FollowButtonComponent={OxyFollowButton}
           followVerb={followVerbForAccountKind(profileData.kind)}
-          interactionActions={
-            canUsePrivateApi && !isOwnProfile ? (
-              <>
-                <Button
-                  iconOnly
-                  leadingIcon={subscribed ? RiNotification3Fill : RiNotification3Line}
-                  onPress={toggleSubscription}
-                  disabled={subLoading}
-                  accessibilityLabel={
-                    subscribed
-                      ? t('profile.actions.unsubscribe', {
-                          handle,
-                          defaultValue: 'Stop notifying me about new posts from @{{handle}}',
-                        })
-                      : t('profile.actions.subscribe', {
-                          handle,
-                          defaultValue: 'Notify me about new posts from @{{handle}}',
-                        })
-                  }
-                />
-                {!isFederated && (
-                  <Button
-                    iconOnly
-                    renderLeadingIcon={({ size, color }) => (
-                      <RiSendPlaneFill width={size} height={size} fill={color} />
-                    )}
-                    onPress={handleDM}
-                    accessibilityLabel={t('profile.actions.messageInAllo', {
-                      handle,
-                      defaultValue: 'Message @{{handle}} in Allo',
-                    })}
-                  />
-                )}
-              </>
-            ) : undefined
-          }
           moreAction={
             <PersonProfileMoreMenu
               profileData={profileData}
@@ -508,6 +472,7 @@ export function usePersonProfileView({
               onShare={handleShare}
             >
               <Button
+                appearance="subtle"
                 iconOnly
                 leadingIcon={RiMoreFill}
                 accessibilityLabel={t('profile.actions.more', {
@@ -610,13 +575,7 @@ export function usePersonProfileView({
     currentUser,
     userNameStyle,
     t,
-    canUsePrivateApi,
-    subscribed,
-    toggleSubscription,
-    subLoading,
     handle,
-    isFederated,
-    handleDM,
     shareUrl,
     aboutHref,
     handleShare,
@@ -677,6 +636,40 @@ export function usePersonProfileView({
             defaultValue: 'Ask Alia about @{{handle}}',
           })}
         />
+      )}
+      {profileData && !isOwnProfile && canUsePrivateApi && (
+        <Button.Group testID="profile-interaction-actions">
+          <Button
+            iconOnly
+            leadingIcon={subscribed ? RiNotification3Fill : RiNotification3Line}
+            onPress={toggleSubscription}
+            disabled={subLoading}
+            accessibilityLabel={
+              subscribed
+                ? t('profile.actions.unsubscribe', {
+                    handle,
+                    defaultValue: 'Stop notifying me about new posts from @{{handle}}',
+                  })
+                : t('profile.actions.subscribe', {
+                    handle,
+                    defaultValue: 'Notify me about new posts from @{{handle}}',
+                  })
+            }
+          />
+          {!isFederated && (
+            <Button
+              iconOnly
+              renderLeadingIcon={({ size, color }) => (
+                <RiSendPlaneFill width={size} height={size} fill={color} />
+              )}
+              onPress={handleDM}
+              accessibilityLabel={t('profile.actions.messageInAllo', {
+                handle,
+                defaultValue: 'Message @{{handle}} in Allo',
+              })}
+            />
+          )}
+        </Button.Group>
       )}
     </>
   );

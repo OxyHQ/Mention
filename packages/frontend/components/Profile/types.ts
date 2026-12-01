@@ -484,8 +484,6 @@ export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
   FollowButtonComponent: FollowButtonComponent;
   /** See {@link followVerbForAccountKind}. */
   followVerb?: FollowVerb;
-  /** Interaction controls rendered in the group beside Follow. */
-  interactionActions?: React.ReactNode;
   moreAction?: React.ReactNode;
 }
 
