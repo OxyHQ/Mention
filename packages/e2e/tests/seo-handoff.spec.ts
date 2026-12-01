@@ -509,8 +509,9 @@ test('homepage raw head advertises a real JPEG and transfers ownership on profil
   expect(head).toContain('property="og:image:width" content="1280"');
   expect(head).toContain('property="og:image:height" content="720"');
   expect(head).toContain('property="og:image:type" content="image/jpeg"');
-  expect(head).toContain('property="og:image:alt" content="Illustration of friends and a dog');
-  expect(head).toContain('name="twitter:image:alt" content="Illustration of friends and a dog');
+  const imageAlt = 'Two people in conversation around a large blue Mention logo.';
+  expect(head).toContain(`property="og:image:alt" content="${imageAlt}"`);
+  expect(head).toContain(`name="twitter:image:alt" content="${imageAlt}"`);
   expect(head).toContain('name="twitter:card" content="summary_large_image"');
   const image = await request.get(`${CANDIDATE_ORIGIN}/og-image.jpg`);
   expect(image.status()).toBe(200);
