@@ -1,0 +1,105 @@
+import { useFederatedFollowSync } from "./hooks/useFederatedFollowSync"
+import { useJustFollowed } from "./hooks/useJustFollowed"
+import { usePoke } from "./hooks/usePoke"
+import { useSubscription } from "./hooks/useSubscription"
+import { FollowButton } from "@/components/FollowButton"
+import { SuggestedUsers } from "@/components/suggestions/SuggestedUsers"
+import { useOpenInAllo } from "@/hooks/useOpenInAllo"
+import { alloDirectMessageLinks } from "@oxy.so/allo-sdk/links"
+import { useAuth, useFollow } from "@oxy.so/services/ui/client"
+
+/// The reader's controls on another's profile, on the web (`ProfileHeader`'s right side): the poke,
+/// the bell and the message in one group, then the follow. MentionProfile's `ProfileScreen` draws
+/// it through its `controls:` slot, with the account it shows; Android draws the signed-out header
+/// until it has a session of its own.
+///
+/// The poke reaches a local account only. The bell and the message need a session that may use
+/// the private API (`canUsePrivateApi`); a federated account has no Allo inbox, so no message.
+public struct ProfileViewerControls: View {
+  let userId: String
+  let username: String
+  var kind: String? = none
+  var isFederated: Bool = false
+  var actorUri: String? = none
+  /// The profile's own word on the reader's follow, so the button paints right on its first draw.
+  var initiallyFollowing: Bool? = none
+  let { canUsePrivateApi, user } = useAuth()
+  let poke = usePoke(userId, isFederated)
+  let subscription = useSubscription(userId, user?.id, user?.id == userId)
+  let openInAllo = useOpenInAllo()
+  let syncFollow = useFederatedFollowSync(userId, isFederated, actorUri)
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      if !isFederated || canUsePrivateApi {
+        ButtonGroup {
+          if !isFederated {
+            Button(Icon(.hand))
+            .disabled(poke.loading)
+            .pressed(poke.poked)
+            .label(poke.poked ? "Unpoke" : "Poke")
+            .onPress { poke.toggle() }
+          }
+          if canUsePrivateApi {
+            Button(Icon(subscription.subscribed ? .notification3Fill : .notification3))
+            .disabled(subscription.loading)
+            .label(
+              subscription.subscribed ? String(
+                localized: "profile.actions.unsubscribe",
+                args: ["handle": username],
+                defaultValue: "Stop notifying me about new posts from @{handle}",
+              ) : String(
+                localized: "profile.actions.subscribe",
+                args: ["handle": username],
+                defaultValue: "Notify me about new posts from @{handle}",
+              ),
+            )
+            .onPress { subscription.toggle() }
+            if !isFederated {
+              Button(Icon(.sendPlaneFill))
+              .label(
+                String(
+                  localized: "profile.actions.messageInAllo",
+                  args: ["handle": username],
+                  defaultValue: "Message @{handle} in Allo",
+                ),
+              )
+              .onPress {
+                openInAllo(
+                  alloDirectMessageLinks(userId),
+                  String(
+                    localized: "profile.allo.notInstalled",
+                    args: ["handle": username],
+                    defaultValue: "Allo is not installed. Get Allo to message @{handle}, or continue on the web.",
+                  ),
+                )
+              }
+            }
+          }
+        }
+        .testID("profile-interaction-actions")
+      }
+      FollowButton(
+        userId: userId,
+        initiallyFollowing: initiallyFollowing,
+        username: username,
+        // `followVerbForAccountKind`: a community is joined.
+        verb: kind == "community" ? "join" : "follow",
+      )
+    }
+    .wrap()
+    .justify(.end)
+  }
+}
+
+/// Who else to follow, under another's summary once the reader follows it here (never on a
+/// revisit): `SuggestedUsers` from the account, as the web profile draws it.
+public struct ProfileFollowSuggestions: View {
+  let userId: String
+  let follow = useFollow(userId)
+  let justFollowed = useJustFollowed(userId, follow.isFollowing ?? false)
+
+  var body: some View {
+    SuggestedUsers(visible: justFollowed, sourceUserId: userId)
+  }
+}
