@@ -68,7 +68,11 @@ private func trendOf(_ item: TrendApiItem, recId: String?) -> Trend {
 }
 
 /// `GET /trending` (`limit`, and the reader's content `languages` when there are any), mapped.
-public func fetchTrends(client: HTTPClient, limit: Int? = none, languages: [String] = []) async throws -> TrendsPage {
+public func fetchTrends(
+  client: HTTPClient,
+  limit: Int? = none,
+  languages: [String] = [],
+) async throws -> TrendsPage {
   var query: [String: String] = [:]
   if let limit { query["limit"] = "\(limit)" }
   if !languages.isEmpty { query["lang"] = languages.joined(separator: ",") }
@@ -105,7 +109,19 @@ private struct TrendPressInput: Codable {
 /// Counts a press on a trend (`reportTrendEvent`): its kind (`unclassified` for a term the detector
 /// never filed), the surface, the position the reader saw and the batch. It never blocks the
 /// navigation: it is sent on its own and its failure is dropped.
-public func reportTrendPress(client: HTTPClient, type: String, surface: String, rank: Int? = none, recId: String? = none) {
-  let input = TrendPressInput(event: "click", type: type, surface: surface, rank: rank, recId: recId)
+public func reportTrendPress(
+  client: HTTPClient,
+  type: String,
+  surface: String,
+  rank: Int? = none,
+  recId: String? = none,
+) {
+  let input = TrendPressInput(
+    event: "click",
+    type: type,
+    surface: surface,
+    rank: rank,
+    recId: recId,
+  )
   Task { try? await client.perform(.post, "trending/events", json: TrendPressInput.encode(input)) }
 }
