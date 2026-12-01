@@ -7,11 +7,12 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import { Card } from '@oxy.so/bloom/card';
 import { useIsFocused, useRouter } from '@/lib/navigation/router';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { membershipsService } from '@/services/membershipsService';
 import { membershipKeys, membershipQueryPolicy } from '@/components/Memberships/membershipQueries';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function MembershipsScreen() {
   const { user, canUsePrivateApi } = useAuth();
@@ -40,13 +41,15 @@ export default function MembershipsScreen() {
   if (!canUsePrivateApi)
     return (
       <Screen header={header}>
-        <SignInRequired
-          label={t('memberships.signIn', 'Sign in to join a community')}
-          description={t(
-            'memberships.privateHelp',
-            'Only authorized members can read community posts and files.',
-          )}
-        />
+        {toElement(
+          SignInRequired({
+            label: t('memberships.signIn', 'Sign in to join a community'),
+            description: t(
+              'memberships.privateHelp',
+              'Only authorized members can read community posts and files.',
+            ),
+          }),
+        )}
       </Screen>
     );
   return (

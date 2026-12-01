@@ -10,7 +10,8 @@ jest.mock('@oxy.so/bloom/skeleton', () => require('@/test-support/bloomSkeleton'
  */
 
 import TestRenderer, { act } from 'react-test-renderer';
-import { FeedEmptyState } from '../FeedEmptyState';
+import { FeedEmptyState, type FeedEmptyStateProps } from '../FeedEmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
@@ -41,18 +42,20 @@ jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 // glyph the factory does not list silently becomes `undefined`. The shared
 // stand-in already names each one through `displayName`.
 
-function render(props: Partial<React.ComponentProps<typeof FeedEmptyState>>) {
+function render(props: Partial<FeedEmptyStateProps>) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <FeedEmptyState
-        isLoading={false}
-        error={null}
-        hasItems={false}
-        type="for_you"
-        onRetry={async () => {}}
-        {...props}
-      />,
+      toElement(
+        FeedEmptyState({
+          isLoading: false,
+          error: null,
+          hasItems: false,
+          type: 'for_you',
+          onRetry: async () => {},
+          ...props,
+        }),
+      ),
     );
   });
   return tree;

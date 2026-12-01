@@ -6,7 +6,7 @@ import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { toast } from '@oxy.so/bloom/toast';
 import { useLocalSearchParams, useRouter } from '@/lib/navigation/router';
 import { localProviderTestBinding } from '@/lib/payments/localProviderTest';
-import { CheckoutPreviewBadge } from '@/components/payments/CheckoutPreviewBadge';
+import { CheckoutPreviewBadge } from '@/components/payments/CheckoutPreviewBadge.bloom';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -276,7 +276,8 @@ export default function PlusScreen() {
           <EmptyState compact illustration="commerce" subtitle={t('plus.payment.notReady')} />
         )}
       </ScreenScrollView>
-      {isLocalCheckoutPreview() && <CheckoutPreviewBadge providerTest={developmentCheckout} />}
+      {isLocalCheckoutPreview() &&
+        toElement(CheckoutPreviewBadge({ providerTest: developmentCheckout }))}
       {paymentOpen &&
         (developmentCheckout ? (
           preparation && preparation.scope === scope ? (

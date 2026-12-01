@@ -13,7 +13,7 @@ import { Card } from '@oxy.so/bloom/card';
 import { TextField, TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { useIsFocused, useLocalSearchParams, useRouter } from '@/lib/navigation/router';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { membershipsService } from '@/services/membershipsService';
@@ -28,6 +28,7 @@ import {
 import { MembershipContentCard } from '@/components/Memberships/MembershipContentCard';
 import { MembershipComposer } from '@/components/Memberships/MembershipComposer';
 import type { MembershipCommunity, MembershipLandingResponse } from '@mention/shared-types';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function MembershipCommunityScreen() {
   const params = useLocalSearchParams<{ id: string; thread?: string }>();
@@ -194,13 +195,15 @@ export default function MembershipCommunityScreen() {
                     </View>
                   ))}
                 {!canUsePrivateApi ? (
-                  <SignInRequired
-                    label={t('memberships.signIn', 'Sign in to join a community')}
-                    description={t(
-                      'memberships.privateHelp',
-                      'Only authorized members can read community posts and files.',
-                    )}
-                  />
+                  toElement(
+                    SignInRequired({
+                      label: t('memberships.signIn', 'Sign in to join a community'),
+                      description: t(
+                        'memberships.privateHelp',
+                        'Only authorized members can read community posts and files.',
+                      ),
+                    }),
+                  )
                 ) : hasCurrentMembership(landing.data.membership) && landing.data.membership ? (
                   <>
                     <Button

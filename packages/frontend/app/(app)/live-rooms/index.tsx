@@ -25,8 +25,8 @@ import { presentSheet } from '@/utils/sheet';
 import { useTranslation } from 'react-i18next';
 import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from '@/styles/colors';
 import { CreateRoomSheet } from '@/components/rooms/CreateRoomSheet';
-import { SignInRequired } from '@/components/common/SignInRequired';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles(() => ({
   sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
@@ -212,27 +212,30 @@ const LiveRoomsScreen = () => {
           />
         }
       >
-        <SignInRequired
-          label={t('agora.signInRequired', { defaultValue: 'Sign in to join live rooms' })}
-          description={t('agora.signInRequiredDesc', {
-            defaultValue:
-              'Live audio conversations, and the rooms you host, appear here once you sign in.',
-          })}
-        >
-          <ScreenScrollView
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={theme.colors.primary}
-              />
-            }
-            contentView
-            contentContainerStyle={{ paddingBottom: 24 }}
-          >
-            {body}
-          </ScreenScrollView>
-        </SignInRequired>
+        {toElement(
+          SignInRequired({
+            children: Embed(
+              <ScreenScrollView
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    tintColor={theme.colors.primary}
+                  />
+                }
+                contentView
+                contentContainerStyle={{ paddingBottom: 24 }}
+              >
+                {body}
+              </ScreenScrollView>,
+            ),
+            label: t('agora.signInRequired', { defaultValue: 'Sign in to join live rooms' }),
+            description: t('agora.signInRequiredDesc', {
+              defaultValue:
+                'Live audio conversations, and the rooms you host, appear here once you sign in.',
+            }),
+          }),
+        )}
       </Screen>
     </>
   );

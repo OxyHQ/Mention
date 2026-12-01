@@ -181,8 +181,9 @@ jest.mock('@/components/notifications/NotificationSkeleton.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {
@@ -322,8 +323,6 @@ it('keeps a same-viewer offline mutation queued and sends it after reconnecting'
   expect(mockMarkAsRead).toHaveBeenCalledWith('one', 'A');
 });
 
-// CI's hosted runners run this suite in 17–23 s (under 2 s locally); the 5 s default does not fit
-// a mount, a viewer switch and a remount there.
 it('does not send a paused A mutation after a viewer transition', async () => {
   onlineManager.setOnline(false);
   mockMarkAsRead.mockResolvedValue(undefined);
@@ -341,7 +340,7 @@ it('does not send a paused A mutation after a viewer transition', async () => {
     await tick();
   });
   expect(mockMarkAsRead).not.toHaveBeenCalled();
-}, 15_000);
+});
 async function mount() {
   await act(async () => {
     renderer = TestRenderer.create(ui());

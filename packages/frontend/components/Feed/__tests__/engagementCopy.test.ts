@@ -10,7 +10,7 @@
 import i18next, { type TFunction } from 'i18next';
 import en from '@/locales/en.json';
 import ru from '@/locales/ru.json';
-import { emptyCopyKeys } from '../FeedEmptyState';
+import { emptyCopyKeys } from '../FeedEmptyState.bloom';
 
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));

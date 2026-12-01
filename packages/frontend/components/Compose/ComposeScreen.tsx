@@ -67,9 +67,10 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { Switch } from '@oxy.so/bloom/switch';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
-import ComposeMentionSummary, {
+import {
+  ComposeMentionSummary,
   useComposeRecipients,
-} from '@/components/Compose/ComposeMentionSummary';
+} from '@/components/Compose/ComposeMentionSummary.bloom';
 import { AudienceMenu, type ComposeAudience } from '@/components/Compose/AudienceMenu';
 import { isPrivateMention } from '@/utils/postReplies';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
@@ -218,7 +219,22 @@ const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedShee
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
 const AltTextSheet = lazy(() => import('@/components/Compose/AltTextSheet'));
 const LanguagePickerSheet = lazy(() => import('@/components/Compose/LanguagePickerSheet'));
-const ComposeLanguageSheet = lazy(() => import('@/components/Compose/ComposeLanguageSheet'));
+const ComposeLanguageSheet = lazy(() =>
+  import('@/components/Compose/ComposeLanguageSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ComposeLanguageSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ComposeLanguageSheet>[number]>,
+    ) =>
+      toElement(
+        (
+          m.ComposeLanguageSheet as (
+            ...args: unknown[]
+          ) => ReturnType<typeof m.ComposeLanguageSheet>
+        )(props),
+      ),
+  })),
+);
 const LanePickerSheet = lazy(() => import('@/components/Compose/LanePickerSheet'));
 const CommunityPickerSheet = lazy(() => import('@/components/Compose/CommunityPickerSheet'));
 const EmojiPickerSheet = lazy(() => import('@/components/Compose/EmojiPickerSheet'));
@@ -3400,11 +3416,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                           {/* Who this post will address, including anybody a pasted
                         profile link resolves to — the only place that mention is
                         visible, since the body shows their URL. */}
-                          <ComposeMentionSummary
-                            texts={[postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)]}
-                            mentions={mentions}
-                            isPrivate={isDirect}
-                          />
+                          {toElement(
+                            ComposeMentionSummary({
+                              texts: [postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)],
+                              mentions,
+                              isPrivate: isDirect,
+                            }),
+                          )}
                         </ComposeIdentityHeader>
 
                         {homiioCase ? (

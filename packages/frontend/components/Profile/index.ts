@@ -22,7 +22,7 @@ export { ProfileShell } from './ProfileShell';
 export { ProfilePageHeader } from './ProfilePageHeader';
 export { ProfileTabBarRow } from './ProfileTabBarRow';
 export { ProfileHeader } from './ProfileHeader';
-export { ChannelHeader, ChannelActions } from './ChannelHeader';
+export { ChannelHeader, ChannelActions } from './ChannelHeader.bloom';
 export { ProfileStats } from './ProfileStats';
 export { ProfileMeta } from './ProfileMeta.bloom';
 export { ProfileCommunities } from './ProfileCommunities';

@@ -22,8 +22,9 @@ import { useRouter } from '@/lib/navigation/router';
 import { logger } from '@oxy.so/core/logger';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import type { User } from '@oxy.so/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 type MinimalUser = Pick<User, 'id' | 'username' | 'name' | 'avatar'>;
 
@@ -78,114 +79,117 @@ function CreateListScreen() {
         />
       }
     >
-      <SignInRequired
-        label={t('lists.signInRequired', { defaultValue: 'Sign in to use lists' })}
-        description={t('lists.signInRequiredDesc', {
-          defaultValue:
-            'Lists group the accounts you want to read together. The ones you create or follow appear here.',
-        })}
-      >
-        <ScreenScrollView contentContainerStyle={{ padding: 16 }}>
-          <View className="gap-3 mb-2.5">
-            <Field label={t('lists.create.titleLabel')}>
-              <TextFieldInput
-                label={t('lists.create.titleLabel')}
-                value={title}
-                onChangeText={setTitle}
-                maxLength={ACCOUNT_LIST_MAX_TITLE_LENGTH}
-                placeholder={t('lists.create.titlePlaceholder')}
-              />
-            </Field>
+      {toElement(
+        SignInRequired({
+          children: Embed(
+            <ScreenScrollView contentContainerStyle={{ padding: 16 }}>
+              <View className="gap-3 mb-2.5">
+                <Field label={t('lists.create.titleLabel')}>
+                  <TextFieldInput
+                    label={t('lists.create.titleLabel')}
+                    value={title}
+                    onChangeText={setTitle}
+                    maxLength={ACCOUNT_LIST_MAX_TITLE_LENGTH}
+                    placeholder={t('lists.create.titlePlaceholder')}
+                  />
+                </Field>
 
-            <Field label={t('lists.create.descriptionLabel')}>
-              <Textarea
-                value={description}
-                onChangeText={setDescription}
-                maxLength={ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH}
-                placeholder={t('lists.create.descriptionPlaceholder')}
-                rows={3}
-              />
-            </Field>
+                <Field label={t('lists.create.descriptionLabel')}>
+                  <Textarea
+                    value={description}
+                    onChangeText={setDescription}
+                    maxLength={ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH}
+                    placeholder={t('lists.create.descriptionPlaceholder')}
+                    rows={3}
+                  />
+                </Field>
 
-            <View className="flex-row items-center justify-between">
-              <Text className="text-sm text-muted-foreground font-primary">
-                {t('lists.create.publicLabel')}
-              </Text>
-              <Switch
-                checked={isPublic}
-                onCheckedChange={setIsPublic}
-                accessibilityLabel={t('lists.create.publicLabel')}
-              />
-            </View>
-
-            <Field label={t('lists.create.addMembers')} style={{ marginTop: 12 }}>
-              <Search
-                label={t('lists.create.searchUsersPlaceholder')}
-                value={search}
-                onChangeText={setSearch}
-                onClearText={() => setSearch('')}
-              />
-            </Field>
-          </View>
-
-          {results.length > 0 ? (
-            <Card appearance="outline" radius="radius-12">
-              {results.map((u, index) => (
-                <React.Fragment key={u.id}>
-                  {index > 0 && <Divider />}
-                  <TouchableOpacity
-                    className="flex-row items-center justify-between px-3 py-2.5"
-                    onPress={() => addMember(u)}
-                  >
-                    <Text className="text-foreground font-primary">
-                      @{u.username} • {u.name.displayName}
-                    </Text>
-                    <Text className="text-primary font-semibold font-primary">
-                      {t('lists.create.add')}
-                    </Text>
-                  </TouchableOpacity>
-                </React.Fragment>
-              ))}
-            </Card>
-          ) : (
-            <AccountPickerSearchFeedback
-              search={search}
-              loading={loadingSearch}
-              failed={searchFailed}
-              retry={retrySearch}
-            />
-          )}
-
-          {members.length > 0 && (
-            <View className="mt-2.5">
-              <Text className="text-sm text-muted-foreground mb-1.5 font-primary">
-                {t('lists.create.members')}
-              </Text>
-              {members.map((m) => (
-                <View key={m.id} className="flex-row items-center py-1.5">
-                  <Text className="text-foreground">@{m.username}</Text>
-                  <TouchableOpacity onPress={() => removeMember(m.id)}>
-                    <Text className="text-destructive ml-2.5">{t('lists.create.remove')}</Text>
-                  </TouchableOpacity>
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-sm text-muted-foreground font-primary">
+                    {t('lists.create.publicLabel')}
+                  </Text>
+                  <Switch
+                    checked={isPublic}
+                    onCheckedChange={setIsPublic}
+                    accessibilityLabel={t('lists.create.publicLabel')}
+                  />
                 </View>
-              ))}
-            </View>
-          )}
 
-          <TouchableOpacity
-            disabled={saving || !title.trim()}
-            onPress={onCreate}
-            className={cn(
-              'mt-5 py-3 rounded-[10px] items-center bg-primary',
-              !title.trim() && 'opacity-60',
-            )}
-          >
-            <Text className="text-primary-foreground font-bold font-primary">
-              {saving ? t('lists.create.saving') : t('lists.create.createButton')}
-            </Text>
-          </TouchableOpacity>
-        </ScreenScrollView>
-      </SignInRequired>
+                <Field label={t('lists.create.addMembers')} style={{ marginTop: 12 }}>
+                  <Search
+                    label={t('lists.create.searchUsersPlaceholder')}
+                    value={search}
+                    onChangeText={setSearch}
+                    onClearText={() => setSearch('')}
+                  />
+                </Field>
+              </View>
+
+              {results.length > 0 ? (
+                <Card appearance="outline" radius="radius-12">
+                  {results.map((u, index) => (
+                    <React.Fragment key={u.id}>
+                      {index > 0 && <Divider />}
+                      <TouchableOpacity
+                        className="flex-row items-center justify-between px-3 py-2.5"
+                        onPress={() => addMember(u)}
+                      >
+                        <Text className="text-foreground font-primary">
+                          @{u.username} • {u.name.displayName}
+                        </Text>
+                        <Text className="text-primary font-semibold font-primary">
+                          {t('lists.create.add')}
+                        </Text>
+                      </TouchableOpacity>
+                    </React.Fragment>
+                  ))}
+                </Card>
+              ) : (
+                <AccountPickerSearchFeedback
+                  search={search}
+                  loading={loadingSearch}
+                  failed={searchFailed}
+                  retry={retrySearch}
+                />
+              )}
+
+              {members.length > 0 && (
+                <View className="mt-2.5">
+                  <Text className="text-sm text-muted-foreground mb-1.5 font-primary">
+                    {t('lists.create.members')}
+                  </Text>
+                  {members.map((m) => (
+                    <View key={m.id} className="flex-row items-center py-1.5">
+                      <Text className="text-foreground">@{m.username}</Text>
+                      <TouchableOpacity onPress={() => removeMember(m.id)}>
+                        <Text className="text-destructive ml-2.5">{t('lists.create.remove')}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              <TouchableOpacity
+                disabled={saving || !title.trim()}
+                onPress={onCreate}
+                className={cn(
+                  'mt-5 py-3 rounded-[10px] items-center bg-primary',
+                  !title.trim() && 'opacity-60',
+                )}
+              >
+                <Text className="text-primary-foreground font-bold font-primary">
+                  {saving ? t('lists.create.saving') : t('lists.create.createButton')}
+                </Text>
+              </TouchableOpacity>
+            </ScreenScrollView>,
+          ),
+          label: t('lists.signInRequired', { defaultValue: 'Sign in to use lists' }),
+          description: t('lists.signInRequiredDesc', {
+            defaultValue:
+              'Lists group the accounts you want to read together. The ones you create or follow appear here.',
+          }),
+        }),
+      )}
     </Screen>
   );
 }
