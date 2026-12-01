@@ -1,0 +1,166 @@
+import { CameraCapture } from "@/components/Camera/CameraCapture"
+import { CaptureReview } from "@/components/Camera/CaptureReview"
+import { useCaptureUpload, type LocalCapture } from "@/components/Camera/useCaptureUpload"
+import { useMentionPlusFeatures } from "@/hooks/useMentionPlusFeatures"
+import { usePublicationContinuation } from "@/hooks/usePublicationContinuation"
+import { useRouter, useIsFocused } from "@/lib/navigation/router"
+import { usePostsStore } from "@/stores/postsStore"
+import { setPendingShareMedia } from "@/utils/pendingShareMedia"
+import { buildCapturePost } from "@/utils/postBuilder"
+import { defineTokens } from "@oxy.so/bloom-language"
+import { useTabPager } from "@oxy.so/bloom/tab-pager"
+import { logger } from "@oxy.so/core/logger"
+
+private let appColors = defineTokens(color: { hex000: "#000" })
+
+/// The camera, as a page of the tab pager — reached by swiping right off Home and
+/// from the feed header's camera button.
+///
+/// IT DRAWS NO BAR ITEM, which is what makes it a page rather than a tab, and the
+/// reason `components/navigation/tabs.ts` separates those two index spaces at
+/// all. The bar fades out as the finger brings this page in, driven by the same
+/// pager frames that move the highlight (`chromeProgress`).
+///
+/// THE PREVIEW IS UNMOUNTED THE MOMENT THE PAGE LOSES FOCUS. A live `CameraView`
+/// holds the sensor: the OS capture indicator stays lit, the battery drains, and
+/// on Android a second surface cannot open one. `useIsFocused` is the whole
+/// mechanism — the page keeps its React state (a capture under review survives a
+/// swipe away and back), but the hardware does not stay open behind the feed.
+/// `preload: false` in the page table is the other half: a camera mounted merely
+/// for being Home's NEIGHBOUR would do all of that without the reader ever
+/// arriving.
+///
+/// ONE EXIT AT A TIME, AND ALL THE WAY THROUGH. Both exits are upload-then-do,
+/// and the upload hook's own `busy` ends when the UPLOAD does — so between that
+/// and `createPost` resolving, the review's buttons were live again and a second
+/// press published the same capture twice (the upload is cached by URI, so it
+/// returned instantly and went straight to a second create). The guard here spans
+/// the whole operation, covers BOTH exits so they cannot race each other, and is
+/// a ref as well as state: state lands on the next render and the second press
+/// arrives before that.
+///
+/// An unconfirmed publication keeps the capture. The composer does not retry
+/// an uncertain result: the server may have created the post before the response
+/// was lost. Core's existing 401 refresh/replay policy is separate. A confirmed
+/// publication may still return no local model when caching fails.
+///
+/// THE COMPOSER IS PUSHED, NEVER SWITCHED TO. The "add text" exit hands the
+/// upload over through `pendingShareMedia`, a consume-once buffer that the
+/// always-mounted `/write` TAB deliberately does not read (`ComposeScreen.tsx`
+/// documents why: it would drain the buffer before the pushed composer mounted).
+/// So this pushes the `/compose` ROUTE, like the fourteen other call sites that
+/// open the composer with something already in it.
+public struct CameraPage: Screen {
+  let router = useRouter()
+  let isFocused = useIsFocused()
+  let plus = useMentionPlusFeatures(isFocused)
+  @State private var capture: LocalCapture? = none
+  let { upload, busy: uploading, failed: uploadFailed, progress, reset } = useCaptureUpload(
+    isFocused,
+  )
+  @State private var publishing = false
+  @State private var publishFailed = false
+
+  // The synchronous half of `publishing`; see the note above on why both.
+  @State private var working = Ref(false)
+  let { selectTab } = useTabPager()
+  let createPost = usePostsStore { state in state.createPost }
+  let { capture: capturePublication, isMounted: isPublicationMounted } = usePublicationContinuation()
+
+  func clearCapture() {
+    capture = none
+    publishFailed = false
+    reset()
+  }
+
+  func leaveToFeed() {
+    clearCapture()
+    selectTab("index")
+  }
+
+  func retake() {
+    if working.value { return }
+    clearCapture()
+  }
+
+  func publishNow() async {
+    let isCurrentOwner = capturePublication()
+    if capture == none || working.value { return }
+    if isCurrentOwner == none {
+      toast(String(localized: "common.error", defaultValue: "Something went wrong"), type: "error")
+      return
+    }
+    working.value = true
+    publishing = true
+    publishFailed = false
+    defer {
+      // `upload` reports its own failure through `uploadFailed`, which the review
+      // screen is showing. Leaving the reader on their capture is the only
+      // outcome that does not lose it.
+      working.value = false
+      if isPublicationMounted() { publishing = false }
+    }
+    do {
+      let uploaded = try await upload(capture)
+
+      if uploaded == none { return }
+      if !isCurrentOwner() { return }
+
+      try await createPost(buildCapturePost(uploaded.media))
+      if !isCurrentOwner() {
+        if (capturePublication()) != none { publishFailed = true }
+        return
+      }
+      leaveToFeed()
+    } catch {
+      logger.warn("publishing a capture failed", error: error)
+      if isCurrentOwner() || (capturePublication()) != none { publishFailed = true }
+    }
+  }
+
+  func addText() async throws {
+    if capture == none || working.value { return }
+    working.value = true
+    publishing = true
+    publishFailed = false
+    defer {
+      working.value = false
+      publishing = false
+    }
+    let uploaded = try await upload(capture)
+    if uploaded == none { return }
+    setPendingShareMedia([{ id: uploaded.media.id, contentType: uploaded.contentType }])
+    clearCapture()
+    router.push("/compose")
+  }
+
+  var body: some View {
+    // A dark surface, so Bloom gives it light status-bar content while it is the
+    // page in front. Black even before the camera mounts: the pager brings this
+    // page in by position, and an empty page would flash the app background.
+    Group {
+      if let capture = capture {
+        CaptureReview(
+          capture: capture,
+          onPublish: publishNow,
+          onAddText: addText,
+          onRetake: retake,
+          busy: uploading || publishing,
+          uploadFailed: uploadFailed,
+          uploadProgress: progress,
+          publishFailed: publishFailed,
+        )
+      } else if isFocused {
+        CameraCapture(
+          onCaptured: { next in capture = next },
+          onClose: leaveToFeed,
+          videoQuality: plus?.enforced == true ? (plus?.hasPlus == true ? "1080p" : "720p") : none,
+        )
+      }
+    }
+    .header(false)
+    .screenScroll(.none)
+    .screenBackground(appColors.color.hex000)
+    .colorScope(.dark)
+  }
+}
