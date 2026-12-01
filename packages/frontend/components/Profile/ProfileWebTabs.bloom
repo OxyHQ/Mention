@@ -1,6 +1,7 @@
 import { ProfileExperience } from "./ProfileExperience"
 import { ProfileJobs } from "./ProfileTabs"
 import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
+import { useCommunitiesPreview } from "@/hooks/useCommunitiesPreview"
 import { useAuth } from "@oxy.so/services/ui/client"
 
 /// The profile tabs whose content the web draws itself, in MentionProfile's `ProfileScreen`
@@ -27,6 +28,22 @@ public struct ProfileWebTab: View {
       }
     } else if tab == "writers" {
       SupervisedFeatureGate() { ProfileWriters(channelOxyUserId: profileId) }
+    }
+  }
+}
+
+/// A community's panel on its profile, on the web (`communityPanel:`), while communities are in
+/// preview for the reader: CommunityPanel, hosted when it is Mention's own (`isMentionCommunity`: not
+/// federated).
+public struct ProfileWebCommunityPanel: View {
+  let communityId: String
+  let username: String
+  var isFederated: Bool = false
+  let preview = useCommunitiesPreview()
+
+  var body: some View {
+    if preview {
+      CommunityPanel(communityId: communityId, username: username, hosted: !isFederated)
     }
   }
 }

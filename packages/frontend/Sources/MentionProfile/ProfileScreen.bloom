@@ -100,6 +100,8 @@ public struct ProfileScreen: View {
   /// What the Feeds, Lists and Starter Packs tabs draw while the host keeps the reader out of them
   /// (the web's SupervisedFeatureGate: checking, failed, or a supervised account). None: the cards.
   var collectionGate: View? = none
+  /// A community's panel under its label (the web's CommunityPanel).
+  var communityPanel: ((ProfileUser) -> View)? = none
   var tabView: ((String, ProfileUser) -> View)? = none
 
   @Environment(\.profileClient) private var client
@@ -438,6 +440,7 @@ public struct ProfileScreen: View {
             onSettings: onSettings,
             categoryLabel: categoryLabel,
             onExplainNetwork: onExplainNetwork,
+            communityPanel: communityPanel,
             onConnections: onConnections,
             // The about screen: the host's route, else the same page on mention.org.
             onAbout: onAbout ??
@@ -603,6 +606,7 @@ struct ProfileSummary: View {
   var onSettings: () -> Void = {}
   var categoryLabel: ((String) -> String?)? = none
   var onExplainNetwork: (() -> Void)? = none
+  var communityPanel: ((ProfileUser) -> View)? = none
   var onConnections: (ConnectionList) -> Void = { _ in }
   var onAbout: (() -> Void)? = none
   var onSignIn: () -> Void = {}
@@ -653,6 +657,7 @@ struct ProfileSummary: View {
           onLink: onLink,
           categoryLabel: categoryLabel,
           onExplainNetwork: onExplainNetwork,
+          communityPanel: communityPanel,
         )
         if let more = below { more(user) }
       }

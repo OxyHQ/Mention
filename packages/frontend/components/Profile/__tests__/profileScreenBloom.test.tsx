@@ -165,7 +165,9 @@ it('says what the account is under its handle: category, community, move, origin
   const tree = await draw({
     categoryLabel: (id: string) => (id === 'news' ? 'News' : undefined),
     onPlace: onLink,
+    communityPanel: (u: { id: string }) => <Text testID="panel">{u.id}</Text>,
   } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'panel' }).length).toBeGreaterThan(0);
   expect(texts(tree)).toEqual(
     expect.arrayContaining([
       'News',
