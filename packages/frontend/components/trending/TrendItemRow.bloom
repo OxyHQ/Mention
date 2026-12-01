@@ -211,12 +211,13 @@ public struct TrendItemRowSkeleton: View {
   var body: some View {
     let row = HStack {
       VStack {
-        Skeleton("text").frame(width: "120").leading("16px").margin(.bottom, .xxs)
+        // The gap is the label row's own 2px, on a wrapper as the TS has it (a Skeleton takes no layers).
+        VStack { Skeleton("text").frame(width: "120").leading("16px") }.margin(.bottom, .xxs)
         Skeleton("text").frame(width: "160").leading("16px")
       }
       .flex("1")
       .margin(.trailing, .sm)
-      Skeleton("circle").frame(width: trendSizes.space.dot, height: trendSizes.space.dot).padding(.all, .xs)
+      VStack { Skeleton("circle").frame(width: trendSizes.space.dot, height: trendSizes.space.dot) }.padding(.all, .xs)
     }
     .align(.center)
     .justify(.between)
