@@ -37,6 +37,7 @@ import {
   getFediverseSharingStateByUsername,
 } from '../../../services/federation/fediverseSharing';
 import { isErasedActorHandle } from '../../../services/accounts/accountErasure/erasedAccounts';
+import { instanceActorPageRedirect } from './instanceActorPage';
 
 /**
  * Mention's binding of the shared `@oxy.so/federation` webfinger + actor + inbox
@@ -235,4 +236,13 @@ const engineActorRouter = createActorRouter({
 });
 
 /** Actor GET + inbox POST + followers/following router. */
-export const actorRouter = Router().use(answerRefusedDeliveries, engineActorRouter);
+export const actorRouter = Router()
+  .get(
+    '/users/:username',
+    instanceActorPageRedirect({
+      federationEnabled: FEDERATION_ENABLED,
+      wantsActivityPub: (accept) => isActivityPubAccept(accept),
+      homeUrl: `${config.web.origin}/`,
+    }),
+  )
+  .use(answerRefusedDeliveries, engineActorRouter);
