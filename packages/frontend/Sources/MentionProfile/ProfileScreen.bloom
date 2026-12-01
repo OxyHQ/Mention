@@ -16,6 +16,10 @@ struct ProfileRow: Identifiable, Equatable {
   var cells: [ProfileMediaCell]? = none
   /// A tab still to come: the same place on mention.org.
   var web: String? = none
+  /// A card of the Feeds, Lists or Starter Packs tab.
+  var card: ProfileCollectionCard? = none
+  /// The loading rows of that tab (its key).
+  var skeleton: String? = none
 }
 
 /// What the screen has read of the account.
@@ -48,6 +52,9 @@ public struct ProfileScreen: View {
   var onAsk: (String) -> Void = { _ in }
   /// Share the profile's address.
   var onShare: (String) -> Void = { _ in }
+  /// Open a place a card names (`/feeds/:id`, `/lists/:id`, `/starter-packs/:id`, `/@handle`), a
+  /// web path the host maps to its route. None: the same place on mention.org.
+  var onPlace: ((String) -> Void)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -66,6 +73,9 @@ public struct ProfileScreen: View {
   @State private var paging: String = ""
   /// Why a tab's first page drew nothing though it carried posts (none decoded).
   @State private var failure: String? = none
+  /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
+  @State private var cards: [ProfileCollectionCard] = []
+  @State private var cardsTab: String = ""
 
   func active() -> String { chosen ?? tab ?? "posts" }
 
@@ -120,6 +130,27 @@ public struct ProfileScreen: View {
     reading = false
   }
 
+  /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once per visit.
+  func readCards() async {
+    guard let account = user else { return }
+    let key = active()
+    if !profileCollectionTabs.contains(key) || isPrivate() { return }
+    let read = await profileCollectionCards(client, account.id, key)
+    if active() == key {
+      cards = read
+      cardsTab = key
+    }
+  }
+
+  /// A card's place: the host's route, else the same page on mention.org.
+  func open(_ path: String) {
+    if let place = onPlace {
+      place(path)
+    } else if let url = URL(string: "https://mention.org\(path)") {
+      openURL(url)
+    }
+  }
+
   func readProfile() async {
     load = .loading
     do {
@@ -131,6 +162,7 @@ public struct ProfileScreen: View {
       do { design = try await profileDesign(client, found.id) } catch { design = none }
       load = .loaded
       await readPosts(fresh: true)
+      await readCards()
     } catch {
       print("BLOOM_NATIVE profile error \(error.message)")
       load = .failed
@@ -145,7 +177,12 @@ public struct ProfileScreen: View {
     postsTab = ""
     next = none
     ended = false
-    Task { await readPosts(fresh: true) }
+    cards = []
+    cardsTab = ""
+    Task {
+      await readPosts(fresh: true)
+      await readCards()
+    }
   }
 
   func rows() -> [ProfileRow] {
@@ -162,6 +199,14 @@ public struct ProfileScreen: View {
           ),
         ),
       )
+    } else if profileCollectionTabs.contains(key) {
+      if cardsTab != key {
+        out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
+      } else if cards.isEmpty {
+        out.append(ProfileRow(id: "\u{0}note", note: profileCollectionEmpty(key)))
+      } else {
+        for (i, card) in cards.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
+      }
     } else if !profileFeedTabs.contains(key) && !profileGridTabs.contains(key) {
       out
       .append(
@@ -228,6 +273,7 @@ public struct ProfileScreen: View {
               row: row,
               onOpen: onOpen,
               onWeb: { href in if let url = URL(string: href) { openURL(url) } },
+              onPlace: { path in open(path) },
             )
           },
         )
@@ -316,10 +362,15 @@ struct ProfileListCell: View {
   let row: (HydratedPost) -> View
   let onOpen: (String) -> Void
   let onWeb: (String) -> Void
+  let onPlace: (String) -> Void
 
   var body: some View {
     if let p = item.post {
       row(p.post)
+    } else if let card = item.card {
+      ProfileCollectionRow(card: card, onPlace: onPlace)
+    } else if let tab = item.skeleton {
+      ProfileCollectionSkeleton(tab: tab)
     } else if let cells = item.cells {
       ProfileMediaRow(cells: cells, onOpen: onOpen)
     } else if let note = item.note {
