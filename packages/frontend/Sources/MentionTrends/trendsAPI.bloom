@@ -96,26 +96,6 @@ public func fetchTrends(
   )
 }
 
-/// The handle an account is shown and routed by (`@oxy.so/core`'s `getNormalizedUserHandle`): the
-/// username without its leading `@`, `user@instance` for a federated one, none for a route-like value.
-public func normalizedUserHandle(_ actor: TrendActor) -> String? {
-  func part(_ value: String?) -> String? {
-    guard let value else { return none }
-    var trimmed = value.trimmed()
-    while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
-    if trimmed.isEmpty || trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#") {
-      return none
-    }
-    return trimmed
-  }
-  guard let username = part(actor.username) else { return none }
-  let federated = actor.isFederated == true || actor.type == "federated"
-  if federated, let instance = part(actor.instance), !username.contains("@") {
-    return "\(username)@\(instance)"
-  }
-  return username
-}
-
 /// A person trend's account handle (`trendPersonHandle`): the actor whose id the trend's text is.
 public func trendPersonHandle(_ trend: Trend) -> String? {
   if trend.type != .person { return none }
