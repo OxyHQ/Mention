@@ -111,10 +111,14 @@ public struct ProfileCard: View {
       defaultValue: "Unknown user",
     ) : none) : displayName
     HStack(spacing: .md) {
-      Avatar(profile.avatar).size(size == "sm" ? .lg : profileCardSizes.avatarSize.row)
+      // The initials disc when there is no picture, from the name (the account colour tint waits on
+      // `Avatar`'s `account:` on Kotlin).
+      Avatar(profile.avatar, { name: name ?? handle ?? "" })
+      .size(size == "sm" ? .lg : profileCardSizes.avatarSize.row)
       VStack(spacing: .xxs) {
         ProfileCardIdentity(
-          name: name ?? handle,
+          // No name: `@handle` once, as the name, and no handle line (`UserName`).
+          name: name ?? handle.map { "@\($0)" },
           handle: name == none ? none : handle,
           isFederated: profile.isFederated == true,
           isChannel: profile.kind == "channel" && profile.isFederated != true,
