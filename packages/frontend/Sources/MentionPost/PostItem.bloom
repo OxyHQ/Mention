@@ -211,8 +211,9 @@ struct PostLinkCard: View, Equatable {
       }
       .padding(.md)
     }
-    // LinkPreviewCard spans the column.
+    // LinkPreviewCard spans the column, an outline Card one fill level over its surface.
     .frame(width: .full)
+    .background(.mutedFill)
     .border(.border, .thin)
     .corner(.xl)
     .onPress { onPress() }
@@ -437,8 +438,12 @@ struct PostArticleCard: View {
       .padding(.bottom, .md)
       if !text.isEmpty { Text(text).font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(3) }
     }
+    // `justify-between`: the title at the top, the body at the bottom of the 140 (its 16 padding
+    // inside it).
+    .justify(.between)
+    .frame(minHeight: ITEM_ARTICLE_MIN - 32.0)
     .padding(.all, .lg)
-    .frame(width: .full, minHeight: ITEM_ARTICLE_MIN)
+    .frame(width: .full)
     .background(.card)
     .border(.border, .thin)
     .corner("14")
@@ -462,8 +467,11 @@ struct PostPollCard: View {
         .frame(width: .full)
         .background(.card)
         .border(.border, .thin)
+        // `rounded-lg`: 8.
         .corner(.sm)
         .padding(.bottom, .sm)
+        // Each cell spans the card.
+        .alignSelf(.stretch)
       }
     }
     .padding(.all, .lg)
