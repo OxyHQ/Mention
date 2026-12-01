@@ -1,5 +1,4 @@
-import { WEB_BASE_URL } from '@/config';
-import { homeHrefPreservingEntry, preservedEntryQuery, signupPublicUrl } from '../signupEntry';
+import { homeHrefPreservingEntry, preservedEntryQuery } from '../signupEntry';
 
 describe('signup entry query', () => {
   it('keeps utm params, the click id and the guest locale', () => {
@@ -30,10 +29,5 @@ describe('signup entry query', () => {
 
   it('sends a visit with no campaign query home unchanged', () => {
     expect(homeHrefPreservingEntry({})).toBe('/');
-  });
-
-  it('builds the public signup URL from the configured web origin', () => {
-    expect(signupPublicUrl()).toBe(`${WEB_BASE_URL.replace(/\/+$/, '')}/signup`);
-    expect(signupPublicUrl().endsWith('/signup')).toBe(true);
   });
 });

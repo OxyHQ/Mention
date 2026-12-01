@@ -35,7 +35,7 @@ import { shareLink } from '@/utils/shareLink';
 import { webUrl } from '@/utils/webUrl';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SignInRequired } from '@/components/common/SignInRequired';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 
 interface ListOwner {
   _id?: string;
@@ -517,9 +517,9 @@ function ListMembers({
                 name: member.name,
                 avatar: member.avatar,
                 color: member.color,
-                // `trustLevel` reaches the SDK `User` through its index signature
+                // `trustScore` reaches the SDK `User` through its index signature
                 // (typed `unknown`), so it is validated rather than cast.
-                trustLevel: trustLevelOf(member),
+                trustScore: trustScoreOf(member),
                 isFederated: member.isFederated,
                 kind: member.kind,
                 instance: member.instance,

@@ -1029,9 +1029,9 @@ const VideoItem = memo<VideoItemProps>(
                       <Text style={styles.userFullName} numberOfLines={1}>
                         {userName}
                       </Text>
-                      {item.user?.trustLevel ? (
+                      {item.user?.trustScore ? (
                         <TrustBadge
-                          level={item.user.trustLevel}
+                          score={item.user.trustScore}
                           size="xs"
                           style={styles.verifiedIcon}
                         />

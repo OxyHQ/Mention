@@ -91,7 +91,7 @@ export function SuggestedProfileCard({
         <UserName
           name={nameLabel}
           handle={handle || undefined}
-          trustLevel={resolved.trustLevel}
+          trustScore={resolved.trustScore}
           isFederated={resolved.isFederated}
           kind={resolved.kind}
           align="center"

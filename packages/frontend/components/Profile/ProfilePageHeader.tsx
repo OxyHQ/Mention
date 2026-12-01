@@ -2,7 +2,7 @@ import type React from 'react';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import type { ProfileData } from '@/hooks/useProfileData';
 import UserName from '@/components/UserName';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 
 /** The banner band's height. */
 export const PROFILE_BANNER_HEIGHT = 170;
@@ -37,7 +37,7 @@ export function ProfilePageHeader({
   return (
     <PageHeader
       title={
-        <UserName name={profileData.design.displayName} trustLevel={trustLevelOf(profileData)} />
+        <UserName name={profileData.design.displayName} trustScore={trustScoreOf(profileData)} />
       }
       titleReveal="onDock"
       presentation="floating"

@@ -1131,8 +1131,8 @@
       "usernameChanges": "Canvis de nom d'usuari",
       "website": "Lloc web",
       "trust": "Confiança",
-      "trustLevel": "Nivell de confiança",
-      "trustLevelValue": "Nivell {{level}} de 4"
+      "trustScore": "Percentatge de confiança",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Qui potser coneixes"
@@ -3597,9 +3597,6 @@
       "signIn": "Inicia la sessió",
       "title": "No et perdis el que està passant",
       "subtitle": "La gent de Mention és la primera a assabentar-se'n."
-    },
-    "gate": {
-      "title": "Crea un compte gratuït per veure'n més"
     }
   },
   "welcome": {
@@ -3656,12 +3653,12 @@
   "trust": {
     "explainer": {
       "title": "Insígnia de confiança",
-      "thisAccount": "Aquest compte és al nivell {{level}} de 4.",
+      "thisAccount": "Aquest compte ha guanyat un {{score}}% de confiança.",
       "meaning": "La insígnia mostra la reputació que un compte s'ha guanyat: pel suport de persones de confiança, per ser una persona real verificada i per ajudar a moderar.",
-      "levels": "Els nivells 1 a 4 són tons de la mateixa insígnia, del gris al blau. Com més blava, més reputació s'ha guanyat el compte.",
+      "scale": "La insígnia mostra un percentatge d'1% a 100% guanyat amb la reputació. Com més alt, més blava és la insígnia.",
       "notForSale": "Ningú pot comprar aquesta insígnia ni rebre-la com a regal. No està a la venda i el personal no la pot concedir. Només reflecteix la reputació guanyada.",
       "noBadge": "Sense insígnia vol dir que encara no hi ha reputació. No és senyal de mala reputació.",
-      "yourLevel": "Per veure el teu nivell, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes reputació.",
+      "yourScore": "Per veure el teu percentatge, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes reputació.",
       "earnTitle": "Què dona reputació",
       "done": "Entesos"
     }

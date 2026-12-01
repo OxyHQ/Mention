@@ -46,7 +46,7 @@ const ROW_GAP = 8;
 interface User {
   displayName?: string;
   handle: string;
-  trustLevel?: PostUser['trustLevel'];
+  trustScore?: PostUser['trustScore'];
   isFederated?: boolean;
   /** Account kind, so a channel's post header carries the channel marker. */
   kind?: PostUser['kind'];
@@ -448,7 +448,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
   const identityName = (
     <UserName
       name={hasDisplayName ? user.displayName : user.handle ? `@${user.handle}` : undefined}
-      trustLevel={user.trustLevel}
+      trustScore={user.trustScore}
       href={userHref}
       onPress={onPressName}
       asHeading={nameAsHeading}

@@ -25,7 +25,7 @@ import {
   type UseInfiniteRecommendationsResult,
 } from '@/hooks/useRecommendations';
 import type { ProfileData } from '@/lib/recommendations';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 
 const useTextStyles = createTokenStyles((t) => ({
   inviteTitle: { lineHeight: 24 },
@@ -272,7 +272,7 @@ const FollowRow = React.memo(function FollowRow({
     name: item.name,
     avatar: item.avatar || cachedUser?.avatar,
     color: item.color ?? cachedUser?.color,
-    trustLevel: trustLevelOf(item),
+    trustScore: trustScoreOf(item),
     description: item.bio,
     isFederated: item.isFederated,
     instance: item.instance,

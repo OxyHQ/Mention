@@ -74,7 +74,7 @@ afterEach(async () => {
 });
 
 describe('a durable ActivityPub follow', () => {
-  it('writes the pending row once the queue holds the Follow', async () => {
+  it('writes a new follow pending before queueing, so its Accept finds it', async () => {
     const { uri, inboxUrl } = await seedActor(scope);
     let rowsWhenQueued: number | undefined;
     mocks.enqueueDelivery.mockImplementation(async () => {
@@ -93,7 +93,7 @@ describe('a durable ActivityPub follow', () => {
         activityJson: expect.objectContaining({ type: 'Follow', object: uri }),
       }),
     );
-    expect(rowsWhenQueued).toBe(0);
+    expect(rowsWhenQueued).toBe(1);
     expect(await readFollows(scope)).toMatchObject([{ remoteActorUri: uri, status: 'pending' }]);
   });
 
@@ -122,7 +122,7 @@ describe('a durable ActivityPub follow', () => {
       () => {
         mocks.assertSafePublicUrl.mockResolvedValueOnce({ ok: false, reason: 'dns' });
       },
-      'was not queued',
+      'could not be queued',
     ],
   ])('rejects with no row when %s, and a retry sends it', async (_label, fail, message) => {
     const { uri } = await seedActor(scope);
@@ -150,7 +150,9 @@ describe('a durable ActivityPub follow', () => {
     const resend = { ...options, resendStalePending: true };
     mocks.assertSafePublicUrl.mockResolvedValueOnce({ ok: false, reason: 'dns' });
 
-    await expect(ensureTransportFollow(follower, uri, resend)).rejects.toThrow('was not queued');
+    await expect(ensureTransportFollow(follower, uri, resend)).rejects.toThrow(
+      'could not be queued',
+    );
     expect((await readFollows(scope))[0].updatedAt).toEqual(at);
 
     await expect(ensureTransportFollow(follower, uri, resend)).resolves.toMatchObject({

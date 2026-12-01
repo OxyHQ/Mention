@@ -20,11 +20,19 @@ import { posts } from '../../db/schema/posts';
  * a post and never as a reply, a boost counts as a boost, and nothing private or
  * unpublished is counted at all.
  */
-const { findOne } = vi.hoisted(() => ({ findOne: vi.fn() }));
+const { findOne, byUsername, mockCanView } = vi.hoisted(() => ({
+  findOne: vi.fn(),
+  byUsername: vi.fn(),
+  mockCanView: vi.fn(),
+}));
 
 // Keep the runtime-client seam deterministic while importing the route in
 // isolation. No live Oxy client should be constructed by this unit test.
-vi.mock('../../runtime/oxyClient', () => ({ getRuntimeOxyClient: () => ({}) }));
+vi.mock('../../runtime/oxyClient', () => ({
+  getRuntimeOxyClient: () => ({
+    users: { get: async () => ({ username: 'author' }), byUsername },
+  }),
+}));
 
 // Mock privacyHelpers directly: this route test only needs the visibility
 // contract, not the helper's Oxy graph dependencies. The two exports the route
@@ -37,7 +45,7 @@ vi.mock('../../utils/privacyHelpers', () => ({
     PRIVATE: 'private',
     FOLLOWERS_ONLY: 'followers_only',
   },
-  canViewProfileDesign: vi.fn().mockResolvedValue(true),
+  canViewProfileDesign: mockCanView,
 }));
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
@@ -80,6 +88,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockCanView.mockResolvedValue(true);
+  byUsername.mockResolvedValue({ reputationTotal: 0 });
   findOne.mockReturnValue({ lean: vi.fn().mockResolvedValue(null) });
 });
 
@@ -212,6 +222,34 @@ describe('profile design remote stats', () => {
   });
 });
 
+describe('profile design reputation total', () => {
+  it("serves Oxy's total beside the counts", async () => {
+    byUsername.mockResolvedValue({ reputationTotal: 420 });
+
+    const response = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+
+    expect(response.body.data.reputationTotal).toBe(420);
+  });
+
+  it('omits it when there is none yet or Oxy does not answer', async () => {
+    const none = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(none.body.data).not.toHaveProperty('reputationTotal');
+
+    byUsername.mockRejectedValue(new Error('oxy down'));
+    const failed = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(failed.body.data).not.toHaveProperty('reputationTotal');
+  });
+
+  it('keeps it from a viewer who may not see the profile', async () => {
+    byUsername.mockResolvedValue({ reputationTotal: 420 });
+    mockCanView.mockResolvedValue(false);
+
+    const response = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+
+    expect(response.body.data).not.toHaveProperty('reputationTotal');
+  });
+});
+
 describe('GET /profile/design/:userId for an erased account (OxyHQ/Mention#1169)', () => {
   const ERASED = 'profile-design-erased-user';
 
@@ -233,7 +271,9 @@ describe('GET /profile/design/:userId for an erased account (OxyHQ/Mention#1169)
       username: null,
     });
 
-    await request(app).get(`/profile/design/${ERASED}`).expect(404);
+    byUsername.mockResolvedValue({ reputationTotal: 420 });
+    const erased = await request(app).get(`/profile/design/${ERASED}`).expect(404);
+    expect(JSON.stringify(erased.body)).not.toContain('420');
     await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
   });
 });
