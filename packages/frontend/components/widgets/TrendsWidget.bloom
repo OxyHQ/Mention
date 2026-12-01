@@ -2,6 +2,9 @@
 // `GET /trending` in a `.task`, the first five the reader has not hidden, numbered as shown. TS-free,
 // one source for the web (the DOM and React) and Android.
 
+import MentionCore
+import MentionTrends
+
 /// How many trends the rail shows, and the height of its small plain "Show more" button.
 private let maxTrendsDisplayed = 5
 private let trendSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
