@@ -322,6 +322,8 @@ it('keeps a same-viewer offline mutation queued and sends it after reconnecting'
   expect(mockMarkAsRead).toHaveBeenCalledWith('one', 'A');
 });
 
+// CI's hosted runners run this suite in 17–23 s (under 2 s locally); the 5 s default does not fit
+// a mount, a viewer switch and a remount there.
 it('does not send a paused A mutation after a viewer transition', async () => {
   onlineManager.setOnline(false);
   mockMarkAsRead.mockResolvedValue(undefined);
@@ -339,7 +341,7 @@ it('does not send a paused A mutation after a viewer transition', async () => {
     await tick();
   });
   expect(mockMarkAsRead).not.toHaveBeenCalled();
-});
+}, 15_000);
 async function mount() {
   await act(async () => {
     renderer = TestRenderer.create(ui());
