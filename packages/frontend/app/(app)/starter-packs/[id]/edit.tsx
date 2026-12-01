@@ -1,6 +1,6 @@
 import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
@@ -36,6 +36,7 @@ import { confirmDestructive } from '@/utils/alerts';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { cn } from '@/lib/utils';
 import { logger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface MemberProfile {
   id: string;
@@ -377,11 +378,13 @@ export default function EditStarterPackScreen() {
         </View>
 
         {members.length === 0 ? (
-          <EmptyState
-            compact
-            illustration="people"
-            title="Search above to add people to this starter pack"
-          />
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'people',
+              title: 'Search above to add people to this starter pack',
+            }),
+          )
         ) : (
           <Card border="thin" elevation="none" radius="radius-16">
             {members.map((m, index) => {

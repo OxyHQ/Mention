@@ -7,11 +7,12 @@ import { Button } from '@oxy.so/bloom/button';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { lessLikeThisService, type LessLikeThisEntry } from '@/services/lessLikeThisService';
 import { isPostWarned, postContentWarning } from '@/utils/postWarning';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Enough of a post to know it by. */
 const EXCERPT_LENGTH = 100;
@@ -77,16 +78,18 @@ export function LessLikeThisSection() {
       <GroupedSection>
         {failed && entries.length === 0 ? (
           <View className="py-4">
-            <EmptyState
-              title={t('feed.tuning.lessLikeThis.loadFailed')}
-              error={{
+            {toElement(
+              EmptyState({
                 title: t('feed.tuning.lessLikeThis.loadFailed'),
-                message: t('common.tryAgain'),
-                onRetry: async () => {
-                  await refetch();
+                error: {
+                  title: t('feed.tuning.lessLikeThis.loadFailed'),
+                  message: t('common.tryAgain'),
+                  onRetry: async () => {
+                    await refetch();
+                  },
                 },
-              }}
-            />
+              }),
+            )}
           </View>
         ) : (
           entries.map((entry) => {

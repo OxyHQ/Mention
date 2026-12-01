@@ -14,7 +14,17 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/EmptyState.bloom', () => {
+  // Mention's EmptyState is a .bloom view: a .bloom importer calls it, a TS one draws it. Either way
+  // the stand-in is an element of its own type (`findByType(EmptyState)`) drawing the host `EmptyState`.
+  const React = require('react');
+  function EmptyState(props: Record<string, unknown>): unknown {
+    return props.__drawn
+      ? React.createElement('EmptyState', props)
+      : React.createElement(EmptyState, { ...props, __drawn: true });
+  }
+  return { EmptyState };
+});
 
 import { NotFoundScreen } from '../NotFoundScreen.bloom';
 import PlusNotFound from '../../app/(app)/+not-found';

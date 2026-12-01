@@ -104,7 +104,7 @@ jest.mock('@/components/ProfileCard', () => {
     ProfileCardSkeletonList: () => <RNView testID="connections-skeletons" />,
   };
 });
-jest.mock('@/components/common/EmptyState', () => {
+jest.mock('@/components/common/EmptyState.bloom', () => {
   const {
     Pressable,
     Text: RNText,

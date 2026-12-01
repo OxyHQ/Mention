@@ -281,7 +281,7 @@ jest.mock('@/utils/sheet', () => ({
   presentCancelableSheet: (...args: unknown[]) => mockPresentSheet(...args),
 }));
 const mockShowActionMenu = jest.fn();
-jest.mock('@/components/common/ActionMenu', () => ({
+jest.mock('@/components/common/ActionMenu.bloom', () => ({
   showActionMenu: (...args: unknown[]) => mockShowActionMenu(...args),
   showCancelableActionMenu: (...args: unknown[]) => mockShowActionMenu(...args),
 }));

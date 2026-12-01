@@ -26,16 +26,17 @@ import {
   MAX_LANES_PER_OWNER,
   MAX_LANE_NAME_LENGTH,
 } from '@mention/shared-types/lane';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { confirmDialog } from '@/utils/alerts';
-import { showActionMenu } from '@/components/common/ActionMenu';
+import { showActionMenu } from '@/components/common/ActionMenu.bloom';
 import type { ActionMenuAction } from '@/components/common/actionMenuGroups';
 import { getErrorMessage } from '@/utils/apiError';
 import { lanesService } from '@/services/lanesService';
 import { noteLaneListsChanged } from '@/stores/laneInvalidation';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { SEO } from '@/components/SEO';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const lanesLogger = createLogger('Lanes');
 
@@ -360,23 +361,27 @@ export default function LanesScreen() {
               <ListSkeleton />
             ) : isError ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' })}
-                  error={{
+                {toElement(
+                  EmptyState({
                     title: t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' }),
-                    message: t('common.tryAgain', { defaultValue: 'Try again' }),
-                    onRetry: async () => {
-                      await refetch();
+                    error: {
+                      title: t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' }),
+                      message: t('common.tryAgain', { defaultValue: 'Try again' }),
+                      onRetry: async () => {
+                        await refetch();
+                      },
                     },
-                  }}
-                />
+                  }),
+                )}
               </View>
             ) : lanes.length === 0 ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('lanes.empty', { defaultValue: 'No lanes yet' })}
-                  illustration="collections"
-                />
+                {toElement(
+                  EmptyState({
+                    title: t('lanes.empty', { defaultValue: 'No lanes yet' }),
+                    illustration: 'collections',
+                  }),
+                )}
               </View>
             ) : (
               lanes.map((lane) =>

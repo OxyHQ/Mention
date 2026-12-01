@@ -28,7 +28,7 @@ jest.mock('@/components/feeds/LazyFeedBuilder', () => {
     return <MockText testID="editor" />;
   };
 });
-jest.mock('@/components/common/EmptyState', () => ({
+jest.mock('@/components/common/EmptyState.bloom', () => ({
   EmptyState: ({ error }: { error?: { onRetry: () => Promise<void> } }) => (
     <MockText testID={error ? 'load-error' : 'access-denied'} onPress={error?.onRetry} />
   ),

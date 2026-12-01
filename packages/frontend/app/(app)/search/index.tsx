@@ -72,7 +72,7 @@ import {
 import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton';
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error } from '@/components/Error';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendsStore } from '@/stores/trendsStore';
@@ -84,6 +84,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
 import { trustScoreOf } from '@/utils/trustScore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
 type SearchTab = 'all' | ResultTab;
@@ -1220,13 +1221,13 @@ function SearchIndex() {
           );
 
         case 'trendsError':
-          return (
-            <EmptyState
-              compact
-              illustration="unavailable"
-              title={t('error.fetch_trends')}
-              action={{ label: t('search.retry', 'Retry'), onPress: () => void fetchTrends() }}
-            />
+          return toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'unavailable',
+              title: t('error.fetch_trends'),
+              action: { label: t('search.retry', 'Retry'), onPress: () => void fetchTrends() },
+            }),
           );
 
         case 'operators':
@@ -1349,12 +1350,12 @@ function SearchIndex() {
           }
           // A resolved cross-network actor is a normal row, so it keeps the
           // results non-empty on its own — nothing to special-case here.
-          return (
-            <EmptyState
-              title={t('search.noResults', 'No results found')}
-              subtitle={t('search.tryDifferent', 'Try searching for something else')}
-              illustration="search"
-            />
+          return toElement(
+            EmptyState({
+              title: t('search.noResults', 'No results found'),
+              subtitle: t('search.tryDifferent', 'Try searching for something else'),
+              illustration: 'search',
+            }),
           );
 
         case 'user':
@@ -1465,13 +1466,15 @@ function SearchIndex() {
     !trendsError;
 
   const renderListHeader = () =>
-    showIdleIntro ? (
-      <EmptyState
-        title={t('search.startSearching', 'Search Mention')}
-        subtitle={t('search.startDescription', 'Find people, posts, hashtags, and more')}
-        illustration="search"
-      />
-    ) : null;
+    showIdleIntro
+      ? toElement(
+          EmptyState({
+            title: t('search.startSearching', 'Search Mention'),
+            subtitle: t('search.startDescription', 'Find people, posts, hashtags, and more'),
+            illustration: 'search',
+          }),
+        )
+      : null;
 
   return (
     <>

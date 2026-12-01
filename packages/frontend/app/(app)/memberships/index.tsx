@@ -8,7 +8,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { Card } from '@oxy.so/bloom/card';
 import { useIsFocused, useRouter } from '@/lib/navigation/router';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { membershipsService } from '@/services/membershipsService';
 import { membershipKeys, membershipQueryPolicy } from '@/components/Memberships/membershipQueries';
@@ -58,15 +58,17 @@ export default function MembershipsScreen() {
         {query.isPending || query.isFetching ? (
           <ListSkeleton />
         ) : query.isError ? (
-          <EmptyState
-            error={{
-              title: t('memberships.unavailable', 'Communities unavailable'),
-              message: t('memberships.retry', 'Try again to check your access.'),
-              onRetry: async () => {
-                await query.refetch();
+          toElement(
+            EmptyState({
+              error: {
+                title: t('memberships.unavailable', 'Communities unavailable'),
+                message: t('memberships.retry', 'Try again to check your access.'),
+                onRetry: async () => {
+                  await query.refetch();
+                },
               },
-            }}
-          />
+            }),
+          )
         ) : focused && query.data ? (
           <>
             {(
@@ -77,30 +79,30 @@ export default function MembershipsScreen() {
             ).map(([key, label]) => (
               <View key={key} className="gap-3">
                 <Text className="text-lg font-semibold text-foreground">{label}</Text>
-                {query.data[key].length ? (
-                  query.data[key].map((community) => (
-                    <Card key={community.id}>
-                      <View className="p-4 gap-2">
-                        <Text className="text-lg font-semibold text-foreground">
-                          {community.name}
-                        </Text>
-                        <Text className="text-muted-foreground">{community.description}</Text>
-                        <Button
-                          appearance="outline"
-                          onPress={() => router.push(`/memberships/${community.id}`)}
-                        >
-                          {t('memberships.open', 'Open community')}
-                        </Button>
-                      </View>
-                    </Card>
-                  ))
-                ) : (
-                  <EmptyState
-                    compact
-                    illustration="membership"
-                    title={t('memberships.empty', 'No communities yet.')}
-                  />
-                )}
+                {query.data[key].length
+                  ? query.data[key].map((community) => (
+                      <Card key={community.id}>
+                        <View className="p-4 gap-2">
+                          <Text className="text-lg font-semibold text-foreground">
+                            {community.name}
+                          </Text>
+                          <Text className="text-muted-foreground">{community.description}</Text>
+                          <Button
+                            appearance="outline"
+                            onPress={() => router.push(`/memberships/${community.id}`)}
+                          >
+                            {t('memberships.open', 'Open community')}
+                          </Button>
+                        </View>
+                      </Card>
+                    ))
+                  : toElement(
+                      EmptyState({
+                        compact: true,
+                        illustration: 'membership',
+                        title: t('memberships.empty', 'No communities yet.'),
+                      }),
+                    )}
               </View>
             ))}
           </>

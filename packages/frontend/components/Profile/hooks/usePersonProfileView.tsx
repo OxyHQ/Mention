@@ -68,12 +68,12 @@ import {
   type ProfileAccount,
 } from './useProfileAccount';
 import { useProfileChrome, type ProfileChrome } from './useProfileChrome';
-import { ProfileMoreMenu } from '../ProfileMoreMenu';
+import { ProfileMoreMenu } from '../ProfileMoreMenu.bloom';
 import { useOperatesAccount } from './useOperatesAccount';
 import { useJustFollowed } from './useJustFollowed';
 import { useSubscription } from './useSubscription';
 import { schemaOrgEntityType } from '@/lib/profileSchemaOrg';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /** Feed types cleared from the local store when a profile turns out to be private. */
 const FEED_TYPES: FeedType[] = ['posts', 'replies', 'media', 'likes', 'reposts', 'mentions'];
@@ -688,18 +688,24 @@ export function usePersonProfileView({
             defaultValue: "Share @{{handle}}'s profile",
           })}
         />
-        {!isOwnProfile && canUsePrivateApi && (
-          <ProfileMoreMenu profileData={profileData} viewerOperatesAccount={operatesThisAccount}>
-            <Button
-              iconOnly
-              leadingIcon={RiMoreFill}
-              accessibilityLabel={t('profile.actions.more', {
-                handle,
-                defaultValue: 'More options for @{{handle}}',
-              })}
-            />
-          </ProfileMoreMenu>
-        )}
+        {!isOwnProfile &&
+          canUsePrivateApi &&
+          toElement(
+            ProfileMoreMenu({
+              children: Embed(
+                <Button
+                  iconOnly
+                  leadingIcon={RiMoreFill}
+                  accessibilityLabel={t('profile.actions.more', {
+                    handle,
+                    defaultValue: 'More options for @{{handle}}',
+                  })}
+                />,
+              ),
+              profileData,
+              viewerOperatesAccount: operatesThisAccount,
+            }),
+          )}
       </Button.Group>
     </>
   );

@@ -1,8 +1,9 @@
 import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { ProfileTabBarRow } from '../ProfileTabBarRow';
+import { ProfileTabBarRow } from '../ProfileTabBarRow.bloom';
 import { moduleSource } from '@/test-support/moduleSource';
+import { toElement, Embed } from '@oxy.so/bloom-language';
 
 /**
  * The profile tab row is CHROME: it pins over the scrolling profile feed, so it
@@ -63,9 +64,7 @@ function renderRow() {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
-      <ProfileTabBarRow>
-        <View testID="strip" />
-      </ProfileTabBarRow>,
+      toElement(ProfileTabBarRow({ children: Embed(<View testID="strip" />) })),
     );
   });
   return renderer;

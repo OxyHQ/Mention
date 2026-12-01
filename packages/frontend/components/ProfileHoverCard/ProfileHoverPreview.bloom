@@ -1,0 +1,102 @@
+import { AccountBadge } from "@/components/AccountBadge"
+import { FollowButton } from "@/components/FollowButton"
+import { useFederatedFollowSync } from "@/components/Profile/hooks/useFederatedFollowSync"
+import { profileHrefForUser } from "@/components/Profile/profileRoute"
+import { usePostActivity } from "@/hooks/usePostActivity"
+import { useProfileData } from "@/hooks/useProfileData"
+import { useRouter } from "@/lib/navigation/router"
+import { formatDateInput } from "@/utils/dateUtils"
+import { formatCompactNumber } from "@/utils/formatNumber"
+import { trustScoreOf } from "@/utils/trustScore"
+import { MEDIA_VARIANT_AVATAR_LG } from "@mention/shared-types/post"
+import { ActivityHeatmap } from "@oxy.so/bloom/activity-heatmap"
+import { resolveProfileColor } from "@oxy.so/bloom/color-presets"
+import { HoverCardContent } from "@oxy.so/bloom/hover-card"
+import { BloomColorScope } from "@oxy.so/bloom/theme"
+import { TrustBadge } from "@oxy.so/bloom/trust-badge"
+import { UserHoverCard } from "@oxy.so/bloom/user-hover-card"
+
+/// The open hover card's content (web): the person, the follow action and the
+/// activity graph. Web only: its own chunk, loaded by `./index.web` when a hover-capable
+/// page is idle, so the card's pieces (Bloom's user card and activity heatmap,
+/// the activity read) are not startup JavaScript.
+public struct ProfilePreview: View {
+  let username: String
+  let onNavigate: () -> Unit
+  let router = useRouter()
+  let { data: profile, loading } = useProfileData(username)
+
+  // Following from the card has to reach the ActivityPub layer too, exactly as
+  // it does from the profile screen.
+  let _ = useFederatedFollowSync(profile?.id, profile?.isFederated, profile?.actorUri)
+
+  // Empty while loading, for private profiles and for federated actors with no
+  // local posts — the footer is then omitted rather than drawn empty.
+  let activity = usePostActivity(profile?.id)
+
+  func handlePressProfile() {
+    let href = profileHrefForUser(
+      username: profile?.username || username,
+      instance: profile?.instance,
+      isFederated: profile?.isFederated,
+    )
+    onNavigate()
+    if href { router.push(href) }
+  }
+
+  // The card is a small piece of that profile, so it wears the profile's own
+  // colour, including the floating surface (see `resolveProfileColor`).
+  // asChild carries the scoped CSS variables onto the portaled panel.
+  let profileColor = resolveProfileColor(profile?.design?.color)
+
+  var body: some View {
+    BloomColorScope(..profileColor, asChild: true) {
+      HoverCardContent(label: username) {
+        UserHoverCard(
+          loading: !profile || loading,
+          avatar: profile?.design?.avatar || profile?.avatar,
+          variant: MEDIA_VARIANT_AVATAR_LG,
+          displayName: profile?.design?.displayName?.trim() || username,
+          username: profile?.username || username,
+          badge: profile ? (Group {
+            TrustBadge(
+              // Inert, like the fediverse marker: the card's own tap goes to the profile.
+              score: trustScoreOf(profile) ?? 0,
+              size: "xs",
+            )
+            AccountBadge(isFederated: profile.isFederated, kind: profile.kind, size: 13)
+          }) : none,
+          bio: (profile?.bio ? profile?.bio : none),
+          stats: profile ? [
+            {
+              label: String(localized: "profile.followers", defaultValue: "Followers"),
+              value: formatCompactNumber(profile.followersCount ?? 0),
+            },
+            {
+              label: String(localized: "profile.following", defaultValue: "Following"),
+              value: formatCompactNumber(profile.followingCount ?? 0),
+            },
+          ] : none,
+          action: profile?.id ? (FollowButton(
+            userId: profile.id,
+            username: profile.username || username,
+            size: "sm",
+          )) : none,
+          onPressProfile: handlePressProfile,
+          footer: activity.count > 0 ? (VStack(spacing: .xs) {
+            Text(String(localized: "profile.activity", defaultValue: "Activity")).textStyle(.muted)
+            // 119 days is 18 columns at 11px + 3px gaps: 249px, inside the
+            //                                  card's 256px content width.
+            ActivityHeatmap(
+              data: activity,
+              endDate: formatDateInput(Date.now),
+              numDays: 119,
+              cellSize: 11,
+              gap: 3,
+            )
+          }) : none,
+        )
+      }
+    }
+  }
+}

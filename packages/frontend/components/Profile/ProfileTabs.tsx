@@ -33,7 +33,7 @@ import type { FeedType, MentionJobPosting } from '@mention/shared-types';
 import type { ProfileTabsProps } from './types';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Button } from '@oxy.so/bloom/button';
 import { useReselectReloadKey } from '@/hooks/useReselectReloadKey';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
@@ -380,12 +380,12 @@ const ProfileFeeds = memo(function ProfileFeeds({
   }
 
   if (feeds.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.feeds.empty', { defaultValue: 'No feeds yet' })}
-        illustration="discover"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.feeds.empty', { defaultValue: 'No feeds yet' }),
+        illustration: 'discover',
+        containerStyle: { minHeight: 200 },
+      }),
     );
   }
 
@@ -491,15 +491,15 @@ const ProfileJobs = memo(function ProfileJobs({
         </Button>
       )}
 
-      {jobs.length === 0 ? (
-        <EmptyState
-          title={t('profile.jobs.empty', { defaultValue: 'No jobs yet' })}
-          illustration="work"
-          containerStyle={{ minHeight: 200 }}
-        />
-      ) : (
-        jobs.map((job) => toElement(OrganizationJobRow({ job }), job.id))
-      )}
+      {jobs.length === 0
+        ? toElement(
+            EmptyState({
+              title: t('profile.jobs.empty', { defaultValue: 'No jobs yet' }),
+              illustration: 'work',
+              containerStyle: { minHeight: 200 },
+            }),
+          )
+        : jobs.map((job) => toElement(OrganizationJobRow({ job }), job.id))}
     </View>
   );
 });
@@ -558,12 +558,12 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
   }
 
   if (packs.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' })}
-        illustration="collections"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' }),
+        illustration: 'collections',
+        containerStyle: { minHeight: 200 },
+      }),
     );
   }
 
@@ -633,12 +633,12 @@ const ProfileLists = memo(function ProfileLists({
   }
 
   if (lists.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.lists.empty', { defaultValue: 'No lists yet' })}
-        illustration="collections"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.lists.empty', { defaultValue: 'No lists yet' }),
+        illustration: 'collections',
+        containerStyle: { minHeight: 200 },
+      }),
     );
   }
 

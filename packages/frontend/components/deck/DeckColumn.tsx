@@ -1,4 +1,4 @@
-import { EmptyStateArt } from '@/components/common/EmptyState';
+import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy';
@@ -219,7 +219,7 @@ function DeckColumnContent() {
           onError={reportBoundaryError}
           resetKey={navigation.entry.key}
           emptyState={{
-            illustration: <EmptyStateArt name="unavailable" compact />,
+            illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
             action: { label: t('common.retry'), onPress: retryFailedDeckRoutes },
           }}
         >
