@@ -10,9 +10,10 @@ name: Android release
 # - `release`: the React Native app (Expo build), app config `version` 2.x, on Play's
 #   internal testing track, with public per-ABI APKs on the GitHub release.
 # - `release-native`: Mention with no React Native (Bloom's Kotlin/Compose host from `.bloom`,
-#   `bloomc build android --target native --store`), as `org.mention.app`, on Play's closed
-#   testing track `alpha` ("Closed testing - Alpha", the owner's testers list), with no public
-#   APK. Its version is Package.bloom's `app: App(version:, build:)`.
+#   `bloomc build android --target native --store`), as `org.mention.app`, on Play's open
+#   testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews
+#   each release), with no APK on the GitHub release: testers get every update from Play. Its
+#   version is Package.bloom's `app: App(version:, build:)`.
 #
 # Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch for both apps. The
 # native app starts at 3.0.0 (3000000), above everything Play holds for org.mention.app (the
@@ -34,8 +35,8 @@ on:
       native-track:
         description: The native app's Play track (`none` builds and archives on seldon only).
         type: choice
-        options: [alpha, none]
-        default: alpha
+        options: [beta, none]
+        default: beta
 
 permissions:
   contents: read
@@ -57,6 +58,6 @@ jobs:
     with:
       app-dir: packages/frontend
       builder: bloom-native
-      play-track: ${{ inputs.native-track || 'alpha' }}
+      play-track: ${{ inputs.native-track || 'beta' }}
       public-apks: false
       expect-package: org.mention.app
