@@ -509,7 +509,8 @@ test('homepage raw head advertises a real JPEG and transfers ownership on profil
   expect(head).toContain('property="og:image:width" content="1280"');
   expect(head).toContain('property="og:image:height" content="720"');
   expect(head).toContain('property="og:image:type" content="image/jpeg"');
-  const imageAlt = 'Two people in conversation around a large blue Mention logo.';
+  const imageAlt =
+    'A large blue Mention logo painted on a neighborhood square during a street market.';
   expect(head).toContain(`property="og:image:alt" content="${imageAlt}"`);
   expect(head).toContain(`name="twitter:image:alt" content="${imageAlt}"`);
   expect(head).toContain('name="twitter:card" content="summary_large_image"');
