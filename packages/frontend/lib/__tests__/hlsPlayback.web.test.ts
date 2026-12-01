@@ -33,6 +33,7 @@ interface MockDecoder {
 }
 const mockHlsInstances: MockDecoder[] = [];
 const mockImportDecoder = jest.fn();
+const mockAttachMedia = jest.fn<void, [MockDecoder]>();
 jest.mock('hls.js', () => {
   mockImportDecoder();
   return {
@@ -41,7 +42,7 @@ jest.mock('hls.js', () => {
       static Events: { ERROR: string } = { ERROR: 'error' };
       url?: string;
       private onError?: (event: string, data: { fatal: boolean }) => void;
-      attachMedia = jest.fn();
+      attachMedia = jest.fn(() => mockAttachMedia(this));
       loadSource = jest.fn((source: string) => {
         this.url = source;
       });
@@ -88,6 +89,7 @@ afterEach(async () => {
     for (const renderer of mounted.splice(0)) renderer.unmount();
   });
   mockHlsInstances.length = 0;
+  mockAttachMedia.mockReset();
   delete (window as { ManagedMediaSource?: unknown }).ManagedMediaSource;
 });
 
@@ -361,6 +363,39 @@ describe('HLS decoder lifetime and demand', () => {
     expect(decoder.destroy).toHaveBeenCalledTimes(1);
     expect(probe.element.play).not.toHaveBeenCalled();
     expect(probe.element.getAttribute('src')).toBeNull();
+  });
+
+  it.each([new Error('MediaSource attachment failed'), 'MediaSource attachment failed'])(
+    'cleans up when setup throws %s and stops listening for load demand',
+    async (failure) => {
+      mockAttachMedia.mockImplementationOnce(() => {
+        throw failure;
+      });
+      const probe = await mountDecoder(LADDER, true);
+      const decoder = mockHlsInstances[0];
+
+      expect(decoder.destroy).toHaveBeenCalledTimes(1);
+      expect(decoder.loadSource).not.toHaveBeenCalled();
+      expect(decoder.startLoad).not.toHaveBeenCalled();
+
+      await probe.update({ loading: false });
+      await probe.update({ loading: true });
+      expect(mockHlsInstances).toHaveLength(1);
+      expect(decoder.stopLoad).not.toHaveBeenCalled();
+      await probe.unmount();
+      expect(decoder.destroy).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('uses the progressive source if a fatal error arrives during attachment', async () => {
+    mockAttachMedia.mockImplementationOnce((decoder) => decoder.emitError(true));
+    const probe = await mountDecoder(LADDER, true, ORIGINAL);
+    const decoder = mockHlsInstances[0];
+
+    expect(decoder.destroy).toHaveBeenCalledTimes(1);
+    expect(decoder.loadSource).not.toHaveBeenCalled();
+    expect(decoder.startLoad).not.toHaveBeenCalled();
+    expect(probe.element.src).toBe(ORIGINAL);
   });
 });
 
