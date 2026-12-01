@@ -110,6 +110,7 @@ public struct MentionApp: View {
     )
     .primaryAction(composeGlyph, "New Post", "write")
     .drawer(.reveal)
+    .gutter(.sm)
     .navigationSidebar(
       Sidebar()
         .surface(.plain)
