@@ -439,7 +439,7 @@ struct PostArticleCard: View {
     }
     .padding(.all, .lg)
     .frame(width: .full, minHeight: ITEM_ARTICLE_MIN)
-    .background(.surface)
+    .background(.card)
     .border(.border, .thin)
     .corner("14")
     .onPress { onPress() }
@@ -460,7 +460,7 @@ struct PostPollCard: View {
         .leading("20px")
         .padding(.all, .md)
         .frame(width: .full)
-        .background(.surface)
+        .background(.card)
         .border(.border, .thin)
         .corner(.sm)
         .padding(.bottom, .sm)
@@ -551,6 +551,25 @@ struct PostNoteCard: View {
   }
 }
 
+/// Where a card the caller does not draw yet would be: one bordered row that opens the post.
+struct PostCardFallback: View {
+  let onOpen: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.externalLink).size("14").foregroundStyle(.muted)
+      Text(String(localized: "post.openPost", defaultValue: "Open the post"))
+      .font(.sm)
+      .foregroundStyle(.primary)
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .border(.border, .thin)
+    .corner(.lg)
+    .onPress { onOpen() }
+  }
+}
+
 /// A quote whose subject cannot be shown: one muted card, no target named.
 struct PostQuoteGone: View {
   var body: some View {
@@ -624,6 +643,8 @@ struct PostWarningGate: View {
       .corner(.lg)
       .padding(.top, .xxs)
       .onPress { onToggle() }
+      // The card spans the column (`flex-row` across it): "Show" at its end.
+      .alignSelf(.stretch)
     }
   }
 }
@@ -815,6 +836,10 @@ public struct PostItem: View, Equatable {
   var onArticle: (String) -> Void = { _ in }
   /// "About this note" on a community note.
   var onNoteAbout: () -> Void = {}
+  /// The cards that read their own data (PollCard, HomiioCaseCard, VibbrEventCard, the podcast's,
+  /// CommerceCard, the embed's): the caller draws them for the post. Without one, the row says where
+  /// the card is (a link that opens the post), never nothing.
+  var card: ((HydratedPost) -> View)? = none
   /// The quoted post's ⋯ (its own menu), by the quoted post's id.
   var onQuoteMenu: (String) -> Void = { _ in }
 
@@ -953,6 +978,13 @@ public struct PostItem: View, Equatable {
                 )
               } else if let link = row.link {
                 PostLinkCard(link: link, onPress: { onLink(link.url) })
+              }
+              if row.fetchesCard {
+                if let draw = card {
+                  draw(post)
+                } else {
+                  PostCardFallback(onOpen: { onOpen(row.id) })
+                }
               }
               if let article = row.article {
                 PostArticleCard(

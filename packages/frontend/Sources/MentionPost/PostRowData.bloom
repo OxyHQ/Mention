@@ -381,6 +381,9 @@ struct ItemData: Equatable {
   var poll: PollData? = none
   /// The live poll's id: drawn by the caller's card (PollCard), else the fallback.
   var pollId: String? = none
+  /// The post carries a card that reads its own data (a Homiio case, a Vibbr event, a podcast, a
+  /// shop item, an event, a room, a job, a live poll): the caller's `card` draws it.
+  var fetchesCard: Bool = false
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
   var isEdited: Bool = false
@@ -425,6 +428,7 @@ struct ItemData: Equatable {
       a.article?.articleId == b.article?.articleId &&
       a.article?.title == b.article?.title &&
       a.pollId == b.pollId &&
+      a.fetchesCard == b.fetchesCard &&
       a.poll?.question == b.poll?.question &&
       a.isEdited == b.isEdited &&
       a.isBoost == b.isBoost &&
@@ -502,6 +506,15 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
   row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
   row.link = card
   row.pollId = shown.content.pollId
+  let a = shown.attachments
+  row.fetchesCard = a.homiioCase != none ||
+    a.vibbrEvent != none ||
+    a.podcast != none ||
+    a.event != none ||
+    a.room != none ||
+    a.job != none ||
+    !(a.commerce ?? shown.content.commerce ?? []).isEmpty ||
+    shown.content.pollId != none
   row.poll = shown.attachments.poll ?? shown.content.poll
   // PostAttachmentsRow draws an article with a title or a body.
   if let article = shown.attachments.article ?? shown.content.article {
