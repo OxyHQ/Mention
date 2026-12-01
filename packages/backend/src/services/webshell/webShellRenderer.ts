@@ -95,7 +95,8 @@ export function mapHomepageOg(): OgData {
     imageWidth: 1280,
     imageHeight: 720,
     imageType: 'image/jpeg',
-    imageAlt: 'A large blue Mention logo painted on a neighborhood square during a street market.',
+    imageAlt:
+      'Illustration of friends and a dog gathered around the Mention logo under a blue sky.',
   };
 }
 

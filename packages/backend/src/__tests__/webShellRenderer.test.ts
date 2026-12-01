@@ -776,7 +776,7 @@ describe('homepage social preview', () => {
     const image = readFileSync(resolve(__dirname, '../../../frontend/public/og-image.jpg'));
     expect([...image.subarray(0, 3)]).toEqual([255, 216, 255]);
     expect(createHash('sha256').update(image).digest('hex')).toBe(
-      'b81af6bfb88bd962106df251ea7d51cdcf17878257b5bef3dc7d30ca34be3aef',
+      'dd40609c5f18f558fd6ff4f50667bbc8eb7315fe6c6119f082de3c1a2720aaed',
     );
   });
 

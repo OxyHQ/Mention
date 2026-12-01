@@ -35,7 +35,7 @@ const defaultSEO = {
   siteName: 'Mention',
   twitterHandle: '@mention',
   type: 'website' as const,
-  imageAlt: 'A large blue Mention logo painted on a neighborhood square during a street market.',
+  imageAlt: 'Illustration of friends and a dog gathered around the Mention logo under a blue sky.',
 };
 
 /**
