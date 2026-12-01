@@ -60,7 +60,7 @@ public struct StarterPackCard: View {
         .total(pack.totalMembers ?? pack.memberCount)
         .ringColor(.card)
       } else {
-        IconCircle(.rocket2).frame(width: "4xl", height: "4xl")
+        IconCircle(.rocket2).frame(width: "4xl", height: "4xl").corner("10")
       }
       VStack(spacing: .xxs) {
         Text(pack.name).font(.headline).weight(.semibold).leading("20px").lines(2)
