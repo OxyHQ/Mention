@@ -1,0 +1,111 @@
+// Text as `LinkifiedText` segments it (`components/common/LinkifiedText.tsx`), as pure Bloom: the
+// same file on the web and on Android. Addresses open outside; mentions, hashtags and cashtags
+// open the app's own paths. A post's body (MentionPost's PostItem) and a profile's bio draw it.
+
+/// A run of text: plain (`kind` empty), an address (`url`, `href` the address), a place of the app
+/// (`route`, `href` its path: `/@name`, `/hashtag/tag`, `/search/$TAG`), or a caller's own kind
+/// (`more`, a "Read more" at the end).
+public struct LinkRun: Equatable {
+  public let text: String
+  public var kind: String = ""
+  public var href: String = ""
+}
+
+/// A character a handle runs on (`@name`, `@name@host.social`), a tag's, or a cashtag's.
+func linkRunsOn(_ c: Character, _ sigil: Character) -> Bool {
+  if c.isLetter || c.isNumber || c == "_" { return true }
+  if sigil == "@" { return c == "." || c == "-" || c == "@" }
+  return false
+}
+
+/// The punctuation a link or a handle does not end on (`trimUrlTrailingPunctuation`).
+func linkTrailing(_ c: Character) -> Bool {
+  c == "." ||
+    c == "," ||
+    c == "!" ||
+    c == "?" ||
+    c == ":" ||
+    c == ";" ||
+    c == ")" ||
+    c == "'" ||
+    c == "\"" ||
+    c == "-"
+}
+
+/// `text`'s runs as `LinkifiedText` segments it: addresses (`url`, opened outside), mentions,
+/// tags and cashtags (`route`, the app's paths), the rest plain.
+public func linkifyRuns(_ text: String) -> [LinkRun] {
+  var out: [LinkRun] = []
+  var plain = ""
+  let chars = text.characters
+  let n = chars.count
+  var i = 0
+  while i < n {
+    let c = chars[i]
+    let starts = i == 0 || chars[i - 1].isWhitespace || chars[i - 1] == "("
+    if starts && (c == "@" || c == "#" || c == "$") {
+      var j = i + 1
+      var word = ""
+      while j < n && linkRunsOn(chars[j], c) {
+        word = word + chars[j]
+        j = j + 1
+      }
+      while word.count > 0 && linkTrailing(word.characters.last ?? "") { word = word.dropLast() }
+      let lettered = (word.characters.first ?? "").isLetter
+      if word.count > 0 && (c != "$" || lettered) {
+        if !plain.isEmpty { out.append(LinkRun(text: plain)) }
+        plain = ""
+        let href = c == "@" ? "/@\(word)" : (c == "#" ? "/hashtag/\(word)" : "/search/$\(word)")
+        out.append(LinkRun(text: "\(c)\(word)", kind: "route", href: href))
+        i = i + 1 + word.characters.count
+        continue
+      }
+    }
+    if starts && c == "h" {
+      var probe = ""
+      var k = i
+      while k < n && k < i + 8 {
+        probe = probe + chars[k]
+        k = k + 1
+      }
+      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
+        var j = i
+        var link = ""
+        while j < n && !chars[j].isWhitespace {
+          link = link + chars[j]
+          j = j + 1
+        }
+        while link.count > 0 && linkTrailing(link.characters.last ?? "") { link = link.dropLast() }
+        if !plain.isEmpty { out.append(LinkRun(text: plain)) }
+        plain = ""
+        out.append(LinkRun(text: link, kind: "url", href: link))
+        i = i + link.characters.count
+        continue
+      }
+    }
+    plain = plain + c
+    i = i + 1
+  }
+  if !plain.isEmpty { out.append(LinkRun(text: plain)) }
+  return out
+}
+
+/// Runs as one text at a post body's 15/20 (`PostContentText`, the bio's too): every run with a
+/// kind in the primary ink, pressable; the rest plain.
+public struct LinkifiedText: View, Equatable {
+  let runs: [LinkRun]
+  let onRun: (LinkRun) -> Void
+
+  var body: some View {
+    Text(
+      ..runs.map {
+        r in
+        r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+      },
+    )
+    .font(.md)
+    .leading("20px")
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs }
+}
