@@ -50,10 +50,9 @@ export function getClassifiedScores(post: RankablePost): PostClassificationScore
  * Stage-B AI form. Returns `[]` when neither is present so every topic signal is
  * NEUTRAL for a topic-less post — the feed never empties when topics are absent.
  *
- * Both shapes expose the `name` readers need; only `topicRefs` carries
- * `topicId`, so topicId-based personalization naturally no-ops on slug-only
- * posts (just like an unresolved registry entry). This is the single
- * normalization point: the rest of the ranking code reads one list.
+ * Both shapes expose `name` for name-based signals such as weighted affinity.
+ * Only `topicRefs` can carry `topicId`, which gives those signals another way
+ * to match a registry-linked preference. Ranking signals read this one list.
  */
 export function getCanonicalTopics(
   post: RankablePost,
