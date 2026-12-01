@@ -1,0 +1,24 @@
+import { useMentionSettings } from "@/context/MentionSettingsContext"
+import { useRouter } from "@/lib/navigation/router"
+
+/// The web address of a settings page. Settings content belongs to the shared
+/// modal: this opens it on `page` and leaves the address. On native a settings
+/// link never reaches this view; `app/+native-intent.tsx` intercepts it (see
+/// `settingsRoutes.ts`).
+///
+/// A route draws it as its whole screen: `SettingsRoute(page: "privacy")`.
+public struct SettingsRoute: View {
+  let page: String
+  let { open } = useMentionSettings()
+  let router = useRouter()
+
+  var body: some View {
+    VStack()
+    // Once per page, as the TS factory's `handled` ref did: a new `open` or
+    // `router` identity does not open the modal again.
+    .task(id: page) {
+      open(page == "account" ? none : page)
+      if router.canGoBack() { router.back() } else { router.replace("/") }
+    }
+  }
+}
