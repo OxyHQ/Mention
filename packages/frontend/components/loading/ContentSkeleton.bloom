@@ -19,12 +19,18 @@ private let sk = defineTokens(
       "85%": "85%",
       "88%": "88%",
       "94%": "94%",
-      // The screen's own height on the web (Bloom's Screen sets the variable).
-      screenViewport: "var(--bloom-screen-viewport-height)",
     },
     corner: { "5": 5 },
   },
 )
+
+#if os(web)
+/// The screen's own height on the web (Bloom's Screen sets the variable). A CSS variable, so web
+/// only: Kotlin has no such length, and native placeholders take a fixed minimum instead.
+private let skScreen = defineTokens(
+  { length: { screenViewport: "var(--bloom-screen-viewport-height)" } },
+)
+#endif
 
 /// Mention content anatomy; Bloom owns animation, accessibility and responsive layout.
 public struct FeedSkeleton: View {
@@ -271,7 +277,9 @@ public struct VideoSkeleton: View {
     .frame(width: .full)
     .flex("1")
     .when("native") { v in v.frame(minHeight: "384") }
-    .when("web") { v in v.frame(minHeight: sk.length.screenViewport) }
+    #if os(web)
+    .frame(minHeight: skScreen.length.screenViewport)
+    #endif
   }
 }
 
