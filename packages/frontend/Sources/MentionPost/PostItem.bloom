@@ -43,6 +43,8 @@ let THREAD_PAD = 4.0
 let AVATAR = 36.0
 let THREAD_LINE = 2.0
 let THREAD_GAP = 4.0
+/// The lane chip's widest (PostLaneChip's `MAX_CHIP_WIDTH`).
+let LANE_MAX = 140.0
 /// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `AVATAR_OFFSET`).
 let BLOCK_INSET = 16.0
 
@@ -64,6 +66,13 @@ struct PostNameLine: View, Equatable {
   let author: RowAuthor
   let time: String
   var edited: Bool = false
+  /// A private mention: the lock after the edited mark.
+  var locked: Bool = false
+  /// The lane chip's words (`› Lane`), after the marks; none: no chip.
+  var lane: String? = none
+  /// The chip opens the lane's tab (a `tab` lane only).
+  var laneOpens: Bool = false
+  var onLane: () -> Void = {}
   var boost: Bool = false
   /// The name opens the author's profile, as UserName's link does (not in a quote card, whose
   /// press opens the quote).
@@ -96,6 +105,17 @@ struct PostNameLine: View, Equatable {
       .lineLimit(1)
       .padding(.leading, .sm)
       if edited { Icon(.pencil).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
+      if locked { Icon(.lock).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
+      // PostLaneChip: muted, one line, at most 140 wide, the first thing on the line to give way.
+      if let chip = lane {
+        if laneOpens {
+          Text(chip).font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).frame(maxWidth: LANE_MAX)
+            .shrink(.first).padding(.leading, .sm).onPress { onLane() }
+        } else {
+          Text(chip).font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).frame(maxWidth: LANE_MAX)
+            .shrink(.first).padding(.leading, .sm)
+        }
+      }
       if boost { Icon(.repeat2).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
     }
   }
@@ -104,6 +124,9 @@ struct PostNameLine: View, Equatable {
     a.author == b.author &&
       a.time == b.time &&
       a.edited == b.edited &&
+      a.locked == b.locked &&
+      a.lane == b.lane &&
+      a.laneOpens == b.laneOpens &&
       a.boost == b.boost &&
       a.nameOpens == b.nameOpens
   }
@@ -552,6 +575,8 @@ public struct PostItem: View, Equatable {
   var now: Date? = none
   /// The whole body, with no "Read more" (Post detail).
   var full: Bool = false
+  /// The feed this row is in (`lane|<id>`: the lane's own tab, where its chip is not drawn).
+  var feedDescriptor: String? = none
   /// A post opened: this one, its quote, its parent ("Replying to").
   let onOpen: (String) -> Void
   /// A person opened: the author, the reposter, the parent's author. The caller routes by `kind`
@@ -592,6 +617,7 @@ public struct PostItem: View, Equatable {
       (row.pinned ? 1 : 0) +
       (row.replyTo == none && !row.replyUnknown ? 0 : 1)
     let top = thread.fromAbove ? THREAD_PAD : ROW_PAD
+    let chip = row.lane.flatMap { l in feedDescriptor == "lane|\(l.id)" ? none : l }
     // A closed warning stands for the body and everything under it.
     let closed = !row.warning.isEmpty && !warningOpen
     HStack(alignment: .top, spacing: .none) {
@@ -639,6 +665,10 @@ public struct PostItem: View, Equatable {
               author: row.author,
               time: row.time,
               edited: row.isEdited,
+              locked: row.isPrivate,
+              lane: chip.map { "› \($0.name)" },
+              laneOpens: chip?.displayMode == .tab && !row.author.handle.isEmpty,
+              onLane: { onLink("/@\(row.author.handle)/lane/\(chip?.id ?? "")") },
               boost: row.isBoost,
               nameOpens: true,
               onName: { onProfile(row.user) },
@@ -734,9 +764,12 @@ public struct PostItem: View, Equatable {
       a.post.engagement.reposts == b.post.engagement.reposts &&
       a.post.engagement.replies == b.post.engagement.replies &&
       a.post.engagement.saves == b.post.engagement.saves &&
+      a.post.lane?.id == b.post.lane?.id &&
+      a.post.repost?.originalPost?.id == b.post.repost?.originalPost?.id &&
       a.thread == b.thread &&
       a.muted == b.muted &&
       a.full == b.full &&
-      a.now == b.now
+      a.now == b.now &&
+      a.feedDescriptor == b.feedDescriptor
   }
 }
