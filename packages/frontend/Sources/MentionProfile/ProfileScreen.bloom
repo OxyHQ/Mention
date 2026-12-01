@@ -79,6 +79,9 @@ public struct ProfileScreen: View {
   /// Open another tab as the host's own route (the web's `/@handle/<tab>`). None: the screen
   /// switches its list in place (Android).
   var onSelectTab: ((String) -> Void)? = none
+  /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
+  /// with Lanes. None: no Lanes tab.
+  var onManageLanes: (() -> Void)? = none
   /// An account category's label in the reader's language (the web's Oxy locales); none draws no
   /// category line.
   var categoryLabel: ((String) -> String?)? = none
@@ -139,11 +142,20 @@ public struct ProfileScreen: View {
   @State private var top: String? = none
   /// A pull to refresh is reading the page again.
   @State private var refreshing: Bool = false
+  /// The publisher's lanes that have a tab, spliced into the strip after Posts.
+  @State private var lanes: [ProfileLane] = []
 
-  func active() -> String { chosen ?? tab ?? "posts" }
+  /// The tab shown: one chosen in place, else the route's lane (`lane:<id>`) or tab, else posts.
+  func active() -> String {
+    if let key = chosen { return key }
+    if let lane = laneId { return profileLaneTabKey(lane) }
+    return tab ?? "posts"
+  }
 
-  /// The host draws this tab (`tabView:` has a view for it).
-  func hostTab(_ key: String) -> Bool { tabView != none && hostTabs.contains(key) }
+  /// The host draws this tab (`tabView:` has a view for it); a lane's tab is its posts tab.
+  func hostTab(_ key: String) -> Bool {
+    tabView != none && hostTabs.contains(profileTabSurface(key))
+  }
 
   /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
@@ -162,8 +174,15 @@ public struct ProfileScreen: View {
   /// The account's posts are kept from this reader: a private profile that isn't theirs.
   func isHidden() -> Bool { isPrivate() && !isOwn() }
 
+  /// The strip (`buildProfileTabDescriptors`): Likes on the reader's own profile or when the
+  /// account shows them, the lanes after Posts, and Lanes at the end of the reader's own.
   func tabs() -> [ProfileTabItem] {
-    profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
+    profileTabs(
+      kind: user?.kind,
+      showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
+      lanes: lanes,
+      manageLanes: isOwn() && onManageLanes != none,
+    )
   }
 
   /// The next page of the active tab's posts, or its first when the tab changed (`fresh`). A grid
@@ -179,13 +198,14 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
     let grid = profileGridTabs.contains(filter)
-    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isHidden()) || hostTab(filter) {
+    let feed = profileFeedTabs.contains(profileTabSurface(filter))
+    if (!feed && !grid) || (hidden ?? isHidden()) || hostTab(filter) {
       return
     }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
-      let source = fresh ? filter : paging
+      let source = fresh ? profileTabSurface(filter) : paging
       var page = grid ? try await profileMediaPage(
         client,
         account.id,
@@ -196,17 +216,17 @@ public struct ProfileScreen: View {
         account.id,
         source,
         after: fresh ? none : next,
-        lane: source == "posts" ? laneId : none,
+        lane: source == "posts" ? profileTabLane(filter) : none,
       )
-      var feed = source
+      var paged = source
       if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(client, account.id, "posts", limit: 60)
-        feed = "posts"
+        paged = "posts"
       }
       if (key ?? active()) == filter {
         posts = fresh ? page.posts : posts + page.posts
         postsTab = filter
-        paging = feed
+        paging = paged
         next = page.nextCursor
         ended = page.nextCursor == none
       }
@@ -252,7 +272,6 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     if (tab ?? active()) != "posts" ||
       hostTab("posts") ||
-      laneId != none ||
       (hidden ?? isHidden()) ||
       (pinnedRead && !again) {
       return
@@ -293,6 +312,8 @@ public struct ProfileScreen: View {
       await readPinned(read: found, tab: active(), hidden: hidden, again: again)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden, open: open)
+      // The lanes' tabs, after the tab's first page: a federated account has none here.
+      lanes = profileIsFederated(found) ? [] : await profileLanes(api, found.id)
     } catch {
       if !open, HTTPError.cast(error)?.status == 401, client.headers["Authorization"] != none {
         await readProfile(again: again, open: true)
@@ -318,6 +339,11 @@ public struct ProfileScreen: View {
   }
 
   func select(_ key: String) {
+    // Lanes is a place, not a tab: the reader's lane management.
+    if key == PROFILE_MANAGE_LANES {
+      if let manage = onManageLanes { manage() }
+      return
+    }
     // The tab shown, pressed again (or its stat): back to its top, the strip pinned.
     if key == active() {
       jumpToStrip()
@@ -360,7 +386,7 @@ public struct ProfileScreen: View {
       }
     } else if hostTab(key) {
       out.append(ProfileRow(id: "\u{0}host:\(key)", host: key))
-    } else if !profileFeedTabs.contains(key) && !profileGridTabs.contains(key) {
+    } else if !profileFeedTabs.contains(profileTabSurface(key)) && !profileGridTabs.contains(key) {
       out
       .append(
         ProfileRow(
