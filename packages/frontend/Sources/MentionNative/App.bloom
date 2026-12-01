@@ -6,6 +6,7 @@
 import FeedIsland
 import MentionPost
 import MentionProfile
+import MentionSearch
 import MentionTypes
 import PostDetailIsland
 import VideosIsland
@@ -36,6 +37,12 @@ public enum Route: Routable {
   // A person's profile and their connections (native-screens-profile-1); `/@user` once `@path` lands.
   case profile(username: String, tab: String?)
   case connections(username: String, list: String)
+  // A feed, a list or a starter pack Search, Explore or a profile opens (on mention.org until native).
+  case feed(id: String)
+  case list(id: String)
+  case starterPack(id: String)
+  // A web address the app has no screen for: the same page on mention.org.
+  case web(path: String)
   // The signed-out footer's account entry.
   case signIn
 }
@@ -79,7 +86,7 @@ public struct MentionApp: View {
             .replacesBottomBar()
         case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
         case .p(let id): PostScreen(id: id).footer { SignInBanner() }.replacesBottomBar()
-        case .explore: ComingScreen(title: "Explore", path: "/explore")
+        case .explore(let tab): ExploreScreen(tab: tab, onOpen: { link in open(link) })
         case .watch: ComingScreen(title: "Watch", path: "/watch")
         case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
         case .channels: ComingScreen(title: "Channels", path: "/channels")
@@ -87,7 +94,7 @@ public struct MentionApp: View {
         case .feeds: ComingScreen(title: "Feeds", path: "/feeds")
         case .lists: ComingScreen(title: "Lists", path: "/lists")
         case .settings: ComingScreen(title: "Settings", path: "/settings")
-        case .search: ComingScreen(title: "Search", path: "/search")
+        case .search(let query): SearchScreen(initialQuery: query ?? "", onOpen: { link in open(link) })
         case .t(let name): ComingScreen(title: name, path: "/t/\(name)")
         case .hashtag(let tag): ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
         case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
@@ -100,6 +107,7 @@ public struct MentionApp: View {
             onSignIn: { push(Route.signIn) },
             onBack: { dismiss() },
             onOpen: { id in push(Route.p(id: id)) },
+            onPlace: { path in place(path) },
           )
           .footer { SignInBanner() }
           .replacesBottomBar()
@@ -113,6 +121,10 @@ public struct MentionApp: View {
           )
           .footer { SignInBanner() }
           .replacesBottomBar()
+        case .feed(let id): ComingScreen(title: "Feed", path: "/feeds/\(id)")
+        case .list(let id): ComingScreen(title: "List", path: "/lists/\(id)")
+        case .starterPack(let id): ComingScreen(title: "Starter pack", path: "/starter-packs/\(id)")
+        case .web(let path): ComingScreen(title: "Mention", path: path)
         case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
         }
       }
@@ -152,6 +164,53 @@ public struct MentionApp: View {
           SidebarFooter()
         }
     )
+  }
+}
+
+/// Where Search and Explore send the reader (MentionSearch's `MentionLink`), as the app's route; a
+/// place with no native screen yet is its own route, which opens it on mention.org.
+func open(_ link: MentionLink) {
+  switch link {
+  case let .profile(handle, isChannel):
+    if isChannel {
+      push(Route.channels)
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  case let .topic(name): push(Route.t(name: name))
+  case let .hashtag(tag): push(Route.hashtag(tag: tag))
+  case .trendGraph: push(Route.trendGraph)
+  case let .search(query): push(Route.search(query: query))
+  case let .explore(tab): replace(Route.explore(tab: tab))
+  case let .feed(id): push(Route.feed(id: id))
+  case let .list(id): push(Route.list(id: id))
+  case let .starterPack(id): push(Route.starterPack(id: id))
+  }
+}
+
+/// A web path a profile names (a card's place, a bio's mention, tag or cashtag) as the app's route:
+/// `/@handle`, `/hashtag/tag`, `/search/q`, `/feeds/id`, `/lists/id`, `/starter-packs/id`; any other
+/// path is the same page on mention.org.
+func place(_ path: String) {
+  let parts = path.components(separatedBy: "/").filter { !$0.isEmpty }
+  guard let head = parts.first else {
+    push(Route.web(path: path))
+    return
+  }
+  if parts.count == 1 && head.hasPrefix("@") {
+    push(Route.profile(username: String(head.dropFirst()), tab: none))
+  } else if parts.count == 2 && head == "hashtag" {
+    push(Route.hashtag(tag: parts[1]))
+  } else if parts.count == 2 && head == "search" {
+    push(Route.search(query: parts[1]))
+  } else if parts.count == 2 && head == "feeds" {
+    push(Route.feed(id: parts[1]))
+  } else if parts.count == 2 && head == "lists" {
+    push(Route.list(id: parts[1]))
+  } else if parts.count == 2 && head == "starter-packs" {
+    push(Route.starterPack(id: parts[1]))
+  } else {
+    push(Route.web(path: path))
   }
 }
 
