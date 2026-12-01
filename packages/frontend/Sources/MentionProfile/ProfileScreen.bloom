@@ -14,6 +14,8 @@ struct ProfileRow: Identifiable, Equatable {
   var note: String? = none
   /// A row of the media grid.
   var cells: [ProfileMediaCell]? = none
+  /// A row of the Videos tab's cards.
+  var videos: [ProfileVideoEntry]? = none
   /// A tab still to come: the same place on mention.org.
   var web: String? = none
   /// A card of the Feeds, Lists or Starter Packs tab.
@@ -226,10 +228,26 @@ public struct ProfileScreen: View {
             "\n\(why)",
         ),
       )
+    } else if postsTab == key && key == "videos" {
+      let videos = profileVideoEntries(posts)
+      if !videos.isEmpty { out.append(ProfileRow(id: "\u{0}videos-top")) }
+      var i = 0
+      while i < videos.count {
+        let end = min(i + PROFILE_VIDEO_COLUMNS, videos.count)
+        out.append(ProfileRow(id: "videos:\(i)", videos: Array(videos[i..<end])))
+        i = end
+      }
+      if videos.isEmpty && ended {
+        out
+        .append(
+          ProfileRow(
+            id: "\u{0}note",
+            note: String(localized: "profile.videos.empty.title", defaultValue: "No videos yet"),
+          ),
+        )
+      }
     } else if postsTab == key && profileGridTabs.contains(key) {
-      let grid = profileMediaRows(
-        key == "videos" ? profileVideoCells(posts) : profileMediaCells(posts),
-      )
+      let grid = profileMediaRows(profileMediaCells(posts))
       for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
       if grid.isEmpty && ended {
         out
@@ -380,6 +398,11 @@ struct ProfileListCell: View {
       ProfileCollectionSkeleton(tab: tab)
     } else if let cells = item.cells {
       ProfileMediaRow(cells: cells, onOpen: onOpen)
+    } else if let videos = item.videos {
+      ProfileVideoRow(videos: videos, onPlace: onPlace)
+    } else if item.id == "\u{0}videos-top" {
+      // The 12 above the first cards (VideosGrid's `h-3` header).
+      VStack(spacing: .none) {}.frame(height: .md)
     } else if let note = item.note {
       VStack(alignment: .leading, spacing: .md) {
         Text(note).font(.md).foregroundStyle(.muted)
