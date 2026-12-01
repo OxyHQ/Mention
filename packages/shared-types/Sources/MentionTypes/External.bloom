@@ -21,15 +21,15 @@ public struct AvatarCharacter: Codable {
 }
 
 /// `Document` of @clarity.surf/sdk/dist/types.d.ts: until its owner's Bloom module exists.
-public struct Document: Codable {
+public struct Document: Codable, Identifiable {
     public var id: String
     public var canonicalUrl: String
     public var requestedUrl: String? = none
     public var title: String? = none
     public var description: String? = none
     public var content: String? = none
-    public var type: DocumentType
-    public var status: DocumentStatus
+    public var type: String
+    public var status: String
     public var language: String? = none
     public var publisher: String? = none
   /// Bylines the page states (JSON-LD, OpenGraph, `<meta name="author">`) or its oEmbed author.
@@ -61,40 +61,7 @@ public struct Author: Codable {
 
 /// `CitationEvidence` of @clarity.surf/sdk/dist/types.d.ts: until its owner's Bloom module exists.
 public struct CitationEvidence: Codable {
-    public var source: CitationEvidenceSource
+    public var source: String
     public var selector: String? = none
     public var extractedAt: String
-}
-
-public enum DocumentType: String, Codable, CaseIterable {
-  case product
-  case other
-  case article
-  case event
-  case job
-  case news
-  case page
-  case video
-  case recipe
-  case profile
-  case documentation
-}
-
-public enum DocumentStatus: String, Codable, CaseIterable {
-  case failed
-  case discovered
-  case fetching
-  case extracted
-  case indexed
-  case blocked
-  case removed
-}
-
-public enum CitationEvidenceSource: String, Codable, CaseIterable {
-  case html
-  case jsonLd = "json_ld"
-  case microdata
-  case feed
-  case sitemap
-  case http
 }

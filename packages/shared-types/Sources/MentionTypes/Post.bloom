@@ -1,7 +1,7 @@
 // Generated from `src/post.ts` by scripts/generateBloomTypes.mjs: do not edit.
 
 /// Bounded public identity carried beside legacy URL-only member facepiles.
-public struct AvatarIdentitySummary: Codable {
+public struct AvatarIdentitySummary: Codable, Identifiable {
     public var id: String
     public var username: String? = none
   /// Canonical structured name; render `name.displayName` directly when present.
@@ -24,7 +24,7 @@ public struct AvatarIdentitySummary: Codable {
   /// and which this file already imports from — restating the union here would
   /// be a second definition free to drift from the one the server validates
   /// against.
-    public var kind: AvatarIdentitySummaryKind? = none
+    public var kind: String? = none
   /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
     public var character: AvatarCharacter? = none
   /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
@@ -41,7 +41,7 @@ public struct AvatarIdentitySummaryFederation: Codable {
     public var actorId: String? = none
 }
 
-public struct HydratedPost: Codable {
+public struct HydratedPost: Codable, Identifiable {
     public var originalPost: HydratedPostSummary? = none // null on the wire
     public var quotedPost: HydratedPostSummary? = none // null on the wire
   /// A quote's subject cannot be shown. Reveals no target identity or reason.
@@ -108,7 +108,7 @@ public struct HydratedPost: Codable {
     public var communityNote: CommunityNoteSummary? = none
 }
 
-public struct HydratedPostSummary: Codable {
+public struct HydratedPostSummary: Codable, Identifiable {
     public var id: String
     public var content: PostContent
     public var attachments: PostAttachmentBundle
@@ -170,7 +170,7 @@ public let MAX_POST_COLLABORATORS = 5
 /// Maximum authored text length for each post rendition.
 public let MAX_POST_TEXT_LENGTH = 25000
 
-public struct MediaItem: Codable {
+public struct MediaItem: Codable, Identifiable {
     public var id: String
     public var type: MediaItemType
   /// Accessibility description (alt text) for images, authored by the post creator
@@ -277,7 +277,7 @@ public struct PostPodcastContent: Codable {
 /// A degraded/unresolvable author is represented with an EMPTY `username` and a
 /// neutral `name.displayName: 'Unknown user'` (see `degradedActorSummary`), which
 /// suppresses the `@handle` line and the profile link (the ghost-handle rule).
-public struct PostUser: Codable {
+public struct PostUser: Codable, Identifiable {
     public var id: String
     public var username: String? = none
   /// Canonical structured name; render `name.displayName` directly when present.
@@ -305,7 +305,7 @@ public struct PostUser: Codable {
   /// and which this file already imports from — restating the union here would
   /// be a second definition free to drift from the one the server validates
   /// against.
-    public var kind: PostUserKind? = none
+    public var kind: String? = none
   /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
     public var character: AvatarCharacter? = none
   /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
@@ -426,7 +426,7 @@ public struct PostAttachmentBundle: Codable {
     public var job: PostJobContent? = none
 }
 
-public struct HydratedAuthor: Codable {
+public struct HydratedAuthor: Codable, Identifiable {
     public var role: PostBylineRole
     public var status: PostAuthorStatus
     public var id: String
@@ -456,7 +456,7 @@ public struct HydratedAuthor: Codable {
   /// and which this file already imports from — restating the union here would
   /// be a second definition free to drift from the one the server validates
   /// against.
-    public var kind: HydratedAuthorKind? = none
+    public var kind: String? = none
   /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
     public var character: AvatarCharacter? = none
   /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
@@ -693,8 +693,8 @@ public enum PostBylineRole: String, Codable, CaseIterable {
 }
 
 public enum PostAuthorStatus: String, Codable, CaseIterable {
-  case pending
   case accepted
+  case pending
   case declined
   case stopped
 }
@@ -776,10 +776,10 @@ public enum PostVariantSource: String, Codable, CaseIterable {
 }
 
 public enum PostAttachmentType: String, Codable, CaseIterable {
-  case location
   case media
   case poll
   case article
+  case location
   case sources
   case event
   case room
@@ -788,15 +788,6 @@ public enum PostAttachmentType: String, Codable, CaseIterable {
   case vibbrEvent
   case job
   case commerce
-}
-
-public enum AvatarIdentitySummaryKind: String, Codable, CaseIterable {
-  case personal
-  case organization
-  case project
-  case bot
-  case channel
-  case community
 }
 
 public enum MediaItemType: String, Codable, CaseIterable {
@@ -816,24 +807,6 @@ public enum MediaItemWithheld: String, Codable, CaseIterable {
   case blocked
   case deleted
   case trashed
-}
-
-public enum PostUserKind: String, Codable, CaseIterable {
-  case personal
-  case organization
-  case project
-  case bot
-  case channel
-  case community
-}
-
-public enum HydratedAuthorKind: String, Codable, CaseIterable {
-  case personal
-  case organization
-  case project
-  case bot
-  case channel
-  case community
 }
 
 public enum PostRoomContentStatus: String, Codable, CaseIterable {

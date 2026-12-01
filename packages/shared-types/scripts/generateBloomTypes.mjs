@@ -227,7 +227,18 @@ const literalCases = (type) => {
     else if (p.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) continue;
     else return null;
   }
-  return values.length ? values : null;
+  if (!values.length) return null;
+  // A declared union's cases in the order it is written: the checker's order follows type
+  // creation, so an unrelated change would reorder `allCases`.
+  const node = type.aliasSymbol?.declarations?.[0]?.type;
+  if (node && ts.isUnionTypeNode(node)) {
+    const written = node.types
+      .filter((t) => ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal))
+      .map((t) => t.literal.text);
+    if (written.length === values.length && written.every((v) => values.includes(v)))
+      return written;
+  }
+  return values;
 };
 
 // Inline string-literal unions become their own enums, named after the struct and field.
@@ -261,6 +272,17 @@ function inner(type, ctx) {
   if (type.isNumberLiteral()) return 'Double';
   const named = aliasName(type);
   const cases = literalCases(type);
+  // A union of strings an external package owns (clarity's evidence `source`, document types):
+  // its values grow without us, and a closed enum would fail a whole post on a new one (live
+  // `source: "readability"`). It stays an open `String`.
+  const foreignAlias = type.aliasSymbol?.declarations?.[0]?.getSourceFile();
+  if (
+    cases &&
+    (ctx.file === path.join(src, 'external.ts') || (foreignAlias && !ours(foreignAlias)))
+  ) {
+    todo.push(`${ctx.owner}.${ctx.field}: an external union of strings, an open String`);
+    return 'String';
+  }
   if (cases) {
     if (named) {
       want(named);
@@ -398,7 +420,7 @@ function structText(name, type, file, docText) {
       `${fdoc}  ${jsNull ? '@jsNull ' : ''}public var ${fname}: ${text}${opt ? '? = none' : ''}${mark}`,
     );
   }
-  return `${docText}public struct ${name}: Codable {\n${lines.join('\n')}\n}\n`;
+  return `${docText}public struct ${name}: ${conformances(lines)} {\n${lines.join('\n')}\n}\n`;
 }
 
 // A union of object types as one struct: a field every member requires stays required, the rest
@@ -437,7 +459,14 @@ function unionText(name, type, file, docText) {
     const opt = f.optional || f.count < members.length;
     lines.push(`  public var ${fieldName(field)}: ${text}${opt ? '? = none' : ''}`);
   }
-  return `${docText}public struct ${name}: Codable {\n${lines.join('\n')}\n}\n`;
+  return `${docText}public struct ${name}: ${conformances(lines)} {\n${lines.join('\n')}\n}\n`;
+}
+
+// A struct with a required `id` is `Identifiable`: a list of it (Kotlin's VirtualList) needs no wrapper.
+function conformances(lines) {
+  return lines.some((l) => /^\s*(@jsNull )?public var id: [^?]*$/.test(l.split(' //')[0]))
+    ? 'Codable, Identifiable'
+    : 'Codable';
 }
 
 function enumText(name, cases, docText) {

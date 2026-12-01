@@ -23,7 +23,7 @@ public enum MembershipBenefit: String, Codable, CaseIterable {
   case mediaDownload = "media_download"
 }
 
-public struct MembershipCommunity: Codable {
+public struct MembershipCommunity: Codable, Identifiable {
     public var id: String
     public var ownerOxyUserId: String
     public var slug: String
@@ -35,7 +35,7 @@ public struct MembershipCommunity: Codable {
     public var updatedAt: String
 }
 
-public struct MembershipContent: Codable {
+public struct MembershipContent: Codable, Identifiable {
     public var title: String? = none // null on the wire
     public var body: String
     public var parentContentId: String? = none // null on the wire
@@ -50,7 +50,7 @@ public struct MembershipContent: Codable {
     public var createdAt: String
 }
 
-public struct MembershipContentMedia: Codable {
+public struct MembershipContentMedia: Codable, Identifiable {
     public var id: String
     public var mime: String
     public var size: Double
@@ -62,7 +62,7 @@ public struct MembershipContentPoll: Codable {
     public var selectedOptionId: String? = none // null on the wire
 }
 
-public struct MembershipContentPollOptions: Codable {
+public struct MembershipContentPollOptions: Codable, Identifiable {
     public var id: String
     public var text: String
     public var votes: Double
@@ -77,7 +77,7 @@ public struct MembershipLandingResponse: Codable {
     public var paidSubscriptionsAvailable: Bool
 }
 
-public struct MembershipTier: Codable {
+public struct MembershipTier: Codable, Identifiable {
     public var id: String
     public var communityId: String
     public var name: String
@@ -95,7 +95,7 @@ public enum MembershipCommunityState: String, Codable, CaseIterable {
   case suspended
 }
 
-public struct CommunityMembership: Codable {
+public struct CommunityMembership: Codable, Identifiable {
     public var id: String
     public var communityId: String
     public var tierId: String
@@ -116,10 +116,10 @@ public enum MembershipState: String, Codable, CaseIterable {
 }
 
 public enum CreateMembershipContentRequestKind: String, Codable, CaseIterable {
-  case poll
-  case article
   case post
+  case article
   case discussion
+  case poll
 }
 
 public enum MembershipCommunityVisibility: String, Codable, CaseIterable {
@@ -128,10 +128,10 @@ public enum MembershipCommunityVisibility: String, Codable, CaseIterable {
 }
 
 public enum MembershipContentKind: String, Codable, CaseIterable {
-  case poll
-  case article
   case post
+  case article
   case discussion
+  case poll
 }
 
 public enum MembershipTierKind: String, Codable, CaseIterable {

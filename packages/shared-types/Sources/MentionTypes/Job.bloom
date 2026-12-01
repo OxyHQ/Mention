@@ -177,7 +177,7 @@ public enum CurrencyCode: String, Codable, CaseIterable {
 /// applicant's posts, follows, likes, DMs or social graph — only the fields the
 /// applicant explicitly chose to disclose in the consent screen
 /// (`SubmitMentionJobApplicationRequest`). See issue #952 "Applications".
-public struct MentionJobApplication: Codable {
+public struct MentionJobApplication: Codable, Identifiable {
     public var id: String
     public var jobId: String
     public var applicantOxyUserId: String
@@ -211,7 +211,7 @@ public enum MentionJobApplicationStatus: String, Codable, CaseIterable {
 /// this restriction on top of `assertCanPublishAsAccount`'s own kind gate.
 public let MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS: [String] = ["organization", "project"]
 
-public struct MentionJobPosting: Codable {
+public struct MentionJobPosting: Codable, Identifiable {
     public var id: String
   /// The Oxy organization/project account this job is published under.
     public var employerOxyUserId: String
