@@ -134,7 +134,7 @@ public struct ProfileMediaTile: View, Equatable {
         VStack(spacing: .none) {
           HStack(spacing: .none) {
             Spacer()
-            Icon(.stackLine).size(.xs).foregroundStyle(.white).padding(.xs)
+            Icon(.stack).size(.xs).foregroundStyle(.white).padding(.xs)
           }
           Spacer()
         }

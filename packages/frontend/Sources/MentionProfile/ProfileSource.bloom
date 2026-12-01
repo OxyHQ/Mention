@@ -73,6 +73,9 @@ public struct ProfileUser: Codable, Equatable {
   public var links: [String]? = none
   public var linksMetadata: [ProfileLinkMetadata]? = none
   public var _count: ProfileCounts? = none
+  /// The counts some answers carry beside `_count`.
+  public var followersCount: Int? = none
+  public var followingCount: Int? = none
   public var reputationTotal: Int? = none
   /// `personal`, `organization`, `project`, `bot`, `channel`, `community`.
   public var kind: String? = none
@@ -258,6 +261,43 @@ public func profileConnections(
     "/profile/connections/\(userId)/\(list.rawValue)",
     as: ProfileConnectionsPage.self,
     query: query,
+  )
+}
+
+/// What a profile says about the account itself (`profileAccountFacts`): a federated account's
+/// from its origin (`design.remote`), since Oxy only knows when it was imported and whom it follows
+/// here; a local account's from Oxy. A federated count its origin did not report is none (hidden).
+public struct ProfileAccountFacts: Equatable {
+  public var createdAt: String? = none
+  public var followersCount: Int? = none
+  public var followingCount: Int? = none
+  public var postsCount: Int? = none
+}
+
+/// Whether the account lives on another server (`isFederated || type == 'federated'`).
+public func profileIsFederated(_ user: ProfileUser) -> Bool {
+  (user.isFederated ?? false) || user.type == "federated"
+}
+
+/// The account's joined date and counts (`profileAccountFacts`, `useProfileData`'s `postsCount`).
+public func profileAccountFacts(
+  _ user: ProfileUser,
+  _ design: ProfileDesign?,
+) -> ProfileAccountFacts {
+  if profileIsFederated(user) {
+    let remote = design?.remote
+    return ProfileAccountFacts(
+      createdAt: remote?.joinedAt,
+      followersCount: remote?.followersCount,
+      followingCount: remote?.followingCount,
+      postsCount: remote?.postsCount ?? design?.postsCount,
+    )
+  }
+  return ProfileAccountFacts(
+    createdAt: user.createdAt,
+    followersCount: user._count?.followers ?? user.followersCount ?? 0,
+    followingCount: user._count?.following ?? user.followingCount ?? 0,
+    postsCount: design?.postsCount,
   )
 }
 

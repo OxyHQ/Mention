@@ -80,22 +80,23 @@ public struct ProfileContent: View {
   var onAboutPress: (() -> Void)? = none
 
   var body: some View {
+    let facts = profileAccountFacts(user, design)
     VStack(alignment: .leading, spacing: .none) {
       ProfileIdentity(
         name: profileDisplayName(user.name, user.username),
         handle: user.username,
-        isFederated: user.isFederated ?? false,
+        isFederated: profileIsFederated(user),
         followsYou: user.relationship?.followsYou ?? false,
       )
       if !isPrivate || isOwnProfile {
         ProfileStats(
-          followingCount: user._count?.following,
-          followerCount: user._count?.followers,
+          followingCount: facts.followingCount,
+          followerCount: facts.followersCount,
           accountKind: user.kind,
-          postsCount: design?.postsCount ?? 0,
+          postsCount: facts.postsCount ?? 0,
           boostsCount: design?.boostsCount ?? 0,
           repliesCount: design?.repliesCount ?? 0,
-          reputationTotal: design?.reputationTotal ?? user.reputationTotal,
+          reputationTotal: design?.reputationTotal,
           showReplies: showReplies,
           onFollowingPress: onFollowingPress,
           onFollowersPress: onFollowersPress,
@@ -111,7 +112,7 @@ public struct ProfileContent: View {
       }
       ProfileMeta(
         location: user.primaryLocation,
-        createdAt: user.createdAt,
+        createdAt: facts.createdAt,
         onAboutPress: onAboutPress,
       )
     }

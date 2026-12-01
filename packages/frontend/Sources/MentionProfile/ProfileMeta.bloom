@@ -33,7 +33,11 @@ public struct ProfileMeta: View {
           if !createdAt.isEmpty {
             HStack(alignment: .center) {
               Icon(.flower).size(.sm).foreground(.muted)
-              RawText(String(localized: "profile.joined"), " ", formatJoinDate(createdAt))
+              RawText(
+                String(localized: "profile.joined", defaultValue: "Joined"),
+                " ",
+                formatJoinDate(createdAt),
+              )
               .foreground(.muted)
               .font(.md)
               if onAboutPress != none { Icon(.arrowRightS).size(.sm).foreground(.muted) }

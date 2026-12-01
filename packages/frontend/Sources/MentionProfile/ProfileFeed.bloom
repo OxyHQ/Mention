@@ -18,9 +18,14 @@ public struct ProfileFeedPage: Equatable {
   public var nextCursor: String? = none
   /// Items the page carried that did not decode as a `HydratedPost`, left out of `posts`.
   public var skipped: Int = 0
+  /// Why the first of them did not decode (the decoder's path and what it found).
+  public var firstError: String? = none
 
   static func == (a: Self, b: Self) -> Bool {
-    a.posts == b.posts && a.nextCursor == b.nextCursor && a.skipped == b.skipped
+    a.posts == b.posts &&
+      a.nextCursor == b.nextCursor &&
+      a.skipped == b.skipped &&
+      a.firstError == b.firstError
   }
 }
 
@@ -47,10 +52,12 @@ public func profileFeedPage(
   let data = body.object?["data"]?.object
   var page = ProfileFeedPage()
   for item in data?["items"]?.array ?? [] {
-    if let post = try? HydratedPost.decode(item, "HydratedPost") {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
       page.posts.append(ProfilePost(id: post.id, post: post))
-    } else {
+    } catch {
       page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
     }
   }
   let more = data?["hasMore"]?.bool ?? false

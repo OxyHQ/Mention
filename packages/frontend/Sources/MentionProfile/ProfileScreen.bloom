@@ -44,6 +44,10 @@ public struct ProfileScreen: View {
   var onBack: () -> Void = {}
   /// Open a post (a grid cell's).
   var onOpen: (String) -> Void = { _ in }
+  /// Ask Alia about the account (its handle).
+  var onAsk: (String) -> Void = { _ in }
+  /// Share the profile's address.
+  var onShare: (String) -> Void = { _ in }
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -60,8 +64,15 @@ public struct ProfileScreen: View {
   @State private var reading: Bool = false
   /// The feed `next` pages: the tab's, or `posts` when a grid tab's own feed was empty.
   @State private var paging: String = ""
+  /// Why a tab's first page drew nothing though it carried posts (none decoded).
+  @State private var failure: String? = none
 
   func active() -> String { chosen ?? tab ?? "posts" }
+
+  /// The profile on mention.org (`/@handle`).
+  func profileWebURL() -> String {
+    "https://mention.org/@\(user?.username ?? profileHandleKey(username))"
+  }
 
   func isPrivate() -> Bool { design?.privacy?.profileVisibility == "private" }
 
@@ -98,7 +109,10 @@ public struct ProfileScreen: View {
         next = page.nextCursor
         ended = page.nextCursor == none
       }
-      if page.skipped > 0 { print("BLOOM_NATIVE profile skipped \(page.skipped) item(s)") }
+      if page.skipped > 0 {
+        print("BLOOM_NATIVE profile skipped \(page.skipped) item(s): \(page.firstError ?? "")")
+        if page.posts.isEmpty && fresh { failure = page.firstError }
+      }
     } catch {
       print("BLOOM_NATIVE profile posts error \(error.message)")
       ended = true
@@ -126,6 +140,7 @@ public struct ProfileScreen: View {
   func select(_ key: String) {
     if key == active() { return }
     chosen = key
+    failure = none
     posts = []
     postsTab = ""
     next = none
@@ -154,6 +169,18 @@ public struct ProfileScreen: View {
           id: "\u{0}note",
           note: String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon"),
           web: "https://mention.org/@\(user?.username ?? profileHandleKey(username))/\(key)",
+        ),
+      )
+    } else if let why = failure {
+      out
+      .append(
+        ProfileRow(
+          id: "\u{0}note",
+          note: String(
+            localized: "profile.loadFailed",
+            defaultValue: "This profile couldn't be loaded. Check your connection and try again.",
+          ) +
+            "\n\(why)",
         ),
       )
     } else if postsTab == key && profileGridTabs.contains(key) {
@@ -231,6 +258,43 @@ public struct ProfileScreen: View {
       user.map { profileDisplayName($0.name, $0.username) } ?? "@\(profileHandleKey(username))",
     )
     .onBack { onBack() }
+    .toolbar {
+      // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
+      // group of open on its home instance (a federated account) and share.
+      if let account = user {
+        Button(Icon(.sparkling))
+        .label(
+          String(
+            localized: "profile.actions.askAlia",
+            args: ["handle": account.username],
+            defaultValue: "Ask Alia about @{handle}",
+          ),
+        )
+        .onPress { onAsk(account.username) }
+        ButtonGroup {
+          if let actor = account.federation?.actorUri {
+            Button(Icon(.externalLink))
+            .label(
+              String(
+                localized: "profile.actions.openOnInstance",
+                args: ["handle": account.username],
+                defaultValue: "Open @{handle} on their home instance",
+              ),
+            )
+            .onPress { if let url = URL(string: actor) { openURL(url) } }
+          }
+          Button(Icon(.upload2))
+          .label(
+            String(
+              localized: "profile.actions.share",
+              args: ["handle": account.username],
+              defaultValue: "Share @{handle}'s profile",
+            ),
+          )
+          .onPress { onShare(profileWebURL()) }
+        }
+      }
+    }
     .task(id: username) { await readProfile() }
   }
 }
@@ -300,10 +364,8 @@ struct ProfileSummary: View {
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           name: profileDisplayName(user.name, user.username),
           isOwnProfile: false,
+          // Signed out, React Native draws no follow (the header's sign-in banner asks instead).
           hasAccount: true,
-          followButton: Button(String(localized: "common.follow", defaultValue: "Follow"))
-            .tint(.support)
-            .onPress { onSignIn() },
         )
         .padding(.horizontal, .lg)
         ProfileContent(
