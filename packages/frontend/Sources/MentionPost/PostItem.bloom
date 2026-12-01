@@ -109,11 +109,24 @@ struct PostNameLine: View, Equatable {
       // PostLaneChip: muted, one line, at most 140 wide, the first thing on the line to give way.
       if let chip = lane {
         if laneOpens {
-          Text(chip).font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).frame(maxWidth: LANE_MAX)
-            .shrink(.first).padding(.leading, .sm).onPress { onLane() }
+          Text(chip)
+          .font(.md)
+          .leading(.close)
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .frame(maxWidth: LANE_MAX)
+          .shrink(.first)
+          .padding(.leading, .sm)
+          .onPress { onLane() }
         } else {
-          Text(chip).font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).frame(maxWidth: LANE_MAX)
-            .shrink(.first).padding(.leading, .sm)
+          Text(chip)
+          .font(.md)
+          .leading(.close)
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .frame(maxWidth: LANE_MAX)
+          .shrink(.first)
+          .padding(.leading, .sm)
         }
       }
       if boost { Icon(.repeat2).size("14").foregroundStyle(.muted).padding(.leading, .sm) }
