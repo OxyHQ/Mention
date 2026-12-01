@@ -28,7 +28,7 @@ import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal';
 import RegisterPush from '@/components/RegisterPushToken';
 import { PushNotificationOpener } from '@/components/PushNotificationOpener';
 import { AppIconBadge } from '@/components/AppIconBadge';
-import { RealtimePostsBridge } from '@/components/RealtimePostsBridge';
+import { RealtimePostsBridge } from '@/components/RealtimePostsBridge.bloom';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
 import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { RightBar } from '@/components/RightBar';
@@ -217,7 +217,7 @@ export default function AppLayout() {
       {/* Connection loss shows as a Bloom toast — see @oxy.so/bloom/connection-status.
           It replaced an app-local banner that pushed the whole screen down. */}
       <ConnectionStatusToasts />
-      <RealtimePostsBridge />
+      {toElement(RealtimePostsBridge())}
       <RealtimeNotificationsBridge />
       {/* Ungated on purpose: the public socket is what makes trending realtime
           for signed-out visitors, who cannot connect to the two above at all. */}

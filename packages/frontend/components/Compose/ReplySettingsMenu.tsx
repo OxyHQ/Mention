@@ -5,7 +5,11 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
-import { ReplySettingsMenuItems, type ReplySettingsMenuItemsProps } from './ReplySettingsMenuItems';
+import {
+  ReplySettingsMenuItems,
+  type ReplySettingsMenuItemsProps,
+} from './ReplySettingsMenuItems.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface ReplySettingsMenuProps extends ReplySettingsMenuItemsProps {
   /** The control that opens the menu; it receives the press handler. */
@@ -23,7 +27,7 @@ export function ReplySettingsMenu({ children, ...settings }: ReplySettingsMenuPr
         {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent label={t('compose.replySettings.title')}>
-        <ReplySettingsMenuItems {...settings} />
+        {toElement(ReplySettingsMenuItems({ ...settings }))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

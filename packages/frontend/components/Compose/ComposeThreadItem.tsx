@@ -31,7 +31,7 @@ import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
-import ComposeIdentityHeader from '@/components/Compose/ComposeIdentityHeader';
+import { ComposeIdentityHeader } from '@/components/Compose/ComposeIdentityHeader.bloom';
 import InteractionSettingsPills from '@/components/Compose/InteractionSettingsPills';
 import type { ReplyPermission } from '@/components/Compose/replyPermission';
 import type { ThreadItem } from '@/hooks/useThreadManager';
@@ -39,7 +39,7 @@ import type { ComposerMediaItem } from '@/utils/composeUtils';
 import type { MentionTextValue } from '@/utils/mentions';
 
 import { HPAD, BOTTOM_LEFT_PAD } from './composeLayout';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * The exact slice of the composer's stylesheet this row renders with. The
@@ -355,60 +355,67 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
             post will: avatar, display name and handle. In beast mode the avatar
             is also the control that changes them, and this row is the whole
             disclosure of which account the post goes out as. */}
-          <ComposeIdentityHeader
-            publishAs={publishAs}
-            onPressAvatar={handlePublishAsPress}
-            timeSlot={timeSlot}
-          >
-            <MentionTextInput
-              ref={handleTextInputRef}
-              // Same rule as the main composer's input: the colour is the theme's,
-              // never a literal. A hardcoded `#111111` here is what made a thread
-              // reply's own text invisible against the dark background.
-              className="text-foreground"
-              style={styles.threadTextInput}
-              placeholder={t('compose.thread.placeholder')}
-              value={item.text}
-              mentions={item.mentions}
-              onValueChange={handleMentionValueChange}
-              onFocus={handleFocus}
-              multiline
-            />
-            {/* Who this item will address — a thread item is its own post, so it
+          {toElement(
+            ComposeIdentityHeader({
+              children: Embed(
+                <>
+                  <MentionTextInput
+                    ref={handleTextInputRef}
+                    // Same rule as the main composer's input: the colour is the theme's,
+                    // never a literal. A hardcoded `#111111` here is what made a thread
+                    // reply's own text invisible against the dark background.
+                    className="text-foreground"
+                    style={styles.threadTextInput}
+                    placeholder={t('compose.thread.placeholder')}
+                    value={item.text}
+                    mentions={item.mentions}
+                    onValueChange={handleMentionValueChange}
+                    onFocus={handleFocus}
+                    multiline
+                  />
+                  {/* Who this item will address — a thread item is its own post, so it
               carries its own mentions and its own pasted profile links. */}
-            {toElement(
-              ComposeMentionSummary({
-                texts: [item.text, ...variantTexts],
-                mentions: item.mentions,
-              }),
-            )}
-            <View style={styles.toolbarWrapper}>
-              <ComposeToolbar
-                onMediaPress={handleMediaPress}
-                onPollPress={handlePollPress}
-                onLocationPress={handleLocationPress}
-                onGifPress={handleGifPress}
-                onEmojiPress={handleEmojiPress}
-                onSourcesPress={handleSourcesPress}
-                onArticlePress={handleArticlePress}
-                onEventPress={handleEventPress}
-                onRoomPress={handleRoomPress}
-                onCommercePress={onCommercePress ? () => onCommercePress(threadId) : undefined}
-                onPodcastPress={handlePodcastPress}
-                onLanePress={handleLanePress}
-                hasLocation={!!item.location}
-                hasPoll={item.showPollCreator}
-                hasMedia={item.mediaIds.length > 0}
-                hasSources={item.sources.length > 0}
-                hasArticle={itemHasArticle}
-                hasEvent={itemHasEvent}
-                hasRoom={itemHasRoom}
-                hasPodcast={itemHasPodcast}
-                hasLane={Boolean(item.laneId)}
-                disabled={isPosting}
-              />
-            </View>
-          </ComposeIdentityHeader>
+                  {toElement(
+                    ComposeMentionSummary({
+                      texts: [item.text, ...variantTexts],
+                      mentions: item.mentions,
+                    }),
+                  )}
+                  <View style={styles.toolbarWrapper}>
+                    <ComposeToolbar
+                      onMediaPress={handleMediaPress}
+                      onPollPress={handlePollPress}
+                      onLocationPress={handleLocationPress}
+                      onGifPress={handleGifPress}
+                      onEmojiPress={handleEmojiPress}
+                      onSourcesPress={handleSourcesPress}
+                      onArticlePress={handleArticlePress}
+                      onEventPress={handleEventPress}
+                      onRoomPress={handleRoomPress}
+                      onCommercePress={
+                        onCommercePress ? () => onCommercePress(threadId) : undefined
+                      }
+                      onPodcastPress={handlePodcastPress}
+                      onLanePress={handleLanePress}
+                      hasLocation={!!item.location}
+                      hasPoll={item.showPollCreator}
+                      hasMedia={item.mediaIds.length > 0}
+                      hasSources={item.sources.length > 0}
+                      hasArticle={itemHasArticle}
+                      hasEvent={itemHasEvent}
+                      hasRoom={itemHasRoom}
+                      hasPodcast={itemHasPodcast}
+                      hasLane={Boolean(item.laneId)}
+                      disabled={isPosting}
+                    />
+                  </View>
+                </>,
+              ),
+              publishAs,
+              onPressAvatar: handlePublishAsPress,
+              timeSlot: timeSlot ? Embed(<>{timeSlot}</>) : undefined,
+            }),
+          )}
           {/* A sibling of the header rather than a child of it: the button is
             absolutely positioned against this row's own box, and rendering it
             after the header is what puts it above the content it overlaps. */}

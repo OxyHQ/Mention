@@ -144,7 +144,7 @@ import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
 import InteractionSettingsPills from '@/components/Compose/InteractionSettingsPills';
-import ComposeIdentityHeader from '@/components/Compose/ComposeIdentityHeader';
+import { ComposeIdentityHeader } from '@/components/Compose/ComposeIdentityHeader.bloom';
 import ComposeThreadItem from '@/components/Compose/ComposeThreadItem';
 import PublishAsDialog from '@/components/Compose/PublishAsDialog';
 import { publishPostWithRepost } from '@/components/Compose/publishPost';
@@ -213,7 +213,7 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
@@ -3410,59 +3410,66 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         <View className="bg-primary/20" style={styles.itemConnectorLine} />
                       ) : null}
                       <View style={styles.composerWithTimeline}>
-                        <ComposeIdentityHeader
-                          publishAs={effectiveMainPublishAs}
-                          // The byline this post is going to get: with collaborators
-                          // named, the header draws the same avatar cluster and "A and
-                          // B" name row the published post will.
-                          collaborators={collaboratorsEligible ? collaborators : undefined}
-                          onPressAvatar={
-                            mainPublishAsEligible ? handleMainPublishAsPress : undefined
-                          }
-                          timeSlot={scheduleTimeSlot}
-                        >
-                          {effectiveCommunity ? (
-                            <TextInput
-                              className="text-foreground text-[17px] font-semibold py-1"
-                              placeholder={t('compose.community.titlePlaceholder', {
-                                defaultValue: 'Title (optional)',
-                              })}
-                              placeholderTextColor={theme.colors.textSecondary}
-                              value={postTitle}
-                              onChangeText={setPostTitle}
-                              maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
-                              accessibilityLabel={t('compose.community.titleLabel', {
-                                defaultValue: 'Post title',
-                              })}
-                            />
-                          ) : null}
-                          <MentionTextInput
-                            ref={mainTextInputRef}
-                            className="text-foreground"
-                            style={styles.mainTextInput}
-                            placeholder={
-                              replyToPostId
-                                ? t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
-                                : t('compose.placeholder', { defaultValue: "What's new?" })
-                            }
-                            value={postContent}
-                            mentions={mentions}
-                            onValueChange={handleMainMentionValueChange}
-                            onFocus={() => setFocusedItemId('main')}
-                            multiline
-                            autoFocus
-                          />
-                          {/* Who this post will address, including anybody a pasted
+                        {toElement(
+                          ComposeIdentityHeader({
+                            children: Embed(
+                              <>
+                                {effectiveCommunity ? (
+                                  <TextInput
+                                    className="text-foreground text-[17px] font-semibold py-1"
+                                    placeholder={t('compose.community.titlePlaceholder', {
+                                      defaultValue: 'Title (optional)',
+                                    })}
+                                    placeholderTextColor={theme.colors.textSecondary}
+                                    value={postTitle}
+                                    onChangeText={setPostTitle}
+                                    maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
+                                    accessibilityLabel={t('compose.community.titleLabel', {
+                                      defaultValue: 'Post title',
+                                    })}
+                                  />
+                                ) : null}
+                                <MentionTextInput
+                                  ref={mainTextInputRef}
+                                  className="text-foreground"
+                                  style={styles.mainTextInput}
+                                  placeholder={
+                                    replyToPostId
+                                      ? t('compose.replyPlaceholder', {
+                                          defaultValue: 'Post your reply',
+                                        })
+                                      : t('compose.placeholder', { defaultValue: "What's new?" })
+                                  }
+                                  value={postContent}
+                                  mentions={mentions}
+                                  onValueChange={handleMainMentionValueChange}
+                                  onFocus={() => setFocusedItemId('main')}
+                                  multiline
+                                  autoFocus
+                                />
+                                {/* Who this post will address, including anybody a pasted
                         profile link resolves to — the only place that mention is
                         visible, since the body shows their URL. */}
-                          {toElement(
-                            ComposeMentionSummary({
-                              texts: [postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)],
-                              mentions,
-                              isPrivate: isDirect,
-                            }),
-                          )}
-                        </ComposeIdentityHeader>
+                                {toElement(
+                                  ComposeMentionSummary({
+                                    texts: [
+                                      postContent,
+                                      ...variantTextsForItem(variants, MAIN_ITEM_ID),
+                                    ],
+                                    mentions,
+                                    isPrivate: isDirect,
+                                  }),
+                                )}
+                              </>,
+                            ),
+                            publishAs: effectiveMainPublishAs,
+                            collaborators: collaboratorsEligible ? collaborators : undefined,
+                            onPressAvatar: mainPublishAsEligible
+                              ? handleMainPublishAsPress
+                              : undefined,
+                            timeSlot: scheduleTimeSlot,
+                          }),
+                        )}
 
                         {homiioCase ? (
                           <View style={styles.mediaPreviewContainer}>
