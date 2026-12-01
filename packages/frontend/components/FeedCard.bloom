@@ -1,0 +1,136 @@
+// A feed as a card or a flush row (`components/FeedCard.tsx` with no TS), Bluesky's FeedSourceCard
+// layout: the 36 squircle avatar, the name, "Feed by @handle", the description, the stats, and the
+// members' faces on the right. `row` is the full-width variant result lists share with the feed.
+//
+// Hand port beside its TS (lang-mention-34 owns it once gated). Gaps against React, with their
+// owners: the press scale (`PressableScale`) and the web's hover card on the byline.
+
+/// The member faces' diameter, and the skeleton's byline.
+private let feedCardSizes = defineTokens({ avatarSize: { member: 28 }, space: { bylineW: 100 } })
+
+/// A member face, as Bloom's `AvatarGroup` reads one.
+public struct FeedCardFace {
+  public var id: String
+  public var uri: String? = none
+}
+
+/// The counts under the description: topics and profiles, the ones above zero.
+private func feedStats(_ feed: FeedCardData) -> String {
+  var parts: [String] = []
+  if let topics = feed.topicCount, topics > 0 {
+    parts.append("\(topics) \(topics == 1 ? "topic" : "topics")")
+  }
+  if let members = feed.memberCount, members > 0 {
+    parts.append("\(members) \(members == 1 ? "profile" : "profiles")")
+  }
+  return parts.joined(separator: " · ")
+}
+
+/// A feed's creator, as the byline and the avatar read it.
+public struct FeedCardCreator: Equatable {
+  public var username: String = ""
+  public var displayName: String? = none
+  public var avatar: String? = none
+  public var kind: String? = none
+  public var character: String? = none
+  public var color: String? = none
+}
+
+/// What every list of feeds hands `FeedCard` (`FeedCardData`).
+public struct FeedCardData: Equatable {
+  public let id: String
+  public var uri: String? = none
+  public let displayName: String
+  public var description: String? = none
+  public var avatar: String? = none
+  public var creator: FeedCardCreator? = none
+  public var likeCount: Int? = none
+  public var memberCount: Int? = none
+  public var subscriberCount: Int? = none
+  public var topicCount: Int? = none
+  public var memberAvatars: [String]? = none
+}
+
+public struct FeedCard: View {
+  let feed: FeedCardData
+  var onPress: (() -> Unit)? = none
+  /// A control on the right when the feed has no member faces.
+  var headerRight: View? = none
+  var showDescription: Bool = true
+  var showLikes: Bool = false
+  /// `card` (a surface) or `row` (a flush result row).
+  var variant: String = "card"
+
+  var body: some View {
+    let isRow = variant == "row"
+    let stats = feedStats(feed)
+    let faces = (feed.memberAvatars ?? [])
+      .enumerated()
+      .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: uri) }
+    VStack(spacing: isRow ? .xs : .sm) {
+      HStack(spacing: .md) {
+        Avatar(feed.avatar ?? feed.creator?.avatar).size(.lg).shape(.squircle)
+        VStack {
+          Text(feed.displayName).font("14").leading("18px").weight(.semibold).lines(1)
+          if let creator = feed.creator {
+            Text("Feed by @\(creator.username)")
+            .font("14")
+            .leading("18px")
+            .foreground(.muted)
+            .lines(1)
+          }
+        }
+        .flex("1")
+        if !faces.isEmpty {
+          AvatarGroup(faces).size(feedCardSizes.avatarSize.member).max(3)
+        } else if let headerRight {
+          headerRight
+        }
+      }
+      .align(.center)
+      if showDescription, let description = feed.description, !description.isEmpty {
+        Text(description).font("14").leading("20px").foreground(.muted).lines(isRow ? 2 : 3)
+      }
+      if !stats.isEmpty { Text(stats).font("14").leading("18px").foreground(.muted).lines(1) }
+      if showLikes, let likes = feed.likeCount, likes > 0 {
+        Text("Pinned by \(formatCompactNumber(Double(likes))) \(likes == 1 ? "user" : "users")")
+        .font("14")
+        .leading("18px")
+        .weight(.semibold)
+        .foreground(.muted)
+        .lines(1)
+      }
+    }
+    .frame(width: .full)
+    .padding(.horizontal, isRow ? .md : .lg)
+    .padding(.vertical, isRow ? .md : .lg)
+    .background(isRow ? .transparent : .card)
+    .corner(isRow ? .none : .lg)
+    .border(isRow ? .border : .transparent, .thin, .bottom)
+    .role(.button)
+    .testID("feed-\(feed.id)")
+    .onPress { if let onPress { onPress() } else { navigate("/feeds/[id]", id: feed.id)() } }
+  }
+}
+
+/// The loading placeholder in a card's geometry: the avatar, the title, the byline, a line.
+public struct FeedCardSkeleton: View {
+  var body: some View {
+    VStack(spacing: .sm) {
+      HStack(spacing: .md) {
+        Skeleton("circle").frame(width: .lg, height: .lg)
+        VStack(spacing: "6") {
+          Skeleton("text").frame(width: "140")
+          Skeleton("text").frame(width: feedCardSizes.space.bylineW)
+        }
+        .flex("1")
+      }
+      .align(.center)
+      Skeleton("box").frame(width: "3/4", height: "14")
+    }
+    .frame(width: .full)
+    .padding(.all, .lg)
+    .background(.card)
+    .corner(.lg)
+  }
+}

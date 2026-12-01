@@ -1,0 +1,834 @@
+// Search (`app/(app)/search/index.tsx` with no TS): one source for the web (React and the DOM) and
+// Android. The route files hand it the query their address carries (`/search?q=`, `/search/<q>`).
+//
+// ONE column for every state: suggestions (recent searches, trending, the operator chips), results,
+// loading, failure and "no results" are all rows of the same list, so nothing swaps under the
+// keyboard on the first keystroke and the suggestions have no focus-bound lifecycle (no overlay,
+// no `onBlur`: see the TS screen's note on Bluesky's 6b342f61b/92ef1528b).
+//
+// What a signed-out reader gets, as on React: people (Oxy) and the overview's hashtags, feeds,
+// lists and starter packs. Posts and saved are behind the authenticated API, so their tabs show
+// "No results" until the session reaches `.bloom` (de-ts-1); Saved is not offered.
+
+/// Before a keystroke turns into a request.
+private let searchDebounce: Duration = .milliseconds(500)
+
+/// Trending rows offered on the idle screen.
+private let maxIdleTrends = 5
+
+/// Recent searches still offered once the reader types: a shortcut beside live results.
+private let maxTypingRecents = 3
+
+/// How many searches the history keeps (`MAX_SEARCH_HISTORY`).
+private let maxSearchHistory = 10
+
+/// The reader's history, under the TS key for a signed-out viewer (`mention_search_history:anon`).
+private let searchHistoryStore = KeyValueStore(name: "mention")
+private let searchHistoryKey = "mention_search_history:anon"
+
+/// One operator the cheat-sheet offers: what it shows, what a press inserts, its label's key.
+private struct SearchOperatorHint {
+  let operator: String
+  let insert: String
+  let labelKey: String
+  let description: String
+}
+
+private let searchOperators: [SearchOperatorHint] = [
+  SearchOperatorHint(
+    operator: "from:username",
+    insert: "from:",
+    labelKey: "from",
+    description: "Posts by a specific user",
+  ),
+  SearchOperatorHint(
+    operator: "from:me",
+    insert: "from:me",
+    labelKey: "fromMe",
+    description: "Your own posts",
+  ),
+  SearchOperatorHint(
+    operator: "to:username",
+    insert: "to:",
+    labelKey: "to",
+    description: "Posts mentioning a specific user",
+  ),
+  SearchOperatorHint(
+    operator: "to:me",
+    insert: "to:me",
+    labelKey: "toMe",
+    description: "Posts mentioning you",
+  ),
+  SearchOperatorHint(
+    operator: "since:YYYY-MM-DD",
+    insert: "since:",
+    labelKey: "since",
+    description: "Posts after a date",
+  ),
+  SearchOperatorHint(
+    operator: "until:YYYY-MM-DD",
+    insert: "until:",
+    labelKey: "until",
+    description: "Posts before a date",
+  ),
+  SearchOperatorHint(
+    operator: "has:media",
+    insert: "has:media",
+    labelKey: "hasMedia",
+    description: "Posts with media",
+  ),
+  SearchOperatorHint(
+    operator: "has:links",
+    insert: "has:links",
+    labelKey: "hasLinks",
+    description: "Posts with links",
+  ),
+  SearchOperatorHint(
+    operator: "min_likes:N",
+    insert: "min_likes:",
+    labelKey: "min_likes",
+    description: "Minimum likes",
+  ),
+  SearchOperatorHint(
+    operator: "min_reposts:N",
+    insert: "min_reposts:",
+    labelKey: "min_reposts",
+    description: "Minimum boosts",
+  ),
+]
+
+/// The history as stored: one search per line (a search is one trimmed line).
+private func readSearchHistory() -> [String] {
+  guard let text = searchHistoryStore.string(searchHistoryKey) else { return [] }
+  return text.components(separatedBy: "\n").filter { !$0.isEmpty }
+}
+
+private func writeSearchHistory(_ history: [String]) {
+  if history.isEmpty {
+    searchHistoryStore.remove(searchHistoryKey)
+  } else {
+    searchHistoryStore.set(history.joined(separator: "\n"), for: searchHistoryKey)
+  }
+}
+
+/// `@user` or `user@instance` typed as the whole query: a handle worth offering as "Go to"
+/// (`toProfileHandleSuggestion`). A bare word is not one: it is a search.
+private func profileHandleSuggestion(_ raw: String) -> String? {
+  let query = raw.trimmed()
+  let explicit = query.hasPrefix("@")
+  let candidate = explicit ? String(query.dropFirst()) : query
+  guard let pattern = try? Regex(
+    "^[a-zA-Z0-9_.-]{1,64}(?:@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+)?$",
+  ) else { return none }
+  if !pattern.isMatch(candidate) { return none }
+  if !explicit && !candidate.contains("@") { return none }
+  return candidate
+}
+
+/// Recent searches that match what is typed, the query itself left out (`filterRecentSearches`).
+private func filterRecents(_ history: [String], _ query: String, limit: Int) -> [String] {
+  let typed = query.trimmed().lowercased()
+  if typed.isEmpty { return Array(history.prefix(limit)) }
+  return Array(
+    history.filter { $0.lowercased() != typed && $0.lowercased().contains(typed) }.prefix(limit),
+  )
+}
+
+public struct SearchScreen: View {
+  /// The query the address carries; the field starts with it and a new one replaces it.
+  var initialQuery: String = ""
+
+  @Environment(\.locale) private var locale
+
+  @State private var query = ""
+  @State private var committed = ""
+  @State private var activeTab = "all"
+  @State private var history: [String] = []
+  @State private var trends: [Trend] = []
+  @State private var trendsSettled = false
+  @State private var trendsFailed = false
+  @State private var trendsAttempt = 0
+  @State private var results = SearchResults()
+  @State private var nextPage: Int? = none
+  @State private var loading = false
+  @State private var failed = false
+  @State private var attempt = 0
+
+  // MARK: actions
+
+  /// The query the list is for: the debounced text, run once per tab, query and retry.
+  func run(_ term: String) { committed = term.trimmed() }
+
+  func remember(_ term: String) {
+    let trimmed = term.trimmed()
+    if trimmed.isEmpty { return }
+    let next = Array(([trimmed] + history.filter { $0 != trimmed }).prefix(maxSearchHistory))
+    history = next
+    writeSearchHistory(next)
+  }
+
+  func submit() {
+    remember(query)
+    run(query)
+  }
+
+  func clear() {
+    query = ""
+    committed = ""
+  }
+
+  func pickRecent(_ term: String) {
+    query = term
+    remember(term)
+    run(term)
+  }
+
+  func removeRecent(_ term: String) {
+    let next = history.filter { $0 != term }
+    history = next
+    writeSearchHistory(next)
+  }
+
+  func clearHistory() {
+    history = []
+    writeSearchHistory([])
+  }
+
+  func insertOperator(_ insert: String) {
+    let base = query.trimmed()
+    query = base.isEmpty ? insert : "\(base) \(insert)"
+  }
+
+  /// A trend opens where every surface opens it (`useTrendNavigation`): a person's profile, else
+  /// the term's feed; the press is counted on its own.
+  func openTrend(_ trend: Trend, position: Int) {
+    let client = mentionPublicClient(language: locale.identifier)
+    if trend.type == "person" {
+      guard let handle = trendPersonHandle(trend) else { return }
+      reportTrendPress(
+        client: client,
+        type: "person",
+        surface: "search",
+        rank: position,
+        recId: trend.recId,
+      )
+      navigate("/@\(handle)")()
+      return
+    }
+    if trend.text.isBlank { return }
+    reportTrendPress(
+      client: client,
+      type: trend.type,
+      surface: "search",
+      rank: position,
+      recId: trend.recId,
+    )
+    navigate("/t/[name]", name: trend.text)()
+  }
+
+  func openPerson(_ user: SearchUser) {
+    remember(committed)
+    guard let handle = searchUserHandle(user) else { return }
+    navigate("/@\(handle)")()
+  }
+
+  func openHashtag(_ tag: String) {
+    remember(committed)
+    navigate("/hashtag/[tag]", tag: tag)()
+  }
+
+  func openFeed(_ id: String) {
+    remember(committed)
+    navigate("/feeds/[id]", id: id)()
+  }
+
+  func openList(_ id: String) {
+    remember(committed)
+    navigate("/lists/[id]", id: id)()
+  }
+
+  func openStarterPack(_ id: String) {
+    remember(committed)
+    navigate("/starter-packs/[id]", id: id)()
+  }
+
+  /// One page of `tab` for `term`. Posts are auth-only: a signed-out reader gets none.
+  func fetchPage(_ term: String, tab: String, from: Int? = none) async throws -> SearchPage {
+    let language = locale.identifier
+    if tab == "users" { return try await searchPeople(term, offset: from ?? 0, language: language) }
+    if tab == "hashtags" {
+      return try await searchHashtags(term, offset: from ?? 0, language: language)
+    }
+    if tab == "feeds" { return try await searchFeeds(term, offset: from ?? 0, language: language) }
+    if tab == "lists" { return try await searchLists(term, offset: from ?? 0, language: language) }
+    if tab == "starterPacks" {
+      return try await searchStarterPacks(term, page: from ?? 1, language: language)
+    }
+    return SearchPage(results: SearchResults())
+  }
+
+  /// The next page of a single-category tab (the "all" overview has none).
+  func loadMore() async {
+    guard let page = nextPage, activeTab != "all", !committed.isEmpty else { return }
+    do {
+      let more = try await fetchPage(committed, tab: activeTab, from: page)
+      results = SearchResults(
+        users: results.users + more.results.users,
+        hashtags: results.hashtags + more.results.hashtags,
+        feeds: results.feeds + more.results.feeds,
+        lists: results.lists + more.results.lists,
+        starterPacks: results.starterPacks + more.results.starterPacks,
+      )
+      nextPage = more.next
+    } catch { nextPage = none }
+  }
+
+  // MARK: rows
+
+  func sectionHeader(_ title: String, action: String? = none, onAction: () -> Unit = {}) -> View {
+    HStack {
+      Text(title).font(.lg).weight(.bold)
+      if let action {
+        Text(action)
+        .font(.sm)
+        .weight(.semibold)
+        .foreground(.primary)
+        .role(.button)
+        .onPress { onAction() }
+      }
+    }
+    .align(.center)
+    .justify(.between)
+    .padding(.horizontal, .md)
+    .padding(.top, .lg)
+    .padding(.bottom, .sm)
+  }
+
+  func recentRow(_ term: String) -> View {
+    HStack {
+      HStack(spacing: .md) {
+        Icon(.time).foreground(.muted)
+        Text(term).font(.md).lines(1).flex("1")
+      }
+      .align(.center)
+      .flex("1")
+      Button(Icon(.close))
+      .style(.plain)
+      .size(.sm)
+      .label(String(localized: "search.removeRecent", defaultValue: "Remove from recent searches"))
+      .onPress { removeRecent(term) }
+    }
+    .align(.center)
+    .justify(.between)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .border(.border, "0.5", .bottom)
+    .role(.button)
+    .onPress { pickRecent(term) }
+  }
+
+  func chip(_ label: String, onPress: () -> Unit) -> View {
+    Text(label)
+    .font(.xs)
+    .weight(.medium)
+    .foreground(.muted)
+    .padding(.horizontal, .md)
+    .padding(.vertical, "6")
+    .background(.mutedFill)
+    .corner(.full)
+    .role(.button)
+    .onPress { onPress() }
+  }
+
+  func operatorsBlock() -> View {
+    VStack(spacing: .sm) {
+      Text(String(localized: "search.operatorHints", defaultValue: "Search operators"))
+      .font(.xs)
+      .weight(.semibold)
+      .foreground(.muted)
+      HStack(spacing: .sm) {
+        for hint in searchOperators {
+          chip(hint.operator) { insertOperator(hint.insert) }
+          .label(
+            String(localized: "search.operator.\(hint.labelKey)", defaultValue: hint.description),
+          )
+          .id(hint.operator)
+        }
+      }
+      .wrap()
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .lg)
+  }
+
+  func goToProfileRow(_ handle: String) -> View {
+    HStack(spacing: .md) {
+      Icon(.user).foreground(.muted)
+      Text(
+        String(
+          localized: "search.suggestions.goToProfile",
+          args: ["handle": handle],
+          defaultValue: "Go to @{handle}",
+        ),
+      )
+      .font(.md)
+      .lines(1)
+      .flex("1")
+    }
+    .align(.center)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .border(.border, "0.5", .bottom)
+    .role(.button)
+    .onPress { navigate("/@\(handle)")() }
+  }
+
+  func hashtagRow(_ hashtag: SearchHashtag) -> View {
+    HStack {
+      HStack(spacing: .md) {
+        Text("#")
+        .font(.xl)
+        .weight(.bold)
+        .foreground(.primary)
+        .frame(width: .xl, height: .xl)
+        .background("primary/10")
+        .corner(.full)
+        VStack {
+          Text("#\(hashtag.tag)").font(.md).weight(.semibold).lines(1)
+          Text(
+            "\(formatCompactNumber(hashtag.count)) \(String(localized: "search.posts", defaultValue: "posts"))",
+          )
+          .font(.sm)
+          .foreground(.muted)
+          .margin(.top, .xxs)
+        }
+        .flex("1")
+      }
+      .align(.center)
+      .flex("1")
+      Icon(.arrowRightS).foreground(.muted)
+    }
+    .align(.center)
+    .justify(.between)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .border(.border, "0.5", .bottom)
+    .role(.button)
+    .onPress { openHashtag(hashtag.tag) }
+  }
+
+  /// The idle and typing suggestions, above the results.
+  func suggestions(_ isIdle: Bool) -> View {
+    VStack {
+      if isIdle {
+        if !history.isEmpty {
+          sectionHeader(
+            String(localized: "search.recentSearches", defaultValue: "Recent searches"),
+            action: String(localized: "common.clearAll", defaultValue: "Clear all"),
+          ) { clearHistory() }
+          for term in history { recentRow(term).id("recent-\(term)") }
+        }
+        let shownTrends = Array(trends.prefix(maxIdleTrends))
+        if !shownTrends.isEmpty || !trendsSettled || trendsFailed {
+          sectionHeader(String(localized: "discovery.trending", defaultValue: "Trending"))
+          if !shownTrends.isEmpty {
+            for (index, trend) in shownTrends.enumerated() {
+              TrendItemRow(
+                trend: trend,
+                onPress: { pressed in openTrend(pressed, position: index + 1) },
+                size: "large",
+              )
+              .padding(.horizontal, .md)
+              .border(.border, "0.5", .bottom)
+              .id(trend.id)
+            }
+          } else if trendsFailed {
+            EmptyState(
+              String(localized: "error.fetch_trends", defaultValue: "Could not load trends"),
+            )
+            .style(.compact)
+            .action(
+              Button(Text(String(localized: "search.retry", defaultValue: "Retry"))).onPress {
+                trendsAttempt += 1
+              },
+            )
+          } else {
+            VStack {
+              TrendItemRowSkeleton(showBorder: true)
+              TrendItemRowSkeleton()
+            }
+            .padding(.horizontal, .md)
+            .border(.border, "0.5", .bottom)
+          }
+        }
+        operatorsBlock()
+      } else {
+        if let handle = profileHandleSuggestion(query) { goToProfileRow(handle) }
+        let recents = filterRecents(history, query, limit: maxTypingRecents)
+        if !recents.isEmpty {
+          sectionHeader(String(localized: "search.recentSearches", defaultValue: "Recent searches"))
+          for term in recents { recentRow(term).id("recent-\(term)") }
+        }
+      }
+    }
+  }
+
+  /// One section of the results: a header on the "all" tab only, then its rows.
+  func section(_ title: String, visible: Bool, count: Int, rows: () -> View) -> View? {
+    if visible && count > 0 {
+      VStack {
+        if activeTab == "all" { sectionHeader(title) }
+        rows()
+      }
+    }
+  }
+
+  func resultRows() -> View {
+    let isAll = activeTab == "all"
+    VStack {
+      section(
+        String(localized: "search.sections.users", defaultValue: "People"),
+        visible: isAll || activeTab == "users",
+        count: results.users.count,
+      ) {
+        VStack {
+          for user in results.users {
+            ProfileCard(
+              profile: profileCardData(user),
+              onPress: { openPerson(user) },
+              showFollowButton: true,
+            )
+            .id("user-\(user.id)")
+          }
+        }
+      }
+      section(
+        String(localized: "search.sections.feeds", defaultValue: "Feeds"),
+        visible: isAll || activeTab == "feeds",
+        count: results.feeds.count,
+      ) {
+        VStack {
+          for feed in results.feeds {
+            if let data = feedCardData(feed) {
+              FeedCard(feed: data, onPress: { openFeed(data.id) }, variant: "row")
+              .id("feed-\(data.id)")
+            }
+          }
+        }
+      }
+      section(
+        String(localized: "search.sections.hashtags", defaultValue: "Hashtags"),
+        visible: isAll || activeTab == "hashtags",
+        count: results.hashtags.count,
+      ) {
+        VStack {
+          for hashtag in results.hashtags { hashtagRow(hashtag).id("hashtag-\(hashtag.tag)") }
+        }
+      }
+      section(
+        String(localized: "search.sections.lists", defaultValue: "Lists"),
+        visible: isAll || activeTab == "lists",
+        count: results.lists.count,
+      ) {
+        VStack {
+          for list in results.lists {
+            if let data = listCardData(list) {
+              ListCard(list: data, onPress: { openList(data.id) }, variant: "row")
+              .id("list-\(data.id)")
+            }
+          }
+        }
+      }
+      section(
+        String(localized: "search.sections.starterPacks", defaultValue: "Starter Packs"),
+        visible: isAll || activeTab == "starterPacks",
+        count: results.starterPacks.count,
+      ) {
+        VStack {
+          for pack in results.starterPacks {
+            if let data = starterPackCardData(pack) {
+              StarterPackCard(pack: data, onPress: { openStarterPack(data.id) })
+              .padding(.horizontal, .md)
+              .padding(.vertical, .sm)
+              .id("pack-\(data.id)")
+            }
+          }
+        }
+      }
+    }
+  }
+
+  func isEmptyResults() -> Bool {
+    let isAll = activeTab == "all"
+    let users = (isAll || activeTab == "users") && !results.users.isEmpty
+    let feeds = (isAll || activeTab == "feeds") && !results.feeds.isEmpty
+    let tags = (isAll || activeTab == "hashtags") && !results.hashtags.isEmpty
+    let lists = (isAll || activeTab == "lists") && !results.lists.isEmpty
+    let packs = (isAll || activeTab == "starterPacks") && !results.starterPacks.isEmpty
+    return !(users || feeds || tags || lists || packs)
+  }
+
+  /// Loading, failure or "no results", as a row under the suggestions. Idle has none.
+  func statusRow() -> View? {
+    if loading {
+      if activeTab == "users" {
+        VStack {
+          for index in 0..<8 {
+            ProfileCardSkeleton(showFollowButton: true, showDivider: index < 7).id(index)
+          }
+        }
+      } else {
+        VStack { ProgressView().padding(.vertical, .xxxl) }
+      }
+    } else if failed {
+      EmptyState(String(localized: "search.error.title", defaultValue: "Search failed"))
+      .description(
+        String(
+          localized: "search.error.message",
+          defaultValue: "We couldn't complete that search. Check your connection and try again.",
+        ),
+      )
+      .action(
+        Button(Text(String(localized: "search.retry", defaultValue: "Retry"))).onPress {
+          attempt += 1
+        },
+      )
+    } else if isEmptyResults() {
+      EmptyState(String(localized: "search.noResults", defaultValue: "No results found"))
+      .description(
+        String(localized: "search.tryDifferent", defaultValue: "Try searching for something else"),
+      )
+    }
+  }
+
+  var body: some View {
+    let isIdle = query.trimmed().isEmpty
+    let showIntro = isIdle && history.isEmpty && trends.isEmpty && trendsSettled && !trendsFailed
+    VStack {
+      // The field and the tabs stay at the top of the page while it scrolls under them.
+      VStack {
+        Search($query)
+        .label(String(localized: "search.placeholder", defaultValue: "Search..."))
+        .autoFocus()
+        .onSubmit { submit() }
+        .onClearText { clear() }
+        .margin(.horizontal, .lg)
+        .margin(.vertical, .sm)
+        Tabs($activeTab) {
+          TabItem("all", String(localized: "search.tabs.all", defaultValue: "All"))
+          TabItem("posts", String(localized: "search.tabs.posts", defaultValue: "Posts"))
+          TabItem("users", String(localized: "search.tabs.users", defaultValue: "Users"))
+          TabItem("feeds", String(localized: "search.tabs.feeds", defaultValue: "Feeds"))
+          TabItem("hashtags", String(localized: "search.tabs.hashtags", defaultValue: "Hashtags"))
+          TabItem("lists", String(localized: "search.tabs.lists", defaultValue: "Lists"))
+          TabItem(
+            "starterPacks",
+            String(localized: "search.tabs.starterPacks", defaultValue: "Starter Packs"),
+          )
+        }
+        .style(.underline)
+      }
+      .background(.background)
+      .border(.border, .thin, .bottom)
+      .sticky(.top)
+      if showIntro {
+        EmptyState(String(localized: "search.startSearching", defaultValue: "Search Mention"))
+        .description(
+          String(
+            localized: "search.startDescription",
+            defaultValue: "Find people, posts, hashtags, and more",
+          ),
+        )
+      }
+      suggestions(isIdle)
+      if !isIdle {
+        if !loading && !failed { resultRows() }
+        statusRow()
+        if nextPage != none && !loading {
+          Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+          .style(.plain)
+          .size(.sm)
+          .alignSelf(.center)
+          .margin(.vertical, .md)
+          .onPress { Task { await loadMore() } }
+        }
+      }
+    }
+    .padding(.bottom, "64")
+    .task {
+      history = readSearchHistory()
+      if !initialQuery.trimmed().isEmpty {
+        query = initialQuery
+        committed = initialQuery.trimmed()
+      }
+    }
+    // Trending for the idle screen, in the reader's language; "Retry" reads again.
+    .task(id: (locale.identifier, trendsAttempt)) {
+      trendsFailed = false
+      do {
+        let page = try await fetchTrends(
+          client: mentionPublicClient(language: locale.identifier),
+          limit: 10,
+        )
+        trends = page.trends
+      } catch {
+        if isCancelled(error) { return }
+        trendsFailed = true
+      }
+      trendsSettled = true
+    }
+    // Typing commits after a pause; a new keystroke cancels the wait.
+    .task(id: query) {
+      do { try await sleep(for: searchDebounce) } catch { return }
+      run(query)
+    }
+    // The committed query's results for the tab: the "all" tab is people plus the overview, each
+    // section drawn as it lands; a single-category tab is its first page.
+    .task(id: (committed, activeTab, attempt)) {
+      nextPage = none
+      if committed.isEmpty {
+        results = SearchResults()
+        loading = false
+        failed = false
+        return
+      }
+      loading = true
+      failed = false
+      let term = committed
+      let language = locale.identifier
+      do {
+        if activeTab == "all" {
+          var people: [SearchUser] = []
+          var peopleFailed = false
+          do {
+            people = try await searchPeople(
+              term,
+              limit: searchPeopleLimit,
+              language: language,
+            ).results.users
+          } catch {
+            if isCancelled(error) { return }
+            peopleFailed = true
+          }
+          results = SearchResults(users: people)
+          loading = false
+          do {
+            let overview = try await searchOverview(term, language: language)
+            results = SearchResults(
+              users: people,
+              hashtags: overview.hashtags,
+              feeds: overview.feeds,
+              lists: overview.lists,
+              starterPacks: overview.starterPacks,
+            )
+          } catch {
+            if isCancelled(error) { return }
+            // Only a TOTAL failure is an error: one source failing leaves its sections empty.
+            if peopleFailed { failed = true }
+          }
+        } else {
+          let page = try await fetchPage(term, tab: activeTab)
+          results = page.results
+          nextPage = page.next
+        }
+      } catch {
+        if isCancelled(error) { return }
+        failed = true
+      }
+      loading = false
+    }
+    .title(String(localized: "search.title", defaultValue: "Search"))
+    .backLabel(String(localized: "common.back", defaultValue: "Back"))
+  }
+}
+
+// MARK: the cards' data, as the TS screen maps it
+
+private func ownerHandle(_ owner: SearchOwner) -> String { owner.username ?? owner.handle ?? "" }
+
+func profileCardData(_ user: SearchUser) -> ProfileCardData {
+  ProfileCardData(
+    id: user.id,
+    username: user.username,
+    handle: user.handle,
+    displayName: user.name?.displayName,
+    avatar: user.avatar,
+    color: user.color,
+    trustScore: user.trustScore,
+    description: user.description,
+    isFederated: user.isFederated,
+    kind: user.kind,
+    character: user.character,
+    instance: user.instance ?? user.federation?.domain,
+  )
+}
+
+func feedCardData(_ feed: SearchFeed) -> FeedCardData? {
+  let id = feed.id ?? feed._id ?? ""
+  if id.isEmpty { return none }
+  let owner = feed.creator ?? feed.owner
+  return FeedCardData(
+    id: id,
+    uri: feed.uri ?? "feed:\(id)",
+    displayName: feed.title ?? feed.displayName ?? "Untitled Feed",
+    description: feed.description,
+    avatar: feed.avatar,
+    creator: owner.map {
+      FeedCardCreator(
+        username: ownerHandle($0),
+        displayName: $0.name?.displayName,
+        avatar: $0.avatar,
+        kind: $0.kind,
+        character: $0.character,
+        color: $0.color,
+      )
+    },
+    likeCount: feed.likeCount,
+    subscriberCount: feed.subscriberCount ?? feed.memberCount,
+    memberAvatars: feed.memberAvatars,
+  )
+}
+
+func listCardData(_ list: SearchList) -> ListCardData? {
+  let id = list.id ?? list._id ?? ""
+  if id.isEmpty { return none }
+  let owner = list.owner ?? list.createdBy ?? list.creator
+  return ListCardData(
+    id: id,
+    uri: list.uri ?? "list:\(id)",
+    name: list.name ?? list.title ?? "Untitled List",
+    description: list.description,
+    creator: owner.map {
+      ListCardCreator(
+        username: ownerHandle($0),
+        displayName: $0.name?.displayName,
+        avatar: $0.avatar,
+      )
+    },
+    purpose: list.purpose == "modlist" ? "modlist" : "curatelist",
+    itemCount: list.itemCount ?? list.memberCount ?? 0,
+  )
+}
+
+func starterPackCardData(_ pack: SearchStarterPack) -> StarterPackCardData? {
+  let id = pack.id ?? pack._id ?? ""
+  if id.isEmpty { return none }
+  let members = pack.memberCount ?? (pack.memberOxyUserIds ?? []).count
+  return StarterPackCardData(
+    id: id,
+    name: pack.name.isEmpty ? "Untitled Pack" : pack.name,
+    description: pack.description,
+    creator: pack.creator.map {
+      StarterPackCreator(
+        id: $0.id,
+        username: ownerHandle($0),
+        displayName: $0.displayName ?? $0.name?.displayName,
+        avatar: $0.avatar,
+      )
+    },
+    memberCount: members,
+    useCount: pack.useCount ?? 0,
+    memberAvatars: pack.memberAvatars ?? [],
+    totalMembers: members,
+  )
+}

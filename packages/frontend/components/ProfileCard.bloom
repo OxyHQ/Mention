@@ -1,0 +1,191 @@
+// THE person row (`components/ProfileCard.tsx` with no TS): one flat, full-width row with a bottom
+// hairline, shared by every surface that lists people (search, followers, who to follow, members,
+// likes, pokes). Surfaces differ only in the data they map into `ProfileCardData` and the trailing
+// control they hand to `accessory`, never in the row's own markup.
+//
+// Hand port beside its TS (lang-mention-34 owns it once gated). Known gaps against React, each
+// waiting on its owner: the follow button (FollowButton, the session: it draws nothing signed out,
+// which is all `.bloom` has yet), the trust badge (Bloom #1230's `TrustBadge`), and identity edits
+// made this session (`stores/identityUpdates`).
+
+/// The row's avatar diameters (36 small, 44 regular), the identity marker and the skeleton's lines.
+private let profileCardSizes = defineTokens({ avatarSize: { row: 44 }, space: { handleLine: 100 } })
+
+/// A person as a row reads it (`ProfileCardData`).
+public struct ProfileCardData: Equatable {
+  public let id: String
+  /// Local username, no instance suffix.
+  public var username: String? = none
+  /// Already-qualified handle (`user@domain`), for surfaces that only carry one.
+  public var handle: String? = none
+  public var displayName: String? = none
+  public var avatar: String? = none
+  /// The account's colour: the avatar placeholder tint, and the paint of a bot's character.
+  public var color: String? = none
+  public var trustScore: Double? = none
+  public var description: String? = none
+  public var isFederated: Bool? = none
+  /// The Oxy account kind (`personal`, `channel`, `organization`, `bot`…).
+  public var kind: String? = none
+  public var character: String? = none
+  public var instance: String? = none
+}
+
+/// The handle a person row shows and routes by (`getNormalizedUserHandle`): the qualified handle
+/// when the surface has one, else the username, `user@instance` for a federated one.
+public func profileCardHandle(_ profile: ProfileCardData) -> String? {
+  func part(_ value: String?) -> String? {
+    guard let value else { return none }
+    var trimmed = value.trimmed()
+    while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
+    if trimmed.isEmpty || trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#") {
+      return none
+    }
+    return trimmed
+  }
+  if let handle = part(profile.handle) { return handle }
+  guard let username = part(profile.username) else { return none }
+  if profile.isFederated == true, let instance = part(profile.instance), !username.contains("@") {
+    return "\(username)@\(instance)"
+  }
+  return username
+}
+
+/// Where a press on a person goes (`profileHrefForUser`): a local channel opens `/c/`, everyone
+/// else `/@`.
+public func profileCardPath(_ profile: ProfileCardData, handle: String) -> String {
+  if profile.kind == "channel" && profile.isFederated != true { return "/c/\(handle)" }
+  return "/@\(handle)"
+}
+
+/// The identity line (`UserName` at the row's scale): the name and its one identity marker
+/// (remote, else a local channel), the muted `@handle` under it.
+private struct ProfileCardIdentity: View {
+  let name: String?
+  let handle: String?
+  let isFederated: Bool
+  let isChannel: Bool
+
+  var body: some View {
+    VStack(spacing: .xxs) {
+      if let name {
+        HStack(spacing: .xs) {
+          Text(name).font("16").leading("20px").weight(.semibold).lines(1).shrink(.normal)
+          if isFederated {
+            Icon(.fediverse).size("15")
+          } else if isChannel {
+            Icon(.megaphone).size("15")
+          }
+        }
+        .align(.center)
+      }
+      if let handle { Text("@\(handle)").font("14").leading("18px").foreground(.muted).lines(1) }
+    }
+  }
+}
+
+public struct ProfileCard: View {
+  let profile: ProfileCardData
+  /// Overrides the default push to the person's profile.
+  var onPress: (() -> Unit)? = none
+  /// The canonical follow button; it draws nothing for the reader's own row or signed out.
+  var showFollowButton: Bool = false
+  /// Seeds the follow button's state when the row already carries the relationship.
+  var initiallyFollowing: Bool? = none
+  /// Told when the reader follows or unfollows from this row.
+  var onFollowChange: ((Bool) -> Unit)? = none
+  /// An extra muted line under the handle (a poke's time).
+  var meta: String? = none
+  /// A trailing control after the follow button (dismiss, poke).
+  var accessory: View? = none
+  /// The bottom hairline; off for the last row inside an already-bordered container.
+  var showDivider: Bool = true
+  /// `sm` or `md`.
+  var size: String = "md"
+
+  var body: some View {
+    let handle = profileCardHandle(profile)
+    let displayName = profile.displayName?.trimmed()
+    let name: String? = (displayName?.isEmpty ?? true) ? ((handle?.isEmpty ?? true) ? String(
+      localized: "user.unknown",
+      defaultValue: "Unknown user",
+    ) : none) : displayName
+    HStack(spacing: .md) {
+      Avatar(profile.avatar).size(size == "sm" ? .lg : profileCardSizes.avatarSize.row)
+      VStack(spacing: .xxs) {
+        ProfileCardIdentity(
+          name: name ?? handle,
+          handle: name == none ? none : handle,
+          isFederated: profile.isFederated == true,
+          isChannel: profile.kind == "channel" && profile.isFederated != true,
+        )
+        if let meta { Text(meta).font("14").leading("18px").foreground(.muted).lines(1) }
+        if let description = profile.description, !description.isEmpty {
+          Text(description).font("14").leading("20px").foreground(.muted).lines(2)
+        }
+      }
+      .flex("1")
+      if let accessory { HStack(spacing: .md) { accessory }.align(.center) }
+    }
+    .align(.center)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .border(showDivider ? .border : .transparent, "0.5", .bottom)
+    .role(.button)
+    .onPress {
+      if let onPress {
+        onPress()
+      } else if let handle, !handle.isEmpty {
+        navigate(profileCardPath(profile, handle: handle))()
+      }
+    }
+  }
+}
+
+/// The loading placeholder for `ProfileCard`: the row's geometry exactly (padding, hairline, avatar,
+/// two lines, the follow pill), so a list never shifts when the real rows land.
+public struct ProfileCardSkeleton: View {
+  var size: String = "md"
+  /// Reserve the follow button's pill, as the row it stands in for.
+  var showFollowButton: Bool = false
+  var showDivider: Bool = true
+
+  var body: some View {
+    HStack(spacing: .md) {
+      Skeleton("circle")
+      .frame(width: size == "sm" ? "36" : "44", height: size == "sm" ? "36" : "44")
+      VStack(spacing: "6") {
+        Skeleton("text").frame(width: "140").leading("20px")
+        Skeleton("text").frame(width: profileCardSizes.space.handleLine).leading("18px")
+      }
+      .flex("1")
+      if showFollowButton { Skeleton("pill").frame(width: "80", height: .xxxl) }
+    }
+    .align(.center)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .border(showDivider ? .border : .transparent, "0.5", .bottom)
+  }
+}
+
+/// `count` skeleton rows: the loading state of a list of people.
+public struct ProfileCardSkeletonList: View {
+  let count: Int
+  var showFollowButton: Bool = false
+  var showDivider: Bool = true
+  var size: String = "md"
+
+  var body: some View {
+    VStack {
+      for index in 0..<count {
+        // The last row's hairline would double the container's own border.
+        ProfileCardSkeleton(
+          size: size,
+          showFollowButton: showFollowButton,
+          showDivider: showDivider && index < count - 1,
+        )
+        .id(index)
+      }
+    }
+  }
+}
