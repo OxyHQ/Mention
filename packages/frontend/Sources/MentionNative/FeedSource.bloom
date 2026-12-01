@@ -2,8 +2,11 @@ import FeedIsland
 import PostDetailIsland
 
 /// A page of the home feed, as the screen draws it.
-public struct FeedPage: Codable, Equatable {
-  public let posts: [FeedPost]
+public struct FeedPage: Equatable {
+  /// The fixture's rows.
+  public var posts: [FeedPost] = []
+  /// The API's items (the screen maps them, as the reader opens what they hide).
+  public var items: [ApiPost] = []
   /// The next page's cursor; none at the end.
   public var next: String? = none
 }
@@ -47,8 +50,7 @@ public enum FeedSource {
       if let c = cursor { query = query.setting("cursor", c) }
       let answer = try await api.get("/feed/mtn", as: ApiFeedAnswer.self, query: query)
       let got = answer.data
-      let now = Date.now
-      return FeedPage(posts: got.items.map { feedRow($0, now: now) }, next: got.hasMore ? got.nextCursor : none)
+      return FeedPage(items: got.items, next: got.hasMore ? got.nextCursor : none)
     }
   }
 
@@ -58,7 +60,7 @@ public enum FeedSource {
       return try await fixture.get("/post/\(id).json", as: PostPage.self)
     case .api:
       let got = try await api.get("/posts/\(id)", as: ApiPost.self)
-      let row = feedRow(got, now: Date.now)
+      let row = feedRow(got, now: Date.now, full: true)
       let stats = [
         FocalStat(key: "likes", count: row.likes, label: row.likes == 1 ? "like" : "likes"),
         FocalStat(key: "reposts", count: row.reposts, label: row.reposts == 1 ? "repost" : "reposts"),

@@ -1,9 +1,10 @@
 // Mention's API in Bloom: the home feed page (`GET /feed/mtn`) as the server sends it
 // (`HydratedPost`, the fields a row draws), and the row each post is drawn as (`FeedPost`), as
-// `components/Feed/island/feedIslandData.ts`' `islandPost` builds it for the islands. First cut:
-// the author, the body as text, the age, the counts, the reader's state, pictures and reposts.
-// Still to port: the body's links, mentions and tags (`linkified`) and its inline markdown, link
-// cards, quotes, videos, content warnings and sensitive covers, trust badges.
+// `components/Feed/island/feedIslandData.ts`' `islandPost` builds it for the islands: the author,
+// the body's runs (its links, mentions, tags and cashtags, cut with "Read more"), the age, the
+// counts, the reader's state, pictures, a link's card, the quoted post, reposts, the author's
+// content warning and the sensitive-media covers. Still to port: inline markdown, videos, trust
+// badges, the cards of Mention's own kinds (Homiio, Vibbr, Syra, commerce).
 
 import FeedIsland
 
@@ -58,6 +59,19 @@ public struct ApiViewerState: Codable, Equatable {
 public struct ApiMetadata: Codable, Equatable {
   public var createdAt: String? = none
   public var isEdited: Bool? = none
+  /// The author's content warning.
+  public var spoilerText: String? = none
+  public var isSensitive: Bool? = none
+}
+
+/// `ClarityDocument`: a link the server resolved (its card).
+public struct ApiDocument: Codable, Equatable {
+  public var canonicalUrl: String? = none
+  public var requestedUrl: String? = none
+  public var title: String? = none
+  public var publisher: String? = none
+  public var description: String? = none
+  public var imageUrl: String? = none
 }
 
 /// `HydratedPostSummary`: a post, the fields a row draws.
@@ -69,6 +83,7 @@ public struct ApiPostSummary: Codable, Equatable {
   public var engagement: ApiEngagement? = none
   public var viewerState: ApiViewerState? = none
   public var metadata: ApiMetadata? = none
+  public var documents: [ApiDocument]? = none
 }
 
 /// `HydratedRepostContext`: who reposted, and the original.
@@ -86,6 +101,8 @@ public struct ApiPost: Codable, Equatable {
   public var engagement: ApiEngagement? = none
   public var viewerState: ApiViewerState? = none
   public var metadata: ApiMetadata? = none
+  public var documents: [ApiDocument]? = none
+  public var quotedPost: ApiPostSummary? = none
   public var repost: ApiRepost? = none
 }
 
@@ -148,8 +165,118 @@ func ageOf(_ iso: String?, now: Date) -> String {
   return date.formatted(DateFormat.dateTime.month(.abbreviated).day())
 }
 
-/// A picture's rows (`media`): pictures and GIFs at the column's rendition; videos are next.
-func rowMedia(_ items: [ApiMedia]) -> [FeedMedia] {
+/// Mention's body cut (`PostContentText`'s default): the first 280 characters.
+let bodyLimit = 280
+
+/// A character a handle runs on (`@name`, `@name@host.social`), a tag's, or a cashtag's.
+func runsOn(_ c: Character, _ sigil: Character) -> Bool {
+  if c.isLetter || c.isNumber || c == "_" { return true }
+  if sigil == "@" { return c == "." || c == "-" || c == "@" }
+  return false
+}
+
+/// The punctuation a link or a handle does not end on (`trimUrlTrailingPunctuation`).
+func trailing(_ c: Character) -> Bool {
+  c == "." || c == "," || c == "!" || c == "?" || c == ":" || c == ";" || c == ")" || c == "'" || c == "\"" || c == "-"
+}
+
+/// The body's runs as `LinkifiedText` segments it: addresses (`url`, opened outside), mentions,
+/// tags and cashtags (`route`, the app's paths), the rest plain.
+public func linkify(_ text: String) -> [FeedRun] {
+  var out: [FeedRun] = []
+  var plain = ""
+  let chars = text.characters
+  let n = chars.count
+  var i = 0
+  while i < n {
+    let c = chars[i]
+    let starts = i == 0 || chars[i - 1].isWhitespace || chars[i - 1] == "("
+    if starts && (c == "@" || c == "#" || c == "$") {
+      var j = i + 1
+      var word = ""
+      while j < n && runsOn(chars[j], c) {
+        word = word + chars[j]
+        j = j + 1
+      }
+      while word.count > 0 && trailing(word.characters.last ?? "") {
+        word = word.dropLast()
+      }
+      let lettered = (word.characters.first ?? "").isLetter
+      if word.count > 0 && (c != "$" || lettered) {
+        if !plain.isEmpty { out.append(FeedRun(text: plain)) }
+        plain = ""
+        let href = c == "@" ? "/@\(word)" : (c == "#" ? "/hashtag/\(word)" : "/search/$\(word)")
+        out.append(FeedRun(text: "\(c)\(word)", kind: "route", href: href))
+        i = i + 1 + word.characters.count
+        continue
+      }
+    }
+    if starts && c == "h" {
+      var probe = ""
+      var k = i
+      while k < n && k < i + 8 {
+        probe = probe + chars[k]
+        k = k + 1
+      }
+      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
+        var j = i
+        var link = ""
+        while j < n && !chars[j].isWhitespace {
+          link = link + chars[j]
+          j = j + 1
+        }
+        while link.count > 0 && trailing(link.characters.last ?? "") {
+          link = link.dropLast()
+        }
+        if !plain.isEmpty { out.append(FeedRun(text: plain)) }
+        plain = ""
+        out.append(FeedRun(text: link, kind: "url", href: link))
+        i = i + link.characters.count
+        continue
+      }
+    }
+    plain = plain + c
+    i = i + 1
+  }
+  if !plain.isEmpty { out.append(FeedRun(text: plain)) }
+  return out
+}
+
+/// The body cut where the feed cuts it, its runs, and "Read more" when cut (`full`: the whole body,
+/// as a detail page draws it).
+func bodyRuns(_ text: String, full: Bool) -> (String, [FeedRun]) {
+  if full || text.characters.count <= bodyLimit {
+    return (text, linkify(text))
+  }
+  let cut = text.prefix(bodyLimit) + "…"
+  var runs = linkify(cut)
+  runs.append(FeedRun(text: " Read more", kind: "more"))
+  return (cut, runs)
+}
+
+/// The address a link card is for: the body's first address, else the first resolved document.
+func cardOf(_ runs: [FeedRun], _ documents: [ApiDocument]) -> FeedLink? {
+  let firstURL = runs.first(where: { $0.kind == "url" })?.href
+  let document = documents.first(where: { $0.canonicalUrl == firstURL || ($0.requestedUrl != none && $0.requestedUrl == firstURL) })
+    ?? (firstURL == none ? documents.first(where: { $0.canonicalUrl != none }) : none)
+  guard let url = document?.canonicalUrl ?? firstURL else { return none }
+  let parsed = URL.parse(url)
+  let host = (parsed?.host ?? "").droppingPrefix("www.")
+  let path = parsed?.path ?? ""
+  let title = document?.title ?? (host + (path == "/" ? "" : path))
+  let site = (document?.publisher ?? host).uppercased()
+  return FeedLink(
+    url: url,
+    title: title,
+    site: site == title.uppercased() ? "" : site,
+    description: document?.description,
+    image: document?.imageUrl,
+  )
+}
+
+/// A picture's rows (`media`): pictures and GIFs at the column's rendition, each behind the
+/// sensitive cover when `covered` says so; videos are next.
+func rowMedia(_ items: [ApiMedia], covered: (String) -> Bool) -> [FeedMedia] {
   var out: [FeedMedia] = []
   for item in items {
     if item.type == "video" { continue }
@@ -157,15 +284,23 @@ func rowMedia(_ items: [ApiMedia]) -> [FeedMedia] {
     let h = item.height ?? 0.0
     let aspect = w > 0.0 && h > 0.0 ? w / h : 1.5556
     if let url = renderURL(item.url ?? item.id, variant: "w640") {
-      out.append(FeedMedia(kind: item.type == "gif" ? "gif" : "image", url: url, aspect: aspect, key: item.id))
+      out.append(
+        FeedMedia(kind: item.type == "gif" ? "gif" : "image", url: url, aspect: aspect, concealed: covered(item.id), key: item.id),
+      )
     }
   }
   return out
 }
 
-/// `islandPost` (first cut): the row a feed item is drawn as. A repost draws its original, under
-/// the reposter's name.
-public func feedRow(_ item: ApiPost, now: Date) -> FeedPost {
+/// What the reader opened: content warnings by post, sensitive media by key.
+public struct Revealed: Equatable {
+  public var warnings: [String: Bool] = [:]
+  public var media: [String: Bool] = [:]
+}
+
+/// `islandPost`: the row a feed item is drawn as. A repost draws its original, under the
+/// reposter's name. `full`: the whole body (a detail page).
+public func feedRow(_ item: ApiPost, now: Date, revealed: Revealed = Revealed(), full: Bool = false) -> FeedPost {
   var shown = ApiPostSummary(
     id: item.id,
     user: item.user,
@@ -174,6 +309,7 @@ public func feedRow(_ item: ApiPost, now: Date) -> FeedPost {
     engagement: item.engagement,
     viewerState: item.viewerState,
     metadata: item.metadata,
+    documents: item.documents,
   )
   var repostedBy: String? = none
   if let repost = item.repost {
@@ -182,10 +318,13 @@ public func feedRow(_ item: ApiPost, now: Date) -> FeedPost {
       repostedBy = displayName(repost.actor)
     }
   }
-  let text = shown.content?.text ?? ""
-  var row = FeedPost(id: shown.id, author: rowAuthor(shown.user), text: text, time: ageOf(shown.metadata?.createdAt, now: now), warningLabels: WarningLabels())
-  row.runs = text.isEmpty ? [] : [FeedRun(text: text)]
-  row.media = rowMedia(shown.attachments?.media ?? [])
+  let warning = (shown.metadata?.spoilerText ?? "").trimmingStart().trimmingEnd()
+  let open = revealed.warnings[shown.id] ?? false
+  let sensitive = shown.metadata?.isSensitive ?? false
+  let (text, runs) = bodyRuns(shown.content?.text ?? "", full: full)
+  // A closed warning stands for the body and everything under it (React Native sends none of it).
+  let closed = !warning.isEmpty && !open
+  var row = FeedPost(id: shown.id, author: rowAuthor(shown.user), text: closed ? "" : text, time: ageOf(shown.metadata?.createdAt, now: now), warningLabels: WarningLabels())
   row.isEdited = shown.metadata?.isEdited ?? false
   row.isBoost = repostedBy != none
   row.repostedBy = repostedBy
@@ -196,5 +335,23 @@ public func feedRow(_ item: ApiPost, now: Date) -> FeedPost {
   row.isLiked = shown.viewerState?.isLiked ?? false
   row.isReposted = shown.viewerState?.isReposted ?? false
   row.isSaved = shown.viewerState?.isSaved ?? false
+  row.warning = warning
+  row.warningOpen = open
+  if closed { return row }
+  row.runs = runs
+  // A warned or sensitive post's media stays covered until revealed (opening the warning reveals it).
+  let warned = sensitive || !warning.isEmpty
+  row.media = rowMedia(shown.attachments?.media ?? [], covered: { key in warned && !open && !(revealed.media[key] ?? false) })
+  row.link = cardOf(runs, shown.documents ?? [])
+  if let quoted = item.quotedPost {
+    let (qText, _) = bodyRuns(quoted.content?.text ?? "", full: false)
+    row.quote = FeedQuote(
+      id: quoted.id,
+      author: rowAuthor(quoted.user),
+      text: qText,
+      time: ageOf(quoted.metadata?.createdAt, now: now),
+      media: rowMedia(quoted.attachments?.media ?? [], covered: { _ in false }),
+    )
+  }
   return row
 }
