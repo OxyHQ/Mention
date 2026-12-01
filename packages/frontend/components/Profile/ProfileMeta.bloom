@@ -1,13 +1,10 @@
-import { useRouter } from "@/lib/navigation/router"
-import { type Href } from "@/lib/navigation/router"
-
 /// Profile metadata component
 /// Displays location and join date
 public struct ProfileMeta: View {
   var location: String? = none
   var createdAt: String? = none
-  let aboutHref: Href?
-  let router = useRouter()
+  /// The about screen's path (`/@handle/about`, `/c/handle/about`); none draws no chevron and no press.
+  let aboutHref: String?
 
   let hasLocation = (location != none && !location.isEmpty)
   let hasJoinDate = (createdAt != none && !createdAt.isEmpty)
@@ -21,7 +18,7 @@ public struct ProfileMeta: View {
       "Invalid Date")
   }
 
-  func openAbout() { if let aboutHref = aboutHref { router.push(aboutHref) } }
+  func openAbout() { if let aboutHref = aboutHref { navigate(aboutHref)() } }
 
   var body: some View {
     if !(!hasLocation && !hasJoinDate) {
@@ -43,7 +40,7 @@ public struct ProfileMeta: View {
               if let aboutHref = aboutHref { Icon(.arrowRightS).size(.sm).foreground(.muted) }
             }
             .spacing(.xs)
-            .onPress(openAbout)
+            .onPress { openAbout() }
             .disabled(aboutHref == none)
             .pressFade("70")
           }
