@@ -130,11 +130,24 @@ public struct VideosReel: View {
       // and below) under the status bar. "Following" (white at 60%) joins it with the viewer. The
       // sound is the video's: a tap on a muted reel turns it on, as React Native's reel does.
       VStack {
-        HStack(alignment: .center, spacing: .xl) {
-          Text(labels.forYou).font("18").leading("28px").weight(.semibold).foregroundStyle(.white)
+        ZStack {
+          // React Native's header scrim (`scrim="always"`, black, linear falloff): the title reads
+          // over a bright frame. As tall as the header, the status bar's band included.
+          LinearGradient(
+            stops: [
+              Gradient.Stop(color: .black.opacity(0.6), location: 0),
+              Gradient.Stop(color: .clear, location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+          )
+          HStack(alignment: .center, spacing: .xl) {
+            Text(labels.forYou).font("18").leading("28px").weight(.semibold).foregroundStyle(.white)
+          }
+          .padding(.vertical, .sm)
+          .padding(.top, safeArea.top)
+          .padding(.bottom, .xl)
         }
-        .padding(.vertical, .sm)
-        .padding(.top, safeArea.top)
         Spacer()
       }
       if reels.isEmpty && failed {
