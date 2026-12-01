@@ -10,16 +10,16 @@
 import MentionCore
 
 /// What an address plays as (`EmbedPlayerParams`).
-struct ItemEmbed: Equatable {
+public struct ItemEmbed: Equatable {
   /// `EmbedPlayerType`: `youtube_video`, `spotify_song`, ….
-  let kind: String
+  public let kind: String
   /// The provider (`EmbedPlayerSource`): the key of the reader's choice for it.
-  let source: String
+  public let source: String
   /// The player's address; a GIF's picture.
-  let player: String
-  var isGif: Bool = false
+  public let player: String
+  public var isGif: Bool = false
   /// No title and domain under the frame (a GIF, a Short).
-  var hideDetails: Bool = false
+  public var hideDetails: Bool = false
 }
 
 /// The host Twitch's player is told it is framed in (its `parent`): the web origin's.
