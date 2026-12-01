@@ -85,6 +85,7 @@
       "^@oxy.so/bloom/icons$": "<rootDir>/test-support/bloomIcons.js",
       "^@oxy.so/bloom/icons/(.*)$": "<rootDir>/test-support/bloomIcons.js",
       "^@oxy.so/bloom/empty-state$": "<rootDir>/test-support/bloomEmptyState.js",
+      "^@oxy.so/bloom/settings-modal/(rows|fields)$": "<rootDir>/test-support/bloomSettingsModalParts.js",
       "^@oxy.so/bloom/screen$": "<rootDir>/test-support/bloomScreen.js",
       "^@oxy.so/bloom/surfaces$": "<rootDir>/test-support/bloomSurfaces.js",
       "^@oxy.so/bloom/dropdown-menu$": "<rootDir>/test-support/bloomDropdownMenu.js",
