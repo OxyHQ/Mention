@@ -1,0 +1,93 @@
+import { displayNameOrHandle } from "@/utils/displayName"
+import { type PostUser } from "@mention/shared-types"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+
+// Settles once the answer is sent; the buttons stay disabled until then.
+
+public struct CollabAcceptSheet: View {
+  let inviter: PostUser
+  let onAccept: () -> Promise<JSONValue>
+  let onDecline: () -> Promise<JSONValue>
+  let onClose: () -> Unit
+  @State private var loading = false
+  let answer = {
+    send: () -> Promise<JSONValue> in
+    {
+      loading = true
+      defer { loading = false }
+      try await send()
+    }
+  }
+  let inviterHandle = getNormalizedUserHandle(inviter)
+  let inviterName = displayNameOrHandle(
+    inviter.name?.displayName,
+    inviterHandle != none && !inviterHandle.isEmpty ? "@\(inviterHandle)" : "",
+  )
+
+  var body: some View {
+    VStack {
+      RawText(String(localized: "collab.acceptTitle", defaultValue: "Accept invite?"))
+      .foregroundStyle(.foreground)
+      .font(.xl)
+      .leading("28px")
+      .weight(.bold)
+      .textAlign(.center)
+      RawText(
+        String(
+          localized: "collab.acceptSubtitle",
+          args: ["name": "\(inviterName)"],
+          defaultValue: "{name} invited you to collaborate on their post.",
+        ),
+      )
+      .foregroundStyle(.muted)
+      .font(.md)
+      .textAlign(.center)
+      VStack(spacing: .md) {
+        RawText(
+          String(
+            localized: "collab.acceptAttribution",
+            defaultValue: "Your username will be added to this post as a co-author.",
+          ),
+        )
+        .foreground(.foreground)
+        .font(.md)
+        RawText(
+          String(
+            localized: "collab.acceptDistribution",
+            defaultValue: "The post will be shared with your followers and appear on your profile.",
+          ),
+        )
+        .foreground(.foreground)
+        .font(.md)
+        RawText(
+          String(
+            localized: "collab.acceptVisibility",
+            defaultValue: "If any collaborator has a public account, the post is public.",
+          ),
+        )
+        .foreground(.foreground)
+        .font(.md)
+      }
+      VStack(spacing: .sm) {
+        Button(Text(String(localized: "collab.accept", defaultValue: "Accept")))
+        .onPress(answer(onAccept))
+        .disabled(loading)
+        Button(Text(String(localized: "collab.decline", defaultValue: "Decline")))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress(answer(onDecline))
+        .disabled(loading)
+        Button(Text(String(localized: "common.cancel", defaultValue: "Cancel")))
+        .style(.plain)
+        .tint(.neutral)
+        .onPress(onClose)
+        .disabled(loading)
+      }
+      .margin(.top, .sm)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xxxl)
+    .padding(.top, .sm)
+    .spacing(.lg)
+  }
+}

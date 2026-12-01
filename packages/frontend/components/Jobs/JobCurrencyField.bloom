@@ -1,0 +1,43 @@
+import { default as CodePickerDialog } from "./CodePickerDialog"
+import { useJobVocabulary } from "@/utils/jobVocabulary"
+import { type CurrencyCode } from "@mention/shared-types"
+import { CURRENCY_CODES } from "@mention/shared-types/job"
+
+/// A salary currency, picked from `CURRENCY_CODES` — the list Clarity validates against.
+public struct JobCurrencyField: View {
+  let value: CurrencyCode
+  let onChange: (CurrencyCode) -> Unit
+  let vocabulary = useJobVocabulary()
+  @State private var open = false
+
+  let options = CURRENCY_CODES.map { code in ({ code: code, name: vocabulary.currencyName(code) }) }
+  let name = vocabulary.currencyName(value)
+  let title = String(localized: "jobs.create.currency", defaultValue: "Currency")
+
+  var body: some View {
+    VStack {
+      Row(name != none && !name.isEmpty ? "\(value) · \(name)" : value)
+      .onPress { open = true }
+      .subtitle(title)
+      CodePickerDialog(
+        open: open,
+        title: String(localized: "jobs.create.selectCurrency", defaultValue: "Choose a currency"),
+        searchLabel: String(
+          localized: "jobs.create.currencySearchLabel",
+          defaultValue: "Search currencies",
+        ),
+        options: options,
+        selected: value,
+        onSelect: { code in
+          onChange(code)
+          open = false
+        },
+        onClose: { open = false },
+      )
+    }
+    .background(.card)
+    .border(.border, .thin)
+    .corner("14")
+    .clipped()
+  }
+}

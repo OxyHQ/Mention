@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
-import PostLanguageSheet from '@/components/Post/PostLanguageSheet';
+import { PostLanguageSheet } from '@/components/Post/PostLanguageSheet.bloom';
 import type { PostLanguageOption } from '@/utils/postLanguages';
 import { presentSheet } from '@/utils/sheet';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Opens the language picker on the app's surface stack.
@@ -17,15 +18,17 @@ export function usePostLanguagePicker(
   onSelect: (tag: string) => void,
 ): () => void {
   return useCallback(() => {
-    void presentSheet((surface) => (
-      <PostLanguageSheet
-        options={options}
-        activeTag={activeTag}
-        onSelect={(tag) => {
-          surface.dismiss();
-          onSelect(tag);
-        }}
-      />
-    ));
+    void presentSheet((surface) =>
+      toElement(
+        PostLanguageSheet({
+          options,
+          activeTag,
+          onSelect: (tag) => {
+            surface.dismiss();
+            onSelect(tag);
+          },
+        }),
+      ),
+    );
   }, [options, activeTag, onSelect]);
 }
