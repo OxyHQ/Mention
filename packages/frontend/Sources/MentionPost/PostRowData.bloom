@@ -475,6 +475,8 @@ struct ItemData: Equatable {
   var pollId: String? = none
   /// The post's event (`PostAttachmentEvent`), drawn by PostItem from the post itself.
   var event: ItemEvent? = none
+  /// The post's live room (`PostAttachmentRoom`'s compact RoomCard), drawn by PostItem.
+  var room: ItemRoom? = none
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
   var isEdited: Bool = false
@@ -612,6 +614,9 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
     let homiio = (shown.attachments.homiioCase ?? shown.content.homiioCase) != none
     row.event = itemEvent(event, postId: shown.id, homiio: homiio)
   }
+  if let room = shown.attachments.room ?? shown.content.room {
+    row.room = itemRoom(room)
+  }
   row.cells = itemCells(shown, row)
   // PostAttachmentsRow plays the link inline only when it is the row's only item.
   if let link = card {
@@ -669,5 +674,30 @@ func itemEvent(_ event: PostEventContent, postId: String, homiio: Bool) -> ItemE
     .minute(.twoDigits)
     .locale(Locale(identifier: "", hourCycle: .oneToTwelve)),
   )
+  return out
+}
+
+/// A room as its compact card draws it (RoomCard): its title, the line under it, whether it is
+/// live, and the route its press opens.
+public struct ItemRoom: Equatable {
+  public let title: String
+  /// "<n> listening" while live (a post's room carries no listeners: 0), else its status, then
+  /// " · <topic>". RoomCard's words, not localized.
+  public var detail: String = ""
+  public var live: Bool = false
+  /// `/live-rooms/live/<room id>`; empty: none (no press, no chevron).
+  public var route: String = ""
+}
+
+func itemRoom(_ room: PostRoomContent) -> ItemRoom {
+  let status = room.status ?? .scheduled
+  let live = status == .live
+  let topic = room.topic ?? ""
+  // RoomCard writes the status as it is on the wire: `scheduled`, `ended`.
+  let state = live ? "0 listening" : status.rawValue
+  var out = ItemRoom(title: room.title)
+  out.detail = topic.isEmpty ? state : "\(state) · \(topic)"
+  out.live = live
+  out.route = room.roomId.isEmpty ? "" : "/live-rooms/live/\(percentEncoded(room.roomId))"
   return out
 }
