@@ -33,7 +33,8 @@ import type {
   CheckoutScenario,
   PreviewOutcome,
 } from '@/lib/payments/checkoutPreview';
-import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry';
+import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Local memory-only adapter. This file deliberately has no payment, storage or entitlement APIs. */
 export function LocalCheckoutPreview({
@@ -794,13 +795,15 @@ export function LocalCheckoutPreview({
         ]),
       )}
       cardEntry={
-        step === 'card' ? (
-          <LocalCheckoutCardEntry
-            card={draft.card}
-            onCard={chooseCard}
-            onDone={() => continueWithDraft(pendingDraft.current)}
-          />
-        ) : undefined
+        step === 'card'
+          ? toElement(
+              LocalCheckoutCardEntry({
+                card: draft.card,
+                onCard: chooseCard,
+                onDone: () => continueWithDraft(pendingDraft.current),
+              }),
+            )
+          : undefined
       }
     />
   );

@@ -1,0 +1,41 @@
+import { DECK_SOURCES, useDeckSettings, type DeckSource } from "./deckSettings"
+
+public struct DeckAddPanel: View {
+  @State private var open = false
+  @State private var source: DeckSource = "explore"
+  let addPanel = useDeckSettings { state in state.addPanel }
+
+  var body: some View {
+    Group {
+      Button(Icon(.insertColumnRight))
+      .shape(.circle)
+      .style(.outline)
+      .tint(.neutral)
+      .label(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .onPress { open = true }
+      Dialog(
+        VStack {
+          SettingsSelect(
+            String(localized: "deck.source"),
+            $source,
+            DECK_SOURCES.map {
+              value in
+              ({ value: value, label: String(localized: "deck.sources.\(value)") })
+            },
+          )
+          Button(Text(String(localized: "deck.addPanel", defaultValue: "Add panel")))
+          .onPress {
+            addPanel(source)
+            open = false
+          }
+        }
+          .padding(.all, .xl)
+          .spacing(.xl),
+      )
+      .label(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .header({ title: String(localized: "deck.addPanel", defaultValue: "Add panel") })
+      .frame(maxWidth: "480")
+      .presented(Binding(get: open, set: { _ in open = false }))
+    }
+  }
+}

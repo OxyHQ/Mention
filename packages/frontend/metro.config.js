@@ -116,4 +116,10 @@ if (process.env.OXY_LOCAL_CHECKOUT_SOURCES === '1') {
 // transformer and the React Compiler still apply to the TypeScript a `.bloom` module compiles
 // to. Metro resolves `.bloom` modules, and a TS or JS module that does not import
 // `@oxy.so/bloom-language` reaches the wrapped worker unchanged.
-module.exports = require('@oxy.so/bloom-language-compiler/metro').withBloomLanguage(config);
+//
+// The migration mode (`allowTsImports`, Bloom ADR 0002 section 4): Mention is part-way through its
+// port, so its `.bloom` modules still import the TS modules not yet migrated, by path. Jest's
+// transformer and `bloom-lang-dts` (the typecheck) build in the same mode.
+module.exports = require('@oxy.so/bloom-language-compiler/metro').withBloomLanguage(config, {
+  allowTsImports: true,
+});
