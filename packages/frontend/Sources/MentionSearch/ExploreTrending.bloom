@@ -245,6 +245,8 @@ public struct ExploreTrending: View {
               .padding(.horizontal, .lg)
               .padding(.vertical, .sm)
               .background(.surface)
+              // The band spans the list (the TSX heading's View stretches in its column).
+              .frame(width: .full)
               for (index, trend) in section.trends.enumerated() {
                 TrendItemRow(
                   trend: trend,
