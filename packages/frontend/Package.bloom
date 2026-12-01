@@ -8,12 +8,16 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: ".", dependencies: ["MentionCore", "MentionTrends"]),
+    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionTrends"]),
     // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
     // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
     .module("MentionCore"),
     // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the
     // web and for Android (the rail, Explore, Search and the native host list trends with them).
     .module("MentionTrends", dependencies: ["MentionCore"]),
+    // `MentionCards`: the rows that list people, feeds, lists and starter packs (search, explore,
+    // who to follow, a profile's tabs), pure Bloom for the web and for Android. The TSX cards stay
+    // the TS callers' until their adapters land.
+    .module("MentionCards", dependencies: ["MentionCore"]),
   ]
 )
