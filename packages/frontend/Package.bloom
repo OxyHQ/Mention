@@ -31,7 +31,7 @@ let package = Package(
   ),
   targets: [
     // The app's own `.bloom` files, wherever they sit (the batches, ADR 0002).
-    .app("Mention", path: ".", dependencies: ["MentionCore", "MentionProfile", "MentionTypes"]),
+    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionProfile", "MentionSearch", "MentionTypes"]),
     // `FeedIsland`: the feed drawn as a Compose island (Bloom ADR 0003), compiled to Kotlin by the
     // native backend into the build's `:bloom-islands` library. Its sources are pure Bloom.
     .module("FeedIsland", native: .island),
@@ -64,5 +64,11 @@ let package = Package(
     // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
     // app. Its presses are the caller's closures.
     .module("MentionPost", dependencies: ["MentionCore", "MentionTypes"]),
+    // `MentionCards`: the rows that list people, feeds, lists and starter packs (search, explore,
+    // who to follow), pure Bloom for the web and for Android. The TSX cards stay the TS callers'.
+    .module("MentionCards", dependencies: ["MentionCore"]),
+    // `MentionSearch`: Search and Explore, pure Bloom for the web and for Android (the native host
+    // routes `.search` and `.explore` to them).
+    .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionTrends"]),
   ]
 )
