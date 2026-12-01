@@ -597,7 +597,12 @@ struct PostWarningGate: View {
         .background(.background)
         .corner(.full)
         VStack(alignment: .leading, spacing: .xxs) {
-          Text(label.uppercased()).font(.xs).weight(.semibold).foregroundStyle(.muted)
+          Text(label)
+          .font(.xs)
+          .weight(.semibold)
+          .foregroundStyle(.muted)
+          .textCase(.uppercase)
+          .tracking(.wide)
           if !warning.isEmpty {
             Text(warning).font(.md).weight(.semibold).foregroundStyle(.foreground).lineLimit(3)
           }
@@ -922,72 +927,77 @@ public struct PostItem: View, Equatable {
         .onPress { onOpen(row.id) }
         // Across the column, so the ⋯ sits at its end however short the text.
         .alignSelf(.stretch)
-        VStack(alignment: .leading, spacing: .md) {
-          if !closed {
-            if row.media.count == 1 && row.link == none {
-              PostMediaBox(
-                media: row.media[0],
-                concealed: hidden(row, row.media[0]),
-                muted: muted,
-                mutable: true,
-                onMute: { onMute() },
-                onReveal: { reveal(row.media[0].key) },
-              )
-              .onPress { onMedia(0) }
-            } else if row.media.count > 0 {
-              // Beside media a link is one more cell of the carousel, not a card under it.
-              PostMediaStrip(
-                media: row.media,
-                link: row.link,
-                concealed: row.media.map { m in hidden(row, m) },
-                onTap: { i in onMedia(i) },
-                onLink: { onLink(row.link?.url ?? "") },
-                onReveal: { i in reveal(row.media[i].key) },
-              )
-            } else if let link = row.link {
-              PostLinkCard(link: link, onPress: { onLink(link.url) })
+        // A closed warning stands for everything under the header, the actions too (`isContentGated`).
+        if !closed {
+          VStack(alignment: .leading, spacing: .md) {
+            if !closed {
+              if row.media.count == 1 && row.link == none {
+                PostMediaBox(
+                  media: row.media[0],
+                  concealed: hidden(row, row.media[0]),
+                  muted: muted,
+                  mutable: true,
+                  onMute: { onMute() },
+                  onReveal: { reveal(row.media[0].key) },
+                )
+                .onPress { onMedia(0) }
+              } else if row.media.count > 0 {
+                // Beside media a link is one more cell of the carousel, not a card under it.
+                PostMediaStrip(
+                  media: row.media,
+                  link: row.link,
+                  concealed: row.media.map { m in hidden(row, m) },
+                  onTap: { i in onMedia(i) },
+                  onLink: { onLink(row.link?.url ?? "") },
+                  onReveal: { i in reveal(row.media[i].key) },
+                )
+              } else if let link = row.link {
+                PostLinkCard(link: link, onPress: { onLink(link.url) })
+              }
+              if let article = row.article {
+                PostArticleCard(
+                  title: (article.title ?? "").trimmingStart().trimmingEnd(),
+                  text: (article.body ?? "").trimmingStart().trimmingEnd(),
+                  onPress: { onArticle(article.articleId ?? row.id) },
+                )
+              }
+              if let poll = row.poll { PostPollCard(poll: poll) }
+              if let quote = row.quote {
+                PostQuoteCard(
+                  quote: quote,
+                  onOpen: { onOpen(quote.id) },
+                  onLink: onLink,
+                  onMenu: { onQuoteMenu(quote.id) },
+                )
+              } else if row.quoteGone {
+                PostQuoteGone()
+              }
             }
-            if let article = row.article {
-              PostArticleCard(
-                title: (article.title ?? "").trimmingStart().trimmingEnd(),
-                text: (article.body ?? "").trimmingStart().trimmingEnd(),
-                onPress: { onArticle(article.articleId ?? row.id) },
-              )
+            // Below everything the author posted, above the actions: context ABOUT the post.
+            if let note = post.communityNote {
+              if note.status == .shown {
+                PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout)
+              }
             }
-            if let poll = row.poll { PostPollCard(poll: poll) }
-            if let quote = row.quote {
-              PostQuoteCard(
-                quote: quote,
-                onOpen: { onOpen(quote.id) },
-                onLink: onLink,
-                onMenu: { onQuoteMenu(quote.id) },
-              )
-            } else if row.quoteGone {
-              PostQuoteGone()
-            }
+            PostActionRow(
+              row: row,
+              onLike: onLike,
+              onReply: { if row.canReply { onReply() } else { onOpen(row.id) } },
+              onRepost: onRepost,
+              onSend: onSend,
+              onShare: onShare,
+              onSave: onSave,
+              canTranslate: canTranslate,
+              isTranslated: isTranslated,
+              onTranslate: onTranslate,
+            )
           }
-          // Below everything the author posted, above the actions: context ABOUT the post.
-          if let note = post.communityNote {
-            if !closed { PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout) }
-          }
-          PostActionRow(
-            row: row,
-            onLike: onLike,
-            onReply: { if row.canReply { onReply() } else { onOpen(row.id) } },
-            onRepost: onRepost,
-            onSend: onSend,
-            onShare: onShare,
-            onSave: onSave,
-            canTranslate: canTranslate,
-            isTranslated: isTranslated,
-            onTranslate: onTranslate,
-          )
+          .padding(.leading, ITEM_BLOCK_INSET)
+          .padding(.trailing, .md)
+          .padding(.top, row.runs.isEmpty || closed ? 4.0 : 12.0)
+          // The column's width: the action bar spreads across it and a link card spans it.
+          .frame(width: .full)
         }
-        .padding(.leading, ITEM_BLOCK_INSET)
-        .padding(.trailing, .md)
-        .padding(.top, row.runs.isEmpty || closed ? 4.0 : 12.0)
-        // The column's width: the action bar spreads across it and a link card spans it.
-        .frame(width: .full)
       }
       .padding(.top, top)
       .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
