@@ -76,7 +76,9 @@ const SmokeEntry: ComponentType | null =
     ? require('../components/bench/Batch1SmokeEntry').Batch1SmokeEntry
     : process.env.EXPO_PUBLIC_SMOKE === 'batch3'
       ? require('../components/bench/Batch3SmokeEntry').Batch3SmokeEntry
-      : null;
+      : process.env.EXPO_PUBLIC_SMOKE === 'batch4'
+        ? require('../components/bench/Batch4SmokeEntry').Batch4SmokeEntry
+        : null;
 
 // NATIVE ONLY: hold the OS splash until the route tree has laid out — released by
 // <NativeSplashRelease> below, its only owner — making the held OS splash the single

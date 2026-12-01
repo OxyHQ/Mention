@@ -176,9 +176,9 @@ export const MENTION_PLUS_UI_PREVIEW =
   process.env.EXPO_PUBLIC_MENTION_PLUS_UI_PREVIEW === 'true';
 
 /**
- * A batch smoke screen (`components/bench/Batch<N>SmokeEntry`, `EXPO_PUBLIC_SMOKE=batch1` or
- * `batch3`): that batch's `.bloom` views over the app, with sample data, for crash checks on a
- * release build. Smoke only, never merged. A flag for runtime branches only; `app/_layout.tsx`
- * compares the variable inline, so a build without it folds the screen away.
+ * A batch smoke screen (`components/bench/Batch<N>SmokeEntry`, `EXPO_PUBLIC_SMOKE=batch1`,
+ * `batch3` or `batch4`): that batch's `.bloom` views over the app, with sample data, for crash
+ * checks on a release build. Smoke only, never merged. A flag for runtime branches only;
+ * `app/_layout.tsx` compares the variable inline, so a build without it folds the screen away.
  */
 export const SMOKE_SCREEN = Boolean(process.env.EXPO_PUBLIC_SMOKE);
