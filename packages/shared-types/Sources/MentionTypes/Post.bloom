@@ -7,7 +7,7 @@ public struct AvatarIdentitySummary: Codable, Identifiable {
   /// Canonical structured name; render `name.displayName` directly when present.
     public var name: UserNameResponse
   /// Bare Oxy file id (resolved by Bloom's ImageResolver) OR an absolute remote URL.
-    public var avatar: String? = none // null on the wire
+    @jsNull public var avatar: String? = none
   /// What the account IS — `personal`, `organization`, `project`, `bot`,
   /// `channel`. Oxy's user DTO already carries it (verified live: a profile read
   /// returns `kind: 'personal'`), and this interface is the canonical Oxy `User`
@@ -24,12 +24,12 @@ public struct AvatarIdentitySummary: Codable, Identifiable {
   /// and which this file already imports from — restating the union here would
   /// be a second definition free to drift from the one the server validates
   /// against.
-    public var kind: String? = none
+    public var kind: AvatarIdentitySummaryKind? = none
   /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
     public var character: AvatarCharacter? = none
   /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
   /// `character` carries no paint: Bloom draws it in this colour.
-    public var color: String? = none // null on the wire
+    @jsNull public var color: String? = none
     public var isFederated: Bool? = none
     public var instance: String? = none
     public var federation: AvatarIdentitySummaryFederation? = none
@@ -42,15 +42,15 @@ public struct AvatarIdentitySummaryFederation: Codable {
 }
 
 public struct HydratedPost: Codable, Identifiable {
-    public var originalPost: HydratedPostSummary? = none // null on the wire
-    public var quotedPost: HydratedPostSummary? = none // null on the wire
+    @jsNull public var originalPost: HydratedPostSummary? = none
+    @jsNull public var quotedPost: HydratedPostSummary? = none
   /// A quote's subject cannot be shown. Reveals no target identity or reason.
     public var quotedPostUnavailable: Bool? = none
   /// The URLs that name the quoted post (its federation URL, AP id, our `/p/<id>`).
   /// A body link to one is the quote embed itself, so no link card is drawn for it.
     public var quotedPostUrls: [String]? = none
-    public var repost: HydratedRepostContext? = none // null on the wire
-    public var boost: HydratedRepostContext? = none // null on the wire
+    @jsNull public var repost: HydratedRepostContext? = none
+    @jsNull public var boost: HydratedRepostContext? = none
     public var context: PostFeedContext? = none
     public var id: String
     public var content: PostContent
@@ -283,7 +283,7 @@ public struct PostUser: Codable, Identifiable {
   /// Canonical structured name; render `name.displayName` directly when present.
     public var name: UserNameResponse
   /// Bare Oxy file id (resolved by Bloom's ImageResolver) OR an absolute remote URL.
-    public var avatar: String? = none // null on the wire
+    @jsNull public var avatar: String? = none
     public var verified: Bool? = none
   /// The account's reputation percentage (0..100), derived by Oxy from reputation
   /// alone. 0 draws no badge, 1..100 draw Bloom's `TrustBadge`. Absent when Oxy did
@@ -305,12 +305,12 @@ public struct PostUser: Codable, Identifiable {
   /// and which this file already imports from — restating the union here would
   /// be a second definition free to drift from the one the server validates
   /// against.
-    public var kind: String? = none
+    public var kind: PostUserKind? = none
   /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
     public var character: AvatarCharacter? = none
   /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
   /// `character` carries no paint: Bloom draws it in this colour.
-    public var color: String? = none // null on the wire
+    @jsNull public var color: String? = none
     public var isFederated: Bool? = none
     public var federation: PostUserFederation? = none
     public var instance: String? = none
@@ -351,7 +351,7 @@ public struct HydratedRepostContext: Codable {
   /// (deleted or never imported) — paired with `unavailable: true`. A boost has an
   /// empty body, so the client renders an "unavailable" placeholder rather than a
   /// blank card. When the original exists this is always populated.
-    public var originalPost: HydratedPostSummary? = none // null on the wire
+    @jsNull public var originalPost: HydratedPostSummary?
     public var actor: PostUser
   /// True when the boosted original no longer exists (deleted/never-imported), so
   /// `originalPost` is null. Distinct from a boost whose original is hidden from
@@ -434,7 +434,7 @@ public struct HydratedAuthor: Codable, Identifiable {
   /// Canonical structured name; render `name.displayName` directly when present.
     public var name: UserNameResponse
   /// Bare Oxy file id (resolved by Bloom's ImageResolver) OR an absolute remote URL.
-    public var avatar: String? = none // null on the wire
+    @jsNull public var avatar: String? = none
     public var verified: Bool? = none
   /// The account's reputation percentage (0..100), derived by Oxy from reputation
   /// alone. 0 draws no badge, 1..100 draw Bloom's `TrustBadge`. Absent when Oxy did
@@ -456,12 +456,12 @@ public struct HydratedAuthor: Codable, Identifiable {
   /// and which this file already imports from — restating the union here would
   /// be a second definition free to drift from the one the server validates
   /// against.
-    public var kind: String? = none
+    public var kind: HydratedAuthorKind? = none
   /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
     public var character: AvatarCharacter? = none
   /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
   /// `character` carries no paint: Bloom draws it in this colour.
-    public var color: String? = none // null on the wire
+    @jsNull public var color: String? = none
     public var isFederated: Bool? = none
     public var federation: HydratedAuthorFederation? = none
     public var instance: String? = none
@@ -482,19 +482,19 @@ public struct PostAuthorshipEntry: Codable {
 }
 
 public struct PostEngagementSummary: Codable {
-    public var likes: Double? = none // null on the wire
-    public var downvotes: Double? = none // null on the wire
-    public var reposts: Double? = none // null on the wire
-    public var boosts: Double? = none // null on the wire
-    public var replies: Double? = none // null on the wire
-    public var saves: Double? = none // null on the wire
+    @jsNull public var likes: Double?
+    @jsNull public var downvotes: Double?
+    @jsNull public var reposts: Double?
+    @jsNull public var boosts: Double? = none
+    @jsNull public var replies: Double?
+    @jsNull public var saves: Double? = none
   /// Posts that quote this one. Unlike the other counters this is NOT denormalized
   /// onto `stats` — it is counted on read off the `quoteOf` index, so it is only
   /// present when the caller asked for it (`includeQuoteCounts`, the post-detail
   /// endpoints). Absent on feed DTOs, where nothing renders it.
-    public var quotes: Double? = none // null on the wire
-    public var views: Double? = none // null on the wire
-    public var impressions: Double? = none // null on the wire
+    @jsNull public var quotes: Double? = none
+    @jsNull public var views: Double? = none
+    @jsNull public var impressions: Double? = none
     public var recentReplierAvatars: [String]? = none
 }
 
@@ -662,7 +662,7 @@ public struct PostArticleContent: Codable {
 }
 
 public struct PostEventContent: Codable {
-    public var capacity: Double? = none // null on the wire
+    @jsNull public var capacity: Double? = none
     public var cancelled: Bool? = none
     public var revision: Double? = none
     public var eventId: String? = none
@@ -790,6 +790,15 @@ public enum PostAttachmentType: String, Codable, CaseIterable {
   case commerce
 }
 
+public enum AvatarIdentitySummaryKind: String, Codable, CaseIterable {
+  case personal
+  case organization
+  case project
+  case bot
+  case channel
+  case community
+}
+
 public enum MediaItemType: String, Codable, CaseIterable {
   case video
   case image
@@ -807,6 +816,24 @@ public enum MediaItemWithheld: String, Codable, CaseIterable {
   case blocked
   case deleted
   case trashed
+}
+
+public enum PostUserKind: String, Codable, CaseIterable {
+  case personal
+  case organization
+  case project
+  case bot
+  case channel
+  case community
+}
+
+public enum HydratedAuthorKind: String, Codable, CaseIterable {
+  case personal
+  case organization
+  case project
+  case bot
+  case channel
+  case community
 }
 
 public enum PostRoomContentStatus: String, Codable, CaseIterable {

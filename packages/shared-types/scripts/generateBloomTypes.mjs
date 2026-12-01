@@ -268,18 +268,14 @@ function inner(type, ctx) {
   if (f & ts.TypeFlags.Number) return INT_FIELD.test(ctx.field) ? 'Int' : 'Double';
   if (f & ts.TypeFlags.Boolean || f & ts.TypeFlags.BooleanLiteral) return 'Bool';
   if (f & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) return 'JSONValue';
-  if (type.isStringLiteral()) return 'String';
   if (type.isNumberLiteral()) return 'Double';
   const named = aliasName(type);
   const cases = literalCases(type);
-  // A union of strings an external package owns (clarity's evidence `source`, document types):
-  // its values grow without us, and a closed enum would fail a whole post on a new one (live
-  // `source: "readability"`). It stays an open `String`.
-  const foreignAlias = type.aliasSymbol?.declarations?.[0]?.getSourceFile();
-  if (
-    cases &&
-    (ctx.file === path.join(src, 'external.ts') || (foreignAlias && !ours(foreignAlias)))
-  ) {
+  // A union of strings in a type an external package owns (clarity's evidence `source`, document
+  // type and status): its values grow without us, and a closed enum would fail a whole post on a new
+  // one (live `source: "readability"`). It stays an open `String`. (Mention's own enums and a shared
+  // alias such as Oxy's AccountKind stay enums, so a Bloom value is still a TS one: `@unknownCase`.)
+  if (cases && ctx.file === path.join(src, 'external.ts')) {
     todo.push(`${ctx.owner}.${ctx.field}: an external union of strings, an open String`);
     return 'String';
   }
@@ -404,11 +400,10 @@ function structText(name, type, file, docText) {
     }
     if (fname !== prop.getName())
       todo.push(`${name}.${prop.getName()}: renamed ${fname} (a keyword; needs a coding key)`);
-    // `null` on the wire (TS `T | null`): marked until core27's nullable spelling.
-    // core27 ruling 11: `@jsNull` (JSNULL=1 once core-emit-1 lands it on Codable fields).
-    // `null` on the wire: `@jsNull` once bloomc takes it on a Codable field.
-    const jsNull = false;
-    const mark = nullable ? ' // null on the wire' : '';
+    // `null` on the wire (TS `T | null`) is `@jsNull` (core27 ruling 11, Bloom #1385): `none` reads
+    // and writes `null`, and its TS reading is `T | null`. JSNULL=0 writes the old comment mark.
+    const jsNull = nullable && process.env.JSNULL !== '0';
+    const mark = nullable && !jsNull ? ' // null on the wire' : '';
     if (/\bJSONValue\b/.test(text)) {
       // No codec for an untyped value yet: left out until `JSONValue` is Codable.
       lines.push(
@@ -416,9 +411,13 @@ function structText(name, type, file, docText) {
       );
       continue;
     }
-    lines.push(
-      `${fdoc}  ${jsNull ? '@jsNull ' : ''}public var ${fname}: ${text}${opt ? '? = none' : ''}${mark}`,
-    );
+    // TS `x: T | null` (required, never undefined) is a required `T?` with no default: its TS
+    // reading is `x: T | null`, not `x?: T | null`.
+    const canBeUndefined =
+      prop.flags & ts.SymbolFlags.Optional ||
+      (pt.isUnion() && pt.types.some((t) => t.flags & ts.TypeFlags.Undefined));
+    const opt$ = !opt ? '' : jsNull && !canBeUndefined ? '?' : '? = none';
+    lines.push(`${fdoc}  ${jsNull ? '@jsNull ' : ''}public var ${fname}: ${text}${opt$}${mark}`);
   }
   return `${docText}public struct ${name}: ${conformances(lines)} {\n${lines.join('\n')}\n}\n`;
 }
