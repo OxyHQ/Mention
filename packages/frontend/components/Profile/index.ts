@@ -6,7 +6,6 @@ export * from './profileViewer';
 
 // Hooks
 export { useSubscription } from './hooks/useSubscription';
-export { usePersonProfileView } from './hooks/usePersonProfileView';
 export { useProfileScroll } from './hooks/useProfileScroll';
 export { useProfileAccount, useProfileCanonicalHref } from './hooks/useProfileAccount';
 export { useRoutedProfileUsername } from './hooks/useRoutedProfileUsername';
@@ -21,7 +20,6 @@ export { ProfileSkeleton } from './ProfileSkeleton.bloom';
 export { ProfileShell } from './ProfileShell';
 export { ProfilePageHeader } from './ProfilePageHeader';
 export { ProfileTabBarRow } from './ProfileTabBarRow.bloom';
-export { ProfileHeader } from './ProfileHeader';
 export { ChannelHeader, ChannelActions } from './ChannelHeader.bloom';
 export { ProfileStats } from './ProfileStats';
 export { ProfileMeta } from '@/Sources/MentionProfile/ProfileMeta.bloom';

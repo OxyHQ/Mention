@@ -3,7 +3,7 @@ import { ProfileSkeleton } from '@/components/Profile/ProfileSkeleton.bloom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 
-import ProfileScreen from '@/components/ProfileScreen';
+import { ProfileWebScreen } from '@/components/Profile/ProfileWebScreen.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
@@ -55,5 +55,5 @@ export default function YouTab() {
     );
   }
 
-  return <ProfileScreen username={user.username} isRootTab />;
+  return toElement(ProfileWebScreen({ username: user.username, isRootTab: true }));
 }

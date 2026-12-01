@@ -1,10 +1,9 @@
 import { useRoutedProfileUsername } from "@/components/Profile/hooks/useRoutedProfileUsername"
-import { default as ProfileScreen } from "@/components/ProfileScreen"
 
 public struct ProfileLikesRoute: Screen {
   let username = useRoutedProfileUsername()
 
   var body: some View {
-    ProfileScreen(username: username, tab: "likes").ownScreen()
+    ProfileWebScreen(username: username, tab: "likes").ownScreen()
   }
 }

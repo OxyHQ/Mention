@@ -80,7 +80,7 @@ export interface ProfileShellProps {
    * person; a channel's page is a different shape, not a smaller one.
    */
   skeletonVariant?: 'person' | 'channel';
-  /** A root tab draws no Back control (see `ProfileScreenProps.isRootTab`). */
+  /** A root tab draws no Back control (the "You" tab). */
   isRootTab?: boolean;
 }
 

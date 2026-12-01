@@ -100,18 +100,15 @@ private struct AccountInfoScreenContent: View {
           onRetry: refresh,
         )
       })
-      if isWeb && routedFamily == "person" {
-        content
-      } else {
-        Screen(
-          scroll: isWeb ? "auto" : "content",
-          colorPreset: color?.colorPreset,
-          seed: color?.seed,
-          header: Header(String(localized: "profile.about.title", defaultValue: "About"))
-            .backLabel(String(localized: "common.back", defaultValue: "Back"))
-            .inPage(),
-        ) { content }
-      }
+      // Its own header on every platform: the `[username]` layout draws no profile chrome.
+      Screen(
+        scroll: isWeb ? "auto" : "content",
+        colorPreset: color?.colorPreset,
+        seed: color?.seed,
+        header: Header(String(localized: "profile.about.title", defaultValue: "About"))
+          .backLabel(String(localized: "common.back", defaultValue: "Back"))
+          .inPage(),
+      ) { content }
     }
   }
 }

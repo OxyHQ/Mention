@@ -90,8 +90,10 @@ public struct ProfileScreen: View {
   /// The pinned post at the head of the posts tab (the web's PostItem with its Pinned line). None:
   /// the pinned post through `row:`.
   var pinnedRow: ((HydratedPost) -> View)? = none
-  /// The tabs whose content is the host's (the web's shop, jobs, experience and writers), and its
-  /// view of one for the account. A tab neither draws: the same place on mention.org.
+  /// The tabs whose content is the host's (the web's shop, jobs, experience and writers, and its
+  /// feed tabs, drawn with its own Feed until the feed's rows are Bloom's), and its view of one for
+  /// the account. The screen reads nothing for a host's tab. A tab neither draws: the same place on
+  /// mention.org.
   var hostTabs: [String] = []
   /// What the Feeds, Lists and Starter Packs tabs draw while the host keeps the reader out of them
   /// (the web's SupervisedFeatureGate: checking, failed, or a supervised account). None: the cards.
@@ -103,6 +105,11 @@ public struct ProfileScreen: View {
   /// design once read (none for a profile that could not be shown), and the tab shown. None: no
   /// head (Android).
   var seo: ((ProfileUser?, ProfileDesign?, String) -> View)? = none
+  /// The account, once read: the web canonicalizes its address here (a channel on `/@handle`
+  /// goes to `/c/handle`, `canonicalProfileHref`).
+  var onAccount: (ProfileUser) -> Void = { _ in }
+  /// The reader's own profile as the root of its tab (the app's "You"): no back.
+  var isRoot: Bool = false
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -134,6 +141,9 @@ public struct ProfileScreen: View {
   @State private var refreshing: Bool = false
 
   func active() -> String { chosen ?? tab ?? "posts" }
+
+  /// The host draws this tab (`tabView:` has a view for it).
+  func hostTab(_ key: String) -> Bool { tabView != none && hostTabs.contains(key) }
 
   /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
@@ -169,7 +179,9 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
     let grid = profileGridTabs.contains(filter)
-    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isHidden()) { return }
+    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isHidden()) || hostTab(filter) {
+      return
+    }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
@@ -234,6 +246,7 @@ public struct ProfileScreen: View {
   ) async {
     guard let account = read ?? user else { return }
     if (tab ?? active()) != "posts" ||
+      hostTab("posts") ||
       laneId != none ||
       (hidden ?? isHidden()) ||
       (pinnedRead && !again) {
@@ -262,6 +275,7 @@ public struct ProfileScreen: View {
         return
       }
       user = found
+      onAccount(found)
       var read: ProfileDesign? = none
       do { read = try await profileDesign(client, found.id) } catch { read = none }
       design = read
@@ -315,12 +329,6 @@ public struct ProfileScreen: View {
       await readPosts(fresh: true, tab: key)
       await readCards(tab: key)
     }
-  }
-
-  /// The host draws this tab (`tabView:` has a view for it).
-  func hostTab(_ key: String) -> Bool {
-    if profileFeedTabs.contains(key) || profileGridTabs.contains(key) { return false }
-    return tabView != none && hostTabs.contains(key)
   }
 
   func rows() -> [ProfileRow] {
@@ -497,6 +505,7 @@ public struct ProfileScreen: View {
     // has the band; while it loads or fails the header keeps its room.
     .headerPlacement(user != nil ? .overlay : .inset)
     .onBack { onBack() }
+    .navigationBarBackButtonHidden(isRoot)
     .toolbar {
       // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
       // group of open on its home instance (a federated account) and share.

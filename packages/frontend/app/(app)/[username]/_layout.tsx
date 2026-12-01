@@ -1,11 +1,9 @@
 import { useLocalSearchParams, Slot } from '@/lib/navigation/router';
 import { NotFoundScreen } from '@/components/NotFoundScreen.bloom';
-import ProfileChromeFrame from '@/components/Profile/ProfileChromeFrame';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
- * The `[username]` segment's navigator, and — on web — the profile chrome above
- * it.
+ * The `[username]` segment's navigator.
  *
  * It renders `<Slot />` — a navigator — for every profile URL, and the screen
  * files in this directory render the surfaces themselves. That split is not
@@ -25,15 +23,14 @@ import { toElement } from '@oxy.so/bloom-language/core';
  * fixed for the lifetime of a route instance. It cannot appear and disappear
  * underneath a mounted child the way the pathname could.
  *
- * Every route this segment serves is FLAT — the nine tab files and
- * `lane/[laneId]` sit beside `/about`, `/followers`, `/following`,
- * `/connections`, `/in-common` and `/who-may-know`, with no group between them.
- * `ProfileChromeFrame` is what tells the two families apart, from the pathname,
- * and draws the banner and the tab strip over the tabs only — while rendering
- * the `<Slot/>` at one position in every branch. Grouping the tabs instead was
- * tried, shipped and reverted: `router.push('/@handle')` from another profile
- * created a `[username]` entry with no nested state, and its child navigator
- * settled on `about`. That file carries the trace.
+ * Every route this segment serves is FLAT — the tab files and `lane/[laneId]`
+ * sit beside `/about`, `/followers`, `/following`, `/connections`, `/in-common`
+ * and `/who-may-know`, with no group between them. Each draws its own screen:
+ * a tab is MentionProfile's `ProfileScreen` (`ProfileWebScreen.bloom`, the same
+ * file Android draws), the others their own header and back arrow. Grouping the
+ * tabs was tried, shipped and reverted: `router.push('/@handle')` from another
+ * profile created a `[username]` entry with no nested state, and its child
+ * navigator settled on `about`.
  */
 const UsernameLayout = () => {
   const { username } = useLocalSearchParams<{ username: string }>();
@@ -42,11 +39,7 @@ const UsernameLayout = () => {
     return toElement(NotFoundScreen());
   }
 
-  return (
-    <ProfileChromeFrame>
-      <Slot />
-    </ProfileChromeFrame>
-  );
+  return <Slot />;
 };
 
 export default UsernameLayout;
