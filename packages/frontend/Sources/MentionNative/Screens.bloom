@@ -302,3 +302,33 @@ struct SidebarFooter: View {
     push(route)
   }
 }
+
+/// The signed-out reader's invitation (React Native's `SignInBanner`, the main panel's bottom bar
+/// in place of the tabs): a fade rising 96 above a solid block in the page's fill, the title and
+/// its line centred, then Create account (solid, inverted) and Sign in (plain).
+struct SignInBanner: View {
+  @Environment(\.safeAreaInsets) private var safeArea
+
+  var body: some View {
+    VStack(spacing: .none) {
+      EdgeScrim(.bottom).color(.page).frame(width: .full, height: 96)
+      VStack(spacing: .lg) {
+        VStack(spacing: .xs) {
+          Text("Don’t miss what’s happening").font(.title2Bold).textAlign(.center).frame(width: .full)
+          Text("People on Mention are the first to know.")
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .textAlign(.center)
+            .frame(width: .full)
+        }
+        VStack(spacing: .sm) {
+          Button("Create account").onPress { push(Route.signIn) }.tint(.neutral).inverted().size(.lg).frame(width: .full)
+          Button("Sign in").onPress { push(Route.signIn) }.buttonStyle(.plain).tint(.neutral).size(.lg).frame(width: .full)
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, max(20, safeArea.bottom))
+      .background(.page)
+    }
+  }
+}

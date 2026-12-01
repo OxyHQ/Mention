@@ -67,12 +67,18 @@ public struct MentionApp: View {
     AppLayout {
       NavigationStack(root: Route.home) { route in
         switch route {
-        case .home: HomeScreen()
+        case .home: HomeScreen().footer { SignInBanner() }.replacesBottomBar()
         case .videos: VideosScreen()
-        case .notifications: SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
-        case .you: SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+        case .notifications:
+          SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
+            .footer { SignInBanner() }
+            .replacesBottomBar()
+        case .you:
+          SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+            .footer { SignInBanner() }
+            .replacesBottomBar()
         case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
-        case .p(let id): PostScreen(id: id)
+        case .p(let id): PostScreen(id: id).footer { SignInBanner() }.replacesBottomBar()
         case .explore: ComingScreen(title: "Explore", path: "/explore")
         case .watch: ComingScreen(title: "Watch", path: "/watch")
         case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
@@ -95,6 +101,8 @@ public struct MentionApp: View {
             onBack: { dismiss() },
             onOpen: { id in push(Route.p(id: id)) },
           )
+          .footer { SignInBanner() }
+          .replacesBottomBar()
         case .connections(let username, let list):
           ConnectionsScreen(
             username: username,
@@ -103,6 +111,8 @@ public struct MentionApp: View {
             onSignIn: { push(Route.signIn) },
             onBack: { dismiss() },
           )
+          .footer { SignInBanner() }
+          .replacesBottomBar()
         case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
         }
       }
