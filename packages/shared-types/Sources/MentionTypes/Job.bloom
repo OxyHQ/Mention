@@ -296,7 +296,7 @@ public enum MentionJobEmploymentType: String, Codable, CaseIterable {
   case other
   case fullTime = "full_time"
   case partTime = "part_time"
-  case contract
+  case contractCase = "contract"
   case temporary
   case internship
 }
@@ -312,7 +312,7 @@ public struct MentionJobSalary: Codable {
 
 public enum MentionJobApplicationMode: String, Codable, CaseIterable {
   case mention
-  case external
+  case externalCase = "external"
 }
 
 public struct MentionJobApplicationAnswer: Codable {

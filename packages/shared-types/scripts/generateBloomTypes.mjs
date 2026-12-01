@@ -152,6 +152,54 @@ const KEYWORDS = new Set([
   'class',
   'super',
 ]);
+// Kotlin's modifier and soft keywords, which kotlinc does not take bare as an enum entry
+// (`contract`, `external`): a case named by one is renamed, its raw value kept (until bloom-native
+// escapes them).
+const KOTLIN_ENTRY_WORDS = new Set([
+  'abstract',
+  'actual',
+  'annotation',
+  'by',
+  'companion',
+  'const',
+  'constructor',
+  'contract',
+  'crossinline',
+  'data',
+  'delegate',
+  'dynamic',
+  'expect',
+  'external',
+  'field',
+  'file',
+  'final',
+  'finally',
+  'get',
+  'infix',
+  'init',
+  'inline',
+  'inner',
+  'internal',
+  'lateinit',
+  'noinline',
+  'open',
+  'operator',
+  'out',
+  'override',
+  'param',
+  'property',
+  'protected',
+  'receiver',
+  'reified',
+  'sealed',
+  'set',
+  'setparam',
+  'suspend',
+  'tailrec',
+  'value',
+  'vararg',
+  'where',
+]);
 const todo = [];
 const wanted = [];
 const seen = new Set();
@@ -165,7 +213,7 @@ const caseName = (raw) => {
   if (!n) n = 'empty';
   if (/^[0-9]/.test(n)) n = `v${n}`;
   n = n[0].toLowerCase() + n.slice(1);
-  return KEYWORDS.has(n) ? `${n}Case` : n;
+  return KEYWORDS.has(n) || KOTLIN_ENTRY_WORDS.has(n) ? `${n}Case` : n;
 };
 const fieldName = (n) => (KEYWORDS.has(n) ? `${n}_` : n);
 const INT_FIELD =
