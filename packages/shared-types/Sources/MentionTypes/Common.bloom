@@ -2,7 +2,7 @@
 
 public struct GeoJSONPoint: Codable {
     public var type: GeoJSONPointType
-    public var coordinates: [Double]
+    public var coordinates: (Double, Double)
     public var address: String? = none
 }
 

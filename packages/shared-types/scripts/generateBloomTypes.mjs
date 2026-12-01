@@ -297,6 +297,26 @@ function inner(type, ctx) {
     inlineEnums.set(n, { cases, file: ctx.file });
     return n;
   }
+  // A fixed tuple of 2 to 4 required elements (`[number, number]`): Bloom's Codable tuple, a JSON
+  // array of that length (Bloom #1441); TS's labels (`[lng: number, lat: number]`) stay its labels.
+  if (checker.isTupleType(type)) {
+    const target = type.target ?? type;
+    const elements = checker.getTypeArguments(type);
+    const flags = target.elementFlags ?? [];
+    if (
+      elements.length >= 2 &&
+      elements.length <= 4 &&
+      flags.every((f) => f & ts.ElementFlags.Required)
+    ) {
+      const labels = target.labeledElementDeclarations;
+      const parts = elements.map((e, i) => {
+        const text = bloomType(e, { ...ctx, field: `${ctx.field}${i}` }).text;
+        const label = labels?.[i]?.name?.getText();
+        return label ? `${label}: ${text}` : text;
+      });
+      return `(${parts.join(', ')})`;
+    }
+  }
   if (checker.isArrayType(type) || checker.isTupleType(type)) {
     const arg = checker.getTypeArguments(type)[0];
     return arg ? `[${bloomType(arg, ctx).text}]` : '[JSONValue]';
