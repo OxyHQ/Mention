@@ -630,8 +630,9 @@ struct PostNoteCard: View {
   }
 }
 
-/// Where a card the caller does not draw yet would be: one bordered row that opens the post.
-struct PostCardFallback: View {
+/// Where a card the caller does not draw yet would be: one bordered row that opens the post. Public,
+/// so a caller's `card` falls back to it for the kinds it does not draw.
+public struct PostCardFallback: View {
   let onOpen: () -> Void
 
   var body: some View {
