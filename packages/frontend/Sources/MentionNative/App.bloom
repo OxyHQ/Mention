@@ -1,0 +1,25 @@
+// Mention on Android without React Native (Bloom ADR 0004, N-P2; lang-native-host-1): the app's
+// root is Bloom's Compose host, and every screen is `.bloom` compiled to Kotlin. The routes are
+// the app's screens; the islands' views (FeedIsland, PostDetailIsland) draw them, here fed by the
+// screens' own data instead of React Native's props.
+
+import FeedIsland
+import PostDetailIsland
+
+/// The app's screens. `href` and deep links read their paths (`/post/<id>`).
+public enum Route: Routable {
+  case home
+  case post(id: String)
+}
+
+/// The app: the home feed, and every screen pushed over it.
+public struct MentionApp: View {
+  var body: some View {
+    NavigationStack(root: Route.home) { route in
+      switch route {
+      case .home: HomeScreen()
+      case .post(let id): PostScreen(id: id)
+      }
+    }
+  }
+}
