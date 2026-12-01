@@ -1,0 +1,114 @@
+import { useOperatesAccount } from "@/components/Profile/hooks/useOperatesAccount"
+import { profileHrefForUser } from "@/components/Profile/profileRoute"
+import { AccountAvatarGroup } from "@/components/ui/AccountAvatarGroup"
+import { useCommunityModerators } from "@/hooks/useCommunities"
+import { useRouter } from "@/lib/navigation/router"
+import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
+import { type AvatarGroupItem } from "@oxy.so/bloom/avatar-group"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+private let MODERATOR_AVATAR_SIZE = 24
+
+private let MAX_MODERATOR_AVATARS = 5
+
+// The community this page is for.
+// Its handle, which its settings route is addressed by.
+// Whether it is hosted HERE. A remote community (Lemmy, PieFed, Mbin) takes
+// posts from here too, but its moderators and bans are its own server's.
+
+/// What a community adds to its page: a way to post in it and — for one hosted
+/// here — who moderates it and, for its moderators, the way into its settings,
+/// where its profile, moderators and bans are managed. A remote community's
+/// moderation is its own server's.
+///
+/// The feed, the member count and the Join button are the ordinary profile's
+/// (a community's posts are the profile feed's community branch, its members are
+/// its followers). The moderators are Oxy's public list, the same one the
+/// community's fediverse actor names in `attributedTo`; who may moderate is
+/// `useOperatesAccount` — an active member of the community, the same rule the
+/// server's `assertCanModerateCommunity` reads.
+public struct CommunityPanel: View {
+  let communityId: String
+  let username: String
+  let hosted: Bool
+  let router = useRouter()
+  let { canUsePrivateApi } = useAuth()
+  let { data: moderatorsOrNone } = useCommunityModerators(hosted ? communityId : none)
+  let moderators = moderatorsOrNone ?? []
+  let operates = useOperatesAccount(
+    accountId: hosted ? communityId : none,
+    accountKind: "community",
+  )
+  let moderates = hosted && operates
+
+  let moderatorItems: [AvatarGroupItem] = moderators.map {
+    moderator in
+    ({
+      id: moderator.id,
+      uri: moderator.avatar,
+      kind: moderator.kind,
+      character: moderator.character,
+      color: moderator.color,
+      displayName: moderator.name?.displayName,
+      username: getNormalizedUserHandle(moderator),
+    })
+  }
+
+  func openModerator(_ item: AvatarGroupItem) {
+    let moderator = moderators.first { candidate in candidate.id == item.id }
+    let href = profileHrefForUser(moderator)
+    if href { router.push(href) }
+  }
+
+  let post = { router.push("/compose?community=\(percentEncoded(communityId))") }
+  func openSettings() {
+    let href = profileHrefForUser({ username: username, kind: "community" }, "settings")
+    if href { router.push(href) }
+  }
+
+  var body: some View {
+    VStack(spacing: .md) {
+      if moderatorItems.count > 0 {
+        HStack {
+          RawText(String(localized: "communities.moderatedBy", defaultValue: "Moderated by"))
+          .foreground(.muted)
+          .font(.sm)
+          AccountAvatarGroup(
+            items: moderatorItems,
+            size: MODERATOR_AVATAR_SIZE,
+            max: MAX_MODERATOR_AVATARS,
+            total: moderatorItems.count,
+            variant: MEDIA_VARIANT_AVATAR,
+            onPressItem: openModerator,
+          )
+        }
+        .align(.center)
+        .spacing(.sm)
+      }
+      if canUsePrivateApi {
+        HStack {
+          Button {
+            Icon(.edit)
+            Text(String(localized: "communities.post", defaultValue: "Post in this community"))
+          }
+          .size(.sm)
+          .onPress(post)
+          if moderates {
+            Button {
+              Icon(.settings3)
+              Text(String(localized: "communities.settings.edit"))
+            }
+            .size(.sm)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress(openSettings)
+          }
+        }
+        .wrap()
+        .spacing(.sm)
+      }
+    }
+    .margin(.bottom, .md)
+  }
+}

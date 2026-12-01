@@ -32,7 +32,12 @@ function walk(directory: string): string[] {
     if (statSync(path).isDirectory()) {
       return entry === '__tests__' || entry === 'node_modules' ? [] : walk(path);
     }
-    return /\.tsx?$/.test(path) && !/\.(test|spec)\.tsx?$/.test(path) ? [path] : [];
+    // A screen migrated to Bloom is its `.bloom` file (its `.d.bloom.ts` declarations are not one).
+    return /\.(tsx?|bloom)$/.test(path) &&
+      !/\.(test|spec)\.tsx?$/.test(path) &&
+      !/\.d\.bloom\.ts$/.test(path)
+      ? [path]
+      : [];
   });
 }
 
@@ -41,7 +46,7 @@ function walk(directory: string): string[] {
  * transparent, `index` is the directory itself, and the extension is dropped.
  */
 function routePathFor(file: string): string {
-  const withoutExtension = relative(appRoot, file).replace(/\.tsx?$/, '');
+  const withoutExtension = relative(appRoot, file).replace(/\.(tsx?|bloom)$/, '');
   const segments = withoutExtension.split('/').filter((segment) => !/^\(.+\)$/.test(segment));
   if (segments.at(-1) === 'index') segments.pop();
   return `/${segments.join('/')}`;
