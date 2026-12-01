@@ -110,7 +110,9 @@ public struct ProfileCard: View {
       localized: "user.unknown",
       defaultValue: "Unknown user",
     ) : none) : displayName
-    HStack(spacing: .md) {
+    // Bloom ListItem's geometry: 8 between the avatar, the text and the trailing slot; the slot is
+    // there even when empty (the follow button draws nothing signed out), so the text ends 20 in.
+    HStack(spacing: .sm) {
       // The initials disc when there is no picture, from the name (the account colour tint waits on
       // `Avatar`'s `account:` on Kotlin).
       Avatar(profile.avatar, { name: name ?? handle ?? "" })
@@ -132,7 +134,8 @@ public struct ProfileCard: View {
       if let accessory { HStack(spacing: .md) { accessory }.align(.center) }
     }
     .align(.center)
-    .padding(.horizontal, .md)
+    .padding(.leading, .md)
+    .padding(.trailing, accessory == none ? .xl : .md)
     .padding(.vertical, .sm)
     .border(showDivider ? .border : .transparent, "0.5", .bottom)
     .role(.button)
