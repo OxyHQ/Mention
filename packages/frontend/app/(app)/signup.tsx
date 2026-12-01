@@ -1,8 +1,6 @@
-import { Redirect, useLocalSearchParams } from '@/lib/navigation/router';
-import { homeHrefPreservingEntry } from '@/lib/signupEntry';
+import { AccountEntryRoute } from '@/components/auth/AccountEntryRoute';
 
-/** Existing campaign links land on Home with their attribution query. */
-export default function SignupRedirect() {
-  const params = useLocalSearchParams();
-  return <Redirect href={homeHrefPreservingEntry(params)} />;
+/** `/signup[?returnTo=…]`: the account dialog on its signup view, over the page it names. */
+export default function SignupRoute() {
+  return <AccountEntryRoute view="signup" />;
 }
