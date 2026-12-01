@@ -1,0 +1,28 @@
+/// "N new posts", floating at the head of a timeline. The feed positions it; the
+/// wrapper lets touches through everywhere but the button.
+public struct NewPostsPill: View {
+  let count: Float
+  let overflow: Bool
+  let onPress: () -> Unit
+
+  var body: some View {
+    if count != 0 {
+      VStack(alignment: .center) {
+        Button {
+          Icon(.arrowUp)
+          Text(
+            overflow ? String(localized: "feed.newPostsOverflow", count: count) : String(
+              localized: "feed.newPosts",
+              count: count,
+            ),
+          )
+        }
+        .size(.sm)
+        .tint(.accent)
+        .onPress(onPress)
+      }
+      .allowsHitTesting(.children)
+      .liveRegion(.polite)
+    }
+  }
+}

@@ -2,25 +2,7 @@
 // same file on the web and on Android. Following and Followers open the connections screen; Posts,
 // Reposts and Replies call the screen's handlers (the tab); Reputation is a figure only.
 
-/// `formatCompactNumber` (`utils/formatNumber.ts`): 999 as it is, then K, M and B to one decimal,
-/// cut (never rounded up) so a count never reads more than it is.
-public func formatCompactNumber(_ value: Int) -> String {
-  if value == 0 { return "0" }
-  let sign = value < 0 ? "-" : ""
-  let size = value < 0 ? -value : value
-  if size >= 1_000_000_000 { return "\(sign)\(compactTenths(size, 100_000_000))B" }
-  if size >= 1_000_000 { return "\(sign)\(compactTenths(size, 100_000))M" }
-  if size >= 1_000 { return "\(sign)\(compactTenths(size, 100))K" }
-  return "\(sign)\(size)"
-}
-
-/// `size` in units of `tenth` × 10, cut to one decimal, with no `.0` (JS prints 2 for 2.0).
-private func compactTenths(_ size: Int, _ tenth: Int) -> String {
-  let tenths = size / tenth
-  let whole = tenths / 10
-  let rest = tenths % 10
-  return rest == 0 ? "\(whole)" : "\(whole).\(rest)"
-}
+import MentionCore
 
 /// One count: the figure in the text colour, bold, and its word in the muted one.
 private struct ProfileStatItem: View {
@@ -60,7 +42,7 @@ public struct ProfileStats: View {
     HStack(spacing: "10") {
       if let following = followingCount {
         ProfileStatItem(
-          figure: formatCompactNumber(following),
+          figure: formatCompactNumber(Double(following)),
           label: String(localized: "profile.following", defaultValue: "Following"),
         )
         .onPress { if let open = onFollowingPress { open() } }
@@ -69,7 +51,7 @@ public struct ProfileStats: View {
       }
       if let followers = followerCount {
         ProfileStatItem(
-          figure: formatCompactNumber(followers),
+          figure: formatCompactNumber(Double(followers)),
           label: accountKind == "community" ? String(
             localized: "profile.members",
             defaultValue: "Members",
@@ -80,7 +62,7 @@ public struct ProfileStats: View {
         .pressFade("20")
       }
       ProfileStatItem(
-        figure: formatCompactNumber(postsCount ?? 0),
+        figure: formatCompactNumber(Double(postsCount ?? 0)),
         label: String(
           localized: "profile.stats.posts",
           count: postsCount ?? 0,
@@ -90,7 +72,7 @@ public struct ProfileStats: View {
       .onPress { onPostsPress() }
       .pressFade("20")
       ProfileStatItem(
-        figure: formatCompactNumber(boostsCount ?? 0),
+        figure: formatCompactNumber(Double(boostsCount ?? 0)),
         label: String(
           localized: "profile.stats.reposts",
           count: boostsCount ?? 0,
@@ -101,7 +83,7 @@ public struct ProfileStats: View {
       .pressFade("20")
       if showReplies {
         ProfileStatItem(
-          figure: formatCompactNumber(repliesCount ?? 0),
+          figure: formatCompactNumber(Double(repliesCount ?? 0)),
           label: String(
             localized: "profile.stats.replies",
             count: repliesCount ?? 0,
@@ -114,7 +96,7 @@ public struct ProfileStats: View {
       if let reputation = reputationTotal {
         if reputation > 0 {
           ProfileStatItem(
-            figure: formatCompactNumber(reputation),
+            figure: formatCompactNumber(Double(reputation)),
             label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
           )
         }

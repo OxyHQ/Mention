@@ -160,15 +160,21 @@ function MentionSidebar({ primaryAction, footer, ...props }: SidebarProps) {
                   testID="sidebar-primary-action"
                   size={state.collapsed ? 'xs' : 'md'}
                   shape="circle"
-                  iconOnly
+                  iconOnly={state.collapsed}
                   icon={primaryAction.icon}
+                  label={state.collapsed ? undefined : primaryAction.label}
+                  labelStyle={{ color: colors.foreground }}
                   colors={colors}
                   material="flat"
                   accessibilityLabel={primaryAction.label}
                   title={primaryAction.label}
                   disabled={primaryAction.disabled}
                   onPress={primaryAction.onPress}
-                  style={{ alignSelf: 'center' }}
+                  style={
+                    state.collapsed
+                      ? { alignSelf: 'center' }
+                      : { alignSelf: 'stretch', width: '100%' }
+                  }
                 />
                 {typeof footer === 'function' ? footer(state) : footer}
               </View>

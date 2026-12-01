@@ -185,8 +185,9 @@ jest.mock('../DraftsList.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {
@@ -267,8 +268,9 @@ jest.mock('../ScheduledPostsList.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {
@@ -349,8 +351,9 @@ jest.mock('../ServerDraftPreview.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {
@@ -512,8 +515,9 @@ jest.mock('../ScheduledPostPreview.bloom', () => {
       typeof c !== 'function' ||
       Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
     const View = (props?: Record<string, unknown>): unknown => {
-      const { Embed, isNode, toElement } =
-        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
       const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
       const given: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(props ?? {})) {

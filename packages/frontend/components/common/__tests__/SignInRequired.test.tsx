@@ -31,15 +31,19 @@ jest.mock('@oxy.so/services/ui/client', () => {
 });
 jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
 
-import { SignInRequired } from '../SignInRequired';
+import { SignInRequired } from '../SignInRequired.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language';
 
 function render(): TestRenderer.ReactTestRenderer {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <SignInRequired label="Sign in to create a list">
-        <Text testID="form">form</Text>
-      </SignInRequired>,
+      toElement(
+        SignInRequired({
+          children: Embed(<Text testID="form">form</Text>),
+          label: 'Sign in to create a list',
+        }),
+      ),
     );
   });
   return tree;

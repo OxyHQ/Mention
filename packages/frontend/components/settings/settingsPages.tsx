@@ -24,7 +24,7 @@ import Page2 from './pages/accessibility';
 import Page3 from './pages/appearance';
 import Page4 from './pages/connected-ai';
 import { ExternalMediaSettingsScreen as Page5 } from './pages/external-media.bloom';
-import Page6 from './pages/fediverse/index';
+import { FediverseSettingsScreen as Page6 } from './pages/fediverse/index.bloom';
 import TransparencySettingsPage from './pages/fediverse/transparency';
 import Page8 from './pages/feed';
 import Page9 from './pages/for-you';
@@ -98,7 +98,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     fediverse: {
       title: t('fediverse.settings.title'),
-      content: <Page6 />,
+      content: toElement(Page6()),
     },
     'fediverse/transparency': {
       title: t('transparency.title'),
