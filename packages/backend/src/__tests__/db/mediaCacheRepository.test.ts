@@ -1,28 +1,17 @@
 /**
  * `federated_media_cache` against real rows.
  *
- * Two things here are worth the cost of a database, and neither is reachable
- * from a stubbed model.
- *
- * **The access recorder's three branches partition four states**, and which
- * branch a URL takes decides whether the worker ever looks at it again. A stub
- * that returns `{matchedCount: 1}` reproduces the branch the test author had in
- * mind and proves nothing about the other two, so each state is seeded for real
- * and the resulting row is read back.
- *
- * **The insert's conflict path is unreachable sequentially.** The second of two
- * sequential calls takes the FIRST branch (the row is `pending` by then) and
- * never reaches the insert at all — so a sequential test of "call it twice"
- * exercises the bump and leaves `ON CONFLICT` completely uncovered while passing.
- * The only way to reach it is two callers racing the same absent row, which is
- * exactly the situation the clause exists for: the proxy serves concurrent
- * requests for one remote URL all the time.
+ * Every state is seeded and read back. Tests also put two transactions on the
+ * same URL at once so the access recorder must respect the state of the row it
+ * actually locks, even if a different transaction changed that row first.
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { eq, inArray, like } from 'drizzle-orm';
 
+import { config } from '../../config';
 import { closePostgres, connectPostgres, getDb, getPostgresClient } from '../../db/postgres';
+import { runWithQueryAccounting } from '../../db/queryMetrics';
 import { federatedMediaCache } from '../../db/schema/federation';
 import {
   findDueMediaCacheEntries,
@@ -39,6 +28,7 @@ import {
 
 /** Namespaces every URL this file writes, so a parallel file cannot collide. */
 const ORIGIN = 'https://media-cache-repository.test';
+const previousQueryMetricsSetting = config.postgres.queryMetricsEnabled;
 
 function url(name: string): string {
   return `${ORIGIN}/${name}`;
@@ -100,6 +90,7 @@ async function waitForBlockedInsert(): Promise<void> {
 }
 
 beforeAll(async () => {
+  config.postgres.queryMetricsEnabled = true;
   await connectPostgres();
 });
 
@@ -111,9 +102,28 @@ afterEach(async () => {
 
 afterAll(async () => {
   await closePostgres();
+  config.postgres.queryMetricsEnabled = previousQueryMetricsSetting;
 });
 
 describe('recording access on a remote URL', () => {
+  it.each([
+    ['new', undefined],
+    ['pending', 'pending'],
+    ['cached', 'cached'],
+    ['evicted', 'evicted'],
+    ['failed', 'failed'],
+  ] as const)('uses one SQL statement for a %s URL', async (name, state) => {
+    const target = url(`statement-budget-${name}.jpg`);
+    if (state !== undefined) await seed(target, { state });
+
+    const count = await runWithQueryAccounting(async (tally) => {
+      await recordMediaCacheAccess(target);
+      return tally.count;
+    });
+
+    expect(count).toBe(1);
+  });
+
   it('inserts a pending row for a URL it has never seen', async () => {
     const target = url('unseen.jpg');
 
@@ -129,7 +139,8 @@ describe('recording access on a remote URL', () => {
     async (state) => {
       const target = url(`${state}.jpg`);
       const before = new Date('2020-01-01T00:00:00.000Z');
-      await seed(target, { state, lastAccessedAt: before, failCount: 3 });
+      const nextAttemptAt = new Date('2999-01-01T00:00:00.000Z');
+      await seed(target, { state, lastAccessedAt: before, failCount: 3, nextAttemptAt });
 
       await expect(recordMediaCacheAccess(target)).resolves.toBe(false);
 
@@ -138,6 +149,7 @@ describe('recording access on a remote URL', () => {
       // Untouched: re-arming here would reset a live backoff and re-enqueue a
       // job that is already in flight.
       expect(row?.failCount).toBe(3);
+      expect(row?.nextAttemptAt).toEqual(nextAttemptAt);
       expect(row?.lastAccessedAt.getTime()).toBeGreaterThan(before.getTime());
     },
   );
@@ -163,30 +175,15 @@ describe('recording access on a remote URL', () => {
     },
   );
 
-  /**
-   * The conflict path, which only a race reaches — staged so it is reached
-   * EVERY run rather than whenever the scheduler happens to cooperate.
-   *
-   * Two bare concurrent calls do not do it: measured, one completes its insert
-   * before the other reads, so the second takes the `pending` bump branch and
-   * the insert never conflicts. That version passes with `ON CONFLICT` removed,
-   * which makes it a test of nothing.
-   *
-   * Holding the row in an UNCOMMITTED transaction is what forces the collision.
-   * The racer's two `UPDATE`s see no row (read committed), so it falls through
-   * to the insert exactly as it would with an absent URL — and there it blocks
-   * on the unique index until the transaction commits, at which point the
-   * conflict is unavoidable. Without `ON CONFLICT DO UPDATE` that insert raises
-   * a duplicate key and the call REJECTS.
-   */
   it('survives a caller whose insert collides with a concurrent one', async () => {
     const target = url('raced.jpg');
+    const nextAttemptAt = new Date('2999-01-01T00:00:00.000Z');
     let racer: Promise<boolean> | undefined;
 
     await getDb().transaction(async (tx) => {
       await tx
         .insert(federatedMediaCache)
-        .values({ remoteUrl: target, state: 'pending', failCount: 0 });
+        .values({ remoteUrl: target, state: 'pending', failCount: 2, nextAttemptAt });
 
       // A different pooled connection, so it can block while this one holds the key.
       racer = recordMediaCacheAccess(target);
@@ -201,6 +198,28 @@ describe('recording access on a remote URL', () => {
       .where(eq(federatedMediaCache.remoteUrl, target));
     expect(rows).toHaveLength(1);
     expect(rows[0]?.state).toBe('pending');
+    expect(rows[0]?.failCount).toBe(2);
+    expect(rows[0]?.nextAttemptAt).toEqual(nextAttemptAt);
+  });
+
+  it('uses the locked state when an eviction takes effect during a request', async () => {
+    const target = url('eviction-race.jpg');
+    await seed(target, { state: 'cached', oxyFileId: 'old-file' });
+    let racer: Promise<boolean> | undefined;
+
+    await getDb().transaction(async (tx) => {
+      await markMediaCacheEvicted(target, tx);
+      racer = recordMediaCacheAccess(target);
+      await waitForBlockedInsert();
+    });
+
+    await racer;
+    expect(await readRow(target)).toMatchObject({
+      state: 'pending',
+      oxyFileId: null,
+      failCount: 0,
+      nextAttemptAt: null,
+    });
   });
 });
 

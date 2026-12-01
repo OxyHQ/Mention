@@ -18,6 +18,7 @@
  */
 
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { type FEDERATED_MEDIA_CACHE_STATES, federatedMediaCache } from '../schema/federation';
 import { postMedia } from '../schema/postContent';
@@ -139,62 +140,45 @@ export async function touchMediaCacheAccess(
 }
 
 /**
- * Record activity on a remote URL and ensure a cache attempt is scheduled.
+ * Record activity on a remote URL in one statement.
  *
- * Idempotent and safe under concurrency:
- *  - `pending`/`cached` row → only bump `last_accessed_at` (no state churn, no
- *    double-enqueue of an in-flight job).
- *  - `evicted`/`failed` row → flip back to `pending` so it re-caches on access,
- *    clearing the backoff so the worker retries promptly.
- *  - No row → insert a `pending` one.
+ * The conflict update evaluates the locked row's state. Pending or cached
+ * rows only record access, so an active attempt keeps its backoff. Evicted or
+ * failed rows become pending with a clean retry budget. A new URL starts
+ * pending even if several requests try to register it at the same time.
  *
- * The three branches partition the four states, so the order only reorders
- * disjoint cases — the hot path is tried first. The insert is
- * `ON CONFLICT DO UPDATE` rather than a caught duplicate-key error: a
- * concurrent insert between the second branch and the third is the only way to
- * reach a conflict, and either way the URL ends up pending with its access
- * recorded.
- *
- * @returns Whether a fresh cache attempt was (re)scheduled.
+ * @returns Whether the URL needed a fresh attempt in the statement's snapshot.
  */
 export async function recordMediaCacheAccess(
   remoteUrl: string,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<boolean> {
   const now = new Date();
+  const retryableStates = ['evicted', 'failed'] as const;
+  const retryable = inArray(federatedMediaCache.state, retryableStates);
+  const prior = alias(federatedMediaCache, 'media_cache_before_access');
+  // A read in RETURNING sees the statement's original snapshot. This keeps the
+  // reporting value for stable rows and unseen URLs that race another insert.
+  // The conflict update decides what the worker sees after a concurrent change.
+  const priorNeedsAttempt = db
+    .select({ retryable: inArray(prior.state, retryableStates) })
+    .from(prior)
+    .where(eq(prior.remoteUrl, remoteUrl));
 
-  const bumped = await db
-    .update(federatedMediaCache)
-    .set({ lastAccessedAt: now })
-    .where(
-      and(
-        eq(federatedMediaCache.remoteUrl, remoteUrl),
-        inArray(federatedMediaCache.state, ['pending', 'cached']),
-      ),
-    )
-    .returning({ id: federatedMediaCache.id });
-  if (bumped.length > 0) return false;
-
-  const reArmed = await db
-    .update(federatedMediaCache)
-    .set({ state: 'pending', lastAccessedAt: now, failCount: 0, nextAttemptAt: null })
-    .where(
-      and(
-        eq(federatedMediaCache.remoteUrl, remoteUrl),
-        inArray(federatedMediaCache.state, ['evicted', 'failed']),
-      ),
-    )
-    .returning({ id: federatedMediaCache.id });
-  if (reArmed.length > 0) return true;
-
-  await db
+  const [recorded] = await db
     .insert(federatedMediaCache)
     .values({ remoteUrl, state: 'pending', failCount: 0, lastAccessedAt: now })
     .onConflictDoUpdate({
       target: federatedMediaCache.remoteUrl,
-      set: { lastAccessedAt: now },
-    });
-  return true;
+      set: {
+        state: sql`case when ${retryable} then 'pending' else ${federatedMediaCache.state} end`,
+        lastAccessedAt: now,
+        failCount: sql`case when ${retryable} then 0 else ${federatedMediaCache.failCount} end`,
+        nextAttemptAt: sql`case when ${retryable} then null else ${federatedMediaCache.nextAttemptAt} end`,
+      },
+    })
+    .returning({ scheduled: sql<boolean>`coalesce((${priorNeedsAttempt}), true)` });
+  return recorded.scheduled;
 }
 
 /** Mark a URL permanently un-cacheable; the proxy stays in remote-stream mode. */
