@@ -13,11 +13,13 @@ public struct TrendActor: Codable, Equatable {
   public var username: String? = none
   /// Always sent (`PostUser.name`); `displayName` may be absent.
   public var name: TrendActorName = TrendActorName()
-  /// A bare Oxy file id or an absolute URL.
-  public var avatar: String? = none
+  /// A bare Oxy file id or an absolute URL. `null` on the wire and in TS (`PostUser.avatar`) when
+  /// the account has none.
+  @jsNull public var avatar: String? = none
   /// What the account is (`personal`, `organization`, `bot`…).
   public var kind: String? = none
-  public var color: String? = none
+  /// The account's colour (a Bloom preset key or a hex), `null` when it has none (`PostUser.color`).
+  @jsNull public var color: String? = none
   public var isFederated: Bool? = none
   public var type: String? = none
   public var instance: String? = none
