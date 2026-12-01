@@ -13,7 +13,7 @@ public struct DataExportButton: View {
 
   func run() async throws {
     let data = try await fetchDataExport()
-    let stamp = try! Regex(":").replacing(in: Date.now.iso8601[0..<19], with: "-")
+    let stamp = Date.now.iso8601[0..<19].replacingOccurrences(of: ":", with: "-")
     if try await saveTextFile("mention-export-\(stamp).ndjson", data, "application/x-ndjson") {
       toast(t("settings.account.exportSaved"), type: "success")
     }
