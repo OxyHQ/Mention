@@ -10,7 +10,11 @@
  * - `distinctPosts`: post ids drawn at least once; `liveAvatar`: LiveAvatar renders;
  * - `maxOffset` (dp) and `scrollReports`: the furthest offset the feed reported, and how often;
  * - `rowheight <kind>`: the laid-out height (dp) of a content-warning row (closed or open) and of a
- *   community-note card, per post, summarised as height x count.
+ *   community-note card, per post, summarised as height x count;
+ * - `fibers`: a census of the app's mounted React tree at the background transition (total
+ *   fibers, function components, host components, and Bloom StateHosts, told by their props
+ *   `host`/`out`/`states`/`palette` since release builds mangle names). It is reached through the
+ *   feed container's host instance (`benchFeedRef`), never through the runtime.
  *
  * They are logged as `BLOOM_BENCH counters …` lines when the app goes to the background, next to
  * the heap probe (`feedBenchHeap`), so nothing is logged while frames are measured.
@@ -85,6 +89,47 @@ export function benchRowHeight(
   };
 }
 
+type Fiber = {
+  tag: number;
+  type: unknown;
+  memoizedProps: Record<string, unknown> | null;
+  child: Fiber | null;
+  sibling: Fiber | null;
+  return: Fiber | null;
+  stateNode: { current?: Fiber } | null;
+};
+
+let feedNode: { __internalInstanceHandle?: Fiber } | null = null;
+
+/** The feed container's ref: the census starts from its host instance. */
+export function benchFeedRef(node: unknown): void {
+  if (ON && node) feedNode = node as { __internalInstanceHandle?: Fiber };
+}
+
+function census(): string {
+  let f = feedNode?.__internalInstanceHandle;
+  if (!f) return 'unavailable';
+  while (f.return) f = f.return;
+  const root = f.stateNode?.current ?? f;
+  let total = 0;
+  let fns = 0;
+  let hosts = 0;
+  let stateHosts = 0;
+  const stack: Fiber[] = [root];
+  while (stack.length > 0) {
+    const n = stack.pop() as Fiber;
+    total++;
+    if (typeof n.type === 'function') {
+      fns++;
+      const p = n.memoizedProps;
+      if (p && 'host' in p && 'out' in p && 'states' in p && 'palette' in p) stateHosts++;
+    } else if (typeof n.type === 'string') hosts++;
+    if (n.sibling) stack.push(n.sibling);
+    if (n.child) stack.push(n.child);
+  }
+  return `total=${total} function=${fns} host=${hosts} stateHost=${stateHosts}`;
+}
+
 function log(): void {
   console.log(
     `BLOOM_BENCH counters rows=${c.rows} postItem=${c.postItem} mounts=${c.mounts} ` +
@@ -96,6 +141,11 @@ function log(): void {
     for (const h of byPost.values()) tally.set(h, (tally.get(h) ?? 0) + 1);
     const parts = [...tally].sort((a, b) => a[0] - b[0]).map(([h, n]) => `${h}x${n}`);
     console.log(`BLOOM_BENCH rowheight ${kind} posts=${byPost.size} dp=${parts.join(',')}`);
+  }
+  try {
+    console.log(`BLOOM_BENCH fibers ${census()}`);
+  } catch (e) {
+    console.log(`BLOOM_BENCH fibers error ${String(e)}`);
   }
 }
 

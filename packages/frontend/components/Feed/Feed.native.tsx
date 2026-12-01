@@ -39,7 +39,7 @@ import {
   feedRowStyles,
 } from './feedRows';
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
-import { benchCountRow, benchScrollOffset } from '@/components/bench/feedBenchCounters';
+import { benchCountRow, benchFeedRef, benchScrollOffset } from '@/components/bench/feedBenchCounters';
 import { NewPostsPill } from './NewPostsPill.bloom';
 import { toElement } from '@oxy.so/bloom-language';
 
@@ -625,6 +625,7 @@ const Feed = (props: FeedProps) => {
   return (
     <FeedErrorBoundary>
       <View
+        ref={benchFeedRef}
         className={scrollEnabled === false ? undefined : 'flex-1'}
         style={[FEED_CONTAINER_BASE_STYLE, scrollEnabled !== false && containerStyle]}
       >
