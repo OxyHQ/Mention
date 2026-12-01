@@ -27,6 +27,8 @@ class MainActivity : ComponentActivity() {
     // reads Mention's API.
     val mode = if (BenchNetwork.install(this)) FeedMode.fixture else FeedMode.api
     AppGlyphs.register("mentionLogo", MentionLogo)
+    // The app's string catalogs (`String(localized:)`), bundled in the APK's assets (Bloom #1421).
+    so.oxy.bloom.std.registerBundledCatalogs(assets)
     keepAppearance(intent)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
