@@ -6,11 +6,11 @@ import type { ReputationRule } from '@oxy.so/contracts';
 import { reputationCategoryLabel } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Dialog, useDialogControl, useDialogFrame } from '@oxy.so/bloom/dialog';
-import { Button } from '@oxy.so/bloom/button';
 import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
-import { Text } from '@oxy.so/bloom/typography';
 import { TrustBadge } from '@oxy.so/bloom/trust-badge';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
+
+import { Button as LButton, Embed, HStack, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 export interface TrustInfoOptions {
   /** The score (0-100) of the account whose badge was pressed; shown as "this account". */
@@ -141,65 +141,18 @@ function TrustInfoSteps({ score, onDone }: { score?: number; onDone: () => void 
 
   return (
     <>
-      <View className="items-center gap-4 py-4">
-        <IllustrationSlot art={Illustration} size={168} />
-        <Text variant="title-2-semibold" className="text-foreground text-center">
-          {t(title)}
-        </Text>
-        {showsScale ? (
-          <View className="items-center gap-3">
-            <View className="flex-row items-center gap-3">
-              {SAMPLE_SCORES.map((sample) => (
-                <View key={sample} className="items-center gap-1">
-                  <TrustBadge score={sample} size="lg" />
-                  <Text className="text-muted-foreground text-sm">{`${sample}%`}</Text>
-                </View>
-              ))}
-            </View>
-            {score ? (
-              <Text className="text-foreground text-base font-semibold text-center">
-                {t('trust.explainer.thisAccount', { score })}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
-        {body.map((key) => (
-          <Text key={key} className="text-muted-foreground text-base leading-6 text-center">
-            {t(key)}
-          </Text>
-        ))}
-      </View>
+      {toElement(VStack(Embed(<IllustrationSlot art={Illustration} size={168} />), LText(t(title)).foreground('foreground').textAlign('center').font('title-2').weight('semibold'), showsScale ? VStack(HStack(Embed(SAMPLE_SCORES.map((sample) => (
+        toElement(VStack(Embed(<TrustBadge score={sample} size="lg" />), LText(`${sample}%`).foreground('muted').font('14').leading('20px')).align('center').spacing('xs'), sample)
+      )))).align('center').spacing('md'), score ? LText(t('trust.explainer.thisAccount', { score })).foreground('foreground').font('16').leading('normal').weight('semibold').textAlign('center') : null).align('center').spacing('md') : null, Embed(body.map((key) => (
+        toElement(LText(t(key)).foreground('muted').font('16').leading('24px').textAlign('center'), key)
+      )))).padding('vertical', 'lg').align('center').spacing('lg'))}
       <TrustEarningRules visible={isLastStep} />
       <View aria-hidden className="flex-row items-center justify-center gap-2 py-4">
         {STEPS.map((entry, index) => (
-          <View
-            key={entry.title}
-            className={
-              index === step ? 'w-2 h-2 rounded-full bg-primary' : 'w-2 h-2 rounded-full bg-border'
-            }
-          />
+          toElement(VStack().frame({ width: 'sm', height: 'sm' }).corner('infinite').when(index === step, (v) => v.background('primary')).when(!(index === step), (v) => v.background('border')), entry.title)
         ))}
       </View>
-      <View className="flex-row items-center gap-3">
-        <Button
-          appearance="plain"
-          tone="neutral"
-          size="lg"
-          style={{ flexShrink: 1 }}
-          onPress={isFirstStep ? onDone : () => setStep(step - 1)}
-        >
-          {t(isFirstStep ? 'common.cancel' : 'common.back')}
-        </Button>
-        <Button
-          appearance="solid"
-          tone="accent"
-          size="lg"
-          style={{ flex: 1 }}
-          onPress={isLastStep ? onDone : () => setStep(step + 1)}
-        >
-          {t(isLastStep ? 'trust.explainer.done' : 'welcome.next')}
-        </Button>
-      </View>
+      {toElement(HStack(LButton(LText(t(isFirstStep ? 'common.cancel' : 'common.back'))).style('plain').tint('neutral').size('lg').onPress(isFirstStep ? onDone : () => setStep(step - 1)).shrink('normal'), LButton(LText(t(isLastStep ? 'trust.explainer.done' : 'welcome.next'))).style('solid').tint('accent').size('lg').onPress(isLastStep ? onDone : () => setStep(step + 1)).grow()).align('center').spacing('md'))}
     </>
   );
 }
@@ -220,23 +173,9 @@ function TrustEarningRules({ visible }: { visible: boolean }) {
 
   if (!visible || groups.length === 0) return null;
 
-  return (
-    <View className="gap-3">
-      {groups.map(([category, categoryRules]) => (
-        <View key={category} className="gap-1">
-          <Text className="text-foreground text-sm font-semibold">
-            {reputationCategoryLabel(i18n.language, category)}
-          </Text>
-          {categoryRules.map((rule) => (
-            <View key={rule.actionType} className="flex-row gap-3">
-              <Text className="text-muted-foreground flex-1 text-sm leading-5">
-                {rule.description}
-              </Text>
-              <Text className="text-foreground text-sm font-semibold">{`+${rule.points}`}</Text>
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
+  return toElement(VStack(Embed(groups.map(([category, categoryRules]) => (
+    toElement(VStack(LText(reputationCategoryLabel(i18n.language, category)).foreground('foreground').font('14').leading('20px').weight('semibold'), Embed(categoryRules.map((rule) => (
+      toElement(HStack(LText(rule.description).foreground('muted').flex('1').font('14').leading('20px'), LText(`+${rule.points}`).foreground('foreground').font('14').leading('20px').weight('semibold')).spacing('md'), rule.actionType)
+    )))).spacing('xs'), category)
+  )))).spacing('md'));
 }

@@ -1,8 +1,7 @@
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo } from 'react';
-import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@oxy.so/bloom/button';
+import { Button as LButton, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface FeedFooterProps {
   hasMore: boolean;
@@ -33,33 +32,15 @@ export const FeedFooter = memo<FeedFooterProps>(
     const { t } = useTranslation();
 
     if (loadFailed && hasMore && hasItems && onRetryLoadMore) {
-      return (
-        <View className="items-center py-4">
-          <Button appearance="subtle" tone="neutral" onPress={onRetryLoadMore}>
-            {t('common.loadMore')}
-          </Button>
-        </View>
-      );
+      return toElement(VStack(LButton(LText(t('common.loadMore'))).style('subtle').tint('neutral').onPress(onRetryLoadMore)).padding('vertical', 'lg').align('center'));
     }
 
     if (loadOnRequest && hasMore && hasItems && !isLoadingMore && onRetryLoadMore) {
-      return (
-        <View className="items-center py-4">
-          <Button appearance="subtle" tone="neutral" onPress={onRetryLoadMore}>
-            {t('common.loadMore')}
-          </Button>
-        </View>
-      );
+      return toElement(VStack(LButton(LText(t('common.loadMore'))).style('subtle').tint('neutral').onPress(onRetryLoadMore)).padding('vertical', 'lg').align('center'));
     }
 
     if (caughtUp && hasItems && !hasMore) {
-      return (
-        <View className="items-center py-6 px-5">
-          <Text className="text-muted-foreground text-[15px] text-center">
-            {t('feed.caughtUp')}
-          </Text>
-        </View>
-      );
+      return toElement(VStack(RawText(t('feed.caughtUp')).foreground('muted').font('md').textAlign('center')).padding('vertical', '2xl').padding('horizontal', 'xl').align('center'));
     }
 
     if (!hasMore || !isLoadingMore) return null;

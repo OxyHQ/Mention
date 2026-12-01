@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Dialog, useDialogControl, useDialogFrame } from '@oxy.so/bloom/dialog';
-import { Button } from '@oxy.so/bloom/button';
 import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
+
+import { Button as LButton, Embed, HStack, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
 
 type SheetStep = 0 | 1 | 2;
 
@@ -213,27 +213,10 @@ function FediverseInfoSteps({
 
   return (
     <>
-      <View className="items-center gap-4 py-4">
-        <IllustrationSlot art={Illustration} size={168} />
-        <Text className="text-foreground text-xl font-bold text-center">
-          {t(STEP_KEYS[step].title)}
-        </Text>
-        <Text className="text-muted-foreground text-base leading-6 text-center">
-          {t(STEP_KEYS[step].body)}
-        </Text>
-      </View>
-
-      <View className="flex-row items-center justify-center gap-2 py-4">
-        {STEP_KEYS.map((entry, index) => (
-          <View
-            key={entry.title}
-            className={
-              index === step ? 'w-2 h-2 rounded-full bg-primary' : 'w-2 h-2 rounded-full bg-border'
-            }
-          />
-        ))}
-      </View>
-
+      {toElement(VStack(Embed(<IllustrationSlot art={Illustration} size={168} />), RawText(t(STEP_KEYS[step].title)).foreground('foreground').font('xl').leading('28px').weight('bold').textAlign('center'), RawText(t(STEP_KEYS[step].body)).foreground('muted').font('16').leading('24px').textAlign('center')).padding('vertical', 'lg').align('center').spacing('lg'))}
+      {toElement(HStack(Embed(STEP_KEYS.map((entry, index) => (
+        toElement(VStack().frame({ width: 'sm', height: 'sm' }).corner('infinite').when(index === step, (v) => v.background('primary')).when(!(index === step), (v) => v.background('border')), entry.title)
+      )))).padding('vertical', 'lg').align('center').justify('center').spacing('sm'))}
       {/* One navigation row: the way back on the left, the way forward on the
           right, matching both the reading order and the direction the progress
           dots advance in.
@@ -247,20 +230,7 @@ function FediverseInfoSteps({
 
           These are Bloom Buttons as they come — a variant and a layout class,
           no wrapper element. */}
-      <View className="flex-row items-center gap-3">
-        <Button
-          appearance="plain"
-          tone="neutral"
-          size="lg"
-          style={{ flexShrink: 1 }}
-          onPress={onSecondary}
-        >
-          {secondaryLabel}
-        </Button>
-        <Button appearance="solid" tone="accent" size="lg" style={{ flex: 1 }} onPress={onPrimary}>
-          {primaryLabel}
-        </Button>
-      </View>
+      {toElement(HStack(LButton(LText(secondaryLabel)).style('plain').tint('neutral').size('lg').onPress(onSecondary).shrink('normal'), LButton(LText(primaryLabel)).style('solid').tint('accent').size('lg').onPress(onPrimary).grow()).align('center').spacing('md'))}
     </>
   );
 }

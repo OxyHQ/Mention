@@ -1,11 +1,11 @@
 import { tokens } from '@oxy.so/bloom/styles';
 import { memo, useCallback } from 'react';
-import { Pressable } from 'react-native';
-
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
+
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useCachedUserSnapshot } from '@/hooks/useCachedUser';
 import { ProfileCard, type ProfileCardData } from '@/components/ProfileCard';
+import { Icon, VStack, toElement } from '@oxy.so/bloom-language';
 
 interface SuggestedUserData {
   id: string;
@@ -59,15 +59,7 @@ export const SuggestedUserCard = memo(function SuggestedUserCard({
       showFollowButton
       accessory={
         hideDismiss ? undefined : (
-          <Pressable
-            className="p-1"
-            onPress={handleDismiss}
-            hitSlop={tokens.hitSlop.md}
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss suggestion"
-          >
-            <RiCloseLine width={14} fill={theme.colors.textSecondary} />
-          </Pressable>
+          toElement(VStack(Icon(RiCloseLine).size('14').foreground('muted')).padding('all', 'xs').onPress(handleDismiss).hitSlop('md').role('button').label('Dismiss suggestion'))
         )
       }
     />

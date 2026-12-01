@@ -10,10 +10,7 @@ import { useCheckoutFeedback } from '@/hooks/useCheckoutFeedback';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import { EmptyState, EmptyStateArt } from '@/components/common/EmptyState';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
 import { Image as ShapeImage } from '@oxy.so/bloom/shapes';
-import { Text } from '@oxy.so/bloom/typography';
-import { Dialog } from '@oxy.so/bloom/dialog';
 import { useTranslation } from 'react-i18next';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
 import type { PlusCadence } from '@/lib/payments/plusCheckout';
@@ -34,6 +31,9 @@ import type {
   PreviewOutcome,
 } from '@/lib/payments/checkoutPreview';
 import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry';
+
+import { Embed, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
 
 /** Local memory-only adapter. This file deliberately has no payment, storage or entitlement APIs. */
 export function LocalCheckoutPreview({
@@ -235,21 +235,15 @@ export function LocalCheckoutPreview({
         }
       : reviewedOffer;
   if (!displayOffer?.price && scenario !== 'physical')
-    return (
-      <Dialog open onClose={close} placement="bottom" detached panelStyle={{ maxWidth: 540 }}>
-        {loading ? (
-          <View style={{ padding: 20 }}>
-            <Text>{t('common.loading')}</Text>
-          </View>
-        ) : (
-          <EmptyState
-            compact
-            illustration={failed ? 'unavailable' : 'commerce'}
-            title={t(failed ? 'plus.payment.failed' : 'plus.payment.notReady')}
-          />
-        )}
-      </Dialog>
-    );
+    return toElement(LDialog(Embed(loading ? (
+      toElement(VStack(LText(t('common.loading'))).padding('all', 'xl'))
+    ) : (
+      <EmptyState
+        compact
+        illustration={failed ? 'unavailable' : 'commerce'}
+        title={t(failed ? 'plus.payment.failed' : 'plus.payment.notReady')}
+      />
+    ))).presentAt('bottom').detached().panelFrame({ maxWidth: '540' }).presented([true, () => close()]));
   const price = displayOffer?.price;
 
   const request: CheckoutRequest =
