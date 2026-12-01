@@ -1,0 +1,50 @@
+// Generated from `src/poll.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// A poll as `GET/POST /polls/:id`, `POST /polls` and `POST /polls/:id/update-post` all serve it.
+public struct PollDetail: Codable {
+    public var _id: String
+    public var question: String
+    public var options: [PollDetailOption]
+  /// Absent while the poll is a composer intermediate, not yet attached to a post.
+    public var postId: String? = none
+    public var createdBy: String
+    public var endsAt: String
+    public var isMultipleChoice: Bool
+    public var isAnonymous: Bool
+    public var created_at: String
+    public var updated_at: String
+    public var viewerSelectedOptionIds: [String]
+}
+
+public struct PollResults: Codable, Identifiable {
+    public var id: String
+    public var question: String
+    public var results: [PollResultOption]
+    public var totalVotes: Double
+    public var endsAt: String
+    public var isEnded: Bool
+    public var isAnonymous: Bool
+}
+
+/// One option's tally. `voteCount` is unconditional and always a number — it
+/// replaces a field that used to be an array of voter ids for a visible poll
+/// and a bare count for an anonymous one, UNDER THE SAME NAME, which is what
+/// crashed the poll card the first time an anonymous poll got a vote.
+/// 
+/// No voter identities travel here, anonymous poll or not: nothing in the
+/// frontend has ever rendered them, and embedding every voter's id in a
+/// response every reader loads did not need a rendering bug to be worth
+/// dropping. A future per-voter identity display is a paginated, authorized
+/// read of its own — not a field riding along on every poll read and vote.
+public struct PollDetailOption: Codable {
+    public var _id: String
+    public var text: String
+    public var voteCount: Int
+}
+
+public struct PollResultOption: Codable, Identifiable {
+    public var id: String
+    public var text: String
+    public var voteCount: Int
+    public var percentage: Double
+}

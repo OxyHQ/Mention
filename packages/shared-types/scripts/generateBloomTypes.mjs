@@ -65,6 +65,8 @@ const ROOTS = [
   'MentionJobPosting',
   'MentionJobStatus',
   'MutedLane',
+  'PollDetail',
+  'PollResults',
   'PostJobContent',
   'PostPodcastContent',
   'PostUser',
