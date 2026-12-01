@@ -1,0 +1,108 @@
+// A profile's counts under its name (`components/Profile/ProfileStats.tsx`), as a pure view: the
+// same file on the web and on Android. Following and Followers open the connections screen; Posts,
+// Reposts and Replies call the screen's handlers (the tab); Reputation is a figure only.
+
+import MentionCore
+
+/// One count: the figure in the text colour, bold, and its word in the muted one.
+private struct ProfileStatItem: View {
+  let figure: String
+  let label: String
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      Text(figure).font(.md).weight(.bold).foregroundStyle(.foreground)
+      Text(label).font(.md).foregroundStyle(.muted)
+    }
+  }
+}
+
+/// The counts, in a row that wraps: Following, Followers (Members for a community), Posts,
+/// Reposts, Replies (unless `showReplies` is off) and Reputation (when above 0). A count the
+/// account doesn't have (`none`) is left out, never drawn as 0.
+public struct ProfileStats: View {
+  var followingCount: Int? = none
+  var followerCount: Int? = none
+  /// `community` names its followers Members.
+  var accountKind: String? = none
+  var postsCount: Int? = none
+  var boostsCount: Int? = none
+  var repliesCount: Int? = none
+  var reputationTotal: Int? = none
+  var showReplies: Bool = true
+  /// Open the connections screen (the TSX adapter's `router.push(followingHref)`, the native
+  /// host's route); none leaves the count unpressable.
+  var onFollowingPress: (() -> Void)? = none
+  var onFollowersPress: (() -> Void)? = none
+  var onPostsPress: () -> Void = {}
+  var onRepostsPress: () -> Void = {}
+  var onRepliesPress: () -> Void = {}
+
+  var body: some View {
+    HStack(spacing: "10") {
+      if let following = followingCount {
+        ProfileStatItem(
+          figure: formatCompactNumber(Double(following)),
+          label: String(localized: "profile.following", defaultValue: "Following"),
+        )
+        .onPress { if let open = onFollowingPress { open() } }
+        .disabled(onFollowingPress == none)
+        .pressFade("20")
+      }
+      if let followers = followerCount {
+        ProfileStatItem(
+          figure: formatCompactNumber(Double(followers)),
+          label: accountKind == "community" ? String(
+            localized: "profile.members",
+            defaultValue: "Members",
+          ) : String(localized: "profile.followers", defaultValue: "Followers"),
+        )
+        .onPress { if let open = onFollowersPress { open() } }
+        .disabled(onFollowersPress == none)
+        .pressFade("20")
+      }
+      ProfileStatItem(
+        figure: formatCompactNumber(Double(postsCount ?? 0)),
+        label: String(
+          localized: "profile.stats.posts",
+          count: postsCount ?? 0,
+          defaultValue: "Posts",
+        ),
+      )
+      .onPress { onPostsPress() }
+      .pressFade("20")
+      ProfileStatItem(
+        figure: formatCompactNumber(Double(boostsCount ?? 0)),
+        label: String(
+          localized: "profile.stats.reposts",
+          count: boostsCount ?? 0,
+          defaultValue: "Reposts",
+        ),
+      )
+      .onPress { onRepostsPress() }
+      .pressFade("20")
+      if showReplies {
+        ProfileStatItem(
+          figure: formatCompactNumber(Double(repliesCount ?? 0)),
+          label: String(
+            localized: "profile.stats.replies",
+            count: repliesCount ?? 0,
+            defaultValue: "Replies",
+          ),
+        )
+        .onPress { onRepliesPress() }
+        .pressFade("20")
+      }
+      if let reputation = reputationTotal {
+        if reputation > 0 {
+          ProfileStatItem(
+            figure: formatCompactNumber(Double(reputation)),
+            label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
+          )
+        }
+      }
+    }
+    .wrap()
+    .margin(.bottom, .md)
+  }
+}
