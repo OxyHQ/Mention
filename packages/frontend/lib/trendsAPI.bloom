@@ -19,6 +19,10 @@ private struct TrendApiItem: Codable {
   var actors: [TrendActor]? = none
   /// Recent `volume`, oldest first; one that does not decode drops the read.
   var series: [Double]? = none
+  var score: Double? = none
+  var rank: Int? = none
+  var calculatedAt: String? = none
+  var updatedAt: String? = none
 }
 
 private struct TrendsApiResponse: Codable {
@@ -64,6 +68,11 @@ private func trendOf(_ item: TrendApiItem, recId: String?) -> Trend {
     direction: trendDirection(item.momentum ?? 0),
     recId: recId,
     series: item.series,
+    hashtag: type == "hashtag" ? "#\(item.name)" : item.name,
+    score: item.score ?? 0,
+    rank: item.rank ?? 0,
+    // `calculatedAt || updatedAt`: an empty one falls through, as the store's does.
+    created_at: (item.calculatedAt ?? "").isEmpty ? item.updatedAt ?? "" : item.calculatedAt ?? "",
   )
 }
 

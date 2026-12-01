@@ -53,4 +53,12 @@ public struct Trend: Equatable {
   public var recId: String? = none
   /// Recent `volume`, oldest first; absent when the server has too little history.
   public var series: [Double]? = none
+  /// `#name` for a hashtag, else the term (the store's `hashtag`).
+  public var hashtag: String = ""
+  public var score: Double = 0
+  /// Rank within the whole unfiltered batch, as the server computed it: the sort tiebreak, never
+  /// the position a list paints (a capped, filtered list shows gaps).
+  public var rank: Int = 0
+  /// When the batch was calculated, ISO (`calculatedAt`, else `updatedAt`).
+  public var created_at: String = ""
 }
