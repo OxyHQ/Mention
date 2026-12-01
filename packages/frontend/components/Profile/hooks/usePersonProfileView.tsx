@@ -43,7 +43,6 @@ import { trustScoreOf } from '@/utils/trustScore';
 import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
 import UserName from '@/components/UserName';
 
-import { profileTabsOffset } from '../ProfilePageHeader';
 import { AccountCategoryLine } from '../AccountCategoryLine.bloom';
 import { PrivateBadge } from '../PrivateBadge.bloom';
 import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
@@ -371,7 +370,7 @@ export function usePersonProfileView({
       const descriptor = tabDescriptors[index];
       if (!descriptor) return;
       if (descriptor.key === activeDescriptor?.key) {
-        chrome.scrollToContent(profileTabsOffset(chrome.contentHeight));
+        chrome.scrollToTabs();
         return;
       }
       onSelectTab(descriptor, profileTabHref(handle, descriptor));
@@ -435,8 +434,8 @@ export function usePersonProfileView({
 
   const userNameStyle = useMemo(
     () => ({
-      name: { fontSize: 24, fontWeight: 'bold' as const, marginTop: 10, marginBottom: 4 },
-      handle: { fontSize: 15, marginBottom: 12 },
+      name: { fontSize: 24, fontWeight: 'bold' as const, marginTop: 4, marginBottom: 4 },
+      handle: { fontSize: 15, marginBottom: 10 },
       container: undefined,
     }),
     [],
@@ -520,6 +519,7 @@ export function usePersonProfileView({
             // a link to somewhere else.
             onExplainNetwork={showFediverseInfo}
             onExplainTrust={explainTrust}
+            trustBadgeVariant="seal"
             copyableHandle
             asHeading
             variant="default"
@@ -630,13 +630,11 @@ export function usePersonProfileView({
           onPostsPress={handlePostsPress}
           onRepostsPress={handleRepostsPress}
           onRepliesPress={handleRepliesPress}
-          onLayout={chrome.setContentHeight}
         />
         {!isOwnProfile && <SuggestedUsers visible={justFollowed} sourceUserId={profileData.id} />}
       </View>
     );
   }, [
-    chrome.setContentHeight,
     followerCount,
     followingCount,
     handle,

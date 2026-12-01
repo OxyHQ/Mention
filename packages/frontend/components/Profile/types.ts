@@ -421,6 +421,7 @@ export interface UserNameProps {
    * default) leaves the badge inert. Only an account's own profile page passes it.
    */
   onExplainTrust?: () => void;
+  trustBadgeVariant?: 'seal';
   /**
    * Opt-in tap-to-copy for the `@handle`. Default off so the handle stays plain
    * text inside navigable parents (e.g. who-to-follow cards), letting the parent
@@ -510,9 +511,6 @@ export interface ProfileStatsProps {
   followingHref: Href | null;
   followersHref: Href | null;
   onPostsPress: () => void;
-}
-
-export interface ProfileActivityStatsProps {
   boostsCount: number;
   repliesCount: number;
   /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
@@ -626,7 +624,7 @@ export interface ProfileContentProps {
    * part that genuinely does not care.
    */
   identity: React.ReactNode;
-  /** Whether the replies stat is shown; see {@link ProfileActivityStatsProps.showReplies}. */
+  /** Whether the replies stat is shown; see {@link ProfileStatsProps.showReplies}. */
   showReplies: boolean;
   aboutHref: Href | null;
   followingHref: Href | null;
@@ -634,7 +632,6 @@ export interface ProfileContentProps {
   onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
-  onLayout?: (height: number) => void;
 }
 
 // Layout constants
@@ -642,6 +639,7 @@ export const LAYOUT = {
   HEADER_HEIGHT_EXPANDED: 120,
   HEADER_HEIGHT_NARROWED: 50,
   DEFAULT_PADDING: 16,
+  SUMMARY_PADDING_BOTTOM: 8,
   SCROLL_CHECK_THROTTLE: 180,
   LOAD_MORE_THRESHOLD: 500,
   FEED_LIMIT: 20,

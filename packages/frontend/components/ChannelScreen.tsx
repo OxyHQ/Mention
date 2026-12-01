@@ -241,7 +241,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
     (key: string) => {
       const index = profileTabIndex(tabDescriptors, key);
       if (index === activeTab) {
-        chrome.scrollToContent(chrome.contentHeight);
+        chrome.scrollToTabs();
       } else {
         onTabPress(index);
       }
@@ -385,13 +385,11 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
           onPostsPress={handlePostsPress}
           onRepostsPress={handleRepostsPress}
           onRepliesPress={handleRepliesPress}
-          onLayout={chrome.setContentHeight}
         />
         <SuggestedUsers visible={justFollowed} sourceUserId={profileData.id} />
       </View>
     );
   }, [
-    chrome.setContentHeight,
     justFollowed,
     handle,
     handleRepostsPress,

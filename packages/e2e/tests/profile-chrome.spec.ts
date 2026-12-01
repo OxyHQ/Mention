@@ -167,3 +167,32 @@ for (const width of [390, 1024, 1440]) {
     });
   }
 }
+
+for (const width of [390, 1440]) {
+  test(`Posts stops at the tab strip without skipping the first post (${width}px)`, async ({
+    page,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/@${PROFILE_HANDLE}`);
+    const firstPost = page.getByText('Profile geometry row 1', { exact: false }).first();
+    await expect(firstPost).toBeVisible();
+    await page.getByTestId('profile-stats').getByRole('button', { name: /Posts/ }).click();
+
+    const header = page.getByTestId('profile-page-header');
+    const summary = page.getByTestId('profile-hero-content');
+    const tabs = page.getByTestId('profile-sticky-tabs');
+    await expect
+      .poll(async () => {
+        const [h, s, t] = await Promise.all([
+          header.boundingBox(),
+          summary.boundingBox(),
+          tabs.boundingBox(),
+        ]);
+        if (!h || !s || !t) return Infinity;
+        return Math.max(Math.abs(h.y + h.height - t.y), Math.abs(s.y + s.height - t.y));
+      })
+      .toBeLessThan(2);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
+}

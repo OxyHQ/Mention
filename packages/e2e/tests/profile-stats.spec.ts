@@ -9,13 +9,20 @@ test('profile stats show the join year and link it to About', async ({ page, can
         username: handle,
         name: { displayName: 'Profile Stats Fixture' },
         kind: 'personal',
+        trustScore: 42,
         createdAt: '2023-01-01T00:00:00.000Z',
       },
     }),
   );
   await page.route('**/profile/design/**', (route) =>
     route.fulfill({
-      json: { privacy: { profileVisibility: 'public' }, postsCount: 21000 },
+      json: {
+        privacy: { profileVisibility: 'public' },
+        postsCount: 21000,
+        boostsCount: 3,
+        repliesCount: 8,
+        reputationTotal: 12,
+      },
     }),
   );
   await page.route('**/feed/mtn?**', (route) =>
@@ -29,10 +36,21 @@ test('profile stats show the join year and link it to About', async ({ page, can
   const year = joined.getByText('2023', { exact: true });
   await expect(year).toBeVisible();
   await expect(stats.getByText('21K', { exact: true })).toBeVisible();
+  await expect(stats.getByRole('button', { name: /Reposts/ })).toBeVisible();
+  await expect(stats.getByRole('button', { name: /Replies/ })).toBeVisible();
+  await expect(stats.getByText('Reputation', { exact: true })).toBeVisible();
+  const badge = page.getByRole('button', { name: 'This account has earned 42% trust.' });
+  await expect(badge).toBeVisible();
+  expect(
+    await badge.evaluate((element) => [...element.children].map((child) => child.localName)),
+  ).toEqual(['svg']);
+  const promo = page.getByTestId('sign-in-banner').filter({ visible: true });
+  await expect(promo.getByRole('button')).toHaveCount(1);
+  await expect(promo.getByRole('button', { name: 'Create account' })).toBeVisible();
   const sameRow = () =>
     stats.evaluate((element) => {
       const tops = Array.from(element.children, (stat) => stat.getBoundingClientRect().top);
-      return tops.length === 4 && tops.every((top) => top === tops[0]);
+      return tops.length === 7 && tops.slice(0, 4).every((top) => top === tops[0]);
     });
   await expect.poll(sameRow).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });

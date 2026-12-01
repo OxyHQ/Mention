@@ -1,8 +1,11 @@
 import React, { useCallback } from 'react';
-import { Text, TouchableOpacity, StyleSheet, View, type TextStyle } from 'react-native';
+import { Pressable, Text, TouchableOpacity, StyleSheet, View, type TextStyle } from 'react-native';
 import { Link } from '@/lib/navigation/router';
 import * as Clipboard from 'expo-clipboard';
 import { toast } from '@oxy.so/bloom/toast';
+import { useTranslation } from 'react-i18next';
+import { mixColors } from '@oxy.so/bloom/styles';
+import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiRobot2Line } from '@oxy.so/bloom/icons/RiRobot2Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
@@ -10,6 +13,46 @@ import { TrustBadge } from '@oxy.so/bloom/trust-badge';
 import type { BloomSize } from '@oxy.so/bloom/appearance';
 import { AccountBadge } from '@/components/AccountBadge';
 import type { UserNameProps } from '@/components/Profile/types';
+
+function ProfileTrustSeal({
+  score,
+  size,
+  onPress,
+}: {
+  score: number;
+  size: number;
+  onPress?: () => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const accessibilityLabel = t('trust.explainer.thisAccount', { score });
+  const mark = (
+    <RiVerifiedBadgeFill
+      width={size}
+      height={size}
+      fill={mixColors(theme.colors.textSecondary, '#0095F6', (score - 1) / 99)}
+    />
+  );
+  if (!onPress)
+    return (
+      <View accessibilityRole="image" accessibilityLabel={accessibilityLabel}>
+        {mark}
+      </View>
+    );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={8}
+      onPress={(event) => {
+        event.stopPropagation();
+        onPress();
+      }}
+    >
+      {mark}
+    </Pressable>
+  );
+}
 
 const UserName: React.FC<UserNameProps> = ({
   name,
@@ -25,6 +68,7 @@ const UserName: React.FC<UserNameProps> = ({
   onExplainNetwork,
   onExplainChannel,
   onExplainTrust,
+  trustBadgeVariant,
   copyableHandle,
   variant = 'default',
   align = 'start',
@@ -188,7 +232,9 @@ const UserName: React.FC<UserNameProps> = ({
                     INERT here, like the fediverse marker: a row's tap is never
                     swallowed by it. Only the account's own profile page opens the
                     explainer, by passing `onExplainTrust`. */}
-        {trustScore ? (
+        {trustScore && trustBadgeVariant === 'seal' ? (
+          <ProfileTrustSeal score={trustScore} size={iconSize} onPress={onExplainTrust} />
+        ) : trustScore ? (
           <TrustBadge
             score={trustScore}
             size={badgeSize}
