@@ -1,0 +1,30 @@
+// The right rail's search box (`components/SearchBar.tsx`): Bloom's `Search`, the same field the
+// search screen uses. Submitting opens `/search?q=<term>`, which that screen reads into its own
+// state, so the rail starts a search from any page; a blank submit opens the bare `/search`. TS-free,
+// one source for the web (the DOM and React) and Android.
+
+public struct SearchBar: View {
+  @State private var query = ""
+
+  func submit() {
+    let term = query.trimmed()
+    navigate(term.isEmpty ? "/search" : "/search?q=\(percentEncoded(term))")()
+  }
+
+  var body: some View {
+    // Opaque in the rail's own colour (the surface it sits on, not the centre panel's), held at
+    // the top on the web while the rail scrolls. Its bottom margin is its own: a spacer around it
+    // would become the sticky box and leave it nowhere to travel.
+    VStack {
+      Search($query)
+      .label(String(localized: "searchBar.placeholder", defaultValue: "Search Mention"))
+      .onSubmit(submit)
+      .onClearText { query = "" }
+    }
+    .frame(width: .full)
+    .background(.surfaceFill)
+    .zIndex(.floating)
+    .sticky()
+    .margin(.bottom, .lg)
+  }
+}
