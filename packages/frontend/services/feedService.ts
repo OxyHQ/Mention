@@ -37,6 +37,7 @@ import { type FeedFilters, feedThreadParentId, normalizeFeedFilters } from '../u
 import { authenticatedClient, publicClient } from '../utils/api';
 import { expectedViewerHeaders } from '@mention/shared-types/common';
 import { oxyServices } from '@/lib/oxyServices';
+import { takeBootstrapPost } from '@/lib/documentBootstrap';
 import { logger } from '@oxy.so/core/logger';
 import { normalizeApiError } from '@/utils/apiError';
 import { classifyFeedFailure, logFeedFailure, withFeedRetry } from '@/utils/feedRetry';
@@ -838,6 +839,13 @@ class FeedService {
    * Get post by ID
    */
   async getPostById(postId: string, signal?: AbortSignal): Promise<HydratedPost> {
+    // A post page's document carries this very answer for an anonymous reader
+    // (`documentBootstrap`): taken where the read below would be anonymous too,
+    // so a signed-in read is unchanged.
+    if (authDedupeMarker() === 'anon') {
+      const documentPost = takeBootstrapPost(postId);
+      if (documentPost) return documentPost;
+    }
     try {
       return await makeViewerAwarePublicRead<HydratedPost>(`/feed/item/${postId}`, { signal });
     } catch (error) {

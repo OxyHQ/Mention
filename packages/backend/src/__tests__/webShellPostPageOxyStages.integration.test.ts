@@ -55,6 +55,9 @@ vi.mock('../runtime/oxyClient', () => ({
 }));
 
 vi.mock('../utils/oxyHelpers', () => ({
+  // What the real ones answer for an anonymous request.
+  createScopedOxyClient: () => undefined,
+  callerOxyUser: () => undefined,
   getServiceOxyClient: () => ({
     safety: delayedSafety(),
     users: {
@@ -74,6 +77,8 @@ vi.mock('../utils/oxyHelpers', () => ({
 }));
 
 vi.mock('../utils/privacyHelpers', () => ({
+  // An anonymous viewer has no privacy or graph context to resolve.
+  resolveViewerPrivacyAndGraph: vi.fn(async () => undefined),
   getBlockedUserIds: vi.fn(async () => []),
   getRestrictedUserIds: vi.fn(async () => []),
   extractFollowingIds: vi.fn(() => []),
@@ -86,6 +91,11 @@ import { inArray } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { userSettings } from '../db/schema/userProfile';
 import webShellRoutes from '../routes/webShell.routes';
+import { feedController } from '../controllers/feed.controller';
+import {
+  contentAccessScope,
+  runWithContentAccessScope,
+} from '../services/moderation/contentAccessBatcher';
 import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 const scope = postScope('p-page-statements');
@@ -175,6 +185,9 @@ const QUIET_MS = 250;
  */
 async function crawlCold(postId: string) {
   const app = express();
+  // One content-decision scope per request, mounted before the web shell as
+  // `app.ts` mounts it.
+  app.use(contentAccessScope);
   app.use('/', webShellRoutes);
   gate.held.length = 0;
   gate.seen.length = 0;
@@ -224,5 +237,44 @@ describe('/p/:id serial Oxy stages, cold', () => {
     // decision, authors): the card is never built before the page is allowed.
     expect(calls).toHaveLength(4);
     expect(stages).toBe(4);
+  });
+
+  // The app's first read of the page's post (`GET /feed/item/:id`) is answered
+  // by the document for an anonymous reader: the page builds it beside its
+  // card, in the same request, so the card's content decision and authors
+  // answer it too, and the app does not ask again.
+  it("carries the anonymous reader's post in the document at no extra Oxy call", async () => {
+    const id = await seedLone();
+    const { res, calls } = await crawlCold(id);
+
+    expect(res.status).toBe(200);
+    const block =
+      /<script type="application\/json" id="mention-bootstrap">([\s\S]*?)<\/script>/.exec(res.text);
+    expect(block).not.toBeNull();
+    const bootstrap = JSON.parse(block?.[1] ?? '{}') as {
+      post?: { id: string; data: { id: string } };
+    };
+    expect(bootstrap.post?.id).toBe(id);
+    expect(String(bootstrap.post?.data.id)).toBe(id);
+    expect(calls).toHaveLength(4);
+
+    // What the app's own read of it costs, which it no longer makes.
+    gate.seen.length = 0;
+    const releasing = setInterval(() => {
+      for (const release of gate.held.splice(0)) release();
+    }, 5);
+    try {
+      const answer = await runWithContentAccessScope(() =>
+        feedController.loadFeedItem({ params: { id }, headers: {} } as never, id),
+      );
+      expect(String(answer?.id)).toBe(id);
+    } finally {
+      clearInterval(releasing);
+    }
+    expect(gate.seen.length).toBeGreaterThanOrEqual(1);
+    process.stdout.write(
+      `[post bootstrap] page calls ${calls.length}: ${calls.join(', ')}; ` +
+        `separate /feed/item calls ${gate.seen.length}: ${gate.seen.join(', ')}\n`,
+    );
   });
 });

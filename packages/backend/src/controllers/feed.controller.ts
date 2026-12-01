@@ -1261,42 +1261,46 @@ class FeedController {
   /**
    * Get a single feed item by ID with full transformation and user interactions
    */
+  /**
+   * The post `GET /feed/item/:id` answers this request with, or null when it
+   * answers 404. One definition for the route and for the post page's document
+   * (`routes/webShell.routes.ts`), which hands an anonymous reader the same
+   * answer so the app does not ask for it again.
+   */
+  async loadFeedItem(req: AuthRequest, id: string): Promise<HydratedPost | null> {
+    const currentUserId = req.user?.id;
+    const oxyClient = createScopedOxyClient(req);
+    // Independent of the post itself, so it runs concurrently with the load
+    // below rather than after it — see `resolveViewerPrivacyAndGraph`.
+    const [post, viewerContext] = await Promise.all([
+      getOrLoadPostRecord(id, () => loadPostRecord(id)),
+      resolveViewerPrivacyAndGraph(currentUserId, oxyClient),
+    ]);
+    if (!post) return null;
+
+    // This is the post-detail read (`/p/:id`), the one surface that renders the
+    // quote count, so it is the one that pays for counting it.
+    const [transformed] = await this.transformPostsWithProfiles([post], currentUserId, oxyClient, {
+      safetyRequester: safetyRequesterFor(req),
+      includeQuoteCounts: true,
+      originTotalsPriority: true,
+      operatedAccountReader: callerOxyUser(req),
+      viewerPrivacy: viewerContext?.viewerPrivacy,
+      viewerGraph: viewerContext?.viewerGraph,
+      rethrow: true,
+    });
+    return transformed ?? null;
+  }
+
   async getFeedItemById(req: AuthRequest, res: Response) {
     try {
       const id = String(req.params.id ?? '');
-      const currentUserId = req.user?.id;
 
       if (!id) {
         return res.status(400).json({ error: 'Post ID is required' });
       }
 
-      const oxyClient = createScopedOxyClient(req);
-      // Independent of the post itself, so it runs concurrently with the load
-      // below rather than after it — see `resolveViewerPrivacyAndGraph`.
-      const [post, viewerContext] = await Promise.all([
-        getOrLoadPostRecord(id, () => loadPostRecord(id)),
-        resolveViewerPrivacyAndGraph(currentUserId, oxyClient),
-      ]);
-      if (!post) {
-        return res.status(404).json({ error: 'Post not found' });
-      }
-
-      // This is the post-detail read (`/p/:id`), the one surface that renders the
-      // quote count, so it is the one that pays for counting it.
-      const [transformed] = await this.transformPostsWithProfiles(
-        [post],
-        currentUserId,
-        oxyClient,
-        {
-          safetyRequester: safetyRequesterFor(req),
-          includeQuoteCounts: true,
-          originTotalsPriority: true,
-          operatedAccountReader: callerOxyUser(req),
-          viewerPrivacy: viewerContext?.viewerPrivacy,
-          viewerGraph: viewerContext?.viewerGraph,
-          rethrow: true,
-        },
-      );
+      const transformed = await this.loadFeedItem(req, id);
 
       // Hydration drops a post this viewer may not read — a draft, a private or
       // followers-only post, a hidden author. That is a 404, exactly as if the

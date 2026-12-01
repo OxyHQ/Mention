@@ -1,3 +1,4 @@
+import type { HydratedPost } from '@mention/shared-types';
 import { handleKey } from '@mention/shared-types/handle';
 import { getNormalizedUserId, normalizeUserIdentity, type User } from '@oxy.so/core';
 import { isPublicProfileHandle } from '@/utils/publicProfileHandle';
@@ -13,6 +14,7 @@ import { isPublicProfileHandle } from '@/utils/publicProfileHandle';
  */
 interface DocumentBootstrap {
   profile?: { handle?: unknown; data?: unknown };
+  post?: { id?: unknown; data?: unknown };
 }
 
 const ELEMENT_ID = 'mention-bootstrap';
@@ -48,8 +50,29 @@ export function bootstrapProfileFor(handle: string): User | null {
   return isPublicProfileHandle(handle, user.username, data) ? user : null;
 }
 
+/** Whether the document's post has been handed out (once per document). */
+let postTaken = false;
+
+/**
+ * The post this document was served for, as `GET /feed/item/<id>` answers an
+ * anonymous reader, built by the server for THIS document. Unlike the profile
+ * above it is the answer, not a floor: callers take it only where they would
+ * have read the same endpoint anonymously. Handed out ONCE, so a later read of
+ * the same post (a revalidation, a second visit in this tab) asks the server.
+ */
+export function takeBootstrapPost(id: string): HydratedPost | null {
+  if (postTaken) return null;
+  const post = readBootstrap()?.post;
+  if (!post || typeof post.id !== 'string' || post.id !== id) return null;
+  const data = post.data as Partial<HydratedPost> | undefined;
+  if (!data || typeof data !== 'object' || String(data.id) !== id || !data.user?.id) return null;
+  postTaken = true;
+  return data as HydratedPost;
+}
+
 export const __documentBootstrapForTests = {
   reset: () => {
     parsed = undefined;
+    postTaken = false;
   },
 };

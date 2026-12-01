@@ -1,7 +1,11 @@
 /**
  * @jest-environment jsdom
  */
-import { __documentBootstrapForTests, bootstrapProfileFor } from '@/lib/documentBootstrap.web';
+import {
+  __documentBootstrapForTests,
+  bootstrapProfileFor,
+  takeBootstrapPost,
+} from '@/lib/documentBootstrap.web';
 
 // The real identity normalizer, through core's CommonJS build (Jest cannot load
 // the ESM entry the app resolves). `jest.mock` is hoisted above the import.
@@ -61,5 +65,36 @@ describe('bootstrapProfileFor on native', () => {
     const native =
       jest.requireActual<typeof import('@/lib/documentBootstrap')>('../documentBootstrap.ts');
     expect(native.bootstrapProfileFor('nate')).toBeNull();
+  });
+});
+
+describe('takeBootstrapPost', () => {
+  afterEach(() => serve(null));
+
+  const post = { id: 'post-1', user: { id: 'author-1' }, content: { text: 'hi' } };
+
+  it('hands out the served post once, for its own id only', () => {
+    serve(JSON.stringify({ post: { id: 'post-1', data: post } }));
+    expect(takeBootstrapPost('post-2')).toBeNull();
+    expect(takeBootstrapPost('post-1')).toEqual(post);
+    // Once: a later read of the same post asks the server.
+    expect(takeBootstrapPost('post-1')).toBeNull();
+  });
+
+  it('is absent without a block, with a malformed one, or for a payload of another post', () => {
+    serve(null);
+    expect(takeBootstrapPost('post-1')).toBeNull();
+    serve('{not json');
+    expect(takeBootstrapPost('post-1')).toBeNull();
+    serve(JSON.stringify({ post: { id: 'post-1', data: { ...post, id: 'post-9' } } }));
+    expect(takeBootstrapPost('post-1')).toBeNull();
+    serve(JSON.stringify({ post: { id: 'post-1', data: { id: 'post-1' } } }));
+    expect(takeBootstrapPost('post-1')).toBeNull();
+  });
+
+  it('is never there on native', () => {
+    const native =
+      jest.requireActual<typeof import('@/lib/documentBootstrap')>('../documentBootstrap.ts');
+    expect(native.takeBootstrapPost('post-1')).toBeNull();
   });
 });

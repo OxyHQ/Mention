@@ -309,6 +309,12 @@ export const SHELL_BOOTSTRAP_ELEMENT_ID = 'mention-bootstrap';
 export interface ShellBootstrap {
   /** A PUBLIC profile page's `/profiles/username/<handle>` payload. */
   profile?: { handle: string; data: OxyProfileData };
+  /**
+   * A post page's `GET /feed/item/<id>` answer for an anonymous reader, built by
+   * THIS request (`feedController.loadFeedItem`): its content decision is this
+   * request's own, never one read from a cache.
+   */
+  post?: { id: string; data: HydratedPost };
 }
 
 /**

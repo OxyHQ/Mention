@@ -85,6 +85,8 @@ import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts'
 import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
 import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
+import { feedController } from '../controllers/feed.controller';
+import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
 import { createUrlBuilders } from '@oxy.so/federation';
@@ -499,6 +501,28 @@ function startPageComments(
 ): Promise<Record<string, unknown>[]> | undefined {
   if (!selected || !verdict.indexable) return undefined;
   return selected.then((shown) => hydrateComments(postId, shown));
+}
+
+/**
+ * The post as `GET /feed/item/:id` answers it to an anonymous reader, for the
+ * page's bootstrap: the app reads it instead of asking again (~1 Oxy call per
+ * view, 2026-11-24..12-01: 1.04M `/feed/item` reads a week).
+ *
+ * Built by THIS request with the route's own definition
+ * (`feedController.loadFeedItem`), never from a cache, so its content decision
+ * is this request's (oxy ADR 0041). A document request carries no session, so
+ * it is the anonymous answer. A post behind a content warning gets none and is
+ * read by the app as before. FAIL-OPEN to no bootstrap: the app then reads it
+ * itself, as it always did.
+ */
+function anonymousPostBootstrap(req: Request, id: string): Promise<ShellBootstrap | undefined> {
+  return feedController.loadFeedItem(req as AuthRequest, id).then(
+    (data) => (data ? { post: { id, data } } : undefined),
+    (error: unknown) => {
+      logger.warn('[webShell] Post bootstrap failed', describeShellFailure(error));
+      return undefined;
+    },
+  );
 }
 
 /**
@@ -1263,6 +1287,9 @@ router.get(
 
       const pageComments = startPageComments(String(post.id), selectedComments, verdict);
       const safety = resolvePostOgSafety(post, await original);
+      // The app's own first read of this post, answered for the anonymous
+      // reader this document is for, beside the card (`anonymousPostBootstrap`).
+      const bootstrap = safety.requiresWarning ? undefined : anonymousPostBootstrap(req, id);
       // Never serve a previously cached safe body after a sensitivity change.
       // A gated post is re-rendered from the current row on every request.
       const og = safety.requiresWarning
@@ -1295,7 +1322,7 @@ router.get(
           res,
           federatedCopy(og, post.federation.url),
           200,
-          undefined,
+          await bootstrap,
           ENTITY_PREVIEW_CACHE,
           frame,
         );
@@ -1307,7 +1334,7 @@ router.get(
           ? await withComments(og, String(post.id), policyFor, pageComments)
           : withoutIndexing(og),
         200,
-        undefined,
+        await bootstrap,
         ENTITY_PREVIEW_CACHE,
         frame,
       );
