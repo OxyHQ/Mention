@@ -99,6 +99,8 @@
     "yaml": "^2.9.1"
   },
   "overrides": {
+    "cross-spawn": "7.1.0",
+    "engine.io": "6.6.12",
     "@expo/cli": "58.1.19",
     "body-parser": "2.4.0",
     "@modelcontextprotocol/sdk": "1.32.2",
