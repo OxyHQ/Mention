@@ -35,7 +35,8 @@ const defaultSEO = {
   siteName: 'Mention',
   twitterHandle: '@mention',
   type: 'website' as const,
-  imageAlt: 'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
+  imageAlt:
+    'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
 };
 
 /**
