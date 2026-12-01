@@ -2,6 +2,8 @@
 // addresses (`hooks/useTrendNavigation.ts`), TS-free: one reader for the rail, Explore's trending
 // tab and Search's idle trends, on the web and Android.
 
+import MentionCore
+
 /// One trend as `GET /trending` sends it. The per-batch `_id` is deliberately not read: a trend's
 /// identity is `type:name`.
 private struct TrendApiItem: Codable {
@@ -92,6 +94,26 @@ public func fetchTrends(
     summary: response.summary ?? "",
     recId: response.recId,
   )
+}
+
+/// The handle an account is shown and routed by (`@oxy.so/core`'s `getNormalizedUserHandle`): the
+/// username without its leading `@`, `user@instance` for a federated one, none for a route-like value.
+public func normalizedUserHandle(_ actor: TrendActor) -> String? {
+  func part(_ value: String?) -> String? {
+    guard let value else { return none }
+    var trimmed = value.trimmed()
+    while trimmed.hasPrefix("@") { trimmed = String(trimmed.dropFirst()) }
+    if trimmed.isEmpty || trimmed.contains("/") || trimmed.contains("?") || trimmed.contains("#") {
+      return none
+    }
+    return trimmed
+  }
+  guard let username = part(actor.username) else { return none }
+  let federated = actor.isFederated == true || actor.type == "federated"
+  if federated, let instance = part(actor.instance), !username.contains("@") {
+    return "\(username)@\(instance)"
+  }
+  return username
 }
 
 /// A person trend's account handle (`trendPersonHandle`): the actor whose id the trend's text is.
