@@ -7,14 +7,21 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
+import bloom.mention.mentionnative.FeedMode
 import bloom.mention.mentionnative.MentionApp
+import bloom.mention.mentionnative.feedMode
 import so.oxy.bloom.ui.BloomThemeProvider
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    BenchNetwork.install(this)
+    // A bench build (the fixture in its assets) reads the fixture and nothing else; any other build
+    // reads Mention's API.
+    val mode = if (BenchNetwork.install(this)) FeedMode.fixture else FeedMode.api
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    setContent { BloomThemeProvider { MentionApp() } }
+    setContent {
+      CompositionLocalProvider(feedMode.local provides mode) { BloomThemeProvider { MentionApp() } }
+    }
   }
 }

@@ -18,9 +18,10 @@ object BenchNetwork {
   private val served = ConcurrentHashMap.newKeySet<String>()
   private val refused = ConcurrentHashMap.newKeySet<String>()
 
-  fun install(context: Context) {
+  /** Installs the bench's network when the APK carries the fixture; whether it did. */
+  fun install(context: Context): Boolean {
     val assets = context.applicationContext.assets
-    if (assets.list("fixture").isNullOrEmpty()) return
+    if (assets.list("fixture").isNullOrEmpty()) return false
     BloomHttp.intercept = { method, url, _ ->
       val uri = URI(url)
       if (method != "GET" || uri.host != HOST) {
@@ -40,5 +41,6 @@ object BenchNetwork {
       }
       if (text == null) HTTPReply(404L, "", emptyMap()) else HTTPReply(200L, text, mapOf("content-type" to "application/json"))
     }
+    return true
   }
 }
