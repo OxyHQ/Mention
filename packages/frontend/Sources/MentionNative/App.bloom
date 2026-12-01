@@ -87,7 +87,10 @@ public struct MentionApp: View {
             .replacesBottomBar()
         case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
         case .p(let id): PostScreen(id: id).footer { SignInBanner() }.replacesBottomBar()
-        case .explore(let tab): ExploreScreen(tab: tab, onOpen: { link in open(link) })
+        case .explore(let tab):
+          ExploreScreen(tab: tab, onOpen: { link in open(link) })
+            .footer { SignInBanner() }
+            .replacesBottomBar()
         case .watch: ComingScreen(title: "Watch", path: "/watch")
         case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
         case .channels: ComingScreen(title: "Channels", path: "/channels")
@@ -95,7 +98,10 @@ public struct MentionApp: View {
         case .feeds: ComingScreen(title: "Feeds", path: "/feeds")
         case .lists: ComingScreen(title: "Lists", path: "/lists")
         case .settings: ComingScreen(title: "Settings", path: "/settings")
-        case .search(let query): SearchScreen(initialQuery: query ?? "", onOpen: { link in open(link) })
+        case .search(let query):
+          SearchScreen(initialQuery: query ?? "", onOpen: { link in open(link) })
+            .footer { SignInBanner() }
+            .replacesBottomBar()
         case .t(let name): ComingScreen(title: name, path: "/t/\(name)")
         case .hashtag(let tag): ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
         case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
