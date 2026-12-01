@@ -380,6 +380,7 @@ export function usePersonProfileView({
   const handleRepliesPress = useCallback(() => selectTab('replies'), [selectTab]);
 
   const shareUrl = webUrl(`/@${handle}`);
+  const aboutHref: Href = `/@${handle}/about`;
   const handleShare = useCallback(async () => {
     if (!profileData) return;
     const shareMessage = t('profile.share.message', {
@@ -504,6 +505,7 @@ export function usePersonProfileView({
               isOwnProfile={isOwnProfile}
               viewerOperatesAccount={isOwnProfile || operatesThisAccount}
               shareUrl={shareUrl}
+              aboutHref={aboutHref}
               onShare={handleShare}
             >
               <Button
@@ -618,6 +620,7 @@ export function usePersonProfileView({
     isFederated,
     handleDM,
     shareUrl,
+    aboutHref,
     handleShare,
     operatesThisAccount,
   ]);
@@ -636,7 +639,7 @@ export function usePersonProfileView({
           profileHandle={handle}
           identity={identity}
           showReplies={profileTabsForAccountKind(profileData.kind).includes('replies')}
-          aboutHref={`/@${handle}/about`}
+          aboutHref={aboutHref}
           followingHref={`/@${handle}/following`}
           followersHref={`/@${handle}/followers`}
           onPostsPress={handlePostsPress}
@@ -647,6 +650,7 @@ export function usePersonProfileView({
       </View>
     );
   }, [
+    aboutHref,
     followerCount,
     followingCount,
     handle,

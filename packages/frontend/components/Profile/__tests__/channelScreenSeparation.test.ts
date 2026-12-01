@@ -152,16 +152,16 @@ describe('channel and person profiles are separate screens', () => {
 describe('a channel has its own about page', () => {
   it("routes the channel profile at its own about, not the person family's", () => {
     const source = code(read('components', 'ChannelScreen.tsx'));
-    // A JSX prop (`aboutHref={`…`}`), or a migrated view's field (`aboutHref: `…``) where the TS draws it.
-    expect(source).toMatch(/aboutHref(=\{|: )`\/c\/\$\{handle\}\/about`/);
-    expect(source).not.toMatch(/aboutHref(=\{|: )`\/@/);
+    expect(source).toMatch(/const aboutHref: Href = `\/c\/\$\{handle\}\/about`/);
+    expect(source).toContain('aboutHref={aboutHref}');
+    expect(source).toMatch(/ProfileMoreMenu\(\{[\s\S]*?aboutHref,/);
   });
 
   it('keeps the person profile on the person family, so the check is not vacuous', () => {
     // The person profile's summary is built in `usePersonProfileView`, which is
     // where both platforms read it from — the screen files compose it.
     const source = code(read('components', 'Profile', 'hooks', 'usePersonProfileView.tsx'));
-    expect(source).toMatch(/aboutHref(=\{|: )`\/@\$\{handle\}\/about`/);
+    expect(source).toMatch(/const aboutHref: Href = `\/@\$\{handle\}\/about`/);
   });
 
   it('serves both routes from ONE screen component', () => {

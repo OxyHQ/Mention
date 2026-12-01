@@ -2,7 +2,7 @@ import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useRouter, Redirect } from '@/lib/navigation/router';
+import { useRouter, Redirect, type Href } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -256,6 +256,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
   const handleRepliesPress = handlePostsPress;
 
   const shareUrl = webUrl(`/c/${handle}`);
+  const aboutHref: Href = `/c/${handle}/about`;
   const handleShare = useCallback(async () => {
     if (!profileData) return;
     const shareMessage = t('profile.share.message', {
@@ -352,6 +353,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
                 leadingItems,
                 onShare: handleShare,
                 shareUrl,
+                aboutHref,
               }),
             }),
           )}
@@ -368,6 +370,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
     router,
     handleShare,
     shareUrl,
+    aboutHref,
   ]);
 
   const summary = useMemo(() => {
@@ -387,7 +390,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
           // fine for a channel, which is exactly why this was wrong
           // and silent: it is the person family's route, and an
           // account should never be sat on a URL it does not own.
-          aboutHref={`/c/${handle}/about`}
+          aboutHref={aboutHref}
           // STILL the person family, and deliberately so pending a
           // decision. These two are not a second `about`: both render
           // `connections.tsx`, whose tab strip navigates with a

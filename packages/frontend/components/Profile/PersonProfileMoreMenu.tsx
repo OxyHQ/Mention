@@ -7,6 +7,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { Embed, toElement } from '@oxy.so/bloom-language/core';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 import type { ProfileData } from '@/hooks/useProfileData';
+import type { Href } from '@/lib/navigation/router';
 import { federationInfoOf } from '@/utils/federationInfo';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { ProfileMoreMenu } from './ProfileMoreMenu.bloom';
@@ -17,6 +18,7 @@ export function PersonProfileMoreMenu({
   isOwnProfile,
   viewerOperatesAccount,
   shareUrl,
+  aboutHref,
   onShare,
   children,
 }: {
@@ -24,6 +26,7 @@ export function PersonProfileMoreMenu({
   isOwnProfile: boolean;
   viewerOperatesAccount: boolean;
   shareUrl: string;
+  aboutHref: Href;
   onShare: () => void;
   children: ReactElement;
 }) {
@@ -59,6 +62,7 @@ export function PersonProfileMoreMenu({
       showAccountActions: !isOwnProfile,
       onShare,
       shareUrl,
+      aboutHref,
       leadingItems: leadingItem ? Embed(leadingItem) : undefined,
     }),
   );

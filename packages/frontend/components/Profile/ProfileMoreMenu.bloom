@@ -1,8 +1,10 @@
 import { AddToStarterPackSheet } from "@/components/AddToStarterPackSheet"
+import { useAccountEntry } from "@/components/auth/useAccountEntry"
 import { AddToListSheet } from "@/components/Lists/AddToListSheet"
 import { ReportModal } from "@/components/report/ReportModal"
 import { setPrivacyListMembership } from "@/hooks/usePrivacyControls"
 import { type ProfileData } from "@/hooks/useProfileData"
+import { useRouter, type Href } from "@/lib/navigation/router"
 import { muteService } from "@/services/muteService"
 import { refreshPrivacyLists } from "@/services/privacyService"
 import { reportService } from "@/services/reportService"
@@ -20,72 +22,26 @@ import { useTheme } from "@oxy.so/bloom/theme"
 import { toast } from "@oxy.so/bloom/toast"
 import { useAuth } from "@oxy.so/services/ui/client"
 
-/// What the profile's "…" button needs: the menu's name and its groups, built on open.
-public struct ProfileMoreMenuProps {
-  @jsNull let profileData: ProfileData?
-  // Whether the viewer OPERATES this account — may speak with its voice. Being
-  // the account is one case of it; running a channel, organization, project or
-  // bot is the rest. Callers compute it as
-  // `isOwnProfile || useOperatesAccount(...)`, never as an id comparison alone.
-  let viewerOperatesAccount: Bool
-  var showAccountActions: Bool = true
-  var onShare: (() -> Unit)? = none
-  var shareUrl: String? = none
-  // Account-specific actions, such as Poke, the home instance, or channel settings.
-  var leadingItems: View? = none
-  // The "…" button that opens the menu.
-  let children: View
-}
-
-/// The "…" menu on a profile (Bloom's `DropdownMenu` around the caller's button): add to lists / starter packs, mute, block, report.
-///
-/// Shared by both profile screens because it is about the VIEWER's relationship to
-/// an account, and that relationship has the same shape whichever kind of account
-/// it is. What differs is what an OPERATOR may additionally do, which arrives as
-/// {@link ProfileMoreMenuProps.leadingItems} rather than as a branch in here.
-///
-/// ## Mute, block and report are withheld from an operator
-///
-/// Not because they would fail, but because they mean nothing: all three are ways
-/// of putting distance between a reader and an account, and there is no distance
-/// to put between somebody and an account they publish as. Muting hides your own
-/// posts from your own feeds; blocking severs you from something you are; a report
-/// asks a jury to rule on whether you should be enforced against for what you
-/// wrote.
-///
-/// The check is "do I operate this account?", not "is this account me?". The
-/// second is the same question asked narrowly enough to be wrong — a channel,
-/// organization, project or bot is never the viewer's own id — and asking it is
-/// what put Block and Report in a channel operator's menu. Note the whole menu is
-/// NOT suppressed for an operator the way it used to be for your own profile: a
-/// channel's operator opens it to reach the channel's settings.
-///
-/// Nothing replaces the withheld rows. An operator's own actions are the caller's
-/// to supply through `leadingItems` — the channel screen supplies "Channel
-/// settings" — and the kinds with no operator surface in Mention get a shorter
-/// menu rather than a row that goes nowhere.
-///
-/// What is deliberately KEPT for an operator: add/remove from lists and starter
-/// packs. Both are curation of the viewer's own collections, and putting an
-/// account you run into a starter pack you assembled is the ordinary use of one,
-/// not an accident.
-///
-/// Sharing and copying are public actions. Curation, mute, block and report
-/// all require a usable private session (#1126).
+/// The shared profile menu. Public actions work without a session. Curation
+/// requires a private session, and guest moderation actions open sign-in.
 public struct ProfileMoreMenu: View {
   let profileData: ProfileData?
   let viewerOperatesAccount: Bool
   var showAccountActions: Bool = true
   var onShare: (() -> Unit)? = none
   var shareUrl: String? = none
+  var aboutHref: Href? = none
   var leadingItems: View? = none
   let children: View
   let theme = useTheme()
-  let { oxyServices, canUsePrivateApi, user } = useAuth()
+  let router = useRouter()
+  let { oxyServices, canUsePrivateApi, isAuthenticated, user } = useAuth()
+  let { signInAccount } = useAccountEntry()
+  let restoringAccount = isAuthenticated && !canUsePrivateApi
   let canShowAccountActions = canUsePrivateApi && showAccountActions
 
   var body: some View {
-    if !(profileData == none || (!canShowAccountActions && leadingItems == none && onShare == none && shareUrl == none)) {
+    if let profileData = profileData {
       let displayUsername = profileData.username
       let handleMute = {
         let success = try await muteService.muteUser(profileData.id, user?.id)
@@ -236,6 +192,13 @@ public struct ProfileMoreMenu: View {
               onPress: handleCopyLink,
             ) { String(localized: "postActions.copyLink", defaultValue: "Copy link") }
           }
+          if let aboutHref = aboutHref {
+            DropdownMenuItem(
+              leading: Icon(.information).size("22").foregroundStyle(.foreground),
+              href: aboutHref,
+              onPress: { router.push(aboutHref) },
+            ) { String(localized: "profile.about.title", defaultValue: "About") }
+          }
           if let leadingItems = leadingItems { leadingItems }
           if canShowAccountActions {
             Group {
@@ -252,39 +215,41 @@ public struct ProfileMoreMenu: View {
                   defaultValue: "Add/remove from starter packs",
                 )
               }
-              if !viewerOperatesAccount {
-                Group {
-                  DropdownMenuItem(
-                    leading: Icon(.micOff).size("22").foregroundStyle(.foreground),
-                    onPress: handleMute,
-                  ) {
-                    String(
-                      localized: "profile.muteUser",
-                      args: ["username": "\(displayUsername)"],
-                      defaultValue: "Mute @{username}",
-                    )
-                  }
-                  DropdownMenuSeparator()
-                  DropdownMenuItem(
-                    variant: "destructive",
-                    leading: Icon(.forbid).size("22").foregroundStyle(.error),
-                    onPress: handleBlock,
-                  ) {
-                    String(
-                      localized: "profile.blockUser",
-                      args: ["username": "\(displayUsername)"],
-                      defaultValue: "Block @{username}",
-                    )
-                  }
-                  DropdownMenuItem(
-                    variant: "destructive",
-                    leading: Icon(.spam).size("22").foregroundStyle(.error),
-                    onPress: handleReport,
-                  ) { String(localized: "profile.reportUser", defaultValue: "Report") }
-                }
-              }
             }
           }
+          DropdownMenuSeparator()
+          if !viewerOperatesAccount {
+            DropdownMenuItem(
+              leading: Icon(.micOff).size("22").foregroundStyle(.foreground),
+              disabled: restoringAccount,
+              onPress: canUsePrivateApi ? handleMute : signInAccount,
+            ) {
+              String(
+                localized: "profile.muteUser",
+                args: ["username": "\(displayUsername)"],
+                defaultValue: "Mute @{username}",
+              )
+            }
+            DropdownMenuItem(
+              variant: "destructive",
+              leading: Icon(.forbid).size("22").foregroundStyle(.error),
+              disabled: restoringAccount,
+              onPress: canUsePrivateApi ? handleBlock : signInAccount,
+            ) {
+              String(
+                localized: "profile.blockUser",
+                args: ["username": "\(displayUsername)"],
+                defaultValue: "Block @{username}",
+              )
+            }
+          }
+          // The reports API rejects attempts to report an account you operate.
+          DropdownMenuItem(
+            variant: "destructive",
+            leading: Icon(.spam).size("22").foregroundStyle(.error),
+            disabled: viewerOperatesAccount || restoringAccount,
+            onPress: viewerOperatesAccount ? none : (canUsePrivateApi ? handleReport : signInAccount),
+          ) { String(localized: "profile.reportUser", defaultValue: "Report") }
         }
       }
     }

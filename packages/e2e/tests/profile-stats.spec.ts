@@ -109,6 +109,16 @@ test('a signed-out Bluesky profile offers public actions without Poke', async ({
 
   await page.getByRole('button', { name: `More options for @${handle}`, exact: true }).click();
   const menu = page.getByRole('menu');
-  await expect(menu.getByRole('menuitem')).toHaveText(['Share…', 'Copy link', 'View on bsky.app']);
+  await expect(menu.getByRole('menuitem')).toHaveText([
+    'Share…',
+    'Copy link',
+    'About',
+    'View on bsky.app',
+    `Mute @${handle}`,
+    `Block @${handle}`,
+    'Report',
+  ]);
+  await menu.getByRole('menuitem', { name: 'About', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/@${handle}/about`);
   expect(candidate.scriptErrors).toEqual([]);
 });
