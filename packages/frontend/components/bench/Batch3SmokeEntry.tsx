@@ -27,6 +27,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useStore } from '@oxy.so/bloom-data';
+import { Screen } from '@oxy.so/bloom/screen';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Text } from '@oxy.so/bloom/typography';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -496,12 +497,16 @@ export function Batch3SmokeEntry() {
                   <Variant name="SignInRequired" label="signed out" onFail={onFail} height={360}>
                     <SmokeSignedOut>
                       <SmokeOxy quiet>
-                        {toElement(
-                          SignInRequired({
-                            label: 'Sign in to create a list',
-                            description: 'Lists collect the accounts you read together.',
-                          }),
-                        )}
+                        {/* Signed out, SignInRequired draws a ScreenScrollView: as on every app
+                            page (communities/[id]/bans), it sits in a Screen. */}
+                        <Screen>
+                          {toElement(
+                            SignInRequired({
+                              label: 'Sign in to create a list',
+                              description: 'Lists collect the accounts you read together.',
+                            }),
+                          )}
+                        </Screen>
                       </SmokeOxy>
                     </SmokeSignedOut>
                   </Variant>
