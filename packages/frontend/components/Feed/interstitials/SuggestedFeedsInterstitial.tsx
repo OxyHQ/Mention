@@ -13,8 +13,8 @@ import {
   type MarketplaceListResponse,
 } from '@/services/customFeedsService';
 import { logger } from '@oxy.so/core/logger';
-import { DismissButton } from './DismissButton';
-import { InterstitialShell } from './InterstitialShell';
+import { DismissButton } from './DismissButton.bloom';
+import { InterstitialShell } from './InterstitialShell.bloom';
 import {
   INTERSTITIAL_CARD_WIDTH,
   INTERSTITIAL_STALE_TIME_MS,
@@ -30,6 +30,7 @@ import {
 } from './interstitialTelemetry';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { dismissInterstitialItem, useDismissedInterstitialItems } from '@/stores/readerStateStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Custom feeds the viewer does not already read, inline in the feed.
@@ -150,18 +151,18 @@ export function SuggestedFeedsInterstitial({
   const isLoading = query.isPending;
   if (!shouldRenderInterstitial(feeds.length, isLoading, limits)) return null;
 
-  return (
-    <InterstitialShell
-      title={t('feed.interstitial.feeds.title')}
-      seeMoreHref="/feeds/marketplace"
-      items={feeds}
-      keyExtractor={marketplaceFeedId}
-      cardWidth={INTERSTITIAL_CARD_WIDTH.wide}
-      renderItem={renderItem}
-      isLoading={isLoading}
-      renderSkeleton={renderSkeleton}
-      report={report}
-    />
+  return toElement(
+    InterstitialShell({
+      title: t('feed.interstitial.feeds.title'),
+      seeMoreHref: '/feeds/marketplace',
+      items: feeds,
+      keyExtractor: marketplaceFeedId,
+      cardWidth: INTERSTITIAL_CARD_WIDTH.wide,
+      renderItem,
+      isLoading,
+      renderSkeleton,
+      report,
+    }),
   );
 }
 
@@ -241,10 +242,12 @@ function SuggestedFeedItem({
             isSubscribing={isSubscribing}
             onPress={() => onSubscribe({ feedId: id, position })}
           />
-          <DismissButton
-            onPress={() => onDismiss(id, position)}
-            accessibilityLabel={t('feed.interstitial.feeds.dismiss', { name: feed.title })}
-          />
+          {toElement(
+            DismissButton({
+              onPress: () => onDismiss(id, position),
+              accessibilityLabel: t('feed.interstitial.feeds.dismiss', { name: feed.title }),
+            }),
+          )}
         </View>
       }
     />

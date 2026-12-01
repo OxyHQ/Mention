@@ -13,8 +13,8 @@ import {
 } from '@/components/StarterPackCard';
 import { starterPacksService, type StarterPackSummary } from '@/services/starterPacksService';
 import { logger } from '@oxy.so/core/logger';
-import { DismissButton } from './DismissButton';
-import { InterstitialShell } from './InterstitialShell';
+import { DismissButton } from './DismissButton.bloom';
+import { InterstitialShell } from './InterstitialShell.bloom';
 import {
   INTERSTITIAL_CARD_WIDTH,
   INTERSTITIAL_STALE_TIME_MS,
@@ -29,6 +29,7 @@ import {
 } from './interstitialTelemetry';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { dismissInterstitialItem, useDismissedInterstitialItems } from '@/stores/readerStateStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Starter packs, inline in the feed — the one suggestion that fixes an empty
@@ -120,18 +121,18 @@ export function SuggestedStarterPacksInterstitial({
   const isLoading = query.isPending;
   if (!shouldRenderInterstitial(packs.length, isLoading, limits)) return null;
 
-  return (
-    <InterstitialShell
-      title={t('feed.interstitial.starterPacks.title')}
-      seeMoreHref="/explore/starter-packs"
-      items={packs}
-      keyExtractor={starterPackId}
-      cardWidth={INTERSTITIAL_CARD_WIDTH.wide}
-      renderItem={renderItem}
-      isLoading={isLoading}
-      renderSkeleton={renderSkeleton}
-      report={report}
-    />
+  return toElement(
+    InterstitialShell({
+      title: t('feed.interstitial.starterPacks.title'),
+      seeMoreHref: '/explore/starter-packs',
+      items: packs,
+      keyExtractor: starterPackId,
+      cardWidth: INTERSTITIAL_CARD_WIDTH.wide,
+      renderItem,
+      isLoading,
+      renderSkeleton,
+      report,
+    }),
   );
 }
 
@@ -179,11 +180,13 @@ function SuggestedStarterPackItem({
           // A carousel card has room for the faces and the counts, not a paragraph.
           noDescription
         />
-        <DismissButton
-          overlay
-          onPress={() => onDismiss(id, position)}
-          accessibilityLabel={t('feed.interstitial.starterPacks.dismiss', { name: pack.name })}
-        />
+        {toElement(
+          DismissButton({
+            overlay: true,
+            onPress: () => onDismiss(id, position),
+            accessibilityLabel: t('feed.interstitial.starterPacks.dismiss', { name: pack.name }),
+          }),
+        )}
       </View>
       <FollowButton
         userIds={memberIds}
