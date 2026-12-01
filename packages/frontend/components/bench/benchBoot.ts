@@ -13,4 +13,5 @@
 if (process.env.EXPO_PUBLIC_BLOOM_FIXTURE === 'feed') {
   require('./feedBench').installFeedBenchNetwork();
   require('./feedBenchHeap').installFeedBenchHeap();
+  require('./feedBenchCounters').installFeedBenchCounters();
 }

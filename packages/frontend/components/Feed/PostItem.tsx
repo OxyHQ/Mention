@@ -72,6 +72,7 @@ import {
 import { resolveReplyContextRow } from '@/utils/replyContextRow';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { toElement } from '@oxy.so/bloom-language';
+import { benchRowHeight, useBenchPostItem } from '@/components/bench/feedBenchCounters';
 
 // Lazy load modals/sheets only when the user opens them.
 // The menu's rows pull in the whole action service graph (mute, report, lanes,
@@ -199,6 +200,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   // instantiated per row; each command resolves the post when pressed.
   const interactions = usePostInteractions();
   const postId = post?.id;
+  useBenchPostItem(postId);
   // The article modal is held as "the post it is open FOR", not as a bare
   // boolean: FlashList reuses this component instance for a different post
   // when a cell is recycled, and a modal open for one post must not show up
@@ -1010,7 +1012,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const postBody = (
     <>
       {spoilerText ? (
-        toElement(ContentWarning({ text: spoilerText, revealed: isContentWarningOpen, onToggle: toggleContentWarning }))
+        <View onLayout={benchRowHeight(isContentWarningOpen ? 'cw-open' : 'cw-closed', postId)}>
+          {toElement(ContentWarning({ text: spoilerText, revealed: isContentWarningOpen, onToggle: toggleContentWarning }))}
+        </View>
       ) : null}
       {content.title && !isContentGated ? (
         <BloomText
@@ -1269,7 +1273,10 @@ const PostItemContent: React.FC<PostItemProps> = ({
               {communityNote?.status === 'shown' && !isNested && !isContentGated && (
                 // Below everything the author posted, above the actions: the
                 // note is context ABOUT the post, never part of it.
-                <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
+                <View
+                  style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}
+                  onLayout={benchRowHeight('community-note', postId)}
+                >
                   {toElement(CommunityNoteCard({ note: communityNote, onPressAbout: openCommunityNoteAbout }))}
                 </View>
               )}
