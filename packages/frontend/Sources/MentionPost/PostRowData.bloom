@@ -1,0 +1,526 @@
+// What a post row draws, read from the post the server sends (MentionTypes' `HydratedPost`): the
+// author, the body's runs (its links, mentions, tags and cashtags, cut with "Read more"), the age,
+// the counts, the reader's state, the media, a link's card, the quoted post, the repost and reply
+// context lines and the author's content warning. PostItem.tsx's derivations, in Bloom, so the
+// row is one source for the web (React, DOM) and the native app (Kotlin).
+
+import MentionCore
+import MentionTypes
+
+/// Oxy's CDN (`OXY_CLOUD_URL`).
+let itemOxyCloud = "https://cloud.oxy.so"
+
+/// An Oxy file at a rendition (`assets.renderUrl`): an absolute URL as it is, else the CDN's.
+func itemRenderURL(_ ref: String?, variant: String) -> String? {
+  guard let r = ref else { return none }
+  if r.isEmpty { return none }
+  if r.hasPrefix("http://") || r.hasPrefix("https://") { return r }
+  return "\(itemOxyCloud)/\(r)?variant=\(variant)"
+}
+
+/// `displayNameOrHandle`: the structured name, else the handle.
+public func postUserName(_ user: PostUser) -> String {
+  let named = user.name.displayName ?? user.name.full ?? user.name.first ?? ""
+  let trimmed = named.trimmingStart().trimmingEnd()
+  return trimmed.isEmpty ? (user.username ?? "") : trimmed
+}
+
+/// A post's author as the name line draws it.
+struct ItemAuthor: Equatable {
+  let name: String
+  /// The handle without its `@`.
+  let handle: String
+  /// The avatar at the row's rendition; none for Bloom's default avatar.
+  var avatar: String? = none
+  /// A fediverse account: its mark after the handle.
+  var isFederated: Bool = false
+  /// A channel: its megaphone after the handle.
+  var isChannel: Bool = false
+}
+
+func itemAuthor(_ user: PostUser) -> ItemAuthor {
+  let federated = user.isFederated ?? false
+  return ItemAuthor(
+    name: postUserName(user),
+    handle: user.username ?? "",
+    avatar: itemRenderURL(user.avatar, variant: "w96"),
+    isFederated: federated,
+    isChannel: user.kind == "channel" && !federated,
+  )
+}
+
+/// A run of the body: plain (`kind` empty), an address opened outside the app (`url`), a route of
+/// the app (`route`: a mention, a tag, a cashtag) or the "Read more" that opens the post (`more`).
+struct ItemRun: Equatable {
+  let text: String
+  var kind: String = ""
+  var href: String = ""
+}
+
+/// A link's preview card (Bloom's `LinkPreviewCard`).
+struct ItemLink: Equatable {
+  let url: String
+  let title: String
+  var site: String = ""
+  var description: String? = none
+  var image: String? = none
+  /// The address as the body wrote it: the body leaves it out (`withoutCardLinks`).
+  var source: String = ""
+}
+
+/// A picture, a GIF or a video below the text.
+struct ItemMedia: Equatable {
+  /// `image`, `gif` or `video`.
+  let kind: String
+  /// The picture at the card's rendition, or the video's poster.
+  let url: String
+  /// Width over height; the feed's own fallback (280 / 180) when the media has none.
+  var aspect: Double = 1.5556
+  /// A video's stream (HLS when the server has one).
+  var video: String? = none
+  /// The media's id: what a reveal is kept under.
+  var key: String = ""
+}
+
+/// The post a post quotes, drawn as a card under the quoting post's text.
+struct ItemQuote: Equatable {
+  let id: String
+  let user: PostUser
+  let author: ItemAuthor
+  /// The quoted body as runs, cut where the feed cuts it.
+  let runs: [ItemRun]
+  let time: String
+  var media: [ItemMedia] = []
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.id == b.id &&
+      a.author == b.author &&
+      a.runs == b.runs &&
+      a.time == b.time &&
+      a.media == b.media
+  }
+}
+
+/// The parts of a post a row draws: shared by `HydratedPost` and `HydratedPostSummary` (a repost's
+/// original, a quoted post).
+struct ItemParts {
+  let id: String
+  let user: PostUser
+  let content: PostContent
+  let attachments: PostAttachmentBundle
+  let documents: [Document]
+  let engagement: PostEngagementSummary
+  let viewerState: PostViewerState
+  let permissions: PostPermissions
+  let metadata: PostMetadataState
+}
+
+func itemParts(_ p: HydratedPost) -> ItemParts {
+  ItemParts(
+    id: p.id,
+    user: p.user,
+    content: p.content,
+    attachments: p.attachments,
+    documents: p.documents ?? [],
+    engagement: p.engagement,
+    viewerState: p.viewerState,
+    permissions: p.permissions,
+    metadata: p.metadata,
+  )
+}
+
+func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
+  ItemParts(
+    id: p.id,
+    user: p.user,
+    content: p.content,
+    attachments: p.attachments,
+    documents: p.documents ?? [],
+    engagement: p.engagement,
+    viewerState: p.viewerState,
+    permissions: p.permissions,
+    metadata: p.metadata,
+  )
+}
+
+/// The age as Mention's clock writes it (`formatTimeAgo`, short): now, 5m, 2h, 3d, then the date.
+func itemAge(_ iso: String, now: Date) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return "now" }
+  let seconds = now.timeIntervalSince(date)
+  if seconds < 60.0 { return "now" }
+  let minutes = Int(seconds / 60.0)
+  if minutes < 60 { return "\(minutes)m" }
+  let hours = minutes / 60
+  if hours < 24 { return "\(hours)h" }
+  let days = hours / 24
+  if days < 7 { return "\(days)d" }
+  return date.formatted(DateFormat.dateTime.month(.abbreviated).day())
+}
+
+/// Mention's body cut (`PostContentText`'s default): the first 280 characters.
+let itemBodyLimit = 280
+
+/// A character a handle runs on (`@name`, `@name@host.social`), a tag's, or a cashtag's.
+func itemRunsOn(_ c: Character, _ sigil: Character) -> Bool {
+  if c.isLetter || c.isNumber || c == "_" { return true }
+  if sigil == "@" { return c == "." || c == "-" || c == "@" }
+  return false
+}
+
+/// The punctuation a link or a handle does not end on (`trimUrlTrailingPunctuation`).
+func itemTrailing(_ c: Character) -> Bool {
+  c == "." ||
+    c == "," ||
+    c == "!" ||
+    c == "?" ||
+    c == ":" ||
+    c == ";" ||
+    c == ")" ||
+    c == "'" ||
+    c == "\"" ||
+    c == "-"
+}
+
+/// The body's runs as `LinkifiedText` segments it: addresses (`url`, opened outside), mentions,
+/// tags and cashtags (`route`, the app's paths), the rest plain.
+func itemLinkify(_ text: String) -> [ItemRun] {
+  var out: [ItemRun] = []
+  var plain = ""
+  let chars = text.characters
+  let n = chars.count
+  var i = 0
+  while i < n {
+    let c = chars[i]
+    let starts = i == 0 || chars[i - 1].isWhitespace || chars[i - 1] == "("
+    if starts && (c == "@" || c == "#" || c == "$") {
+      var j = i + 1
+      var word = ""
+      while j < n && itemRunsOn(chars[j], c) {
+        word = word + chars[j]
+        j = j + 1
+      }
+      while word.count > 0 && itemTrailing(word.characters.last ?? "") { word = word.dropLast() }
+      let lettered = (word.characters.first ?? "").isLetter
+      if word.count > 0 && (c != "$" || lettered) {
+        if !plain.isEmpty { out.append(ItemRun(text: plain)) }
+        plain = ""
+        let href = c == "@" ? "/@\(word)" : (c == "#" ? "/hashtag/\(word)" : "/search/$\(word)")
+        out.append(ItemRun(text: "\(c)\(word)", kind: "route", href: href))
+        i = i + 1 + word.characters.count
+        continue
+      }
+    }
+    if starts && c == "h" {
+      var probe = ""
+      var k = i
+      while k < n && k < i + 8 {
+        probe = probe + chars[k]
+        k = k + 1
+      }
+      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
+        var j = i
+        var link = ""
+        while j < n && !chars[j].isWhitespace {
+          link = link + chars[j]
+          j = j + 1
+        }
+        while link.count > 0 && itemTrailing(link.characters.last ?? "") { link = link.dropLast() }
+        if !plain.isEmpty { out.append(ItemRun(text: plain)) }
+        plain = ""
+        out.append(ItemRun(text: link, kind: "url", href: link))
+        i = i + link.characters.count
+        continue
+      }
+    }
+    plain = plain + c
+    i = i + 1
+  }
+  if !plain.isEmpty { out.append(ItemRun(text: plain)) }
+  return out
+}
+
+/// The body cut where the feed cuts it, as runs, with "Read more" when cut (`full`: the whole
+/// body, as Post detail draws it).
+func itemBodyRuns(_ text: String, full: Bool, more: String) -> [ItemRun] {
+  if full || text.characters.count <= itemBodyLimit { return itemLinkify(text) }
+  var runs = itemLinkify(text.prefix(itemBodyLimit) + "…")
+  runs.append(ItemRun(text: " \(more)", kind: "more"))
+  return runs
+}
+
+/// The address a link card is for: the body's first address, else the first resolved document;
+/// none when it names the quoted post (the quote's card is the embed).
+func itemCard(_ runs: [ItemRun], _ documents: [Document], quoted: [String]) -> ItemLink? {
+  let firstURL = runs.first(where: { $0.kind == "url" })?.href
+  let document = documents.first(
+    where: {
+      $0.canonicalUrl == firstURL || ($0.requestedUrl != none && $0.requestedUrl == firstURL)
+    },
+  ) ??
+    (firstURL == none ? documents.first : none)
+  guard let url = document?.canonicalUrl ?? firstURL else { return none }
+  if quoted.contains(url) { return none }
+  let parsed = URL.parse(url)
+  let host = (parsed?.host ?? "").droppingPrefix("www.")
+  let path = parsed?.path ?? ""
+  let title = document?.title ?? (host + (path == "/" ? "" : path))
+  let site = (document?.publisher ?? host).uppercased()
+  return ItemLink(
+    url: url,
+    title: title,
+    site: site == title.uppercased() ? "" : site,
+    description: document?.description,
+    image: document?.imageUrl,
+    source: firstURL ?? "",
+  )
+}
+
+/// The text's lines.
+func itemLines(_ text: String) -> [String] {
+  var lines: [String] = []
+  var line = ""
+  for c in text.characters {
+    if c == "\n" {
+      lines.append(line)
+      line = ""
+    } else {
+      line = line + c
+    }
+  }
+  lines.append(line)
+  return lines
+}
+
+/// `withoutCardLinks`: the body without the addresses a card (or the quote's embed) already shows,
+/// each removed when it is alone on its line, or when it ends the body; then no run of more than one
+/// blank line, and no trailing space.
+func itemWithoutLinks(_ text: String, _ urls: [String]) -> String {
+  if urls.isEmpty { return text }
+  var lines = itemLines(text)
+  for url in urls {
+    if url.isEmpty { continue }
+    if let k = lines.firstIndex(where: { l in l.trimmingStart().trimmingEnd() == url }) {
+      lines.remove(at: k)
+      continue
+    }
+    // Last on the body's last line, after its words.
+    var last = lines.count - 1
+    while last > 0 && lines[last].trimmingStart().trimmingEnd().isEmpty { last = last - 1 }
+    let tail = lines[last].trimmingEnd()
+    let n = url.characters.count
+    if tail.characters.count > n && tail.characters.count >= n && tail.hasSuffix(url) {
+      lines[last] = tail.prefix(tail.characters.count - n)
+    }
+  }
+  var out = ""
+  var blanks = 0
+  for (i, l) in lines.enumerated() {
+    if l.trimmingStart().trimmingEnd().isEmpty {
+      blanks = blanks + 1
+      if blanks > 1 { continue }
+    } else {
+      blanks = 0
+    }
+    out = i == 0 ? l : out + "\n" + l
+  }
+  return out.trimmingEnd()
+}
+
+/// The media under the text, at the card's renditions (`PostAttachmentsRow`'s `thumb`: a picture's
+/// `thumbUrl`, a GIF's original, a video's poster and its HLS stream when it has one).
+func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
+  var out: [ItemMedia] = []
+  for item in items {
+    let w = item.width ?? 0.0
+    let h = item.height ?? 0.0
+    let aspect = item.aspectRatio ?? (w > 0.0 && h > 0.0 ? w / h : 1.5556)
+    switch item.type {
+    case .video:
+      let poster = item.posterUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "poster")
+      if let p = poster {
+        out
+        .append(
+          ItemMedia(
+            kind: "video",
+            url: p,
+            aspect: aspect,
+            video: item.hlsUrl ?? item.url,
+            key: item.id,
+          ),
+        )
+      }
+    case .gif:
+      if let url = item.url ??
+        item.fullUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
+        out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, key: item.id))
+      }
+    case .image:
+      if let url = item.thumbUrl ?? item.url ?? itemRenderURL(item.id, variant: "w640") {
+        out.append(ItemMedia(kind: "image", url: url, aspect: aspect, key: item.id))
+      }
+    }
+  }
+  return out
+}
+
+/// Everything one row draws.
+struct ItemData: Equatable {
+  let id: String
+  let user: PostUser
+  let author: ItemAuthor
+  let time: String
+  var runs: [ItemRun] = []
+  var media: [ItemMedia] = []
+  var link: ItemLink? = none
+  var quote: ItemQuote? = none
+  /// The post's article (`PostAttachmentArticle`): its title and body.
+  var article: PostArticleContent? = none
+  /// A poll with no live record (`pollId`): its question and options as PostAttachmentPoll draws
+  /// them without one.
+  var poll: PollData? = none
+  /// The live poll's id: drawn by the caller's card (PollCard), else the fallback.
+  var pollId: String? = none
+  /// The quote cannot be shown (`quotedPostUnavailable`).
+  var quoteGone: Bool = false
+  var isEdited: Bool = false
+  /// A repost: the repost glyph after the time.
+  var isBoost: Bool = false
+  /// Who reposted it, for the "Reposted by" line.
+  var reposter: PostUser? = none
+  /// "Pinned", on a profile's pinned post.
+  var pinned: Bool = false
+  /// The parent's author, for the "Replying to" line; `replyUnknown` when the parent is a reply to
+  /// a post whose author is not known.
+  var replyTo: PostUser? = none
+  var replyUnknown: Bool = false
+  var replies: Int = 0
+  var reposts: Int = 0
+  var likes: Int = 0
+  var saves: Int = 0
+  var isLiked: Bool = false
+  var isReposted: Bool = false
+  var isSaved: Bool = false
+  var canReply: Bool = true
+  /// The counts are hidden (`hideEngagementCounts`).
+  var hideCounts: Bool = false
+  /// The author's content warning; empty: none.
+  var warning: String = ""
+  /// The media sits behind the sensitive cover until the reader reveals it.
+  var sensitive: Bool = false
+  /// The author's lane for this post (`› Lane`), none on a repost (its line is the reposter's).
+  var lane: LaneSummary? = none
+  /// A private mention (`visibility: direct`): the lock after the time.
+  var isPrivate: Bool = false
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.id == b.id &&
+      a.author == b.author &&
+      a.time == b.time &&
+      a.runs == b.runs &&
+      a.media == b.media &&
+      a.link == b.link &&
+      a.quote == b.quote &&
+      a.quoteGone == b.quoteGone &&
+      a.article?.articleId == b.article?.articleId &&
+      a.article?.title == b.article?.title &&
+      a.pollId == b.pollId &&
+      a.poll?.question == b.poll?.question &&
+      a.isEdited == b.isEdited &&
+      a.isBoost == b.isBoost &&
+      a.pinned == b.pinned &&
+      a.replyUnknown == b.replyUnknown &&
+      a.replies == b.replies &&
+      a.reposts == b.reposts &&
+      a.likes == b.likes &&
+      a.saves == b.saves &&
+      a.isLiked == b.isLiked &&
+      a.isReposted == b.isReposted &&
+      a.isSaved == b.isSaved &&
+      a.canReply == b.canReply &&
+      a.hideCounts == b.hideCounts &&
+      a.warning == b.warning &&
+      a.sensitive == b.sensitive &&
+      a.reposter?.id == b.reposter?.id &&
+      a.replyTo?.id == b.replyTo?.id &&
+      a.lane?.id == b.lane?.id &&
+      a.lane?.name == b.lane?.name &&
+      a.isPrivate == b.isPrivate
+  }
+}
+
+/// A count off the wire (a JS number, null for none).
+func itemCount(_ n: Double?) -> Int { Int(n ?? 0.0) }
+
+/// The row a post is drawn as (PostItem.tsx's `viewPost`): a repost draws its original under the
+/// reposter's line. `full`: the whole body (Post detail).
+func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> ItemData {
+  var shown = itemParts(post)
+  var reposter: PostUser? = none
+  if let repost = post.repost ?? post.boost {
+    if let original = repost.originalPost ?? post.originalPost {
+      shown = itemSummaryParts(original)
+      reposter = repost.actor
+    }
+  }
+  let rawText = shown.content.text ?? ""
+  let card = itemCard(itemLinkify(rawText), shown.documents, quoted: post.quotedPostUrls ?? [])
+  // The body leaves out what the card (or the quote's embed) shows.
+  let bodyText = itemWithoutLinks(rawText, [card?.source ?? ""] + (post.quotedPostUrls ?? []))
+  let runs = itemBodyRuns(bodyText, full: full, more: more)
+  var row = ItemData(
+    id: shown.id,
+    user: shown.user,
+    author: itemAuthor(shown.user),
+    time: itemAge(shown.metadata.createdAt, now: now),
+  )
+  row.runs = runs
+  row.isEdited = shown.metadata.isEdited ?? false
+  // PostHeader's repost mark (`showBoost`) reads the SHOWN post's own `repost`: a repost drawn as its
+  // original, under its "Reposted by" line, has none.
+  row.isBoost = false
+  row.reposter = reposter
+  row.pinned = post.metadata.isPinned ?? false
+  row.replyTo = post.replyContext?.parentAuthor
+  if let context = post.replyContext {
+    row.replyUnknown = post.parentPostId != none && context.parentAuthor == none
+  }
+  row.replies = itemCount(shown.engagement.replies)
+  // PostItem hands PostActions `reposts` as its boosts.
+  row.reposts = itemCount(shown.engagement.reposts)
+  row.likes = itemCount(shown.engagement.likes)
+  row.saves = itemCount(shown.engagement.saves)
+  row.isLiked = shown.viewerState.isLiked
+  row.isReposted = shown.viewerState.isReposted
+  row.isSaved = shown.viewerState.isSaved
+  row.canReply = shown.permissions.canReply
+  row.hideCounts = shown.metadata.hideEngagementCounts ?? false
+  row.warning = (shown.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
+  row.sensitive = shown.metadata.isSensitive ?? false
+  row.lane = reposter == none ? post.lane : none
+  row.isPrivate = shown.metadata.visibility == .DIRECT
+  row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
+  row.link = card
+  row.pollId = shown.content.pollId
+  row.poll = shown.attachments.poll ?? shown.content.poll
+  // PostAttachmentsRow draws an article with a title or a body.
+  if let article = shown.attachments.article ?? shown.content.article {
+    let titled = !(article.title ?? "").trimmingStart().trimmingEnd().isEmpty
+    let bodied = !(article.body ?? "").trimmingStart().trimmingEnd().isEmpty
+    if titled || bodied { row.article = article }
+  }
+  row.quoteGone = post.quotedPostUnavailable ?? false
+  if let quoted = post.quotedPost {
+    row.quote = ItemQuote(
+      id: quoted.id,
+      user: quoted.user,
+      author: itemAuthor(quoted.user),
+      runs: itemBodyRuns(quoted.content.text ?? "", full: false, more: more),
+      time: itemAge(quoted.metadata.createdAt, now: now),
+      media: itemMedia(quoted.attachments.media ?? quoted.content.media ?? []),
+    )
+  }
+  return row
+}
+
+/// The compact count the action bar writes ("1.5K"): Mention's `formatCompactNumber`.
+func itemCompactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }

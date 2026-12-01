@@ -34,7 +34,9 @@
     "bloom-catalogs:check": "bun ./scripts/bloom-catalogs.ts --check",
     "lint": "expo lint .",
     "clean": "rm -rf dist .expo",
-    "analyze-bundle": "bun ./scripts/analyze-bundle.js"
+    "analyze-bundle": "bun ./scripts/analyze-bundle.js",
+    "generate:profile-colors": "node scripts/generateProfileColors.mjs",
+    "check:profile-colors": "node scripts/generateProfileColors.mjs --check"
   },
   "jest": {
     "preset": "jest-expo",

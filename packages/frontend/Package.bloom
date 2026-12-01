@@ -31,7 +31,7 @@ let package = Package(
   ),
   targets: [
     // The app's own `.bloom` files, wherever they sit (the batches, ADR 0002).
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionCore", "MentionTypes"]),
     // `FeedIsland`: the feed drawn as a Compose island (Bloom ADR 0003), compiled to Kotlin by the
     // native backend into the build's `:bloom-islands` library. Its sources are pure Bloom.
     .module("FeedIsland", native: .island),
@@ -49,5 +49,16 @@ let package = Package(
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
     .module("MentionNative", dependencies: ["FeedIsland", "PostDetailIsland", "VideosIsland"]),
+    // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
+    // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
+    .module("MentionCore"),
+    // `MentionTypes`: the wire types the backend and the frontend share, as Codable `.bloom`
+    // (`import MentionTypes`). A link to `packages/shared-types/Sources/MentionTypes`, which
+    // `scripts/generateBloomTypes.mjs` writes from the shared TS (phase A).
+    .module("MentionTypes"),
+    // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
+    // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
+    // app. Its presses are the caller's closures.
+    .module("MentionPost", dependencies: ["MentionCore", "MentionTypes"]),
   ]
 )

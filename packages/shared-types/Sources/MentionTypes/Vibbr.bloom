@@ -1,0 +1,6 @@
+// Generated from `src/vibbr.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// The only Vibbr data Mention owns. Event facts never enter a post or draft.
+public struct VibbrEventReference: Codable {
+    public var eventId: String
+}

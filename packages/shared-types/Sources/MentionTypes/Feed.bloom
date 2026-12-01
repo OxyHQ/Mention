@@ -1,0 +1,26 @@
+// Generated from `src/feed.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public enum FeedType: String, Codable, CaseIterable {
+  case posts
+  case media
+  case replies
+  case quotes
+  case likes
+  case reposts
+  case boosts
+  case mentions
+  case mixed
+  case forYou = "for_you"
+  case following
+  case saved
+  case explore
+  case videos
+  case custom
+  case hashtag
+  case topic
+  case trend
+  case trending
+  case mutuals
+  case friendsPopular = "friends_popular"
+  case friendsOfFriends = "friends_of_friends"
+}
