@@ -91,6 +91,13 @@ export interface IsolatedDatabaseFile {
 
 export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
   {
+    path: 'src/__tests__/services/topicObservationReporter.test.ts',
+    jobEntryPoint: 'TopicObservationReporter',
+    reason:
+      'Reads the LATEST trend batch of the whole table, and replaces the table to seed it, so ' +
+      'a shared database would exchange batches between this file and the trending suites.',
+  },
+  {
     path: 'src/__tests__/scripts/reportFollowDivergence.test.ts',
     jobEntryPoint: 'reportFollowDivergence',
     reason:
