@@ -50,7 +50,7 @@ public func normalizedUserHandle(_ actor: TrendActor) -> String? {
 /// big it is, in DISTINCT AUTHORS when known ("312 people" is a stronger claim than "312 posts").
 /// A person is not filed in a category: how many people mention them is what says something.
 public func trendLabel(_ trend: Trend) -> String {
-  if trend.type == "person" {
+  if trend.type == .person {
     let people = trend.authorCount ?? 0
     return people > 0 ? String(
       localized: "trend.person.mentionedBy",
@@ -91,8 +91,8 @@ public func trendLabel(_ trend: Trend) -> String {
 public struct TrendItemRow: View {
   let trend: Trend
   let onPress: (Trend) -> Unit
-  /// What the ⋯ menu of this trend does; none hides the button.
-  var menuActions: WidgetItemMenuActions? = none
+  /// What the ⋯ menu of a trend does (the TSX's `getMenuActions`); none hides the button.
+  var getMenuActions: ((Trend) -> WidgetItemMenuActions)? = none
   var showBorder: Bool = false
   /// `compact` or `large`.
   var size: String = "compact"
@@ -118,10 +118,12 @@ public struct TrendItemRow: View {
   var body: some View {
     let isLarge = size == "large"
     let series: [Double]? = (trend.series?.count ?? 0) >= minPolylinePoints ? trend.series : none
-    let badge = getTrendBadge(trend)
+    let badge = getTrendBadge(
+      TrendTiming(status: trend.status, startedAt: trend.startedAt, firstSeenAt: trend.firstSeenAt),
+    )
     // Faces are evidence that real accounts are behind the trend, so they appear only where there is
     // room to read them; a person's face is the row's subject, shown at any size.
-    let isPerson = trend.type == "person"
+    let isPerson = trend.type == .person
     let personHandle: String? = isPerson ? trend.actors?.first.flatMap {
       normalizedUserHandle($0)
     } : none
@@ -129,7 +131,7 @@ public struct TrendItemRow: View {
       actor in
       TrendFace(
         id: actor.id,
-        displayName: actor.name?.displayName,
+        displayName: actor.name.displayName,
         username: normalizedUserHandle(actor),
         uri: actor.avatar,
       )
@@ -200,7 +202,7 @@ public struct TrendItemRow: View {
       .align(.start)
       .justify(.between)
       .margin(.trailing, .sm)
-      if let menuActions { WidgetItemMenu(label: title, actions: menuActions) }
+      if let getMenuActions { WidgetItemMenu(label: title, actions: getMenuActions(trend)) }
     }
       .align(.center)
       .justify(.between)

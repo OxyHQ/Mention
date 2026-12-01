@@ -11,25 +11,33 @@ public struct TrendActorName: Codable, Equatable {
 public struct TrendActor: Codable, Equatable {
   public let id: String
   public var username: String? = none
-  public var name: TrendActorName? = none
+  /// Always sent (`PostUser.name`); `displayName` may be absent.
+  public var name: TrendActorName = TrendActorName()
   /// A bare Oxy file id or an absolute URL.
   public var avatar: String? = none
   /// What the account is (`personal`, `organization`, `bot`…).
   public var kind: String? = none
-  /// A bot's character, drawn in the account's colour.
-  public var character: String? = none
   public var color: String? = none
   public var isFederated: Bool? = none
   public var type: String? = none
   public var instance: String? = none
 }
 
+/// What a trend is (`Trend.ts`'s `type`, the server's `TrendEventType` but `unclassified`); its raw
+/// values are the wire's, so TS reads it as the same string union.
+public enum TrendType: String, Codable, Equatable {
+  case hashtag
+  case topic
+  case entity
+  /// An account many people are mentioning: the trend's `text` is its Oxy account id.
+  case person
+}
+
 /// One trend (`interfaces/Trend.ts`).
 public struct Trend: Equatable {
   /// `type:name`: the trend's identity across batches, not the row's per-batch id.
   public let id: String
-  /// `hashtag`, `topic`, `entity` or `person` (whose `text` is the Oxy account id).
-  public let type: String
+  public let type: TrendType
   /// The term the trend's feed matches on. Not for display.
   public let text: String
   /// What a reader is shown; the store falls back to the term, so it is never empty.

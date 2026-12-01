@@ -16,8 +16,17 @@ private let moreGlyph: Glyph = .moreFill
 public struct WidgetItemMenu: View {
   /// What the menu acts on (the trend's name, the room's title).
   let label: String
-  /// Optional, as the TSX's spread props are: a menu with none still opens, its items doing nothing.
+  /// The TSX's own props (`{...getMenuActions(room)}` spreads into them).
+  var onNotInterested: (() -> Unit)? = none
+  var onShare: (() -> Unit)? = none
+  /// The same two as one value, for a `.bloom` caller; either form, or none (the items then do nothing).
   var actions: WidgetItemMenuActions? = none
+
+  func notInterested() {
+    if let onNotInterested { onNotInterested() } else { actions?.onNotInterested() }
+  }
+
+  func share() { if let onShare { onShare() } else { actions?.onShare() } }
 
   var body: some View {
     Menu(
@@ -31,10 +40,10 @@ public struct WidgetItemMenu: View {
     ) {
       Item(String(localized: "widgetMenu.notInterested", defaultValue: "Not interested"))
       .icon(notInterestedGlyph)
-      .onPress { actions?.onNotInterested() }
+      .onPress { notInterested() }
       Item(String(localized: "widgetMenu.share", defaultValue: "Share"))
       .icon(shareGlyph)
-      .onPress { actions?.onShare() }
+      .onPress { share() }
     }
     .menuStyle(.dropdown)
     .label(label)

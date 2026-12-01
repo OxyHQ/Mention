@@ -49,10 +49,11 @@ public func trendDirection(_ momentum: Double) -> String {
 /// The wire's trend as the rows read it: the label resolved once here, so no renderer needs a
 /// fallback of its own, and the batch's token stamped on each.
 private func trendOf(_ item: TrendApiItem, recId: String?) -> Trend {
-  let type = item.type ?? "hashtag"
+  // A kind the client does not know reads as a hashtag, as the store's `item.type || 'hashtag'`.
+  let type = TrendType(rawValue: item.type ?? "hashtag") ?? .hashtag
   let label = item.displayName?.trimmed() ?? ""
   return Trend(
-    id: "\(type):\(item.name)",
+    id: "\(type.rawValue):\(item.name)",
     type: type,
     text: item.name,
     displayName: label.isEmpty ? item.name : label,
@@ -68,7 +69,7 @@ private func trendOf(_ item: TrendApiItem, recId: String?) -> Trend {
     direction: trendDirection(item.momentum ?? 0),
     recId: recId,
     series: item.series,
-    hashtag: type == "hashtag" ? "#\(item.name)" : item.name,
+    hashtag: type == .hashtag ? "#\(item.name)" : item.name,
     score: item.score ?? 0,
     rank: item.rank ?? 0,
     // `calculatedAt || updatedAt`: an empty one falls through, as the store's does.
@@ -95,7 +96,7 @@ public func fetchTrends(
 
 /// A person trend's account handle (`trendPersonHandle`): the actor whose id the trend's text is.
 public func trendPersonHandle(_ trend: Trend) -> String? {
-  if trend.type != "person" { return none }
+  if trend.type != .person { return none }
   guard let account = trend.actors?.first(where: { $0.id == trend.text }) else { return none }
   return normalizedUserHandle(account)
 }

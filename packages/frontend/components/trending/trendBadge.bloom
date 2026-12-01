@@ -10,15 +10,25 @@ public struct TrendBadge: Equatable {
   public let tone: String
 }
 
+/// The three fields a badge reads (`Pick<Trend, 'status' | 'startedAt' | 'firstSeenAt'>`): a trend, or
+/// only what a caller knows of one.
+public struct TrendTiming: Equatable {
+  public var status: String? = none
+  public var startedAt: String? = none
+  public var firstSeenAt: String? = none
+}
+
 /// `hot` outranks everything. `new` is measured from `firstSeenAt` (the first time the term trended
 /// this week), not from the run's `startedAt`: a perennial term returning restarts its run without
 /// being any newer, so it gets no badge until its run is past the `new` window, then its run's age.
 /// A row with no `startedAt` gets no badge rather than a guessed one.
-public func getTrendBadge(_ trend: Trend, now: Date = Date()) -> TrendBadge? {
+public func getTrendBadge(_ trend: TrendTiming, now: Date = Date()) -> TrendBadge? {
   if trend.status == "hot" {
     return TrendBadge(text: String(localized: "trend.badge.hot", defaultValue: "Hot"), tone: "hot")
   }
-  guard let startedText = trend.startedAt, let started = Date.parse(iso8601: startedText) else { return none }
+  guard let startedText = trend.startedAt, let started = Date.parse(iso8601: startedText) else {
+    return none
+  }
   let age = now.timeIntervalSince(started)
   if age < 0 { return none }
   if age < newTrendMaxAgeSeconds {
@@ -31,12 +41,21 @@ public func getTrendBadge(_ trend: Trend, now: Date = Date()) -> TrendBadge? {
         isNew = false
       }
     }
-    return isNew ? TrendBadge(text: String(localized: "trend.badge.new", defaultValue: "New"), tone: "new") : none
+    return isNew ? TrendBadge(
+      text: String(localized: "trend.badge.new", defaultValue: "New"),
+      tone: "new",
+    ) : none
   }
   let hours = Int(floor(age / 3600))
   if hours < 24 {
-    return TrendBadge(text: String(localized: "trend.badge.hoursAgo", count: hours, defaultValue: "{count}h"), tone: "age")
+    return TrendBadge(
+      text: String(localized: "trend.badge.hoursAgo", count: hours, defaultValue: "{count}h"),
+      tone: "age",
+    )
   }
   let days = hours / 24
-  return TrendBadge(text: String(localized: "trend.badge.daysAgo", count: days, defaultValue: "{count}d"), tone: "age")
+  return TrendBadge(
+    text: String(localized: "trend.badge.daysAgo", count: days, defaultValue: "{count}d"),
+    tone: "age",
+  )
 }
