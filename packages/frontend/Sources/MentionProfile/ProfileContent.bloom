@@ -109,26 +109,33 @@ public struct ProfileContent: View {
           followerCount: facts.followersCount,
           accountKind: user.kind,
           postsCount: facts.postsCount ?? 0,
-          boostsCount: design?.boostsCount ?? 0,
-          repliesCount: design?.repliesCount ?? 0,
-          reputationTotal: design?.reputationTotal,
-          showReplies: showReplies,
+          createdAt: facts.createdAt,
           onFollowingPress: onFollowingPress,
           onFollowersPress: onFollowersPress,
           onPostsPress: onPostsPress,
-          onRepostsPress: onRepostsPress,
-          onRepliesPress: onRepliesPress,
+          onJoinedPress: onAboutPress,
         )
       }
       if let bio = user.bio {
         if !bio.isEmpty { ProfileBio(bio: bio, collapse: collapseLongBio, onLink: onLink) }
       }
       ProfileLinkChips(links: profileLinks(user), onOpen: onLink)
+      // A private profile keeps its public join date in the meta line; else it is the stats' year.
       ProfileMeta(
         location: user.primaryLocation,
-        createdAt: facts.createdAt,
+        createdAt: (!isPrivate || isOwnProfile) ? none : facts.createdAt,
         onAboutPress: onAboutPress,
       )
+      if !isPrivate || isOwnProfile {
+        ProfileActivityStats(
+          boostsCount: design?.boostsCount ?? 0,
+          repliesCount: design?.repliesCount ?? 0,
+          reputationTotal: design?.reputationTotal,
+          showReplies: showReplies,
+          onRepostsPress: onRepostsPress,
+          onRepliesPress: onRepliesPress,
+        )
+      }
       if !isPrivate || isOwnProfile {
         ProfilePinnedMediaView(
           media: design?.profileMedia,
