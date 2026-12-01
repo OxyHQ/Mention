@@ -1,7 +1,3 @@
-import ProfileScreen from '@/components/ProfileScreen';
-import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
-
-export default function ProfileRepostsRoute() {
-  const username = useRoutedProfileUsername();
-  return <ProfileScreen username={username} tab="reposts" />;
-}
+// /@<user>/reposts: the screen is `reposts.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './reposts.bloom';

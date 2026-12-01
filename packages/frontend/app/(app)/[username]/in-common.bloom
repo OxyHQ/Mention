@@ -1,0 +1,8 @@
+import { LazyConnectionsScreen } from "@/components/sharedRouteScreens"
+
+/// The connections screen, for the in-common route.
+public struct InCommonRoute: Screen {
+  var body: some View {
+    LazyConnectionsScreen().ownScreen()
+  }
+}
