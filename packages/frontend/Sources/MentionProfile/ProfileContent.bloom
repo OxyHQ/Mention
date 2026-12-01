@@ -1,0 +1,121 @@
+// A profile's summary under its banner (`components/Profile/ProfileContent.tsx` and the identity
+// block `ProfileShell` gives it), as a pure view: the same file on the web and on Android. The name
+// over the handle, the counts, the bio and the meta line. The screen gives it values and presses.
+
+/// Oxy's CDN (`OXY_CLOUD_URL`).
+let profileCloud = "https://cloud.oxy.so"
+
+/// A profile picture or banner at a rendition (`assets.renderUrl`): an absolute URL as it is,
+/// else Oxy's CDN at `variant` (`thumb` for the avatar, `w1280` for the banner).
+public func profileImageURL(_ ref: String?, variant: String) -> String? {
+  guard let r = ref else { return none }
+  if r.isEmpty { return none }
+  if r.hasPrefix("http://") || r.hasPrefix("https://") { return r }
+  return "\(profileCloud)/\(r)?variant=\(variant)"
+}
+
+/// The name over the handle (`ProfileShell`'s identity): the name at 24 bold (with the fediverse
+/// mark for a federated account), then `@handle` and, when the account follows the reader, the
+/// "Follows you" pill.
+public struct ProfileIdentity: View, Equatable {
+  let name: String
+  let handle: String
+  var isFederated: Bool = false
+  var followsYou: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .xs) {
+        Text(name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
+        if isFederated { Icon(.fediverse).size(.lg).foregroundStyle(.foreground) }
+      }
+      .padding(.top, "10")
+      .padding(.bottom, .xs)
+      HStack(alignment: .center, spacing: .sm) {
+        Text("@\(handle)")
+        .font(.md)
+        .leading("20px")
+        .foregroundStyle(.muted)
+        .lineLimit(1)
+        .shrink(.normal)
+        if followsYou {
+          Text(String(localized: "profile.followsYou", defaultValue: "Follows you"))
+          .font(.xs)
+          .leading("16px")
+          .weight(.medium)
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .padding(.horizontal, .sm)
+          .padding(.vertical, "2xs")
+          .background(.mutedFill)
+          .corner(.full)
+        }
+      }
+      .padding(.bottom, .md)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.name == b.name &&
+      a.handle == b.handle &&
+      a.isFederated == b.isFederated &&
+      a.followsYou == b.followsYou
+  }
+}
+
+/// Everything between the avatar row and the tab strip (`ProfileContent`): the identity, the
+/// counts (hidden on a private profile that isn't the reader's), the bio and the meta line.
+public struct ProfileContent: View {
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  var isOwnProfile: Bool = false
+  var isPrivate: Bool = false
+  /// Channels have no honest replies count (`showReplies`).
+  var showReplies: Bool = true
+  var onFollowingPress: (() -> Void)? = none
+  var onFollowersPress: (() -> Void)? = none
+  var onPostsPress: () -> Void = {}
+  var onRepostsPress: () -> Void = {}
+  var onRepliesPress: () -> Void = {}
+  var onAboutPress: (() -> Void)? = none
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      ProfileIdentity(
+        name: profileDisplayName(user.name, user.username),
+        handle: user.username,
+        isFederated: user.isFederated ?? false,
+        followsYou: user.relationship?.followsYou ?? false,
+      )
+      if !isPrivate || isOwnProfile {
+        ProfileStats(
+          followingCount: user._count?.following,
+          followerCount: user._count?.followers,
+          accountKind: user.kind,
+          postsCount: design?.postsCount ?? 0,
+          boostsCount: design?.boostsCount ?? 0,
+          repliesCount: design?.repliesCount ?? 0,
+          reputationTotal: design?.reputationTotal ?? user.reputationTotal,
+          showReplies: showReplies,
+          onFollowingPress: onFollowingPress,
+          onFollowersPress: onFollowersPress,
+          onPostsPress: onPostsPress,
+          onRepostsPress: onRepostsPress,
+          onRepliesPress: onRepliesPress,
+        )
+      }
+      if let bio = user.bio {
+        if !bio.isEmpty {
+          Text(bio).font(.md).leading("20px").foregroundStyle(.foreground).padding(.bottom, .md)
+        }
+      }
+      ProfileMeta(
+        location: user.primaryLocation,
+        createdAt: user.createdAt,
+        onAboutPress: onAboutPress,
+      )
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .lg)
+  }
+}

@@ -1,0 +1,58 @@
+// A profile tab's posts: the author's feed (`GET /feed/mtn` with `authorFeedDescriptor`), a page at
+// a time, each item MentionTypes' `HydratedPost`. The same file on the web and on Android.
+
+import MentionTypes
+
+/// A post of a profile's list. VirtualList's rows are Identifiable, and `HydratedPost` is not
+/// (yet): the post with its id.
+public struct ProfilePost: Identifiable, Equatable {
+  public let id: String
+  public let post: HydratedPost
+
+  static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+}
+
+/// A page of a tab's posts, and the cursor of the next (none: the last page).
+public struct ProfileFeedPage: Equatable {
+  public var posts: [ProfilePost] = []
+  public var nextCursor: String? = none
+  /// Items the page carried that did not decode as a `HydratedPost`, left out of `posts`.
+  public var skipped: Int = 0
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.posts == b.posts && a.nextCursor == b.nextCursor && a.skipped == b.skipped
+  }
+}
+
+/// How many posts a page asks for (the feed's `limit`).
+public let PROFILE_FEED_PAGE = 20
+
+/// A page of the author's posts for `filter` (`posts`, `replies`, `likes`, `reposts`, `mentions`)
+/// after `cursor` (none: the first). Each item decodes on its own: an item the types don't read
+/// yet (a value the wire grew) is skipped and counted, never the whole page lost.
+public func profileFeedPage(
+  _ client: HTTPClient,
+  _ userId: String,
+  _ filter: String,
+  after cursor: String? = none,
+) async throws -> ProfileFeedPage {
+  var query: [String: String] = [
+    "descriptor": authorFeedDescriptor(userId, filter),
+    "limit": "\(PROFILE_FEED_PAGE)",
+  ]
+  if let c = cursor { query = query.setting("cursor", c) }
+  let response = try await client.send(.get, "/feed/mtn", query: query)
+  let body = try response.json()
+  let data = body.object?["data"]?.object
+  var page = ProfileFeedPage()
+  for item in data?["items"]?.array ?? [] {
+    if let post = try? HydratedPost.decode(item, "HydratedPost") {
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } else {
+      page.skipped += 1
+    }
+  }
+  let more = data?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? data?["nextCursor"]?.string : none
+  return page
+}

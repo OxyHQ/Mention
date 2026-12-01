@@ -1,0 +1,315 @@
+// A person's profile (`components/Profile/ProfileShell.tsx` and `ProfileTabs.tsx`), as pure Bloom:
+// the same file on the web and on Android. The list's header is the banner, the avatar row and the
+// summary. Its first row is the tab strip, pinned once scrolled to, and the tab's posts follow,
+// a page at a time. The screen reads the profile itself (`profileClient`). The caller gives it
+// the post row (`row:`, MentionPost's PostItem) and the presses that leave the screen.
+
+import MentionTypes
+
+/// A row of the profile's list: the tab strip, a post, or a line in place of the posts (loading,
+/// empty, private, a tab still to come).
+struct ProfileRow: Identifiable, Equatable {
+  let id: String
+  var post: ProfilePost? = none
+  var note: String? = none
+}
+
+/// What the screen has read of the account.
+enum ProfileLoad: Equatable {
+  case loading
+  case loaded
+  case notFound
+  case failed
+}
+
+/// The room under the last row (ProfileTabs' `paddingBottom: 100`).
+let PROFILE_LIST_END = 100.0
+
+/// A person's profile by handle (`nate`, `@nate`, `user@domain`), opened on `tab` (none: posts).
+public struct ProfileScreen: View {
+  let username: String
+  var tab: String? = none
+  /// A post of the list (MentionPost's `PostItem`, its presses bound by the caller).
+  let row: (HydratedPost) -> View
+  /// Open the account's followers or following (the connections route).
+  var onConnections: (ConnectionList) -> Void = { _ in }
+  /// Open the account's about screen (`/@handle/about`).
+  var onAbout: (() -> Void)? = none
+  /// Follow with no reader: ask to sign in.
+  var onSignIn: () -> Void = {}
+  var onBack: () -> Void = {}
+
+  @Environment(\.profileClient) private var client
+  @State private var load: ProfileLoad = .loading
+  @State private var user: ProfileUser? = none
+  @State private var design: ProfileDesign? = none
+  /// The tab shown (none: the route's, else posts).
+  @State private var chosen: String? = none
+  @State private var posts: [ProfilePost] = []
+  /// The tab whose posts `posts` holds, its next page's cursor and whether it has ended.
+  @State private var postsTab: String = ""
+  @State private var next: String? = none
+  @State private var ended: Bool = false
+  @State private var reading: Bool = false
+
+  func active() -> String { chosen ?? tab ?? "posts" }
+
+  func isPrivate() -> Bool { design?.privacy?.profileVisibility == "private" }
+
+  func tabs() -> [ProfileTabItem] {
+    profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
+  }
+
+  /// The next page of the active tab's posts, or its first when the tab changed (`fresh`).
+  func readPosts(fresh: Bool = false) async {
+    guard let account = user else { return }
+    let filter = active()
+    if !profileFeedTabs.contains(filter) || (isPrivate()) { return }
+    if !fresh && (ended || reading || postsTab != filter) { return }
+    reading = true
+    do {
+      let page = try await profileFeedPage(client, account.id, filter, after: fresh ? none : next)
+      if active() == filter {
+        posts = fresh ? page.posts : posts + page.posts
+        postsTab = filter
+        next = page.nextCursor
+        ended = page.nextCursor == none
+      }
+      if page.skipped > 0 { print("BLOOM_NATIVE profile skipped \(page.skipped) item(s)") }
+    } catch {
+      print("BLOOM_NATIVE profile posts error \(error.message)")
+      ended = true
+    }
+    reading = false
+  }
+
+  func readProfile() async {
+    load = .loading
+    do {
+      guard let found = try await profileByHandle(client, username) else {
+        load = .notFound
+        return
+      }
+      user = found
+      do { design = try await profileDesign(client, found.id) } catch { design = none }
+      load = .loaded
+      await readPosts(fresh: true)
+    } catch {
+      print("BLOOM_NATIVE profile error \(error.message)")
+      load = .failed
+    }
+  }
+
+  func select(_ key: String) {
+    if key == active() { return }
+    chosen = key
+    posts = []
+    postsTab = ""
+    next = none
+    ended = false
+    Task { await readPosts(fresh: true) }
+  }
+
+  func rows() -> [ProfileRow] {
+    var out = [ProfileRow(id: "\u{0}tabs")]
+    let key = active()
+    if isPrivate() {
+      out
+      .append(
+        ProfileRow(
+          id: "\u{0}note",
+          note: String(
+            localized: "profile.private.subtext",
+            defaultValue: "Follow this account to see their posts",
+          ),
+        ),
+      )
+    } else if !profileFeedTabs.contains(key) {
+      out
+      .append(
+        ProfileRow(
+          id: "\u{0}note",
+          note: String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon"),
+        ),
+      )
+    } else if postsTab == key {
+      for p in posts { out.append(ProfileRow(id: p.id, post: p)) }
+      if posts.isEmpty && ended {
+        out
+        .append(
+          ProfileRow(
+            id: "\u{0}note",
+            note: String(localized: "feed.emptyState.posts.title", defaultValue: "No posts yet"),
+          ),
+        )
+      }
+    } else {
+      out.append(ProfileRow(id: "\u{0}loading"))
+    }
+    return out
+  }
+
+  var body: some View {
+    ZStack {
+      if let account = user {
+        VirtualList(
+          rows(),
+          {
+            r in
+            ProfileListCell(
+              item: r.item,
+              tabs: tabs(),
+              active: active(),
+              onSelect: { key in select(key) },
+              row: row,
+            )
+          },
+        )
+        .headerContent(
+          ProfileSummary(
+            user: account,
+            design: design,
+            onConnections: onConnections,
+            onAbout: onAbout,
+            onSignIn: onSignIn,
+            onTab: { key in select(key) },
+          ),
+        )
+        .footerContent(VStack(spacing: .none) {}.frame(height: PROFILE_LIST_END))
+        .stickyIndices([0])
+        .onEndReached({ Task { await readPosts() } }, 2)
+      } else if load == .notFound {
+        ProfileUnavailable(notFound: true, onRetry: { Task { await readProfile() } })
+      } else if load == .failed {
+        ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
+      } else {
+        ProgressView()
+      }
+    }
+    .title(
+      user.map { profileDisplayName($0.name, $0.username) } ?? "@\(profileHandleKey(username))",
+    )
+    .onBack { onBack() }
+    .task(id: username) { await readProfile() }
+  }
+}
+
+/// A row of the list: the tab strip, a post through the caller's row, or a line.
+struct ProfileListCell: View {
+  let item: ProfileRow
+  let tabs: [ProfileTabItem]
+  let active: String
+  let onSelect: (String) -> Void
+  let row: (HydratedPost) -> View
+
+  var body: some View {
+    if let p = item.post {
+      row(p.post)
+    } else if let note = item.note {
+      Text(note).font(.md).foregroundStyle(.muted).padding(.horizontal, .lg).padding(.vertical, .xl)
+    } else if item.id == "\u{0}loading" {
+      HStack(spacing: .none) {
+        Spacer()
+        ProgressView()
+        Spacer()
+      }
+      .padding(.vertical, .xl)
+    } else {
+      ProfileTabStrip(tabs: tabs, active: active, onSelect: onSelect)
+    }
+  }
+}
+
+/// The list's header: the banner band (its picture, or the popover fill without one), the avatar
+/// row rising into it, and the summary.
+struct ProfileSummary: View {
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  var onConnections: (ConnectionList) -> Void = { _ in }
+  var onAbout: (() -> Void)? = none
+  var onSignIn: () -> Void = {}
+  var onTab: (String) -> Void = { _ in }
+
+  var body: some View {
+    ZStack {
+      if let banner = profileImageURL(design?.profileHeaderImage, variant: "w1280") {
+        Image(banner)
+        .contentFit(.cover)
+        .frame(width: .full, height: PROFILE_BANNER_HEIGHT)
+        .background(.popover)
+      } else {
+        VStack(spacing: .none) {}
+        .frame(width: .full, height: PROFILE_BANNER_HEIGHT)
+        .background(.popover)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        ProfileHeader(
+          avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          name: profileDisplayName(user.name, user.username),
+          isOwnProfile: false,
+          hasAccount: true,
+          followButton: Button(String(localized: "common.follow", defaultValue: "Follow"))
+            .tint(.support)
+            .onPress { onSignIn() },
+        )
+        .padding(.horizontal, .lg)
+        ProfileContent(
+          user: user,
+          design: design,
+          isPrivate: design?.privacy?.profileVisibility == "private",
+          showReplies: user.kind != "channel",
+          onFollowingPress: { onConnections(.following) },
+          onFollowersPress: { onConnections(.followers) },
+          onPostsPress: { onTab("posts") },
+          onRepostsPress: { onTab("reposts") },
+          onRepliesPress: { onTab("replies") },
+          onAboutPress: onAbout,
+        )
+      }
+      .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
+    }
+    .alignment(.top)
+    .background(.surfaceFill)
+  }
+}
+
+/// No profile to show (`ProfileUnavailable`): not found, or the read failed (a retry, never "not
+/// found" for an outage).
+public struct ProfileUnavailable: View {
+  let notFound: Bool
+  var onRetry: () -> Void = {}
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .md) {
+      if notFound {
+        Text(String(localized: "profile.notFound.title", defaultValue: "Profile not found"))
+        .font(.lg)
+        .weight(.bold)
+        Text(
+          String(
+            localized: "profile.notFound.gone",
+            defaultValue: "This account doesn't exist, or it's no longer available.",
+          ),
+        )
+        .foregroundStyle(.muted)
+      } else {
+        Text(String(localized: "common.error", defaultValue: "Something went wrong"))
+        .font(.lg)
+        .weight(.bold)
+        Text(
+          String(
+            localized: "profile.loadFailed",
+            defaultValue: "This profile couldn't be loaded. Check your connection and try again.",
+          ),
+        )
+        .foregroundStyle(.muted)
+        Button(String(localized: "common.retry", defaultValue: "Try again"))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { onRetry() }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, "5xl")
+  }
+}
