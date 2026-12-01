@@ -257,9 +257,21 @@ it('seeks within the video and changes actual playback speed with the watch cont
   let renderer!: TestRenderer.ReactTestRenderer;
   mockPlayer.currentTime = 5;
   mockPlayer.playbackRate = 1;
+  const positionsBeforeSeek: number[] = [];
+  const observe = jest.fn(() => null);
   act(() => {
-    renderer = TestRenderer.create(<VideoPlayer src={SOURCE} controlsLayout="watch" />);
+    renderer = TestRenderer.create(
+      <VideoPlayer
+        src={SOURCE}
+        controlsLayout="watch"
+        playbackObserver={{
+          render: observe,
+          onSeek: () => positionsBeforeSeek.push(mockPlayer.currentTime),
+        }}
+      />,
+    );
   });
+  expect(observe).toHaveBeenCalledWith(mockPlayer);
   const press = (label: string) => {
     const control = renderer.root.findAll(
       (node) => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function',
@@ -275,6 +287,7 @@ it('seeks within the video and changes actual playback speed with the watch cont
     expect(mockPlayer.currentTime).toBe(0);
     press('videos.forwardTenSeconds');
     expect(mockPlayer.currentTime).toBe(10);
+    expect(positionsBeforeSeek).toEqual([5, 0]);
     press('videos.playbackSpeed');
     expect(mockPlayer.playbackRate).toBe(1.25);
   } finally {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'bun:test';
-import { FEED_INTERACTION_BATCH_LIMIT } from '@mention/shared-types';
+import { FEED_INTERACTION_BATCH_LIMIT, MAX_VIDEO_PLAYBACK_MS } from '@mention/shared-types';
 import type { FeedInteractionInput } from '@mention/shared-types';
 import { parseFeedInteractionBatch } from '../mtn/feed/interactionTelemetry';
 
@@ -8,6 +8,15 @@ const VALID: FeedInteractionInput = {
   postUri: '6a36caab8456c08100cdfd97',
   event: 'impression',
   durationMs: 2500,
+};
+const CLIP = {
+  event: 'video_playback',
+  surface: 'clips',
+  feedDescriptor: 'videos',
+  playedMs: 750,
+  activeMs: 750,
+  mediaDurationMs: 1250,
+  swipedAway: true,
 };
 
 function batchOf(count: number): FeedInteractionInput[] {
@@ -45,6 +54,43 @@ describe('parseFeedInteractionBatch', () => {
       interactions: batchOf(FEED_INTERACTION_BATCH_LIMIT),
     });
     expect(parsed.ok).toBe(true);
+  });
+
+  it('accepts a bounded Clips summary alongside regular interactions', () => {
+    expect(parseFeedInteractionBatch({ interactions: [VALID, CLIP] })).toEqual({
+      ok: true,
+      interactions: [VALID, CLIP],
+    });
+  });
+
+  it('rejects unbounded, inconsistent or unattributable Clips measurements', () => {
+    for (const invalid of [
+      { playedMs: Number.NaN },
+      { playedMs: -1 },
+      { playedMs: 1.5 },
+      { playedMs: MAX_VIDEO_PLAYBACK_MS + 1 },
+      { activeMs: MAX_VIDEO_PLAYBACK_MS + 1 },
+      { mediaDurationMs: 700 },
+      { mediaDurationMs: 0 },
+      { mediaDurationMs: Number.POSITIVE_INFINITY },
+      { swipedAway: 'true' },
+      { surface: 'watch' }, // Watch has no swipe gestures.
+      { surface: 'home' },
+      { feedDescriptor: 'author|person' },
+    ]) {
+      expect(parseFeedInteractionBatch({ interactions: [{ ...CLIP, ...invalid }] }).ok).toBe(false);
+    }
+  });
+
+  it('strips any supplied post identifier from aggregate playback telemetry', () => {
+    expect(
+      parseFeedInteractionBatch({
+        interactions: [{ ...CLIP, surface: 'watch', swipedAway: false, postUri: 'private' }],
+      }),
+    ).toEqual({
+      ok: true,
+      interactions: [{ ...CLIP, surface: 'watch', swipedAway: false }],
+    });
   });
 
   it('rejects a batch over the cap', () => {

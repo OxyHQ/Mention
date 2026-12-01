@@ -83,7 +83,7 @@ on the public-read router but enforce the current viewer themselves.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/feed/mtn` | Fetch a page for a validated descriptor |
-| POST | `/feed/mtn/interactions` | Record bounded ranking interactions |
+| POST | `/feed/mtn/interactions` | Record bounded ranking interactions and video playback summaries |
 | POST | `/feed/mtn/interstitial-events` | Record interstitial events |
 | GET | `/feed/modules` | Fetch feed modules |
 | GET / PUT | `/feed/preferences` | Read or update viewer preferences; GET also returns `customFeedTitles` (pinned custom feed id → title, readable feeds only) |
@@ -100,6 +100,11 @@ The `descriptor` selects the source and pagination behavior. Examples include
 `following`, `for_you`, `explore`, `videos`, `saved`,
 `author|<oxyUserId>|<tab>`, `hashtag|...`, `topic|...`, and `list|...`.
 Cursors are opaque to clients.
+
+Watch requests one page of suggestions with
+`GET /feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<postId>`.
+The anchor must be readable by the requesting viewer. The response omits the
+anchor and has no continuation cursor.
 
 ## Posts
 

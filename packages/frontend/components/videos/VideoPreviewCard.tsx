@@ -2,7 +2,6 @@ import type { ReactElement } from 'react';
 import { Image } from 'expo-image';
 import type { TFunction } from 'i18next';
 import { Pressable, Text, View } from 'react-native';
-import { getNormalizedUserHandle } from '@oxy.so/core';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
@@ -10,8 +9,8 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { Link, type Href } from '@/lib/navigation/router';
 import { formatDuration } from '@/utils/formatDuration';
 import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
-import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
-import { isPostWarned, postContentWarning } from '@/utils/postWarning';
+import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
+import { isPostWarned } from '@/utils/postWarning';
 import type { VideoPreview } from './watchVideo';
 
 export function VideoPreviewCard({
@@ -26,14 +25,7 @@ export function VideoPreviewCard({
   t: TFunction;
 }) {
   const { post, mediaIndex, poster, duration, aspectRatio } = video;
-  const handle = getNormalizedUserHandle(post.user);
-  const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
-  const title =
-    postContentWarning(post) ||
-    videoTitleText(post.content.title) ||
-    videoTitleText(post.content.text) ||
-    author ||
-    t('videos.reel');
+  const { title, author } = videoCardText(post, t);
   const views = videoViewCount(t, locale, post.engagement.views, true);
   const metadata = clip
     ? views
