@@ -237,7 +237,11 @@ test('post authors share the ringless seal and align the Fediverse marker with t
   expect(candidate.scriptErrors).toEqual([]);
 });
 
-test('connection tabs share their header surface and span its full width', async ({ page }) => {
+test('connection tabs share their header surface and span its full width', async ({
+  page,
+  candidate,
+}) => {
+  await page.route('**/profile/connections/**', (route) => route.fulfill({ json: { users: [] } }));
   await page.goto(`/@${PROFILE_HANDLE}/followers`);
   const header = page.getByTestId('profile-connections-header');
   const tabs = header.getByRole('tablist');
@@ -261,11 +265,14 @@ test('connection tabs share their header surface and span its full width', async
   }
   await tabs.getByRole('tab', { name: 'Following', exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === `/@${PROFILE_HANDLE}/following`);
+  expect(candidate.scriptErrors).toEqual([]);
 });
 
 test('Experience and Starter Packs show illustrated states at Bloom’s default sizes', async ({
   page,
+  candidate,
 }) => {
+  await page.route('**/starter-packs?**', (route) => route.fulfill({ json: { items: [] } }));
   await page.route('**/api/experience/users/**', (route) =>
     route.fulfill({ json: { items: [], nextCursor: null } }),
   );
@@ -284,6 +291,7 @@ test('Experience and Starter Packs show illustrated states at Bloom’s default 
     await expect(state.getByText(description, { exact: true })).toHaveCSS('font-size', '14px');
     await expect(state.locator('svg').first()).toBeVisible();
   }
+  expect(candidate.scriptErrors).toEqual([]);
 });
 
 test('old federated profile links open the verified move destination', async ({
