@@ -156,6 +156,8 @@ public struct ProfileDesign: Codable, Equatable {
   public var privacy: ProfilePrivacy? = none
   /// Never present for a local account.
   public var remote: RemoteProfileStats? = none
+  /// The song or podcast show pinned to the profile (`UserAppearance['profileMedia']`).
+  public var profileMedia: ProfilePinnedMedia? = none
   public var createdAt: String? = none
   public var updatedAt: String? = none
 }

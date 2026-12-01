@@ -67,7 +67,7 @@ public struct ProfileIdentity: View, Equatable {
 
 /// Everything between the avatar row and the tab strip (`ProfileContent`): the identity, the
 /// counts (hidden on a private profile that isn't the reader's), the bio, the link pills, the
-/// meta line, the mutual followers and the communities.
+/// meta line, a pinned song, the mutual followers, the communities and a pinned show.
 public struct ProfileContent: View {
   let user: ProfileUser
   var design: ProfileDesign? = none
@@ -91,6 +91,8 @@ public struct ProfileContent: View {
   var mutuals: ProfileMutuals? = none
   /// Opens the In common list (`/@handle/in-common`).
   var onMutualsPress: () -> Void = {}
+  /// The owner's pinned-media picker (`openProfileMediaPicker`); none draws no pencil.
+  var onEditMedia: (() -> Void)? = none
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
@@ -127,9 +129,25 @@ public struct ProfileContent: View {
         createdAt: facts.createdAt,
         onAboutPress: onAboutPress,
       )
+      if !isPrivate || isOwnProfile {
+        ProfilePinnedMediaView(
+          media: design?.profileMedia,
+          kind: "song",
+          isOwnProfile: isOwnProfile,
+          onEdit: onEditMedia,
+          onOpen: onLink,
+        )
+      }
       if let m = mutuals { ProfileFollowedBy(mutuals: m, onPress: onMutualsPress) }
       if !isPrivate || isOwnProfile {
         ProfileCommunities(communities: profileCommunities(user), onOpen: onLink)
+        ProfilePinnedMediaView(
+          media: design?.profileMedia,
+          kind: "podcast",
+          isOwnProfile: isOwnProfile,
+          onEdit: onEditMedia,
+          onOpen: onLink,
+        )
       }
     }
     .padding(.horizontal, .lg)

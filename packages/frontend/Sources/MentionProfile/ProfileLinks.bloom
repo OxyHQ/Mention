@@ -14,7 +14,7 @@ struct ProfileLinkIcon: View {
         Image(icon, "")
         .contentFit(.cover)
         .frame(width: .lg, height: .lg)
-        .corner(.sm)
+        .corner(.xs)
         .onError { _ in failed = true }
       } else {
         Icon(.link).size(.sm).foreground(.muted)

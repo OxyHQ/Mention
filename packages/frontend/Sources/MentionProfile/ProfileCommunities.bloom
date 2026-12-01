@@ -102,7 +102,7 @@ struct ProfileCommunityCard: View {
     .padding(.md)
     .background(.mutedFill)
     .border(.border)
-    .corner(.xl)
+    .corner(.md)
     .margin(.bottom, .md)
   }
 }
