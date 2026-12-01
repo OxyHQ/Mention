@@ -56,7 +56,8 @@ import {
   jobLocationInputFrom,
   type JobLocationDraft,
 } from '../jobForm';
-import CodePickerDialog from '../CodePickerDialog';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { CodePickerDialog } from '../CodePickerDialog.bloom';
 
 const BARCELONA = {
   id: '3128760',
@@ -199,32 +200,41 @@ describe('CodePickerDialog', () => {
   it('filters by code prefix or accent-insensitive name, and says when nothing matches', () => {
     const onSelect = jest.fn();
     const renderer = render(
-      <CodePickerDialog
-        open
-        title="Currency"
-        searchLabel="Search"
-        options={[
-          { code: 'EUR', name: 'Euro' },
-          { code: 'ISK', name: 'Íslensk króna' },
-          { code: 'XCG' },
-        ]}
-        selected="EUR"
-        onSelect={onSelect}
-        onClose={jest.fn()}
-      />,
+      toElement(
+        CodePickerDialog({
+          open: true,
+          title: 'Currency',
+          searchLabel: 'Search',
+          options: [
+            { code: 'EUR', name: 'Euro' },
+            { code: 'ISK', name: 'Íslensk króna' },
+            { code: 'XCG' },
+          ],
+          selected: 'EUR',
+          onSelect,
+          onClose: jest.fn(),
+        }),
+      ) as React.ReactElement,
     );
-    const search = () => renderer.root.find((node) => node.props.testID === 'search');
+    // The language's `Search` draws Bloom's (mocked) with its label and binding, not a testID.
+    const search = () =>
+      renderer.root.find(
+        (node) =>
+          typeof node.type === 'string' &&
+          node.props.label === 'Search' &&
+          typeof node.props.onValueChange === 'function',
+      );
 
-    act(() => search().props.onChangeText('islensk'));
+    act(() => search().props.onValueChange('islensk'));
     expect(items(renderer).map((node) => node.props.title)).toEqual(['Íslensk króna']);
 
-    act(() => search().props.onChangeText('xc'));
+    act(() => search().props.onValueChange('xc'));
     expect(items(renderer).map((node) => node.props.title)).toEqual(['XCG']);
 
-    act(() => search().props.onChangeText('zzz'));
+    act(() => search().props.onValueChange('zzz'));
     expect(items(renderer)).toHaveLength(0);
 
-    act(() => search().props.onChangeText(''));
+    act(() => search().props.onValueChange(''));
     act(() => items(renderer)[0].props.onPress());
     expect(onSelect).toHaveBeenCalledWith('EUR');
   });

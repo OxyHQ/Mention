@@ -1,0 +1,75 @@
+import { EmptyState } from "@/components/common/EmptyState.bloom"
+import { foldSearchText } from "@/utils/foldSearchText"
+import { useTranslation } from "react-i18next"
+import { ScrollView } from "react-native"
+
+public struct CodePickerOption {
+  let code: String
+  // The localized name, when the platform has one (see `utils/jobVocabulary.ts`).
+  var name: String? = none
+}
+
+/// Pick one code from a closed list (ISO countries, ISO currencies) — the only
+/// way the job form accepts one. Searches code and name; a code the list does
+/// not hold cannot be entered at all.
+public struct CodePickerDialog: View {
+  let open: Bool
+  let title: String
+  let searchLabel: String
+  let options: [CodePickerOption]
+  let selected: String?
+  let onSelect: (String) -> Unit
+  let onClose: () -> Unit
+  let { t } = useTranslation()
+  @State private var query = ""
+
+  let filtered = {
+    let needle = foldSearchText(query.trimmed())
+    if needle.isEmpty { return options }
+    options
+    .filter {
+      option in
+      foldSearchText(option.code).hasPrefix(needle) ||
+        (option.name != none && !option.name.isEmpty ? foldSearchText(option.name).contains(
+          needle,
+        ) : false)
+    }
+  }()
+
+  var body: some View {
+    Dialog {
+      Search($query).label(searchLabel).onClearText { query = "" }
+      ScrollView(style: { maxHeight: 360, marginTop: 8 }, keyboardShouldPersistTaps: "handled") {
+        if filtered.count == 0 {
+          EmptyState(
+            compact: true,
+            illustration: "search",
+            title: t("jobs.create.noMatches", defaultValue: "Nothing matches"),
+          )
+        } else {
+          for option in filtered {
+            Row(option.name ?? option.code)
+            .onPress {
+              query = ""
+              onSelect(option.code)
+            }
+            .subtitle(option.name != none && !option.name.isEmpty ? option.code : none)
+            .selected(option.code == selected)
+            .id(option.code)
+          }
+        }
+      }
+    }
+    .title(title)
+    .label(title)
+    .presented(
+      Binding(
+        get: open,
+        set: { _ in
+          query = ""
+          onClose()
+        },
+      ),
+    )
+  }
+}

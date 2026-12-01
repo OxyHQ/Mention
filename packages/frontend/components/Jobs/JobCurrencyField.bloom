@@ -1,4 +1,3 @@
-import { default as CodePickerDialog } from "./CodePickerDialog"
 import { useJobVocabulary } from "@/utils/jobVocabulary"
 import { type CurrencyCode } from "@mention/shared-types"
 import { CURRENCY_CODES } from "@mention/shared-types/job"
