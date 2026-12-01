@@ -60,11 +60,13 @@ const post = (id: string) => ({
 });
 
 const calls: string[] = [];
+let profile: Record<string, unknown> = user;
+let design: Record<string, unknown> = { oxyUserId: 'u1', postsCount: 2 };
 function answer(url: string): unknown {
   const path = new URL(url).pathname;
   calls.push(path);
-  if (path === '/profile/by-handle') return { profile: user };
-  if (path.startsWith('/profile/design/')) return { data: { postsCount: 2 } };
+  if (path === '/profile/by-handle') return { profile };
+  if (path.startsWith('/profile/design/')) return { data: design };
   if (path === '/feed/mtn') return { data: { items: [post('p1'), post('p2')], nextCursor: null } };
   return {};
 }
@@ -72,6 +74,8 @@ function answer(url: string): unknown {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   calls.length = 0;
+  profile = user;
+  design = { oxyUserId: 'u1', postsCount: 2 };
   globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const body = JSON.stringify(answer(String(input instanceof Request ? input.url : input)));
     return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
@@ -135,4 +139,31 @@ it("draws the owner's actions, not the host's controls, on the reader's own prof
   const tree = await draw({ viewerId: 'u1', viewerUsername: 'nate', controls } as Partial<Props>);
   expect(tree.root.findAllByProps({ testID: 'controls' })).toHaveLength(0);
   expect(tree.root.findAllByProps({ testID: 'profile-owner-actions' }).length).toBeGreaterThan(0);
+});
+
+it('says what the account is under its handle: category, community, move, origin, privacy', async () => {
+  profile = { ...user, kind: 'community', accountCategories: ['news', 'sports'] };
+  design = {
+    oxyUserId: 'u1',
+    privacy: { profileVisibility: 'followers_only' },
+    remote: { memorial: true, locked: true, movedTo: { handle: 'ana@x.social', actorUri: 'a' } },
+  };
+  const onLink = jest.fn();
+  const tree = await draw({
+    categoryLabel: (id: string) => (id === 'news' ? 'News' : undefined),
+    onPlace: onLink,
+  } as Partial<Props>);
+  expect(texts(tree)).toEqual(
+    expect.arrayContaining([
+      'News',
+      'Community',
+      'This account has moved to @ana@x.social',
+      'In memoriam',
+      'Approves followers',
+      'Followers only',
+    ]),
+  );
+  expect(texts(tree)).not.toContain('Sports');
+  // Followers only hides the posts as a private profile does.
+  expect(calls).not.toContain('/feed/mtn');
 });
