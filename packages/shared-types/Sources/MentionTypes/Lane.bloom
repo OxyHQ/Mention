@@ -7,10 +7,11 @@
 /// - `hidden` — off the showcase entirely, INCLUDING for the owner. The posts are
 /// still distributed to feeds and still reachable by URL: this is curation of a
 /// showcase, not privacy.
-public enum LaneDisplayMode: String, Codable, CaseIterable {
+@unknownCase(other) public enum LaneDisplayMode: String, Codable, CaseIterable {
   case mixed
   case tab
   case hidden
+  case other
 }
 
 /// A lane as its owner manages it.

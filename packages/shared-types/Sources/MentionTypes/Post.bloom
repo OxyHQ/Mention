@@ -322,11 +322,12 @@ public struct PostUserFederation: Codable {
     public var actorId: String? = none
 }
 
-public enum PostVisibility: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostVisibility: String, Codable, CaseIterable {
   case PUBLIC = "public"
   case FOLLOWERS_ONLY = "followers_only"
   case PRIVATE = "private"
   case DIRECT = "direct"
+  case other
 }
 
 /// One private-mention conversation in `GET /posts/private-mentions`: the direct
@@ -686,30 +687,34 @@ public struct PostAttachmentDescriptor: Codable {
     public var mediaType: PostAttachmentDescriptorMediaType? = none
 }
 
-public enum PostBylineRole: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostBylineRole: String, Codable, CaseIterable {
   case owner
   case collaborator
   case writer
+  case other
 }
 
-public enum PostAuthorStatus: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostAuthorStatus: String, Codable, CaseIterable {
   case accepted
   case pending
   case declined
   case stopped
+  case other
 }
 
-public enum PostAuthorRole: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostAuthorRole: String, Codable, CaseIterable {
   case owner
   case collaborator
+  case other
 }
 
-public enum ReplyPermission: String, Codable, CaseIterable {
+@unknownCase(other) public enum ReplyPermission: String, Codable, CaseIterable {
   case anyone
   case followers
   case following
   case mentioned
   case nobody
+  case other
 }
 
 public struct PostCorrectionSummary: Codable {
@@ -721,12 +726,13 @@ public struct PostCorrectionSummary: Codable {
     public var lastCorrectedAt: String
 }
 
-public enum PostPublicationStatus: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostPublicationStatus: String, Codable, CaseIterable {
   case draft
   case published
   case scheduled
   case restricted
   case incomplete
+  case other
 }
 
 /// ONE VARIANT of a cross-posted piece of writing, as the card reads it.
@@ -751,7 +757,7 @@ public struct CrosspostVariant: Codable {
     public var rendered: Bool
 }
 
-public enum ImportPlatform: String, Codable, CaseIterable {
+@unknownCase(other) public enum ImportPlatform: String, Codable, CaseIterable {
   case mastodon
   case bluesky
   case threads
@@ -761,6 +767,7 @@ public enum ImportPlatform: String, Codable, CaseIterable {
   case medium
   case substack
   case telegram
+  case other
 }
 
 /// Where a localized rendition came from.
@@ -770,12 +777,13 @@ public enum ImportPlatform: String, Codable, CaseIterable {
 /// they are signed onto the author's MTN chain. A machine translation is DERIVED
 /// content — signing it into the author's record would attribute to them words
 /// they never wrote.
-public enum PostVariantSource: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostVariantSource: String, Codable, CaseIterable {
   case author
   case machine
+  case other
 }
 
-public enum PostAttachmentType: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostAttachmentType: String, Codable, CaseIterable {
   case media
   case poll
   case article
@@ -788,62 +796,71 @@ public enum PostAttachmentType: String, Codable, CaseIterable {
   case vibbrEvent
   case job
   case commerce
+  case other
 }
 
-public enum AvatarIdentitySummaryKind: String, Codable, CaseIterable {
+@unknownCase(other) public enum AvatarIdentitySummaryKind: String, Codable, CaseIterable {
   case personal
   case organization
   case project
   case bot
   case channel
   case community
+  case other
 }
 
-public enum MediaItemType: String, Codable, CaseIterable {
+@unknownCase(other) public enum MediaItemType: String, Codable, CaseIterable {
   case video
   case image
   case gif
+  case other
 }
 
-public enum MediaItemOrientation: String, Codable, CaseIterable {
+@unknownCase(other) public enum MediaItemOrientation: String, Codable, CaseIterable {
   case portrait
   case landscape
   case square
+  case other
 }
 
-public enum MediaItemWithheld: String, Codable, CaseIterable {
+@unknownCase(other) public enum MediaItemWithheld: String, Codable, CaseIterable {
   case privateCase = "private"
   case blocked
   case deleted
   case trashed
+  case other
 }
 
-public enum PostUserKind: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostUserKind: String, Codable, CaseIterable {
   case personal
   case organization
   case project
   case bot
   case channel
   case community
+  case other
 }
 
-public enum HydratedAuthorKind: String, Codable, CaseIterable {
+@unknownCase(other) public enum HydratedAuthorKind: String, Codable, CaseIterable {
   case personal
   case organization
   case project
   case bot
   case channel
   case community
+  case other
 }
 
-public enum PostRoomContentStatus: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostRoomContentStatus: String, Codable, CaseIterable {
   case scheduled
   case live
   case ended
+  case other
 }
 
-public enum PostAttachmentDescriptorMediaType: String, Codable, CaseIterable {
+@unknownCase(other) public enum PostAttachmentDescriptorMediaType: String, Codable, CaseIterable {
   case video
   case image
   case gif
+  case other
 }

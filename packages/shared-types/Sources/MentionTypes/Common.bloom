@@ -6,6 +6,7 @@ public struct GeoJSONPoint: Codable {
     public var address: String? = none
 }
 
-public enum GeoJSONPointType: String, Codable, CaseIterable {
+@unknownCase(other) public enum GeoJSONPointType: String, Codable, CaseIterable {
   case point = "Point"
+  case other
 }
