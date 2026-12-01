@@ -1,4 +1,3 @@
-import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@oxy.so/bloom/button';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import React, { useMemo, useCallback } from 'react';
@@ -25,7 +24,7 @@ export function WhoToFollowWidget({ divider }: { divider?: boolean }) {
 
   // Shared cache: this widget reads a small slice of the same recommendations
   // entry the explore tab and other surfaces use, so it never re-fetches per mount.
-  const { recommendations, isLoading: loading, isError, refetch } = useRecommendations();
+  const { recommendations, isLoading: loading } = useRecommendations();
 
   const handleShowMore = useCallback(() => {
     router.push('/explore/who-to-follow');
@@ -55,18 +54,7 @@ export function WhoToFollowWidget({ divider }: { divider?: boolean }) {
     );
   }
 
-  if (displayedUsers.length === 0) {
-    return (
-      <BaseWidget title={t('discovery.whoToFollow')} divider={divider}>
-        <EmptyState
-          compact
-          illustration={isError ? 'unavailable' : 'people'}
-          title={t(isError ? 'search.error.title' : 'connections.emptyRecommendations')}
-          action={isError ? { label: t('common.retry'), onPress: refetch } : undefined}
-        />
-      </BaseWidget>
-    );
-  }
+  if (displayedUsers.length === 0) return null;
 
   return (
     <BaseWidget title={t('discovery.whoToFollow')} divider={divider}>
