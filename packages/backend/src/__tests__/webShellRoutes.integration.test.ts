@@ -79,8 +79,10 @@ vi.mock('../utils/cache', async (importOriginal) => {
   };
 });
 
-vi.mock('../utils/oxyHelpers', () => ({
-  getServiceOxyClient: () => ({
+const { profileLaneReads } = vi.hoisted(() => ({ profileLaneReads: vi.fn() }));
+
+vi.mock('../utils/oxyHelpers', () => {
+  const client = (lane?: boolean) => ({
     users: {
       byUsername: getProfileByUsername,
       getMany: getUsersByIds,
@@ -89,10 +91,17 @@ vi.mock('../utils/oxyHelpers', () => ({
     serviceRequest,
     withCallOptions: (options: unknown) => {
       callOptions(options);
+      if (lane) profileLaneReads();
       return { users: { byUsername: byUsernameInScope } };
     },
-  }),
-}));
+  });
+  return {
+    getServiceOxyClient: () => client(),
+    // The profile page's own Oxy queue (`runtime/oxyClient.ts`): the same
+    // stand-in, counted so a test can tell which queue a read waited in.
+    getWebShellProfileClient: () => client(true),
+  };
+});
 
 import { config } from '../config';
 import webShellRoutes from '../routes/webShell.routes';
@@ -101,6 +110,7 @@ import * as shellCache from '../services/webshell/webShellOgCache';
 import { mapPostOg } from '../services/webshell/webShellRenderer';
 import { invalidateOxyAuthorVisibility } from '../services/accounts/oxyAuthorVisibilityCache';
 import { logger } from '../utils/logger';
+import * as profileReadBudget from '../services/webshell/profileReadBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
@@ -206,6 +216,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   authorVisibilityStore.clear();
+  // The suite has no Redis, so the budget counts in-process; every test starts a fresh minute.
+  profileReadBudget.resetProfileReadBudgetForTests();
 });
 
 afterEach(async () => {
@@ -751,6 +763,48 @@ describe('webShell routes (integration)', () => {
     );
     // A copy of another server's account gets no first frame.
     expect(res.text).not.toContain('mention-prerender');
+  });
+
+  // 2026-12-01: a crawl of ~12,700 federated profiles filled the process's one
+  // Oxy queue, and every other Oxy call of the process was refused with it.
+  it("reads a profile page's profile through the page's own Oxy queue", async () => {
+    stubFetch({ ok: true, body: { data: { username: 'lane_reader@x.com' } } });
+
+    const res = await request(makeApp()).get('/@lane_reader@x.com');
+
+    expect(res.status).toBe(200);
+    expect(profileLaneReads).toHaveBeenCalledTimes(1);
+    expect(callOptions).toHaveBeenCalledWith({ deadline: 2500, retry: false });
+  });
+
+  it("answers 503 without asking Oxy once the minute's profile read budget is spent", async () => {
+    const draw = vi.spyOn(profileReadBudget, 'drawProfileRead').mockResolvedValueOnce(false);
+    stubFetch({ ok: true, body: { data: { username: 'over_budget@x.com' } } });
+
+    const refused = await request(makeApp()).get('/@over_budget@x.com');
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(byUsernameInScope).not.toHaveBeenCalled();
+
+    // Nothing was remembered: the next minute's request reads the profile.
+    const served = await request(makeApp()).get('/@over_budget@x.com');
+    expect(served.status).toBe(200);
+    expect(byUsernameInScope).toHaveBeenCalledTimes(1);
+    draw.mockRestore();
+  });
+
+  it('answers 503 with Retry-After when the profile queue is full, and caches nothing', async () => {
+    byUsernameInScope.mockRejectedValueOnce(new Error('Request queue is full'));
+    stubFetch({ ok: true, body: { data: { username: 'queue_full@x.com' } } });
+
+    const refused = await request(makeApp()).get('/@queue_full@x.com');
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(refused.headers['cache-control']).toBe('no-store');
+
+    // Nothing was remembered: the next request reads the profile and is served.
+    const served = await request(makeApp()).get('/@queue_full@x.com');
+    expect(served.status).toBe(200);
   });
 
   it('serves a federated profile flagged by Oxy as noindex,follow', async () => {
