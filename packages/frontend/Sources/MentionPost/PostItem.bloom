@@ -439,9 +439,9 @@ struct PostArticleCard: View {
       if !text.isEmpty { Text(text).font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(3) }
     }
     // `justify-between`: the title at the top, the body at the bottom of the 140 (its 16 padding
-    // inside it).
+    // and 1 border inside it).
     .justify(.between)
-    .frame(minHeight: ITEM_ARTICLE_MIN - 32.0)
+    .frame(minHeight: ITEM_ARTICLE_MIN - 34.0)
     .padding(.all, .lg)
     .frame(width: .full)
     .background(.card)
@@ -467,8 +467,8 @@ struct PostPollCard: View {
         .frame(width: .full)
         .background(.card)
         .border(.border, .thin)
-        // `rounded-lg`: 8.
-        .corner(.sm)
+        // The cells' corners as the TSX draws them (16).
+        .corner(.lg)
         .padding(.bottom, .sm)
         // Each cell spans the card.
         .alignSelf(.stretch)
