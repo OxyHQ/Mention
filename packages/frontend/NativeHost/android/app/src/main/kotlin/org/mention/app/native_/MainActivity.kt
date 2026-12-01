@@ -19,6 +19,7 @@ import bloom.mention.mentionnative.logoAction
 import so.oxy.bloom.ui.AppGlyphs
 import so.oxy.bloom.ui.BloomPresets
 import so.oxy.bloom.ui.BloomThemeProvider
+import so.oxy.bloom.ui.Navigation
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,6 +30,8 @@ class MainActivity : ComponentActivity() {
     keepAppearance(intent)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // A mention.org link (or `mention://`) that started the app opens its screen as the app starts.
+    if (savedInstanceState == null) intent?.data?.let { Navigation.open(it) }
     setContent {
       val look = Appearance.read(this)
       val dark = look.dark ?: isSystemInDarkTheme()
@@ -56,15 +59,18 @@ class MainActivity : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    keepAppearance(intent)
-    recreate()
+    // A link while the app runs: its screen over the one in front.
+    intent.data?.let { Navigation.open(it) }
+    if (keepAppearance(intent)) recreate()
   }
 
   // A preview of a reader's appearance (`--es colorPreset <name> --es scheme dark|light|system`),
   // kept until the next one: what the signed-in reader's account theme sets once sign-in lands.
-  private fun keepAppearance(intent: Intent?) {
+  private fun keepAppearance(intent: Intent?): Boolean {
     val preset = intent?.getStringExtra("colorPreset")
     val scheme = intent?.getStringExtra("scheme")
-    if (preset != null || scheme != null) Appearance.write(this, preset, scheme)
+    if (preset == null && scheme == null) return false
+    Appearance.write(this, preset, scheme)
+    return true
   }
 }
