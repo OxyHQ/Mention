@@ -90,6 +90,7 @@ import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts'
 import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
 import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
+import { isCrawlerSignal } from '../utils/crawlerRequest';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
 import { createUrlBuilders } from '@oxy.so/federation';
@@ -1269,7 +1270,12 @@ router.get(
       // crawl of distinct posts cannot spend Mention's Oxy allowance. A cached
       // card's stale refresh takes its own, behind the response.
       const coldRender = !(await hasShellCached(postOgCacheKey(id)));
-      if (coldRender && !(await drawPostRender())) throw new PostRenderBudgetSpentError();
+      const verifiedCrawler = isCrawlerSignal(
+        req.get(config.federation.crawlerSignalHeader) ?? undefined,
+      );
+      if (coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+        throw new PostRenderBudgetSpentError();
+      }
 
       // Every visibility decision is this request's own and current, and no
       // card is read from the cache or built before they all allow the page.
@@ -1297,7 +1303,9 @@ router.get(
             postOgCacheKey(id),
             async () => {
               // The cold render took its token above; a refresh takes one here.
-              if (!coldRender && !(await drawPostRender())) throw new PostRenderBudgetSpentError();
+              if (!coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+                throw new PostRenderBudgetSpentError();
+              }
               return fetchPostOg(post, safety);
             },
             { rethrow: true },

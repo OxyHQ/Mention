@@ -15,11 +15,15 @@ import { withRedisFallback } from '../../utils/redisHelpers';
 /** An idle bucket expires; an absent bucket is a full one. */
 const BUCKET_TTL_MS = 10 * 60 * 1000;
 
-/** Take one token if one is there; 1 when taken, 0 otherwise. */
+/**
+ * Take one token unless that would leave fewer than `floor` (ARGV[4]); 1 when
+ * taken, 0 otherwise.
+ */
 const TAKE_TOKEN_SCRIPT = `
 local capacity = tonumber(ARGV[1])
 local refill = tonumber(ARGV[2])
 local ttl = tonumber(ARGV[3])
+local floor = tonumber(ARGV[4]) or 0
 local t = redis.call('TIME')
 local now = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
 local state = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
@@ -27,7 +31,7 @@ local tokens = tonumber(state[1]) or capacity
 local ts = tonumber(state[2]) or now
 tokens = math.min(capacity, tokens + math.max(0, now - ts) * refill)
 local taken = 0
-if tokens >= 1 then
+if tokens - 1 >= floor then
   tokens = tokens - 1
   taken = 1
 end
@@ -36,18 +40,22 @@ redis.call('PEXPIRE', KEYS[1], ttl)
 return taken
 `;
 
-/** One token from a bucket of `capacity` refilled at `perMs`, as the script does. */
+/**
+ * One token from a bucket of `capacity` refilled at `perMs`, unless that would
+ * leave fewer than `floor`, as the script does.
+ */
 export function takeToken(
   bucket: { tokens: number; at: number },
   now: number,
   capacity: number,
   perMs: number,
+  floor = 0,
 ): boolean {
   const tokens = Number.isNaN(bucket.tokens)
     ? capacity
     : Math.min(capacity, bucket.tokens + Math.max(0, now - bucket.at) * perMs);
   bucket.at = now;
-  if (tokens >= 1) {
+  if (tokens - 1 >= floor) {
     bucket.tokens = tokens - 1;
     return true;
   }
@@ -64,11 +72,19 @@ export interface RenderBudgetConfig {
   burst: number;
   /** The share of the bucket one process keeps when Redis cannot count. */
   shareWithoutRedis: number;
+  /**
+   * Tokens only a `reserved` draw may take: an ordinary draw is refused while
+   * the bucket holds this many or fewer. 0 (the default) reserves nothing.
+   */
+  reserve?: number;
 }
 
 export interface RenderBudget {
-  /** Take one token. True when the read may be sent. Never throws. */
-  draw(now?: number): Promise<boolean>;
+  /**
+   * Take one token. True when the read may be sent. Never throws. A `reserved`
+   * draw may also take the bucket's reserve.
+   */
+  draw(now?: number, options?: { reserved?: boolean }): Promise<boolean>;
   /** Test seam: refill the process's own bucket. */
   resetForTests(): void;
 }
@@ -77,7 +93,8 @@ export function createRenderBudget(config: RenderBudgetConfig): RenderBudget {
   /** This process's own bucket, used only while Redis cannot count. */
   const local = { tokens: Number.NaN, at: 0 };
   return {
-    async draw(now = Date.now()) {
+    async draw(now = Date.now(), options = {}) {
+      const floor = options.reserved ? 0 : (config.reserve ?? 0);
       const client = getRedisClient();
       try {
         // Null when Redis is not ready or the connection failed (reported once
@@ -91,6 +108,7 @@ export function createRenderBudget(config: RenderBudgetConfig): RenderBudget {
                 String(config.burst),
                 String(config.perSecond / 1000),
                 String(BUCKET_TTL_MS),
+                String(floor),
               ],
             }),
           null,
@@ -108,6 +126,7 @@ export function createRenderBudget(config: RenderBudgetConfig): RenderBudget {
         now,
         config.burst * config.shareWithoutRedis,
         (config.perSecond * config.shareWithoutRedis) / 1000,
+        floor * config.shareWithoutRedis,
       );
     },
     resetForTests() {

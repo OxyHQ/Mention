@@ -54,16 +54,38 @@ export class PostRenderBudgetSpentError extends Error {
   }
 }
 
+/**
+ * The last tokens, which only a crawler Cloudflare verified may take (the edge's
+ * verified-bot header, `config.federation.crawlerSignalHeader`): search engines
+ * and link unfurlers keep rendering while an unverified crawl has drained the
+ * rest. Every render still draws from the one bucket, so the bound above holds.
+ *
+ * Replayed (2026-11-24..12-01, crawlers named by their User-Agent standing in
+ * for the edge's verdict): with no reserve, the one hour that ran the bucket dry
+ * refused 23 of Googlebot's, Yandex's and Meta's renders; with 300, none, and
+ * still no browser request. The unverified crawlers then lose 965 renders in
+ * that hour instead of 642.
+ */
+export const POST_RENDER_VERIFIED_RESERVE = 300;
+
 const budget = createRenderBudget({
   key: 'webshell:post-render-bucket:v1',
   perSecond: POST_RENDERS_PER_SECOND,
   burst: POST_RENDER_BURST,
   shareWithoutRedis: POST_RENDER_SHARE_WITHOUT_REDIS,
+  reserve: POST_RENDER_VERIFIED_RESERVE,
 });
 
-/** Take one cold render from the budget. True when it may go ahead. Never throws. */
-export function drawPostRender(now: number = Date.now()): Promise<boolean> {
-  return budget.draw(now);
+/**
+ * Take one cold render from the budget. True when it may go ahead. Never
+ * throws. `verifiedCrawler` (the edge's verified-bot header, never the
+ * User-Agent, which anyone can send) may also take the reserve.
+ */
+export function drawPostRender(
+  now: number = Date.now(),
+  options: { verifiedCrawler?: boolean } = {},
+): Promise<boolean> {
+  return budget.draw(now, { reserved: options.verifiedCrawler === true });
 }
 
 /** Test seam: refill the process's own bucket. */

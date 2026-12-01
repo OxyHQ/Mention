@@ -1239,6 +1239,23 @@ describe('webShell routes (integration)', () => {
     draw.mockRestore();
   });
 
+  it("lets only the edge's verified-bot header, never a User-Agent, take the reserve", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender');
+
+    await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: false });
+
+    await request(makeApp())
+      .get(`/p/${postId}`)
+      .set('User-Agent', 'Googlebot/2.1')
+      .set(config.federation.crawlerSignalHeader, '1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: true });
+    draw.mockRestore();
+  });
+
   it('takes no token for a page whose card is cached, and one for its refresh', async () => {
     stubPublicAuthor();
     const postId = await seedOgPost();
