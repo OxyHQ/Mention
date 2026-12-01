@@ -74,7 +74,7 @@ public struct MembershipLandingResponse: Codable {
     @jsNull public var membership: CommunityMembership?
     public var canManage: Bool
     public var viewerBenefits: [MembershipBenefit]
-    public var paidSubscriptionsAvailable: Bool
+    public let paidSubscriptionsAvailable = false
 }
 
 public struct MembershipTier: Codable, Identifiable {

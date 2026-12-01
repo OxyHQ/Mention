@@ -437,7 +437,22 @@ function structText(name, type, file, docText) {
       prop.flags & ts.SymbolFlags.Optional ||
       (pt.isUnion() && pt.types.some((t) => t.flags & ts.TypeFlags.Undefined));
     const opt$ = !opt ? '' : jsNull && !canBeUndefined ? '?' : '? = none';
+    // A required field whose type is one boolean literal (`paidSubscriptionsAvailable: false`): a
+    // fixed `let` with that literal (Bloom #1446), whose TS type is the literal and which no caller
+    // sets.
+    if (!opt && pt.flags & ts.TypeFlags.BooleanLiteral) {
+      lines.push(`${fdoc}  public let ${fname} = ${checker.typeToString(pt)}`);
+      continue;
+    }
     lines.push(`${fdoc}  ${jsNull ? '@jsNull ' : ''}public var ${fname}: ${text}${opt$}${mark}`);
+  }
+  // A string index signature beside the fields (`[key: string]: unknown`): the other keys, kept as
+  // they came (Bloom #1444's `@rest`), so a TS value of the type passes as the struct.
+  const index = checker.getIndexInfosOfType(type).find((i) => i.keyType.flags & ts.TypeFlags.String);
+  if (index && index.type.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) {
+    const taken = new Set(checker.getPropertiesOfType(type).map((p) => p.getName()));
+    const rest = ['extra', 'otherKeys', 'restKeys'].find((n) => !taken.has(n));
+    lines.push(`  /// The object's other keys, as they came.\n  @rest public let ${rest}: [String: JSONValue] = [:]`);
   }
   return `${docText}public struct ${name}: ${conformances(lines)} {\n${lines.join('\n')}\n}\n`;
 }

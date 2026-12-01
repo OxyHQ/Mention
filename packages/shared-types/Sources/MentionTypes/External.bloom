@@ -7,6 +7,8 @@ public struct UserNameResponse: Codable {
     public var full: String? = none
   /// Canonical display string when present — render this directly.
     public var displayName: String? = none
+  /// The object's other keys, as they came.
+  @rest public let extra: [String: JSONValue] = [:]
 }
 
 /// `AvatarCharacter` of @oxy.so/contracts/dist/types/avatarCharacter.d.ts: until its owner's Bloom module exists.
