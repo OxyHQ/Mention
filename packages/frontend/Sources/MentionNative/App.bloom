@@ -4,6 +4,9 @@
 // screens' own data instead of React Native's props.
 
 import FeedIsland
+import MentionPost
+import MentionProfile
+import MentionTypes
 import PostDetailIsland
 import VideosIsland
 
@@ -82,8 +85,24 @@ public struct MentionApp: View {
         case .t(let name): ComingScreen(title: name, path: "/t/\(name)")
         case .hashtag(let tag): ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
         case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
-        case .profile(let username, _): ComingScreen(title: "@\(username)", path: "/@\(username)")
-        case .connections(let username, let list): ComingScreen(title: "@\(username)", path: "/@\(username)/\(list)")
+        case .profile(let username, let tab):
+          ProfileScreen(
+            username: username,
+            tab: tab,
+            row: { post in PostRow(post: post) },
+            onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
+            onSignIn: { push(Route.signIn) },
+            onBack: { dismiss() },
+            onOpen: { id in push(Route.p(id: id)) },
+          )
+        case .connections(let username, let list):
+          ConnectionsScreen(
+            username: username,
+            list: ConnectionList(rawValue: list) ?? .followers,
+            onProfile: { handle in push(Route.profile(username: handle, tab: none)) },
+            onSignIn: { push(Route.signIn) },
+            onBack: { dismiss() },
+          )
         case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
         }
       }
@@ -122,6 +141,20 @@ public struct MentionApp: View {
         .footer { collapsed in
           SidebarFooter()
         }
+    )
+  }
+}
+
+/// A post of a list that is not the feed's (a profile's): MentionPost's `PostItem`, its presses the
+/// app's routes.
+struct PostRow: View {
+  let post: HydratedPost
+
+  var body: some View {
+    PostItem(
+      post: post,
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in push(Route.profile(username: user.username ?? user.id, tab: none)) },
     )
   }
 }
