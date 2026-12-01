@@ -41,8 +41,8 @@ public struct Trend: Equatable {
   public var firstSeenAt: String? = none
   /// `hot` while it bursts.
   public var status: String? = none
-  /// Distinct authors behind it.
-  public var authorCount: Int? = none
+  /// Distinct authors behind it (a JS number, as Trend.ts has it).
+  public var authorCount: Double? = none
   public var actors: [TrendActor]? = none
   public var description: String = ""
   public var volume: Double = 0
@@ -58,7 +58,7 @@ public struct Trend: Equatable {
   public var score: Double = 0
   /// Rank within the whole unfiltered batch, as the server computed it: the sort tiebreak, never
   /// the position a list paints (a capped, filtered list shows gaps).
-  public var rank: Int = 0
+  public var rank: Double = 0
   /// When the batch was calculated, ISO (`calculatedAt`, else `updatedAt`).
   public var created_at: String = ""
 }
