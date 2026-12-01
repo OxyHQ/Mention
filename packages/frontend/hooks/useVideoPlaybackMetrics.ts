@@ -2,8 +2,32 @@ import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { VideoPlayer } from 'expo-video';
 import type { VideoPlaybackInteractionInput } from '@mention/shared-types';
-import { VideoPlaybackMeasurement } from '@/utils/videoPlaybackMeasurement';
-import { reportVideoPlayback } from '@/utils/feedTelemetry';
+import type { VideoPlaybackSession } from '@/utils/videoPlaybackSession';
+
+type SessionModule = typeof import('@/utils/videoPlaybackSession');
+
+// The measurement loads on demand, so it stays out of the web boot chunk (the
+// Watch player and the Clips pager both reach this hook from boot). The first
+// hook to render starts the load; a player needs its media before it can play,
+// so the module is in by the time there is playback to count.
+let sessionModule: SessionModule | undefined;
+let sessionModuleLoad: Promise<SessionModule> | undefined;
+
+/** Loads the playback measurement once; later calls share the same load. */
+export function loadVideoPlaybackSession(): Promise<SessionModule> {
+  sessionModuleLoad ??= import('@/utils/videoPlaybackSession').then(
+    (module) => {
+      sessionModule = module;
+      return module;
+    },
+    (error: unknown) => {
+      // A failed chunk load is retried by the next hook that renders.
+      sessionModuleLoad = undefined;
+      throw error;
+    },
+  );
+  return sessionModuleLoad;
+}
 
 export type VideoPlaybackFeedDescriptor = VideoPlaybackInteractionInput['feedDescriptor'];
 
@@ -35,7 +59,8 @@ export function useVideoPlaybackMetrics({
   ownsSession,
   initialDurationSec,
 }: VideoPlaybackMetricsOptions): () => void {
-  const measurementRef = useRef<VideoPlaybackMeasurement | undefined>(undefined);
+  const sessionRef = useRef<VideoPlaybackSession | undefined>(undefined);
+  if (!sessionModule) void loadVideoPlaybackSession().catch(() => undefined);
   // PiP resizing can move the pager's viewability to another slide. The
   // owner keeps its exposure through that resize, with sampling paused.
   const selected = (isActive && screenFocused) || Boolean(ownsSession);
@@ -56,83 +81,40 @@ export function useVideoPlaybackMetrics({
   useEffect(() => {
     if (!selected || !viewerId || !feedDescriptor || !postId) return;
 
-    const measurement = new VideoPlaybackMeasurement(readInitialDuration());
-    measurementRef.current = measurement;
-    let exposed = canMeasure();
-    let ready = player.status === 'readyToPlay';
-    let playing = player.playing;
-    let rate = player.playbackRate || 1;
-    let durationRead = false;
-    const readPlayerDuration = () => {
-      const duration = player.duration;
-      measurement.setDuration(duration);
-      durationRead = Number.isFinite(duration) && duration > 0;
+    let session: VideoPlaybackSession | undefined;
+    let stopped = false;
+    const start = ({ startVideoPlaybackSession }: SessionModule) => {
+      session = startVideoPlaybackSession({
+        player,
+        surface,
+        viewerId,
+        feedDescriptor,
+        initialDurationSec: readInitialDuration(),
+        canMeasure,
+        isSwipe,
+      });
+      sessionRef.current = session;
     };
-    const collect = (position: number) => {
-      if (!canMeasure() || !ready || !playing) {
-        measurement.interrupt();
-        return;
-      }
-      exposed = true;
-      if (!durationRead) readPlayerDuration();
-      measurement.sample(position, performance.now(), rate);
-    };
-    if (ready) readPlayerDuration();
-    collect(player.currentTime);
-
-    const listeners = [
-      player.addListener('timeUpdate', ({ currentTime }) => collect(currentTime)),
-      player.addListener('playingChange', ({ isPlaying }) => {
-        playing = isPlaying;
-        collect(player.currentTime);
-      }),
-      player.addListener('statusChange', ({ status }) => {
-        ready = status === 'readyToPlay';
-        if (ready) readPlayerDuration();
-        collect(player.currentTime);
-      }),
-      player.addListener('playbackRateChange', ({ playbackRate }) => {
-        measurement.interrupt();
-        rate = playbackRate;
-      }),
-      player.addListener('sourceChange', () => {
-        durationRead = false;
-        measurement.interrupt();
-      }),
-      player.addListener('playToEnd', () => {
-        if (canMeasure() && ready) measurement.end(performance.now(), rate);
-      }),
-    ];
-    const visibility = AppState.isAvailable
-      ? AppState.addEventListener('change', (state) => {
-          measurement.interrupt();
-          if (state === 'active' && canMeasure()) exposed = true;
-        })
-      : undefined;
+    if (sessionModule) start(sessionModule);
+    else
+      loadVideoPlaybackSession().then(
+        (module) => {
+          if (!stopped) start(module);
+        },
+        () => undefined,
+      );
 
     return () => {
-      measurementRef.current = undefined;
-      for (const listener of listeners) listener.remove();
-      visibility?.remove();
-      if (!exposed) return;
-      const summary = measurement.summary();
-      reportVideoPlayback(
-        {
-          event: 'video_playback',
-          surface,
-          feedDescriptor,
-          ...summary,
-          swipedAway: (ready || summary.playedMs > 0) && isSwipe(),
-        },
-        viewerId,
-      );
+      stopped = true;
+      sessionRef.current = undefined;
+      session?.stop();
     };
   }, [feedDescriptor, player, postId, selected, surface, viewerId]);
 
   useEffect(() => {
-    if (sessionActive) measurementRef.current?.interrupt();
+    if (sessionActive) sessionRef.current?.interrupt();
   }, [sessionActive]);
 
   // The scrubber and platform transport are the only explicit seek paths.
-  return useCallback(() => measurementRef.current?.interrupt(), []);
+  return useCallback(() => sessionRef.current?.interrupt(), []);
 }

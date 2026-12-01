@@ -3,7 +3,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { AppState } from 'react-native';
 import type { VideoPlayer } from 'expo-video';
 import { reportVideoPlayback } from '@/utils/feedTelemetry';
-import { useVideoPlaybackMetrics } from '../useVideoPlaybackMetrics';
+import { loadVideoPlaybackSession, useVideoPlaybackMetrics } from '../useVideoPlaybackMetrics';
 
 jest.mock('@/utils/feedTelemetry', () => ({ reportVideoPlayback: jest.fn() }));
 const report = jest.mocked(reportVideoPlayback);
@@ -58,7 +58,35 @@ function startPlayer(player: ReturnType<typeof fakePlayer>['player']) {
   };
 }
 
+// First in the file: the measurement module has not loaded yet.
+describe('useVideoPlaybackMetrics before the measurement has loaded', () => {
+  it("starts the selected video's session once the module loads", async () => {
+    AppState.currentState = 'active';
+    report.mockClear();
+    let now = 0;
+    const clock = jest.spyOn(performance, 'now').mockImplementation(() => now);
+    const { player, listeners, emit } = fakePlayer();
+    const surface = startPlayer(player);
+    surface.render({ isActive: true, surface: 'watch' });
+    expect(listeners.size).toBe(0);
+    await act(async () => {
+      await loadVideoPlaybackSession();
+    });
+    expect(listeners.size).toBeGreaterThan(0);
+    now = 250;
+    emit('timeUpdate', { currentTime: 0.25 });
+    surface.unmount();
+    expect(listeners.size).toBe(0);
+    expect(report).toHaveBeenCalledWith(
+      expect.objectContaining({ surface: 'watch', playedMs: 250, swipedAway: false }),
+      'viewer-a',
+    );
+    clock.mockRestore();
+  });
+});
+
 describe('useVideoPlaybackMetrics', () => {
+  beforeAll(() => loadVideoPlaybackSession());
   const previousAppState = AppState.currentState;
   let now: number;
   beforeEach(() => {
