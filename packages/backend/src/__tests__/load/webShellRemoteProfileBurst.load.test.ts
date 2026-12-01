@@ -93,7 +93,16 @@ const memory = vi.hoisted(() => ({ redis: undefined as unknown }));
 
 vi.mock('../../utils/redis', async () => {
   const { createMemoryRedis } = await import('../helpers/memoryRedis');
-  memory.redis = createMemoryRedis();
+  // `eval` runs the profile read budget's bucket as its script does (a build
+  // without that budget never calls it).
+  const bucket = { tokens: Number.NaN, at: 0 };
+  memory.redis = Object.assign(createMemoryRedis(), {
+    eval: async (_script: string, options: { arguments: string[] }) => {
+      const { takeToken } = await import('../../services/webshell/profileReadBudget');
+      const [capacity, perMs] = options.arguments.map(Number);
+      return takeToken(bucket, Date.now(), capacity, perMs) ? 1 : 0;
+    },
+  });
   return {
     getRedisClient: () => memory.redis,
     closeRedisConnection: async () => undefined,

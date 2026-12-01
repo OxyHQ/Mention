@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMemoryRedis } from '../../helpers/memoryRedis';
 
 const redis = vi.hoisted(() => ({ current: undefined as unknown }));
 
@@ -10,72 +9,93 @@ vi.mock('../../../utils/redis', () => ({
 }));
 
 import {
-  PROFILE_READS_PER_MINUTE,
-  PROFILE_READS_PER_MINUTE_WITHOUT_REDIS,
+  PROFILE_READ_BURST,
+  PROFILE_READ_SHARE_WITHOUT_REDIS,
+  PROFILE_READS_PER_SECOND,
   drawProfileRead,
   resetProfileReadBudgetForTests,
+  takeToken,
 } from '../../../services/webshell/profileReadBudget';
 
-const MINUTE = 60_000;
 const T0 = 1_796_095_380_000; // 2026-12-01T03:23:00Z
 
-async function drawMany(count: number, now: number): Promise<boolean[]> {
-  const answers: boolean[] = [];
-  for (let i = 0; i < count; i += 1) answers.push(await drawProfileRead(now));
-  return answers;
+/**
+ * A Redis whose `eval` runs the bucket the way the script does, on the clock
+ * the test sets, and records what it was asked.
+ */
+function scriptedRedis() {
+  const bucket = { tokens: Number.NaN, at: 0 };
+  const calls: Array<{ keys: string[]; arguments: string[] }> = [];
+  const clock = { now: T0 };
+  return {
+    clock,
+    calls,
+    client: {
+      isReady: true,
+      eval: vi.fn(async (_script: string, options: { keys: string[]; arguments: string[] }) => {
+        calls.push(options);
+        const [capacity, perMs] = options.arguments.map(Number);
+        return takeToken(bucket, clock.now, capacity, perMs) ? 1 : 0;
+      }),
+    },
+  };
+}
+
+async function drawMany(count: number, now?: number): Promise<number> {
+  let taken = 0;
+  for (let i = 0; i < count; i += 1) if (await drawProfileRead(now)) taken += 1;
+  return taken;
 }
 
 beforeEach(() => {
-  redis.current = createMemoryRedis();
   resetProfileReadBudgetForTests();
 });
 
 describe("the profile page's Oxy read budget", () => {
-  it('admits the minute budget across every task, then refuses until the next minute', async () => {
-    const answers = await drawMany(PROFILE_READS_PER_MINUTE + 5, T0 + 10);
-    expect(answers.filter(Boolean)).toHaveLength(PROFILE_READS_PER_MINUTE);
-    expect(answers.slice(PROFILE_READS_PER_MINUTE)).toEqual([false, false, false, false, false]);
+  it('lets the burst through at once, then refills at its rate, for every task alike', async () => {
+    const shared = scriptedRedis();
+    redis.current = shared.client;
 
-    expect(await drawProfileRead(T0 + MINUTE)).toBe(true);
+    expect(await drawMany(PROFILE_READ_BURST + 10)).toBe(PROFILE_READ_BURST);
+    shared.clock.now += 10_000;
+    expect(await drawMany(100)).toBe(10 * PROFILE_READS_PER_SECOND);
+
+    expect(shared.calls[0]).toEqual({
+      keys: ['webshell:profile-read-bucket:v1'],
+      arguments: [String(PROFILE_READ_BURST), String(PROFILE_READS_PER_SECOND / 1000), '600000'],
+    });
   });
 
-  it('keeps no counter without an expiry', async () => {
-    await drawProfileRead(T0);
-    const memory = redis.current as ReturnType<typeof createMemoryRedis>;
-    const [key] = memory.keys();
-    expect(key).toMatch(/^webshell:profile-reads:v1:\d+$/);
-    // Gone once the next minute has passed too.
-    vi.useFakeTimers({ now: Date.now() + 121_000 });
-    try {
-      expect(memory.keys()).toEqual([]);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('without Redis, each process keeps to its share of the budget', async () => {
+  it('without Redis, each process keeps to its share of the bucket', async () => {
     redis.current = { isReady: false };
-    const answers = await drawMany(PROFILE_READS_PER_MINUTE_WITHOUT_REDIS + 3, T0);
-    expect(answers.filter(Boolean)).toHaveLength(PROFILE_READS_PER_MINUTE_WITHOUT_REDIS);
-    expect(await drawProfileRead(T0 + MINUTE)).toBe(true);
+    const burst = PROFILE_READ_BURST * PROFILE_READ_SHARE_WITHOUT_REDIS;
+    expect(await drawMany(burst + 5, T0)).toBe(burst);
+    expect(await drawMany(100, T0 + 10_000)).toBe(
+      Math.floor(10 * PROFILE_READS_PER_SECOND * PROFILE_READ_SHARE_WITHOUT_REDIS),
+    );
   });
 
-  it('falls back to the process share when Redis fails, and never throws', async () => {
+  it('falls back to the process share when Redis answers something unexpected, and never throws', async () => {
     redis.current = {
       isReady: true,
-      multi: () => {
+      eval: vi.fn(async () => {
         throw new Error('unexpected reply');
-      },
+      }),
     };
     expect(await drawProfileRead(T0)).toBe(true);
   });
 
-  it("stays under Oxy's per-application budget in the worst measured window", () => {
-    // Oxy `rl:service:credential:` on `api`: 60,000 per 15 minutes. The most
-    // Mention spent there on everything but profile reads in 2026-11-24..12-01
-    // was 44,180; a 15-minute span touches 16 minute windows of this budget.
-    expect(44_180 + 16 * PROFILE_READS_PER_MINUTE).toBeLessThan(60_000);
-    // And it is above the profile reads' normal peak (p99 7,285 per 15 min).
-    expect(PROFILE_READS_PER_MINUTE * 15).toBeGreaterThan(7_285);
+  it("keeps the worst 15 minutes under 92% of Oxy's per-application budget", () => {
+    // Oxy `rl:service:credential:` on `api`: 60,000 per 15 minutes. Mention's
+    // other calls there reached 52,295 in 15 minutes over 2026-11-24..12-01.
+    const worstFifteenMinutes = 900 * PROFILE_READS_PER_SECOND + PROFILE_READ_BURST;
+    expect(52_295 + worstFifteenMinutes).toBeLessThanOrEqual(0.92 * 60_000);
+    // With Redis down and the service at its four tasks, still under the limit.
+    expect(52_295 + 4 * PROFILE_READ_SHARE_WITHOUT_REDIS * worstFifteenMinutes).toBeLessThan(
+      60_000,
+    );
+    // Above what the page itself read that week: 1,990 in 15 minutes, 264 in a minute.
+    expect(worstFifteenMinutes).toBeGreaterThan(1_990);
+    expect(PROFILE_READ_BURST + 60 * PROFILE_READS_PER_SECOND).toBeGreaterThan(264);
   });
 });
