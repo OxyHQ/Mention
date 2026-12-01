@@ -81,6 +81,8 @@ const user = {
   _count: { followers: 12, following: 3 },
 };
 let profile: Record<string, unknown> = user;
+/** The API refuses the bearer (a lapsed session). */
+let refuseBearer = false;
 const requests: { path: string; headers: Record<string, string> }[] = [];
 
 beforeEach(() => {
@@ -88,6 +90,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   requests.length = 0;
   profile = user;
+  refuseBearer = false;
   mockUser = { id: 'me', username: 'me' };
   globalThis.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
@@ -95,6 +98,14 @@ beforeEach(() => {
       path: `${url.origin}${url.pathname}`,
       headers: { ...(init?.headers as object) },
     });
+    const bearer = Object.keys((init?.headers as object) ?? {}).some(
+      (k) => k.toLowerCase() === 'authorization',
+    );
+    if (refuseBearer && bearer)
+      return new Response('{"error":"unauthorized"}', {
+        status: 401,
+        headers: { 'content-type': 'application/json' },
+      });
     const body =
       url.pathname === '/profile/by-handle'
         ? { profile }
@@ -146,6 +157,22 @@ describe('ProfileWebScreen', () => {
     );
     expect(headers.authorization).toBe('Bearer tok');
     expect(headers['accept-language']).toBe('en');
+  });
+
+  it('reads the page signed out when the API refuses a lapsed session, never the error', async () => {
+    refuseBearer = true;
+    const tree = await draw(web);
+    const reads = requests.filter((r) => r.path === 'https://api.test/profile/by-handle');
+    expect(reads).toHaveLength(2);
+    const lower = (h: Record<string, string>) =>
+      Object.fromEntries(Object.entries(h).map(([k, v]) => [k.toLowerCase(), v]));
+    expect(lower(reads[1].headers).authorization).toBeUndefined();
+    expect(lower(reads[1].headers)['accept-language']).toBe('en');
+    const texts = tree.root
+      .findAll((n) => typeof n.props.children === 'string')
+      .map((n) => n.props.children as string);
+    expect(texts).toContain('Nate');
+    expect(texts).not.toContain('Something went wrong');
   });
 
   it("draws the web's feed tabs with the app's Feed, and reads no posts itself", async () => {
