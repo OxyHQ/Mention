@@ -1,0 +1,128 @@
+// "Who to follow" (`lib/recommendations.ts`), TS-free: `GET /recommendations` and the profile shape
+// every surface lists, read over an `HTTPClient`. The rail's widget and Explore's Who to follow tab
+// both read it; the web (React and the DOM renderer) and Android.
+
+/// A kind of account the endpoint can leave out (`RecommendationExcludeType`).
+public enum RecommendationExcludeType: String, Codable, Equatable {
+  case federated
+  case agent
+  case automated
+}
+
+/// The structured name Oxy sends with a profile; render `displayName`.
+public struct ProfileDataName: Codable, Equatable {
+  public var displayName: String? = none
+  public var first: String? = none
+  public var last: String? = none
+  public var full: String? = none
+}
+
+/// Where a federated profile lives.
+public struct ProfileDataFederation: Codable, Equatable {
+  public var actorUri: String? = none
+  public var domain: String? = none
+  public var actorId: String? = none
+}
+
+/// Who runs an automated account.
+public struct ProfileDataAutomation: Codable, Equatable {
+  public var ownerId: String? = none
+}
+
+/// Follower and following counts.
+public struct ProfileDataCount: Codable, Equatable {
+  public var followers: Double = 0
+  public var following: Double = 0
+}
+
+/// One recommended profile, as `GET /recommendations` sends it (`ProfileData`).
+public struct ProfileData: Codable, Equatable {
+  public let id: String
+  public var username: String? = none
+  public var name: ProfileDataName = ProfileDataName()
+  public var avatar: String? = none
+  /// The account's accent colour (Oxy returns it with each recommendation).
+  public var color: String? = none
+  public var bio: String? = none
+  public var description: String? = none
+  public var trustScore: Double? = none
+  public var isFederated: Bool? = none
+  public var instance: String? = none
+  public var federation: ProfileDataFederation? = none
+  public var automation: ProfileDataAutomation? = none
+  public var kind: String? = none
+  public var _count: ProfileDataCount? = none
+}
+
+/// One page of recommendations and its cursor; `hasMore == false` (no `nextCursor`) means stop.
+public struct RecommendationsPage: Equatable {
+  public var recommendations: [ProfileData] = []
+  public var nextCursor: String? = none
+  public var nextOffset: Int? = none
+  public var hasMore: Bool = false
+}
+
+private struct RecommendationsResponse: Codable {
+  var recommendations: [ProfileData]? = none
+  var nextCursor: String? = none
+  var nextOffset: Int? = none
+  var hasMore: Bool? = none
+}
+
+/// `excludeTypes` from the reader's filters (`deriveExcludeTypes`): each kind it hides. A reader
+/// with no stored filters (signed out) shows all three, so nothing is left out.
+public func recommendationExcludeTypes(
+  showFederated: Bool = true,
+  showAgents: Bool = true,
+  showAutomated: Bool = true,
+) -> [RecommendationExcludeType] {
+  var types: [RecommendationExcludeType] = []
+  if !showFederated { types.append(.federated) }
+  if !showAgents { types.append(.agent) }
+  if !showAutomated { types.append(.automated) }
+  return types
+}
+
+/// One page of "who to follow" (`fetchRecommendationsPage`): `excludeTypes` as CSV when any, the
+/// page size and the previous page's cursor. Items with no id are dropped, as the hook does. The
+/// endpoint is public: no session is needed.
+public func fetchRecommendations(
+  client: HTTPClient,
+  limit: Int? = none,
+  excludeTypes: [RecommendationExcludeType] = [],
+  cursor: String? = none,
+) async throws -> RecommendationsPage {
+  var query: [String: String] = [:]
+  if !excludeTypes.isEmpty {
+    query["excludeTypes"] = excludeTypes.map { $0.rawValue }.joined(separator: ",")
+  }
+  if let limit { query["limit"] = "\(limit)" }
+  if let cursor, !cursor.isEmpty { query["cursor"] = cursor }
+  let response = try await client.get(
+    "recommendations",
+    as: RecommendationsResponse.self,
+    query: query,
+  )
+  return RecommendationsPage(
+    recommendations: (response.recommendations ?? []).filter { !$0.id.isEmpty },
+    nextCursor: response.nextCursor,
+    nextOffset: response.nextOffset,
+    hasMore: response.hasMore ?? false,
+  )
+}
+
+/// A recommended profile as the person row reads it (the widget's `profile` mapping; the rail row
+/// omits the bio, which the sidebar has no room for).
+public func recommendationCardData(_ data: ProfileData) -> ProfileCardData {
+  ProfileCardData(
+    id: data.id,
+    username: data.username,
+    displayName: data.name.displayName,
+    avatar: data.avatar,
+    color: data.color,
+    trustScore: data.trustScore,
+    isFederated: data.isFederated,
+    kind: data.kind,
+    instance: data.instance ?? data.federation?.domain,
+  )
+}

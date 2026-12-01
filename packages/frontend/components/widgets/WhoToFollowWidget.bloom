@@ -1,88 +1,86 @@
-import { BaseWidget } from "./BaseWidget"
-import {
-  ProfileCard,
-  ProfileCardSkeletonList,
-  type ProfileCardData,
-} from "@/components/ProfileCard"
-import { useCachedUserSnapshot } from "@/hooks/useCachedUser"
-import { useRecommendations } from "@/hooks/useRecommendations"
-import { useRouter } from "@/lib/navigation/router"
-import { type ProfileData } from "@/lib/recommendations"
-import * as Skeleton from "@oxy.so/bloom/skeleton"
+// The right rail's "Who to follow" (`WhoToFollowWidget`), TS-free: `GET /recommendations` in a
+// `.task`, the first five as the shared person row (`ProfileCard`, small, with its follow button)
+// and "Show more". One source for the web (the DOM and React) and Android.
 
-private let MAX_DISPLAY_USERS = 5
-
-/// Height of the small plain "Show more" button (Bloom `Button size="sm"`).
-private let SHOW_MORE_HEIGHT = 32
+/// How many people the rail shows.
+private let maxDisplayUsers = 5
+/// The page the hook reads (`RECOMMENDATIONS_SINGLE_PAGE_SIZE`): the rail slices the same entry the
+/// other surfaces read.
+private let recommendationsPageSize = 50
+/// The small plain "Show more" button's size (Bloom `Button size="sm"`).
+private let whoToFollowSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
 
 public struct WhoToFollowWidget: View {
   var divider: Bool? = none
-  let router = useRouter()
+  @Environment(\.locale) private var locale
 
-  // Shared cache: this widget reads a small slice of the same recommendations
-  // entry the explore tab and other surfaces use, so it never re-fetches per mount.
-  let { recommendations, isLoading: loading } = useRecommendations()
-
-  func handleShowMore() { router.push("/explore/who-to-follow") }
-
-  let displayedUsers = recommendations[0..<MAX_DISPLAY_USERS]
+  @State private var people: [ProfileData] = []
+  @State private var loading = true
 
   var body: some View {
-    if loading {
-      BaseWidget(title: String(localized: "discovery.whoToFollow"), divider: divider) {
+    let shown = Array(people.prefix(maxDisplayUsers))
+    // Nothing to suggest once read draws nothing: the widgets under it close up.
+    VStack {
+      if loading || !shown.isEmpty {
         VStack(spacing: .sm) {
-          // The loaded widget's shape — as many rows as it shows, at the same
-          //            inset, and the "Show more" button — so the rail below it (the
-          //            footer) stays put when the suggestions land (#1216).
-          ProfileCardSkeletonList(
-            count: MAX_DISPLAY_USERS,
-            showFollowButton: true,
-            size: "sm",
-            showDivider: false,
-          )
-          Skeleton.Box(width: 88, height: SHOW_MORE_HEIGHT, borderRadius: SHOW_MORE_HEIGHT / 2)
-        }
-      }
-    } else if displayedUsers.count != 0 {
-      BaseWidget(title: String(localized: "discovery.whoToFollow"), divider: divider) {
-        VStack(spacing: .sm) {
-          // Compact Bloom rows align directly with the widget heading.
-          VStack {
-            for user in displayedUsers {
-              FollowRowComponent(profileData: user, showBorder: false).id(user.id)
+          Text(String(localized: "discovery.whoToFollow", defaultValue: "Who to follow"))
+          .font(.md)
+          .leading("24px")
+          .weight(.bold)
+          VStack(spacing: .sm) {
+            if loading {
+              // The loaded widget's shape (as many rows as it shows, at the same inset, and the
+              // button), so the footer under it stays put when the suggestions land.
+              ProfileCardSkeletonList(
+                count: maxDisplayUsers,
+                showFollowButton: true,
+                showDivider: false,
+                size: "sm",
+              )
+              Skeleton("pill")
+              .frame(
+                width: whoToFollowSkeleton.space.showMoreW,
+                height: whoToFollowSkeleton.space.showMoreH,
+              )
+            } else {
+              // Compact rows align directly with the widget's heading.
+              VStack {
+                for person in shown {
+                  ProfileCard(
+                    profile: recommendationCardData(person),
+                    showFollowButton: true,
+                    showDivider: false,
+                    size: "sm",
+                  )
+                  .id(person.id)
+                }
+              }
+              Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+              .style(.plain)
+              .size(.sm)
+              .alignSelf(.start)
+              .onPress(navigate("/explore/who-to-follow"))
             }
           }
-          Button(Text(String(localized: "common.showMore")))
-          .style(.plain)
-          .size(.sm)
-          .onPress(handleShowMore)
-          .alignSelf(.start)
+          if divider == true { Divider().margin(.top, .sm) }
         }
+        .margin(.bottom, .lg)
       }
     }
-  }
-}
-
-private struct FollowRowComponent: View {
-  let profileData: ProfileData
-  var showBorder: Bool = true
-  let cachedUser = useCachedUserSnapshot(profileData.id)
-
-  // The rail row omits the bio — the sidebar has no room for it. Everything else
-  // (identity, badges, follow button) is the shared row's.
-  let profile: ProfileCardData = {
-    id: profileData.id,
-    username: profileData.username || cachedUser?.username ?? "",
-    name: profileData.name,
-    avatar: profileData.avatar || cachedUser?.avatar,
-    color: profileData.color ?? cachedUser?.color,
-    trustScore: profileData.trustScore,
-    isFederated: profileData.isFederated,
-    instance: profileData.instance,
-    federation: profileData.federation,
-  }
-
-  var body: some View {
-    ProfileCard(profile: profile, showFollowButton: true, showDivider: showBorder, size: "sm")
+    // Read once per language (the shared cache keeps it five minutes on the web; a failed read
+    // shows nothing rather than a row that cannot load).
+    .task(id: locale.identifier) {
+      do {
+        let page = try await fetchRecommendations(
+          client: mentionPublicClient(language: locale.identifier),
+          limit: recommendationsPageSize,
+        )
+        people = page.recommendations
+      } catch {
+        if isCancelled(error) { return }
+        people = []
+      }
+      loading = false
+    }
   }
 }
