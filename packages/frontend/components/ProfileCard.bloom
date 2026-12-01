@@ -72,9 +72,9 @@ private struct ProfileCardIdentity: View {
         HStack(spacing: .xs) {
           Text(name).font("16").leading("20px").weight(.semibold).lines(1).shrink(.normal)
           if isFederated {
-            Icon(.fediverse).size("15")
+            Icon(.fediverse).size(.sm).foreground(.foreground).offset({ y: "1" })
           } else if isChannel {
-            Icon(.megaphone).size("15")
+            Icon(.megaphone).size(.sm).foreground(.foreground).offset({ y: "1" })
           }
         }
         .align(.center)
@@ -127,7 +127,7 @@ public struct ProfileCard: View {
     .prefix(
       // The initials disc when there is no picture, from the name (the account colour's tint waits on
       // `Avatar`'s placeholder colour).
-      Avatar(profile.avatar, { name: label }).size(
+      Avatar(profile.avatar, { name: name ?? handle ?? "" }).size(
         size == "sm" ? .lg : profileCardSizes.avatarSize.row,
       ),
     )
