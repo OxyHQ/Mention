@@ -416,7 +416,7 @@ struct PostEmbedCard: View, Equatable {
         if !embed.hideDetails {
           VStack(alignment: .leading, spacing: .xs) {
             if link.titled {
-              Text(link.title).font(.md).leading(.snug).weight(.semibold).lineLimit(2)
+              Text(link.title).font(.md).leading(.easy).weight(.semibold).lineLimit(2)
             }
             Text(host).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
           }
