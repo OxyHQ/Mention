@@ -1,0 +1,6 @@
+/// The web address of the `privacy/hide-counts` settings page: it opens the shared settings modal there.
+public struct SettingsPrivacyHideCountsRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "privacy/hide-counts").ownScreen()
+  }
+}

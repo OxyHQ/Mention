@@ -5,7 +5,9 @@ import {
   SETTINGS_PAGE_IDS,
   settingsPageFromRoute,
 } from '../MentionSettingsProvider';
-import { createSettingsRoute } from '../SettingsRoute';
+import { toElement } from '@oxy.so/bloom-language';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { SettingsRoute } from '../SettingsRoute.bloom';
 
 let mockModal: Record<string, any>;
 const mockOpen = jest.fn(() => ({ page: mockModal.page, initialView: mockModal.initialView }));
@@ -101,12 +103,13 @@ it('keeps subpages in one modal and waits for dismissal before SDK actions', asy
 });
 
 it('bridges old deep links without leaving a settings screen in the stack', async () => {
-  const Route = createSettingsRoute('notifications/subscriptions');
   await act(async () => {
     renderer = TestRenderer.create(
-      <MentionSettingsProvider>
-        <Route />
-      </MentionSettingsProvider>,
+      <BloomThemeProvider fonts={false}>
+        <MentionSettingsProvider>
+          {toElement(SettingsRoute({ page: 'notifications/subscriptions' }))}
+        </MentionSettingsProvider>
+      </BloomThemeProvider>,
     );
   });
   expect(mockRouter.back).toHaveBeenCalledTimes(1);

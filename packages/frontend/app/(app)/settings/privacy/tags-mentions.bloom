@@ -1,0 +1,6 @@
+/// The web address of the `privacy/tags-mentions` settings page: it opens the shared settings modal there.
+public struct SettingsPrivacyTagsMentionsRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "privacy/tags-mentions").ownScreen()
+  }
+}

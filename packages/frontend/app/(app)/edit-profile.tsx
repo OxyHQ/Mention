@@ -1,4 +1,3 @@
-import { createSettingsRoute } from '@/components/settings/SettingsRoute';
-
-/** Compatibility address: Edit profile is a Settings page, not a screen. */
-export default createSettingsRoute('edit-profile');
+// `/edit-profile`: the screen is `edit-profile.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './edit-profile.bloom';
