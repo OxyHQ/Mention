@@ -376,7 +376,7 @@ export const videosDefinition: FeedDefinition = {
   id: 'videos',
   title: 'Videos',
   mode: 'ranked',
-  sources: [enabled('videos')],
+  sources: [enabled('videos'), enabled('videoAffinity')],
   // The preset set PLUS `portraitBoost`, which only this surface wants: the reels
   // screen is full-screen, so a portrait video is genuinely the better item on
   // it. It is a ranking SIGNAL rather than a sort key for the reason its config

@@ -14,9 +14,12 @@ import {
   arrayOverlaps,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
+  inArray,
   lte,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -43,6 +46,7 @@ import {
 import { rankingWeight } from '../../../../utils/rankingWeight';
 import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
+import { buildPreferredTopicWeights } from '../../../../services/feed/ranking/signalContext';
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
@@ -155,6 +159,25 @@ function discoveryGuardsSql(ctx: FeedEngineContext): SQL {
   ) as SQL;
 }
 
+function boundedVideoConditions(ctx: FeedEngineContext): SQL {
+  return and(
+    newestVideoWindowSql(ctx),
+    FeedQueryBuilder.videoPostConditions(),
+    discoveryGuardsSql(ctx),
+  ) as SQL;
+}
+
+function excludedVideoAuthors(ctx: FeedEngineContext): SQL | undefined {
+  return authorNotInSql([
+    ...new Set([
+      ...(ctx.excludedAuthorIds ?? []),
+      ...(ctx.userBehavior?.hiddenAuthors ?? []),
+      ...(ctx.userBehavior?.mutedAuthors ?? []),
+      ...(ctx.userBehavior?.blockedAuthors ?? []),
+    ]),
+  ]);
+}
+
 /**
  * The Videos lane's chronological candidate scan, driven from `post_media`.
  *
@@ -233,13 +256,7 @@ async function selectVideoCandidatesByMediaChrono(
             db
               .select()
               .from(posts)
-              .where(
-                and(
-                  newestVideoWindowSql(ctx),
-                  FeedQueryBuilder.videoPostConditions(),
-                  discoveryGuardsSql(ctx),
-                ),
-              )
+              .where(boundedVideoConditions(ctx))
               .orderBy(...chronoOrderBy())
               .limit(cap),
           exact,
@@ -297,19 +314,7 @@ async function selectWatchCandidates(
 
   // The media-index window bounds matching independently of topic prevalence.
   // Zero-overlap videos remain eligible to fill a shelf with few matches.
-  const where = and(
-    newestVideoWindowSql(context),
-    FeedQueryBuilder.videoPostConditions(),
-    discoveryGuardsSql(context),
-    authorNotInSql([
-      ...new Set([
-        ...(ctx.excludedAuthorIds ?? []),
-        ...(ctx.userBehavior?.hiddenAuthors ?? []),
-        ...(ctx.userBehavior?.mutedAuthors ?? []),
-        ...(ctx.userBehavior?.blockedAuthors ?? []),
-      ]),
-    ]),
-  );
+  const where = and(boundedVideoConditions(context), excludedVideoAuthors(ctx));
   const scan = (relevance?: SQL<number>) => {
     const watchRelatedness = (relevance ?? sql<null>`null`).as('watch_relatedness');
     return withStatementTimeout(relevance ? WATCH_RELATED_SCAN_MS : WATCH_RECENT_SCAN_MS, (tx) =>
@@ -344,6 +349,74 @@ export const videosSource: SourceModule = {
     ctx.videoFilters?.relatedTo
       ? selectWatchCandidates(ctx, ctx.videoFilters.relatedTo, cap)
       : selectVideoCandidatesByMediaChrono(ctx, cap),
+};
+
+const VIDEO_AFFINITY_STATEMENT_BUDGET_MS = 750;
+
+function strongestVideoAffinities(weights: ReadonlyMap<string, number>): string[] {
+  return [...weights]
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics)
+    .map(([value]) => value);
+}
+
+/** Supplement the chronological pool with eligible videos matching established interests. */
+export const videoAffinitySource: SourceModule = {
+  id: 'videoAffinity',
+  kind: 'source',
+  userComposable: false,
+  gather: async (ctx, _params, cap) => {
+    const preferredTopics = ctx.userBehavior?.preferredTopics;
+    if (!ctx.currentUserId || ctx.videoFilters?.relatedTo || !preferredTopics?.length) return [];
+    // A small sample supplements page one. Its short result also exhausts the
+    // source in a ranked session, where the normal video source keeps paging.
+    // Stateless pages reuse the score cursor and seen state to refill the pool.
+    const sampleSize = Math.floor(Math.min(cap, ctx.pageLimit ?? cap) / 2);
+    if (sampleSize < 1) return [];
+
+    const topicWeights = buildPreferredTopicWeights(preferredTopics);
+    if (topicWeights.byName.size === 0 && topicWeights.byId.size === 0) return [];
+
+    const names = strongestVideoAffinities(topicWeights.byName);
+    const ids = strongestVideoAffinities(topicWeights.byId);
+    const db = getDb();
+    const referenceMatch = exists(
+      db
+        .select({ postId: postClassificationTopicRefs.postId })
+        .from(postClassificationTopicRefs)
+        .where(
+          and(
+            eq(postClassificationTopicRefs.postId, posts.id),
+            or(
+              names.length ? inArray(postClassificationTopicRefs.name, names) : undefined,
+              ids.length ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
+            ),
+          ),
+        ),
+    );
+    const interestMatch = names.length
+      ? or(
+          referenceMatch,
+          arrayOverlaps(posts.classificationTopics, names),
+          arrayOverlaps(posts.hashtags, names),
+        )
+      : referenceMatch;
+    try {
+      const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
+        tx
+          .select()
+          .from(posts)
+          .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx), interestMatch))
+          .orderBy(...chronoOrderBy())
+          .limit(sampleSize),
+      );
+      return assemblePostRecords(rows, db);
+    } catch (error) {
+      if (!isStatementTimeout(error)) throw error;
+      logger.warn('[videos] topic affinity scan ran out of budget; using the chronological pool');
+      return [];
+    }
+  },
 };
 
 /** `media`: ranked candidate query for media posts (wraps `buildMediaFeedQuery`). */
@@ -902,6 +975,7 @@ export const popularMediaSource: SourceModule = {
 
 export const discoverySourceModules: SourceModule[] = [
   videosSource,
+  videoAffinitySource,
   mediaSource,
   exploreSource,
   popularSource,

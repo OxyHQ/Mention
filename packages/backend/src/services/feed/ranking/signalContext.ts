@@ -66,7 +66,7 @@ export function normalizeTopicAffinityName(name: string): string {
   return normalized.startsWith('#') ? normalized.slice(1) : normalized;
 }
 
-function buildPreferredTopicWeights(
+export function buildPreferredTopicWeights(
   preferences: NonNullable<RankingUserBehavior['preferredTopics']>,
 ): NonNullable<BehaviorSets['preferredTopicWeights']> {
   const byName = new Map<string, number>();

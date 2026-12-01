@@ -38,7 +38,11 @@ vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { insertPostRecord } from '../../db/posts/postRepository';
-import { popularVideosSource, videosSource } from '../../mtn/feed/engine/sources/discoverySources';
+import {
+  popularVideosSource,
+  videoAffinitySource,
+  videosSource,
+} from '../../mtn/feed/engine/sources/discoverySources';
 import {
   forgetSlowVideoScans,
   scanChronologicalVideos,
@@ -63,22 +67,26 @@ async function seed(
     orientation = 'portrait',
     topics = [],
     tags = [],
+    topicRefs = [],
+    visibility = PostVisibility.PUBLIC,
   }: {
     author?: string;
     orientation?: 'portrait' | 'landscape';
     topics?: string[];
     tags?: string[];
+    topicRefs?: Array<{ name: string; topicId: string }>;
+    visibility?: PostVisibility;
   } = {},
 ): Promise<string> {
   const record = await insertPostRecord({
     oxyUserId: author,
     authorship: [{ oxyUserId: author, role: 'owner', status: 'accepted' }],
     type: PostType.VIDEO,
-    visibility: PostVisibility.PUBLIC,
+    visibility,
     status: 'published',
     createdAt: at(minute),
     hashtags: tags,
-    postClassification: { languages: [language], topics },
+    postClassification: { languages: [language], topics, topicRefs },
     content: {
       variants: [{ source: 'author', tag: language, text: `clip ${minute}` }],
       media: [
@@ -252,6 +260,70 @@ describe('the videos sources for a reader with a language', () => {
     });
     const next = await popularVideosSource.gather(reader({ seenPostIds: [seen], cursor }), {}, 60);
     expect(mine(next)).toEqual([quiet]);
+  });
+});
+
+describe('Videos and Clips topic candidates', () => {
+  const topic = 'video-discovery-railways';
+  const topicId = 'video-discovery-railways-registry';
+  const preferred = reader({
+    currentUserId: 'video-discovery-viewer',
+    pageLimit: 6,
+    userBehavior: {
+      preferredTopics: [{ topic: ` #${topic.toUpperCase()} `, topicId, weight: 0.6 }],
+    },
+    videoFilters: { orientation: 'portrait' },
+  });
+
+  it('finds topic and hashtag matches beyond the recent cap while honoring visibility and seen state', async () => {
+    const classified = await seed('es', 1, 0, { topics: [topic] });
+    const tagged = await seed('es', 2, 0, { tags: [topic] });
+    const registry = await seed('es', 3, 0, {
+      topicRefs: [{ name: 'canonical-video-discovery-railways', topicId }],
+    });
+    const seen = await seed('es', 4, 0, { topics: [topic] });
+    await seed('de', 5, 0, { topics: [topic] });
+    await seed('es', 6, 0, { topics: [topic], orientation: 'landscape' });
+    await seed('es', 7, 0, { topics: [topic], author: 'blocked-affinity-author' });
+    await seed('es', 8, 0, { topics: [topic], visibility: PostVisibility.PRIVATE });
+    const older = await seed('es', 9);
+    const newer = await seed('es', 10);
+    const ctx = {
+      ...preferred,
+      excludedAuthorIds: ['blocked-affinity-author'],
+      seenPostIds: [seen],
+    };
+
+    expect(mine(await videosSource.gather(ctx, {}, 2))).toEqual([newer, older]);
+    expect(mine(await videoAffinitySource.gather(ctx, {}, 10))).toEqual([
+      registry,
+      tagged,
+      classified,
+    ]);
+    expect(
+      mine(await videoAffinitySource.gather({ ...ctx, seenPostIds: [seen, registry] }, {}, 10)),
+    ).toEqual([tagged, classified]);
+  });
+
+  it('skips the topic scan for anonymous viewers, weak affinities, small pages and contextual Watch', async () => {
+    for (const ctx of [
+      { ...preferred, currentUserId: undefined },
+      {
+        ...preferred,
+        userBehavior: { preferredTopics: [{ topic, weight: 0.1 }] },
+      },
+      { ...preferred, videoFilters: { orientation: 'landscape' as const, relatedTo: 'watch-id' } },
+      { ...preferred, pageLimit: 1 },
+    ]) {
+      await expect(videoAffinitySource.gather(ctx, {}, 10)).resolves.toEqual([]);
+    }
+    expect(budget.runs).toBe(0);
+  });
+
+  it('lets the regular pool serve a page when the optional topic scan times out', async () => {
+    budget.exhausted = true;
+    await expect(videoAffinitySource.gather(preferred, {}, 10)).resolves.toEqual([]);
+    expect(budget.runs).toBe(1);
   });
 });
 
