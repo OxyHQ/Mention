@@ -5,7 +5,7 @@ public struct CustomFeedListResponse: Codable {
     public var total: Int
 }
 
-public struct CustomFeed: Codable {
+public struct CustomFeed: Codable, Identifiable {
     public var id: String
     public var _id: String? = none
     public var ownerOxyUserId: String
@@ -63,8 +63,8 @@ public enum FeedCategory: String, Codable, CaseIterable {
 
 /// The two execution modes a composable feed definition can run in.
 public enum FeedDefinitionMode: String, Codable, CaseIterable {
-  case chronological
   case ranked
+  case chronological
 }
 
 /// A single toggleable, parameterized module reference inside a stored feed

@@ -5,7 +5,7 @@ public enum CommunityNoteRating: String, Codable, CaseIterable {
   case notHelpful = "not_helpful"
 }
 
-public struct CommunityNoteSummary: Codable {
+public struct CommunityNoteSummary: Codable, Identifiable {
     public var id: String
   /// The note body, in the language CrowdSource resolved for this reader.
     public var text: String

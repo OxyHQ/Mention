@@ -14,7 +14,7 @@ public enum LaneDisplayMode: String, Codable, CaseIterable {
 }
 
 /// A lane as its owner manages it.
-public struct Lane: Codable {
+public struct Lane: Codable, Identifiable {
     public var id: String
   /// The publisher's `oxyUserId` — a person or a channel account alike.
     public var ownerId: String
@@ -38,7 +38,7 @@ public struct MutedLane: Codable {
 /// 
 /// The owner is deliberately absent: the post already carries its author, and a
 /// lane always belongs to the same publisher as the post it is on.
-public struct LaneSummary: Codable {
+public struct LaneSummary: Codable, Identifiable {
     public var id: String
     public var name: String
     public var displayMode: LaneDisplayMode
