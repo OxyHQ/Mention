@@ -2,7 +2,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { useMentionColorViewer } from '../useMentionColorViewer';
 
 const mockMe = jest.fn();
-let mockAuth = {
+let mockAuth: {
+  user?: { id: string; username: string };
+  canUsePrivateApi: boolean;
+  activeSessionId: string;
+} = {
   user: { id: 'a', username: 'ada' },
   canUsePrivateApi: true,
   activeSessionId: 'session-a',
@@ -47,6 +51,7 @@ describe('Mention capability read isolation', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     renders = 0;
+    mockMe.mockReset();
     mockAuth = {
       user: { id: 'a', username: 'ada' },
       canUsePrivateApi: true,
@@ -70,7 +75,12 @@ describe('Mention capability read isolation', () => {
       true,
     ]);
     expect(mockOptions.gcTime).toBe(0);
-    mockMe.mockResolvedValue({ id: 'b' });
+    const sameViewer = {
+      id: 'a',
+      personalization: { mentionMono: { allowed: true, expiresAt: null } },
+    };
+    mockMe.mockResolvedValueOnce(sameViewer).mockResolvedValueOnce({ id: 'b' });
+    await expect(mockOptions.queryFn()).resolves.toBe(sameViewer);
     await expect(mockOptions.queryFn()).rejects.toThrow('subject changed');
     expect(mockMe).toHaveBeenCalledWith({ cache: false });
     mockQuery = {
@@ -92,6 +102,24 @@ describe('Mention capability read isolation', () => {
     ]);
     expect(viewer.mentionMono).toBe(false);
   });
+
+  it('blocks private reads during a transition that has no viewer', async () => {
+    mockAuth.user = undefined;
+    mockQuery = {
+      isError: false,
+      data: { id: 'a', personalization: { mentionMono: { allowed: true, expiresAt: null } } },
+    };
+    act(() => {
+      renderer = TestRenderer.create(<Probe />);
+    });
+
+    expect(mockOptions.enabled).toBe(false);
+    expect(viewer.mentionMono).toBe(false);
+    // A manual React Query refetch can invoke even a disabled query.
+    await expect(mockOptions.queryFn()).rejects.toThrow('subject unavailable');
+    expect(mockMe).not.toHaveBeenCalled();
+  });
+
   it('drops granted mono at expiry and on cancellation/error/sign-out', () => {
     mockQuery = {
       isError: false,
