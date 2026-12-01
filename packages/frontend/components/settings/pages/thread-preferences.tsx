@@ -1,6 +1,6 @@
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import type { BloomIcon } from '@/components/settings/RowIcon';
-import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup';
+import { ThreadSortGroup } from '@/components/settings/ThreadSortGroup.bloom';
 import { useThreadPreferencesStore, type VoteStyle } from '@/hooks/useThreadPreferences';
 import { Button } from '@oxy.so/bloom/button';
 import { RiArrowUpSLine } from '@oxy.so/bloom/icons/RiArrowUpSLine';
@@ -10,6 +10,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const VOTE_STYLE_OPTIONS: {
   value: VoteStyle;
@@ -41,11 +42,13 @@ export default function ThreadPreferencesScreen() {
   return (
     <View className="gap-4">
       <View className="gap-4">
-        <ThreadSortGroup
-          title={t('settings.threadPreferences.sortReplies', {
-            defaultValue: 'Sort replies',
-          })}
-        />
+        {toElement(
+          ThreadSortGroup({
+            title: t('settings.threadPreferences.sortReplies', {
+              defaultValue: 'Sort replies',
+            }),
+          }),
+        )}
 
         <SettingsSection
           label={t('settings.threadPreferences.likeStyle', {
