@@ -16,15 +16,13 @@ private let moreGlyph: Glyph = .moreFill
 public struct WidgetItemMenu: View {
   /// What the menu acts on (the trend's name, the room's title).
   let label: String
-  let actions: WidgetItemMenuActions
+  /// Optional, as the TSX's spread props are: a menu with none still opens, its items doing nothing.
+  var actions: WidgetItemMenuActions? = none
 
   var body: some View {
     Menu(
-      HStack {
-        Icon(moreGlyph)
-          .size(.sm)
-          .foreground(.muted)
-      }
+      // A column, as the TSX's TouchableOpacity is; `p-1` and the pointer are its className's.
+      VStack { Icon(moreGlyph).size(.sm).foreground(.muted) }
         .padding(.all, .xs)
         .role(.button)
         .label("More options")
@@ -32,11 +30,11 @@ public struct WidgetItemMenu: View {
         .cursor(.pointer),
     ) {
       Item(String(localized: "widgetMenu.notInterested", defaultValue: "Not interested"))
-        .icon(notInterestedGlyph)
-        .onPress { actions.onNotInterested() }
+      .icon(notInterestedGlyph)
+      .onPress { actions?.onNotInterested() }
       Item(String(localized: "widgetMenu.share", defaultValue: "Share"))
-        .icon(shareGlyph)
-        .onPress { actions.onShare() }
+      .icon(shareGlyph)
+      .onPress { actions?.onShare() }
     }
     .menuStyle(.dropdown)
     .label(label)
