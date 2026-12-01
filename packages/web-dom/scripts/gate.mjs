@@ -294,22 +294,26 @@ async function gateParity(reactUrl, domUrl) {
 }
 
 mkdirSync(OUT, { recursive: true });
-let results;
-const parity = process.argv.indexOf('--parity');
-if (parity >= 0) {
-  results = await gateParity(process.argv[parity + 1], process.argv[parity + 2]);
-} else {
-  const distAt = process.argv.indexOf('--dist');
-  let dist;
-  if (distAt >= 0) {
-    dist = resolve(process.argv[distAt + 1]);
-    if (!existsSync(join(dist, 'index.html'))) throw new Error(`${dist}: not a web export`);
+let results = [];
+try {
+  const parity = process.argv.indexOf('--parity');
+  if (parity >= 0) {
+    results = await gateParity(process.argv[parity + 1], process.argv[parity + 2]);
   } else {
-    dist = join(OUT, 'dist');
-    mkdirSync(dist, { recursive: true });
-    writeFileSync(join(dist, 'index.html'), standInShell());
+    const distAt = process.argv.indexOf('--dist');
+    let dist;
+    if (distAt >= 0) {
+      dist = resolve(process.argv[distAt + 1]);
+      if (!existsSync(join(dist, 'index.html'))) throw new Error(`${dist}: not a web export`);
+    } else {
+      dist = join(OUT, 'dist');
+      mkdirSync(dist, { recursive: true });
+      writeFileSync(join(dist, 'index.html'), standInShell());
+    }
+    results = await gatePages({ dist, fixtures: distAt < 0 });
   }
-  results = await gatePages({ dist, fixtures: distAt < 0 });
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error));
 }
 console.log(JSON.stringify({ results, failures }, null, 2));
 process.exit(failures.length ? 1 : 0);

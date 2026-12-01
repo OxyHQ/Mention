@@ -46,13 +46,33 @@ function argument(name) {
   return at < 0 ? undefined : process.argv[at + 1];
 }
 
-/** `bloom build web --renderer dom`, from the compiler this package pins. */
-function bloomBuild(view, development) {
-  const require = createRequire(join(ROOT, 'package.json'));
-  const compiler = join(
-    dirname(require.resolve('@oxy.so/bloom-language-compiler/package.json')),
-    'js/bloomc.js',
-  );
+/**
+ * The app's compiler (`packages/frontend`'s pin): the workspace holds one copy of each Oxy
+ * package (`doctor:oxy`), so the DOM pages build with the compiler the app builds with.
+ * `--renderer dom` came with compiler 1.15.0; an older pin refuses to build a page.
+ */
+const DOM_COMPILER = [1, 15, 0];
+
+function appCompiler() {
+  const require = createRequire(join(ROOT, '../frontend/package.json'));
+  const manifest = require.resolve('@oxy.so/bloom-language-compiler/package.json');
+  const { version } = JSON.parse(readFileSync(manifest, 'utf8'));
+  const [major, minor, patch] = version.split(/[.-]/).map(Number);
+  const [wantMajor, wantMinor, wantPatch] = DOM_COMPILER;
+  const old =
+    major < wantMajor ||
+    (major === wantMajor && (minor < wantMinor || (minor === wantMinor && patch < wantPatch)));
+  if (old) {
+    throw new Error(
+      `the app pins @oxy.so/bloom-language-compiler ${version}, which has no DOM renderer ` +
+        `(${DOM_COMPILER.join('.')} or later): move packages/frontend's pin first`,
+    );
+  }
+  return join(dirname(manifest), 'js/bloomc.js');
+}
+
+/** `bloom build web --renderer dom`, with the app's compiler. */
+function bloomBuild(compiler, view, development) {
   const args = [compiler, 'build', 'web', '--renderer', 'dom', '--view', view];
   if (development) args.push('--dev');
   const result = spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit' });
@@ -60,15 +80,15 @@ function bloomBuild(view, development) {
 }
 
 /** Builds one page into `<dist>/_dom/<name>/` and returns what the report records of it. */
-function buildPage(page, dist, shell) {
-  bloomBuild(page.view, true);
+function buildPage(page, dist, shell, compiler) {
+  bloomBuild(compiler, page.view, true);
   const modules = bundledModules(readFileSync(join(BUILT, 'entry.js'), 'utf8'));
   if (modules.length === 0)
     throw new Error(`${page.name}: no module list in the development bundle`);
   const react = reactModules(modules);
   if (react.length) throw new Error(`${page.name}: React is in the bundle: ${react.join(', ')}`);
 
-  bloomBuild(page.view, false);
+  bloomBuild(compiler, page.view, false);
   const out = join(dist, '_dom', page.name);
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
@@ -132,7 +152,8 @@ export function buildDomPages(
   const index = join(dist, 'index.html');
   if (!existsSync(index)) throw new Error(`${index}: build the web export first`);
   const shell = readFileSync(index, 'utf8');
-  const built = pages.map((page) => buildPage(page, dist, shell));
+  const compiler = appCompiler();
+  const built = pages.map((page) => buildPage(page, dist, shell, compiler));
   mkdirSync(dirname(report), { recursive: true });
   writeFileSync(report, `${JSON.stringify({ pages: built }, null, 2)}\n`);
   for (const page of built) {

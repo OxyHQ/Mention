@@ -14,8 +14,6 @@
   },
   "devDependencies": {
     "@oxy.so/bloom": "catalog:",
-    "@oxy.so/bloom-language": "2.8.0",
-    "@oxy.so/bloom-language-compiler": "1.15.0",
     "@playwright/test": "1.65.1"
   }
 }

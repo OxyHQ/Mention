@@ -60,15 +60,24 @@ function hasAttribute(tag, attribute, value) {
  * still cover every inline script.
  */
 export function withoutReactBoot(shell) {
-  return shell
-    .replace(/[ \t]*<script\b[^>]*\bsrc\s*=[^>]*>\s*<\/script>\n?/gi, '')
-    .replace(/[ \t]*<link\b[^>]*>\n?/gi, (tag) =>
-      hasAttribute(tag, 'rel', 'modulepreload') ||
-      (hasAttribute(tag, 'rel', 'preload') && hasAttribute(tag, 'as', 'script'))
-        ? ''
-        : tag,
-    )
-    .replace(/[ \t]*<style\b[^>]*\bid\s*=\s*["']?expo-reset["']?[^>]*>[\s\S]*?<\/style>\n?/i, '');
+  const strip = (html) =>
+    html
+      .replace(/[ \t]*<script\b[^>]*\bsrc\s*=[^>]*>\s*<\/script>\n?/gi, '')
+      .replace(/[ \t]*<link\b[^>]*>\n?/gi, (tag) =>
+        hasAttribute(tag, 'rel', 'modulepreload') ||
+        (hasAttribute(tag, 'rel', 'preload') && hasAttribute(tag, 'as', 'script'))
+          ? ''
+          : tag,
+      )
+      .replace(/[ \t]*<style\b[^>]*\bid\s*=\s*["']?expo-reset["']?[^>]*>[\s\S]*?<\/style>\n?/i, '');
+  // Until nothing changes: a removal never leaves behind a tag the next pass would take.
+  let previous;
+  let html = shell;
+  do {
+    previous = html;
+    html = strip(html);
+  } while (html !== previous);
+  return html;
 }
 
 /**
