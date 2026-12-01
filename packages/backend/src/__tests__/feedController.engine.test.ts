@@ -91,6 +91,11 @@ vi.mock('../services/feed/UserPreferenceService', () => ({
   },
 }));
 
+const getSeenPostIds = vi.hoisted(() => vi.fn(async (_userId: string) => ['seen-post']));
+vi.mock('../services/feed/FeedSeenPostsService', () => ({
+  feedSeenPostsService: { getSeenPostIds },
+}));
+
 // Driveable anon-feed cache: read defaults to a miss so the engine still runs
 // (existing tests unaffected); individual tests override to assert hit/gating.
 const anonCache = vi.hoisted(() => ({
@@ -212,6 +217,41 @@ describe('MtnFeedController.getFeed → engine', () => {
     expect(res.statusCode).toBe(400);
     expect(engineRun).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['for_you', 'adult', true],
+    ['videos', 'adult', true],
+    ['media', 'adult', true],
+    ['following', 'adult', false],
+    ['explore', 'adult', false],
+    ['saved', 'adult', false],
+    ['for_you', 'teen', false],
+  ])(
+    'prefetches seen posts only if %s for %s uses them (%s)',
+    async (descriptor, ageBand, enabled) => {
+      const res = makeRes();
+      const viewerId = 'seen-budget-viewer';
+      await mtnFeedController.getFeed(
+        {
+          accessToken: 'test-viewer-session',
+          query: { descriptor },
+          user: { id: viewerId, ageBand },
+        } as never,
+        res as never,
+      );
+
+      expect(res.statusCode).toBe(200);
+      expect(engineRun).toHaveBeenCalledOnce();
+      const prefetch = engineRun.mock.calls[0]?.[1]?.seenPostIdsPrefetch;
+      if (enabled) {
+        expect(getSeenPostIds).toHaveBeenCalledExactlyOnceWith(viewerId);
+        await expect(prefetch).resolves.toEqual(['seen-post']);
+      } else {
+        expect(getSeenPostIds).not.toHaveBeenCalled();
+        expect(prefetch).toBeUndefined();
+      }
+    },
+  );
 
   it('runs the engine for a for_you descriptor and returns the response', async () => {
     const req = { query: { descriptor: 'for_you' }, user: undefined } as never;

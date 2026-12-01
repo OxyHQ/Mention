@@ -1277,7 +1277,8 @@ Always on:
   trimmed.
 - **Metrics**: `queue_pending_jobs`, `queue_delayed_jobs`, `queue_failed_jobs`,
   `queue_pending_data_bytes`, `queue_pending_large_bytes`,
-  `queue_failed_data_bytes` and `queue_fill_percent_max`.
+  `queue_failed_data_bytes` and `queue_fill_percent_max`. One worker measures
+  these shared queues each minute, coordinated through the queue's Redis.
 
 `QUEUE_ADMISSION_MODE` decides what each queue's capacity does
 (`queue/capacity.ts`): a ceiling on its unfinished jobs, and for inbox and
