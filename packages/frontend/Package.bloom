@@ -118,7 +118,8 @@ let package = Package(
     .module("VideosIsland", dependencies: ["FeedIsland"], native: .island),
     // `MentionNative`: Mention on Android without React Native (Bloom ADR 0004, N-P2): the native
     // host's routes and screens, on the islands' views. Built only by the native host
-    // (`NativeHost/`, its own application ID); the React Native app never imports it.
+    // (`Native/compose/`, laid over the generated Compose project); the React Native app never
+    // imports it.
     .module("MentionNative", dependencies: ["FeedIsland", "PostDetailIsland", "VideosIsland"]),
   ]
 )
