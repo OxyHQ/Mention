@@ -1,0 +1,74 @@
+import FeedIsland
+import PostDetailIsland
+
+/// Home: the feed, a page at a time, the next one read when the end is near.
+struct HomeScreen: View {
+  @State private var posts: [FeedPost] = []
+  /// The next page to read; none at the end.
+  @State private var next: Int? = 0
+  @State private var loading: Bool = false
+
+  func load() async {
+    guard let page = next else { return }
+    if loading { return }
+    loading = true
+    do {
+      let got = try await FeedSource.page(page)
+      posts = posts + got.posts
+      next = got.next
+    } catch {
+      print("BLOOM_NATIVE feed error \(error.message)")
+    }
+    loading = false
+  }
+
+  func handle(_ intent: FeedIntent) {
+    if intent.kind == "open" {
+      push(Route.post(id: intent.postId))
+    } else if intent.kind == "more" {
+      Task { await load() }
+    }
+  }
+
+  var body: some View {
+    FeedIsland(posts: posts, onIntent: { intent in handle(intent) })
+      .task { await load() }
+  }
+}
+
+/// A post: its header with Back, then the thread (the focused post and its replies).
+struct PostScreen: View {
+  let id: String
+  @State private var page: PostPage? = none
+
+  func handle(_ intent: FeedIntent) {
+    if intent.kind == "open" && intent.postId != id {
+      push(Route.post(id: intent.postId))
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      HStack(spacing: .sm) {
+        Button("Back") { dismiss() }
+          .buttonStyle(.plain)
+        Text("Post").font(.headline)
+        Spacer()
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      if let shown = page {
+        PostDetailIsland(focal: shown.focal, replies: shown.replies, onIntent: { intent in handle(intent) })
+      } else {
+        Spacer()
+      }
+    }
+    .task {
+      do {
+        page = try await FeedSource.post(id)
+      } catch {
+        print("BLOOM_NATIVE post error \(error.message)")
+      }
+    }
+  }
+}
