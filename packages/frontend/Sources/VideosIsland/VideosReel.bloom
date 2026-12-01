@@ -141,13 +141,17 @@ public struct VideosReel: View {
             startPoint: .top,
             endPoint: .bottom
           )
+          .frame(width: .full)
           HStack(alignment: .center, spacing: .xl) {
             Text(labels.forYou).font("18").leading("28px").weight(.semibold).foregroundStyle(.white)
           }
           .padding(.vertical, .sm)
           .padding(.top, safeArea.top)
           .padding(.bottom, .xl)
+          .frame(width: .full)
         }
+        // The header's band across the screen: the scrim spans it, the title centred in it.
+        .frame(width: .full)
         Spacer()
       }
       if reels.isEmpty && failed {
