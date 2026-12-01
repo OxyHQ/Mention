@@ -2,7 +2,6 @@ import { type FollowButtonComponent, type UserNameComponent } from "./types"
 import { ZoomableAvatar } from "@/components/ZoomableAvatar"
 import { type ProfileData } from "@/hooks/useProfileData"
 import { useSurfaceFill } from "@oxy.so/bloom/styles"
-import { type TrustLevel } from "@oxy.so/contracts"
 
 /// The avatar's edge-to-edge footprint.
 ///
@@ -62,7 +61,7 @@ public struct ChannelHeader: View {
   var account: Foreign<"Pick<ProfileData, 'kind' | 'character' | 'color' | 'avatar' | 'username'>">? = none
   var profileId: String? = none
   var displayName: String? = none
-  var trustLevel: TrustLevel? = none
+  var trustScore: Float? = none
   let UserNameComponent: UserNameComponent
   let isPrivate: Bool
   var privacySettings: Foreign<"ProfileData['privacy']">? = none
@@ -97,7 +96,7 @@ public struct ChannelHeader: View {
         // avatar's left edge — coherent only while the avatar sat at the right
         // end of a row. Inline puts the trust badge beside the channel marker
         // below, so the two facts about this identity read as one cluster.
-        trustLevel: trustLevel, // Not a guess and not a conditional: this component only ever draws a
+        trustScore: trustScore, // Not a guess and not a conditional: this component only ever draws a
         // channel (the route canonicalizes anything else away before it
         // renders), so the marker states what the page is.
         kind: "channel", // THE opt-in, and the only one. A channel is an unfamiliar kind of

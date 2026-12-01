@@ -1,7 +1,6 @@
 import { ProfileCard, type ProfileCardData } from "@/components/ProfileCard"
 import { useCachedUserSnapshot } from "@/hooks/useCachedUser"
 import { useTheme } from "@oxy.so/bloom/theme"
-import { type TrustLevel } from "@oxy.so/contracts"
 
 public struct SuggestedUserData {
   let id: String
@@ -10,7 +9,7 @@ public struct SuggestedUserData {
   var avatar: String? = none
   var color: String? = none
   var bio: String? = none
-  var trustLevel: TrustLevel? = none
+  var trustScore: Float? = none
   var isFederated: Bool? = none
   var instance: String? = none
 }
@@ -32,7 +31,7 @@ public struct SuggestedUserCard: View {
     name: user.name,
     avatar: user.avatar || cachedUser?.avatar,
     color: user.color ?? cachedUser?.color,
-    trustLevel: user.trustLevel,
+    trustScore: user.trustScore,
     description: user.bio,
     isFederated: user.isFederated,
     instance: user.instance,
