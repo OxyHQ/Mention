@@ -147,8 +147,13 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'watch-catalog', language] as const,
   watchClips: (viewerId: ViewerId, language: string) =>
     [...viewerQueryKeys.all(viewerId), 'watch-clips', language] as const,
-  videoSuggestions: (viewerId: ViewerId, language?: string) =>
-    [...viewerQueryKeys.all(viewerId), 'video-suggestions', language ?? null] as const,
+  videoSuggestions: (viewerId: ViewerId, postId: string | undefined, language?: string) =>
+    [
+      ...viewerQueryKeys.all(viewerId),
+      'video-suggestions',
+      postId ?? null,
+      language ?? null,
+    ] as const,
   composeMedia: (
     viewerId: ViewerId,
     privateReady: boolean,

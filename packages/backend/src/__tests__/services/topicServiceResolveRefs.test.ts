@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../utils/oxyHelpers', () => ({
-  getServiceOxyClient: () => ({ topics: { resolveNames: mocks.resolveTopicNames } }),
+  getServiceOxyClient: () => ({ topics: { resolveEach: mocks.resolveTopicNames } }),
 }));
 // Oxy inference is imported by the module; stub so it loads purely. `topic_stats` needs
 // no stub — `resolveTopicRefs` issues no query, and the tests that DO write rows
@@ -38,27 +38,28 @@ describe('TopicService.resolveTopicRefs', () => {
   it('attaches the resolved topicId and preserves order, passing through relevance/type', async () => {
     mocks.resolveTopicNames.mockResolvedValue([
       { _id: 'id-basketball', name: 'basketball' },
-      { _id: 'id-lakers', name: 'lakers' },
+      // The topic's own name need not be the one asked for (casing, alias, merge).
+      { _id: 'id-lakers', name: 'los angeles lakers' },
     ]);
 
     const refs = await topicService.resolveTopicRefs([
       { name: 'basketball', relevance: 9, type: 'topic' },
-      { name: 'lakers', type: 'entity' },
+      { name: 'Lakers', type: 'entity' },
     ]);
 
     expect(refs).toEqual([
       { name: 'basketball', topicId: 'id-basketball', relevance: 9, type: 'topic' },
-      { name: 'lakers', topicId: 'id-lakers', type: 'entity' },
+      { name: 'Lakers', topicId: 'id-lakers', type: 'entity' },
     ]);
     // Names resolve with the right registry types (entity vs topic default).
     expect(mocks.resolveTopicNames).toHaveBeenCalledWith([
       { name: 'basketball', type: TopicType.TOPIC },
-      { name: 'lakers', type: TopicType.ENTITY },
+      { name: 'Lakers', type: TopicType.ENTITY },
     ]);
   });
 
   it('returns a name-only ref for a name that does not resolve to a Topic document', async () => {
-    mocks.resolveTopicNames.mockResolvedValue([{ _id: 'id-known', name: 'known' }]);
+    mocks.resolveTopicNames.mockResolvedValue([{ _id: 'id-known', name: 'known' }, null]);
 
     const refs = await topicService.resolveTopicRefs([{ name: 'known' }, { name: 'unknown' }]);
 

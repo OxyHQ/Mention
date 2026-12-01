@@ -17,6 +17,11 @@
 import type { PostClassification } from '@mention/shared-types';
 import type { UserBehaviorRecord } from '../../../db/userProfile/userBehaviorRecord';
 
+export const WEIGHTED_TOPIC_AFFINITY = 'weightedTopicAffinity';
+// Let repeated engagement shape ranking without a few passive impressions
+// changing the order.
+const MIN_TOPIC_AFFINITY = 0.1;
+
 /**
  * The lean user-behavior shape the ranking signals read. A relaxed view of
  * {@link UserBehaviorRecord}: every field optional (the doc may be a partial
@@ -46,9 +51,37 @@ export interface BehaviorSets {
   mutedAuthors: Set<string>;
   blockedAuthors: Set<string>;
   hiddenTopics: Set<string>;
-  preferredTopicIds: Set<string>;
+  preferredTopicIds?: Set<string>;
+  preferredTopicWeights?: {
+    byName: ReadonlyMap<string, number>;
+    byId: ReadonlyMap<string, number>;
+  };
   /** Hours 0..23 the viewer has been active in, within the rolling window. */
   activeHours: Set<number>;
+}
+
+/** Treat names from classification, viewer history and hashtags consistently. */
+export function normalizeTopicAffinityName(name: string): string {
+  const normalized = name.normalize('NFKC').trim().toLowerCase();
+  return normalized.startsWith('#') ? normalized.slice(1) : normalized;
+}
+
+function buildPreferredTopicWeights(
+  preferences: NonNullable<RankingUserBehavior['preferredTopics']>,
+): NonNullable<BehaviorSets['preferredTopicWeights']> {
+  const byName = new Map<string, number>();
+  const byId = new Map<string, number>();
+  for (const preference of preferences) {
+    if (!Number.isFinite(preference.weight) || preference.weight <= MIN_TOPIC_AFFINITY) continue;
+    const weight = (Math.min(1, preference.weight) - MIN_TOPIC_AFFINITY) / (1 - MIN_TOPIC_AFFINITY);
+    const name = normalizeTopicAffinityName(preference.topic);
+    if (name) byName.set(name, Math.max(byName.get(name) ?? 0, weight));
+    if (preference.topicId) {
+      const id = String(preference.topicId);
+      byId.set(id, Math.max(byId.get(id) ?? 0, weight));
+    }
+  }
+  return { byName, byId };
 }
 
 /**
@@ -255,18 +288,24 @@ export interface SignalContext {
  */
 export function buildBehaviorSets(
   userBehavior: RankingUserBehavior | undefined,
+  enabledSignals?: ReadonlySet<string>,
 ): BehaviorSets | undefined {
   if (!userBehavior) return undefined;
+  const preferredTopics = userBehavior.preferredTopics ?? [];
   return {
     hiddenAuthors: new Set<string>(userBehavior.hiddenAuthors || []),
     mutedAuthors: new Set<string>(userBehavior.mutedAuthors || []),
     blockedAuthors: new Set<string>(userBehavior.blockedAuthors || []),
     hiddenTopics: new Set<string>((userBehavior.hiddenTopics || []).map((t) => t.toLowerCase())),
-    preferredTopicIds: new Set<string>(
-      (userBehavior.preferredTopics || [])
-        .filter((t) => t.topicId && t.weight > 0.3)
-        .map((t) => String(t.topicId)),
-    ),
+    ...(enabledSignals?.has(WEIGHTED_TOPIC_AFFINITY)
+      ? { preferredTopicWeights: buildPreferredTopicWeights(preferredTopics) }
+      : {
+          preferredTopicIds: new Set<string>(
+            preferredTopics
+              .filter((t) => t.topicId && t.weight > 0.3)
+              .map((t) => String(t.topicId)),
+          ),
+        }),
     // `activeHours` is a rolling log of the last 168 recorded hours, so it holds
     // repeats — `timeOfDay` asks it three membership questions per post, and a
     // linear scan of 168 entries per question per post is the kind of cost this

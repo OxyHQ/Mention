@@ -31,7 +31,7 @@
  * once per hour, one observation call per 500 items) runs off a timer.
  */
 
-import { desc, sql } from 'drizzle-orm';
+import { and, desc, eq, isNotNull } from 'drizzle-orm';
 import { config } from '../../config';
 import { getDb } from '../../db/postgres';
 import { trending } from '../../db/schema/discovery';
@@ -191,7 +191,8 @@ export class TopicObservationReporter {
       const rows = await db
         .select({ name: trending.name, terms: trending.terms, topicId: trending.topicId })
         .from(trending)
-        .where(sql`${trending.calculatedAt} = ${latest.at} and ${trending.topicId} is not null`);
+        // Typed operators: a `Date` interpolated into `sql` reaches the driver unencoded.
+        .where(and(eq(trending.calculatedAt, latest.at), isNotNull(trending.topicId)));
       for (const row of rows) {
         if (!row.topicId) continue;
         for (const term of row.terms ?? [row.name]) byTerm.set(normalizeTerm(term), row.topicId);
