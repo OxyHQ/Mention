@@ -1,0 +1,42 @@
+// The badge beside a trend's label (`components/trending/trendBadge.ts`): `hot`, `new`, or how long
+// this run has lasted.
+
+/// A trend newer than this is `new` (`NEW_TREND_MAX_AGE_MS`, two hours).
+private let newTrendMaxAgeSeconds: Double = 2 * 60 * 60
+
+/// What the badge says, and its tone (`hot`, `new` or `age`).
+public struct TrendBadge: Equatable {
+  public let text: String
+  public let tone: String
+}
+
+/// `hot` outranks everything. `new` is measured from `firstSeenAt` (the first time the term trended
+/// this week), not from the run's `startedAt`: a perennial term returning restarts its run without
+/// being any newer, so it gets no badge until its run is past the `new` window, then its run's age.
+/// A row with no `startedAt` gets no badge rather than a guessed one.
+public func getTrendBadge(_ trend: Trend, now: Date = Date()) -> TrendBadge? {
+  if trend.status == "hot" {
+    return TrendBadge(text: String(localized: "trend.badge.hot", defaultValue: "Hot"), tone: "hot")
+  }
+  guard let startedText = trend.startedAt, let started = Date.parse(iso8601: startedText) else { return none }
+  let age = now.timeIntervalSince(started)
+  if age < 0 { return none }
+  if age < newTrendMaxAgeSeconds {
+    // A `firstSeenAt` that does not parse is not new; a row without one falls back to the onset.
+    var isNew = now.timeIntervalSince(started) < newTrendMaxAgeSeconds
+    if let firstSeenText = trend.firstSeenAt {
+      if let firstSeen = Date.parse(iso8601: firstSeenText) {
+        isNew = now.timeIntervalSince(firstSeen) < newTrendMaxAgeSeconds
+      } else {
+        isNew = false
+      }
+    }
+    return isNew ? TrendBadge(text: String(localized: "trend.badge.new", defaultValue: "New"), tone: "new") : none
+  }
+  let hours = Int(floor(age / 3600))
+  if hours < 24 {
+    return TrendBadge(text: String(localized: "trend.badge.hoursAgo", count: hours, defaultValue: "{count}h"), tone: "age")
+  }
+  let days = hours / 24
+  return TrendBadge(text: String(localized: "trend.badge.daysAgo", count: days, defaultValue: "{count}d"), tone: "age")
+}
