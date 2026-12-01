@@ -880,6 +880,12 @@ public struct PostItem: View, Equatable {
   /// CommerceCard, the embed's): the caller draws them for the post. Without one, the row says where
   /// the card is (a link that opens the post), never nothing.
   var card: ((HydratedPost) -> View)? = none
+  /// The providers the reader chose not to play inline (`externalEmbedsStore`'s `hide`): their
+  /// links are link cards.
+  var hiddenEmbeds: [String] = []
+  /// The inline player for a link a provider plays (`ExternalEmbedPlayer`, with its first-play
+  /// consent). Without one, the card's play button opens the link.
+  var embedPlayer: ((ItemEmbed) -> View)? = none
   /// The quoted post's ⋯ (its own menu), by the quoted post's id.
   var onQuoteMenu: (String) -> Void = { _ in }
 
@@ -1017,7 +1023,16 @@ public struct PostItem: View, Equatable {
                   onReveal: { i in reveal(row.media[i].key) },
                 )
               } else if let link = row.link {
-                PostLinkCard(link: link, onPress: { onLink(link.url) })
+                if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
+                  PostEmbedCard(
+                    link: link,
+                    embed: embed,
+                    player: embedPlayer,
+                    onOpen: { onLink(link.url) },
+                  )
+                } else {
+                  PostLinkCard(link: link, onPress: { onLink(link.url) })
+                }
               }
               if row.fetchesCard {
                 if let draw = card {
@@ -1100,6 +1115,7 @@ public struct PostItem: View, Equatable {
       a.feedDescriptor == b.feedDescriptor &&
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
-      a.translation == b.translation
+      a.translation == b.translation &&
+      a.hiddenEmbeds == b.hiddenEmbeds
   }
 }
