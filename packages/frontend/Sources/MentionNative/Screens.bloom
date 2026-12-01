@@ -5,10 +5,17 @@ import PostDetailIsland
 /// here, beside its readers: a key declared in another file of the module is not in scope yet.
 public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
 
-/// Home: the feed, a page at a time, the next one read when the end is near.
+/// Home: the feed, a page at a time, the next one read when the end is near. Mention's API rows
+/// are rebuilt from the items as the reader opens a warning or reveals a picture.
 struct HomeScreen: View {
   @Environment(\.feedMode) private var mode
+  @Environment(\.openURL) private var openURL
+  /// The fixture's rows (a bench build).
   @State private var posts: [FeedPost] = []
+  /// The API's items, and when they were read (their ages).
+  @State private var items: [ApiPost] = []
+  @State private var readAt: Date = Date.now
+  @State private var revealed: Revealed = Revealed()
   /// The next page's cursor (none: the first); `ended` once the last page is read.
   @State private var next: String? = none
   @State private var ended: Bool = false
@@ -20,6 +27,8 @@ struct HomeScreen: View {
     do {
       let got = try await FeedSource.page(mode, after: next)
       posts = posts + got.posts
+      items = items + got.items
+      readAt = Date.now
       next = got.next
       ended = got.next == none
     } catch {
@@ -28,11 +37,42 @@ struct HomeScreen: View {
     loading = false
   }
 
+  func rows() -> [FeedPost] {
+    if mode == .fixture { return posts }
+    return items.map { feedRow($0, now: readAt, revealed: revealed) }
+  }
+
+  /// An address outside opens in the browser; the app's own paths (a mention, a tag) on Mention's
+  /// web until their screens are native.
+  func openLink(_ href: String) {
+    let target = href.hasPrefix("/") ? "https://mention.org\(href)" : href
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  func toggleWarning(_ id: String) {
+    var r = revealed
+    r.warnings = r.warnings.setting(id, !(r.warnings[id] ?? false))
+    revealed = r
+  }
+
+  func reveal(_ key: String) {
+    var r = revealed
+    r.media = r.media.setting(key, true)
+    revealed = r
+  }
+
   func handle(_ intent: FeedIntent) {
-    if intent.kind == "open" {
+    let kind = intent.kind
+    if kind == "open" || kind == "quote" {
       push(Route.post(id: intent.postId))
-    } else if intent.kind == "more" {
+    } else if kind == "more" {
       Task { await load() }
+    } else if kind == "warning" {
+      toggleWarning(intent.postId)
+    } else if kind == "reveal" {
+      reveal(intent.href)
+    } else if kind == "link" {
+      openLink(intent.href)
     }
   }
 
@@ -45,7 +85,7 @@ struct HomeScreen: View {
       .padding(.horizontal, .md)
       .padding(.vertical, .sm)
       FeedIsland(
-        posts: posts,
+        posts: rows(),
         header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For you")], active: "for_you"),
         onIntent: { intent in handle(intent) },
       )
