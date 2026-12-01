@@ -176,10 +176,8 @@ public struct ProfileScreen: View {
       .append(
         ProfileRow(
           id: "\u{0}note",
-          note: String(
-            localized: "profile.loadFailed",
-            defaultValue: "This profile couldn't be loaded. Check your connection and try again.",
-          ) +
+          // The page loaded; its posts did not read (a value the types don't know yet).
+          note: String(localized: "common.error", defaultValue: "Something went wrong") +
             "\n\(why)",
         ),
       )
@@ -238,7 +236,9 @@ public struct ProfileScreen: View {
             user: account,
             design: design,
             onConnections: onConnections,
-            onAbout: onAbout,
+            // The about screen: the host's route, else the same page on mention.org.
+            onAbout: onAbout ??
+              { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
             onSignIn: onSignIn,
             onTab: { key in select(key) },
           ),
@@ -254,9 +254,10 @@ public struct ProfileScreen: View {
         ProgressView()
       }
     }
-    .title(
-      user.map { profileDisplayName($0.name, $0.username) } ?? "@\(profileHandleKey(username))",
-    )
+    // No title at the top: ProfilePageHeader's floats over the banner with its buttons only.
+    // The banner starts behind the header (ProfileShell's `headerPlacement`): a drawn account always
+    // has the band; while it loads or fails the header keeps its room.
+    .headerPlacement(user != nil ? .overlay : .inset)
     .onBack { onBack() }
     .toolbar {
       // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
