@@ -87,7 +87,9 @@ test('default social card advertises the real image with its dimensions and acce
   expect(head()['og:image:width']).toBe('1280');
   expect(head()['og:image:height']).toBe('720');
   expect(head()['og:image:type']).toBe('image/jpeg');
-  expect(head()['og:image:alt']).toContain('friends and a dog');
+  expect(head()['og:image:alt']).toContain(
+    'Two people in conversation around a large blue Mention logo.',
+  );
   expect(head()['twitter:image:alt']).toBe(head()['og:image:alt']);
 });
 
@@ -223,7 +225,9 @@ test('a screen that stops describing the default image leaves it described while
   mockAdvertise('https://social.example/og-image.jpg');
   await settle();
   expect(head()['og:image:width']).toBe('1280');
-  expect(head()['twitter:image:alt']).toContain('friends and a dog');
+  expect(head()['twitter:image:alt']).toContain(
+    'Two people in conversation around a large blue Mention logo.',
+  );
 });
 
 test('the descriptors leave with the last head that could describe them', () => {

@@ -95,8 +95,7 @@ export function mapHomepageOg(): OgData {
     imageWidth: 1280,
     imageHeight: 720,
     imageType: 'image/jpeg',
-    imageAlt:
-      'Illustration of friends and a dog gathered around the Mention logo under a blue sky.',
+    imageAlt: 'Two people in conversation around a large blue Mention logo.',
   };
 }
 
