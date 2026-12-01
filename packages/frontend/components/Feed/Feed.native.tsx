@@ -39,7 +39,7 @@ import {
   feedRowStyles,
 } from './feedRows';
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
-import { benchCountRow, benchScrollOffset } from '@/components/bench/feedBenchCounters';
+import { benchCountRow, benchFeedRef, benchScrollOffset } from '@/components/bench/feedBenchCounters';
 import { NewPostsPill } from './NewPostsPill';
 
 // FlashList v2 auto-measures every row, so no estimate is needed. `drawDistance`
@@ -624,6 +624,7 @@ const Feed = (props: FeedProps) => {
   return (
     <FeedErrorBoundary>
       <View
+        ref={benchFeedRef}
         className={scrollEnabled === false ? undefined : 'flex-1'}
         style={[FEED_CONTAINER_BASE_STYLE, scrollEnabled !== false && containerStyle]}
       >
