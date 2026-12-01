@@ -69,7 +69,7 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('../ProfileSkeleton.bloom', () => {
   // `ProfileSkeleton`: the migrated module's view(s); each mocked component is drawn as the view's node.
   // The language is read when a view is drawn, not here: a factory runs mid-import.

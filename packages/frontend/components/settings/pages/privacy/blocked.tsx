@@ -1,7 +1,7 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { refreshPrivacyLists } from '@/services/privacyService';
 import { searchService } from '@/services/searchService';
@@ -24,6 +24,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const blockedLogger = createLogger('BlockedUsers');
 
@@ -339,9 +340,16 @@ export default function BlockedUsersScreen() {
           </SettingsSection>
         )}
 
-        {searchQuery.length > 0 && !searching && searchResults.length === 0 && (
-          <EmptyState compact illustration="search" title={t('settings.privacy.noUsersFound')} />
-        )}
+        {searchQuery.length > 0 &&
+          !searching &&
+          searchResults.length === 0 &&
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'search',
+              title: t('settings.privacy.noUsersFound'),
+            }),
+          )}
 
         <SettingsSection label={t('settings.privacy.blockedUsers')}>
           <GroupedSection>
@@ -349,7 +357,12 @@ export default function BlockedUsersScreen() {
               <ListSkeleton />
             ) : blockedUsers.length === 0 ? (
               <View className="py-4">
-                <EmptyState title={t('settings.privacy.noBlockedUsers')} illustration="privacy" />
+                {toElement(
+                  EmptyState({
+                    title: t('settings.privacy.noBlockedUsers'),
+                    illustration: 'privacy',
+                  }),
+                )}
               </View>
             ) : (
               blockedUsers.map((user) => {

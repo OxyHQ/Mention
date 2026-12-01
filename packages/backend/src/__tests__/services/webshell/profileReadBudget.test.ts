@@ -34,8 +34,8 @@ function scriptedRedis() {
       isReady: true,
       eval: vi.fn(async (_script: string, options: { keys: string[]; arguments: string[] }) => {
         calls.push(options);
-        const [capacity, perMs] = options.arguments.map(Number);
-        return takeToken(bucket, clock.now, capacity, perMs) ? 1 : 0;
+        const [capacity, perMs, , floor] = options.arguments.map(Number);
+        return takeToken(bucket, clock.now, capacity, perMs, floor) ? 1 : 0;
       }),
     },
   };
@@ -62,7 +62,12 @@ describe("the profile page's Oxy read budget", () => {
 
     expect(shared.calls[0]).toEqual({
       keys: ['webshell:profile-read-bucket:v1'],
-      arguments: [String(PROFILE_READ_BURST), String(PROFILE_READS_PER_SECOND / 1000), '600000'],
+      arguments: [
+        String(PROFILE_READ_BURST),
+        String(PROFILE_READS_PER_SECOND / 1000),
+        '600000',
+        '0',
+      ],
     });
   });
 

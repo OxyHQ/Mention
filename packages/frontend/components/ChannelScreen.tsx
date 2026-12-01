@@ -56,7 +56,7 @@ import {
 } from './Profile';
 import { SuggestedUsers } from './suggestions/SuggestedUsers';
 import { trustScoreOf } from '@/utils/trustScore';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 interface ChannelProfileProps {
   username: string;
@@ -471,22 +471,25 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
           defaultValue: "Share @{{handle}}'s profile",
         })}
       />
-      <ProfileMoreMenu
-        profileData={profileData}
-        viewerOperatesAccount={operatesThisChannel}
-        leadingItems={leadingItems}
-      >
-        <Button
-          appearance="subtle"
-          tone="neutral"
-          iconOnly
-          leadingIcon={RiMoreFill}
-          accessibilityLabel={t('profile.actions.more', {
-            handle,
-            defaultValue: 'More options for @{{handle}}',
-          })}
-        />
-      </ProfileMoreMenu>
+      {toElement(
+        ProfileMoreMenu({
+          children: Embed(
+            <Button
+              appearance="subtle"
+              tone="neutral"
+              iconOnly
+              leadingIcon={RiMoreFill}
+              accessibilityLabel={t('profile.actions.more', {
+                handle,
+                defaultValue: 'More options for @{{handle}}',
+              })}
+            />,
+          ),
+          profileData,
+          viewerOperatesAccount: operatesThisChannel,
+          leadingItems,
+        }),
+      )}
     </>
   );
 

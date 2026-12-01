@@ -12,7 +12,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Text } from '@oxy.so/bloom/typography';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error as ErrorComponent } from '@/components/Error';
 import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
 import { SEO } from '@/components/SEO';
@@ -20,6 +20,7 @@ import { ProfileCard } from '@/components/ProfileCard';
 import { pokeService, type PokeUser } from '@/services/pokeService';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   sectionCount: { color: t.mutedForeground },
@@ -222,14 +223,16 @@ export default function PokesScreen() {
     if (isEmpty && !isLoading) {
       return (
         <>
-          <EmptyState
-            title={t('pokes.empty.title', { defaultValue: 'No pokes yet' })}
-            subtitle={t('pokes.empty.subtitle', {
-              defaultValue:
-                'When someone pokes you, it will show up here. Poke your followers to get started!',
-            })}
-            illustration="notifications"
-          />
+          {toElement(
+            EmptyState({
+              title: t('pokes.empty.title', { defaultValue: 'No pokes yet' }),
+              subtitle: t('pokes.empty.subtitle', {
+                defaultValue:
+                  'When someone pokes you, it will show up here. Poke your followers to get started!',
+              }),
+              illustration: 'notifications',
+            }),
+          )}
           <SuggestedUsers
             title={t('pokes.peopleToFollow', { defaultValue: 'People you may know' })}
             maxCards={10}

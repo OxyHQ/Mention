@@ -11,7 +11,8 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type SourceField = 'title' | 'url';
 
@@ -92,23 +93,23 @@ const SourcesSheet: React.FC<SourcesSheetProps> = ({
         showsVerticalScrollIndicator={false}
       >
         {sources.length === 0 ? (
-          <EmptyState
-            title={t('compose.sources.emptyTitle', { defaultValue: 'No sources added yet' })}
-            subtitle={t('compose.sources.emptySubtitle', {
-              defaultValue: 'Add credible references to support your post.',
-            })}
-            illustration="writing"
-            compact
-            action={
-              canAddMore
+          toElement(
+            EmptyState({
+              title: t('compose.sources.emptyTitle', { defaultValue: 'No sources added yet' }),
+              subtitle: t('compose.sources.emptySubtitle', {
+                defaultValue: 'Add credible references to support your post.',
+              }),
+              illustration: 'writing',
+              compact: true,
+              action: canAddMore
                 ? {
                     label: t('compose.sources.add', { defaultValue: 'Add source' }),
                     onPress: onAdd,
                     icon: RiAddLine,
                   }
-                : undefined
-            }
-          />
+                : undefined,
+            }),
+          )
         ) : (
           <View className="gap-3 px-4">
             {sources.map((source, index) => {

@@ -11,7 +11,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { RoomsListSkeleton } from '@/components/rooms/RoomsListSkeleton.bloom';
 import RoomCard from '@/components/RoomCard';
 import { SEO } from '@/components/SEO';
@@ -118,28 +118,32 @@ const LiveRoomsScreen = () => {
   const body = showSkeleton ? (
     toElement(RoomsListSkeleton())
   ) : showError ? (
-    <EmptyState
-      illustration="offline"
-      error={{
-        title: t('agora.loadRoomsFailedTitle', { defaultValue: "Couldn't load rooms" }),
-        message: t('agora.loadRoomsFailedMessage', {
-          defaultValue: 'Check your connection and try again.',
-        }),
-        onRetry: loadRooms,
-      }}
-      containerStyle={{ paddingVertical: 48, paddingHorizontal: 20 }}
-    />
+    toElement(
+      EmptyState({
+        illustration: 'offline',
+        error: {
+          title: t('agora.loadRoomsFailedTitle', { defaultValue: "Couldn't load rooms" }),
+          message: t('agora.loadRoomsFailedMessage', {
+            defaultValue: 'Check your connection and try again.',
+          }),
+          onRetry: loadRooms,
+        },
+        containerStyle: { paddingVertical: 48, paddingHorizontal: 20 },
+      }),
+    )
   ) : !hasRooms ? (
-    <EmptyState
-      title="No rooms available"
-      subtitle="Create a room to start a live audio conversation or schedule one for later"
-      illustration="rooms"
-      action={{
-        label: t('agora.createRoom'),
-        onPress: openCreateSheet,
-      }}
-      containerStyle={{ paddingVertical: 48, paddingHorizontal: 20 }}
-    />
+    toElement(
+      EmptyState({
+        title: 'No rooms available',
+        subtitle: 'Create a room to start a live audio conversation or schedule one for later',
+        illustration: 'rooms',
+        action: {
+          label: t('agora.createRoom'),
+          onPress: openCreateSheet,
+        },
+        containerStyle: { paddingVertical: 48, paddingHorizontal: 20 },
+      }),
+    )
   ) : (
     <>
       {liveRooms.length > 0 && (

@@ -10,6 +10,7 @@ import { signInAs, signOutForTests } from '@/test-support/accountScope';
 const mockRankingChanged = jest.fn();
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -30,10 +31,12 @@ jest.mock('@/stores/feedRankingInvalidation', () => ({
 }));
 // The inline error state consumes the enclosing frame's insets; this renderer has none.
 jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
   useContentSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/settings-modal'),
   SettingsSection: require('react-native').View,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
@@ -99,6 +102,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   router: { push: jest.fn() },
   useRouter: () => ({ push: jest.fn() }),
   usePathname: () => '/settings/notifications/subscriptions',
@@ -173,7 +177,10 @@ jest.mock('@oxy.so/core', () => ({
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <View testID="avatar" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <View testID="avatar" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/skeleton', () => {
@@ -181,10 +188,19 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
   const Box = ({ children }: { children?: React.ReactNode }) => (
     <View testID="skeleton">{children}</View>
   );
-  return { Row: Box, Col: Box, Text: Box, Circle: Box, Pill: Box, Box };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/skeleton'),
+    Row: Box,
+    Col: Box,
+    Text: Box,
+    Circle: Box,
+    Pill: Box,
+    Box,
+  };
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({
     colors: {
@@ -201,6 +217,7 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
     SpinnerIcon: () => <View testID="spinner" />,
     Loading: () => <View testID="spinner" />,
   };
@@ -208,10 +225,16 @@ jest.mock('@oxy.so/bloom/loading', () => {
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { Text, TouchableOpacity } =
@@ -233,10 +256,17 @@ jest.mock('@oxy.so/bloom/button', () => {
       {children ? <Text>{children}</Text> : null}
     </TouchableOpacity>
   );
-  return { Button, ButtonText: Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button,
+    ButtonText: Text,
+  };
 });
 
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 
 const mockList = jest.fn<Promise<PostSubscriptionListResponse>, [string?, number?]>();
 const mockUnsubscribe = jest.fn();

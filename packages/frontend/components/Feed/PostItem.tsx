@@ -71,6 +71,7 @@ import {
 } from '@/utils/postReplies';
 import { resolveReplyContextRow } from '@/utils/replyContextRow';
 import { openExternalLink } from '@/utils/openExternalLink';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Lazy load modals/sheets only when the user opens them.
 // The menu's rows pull in the whole action service graph (mute, report, lanes,
@@ -79,8 +80,32 @@ const PostMenuContent = lazy(() =>
   import('./PostMenuContent').then((m) => ({ default: m.PostMenuContent })),
 );
 const PostArticleModal = lazy(() => import('@/components/Post/PostArticleModal'));
-const EngagementList = lazy(() => import('@/components/Post/EngagementList'));
-const CollaboratorsList = lazy(() => import('@/components/Post/CollaboratorsList'));
+const EngagementList = lazy(() =>
+  import('@/components/Post/EngagementList.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.EngagementList> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.EngagementList>[number]>,
+    ) =>
+      toElement(
+        (m.EngagementList as (...args: unknown[]) => ReturnType<typeof m.EngagementList>)(props),
+      ),
+  })),
+);
+const CollaboratorsList = lazy(() =>
+  import('@/components/Post/CollaboratorsList.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.CollaboratorsList> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.CollaboratorsList>[number]>,
+    ) =>
+      toElement(
+        (m.CollaboratorsList as (...args: unknown[]) => ReturnType<typeof m.CollaboratorsList>)(
+          props,
+        ),
+      ),
+  })),
+);
 
 /** Stable identity for the "no link previews" case (see `documents` below). */
 const EMPTY_LINK_PREVIEWS: ClarityDocument[] = [];

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useRouter } from '@/lib/navigation/router';
 
 import { trendingService, type TrendingTopic, type TrendingDay } from '@/services/trendingService';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
@@ -18,6 +18,7 @@ import { useTrendsStore } from '@/stores/trendsStore';
 import type { Trend } from '@/interfaces/Trend';
 import { FONT_SIZES } from '@/styles/typography';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Explore › Trending (route `/explore/trending`).
@@ -288,7 +289,9 @@ export default function ExploreTrendingScreen() {
     return <ListSkeleton />;
   }
 
-  const empty = <EmptyState illustration="discovery" title="No trending topics available" />;
+  const empty = toElement(
+    EmptyState({ illustration: 'discovery', title: 'No trending topics available' }),
+  );
 
   // WEB: the screen scroller is the document, so the rows render in normal flow
   // and paginate from the window's end. NATIVE: a virtualized list bound to the

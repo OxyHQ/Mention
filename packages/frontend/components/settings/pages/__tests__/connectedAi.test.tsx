@@ -65,7 +65,7 @@ jest.mock('@oxy.so/bloom/loading', () => {
 jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({ RiSparklingLine: () => null }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn(async () => true) }));
 
 const MENTION = {

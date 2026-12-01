@@ -1,0 +1,52 @@
+import { expect, contractTest as test } from '../fixtures';
+
+test('profile stats show the join year and link it to About', async ({ page, candidate }) => {
+  const handle = 'profile-stats-fixture';
+  await page.route(`https://api.oxy.so/profiles/username/${handle}**`, (route) =>
+    route.fulfill({
+      json: {
+        id: 'cadb5667-0199-4aea-9d2a-0dc76f40610d',
+        username: handle,
+        name: { displayName: 'Profile Stats Fixture' },
+        kind: 'personal',
+        createdAt: '2023-01-01T00:00:00.000Z',
+      },
+    }),
+  );
+  await page.route('**/profile/design/**', (route) =>
+    route.fulfill({
+      json: { privacy: { profileVisibility: 'public' }, postsCount: 21000 },
+    }),
+  );
+  await page.route('**/feed/mtn?**', (route) =>
+    route.fulfill({ json: { items: [], hasMore: false } }),
+  );
+  await page.goto(`/@${handle}`);
+
+  const stats = page.getByTestId('profile-stats');
+  const joined = stats.getByRole('link', { name: /Joined.*2023/i });
+  const label = joined.getByText('Joined', { exact: true });
+  const year = joined.getByText('2023', { exact: true });
+  await expect(year).toBeVisible();
+  await expect(stats.getByText('21K', { exact: true })).toBeVisible();
+  const sameRow = () =>
+    stats.evaluate((element) => {
+      const tops = Array.from(element.children, (stat) => stat.getBoundingClientRect().top);
+      return tops.length === 4 && tops.every((top) => top === tops[0]);
+    });
+  await expect.poll(sameRow).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(sameRow).toBe(true);
+  const labelTop = await label.evaluate((element) => element.getBoundingClientRect().top);
+  const yearTop = await year.evaluate((element) => element.getBoundingClientRect().top);
+  expect(labelTop).toBeLessThan(yearTop);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(year).toHaveCSS('text-decoration-line', 'none');
+  await joined.hover();
+  await expect(year).toHaveCSS('text-decoration-line', 'underline');
+  await expect(label).toHaveCSS('text-decoration-line', 'none');
+  await joined.click();
+  await expect(page).toHaveURL(new RegExp(`/@${handle}/about$`));
+  await expect(page.getByText('Date joined', { exact: true })).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
+});

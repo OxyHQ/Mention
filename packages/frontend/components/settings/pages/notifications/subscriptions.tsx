@@ -30,7 +30,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error as ErrorComponent } from '@/components/Error';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
 import { SEO } from '@/components/SEO';
@@ -40,6 +40,7 @@ import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 import { normalizeApiError } from '@/utils/apiError';
 import { Button } from '@oxy.so/bloom/button';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PAGE_LIMIT = 50;
 const SKELETON_ROWS = 6;
@@ -188,16 +189,18 @@ export default function ActivitySubscriptionsScreen() {
   const listEmpty = useMemo(
     () => (
       <View className="py-6">
-        <EmptyState
-          title={t('subscription.list.empty.title', {
-            defaultValue: 'No activity notifications',
-          })}
-          subtitle={t('subscription.list.empty.subtitle', {
-            defaultValue:
-              "Open someone's profile and tap the bell to get notified whenever they post.",
-          })}
-          illustration="notifications"
-        />
+        {toElement(
+          EmptyState({
+            title: t('subscription.list.empty.title', {
+              defaultValue: 'No activity notifications',
+            }),
+            subtitle: t('subscription.list.empty.subtitle', {
+              defaultValue:
+                "Open someone's profile and tap the bell to get notified whenever they post.",
+            }),
+            illustration: 'notifications',
+          }),
+        )}
       </View>
     ),
     [t],

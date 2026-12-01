@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
@@ -42,6 +42,7 @@ import { formatCompactNumber } from '@/utils/formatNumber';
 import { foldSearchText } from '@/utils/foldSearchText';
 import { logger } from '@oxy.so/core/logger';
 import { useAuth } from '@oxy.so/services/ui/client';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Live trends offered on this screen.
@@ -490,19 +491,23 @@ const FeedsScreen: React.FC = () => {
       {(loading || !isAuthResolved || isPrivateApiPending) && publicFeeds.length === 0 ? (
         <ListSkeleton />
       ) : loadFailed && publicFeeds.length === 0 ? (
-        <EmptyState
-          compact
-          illustration="unavailable"
-          title={t('feed.empty.title')}
-          action={{ label: t('common.retry'), onPress: loadFeeds }}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'unavailable',
+            title: t('feed.empty.title'),
+            action: { label: t('common.retry'), onPress: loadFeeds },
+          }),
+        )
       ) : filteredPublic.length === 0 ? (
-        <EmptyState
-          compact
-          illustration={searchQuery.trim() ? 'search' : 'discover'}
-          title={t('marketplace.emptyTitle')}
-          subtitle={searchQuery.trim() ? t('marketplace.emptySearchSubtitle') : undefined}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: searchQuery.trim() ? 'search' : 'discover',
+            title: t('marketplace.emptyTitle'),
+            subtitle: searchQuery.trim() ? t('marketplace.emptySearchSubtitle') : undefined,
+          }),
+        )
       ) : (
         filteredPublic.map((item) => (
           <FeedRow

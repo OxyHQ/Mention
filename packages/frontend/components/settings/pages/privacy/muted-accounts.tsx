@@ -9,10 +9,11 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle, type User } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { muteService } from '@/services/muteService';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface MutedAccount {
   id: string;
@@ -83,23 +84,27 @@ export default function MutedAccountsScreen() {
             <ListSkeleton />
           ) : isError ? (
             <View className="py-4">
-              <EmptyState
-                title={loadFailed}
-                error={{
+              {toElement(
+                EmptyState({
                   title: loadFailed,
-                  message: t('common.tryAgain', { defaultValue: 'Try again' }),
-                  onRetry: async () => {
-                    await refetch();
+                  error: {
+                    title: loadFailed,
+                    message: t('common.tryAgain', { defaultValue: 'Try again' }),
+                    onRetry: async () => {
+                      await refetch();
+                    },
                   },
-                }}
-              />
+                }),
+              )}
             </View>
           ) : muted.length === 0 ? (
             <View className="py-4">
-              <EmptyState
-                title={t('settings.privacy.mutedAccounts.empty')}
-                illustration="privacy"
-              />
+              {toElement(
+                EmptyState({
+                  title: t('settings.privacy.mutedAccounts.empty'),
+                  illustration: 'privacy',
+                }),
+              )}
             </View>
           ) : (
             muted.map((entry) => {

@@ -19,7 +19,8 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { getNextJobApplicationPage } from '@/lib/jobPagination';
 import { jobApplicationsService, isJobForbiddenError } from '@/services/jobApplicationsService';
 import JobApplicationDetailSheet from '@/components/Jobs/JobApplicationDetailSheet';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const STATUS_TONE: Record<
   MentionJobApplicationStatus,
@@ -155,12 +156,12 @@ export default function JobApplicationsScreen() {
         />
       );
     }
-    return (
-      <EmptyState
-        title={t('jobs.applications.emptyTitle', { defaultValue: 'No applications yet' })}
-        illustration="work"
-        containerStyle={{ paddingTop: 40 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('jobs.applications.emptyTitle', { defaultValue: 'No applications yet' }),
+        illustration: 'work',
+        containerStyle: { paddingTop: 40 },
+      }),
     );
   };
 

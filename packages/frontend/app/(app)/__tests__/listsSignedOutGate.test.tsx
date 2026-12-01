@@ -69,7 +69,7 @@ jest.mock('react-i18next', () => ({
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('@/components/ListCard', () => ({ ListCard: () => null }));
-jest.mock('@/components/common/EmptyState', () => {
+jest.mock('@/components/common/EmptyState.bloom', () => {
   const { Text: MockText } = jest.requireActual('react-native');
   return {
     EmptyState: ({

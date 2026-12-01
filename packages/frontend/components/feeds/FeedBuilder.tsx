@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
@@ -957,11 +957,13 @@ export function FeedBuilder({
             <FormSkeleton />
           ) : !catalog ? (
             <ScreenScrollView>
-              <EmptyState
-                illustration="unavailable"
-                title={t('feeds.loadError')}
-                action={{ label: t('common.retry'), onPress: () => void refetchCatalog() }}
-              />
+              {toElement(
+                EmptyState({
+                  illustration: 'unavailable',
+                  title: t('feeds.loadError'),
+                  action: { label: t('common.retry'), onPress: () => void refetchCatalog() },
+                }),
+              )}
             </ScreenScrollView>
           ) : (
             <ChipDraftContext.Provider value={chipDraftStore}>
@@ -1105,11 +1107,13 @@ export function FeedBuilder({
                     />
                   </View>
                 ) : (
-                  <EmptyState
-                    compact
-                    illustration="discovery"
-                    title={t('feeds.builder.saveToPreview')}
-                  />
+                  toElement(
+                    EmptyState({
+                      compact: true,
+                      illustration: 'discovery',
+                      title: t('feeds.builder.saveToPreview'),
+                    }),
+                  )
                 )}
 
                 <View className="h-10" />

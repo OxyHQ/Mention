@@ -313,6 +313,22 @@ describe('fediverseSharing gates — user-scoped AP/discovery surfaces', () => {
       const res = await request(apApp).get('/ap/users/alice').set('Accept', AP_ACCEPT).expect(404);
       expect(res.body).toEqual(NOT_FOUND_BODY);
     });
+
+    // Mastodon's `accounts cull` HEADs each actor id and follows redirects; the
+    // instance actor has no `/@instance` page, so it must not be sent to one.
+    it('sends a page request for the instance actor home, and still serves it to ActivityPub', async () => {
+      const page = await request(apApp).head('/ap/users/instance').expect(302);
+      expect(page.headers.location).toMatch(/^https:\/\/[^/]+\/$/);
+
+      const person = await request(apApp).head('/ap/users/alice').expect(302);
+      expect(person.headers.location).toBe(`https://${DOMAIN}/@alice`);
+
+      const actor = await request(apApp)
+        .get('/ap/users/instance')
+        .set('Accept', AP_ACCEPT)
+        .expect(200);
+      expect(actor.body.type).toBe('Application');
+    });
   });
 
   describe('POST /ap/users/:username/inbox — user inbox', () => {

@@ -1,0 +1,39 @@
+import { usePodcastSave } from "@/hooks/usePodcastSave"
+import { defineTokens } from "@oxy.so/bloom-language"
+import { RiBookmarkFill } from "@oxy.so/bloom/icons/RiBookmarkFill"
+import { RiBookmarkLine } from "@oxy.so/bloom/icons/RiBookmarkLine"
+
+private let appColors = defineTokens(color: { white: "white" })
+
+/// The podcast card's save button: subscribes the viewer to the show in their
+/// Syra library. Its own component so the subscription query only mounts where
+/// a save button is actually shown.
+public struct PodcastSaveButton: View {
+  let podcastId: String
+  let { isSaved, toggleSave } = usePodcastSave(podcastId)
+  let label = isSaved ? String(
+    localized: "podcast.card.unsave",
+    defaultValue: "Remove from saved",
+  ) : String(localized: "podcast.card.save", defaultValue: "Save")
+
+  var body: some View {
+    VStack {
+      if isSaved {
+        Icon(RiBookmarkFill).size("15").foregroundStyle(appColors.color.white)
+      } else {
+        Icon(RiBookmarkLine).size("15").foregroundStyle(appColors.color.white)
+      }
+    }
+    .frame(width: "30", height: "30")
+    .background("white/20")
+    .corner(.infinite)
+    .align(.center)
+    .justify(.center)
+    .when(.pressed, { v in v.background("white/30") })
+    .onPress(toggleSave)
+    .hitSlop(.md)
+    .role(.button)
+    .accessibilityState(selected: isSaved)
+    .label(label)
+  }
+}

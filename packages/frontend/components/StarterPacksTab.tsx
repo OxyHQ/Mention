@@ -8,10 +8,11 @@ import {
   starterPackCardData,
 } from '@/components/StarterPackCard';
 import { starterPacksService, type StarterPackSummary } from '@/services/starterPacksService';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { useTranslation } from 'react-i18next';
 import { logger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export function StarterPacksTab() {
   const router = useRouter();
@@ -58,23 +59,19 @@ export function StarterPacksTab() {
   }
 
   if (packs.length === 0) {
-    return (
-      <EmptyState
-        title="No starter packs yet"
-        subtitle="Be the first to create a starter pack and help others discover great accounts"
-        illustration="collections"
-        // Creating one needs a session; signed out the empty state stays
-        // informational rather than offering a form that cannot submit.
-        action={
-          canUsePrivateApi
-            ? {
-                label: t('starterPacks.create'),
-                onPress: () => router.push('/starter-packs/create'),
-              }
-            : undefined
-        }
-        containerStyle={styles.emptyState}
-      />
+    return toElement(
+      EmptyState({
+        title: 'No starter packs yet',
+        subtitle: 'Be the first to create a starter pack and help others discover great accounts',
+        illustration: 'collections',
+        action: canUsePrivateApi
+          ? {
+              label: t('starterPacks.create'),
+              onPress: () => router.push('/starter-packs/create'),
+            }
+          : undefined,
+        containerStyle: styles.emptyState,
+      }),
     );
   }
 

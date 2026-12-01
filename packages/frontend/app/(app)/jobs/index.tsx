@@ -34,7 +34,7 @@ import {
   JobDiscoveryResultCard,
   ExternalJobReportSheet,
 } from '@/components/Jobs/JobDiscoveryResultCard.bloom';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 const WORKPLACE_LABELS: Record<MentionJobWorkplaceType, string> = {
@@ -450,15 +450,15 @@ export default function JobsDiscoveryScreen() {
           />
         );
       }
-      return (
-        <EmptyState
-          title={t('jobs.discovery.emptyTitle', { defaultValue: 'No jobs found' })}
-          subtitle={t('jobs.discovery.emptySubtitle', {
+      return toElement(
+        EmptyState({
+          title: t('jobs.discovery.emptyTitle', { defaultValue: 'No jobs found' }),
+          subtitle: t('jobs.discovery.emptySubtitle', {
             defaultValue: 'Try a different search or clear a filter.',
-          })}
-          illustration="search"
-          containerStyle={{ paddingTop: 40 }}
-        />
+          }),
+          illustration: 'search',
+          containerStyle: { paddingTop: 40 },
+        }),
       );
     },
     [t, savedIds, toggleSave, reportJob, discoveryQuery],
