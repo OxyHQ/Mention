@@ -2,7 +2,8 @@
 // this run has lasted.
 
 /// A trend newer than this is `new` (`NEW_TREND_MAX_AGE_MS`, two hours).
-private let newTrendMaxAgeSeconds: Double = 2 * 60 * 60
+private let newTrendMaxAgeMs: Double = 2 * 60 * 60 * 1000
+private let msPerHour: Double = 60 * 60 * 1000
 
 /// What the badge says, and its tone (`hot`, `new` or `age`).
 public struct TrendBadge: Equatable {
@@ -21,22 +22,28 @@ public struct TrendTiming: Equatable {
 /// `hot` outranks everything. `new` is measured from `firstSeenAt` (the first time the term trended
 /// this week), not from the run's `startedAt`: a perennial term returning restarts its run without
 /// being any newer, so it gets no badge until its run is past the `new` window, then its run's age.
-/// A row with no `startedAt` gets no badge rather than a guessed one.
-public func getTrendBadge(_ trend: TrendTiming, now: Date = Date()) -> TrendBadge? {
+/// A row without `firstSeenAt` falls back to the run's onset; one with no `startedAt` gets no badge
+/// rather than a guessed one. `now` is in milliseconds since 1970, as the TS took it, and no badge
+/// is `null` to TS callers.
+@jsNull
+public func getTrendBadge(
+  _ trend: TrendTiming,
+  now: Double = Date().millisecondsSince1970,
+) -> TrendBadge? {
   if trend.status == "hot" {
     return TrendBadge(text: String(localized: "trend.badge.hot", defaultValue: "Hot"), tone: "hot")
   }
   guard let startedText = trend.startedAt, let started = Date.parse(iso8601: startedText) else {
     return none
   }
-  let age = now.timeIntervalSince(started)
-  if age < 0 { return none }
-  if age < newTrendMaxAgeSeconds {
-    // A `firstSeenAt` that does not parse is not new; a row without one falls back to the onset.
-    var isNew = now.timeIntervalSince(started) < newTrendMaxAgeSeconds
+  let ageMs = now - started.millisecondsSince1970
+  if ageMs < 0 { return none }
+  if ageMs < newTrendMaxAgeMs {
+    // A `firstSeenAt` that does not parse is not new.
+    var isNew = ageMs < newTrendMaxAgeMs
     if let firstSeenText = trend.firstSeenAt {
       if let firstSeen = Date.parse(iso8601: firstSeenText) {
-        isNew = now.timeIntervalSince(firstSeen) < newTrendMaxAgeSeconds
+        isNew = now - firstSeen.millisecondsSince1970 < newTrendMaxAgeMs
       } else {
         isNew = false
       }
@@ -46,7 +53,7 @@ public func getTrendBadge(_ trend: TrendTiming, now: Date = Date()) -> TrendBadg
       tone: "new",
     ) : none
   }
-  let hours = Int(floor(age / 3600))
+  let hours = Int(floor(ageMs / msPerHour))
   if hours < 24 {
     return TrendBadge(
       text: String(localized: "trend.badge.hoursAgo", count: hours, defaultValue: "{count}h"),
