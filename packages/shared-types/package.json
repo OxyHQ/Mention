@@ -189,10 +189,12 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
+    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters && node scripts/generateBloomTypes.mjs --check",
     "generate:hashtag-ranges": "node scripts/generateHashtagRanges.mjs",
     "test": "bun test",
-    "check:bundle-escapes": "node scripts/checkBundleEscapes.mjs"
+    "check:bundle-escapes": "node scripts/checkBundleEscapes.mjs",
+    "generate:bloom-types": "node scripts/generateBloomTypes.mjs",
+    "check:bloom-types": "node scripts/generateBloomTypes.mjs --check"
   },
   "keywords": [
     "typescript",
