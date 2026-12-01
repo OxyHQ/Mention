@@ -1,12 +1,13 @@
 import { useCallback, useMemo } from 'react';
+import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
-import { useAppShell } from '@oxy.so/bloom/app-shell';
+import { type AppShellSidebarProps, useAppShell } from '@oxy.so/bloom/app-shell';
 import { Button } from '@oxy.so/bloom/button';
-import type { SidebarProps } from '@oxy.so/bloom/sidebar';
+import { Sidebar, type SidebarProps } from '@oxy.so/bloom/sidebar';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
 import { ProfileButton, useAuth } from '@oxy.so/services/ui/client';
 import type { AccountDialogMenuItem } from '@oxy.so/services';
@@ -14,8 +15,7 @@ import { RiDashboardLine } from '@oxy.so/bloom/icons/RiDashboardLine';
 import { RiHome5Line } from '@oxy.so/bloom/icons/RiHome5Line';
 import { RiLoginBoxLine } from '@oxy.so/bloom/icons/RiLoginBoxLine';
 import { RiUserAddFill } from '@oxy.so/bloom/icons/RiUserAddFill';
-import { MentionNavigationLogo } from './MentionNavigationLogo';
-import { Button as LButton, Embed, Icon, VStack, toElement } from '@oxy.so/bloom-language';
+import { MentionNavigationLogo, useMentionNavigationColors } from './MentionNavigationLogo';
 
 /**
  * Signed-out account actions. ProfileButton only offers Sign in; Create account
@@ -36,26 +36,54 @@ function SignedOutSidebarAccount({ collapsed }: { collapsed: boolean }) {
   }, [closeDrawer, signInAccount]);
 
   if (collapsed) {
-    return toElement(VStack(LButton(Icon(RiUserAddFill)).shape('circle').testID('sidebar-create-account').style('solid').tint('accent').size('sm').label(t('auth.banner.createAccount')).onPress(openSignup), LButton(Icon(RiLoginBoxLine)).shape('circle').testID('sidebar-sign-in').style('plain').tint('neutral').size('sm').label(t('auth.banner.signIn')).onPress(openSignIn)).spacing('sm').align('center'));
+    return (
+      <View style={{ gap: 8, alignItems: 'center' }}>
+        <Button
+          testID="sidebar-create-account"
+          appearance="solid"
+          tone="accent"
+          iconOnly
+          size="sm"
+          leadingIcon={RiUserAddFill}
+          accessibilityLabel={t('auth.banner.createAccount')}
+          onPress={openSignup}
+        />
+        <Button
+          testID="sidebar-sign-in"
+          appearance="plain"
+          tone="neutral"
+          iconOnly
+          size="sm"
+          leadingIcon={RiLoginBoxLine}
+          accessibilityLabel={t('auth.banner.signIn')}
+          onPress={openSignIn}
+        />
+      </View>
+    );
   }
 
-  return toElement(VStack(Embed(<Button
-    testID="sidebar-create-account"
-    appearance="solid"
-    tone="accent"
-    fullWidth
-    onPress={openSignup}
-  >
-    {t('auth.banner.createAccount')}
-  </Button>), Embed(<Button
-    testID="sidebar-sign-in"
-    appearance="plain"
-    tone="neutral"
-    fullWidth
-    onPress={openSignIn}
-  >
-    {t('auth.banner.signIn')}
-  </Button>)).frame({ width: 'full' }).spacing('sm'));
+  return (
+    <View style={{ gap: 8, width: '100%' }}>
+      <Button
+        testID="sidebar-create-account"
+        appearance="solid"
+        tone="accent"
+        fullWidth
+        onPress={openSignup}
+      >
+        {t('auth.banner.createAccount')}
+      </Button>
+      <Button
+        testID="sidebar-sign-in"
+        appearance="plain"
+        tone="neutral"
+        fullWidth
+        onPress={openSignIn}
+      >
+        {t('auth.banner.signIn')}
+      </Button>
+    </View>
+  );
 }
 
 /**
@@ -117,11 +145,19 @@ function MentionSidebarFooter({ collapsed }: { collapsed: boolean }) {
   );
 }
 
+function MentionSidebar({ primaryAction, ...props }: SidebarProps) {
+  // The shell applies the active screen's color scope around the sidebar slot.
+  const colors = useMentionNavigationColors();
+  return <Sidebar {...props} primaryAction={primaryAction && { ...primaryAction, colors }} />;
+}
+
 // The chrome around the sidebar's rows. The rows themselves, their selection,
 // badges and the compose action are Mention's destinations, which Bloom's app
 // shell draws (`MentionNavigation`); the drawer closes itself on a choice made
 // in its rows or on the logo.
-export function useMentionSidebar(): SidebarProps {
+export function useMentionSidebar(
+  composeAction: NonNullable<SidebarProps['primaryAction']>,
+): AppShellSidebarProps {
   const { t } = useTranslation();
   const deckAvailable = useDeckAvailable();
   const deckEnabled = useDeckSettings((state) => state.deckEnabled);
@@ -131,6 +167,8 @@ export function useMentionSidebar(): SidebarProps {
     surface: 'plain',
     size: 'md',
     contentAlignment: 'center',
+    primaryAction: composeAction,
+    render: (props) => <MentionSidebar {...props} />,
     showSearch: false,
     showThemeToggle: false,
     logo: {

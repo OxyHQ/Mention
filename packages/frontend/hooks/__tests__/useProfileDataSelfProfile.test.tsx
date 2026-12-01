@@ -275,11 +275,13 @@ describe('useProfileData — the viewer’s own profile', () => {
       .mockResolvedValueOnce({
         oxyUserId: 'viewer-1',
         postsCount: 1,
+        reputationTotal: 10,
         profileHeaderImage: 'old-banner',
       })
       .mockResolvedValueOnce({
         oxyUserId: 'viewer-1',
         postsCount: 2,
+        reputationTotal: 40,
         profileHeaderImage: 'new-banner',
       });
 
@@ -287,6 +289,7 @@ describe('useProfileData — the viewer’s own profile', () => {
       bannerUrl?: string;
       displayName: string | null;
       postsCount?: number;
+      reputationTotal?: number;
     }[] = [];
     function RefreshProbe() {
       const result = useProfileData('nate');
@@ -294,6 +297,7 @@ describe('useProfileData — the viewer’s own profile', () => {
         bannerUrl: result.data?.design.bannerUrl,
         displayName: result.data?.design.displayName ?? null,
         postsCount: result.data?.postsCount,
+        reputationTotal: result.data?.reputationTotal,
       });
       return <RefreshTrigger onRefresh={result.refresh} />;
     }
@@ -320,6 +324,7 @@ describe('useProfileData — the viewer’s own profile', () => {
       bannerUrl: 'https://cloud.oxy.so/new-banner',
       displayName: 'Nate refreshed',
       postsCount: 2,
+      reputationTotal: 40,
     });
     act(() => renderer?.unmount());
   });

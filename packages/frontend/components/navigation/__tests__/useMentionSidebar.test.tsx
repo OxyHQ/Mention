@@ -1,9 +1,18 @@
 import { isValidElement } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import type { SidebarProps } from '@oxy.so/bloom/sidebar';
+import type { AppShellSidebarProps } from '@oxy.so/bloom/app-shell';
 import { ProfileButton } from '@oxy.so/services/ui/client';
 
 const mockSelectDestination = jest.fn();
+const mockTheme = {
+  mode: 'light',
+  colors: {
+    text: '#191919',
+    background: '#fafafa',
+    tertiary: '#c9ff63',
+    tertiaryForeground: '#182500',
+  },
+};
 const mockCloseDrawer = jest.fn();
 const mockSignIn = jest.fn(() => Promise.resolve());
 const mockOpenAccountDialog = jest.fn();
@@ -14,28 +23,24 @@ const mockAuth = {
 };
 
 jest.mock('@oxy.so/bloom/theme', () => ({
-  ...jest.requireActual('@oxy.so/bloom/theme'),
-  useTheme: () => ({ colors: { text: '#000' } }),
-}));
+  ...jest.requireActual('@oxy.so/bloom/theme'), useTheme: () => mockTheme }));
 jest.mock('@oxy.so/bloom/button', () => ({
-  ...jest.requireActual('@oxy.so/bloom/button'),
-  Button: 'Button',
-}));
+  ...jest.requireActual('@oxy.so/bloom/button'), Button: 'Button' }));
+jest.mock('@oxy.so/bloom/sidebar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/sidebar'), Sidebar: 'Sidebar' }));
 jest.mock('@oxy.so/bloom/tab-pager', () => ({
   ...jest.requireActual('@oxy.so/bloom/tab-pager'),
   useTabPager: () => ({ selectDestination: mockSelectDestination }),
 }));
 jest.mock('expo-router', () => ({
-  ...jest.requireActual('expo-router'),
-  useRouter: () => ({ navigate: jest.fn() }),
-}));
+  ...jest.requireActual('expo-router'), useRouter: () => ({ navigate: jest.fn() }) }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/services/ui/client', () => ({
   ProfileButton: () => null,
   useAuth: () => mockAuth,
   useOxy: () => ({ openAccountDialog: mockOpenAccountDialog }),
 }));
-jest.mock('@/assets/logo', () => ({ LogoIcon: () => null }));
+jest.mock('@/assets/logo', () => ({ LogoIcon: 'LogoIcon' }));
 jest.mock('@oxy.so/bloom/app-shell', () => ({
   ...jest.requireActual('@oxy.so/bloom/app-shell'),
   useAppShell: () => ({ closeDrawer: mockCloseDrawer }),
@@ -44,13 +49,14 @@ jest.mock('@oxy.so/bloom/app-shell', () => ({
 // The mocks above must be installed first.
 import { useMentionSidebar } from '../useMentionSidebar';
 
-let sidebar!: SidebarProps;
+let sidebar!: AppShellSidebarProps;
 function Probe() {
-  sidebar = useMentionSidebar();
+  sidebar = useMentionSidebar({ label: 'New post', icon: () => null, onPress: jest.fn() });
   return null;
 }
 
 beforeEach(() => {
+  mockTheme.mode = 'light';
   mockAuth.isAuthenticated = true;
   mockAuth.isAuthResolved = true;
   mockCloseDrawer.mockClear();
@@ -81,6 +87,31 @@ it('leaves the rows to the destinations and sends the logo Home through them', (
   expect(sidebar.items).toBeUndefined();
   act(() => sidebar.logo?.onPress?.());
   expect(mockSelectDestination).toHaveBeenCalledWith('index');
+});
+
+it.each([
+  ['light', '#191919', '#fafafa'],
+  ['dark', '#c9ff63', '#182500'],
+])('uses the logo color for the compose button in %s mode', (mode, background, foreground) => {
+  act(() => {
+    TestRenderer.create(<Probe />);
+  });
+
+  mockTheme.mode = mode;
+  const sidebarElement = sidebar.render?.(sidebar);
+  if (!isValidElement(sidebarElement)) throw new Error('Expected a sidebar element');
+  let rendered!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    rendered = TestRenderer.create(sidebarElement);
+  });
+
+  const { logo, primaryAction } = rendered.root.findByType('Sidebar' as never).props;
+  let renderedLogo!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderedLogo = TestRenderer.create(logo.icon);
+  });
+  expect(renderedLogo.root.findByType('LogoIcon' as never).props.color).toBe(background);
+  expect(primaryAction.colors).toEqual({ background, foreground });
 });
 
 it('closes the drawer before the Oxy shared add-account flow', () => {

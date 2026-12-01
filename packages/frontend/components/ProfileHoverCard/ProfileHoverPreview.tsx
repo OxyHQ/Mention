@@ -1,10 +1,12 @@
 import { useCallback } from 'react';
+import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { HoverCardContent } from '@oxy.so/bloom/hover-card';
 import { UserHoverCard } from '@oxy.so/bloom/user-hover-card';
 import { ActivityHeatmap } from '@oxy.so/bloom/activity-heatmap';
 import { BloomColorScope } from '@oxy.so/bloom/theme';
+import { Muted } from '@oxy.so/bloom/typography';
 import { FollowButton } from '@/components/FollowButton';
 import { MEDIA_VARIANT_AVATAR_LG } from '@mention/shared-types/post';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
@@ -16,9 +18,7 @@ import { resolveProfileColor } from '@oxy.so/bloom/color-presets';
 import { usePostActivity } from '@/hooks/usePostActivity';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { formatDateInput } from '@/utils/dateUtils';
-import { trustLevelOf } from '@/utils/trustLevel';
-
-import { Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
+import { trustScoreOf } from '@/utils/trustScore';
 
 /**
  * The open hover card's content (web): the person, the follow action and the
@@ -72,7 +72,7 @@ export default function ProfilePreview({
             profile ? (
               <>
                 {/* Inert, like the fediverse marker: the card's own tap goes to the profile. */}
-                <TrustBadge level={trustLevelOf(profile) ?? 0} size="xs" />
+                <TrustBadge score={trustScoreOf(profile) ?? 0} size="xs" />
                 <AccountBadge isFederated={profile.isFederated} kind={profile.kind} size={13} />
               </>
             ) : undefined
@@ -100,14 +100,18 @@ export default function ProfilePreview({
           onPressProfile={handlePressProfile}
           footer={
             activity.length > 0 ? (
-              toElement(VStack(Text(t('profile.activity', { defaultValue: 'Activity' })).textStyle('muted'), /* 119 days is 18 columns at 11px + 3px gaps: 249px, inside the
-                                  card's 256px content width. */ Embed(<ActivityHeatmap
-                data={activity}
-                endDate={formatDateInput(new Date())}
-                numDays={119}
-                cellSize={11}
-                gap={3}
-              />)).spacing('xs'))
+              <View style={{ gap: 4 }}>
+                <Muted>{t('profile.activity', { defaultValue: 'Activity' })}</Muted>
+                {/* 119 days is 18 columns at 11px + 3px gaps: 249px, inside the
+                    card's 256px content width. */}
+                <ActivityHeatmap
+                  data={activity}
+                  endDate={formatDateInput(new Date())}
+                  numDays={119}
+                  cellSize={11}
+                  gap={3}
+                />
+              </View>
             ) : undefined
           }
         />

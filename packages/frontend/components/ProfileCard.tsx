@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { FollowButton } from '@/components/FollowButton';
 import { ListItem } from '@oxy.so/bloom/list';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import type { AvatarCharacter, TrustLevel } from '@oxy.so/contracts';
+import type { AvatarCharacter } from '@oxy.so/contracts';
 import { mergeKnownIdentity, useKnownIdentitySet } from '@/stores/identityUpdates';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { Text } from '@oxy.so/bloom/typography';
@@ -16,10 +16,6 @@ import { getUserPlaceholderColor } from '@/utils/userPlaceholderColor';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { cn } from '@/lib/utils';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
-
-import { Embed, HStack, VStack, toElement } from '@oxy.so/bloom-language';
-
-import { Text as LText } from '@oxy.so/bloom-language';
 
 const useTextStyles = createTokenStyles((t) => ({
   handle: { fontSize: 14, lineHeight: 18, color: t.mutedForeground },
@@ -71,7 +67,7 @@ export interface ProfileCardData {
   avatar?: string | null;
   /** The account's colour: the avatar placeholder tint, and the paint of a bot's `character`. */
   color?: string | null;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   description?: string;
   isFederated?: boolean;
   /**
@@ -192,46 +188,64 @@ export function ProfileCard({
   const textStyles = useTextStyles();
   const { resolved, handle, nameLabel, press } = useResolvedProfileIdentity(profile, onPress);
 
-  return toElement(VStack(Embed(<ListItem
-    person={{ name: nameLabel || handle, subtitle: handle || undefined }}
-    onPress={press}
-    leading={
-      toElement(VStack(Embed(<AccountAvatar
-        account={resolved}
-        source={resolved.avatar || undefined}
-        size={size === 'sm' ? 36 : 44}
-        variant={MEDIA_VARIANT_AVATAR}
-        placeholderColor={getUserPlaceholderColor(resolved)}
-      />)).allowsHitTesting(false))
-    }
-    content={
-      toElement(VStack(/* Identity line via the shared UserName: the name + verified /
-                    federated / agent / automated markers and the muted @handle line,
-                    consistent with every other user surface. */ Embed(<UserName
-        name={nameLabel}
-        handle={handle || undefined}
-        trustLevel={resolved.trustLevel}
-        isFederated={resolved.isFederated}
-        kind={resolved.kind}
-        style={IDENTITY_STYLE}
-      />), Embed(meta ? (
-        toElement(LText(Embed(meta)).font('14').leading('18px').foreground('muted').lines(1))
-      ) : null), Embed(resolved.description ? (
-        toElement(LText(resolved.description).font('14').leading('20px').foreground('muted').lines(2))
-      ) : null)).flex('1').spacing('2xs').allowsHitTesting(false))
-    }
-    trailing={
-      toElement(HStack(Embed(showFollowButton && (
-        <FollowButton
-          userId={resolved.id}
-          username={handle || undefined}
-          size="sm"
-          initiallyFollowing={initiallyFollowing}
-          onFollowChange={onFollowChange}
-        />
-      )), Embed(accessory)).align('center').spacing('md'))
-    }
-  />)).frame({ width: 'full' }).when(Boolean(showDivider), (v) => v.border('border', 'thin', 'bottom')));
+  return (
+    <View className={cn('w-full', showDivider && 'border-b border-border')}>
+      <ListItem
+        person={{ name: nameLabel || handle, subtitle: handle || undefined }}
+        onPress={press}
+        leading={
+          <View pointerEvents="none">
+            <AccountAvatar
+              account={resolved}
+              source={resolved.avatar || undefined}
+              size={size === 'sm' ? 36 : 44}
+              variant={MEDIA_VARIANT_AVATAR}
+              placeholderColor={getUserPlaceholderColor(resolved)}
+            />
+          </View>
+        }
+        content={
+          <View pointerEvents="none" className="flex-1 gap-0.5">
+            {/* Identity line via the shared UserName: the name + verified /
+              federated / agent / automated markers and the muted @handle line,
+              consistent with every other user surface. */}
+            <UserName
+              name={nameLabel}
+              handle={handle || undefined}
+              trustScore={resolved.trustScore}
+              isFederated={resolved.isFederated}
+              kind={resolved.kind}
+              style={IDENTITY_STYLE}
+            />
+            {meta ? (
+              <Text style={textStyles.handle} numberOfLines={1}>
+                {meta}
+              </Text>
+            ) : null}
+            {resolved.description ? (
+              <Text style={textStyles.bio} numberOfLines={2}>
+                {resolved.description}
+              </Text>
+            ) : null}
+          </View>
+        }
+        trailing={
+          <View className="flex-row items-center gap-3">
+            {showFollowButton && (
+              <FollowButton
+                userId={resolved.id}
+                username={handle || undefined}
+                size="sm"
+                initiallyFollowing={initiallyFollowing}
+                onFollowChange={onFollowChange}
+              />
+            )}
+            {accessory}
+          </View>
+        }
+      />
+    </View>
+  );
 }
 
 interface ProfileCardSkeletonProps {
@@ -254,10 +268,22 @@ export function ProfileCardSkeleton({
   showDivider = true,
   size = 'md',
 }: ProfileCardSkeletonProps) {
-  return toElement(HStack(Embed(<Skeleton.Circle size={size === 'sm' ? 36 : 44} />), Embed(<Skeleton.Col style={{ flex: 1, gap: 6 }}>
-    <Skeleton.Text style={{ width: 140, fontSize: 16, lineHeight: 20 }} />
-    <Skeleton.Text style={{ width: 100, fontSize: 14, lineHeight: 18 }} />
-  </Skeleton.Col>), Embed(showFollowButton && <Skeleton.Pill size={32} style={{ width: 80 }} />)).padding('vertical', 'sm').padding('horizontal', 'md').frame({ width: 'full' }).align('center').spacing('md').when(Boolean(showDivider), (v) => v.border('border', 'thin', 'bottom')));
+  return (
+    <View
+      className={cn(
+        'w-full flex-row items-center gap-3 py-2',
+        showDivider && 'border-b border-border',
+      )}
+      style={{ paddingHorizontal: 12 }}
+    >
+      <Skeleton.Circle size={size === 'sm' ? 36 : 44} />
+      <Skeleton.Col style={{ flex: 1, gap: 6 }}>
+        <Skeleton.Text style={{ width: 140, fontSize: 16, lineHeight: 20 }} />
+        <Skeleton.Text style={{ width: 100, fontSize: 14, lineHeight: 18 }} />
+      </Skeleton.Col>
+      {showFollowButton && <Skeleton.Pill size={32} style={{ width: 80 }} />}
+    </View>
+  );
 }
 
 interface ProfileCardSkeletonListProps extends ProfileCardSkeletonProps {
@@ -272,13 +298,17 @@ export function ProfileCardSkeletonList({
   showDivider = true,
   size,
 }: ProfileCardSkeletonListProps) {
-  return toElement(VStack(Embed(Array.from({ length: count }, (_, index) => (
-    <ProfileCardSkeleton
-      key={index}
-      size={size}
-      showFollowButton={showFollowButton}
-      // The last row's hairline would double the container's own border.
-      showDivider={showDivider && index < count - 1}
-    />
-  )))).frame({ width: 'full' }));
+  return (
+    <View className="w-full">
+      {Array.from({ length: count }, (_, index) => (
+        <ProfileCardSkeleton
+          key={index}
+          size={size}
+          showFollowButton={showFollowButton}
+          // The last row's hairline would double the container's own border.
+          showDivider={showDivider && index < count - 1}
+        />
+      ))}
+    </View>
+  );
 }

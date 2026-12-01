@@ -12,6 +12,7 @@ import { QUEUE_CAPACITY, QUEUE_METRICS_INTERVAL_MS, QUEUE_METRICS_SCAN_LIMIT } f
 import {
   getAccountErasureQueue,
   getDeliveryQueue,
+  getFollowSyncQueue,
   getInboxQueue,
   getInstagramGraphSyncQueue,
   getMediaMetadataEnrichQueue,
@@ -35,6 +36,7 @@ function allQueues(): Queue[] {
     getAccountErasureQueue(),
     getInstagramGraphSyncQueue(),
     getPostPageEdgePurgeQueue(),
+    getFollowSyncQueue(),
   ].filter((queue) => queue !== null) as Queue[];
 }
 

@@ -1,5 +1,5 @@
 import React, { useCallback } from 'react';
-import { Text, StyleSheet, View, type TextStyle } from 'react-native';
+import { Text, TouchableOpacity, StyleSheet, View, type TextStyle } from 'react-native';
 import { Link } from '@/lib/navigation/router';
 import * as Clipboard from 'expo-clipboard';
 import { toast } from '@oxy.so/bloom/toast';
@@ -11,12 +11,10 @@ import type { BloomSize } from '@oxy.so/bloom/appearance';
 import { AccountBadge } from '@/components/AccountBadge';
 import type { UserNameProps } from '@/components/Profile/types';
 
-import { Embed, RawText, VStack, toElement } from '@oxy.so/bloom-language';
-
 const UserName: React.FC<UserNameProps> = ({
   name,
   handle,
-  trustLevel,
+  trustScore,
   isFederated,
   kind,
   isAgent,
@@ -110,7 +108,13 @@ const UserName: React.FC<UserNameProps> = ({
           ]}
         >
           {isFederated && copyableHandle ? (
-            toElement(VStack(Embed(handleText)).frame({ minWidth: 'none' }).shrink('normal').onPress(handleCopyHandle).pressFade('70'))
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleCopyHandle}
+              style={styles.handleShrink}
+            >
+              {handleText}
+            </TouchableOpacity>
           ) : (
             handleText
           )}
@@ -119,14 +123,16 @@ const UserName: React.FC<UserNameProps> = ({
       );
     } else if (isFederated && copyableHandle) {
       handleLineNode = (
-        toElement(VStack(Embed(<Text
-          className={handleClassName}
-          style={[styles.handle, style?.handle]}
-          numberOfLines={1}
-          ellipsizeMode="tail"
-        >
-          @{handle}
-        </Text>)).onPress(handleCopyHandle).pressFade('70'))
+        <TouchableOpacity activeOpacity={0.7} onPress={handleCopyHandle}>
+          <Text
+            className={handleClassName}
+            style={[styles.handle, style?.handle]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            @{handle}
+          </Text>
+        </TouchableOpacity>
       );
     } else {
       handleLineNode = (
@@ -165,7 +171,7 @@ const UserName: React.FC<UserNameProps> = ({
             onPress?.();
           }}
         >
-          {toElement(RawText(primaryText))}
+          <Text>{primaryText}</Text>
         </Link>
       ) : (
         primaryText
@@ -177,14 +183,14 @@ const UserName: React.FC<UserNameProps> = ({
     <>
       <View className={nameRowClassName} style={styles.nameRow}>
         {primaryText != null && nameText}
-        {/* The trust badge: Bloom draws it from the account's reputation level
-                    (grey at 1 up to the verified blue at 4) and nothing at level 0.
+        {/* The trust badge: Bloom draws it from the account's reputation
+                    percentage (grey blending to the verified blue at 100) and nothing at 0.
                     INERT here, like the fediverse marker: a row's tap is never
                     swallowed by it. Only the account's own profile page opens the
                     explainer, by passing `onExplainTrust`. */}
-        {trustLevel ? (
+        {trustScore ? (
           <TrustBadge
-            level={trustLevel}
+            score={trustScore}
             size={badgeSize}
             onPress={onExplainTrust}
             style={{ transform: [{ translateY: baselineNudge }] }}

@@ -21,11 +21,13 @@ import TestRenderer, { act } from 'react-test-renderer';
  * The native feed used to answer `onEndReached` for an anonymous reader with
  * `signIn()` instead of the next page. With a 1000px draw distance the first
  * page's end is in range after one fling, so the SDK sign-in sheet opened by
- * itself over public browse (found measuring #1103 on a Pixel 8a). Web never
- * did this; the footer's tap is the only sign-in affordance on both.
+ * itself over public browse (found measuring #1103 on a Pixel 8a).
  */
 
-const mockList: { onEndReached?: () => void } = {};
+const mockList: {
+  onEndReached?: () => void;
+  ListFooterComponent?: React.ReactElement | null;
+} = {};
 const mockLoadMore = jest.fn();
 const mockSignIn = jest.fn(() => Promise.resolve());
 const mockAuth = { authenticated: false };
@@ -74,10 +76,15 @@ jest.mock('@shopify/flash-list', () => {
   const { View: RNView } = require('react-native') as typeof import('react-native');
   const FlashList = React_.forwardRef<
     unknown,
-    { children?: React.ReactNode; onEndReached?: () => void }
+    {
+      children?: React.ReactNode;
+      onEndReached?: () => void;
+      ListFooterComponent?: React.ReactElement | null;
+    }
   >((props, ref) => {
     React_.useImperativeHandle(ref, () => ({ scrollToOffset: () => undefined }));
     mockList.onEndReached = props.onEndReached;
+    mockList.ListFooterComponent = props.ListFooterComponent;
     return React_.createElement(RNView, null, props.children);
   });
   FlashList.displayName = 'MockFlashList';
@@ -155,7 +162,7 @@ jest.mock('@oxy.so/bloom/video-playback', () => ({
  * ships ESM this transform does not take.
  */
 jest.mock('../feedRows', () => ({
-  buildFeedRows: () => [],
+  buildFeedRows: () => [{ kind: 'post', key: 'post' }],
   renderFeedRow: () => null,
   feedRowKey: (row: { key?: string }) => row.key ?? 'row',
   feedRowType: () => 'post',
@@ -191,6 +198,7 @@ describe('reaching the end of a page', () => {
   it('loads the next page for an anonymous reader and never opens sign-in', () => {
     mockAuth.authenticated = false;
     mount();
+    expect(mockList.ListFooterComponent).toBeNull();
     act(() => {
       mockList.onEndReached?.();
     });

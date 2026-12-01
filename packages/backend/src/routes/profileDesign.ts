@@ -8,6 +8,7 @@ import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { logger } from '../utils/logger';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
+import { loadPublicReputationTotal } from '../services/accounts/publicReputationTotal';
 import { isAccountErased } from '../services/accounts/accountErasure/erasedAccounts';
 
 const router = Router();
@@ -23,6 +24,11 @@ interface PublicProfileDesignResponse {
   postsCount?: number;
   boostsCount?: number;
   repliesCount?: number;
+  /**
+   * Oxy's public reputation total, beside the counts so the profile's stats
+   * arrive together. Omitted when there is none yet or Oxy did not answer.
+   */
+  reputationTotal?: number;
   profileHeaderImage?: string;
   profileMedia?: ProfileMedia;
   privacy?: {
@@ -57,12 +63,13 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
       return sendErrorResponse(res, 400, 'Bad Request', validationError);
     }
 
-    // The three reads are independent, so they start together. The profile
-    // facts are only READ ahead of the decisions below: they are awaited — and
+    // The reads are independent, so they start together. The profile facts and
+    // the reputation total are only READ ahead of the decisions below: they are awaited — and
     // anything from them sent, or any failure of theirs surfaced — only once the
     // erasure and access checks have passed.
     const factsRead = loadPublicProfileFacts(userId);
     factsRead.catch(() => undefined);
+    const reputationRead = loadPublicReputationTotal(userId);
     const [erased, doc] = await Promise.all([isAccountErased(userId), loadUserSettings(userId)]);
 
     // An account Oxy told us was deleted has no profile to describe. Without this
@@ -87,11 +94,12 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     // User has access - return full profile design data with privacy info
     const response = extractPublicProfileData(doc, userId) as PublicProfileDesignResponse;
 
-    const { counts, remote } = await factsRead;
+    const [{ counts, remote }, reputationTotal] = await Promise.all([factsRead, reputationRead]);
 
     response.postsCount = counts.postsCount;
     response.boostsCount = counts.boostsCount;
     response.repliesCount = counts.repliesCount;
+    if (reputationTotal !== undefined) response.reputationTotal = reputationTotal;
     if (remote) response.remote = remote;
 
     // Report the same resolved policy used by the access check, including the

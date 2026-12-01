@@ -5,7 +5,7 @@ import { DeckAddPanel } from '@/components/deck/DeckAddPanel';
 import { useDeckSettings, deckRouteForSource } from '@/components/deck/deckSettings';
 import { isDefaultLeadingDeckPanel } from '@/components/deck/deckEntry';
 import { useLayoutEffect } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { ExperimentalStack, Slot, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
@@ -45,8 +45,6 @@ import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
 
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 
-import { VStack, toElement } from '@oxy.so/bloom-language';
-
 const IS_WEB = Platform.OS === 'web';
 
 function KeyboardShortcutsHost() {
@@ -57,8 +55,13 @@ function KeyboardShortcutsHost() {
 export default function AppLayout() {
   const { t } = useTranslation();
   useDeckSync();
-  const sidebar = useMentionSidebar();
   const { selectTab } = useTabPager();
+  const composeAction = {
+    icon: RiQuillPenLine,
+    label: t('sidebar.compose'),
+    onPress: () => selectTab('write'),
+  };
+  const sidebar = useMentionSidebar(composeAction);
   const activeDeckPanel = useDeckSettings((state) => state.activePanel);
   const deckRevealPanel = useDeckSettings((state) => state.revealPanel);
   const deckViewer = useDeckSettings((state) => state.viewer);
@@ -226,11 +229,11 @@ export default function AppLayout() {
           presentation="framed"
           drawer="reveal"
           sidebar={sidebar}
-          // The sidebar's compose row and the bar's FAB: the composer page.
+          // The bottom bar's icon-only action opens the same composer page as the sidebar.
           primaryAction={{
-            icon: RiQuillPenLine,
-            accessibilityLabel: t('sidebar.compose'),
-            onPress: () => selectTab('write'),
+            icon: composeAction.icon,
+            accessibilityLabel: composeAction.label,
+            onPress: composeAction.onPress,
           }}
           header={null}
           gutter={8}
@@ -283,7 +286,11 @@ export default function AppLayout() {
                   resizable: false,
                   content: (
                     <>
-                      {toElement(VStack().position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).allowsHitTesting('children').ref(registerPanelSurface))}
+                      <View
+                        style={StyleSheet.absoluteFill}
+                        pointerEvents="box-none"
+                        ref={registerPanelSurface}
+                      />
                       {centerContent}
                     </>
                   ),

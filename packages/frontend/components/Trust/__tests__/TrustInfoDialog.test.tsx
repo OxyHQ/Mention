@@ -16,7 +16,7 @@ import TestRenderer, { type ReactTestRenderer } from 'react-test-renderer';
  * to render its content unconditionally turns that assertion red.
  */
 
-const mockTranslate = jest.fn((key: string, values?: { level?: number }) => {
+const mockTranslate = jest.fn((key: string, values?: { score?: number }) => {
   const catalog: Record<string, unknown> = require('@/locales/en.json');
   const resolved = key
     .split('.')
@@ -26,9 +26,9 @@ const mockTranslate = jest.fn((key: string, values?: { level?: number }) => {
       catalog,
     );
   if (typeof resolved !== 'string') return `MISSING_I18N_KEY:${key}`;
-  return values?.level === undefined
+  return values?.score === undefined
     ? resolved
-    : resolved.replace('{{level}}', String(values.level));
+    : resolved.replace('{{score}}', String(values.score));
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
@@ -156,7 +156,7 @@ describe('the trust explainer host', () => {
     expect(mockTranslate).not.toHaveBeenCalled();
   });
 
-  it('navigates the explanation, shows the account level and earning rules, and resets on reopen', () => {
+  it('navigates the explanation, shows the account score and earning rules, and resets on reopen', () => {
     const renderer = mount();
 
     const press = (label: string) => {
@@ -169,14 +169,14 @@ describe('the trust explainer host', () => {
     const content = () => JSON.stringify(renderer.toJSON());
 
     TestRenderer.act(() => {
-      showTrustInfo({ level: 3 });
+      showTrustInfo({ score: 30 });
     });
 
     expect(content()).toContain(COPY.meaning);
-    expect(content()).not.toContain(COPY.levels);
+    expect(content()).not.toContain(COPY.scale);
     press(enStrings.welcome.next);
 
-    expect(content()).toContain(COPY.thisAccount.replace('{{level}}', '3'));
+    expect(content()).toContain(COPY.thisAccount.replace('{{score}}', '30'));
     expect(content()).toContain(COPY.noBadge);
     press(enStrings.common.back);
     expect(content()).toContain(COPY.meaning);

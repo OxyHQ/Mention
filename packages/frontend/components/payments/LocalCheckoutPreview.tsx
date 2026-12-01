@@ -8,11 +8,12 @@ import {
 } from '@/lib/payments/merchantInstallmentPreview';
 import { useCheckoutFeedback } from '@/hooks/useCheckoutFeedback';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import { useSticker } from '@oxy.so/stickers/react';
-import { EmptyStateSticker } from '@/components/common/EmptyStateSticker';
-import { EMPTY_STATE_STICKERS } from '@/lib/stickers';
+import { EmptyState, EmptyStateArt } from '@/components/common/EmptyState';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { Image as ShapeImage } from '@oxy.so/bloom/shapes';
+import { Text } from '@oxy.so/bloom/typography';
+import { Dialog } from '@oxy.so/bloom/dialog';
 import { useTranslation } from 'react-i18next';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
 import type { PlusCadence } from '@/lib/payments/plusCheckout';
@@ -33,9 +34,6 @@ import type {
   PreviewOutcome,
 } from '@/lib/payments/checkoutPreview';
 import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry';
-
-import { Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
-import { Dialog as LDialog } from '@oxy.so/bloom-language/overlays';
 
 /** Local memory-only adapter. This file deliberately has no payment, storage or entitlement APIs. */
 export function LocalCheckoutPreview({
@@ -60,9 +58,6 @@ export function LocalCheckoutPreview({
   merchantInstallmentPreferences?: MerchantInstallmentPreferences;
   previewInstallmentDecision?: 'available' | 'pending' | 'rejected' | 'unavailable';
 } & CheckoutAuthorization) {
-  // Warm the shared catalogue cache while reviewing; completion never waits for artwork.
-  useSticker(EMPTY_STATE_STICKERS.checkoutSuccess);
-  useSticker(EMPTY_STATE_STICKERS.checkoutFailure);
   const { offer, loading, failed } = usePlusOffer(cadence);
   const [reviewedOffer, setReviewedOffer] = useState(offer);
   useEffect(() => {
@@ -240,9 +235,21 @@ export function LocalCheckoutPreview({
         }
       : reviewedOffer;
   if (!displayOffer?.price && scenario !== 'physical')
-    return toElement(LDialog(VStack(LText(t(
-      loading ? 'common.loading' : failed ? 'plus.payment.failed' : 'plus.payment.notReady',
-    ))).padding('all', 'xl').spacing('lg')).presentAt('bottom').detached().panelFrame({ maxWidth: '540' }).presented([true, () => close()]));
+    return (
+      <Dialog open onClose={close} placement="bottom" detached panelStyle={{ maxWidth: 540 }}>
+        {loading ? (
+          <View style={{ padding: 20 }}>
+            <Text>{t('common.loading')}</Text>
+          </View>
+        ) : (
+          <EmptyState
+            compact
+            illustration={failed ? 'unavailable' : 'commerce'}
+            title={t(failed ? 'plus.payment.failed' : 'plus.payment.notReady')}
+          />
+        )}
+      </Dialog>
+    );
   const price = displayOffer?.price;
 
   const request: CheckoutRequest =
@@ -721,9 +728,9 @@ export function LocalCheckoutPreview({
       }
       resultIllustration={
         step === 'success' ? (
-          <EmptyStateSticker name="checkoutSuccess" />
+          <EmptyStateArt name="commerce" />
         ) : step === 'failure' ? (
-          <EmptyStateSticker name="checkoutFailure" />
+          <EmptyStateArt name="unavailable" />
         ) : undefined
       }
       request={request}

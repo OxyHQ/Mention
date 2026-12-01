@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/lib/i18n';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
+import { Button } from '@oxy.so/bloom/button';
 import { RiCheckboxCircleFill } from '@oxy.so/bloom/icons/RiCheckboxCircleFill';
 import { RiCloseCircleLine } from '@oxy.so/bloom/icons/RiCloseCircleLine';
 import { useSurfaceFill, tokens } from '@oxy.so/bloom/styles';
@@ -18,10 +19,9 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { notificationSubjectHref } from '@/utils/notificationRoute';
 import type { User } from '@oxy.so/core';
-import type { TrustLevel } from '@oxy.so/contracts';
 import type { PostUser } from '@mention/shared-types';
-import UserName from '../UserName';
 
+import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
 import { AccountBadge } from '@/components/AccountBadge';
@@ -49,8 +49,7 @@ import { cn } from '@/lib/utils';
 import { createLogger } from '@oxy.so/core/logger';
 import { useStorePost } from '@/hooks/useStorePost';
 import { useImageTransition } from '@/hooks/useImageTransition';
-import { trustLevelOf } from '@/utils/trustLevel';
-import { Button as LButton, Embed, HStack, Icon, RawText, Text as LText, VStack, toElement } from '@oxy.so/bloom-language';
+import { trustScoreOf } from '@/utils/trustScore';
 
 const logger = createLogger('NotificationItem');
 
@@ -96,7 +95,7 @@ interface ResolvedActor {
   /** Normalized handle (no leading `@`) for profile routing + the muted line. */
   handle?: string;
   avatar?: string | null;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   isFederated: boolean;
   /** Oxy account kind, so a channel actor carries the channel marker. */
   kind?: PostUser['kind'];
@@ -119,7 +118,7 @@ type CachedIdentity = Partial<
     | 'username'
     | 'name'
     | 'avatar'
-    | 'trustLevel'
+    | 'trustScore'
     | 'isFederated'
     | 'instance'
     | 'federation'
@@ -157,7 +156,7 @@ function isOptional(value: unknown, type: 'boolean' | 'string' | 'object' | 'num
 /** Whether a held record's loosely typed fields are what this row reads them as. */
 function isCachedIdentity(record: HeldUser): record is HeldUser & CachedIdentity {
   return (
-    isOptional(record.trustLevel, 'number') &&
+    isOptional(record.trustScore, 'number') &&
     isOptional(record.isFederated, 'boolean') &&
     isOptional(record.instance, 'string') &&
     isOptional(record.federation, 'object') &&
@@ -204,7 +203,7 @@ function mergeActor(
     username,
     handle: normalizedHandle(username, cached),
     avatar: cached?.avatar ?? actor?.avatar ?? undefined,
-    trustLevel: trustLevelOf(cached),
+    trustScore: trustScoreOf(cached),
     isFederated: cached?.isFederated === true,
     kind: cached?.kind ?? actor?.kind,
     character: cached && Object.hasOwn(cached, 'character') ? cached.character : actor?.character,
@@ -305,14 +304,40 @@ const AvatarStrip: React.FC<{ actors: ResolvedActor[]; totalActors: number }> = 
 }) => {
   const shown = actors.slice(0, COLLAPSED_STRIP_LIMIT);
   const extra = totalActors - shown.length;
-  return toElement(HStack(Embed(shown.map((actor, index) => (
-    toElement(VStack(VStack(Embed(<AccountAvatar
-      account={actor}
-      source={actor.avatar}
-      size={STACK_AVATAR_SIZE}
-      variant={MEDIA_VARIANT_AVATAR}
-    />)).border('background', 'thick').corner('infinite')).zIndex(shown.length - index).when(index > 0, (v) => v.margin('left', '-sm')), actor.id ?? `slot-${index}`)
-  ))), extra > 0 ? VStack(VStack(RawText('+', extra).foreground('onPrimary').font('9').weight('bold')).frame({ width: '28', height: '28' }).background('primary').border('background', 'thick').corner('infinite').align('center').justify('center')).margin('left', '-sm') : null).align('center'));
+  return (
+    <View className="flex-row items-center">
+      {shown.map((actor, index) => (
+        // `zIndex` is the only per-item dynamic value (stack order) — everything
+        // else is NativeWind. The -8px overlap for every avatar after the first
+        // is `-ml-2`.
+        <View
+          // Position, not identity: an actor with no id shares `undefined` with
+          // every other, and two such actors in one strip would collide on the
+          // key. The strip is a fixed slice of a stable array, so the index IS
+          // the stable identity here.
+          key={actor.id ?? `slot-${index}`}
+          className={cn(index > 0 && '-ml-2')}
+          style={{ zIndex: shown.length - index }}
+        >
+          <View className="border-2 border-background rounded-full">
+            <AccountAvatar
+              account={actor}
+              source={actor.avatar}
+              size={STACK_AVATAR_SIZE}
+              variant={MEDIA_VARIANT_AVATAR}
+            />
+          </View>
+        </View>
+      ))}
+      {extra > 0 ? (
+        <View className="-ml-2">
+          <View className="w-7 h-7 rounded-full border-2 bg-primary border-background items-center justify-center">
+            <Text className="text-primary-foreground text-[9px] font-bold">+{extra}</Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
 };
 
 const ACTION_ICON_SIZE = 20;
@@ -534,7 +559,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
             ? [
                 {
                   icon: (
-                    toElement(Icon(RiCheckDoubleLine).size('md').foreground('muted'))
+                    <RiCheckDoubleLine
+                      width={ACTION_ICON_SIZE}
+                      height={ACTION_ICON_SIZE}
+                      fill={theme.colors.textSecondary}
+                    />
                   ),
                   label: t('notification.mark_read', { defaultValue: 'Mark as read' }),
                   onPress: () => onMarkAsRead(item.notificationIds, intent),
@@ -544,7 +573,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
           [
             {
               icon: (
-                toElement(Icon(RiDeleteBinLine).size('md').foreground('error'))
+                <RiDeleteBinLine
+                  width={ACTION_ICON_SIZE}
+                  height={ACTION_ICON_SIZE}
+                  fill={theme.colors.error}
+                />
               ),
               label: t('notification.delete', { defaultValue: 'Delete' }),
               color: theme.colors.error,
@@ -706,41 +739,57 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
       {showStrip ? <AvatarStrip actors={resolvedActors} totalActors={item.totalActors} /> : null}
 
       {/* Byline: bold name + muted @handle + federated badge + "· time". */}
-      {toElement(HStack(/* Same hover target as a post byline. Only for a SINGLE actor: a
-                        grouped byline reads "Alice, Bob and 3 more", so previewing one
-                        of them from the whole phrase would be arbitrary. */ Embed(<ProfileHoverCard
-        username={isSingleActor ? resolvedPrimary.handle : undefined}
-        style={{ minWidth: 0 }}
-      >
-        {toElement(HStack(Embed(<UserName
-          name={bylineName}
-          trustLevel={isSingleActor ? resolvedPrimary.trustLevel : undefined}
-          style={{ container: { flexShrink: 0 } }}
-        />), Embed(showHandleLine ? (
-          <Text
-            className="text-muted-foreground text-[15px] leading-5"
-            style={{ flexShrink: 10, minWidth: 0 }}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {` @${resolvedPrimary.handle}`}
+      <View className="flex-row items-end gap-2">
+        {/* Same hover target as a post byline. Only for a SINGLE actor: a
+                  grouped byline reads "Alice, Bob and 3 more", so previewing one
+                  of them from the whole phrase would be arbitrary. */}
+        <ProfileHoverCard
+          username={isSingleActor ? resolvedPrimary.handle : undefined}
+          style={{ minWidth: 0 }}
+        >
+          <View className="flex-row items-end flex-shrink min-w-0">
+            <UserName
+              name={bylineName}
+              trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
+              style={{ container: { flexShrink: 0 } }}
+            />
+            {showHandleLine ? (
+              <Text
+                className="text-muted-foreground text-[15px] leading-5"
+                style={{ flexShrink: 10, minWidth: 0 }}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {` @${resolvedPrimary.handle}`}
+              </Text>
+            ) : null}
+            {isSingleActor ? (
+              <AccountBadge
+                isFederated={resolvedPrimary.isFederated}
+                kind={resolvedPrimary.kind}
+                size={13}
+                containerClassName="self-center ml-1"
+              />
+            ) : null}
+          </View>
+        </ProfileHoverCard>
+        {timeLabel ? (
+          <Text className="text-muted-foreground text-[15px] leading-5 shrink-0 web:whitespace-nowrap">
+            {'·'} {timeLabel}
           </Text>
-        ) : null), Embed(isSingleActor ? (
-          <AccountBadge
-            isFederated={resolvedPrimary.isFederated}
-            kind={resolvedPrimary.kind}
-            size={13}
-            containerClassName="self-center ml-1"
-          />
-        ) : null)).frame({ minWidth: 'none' }).align('end').shrink('normal'))}
-      </ProfileHoverCard>), timeLabel ? RawText('·', ' ', timeLabel).foreground('muted').font('md').leading('20px').shrink('never').when('web', (v) => v.noWrap()) : null).align('end').spacing('sm'))}
+        ) : null}
+      </View>
 
       {channelText ? (
-        toElement(RawText(channelText).foreground('muted').font('sm').leading('16px').lines(1))
+        <Text className="text-muted-foreground text-[13px] leading-4" numberOfLines={1}>
+          {channelText}
+        </Text>
       ) : null}
 
       {actionText ? (
-        toElement(RawText(actionText).foreground('muted').font('md').leading('20px').lines(2))
+        <Text className="text-muted-foreground text-[15px] leading-5" numberOfLines={2}>
+          {actionText}
+        </Text>
       ) : null}
 
       {previewText ? <NotificationPreview text={previewText} /> : null}
@@ -782,72 +831,168 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   const rowContent = (
     <>
       <SubtleHover />
-      {toElement(VStack(HStack(/* Avatar column: avatar + themed action-badge overlay. */ Embed(separateGestures ? (
-        <Pressable
-          className="relative mr-3"
-          onPress={handlePress}
-          onLongPress={handleLongPress}
-          accessible={false}
-          tabIndex={-1}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
+      <View className="px-3" pointerEvents={separateGestures ? 'box-none' : undefined}>
+        <View
+          className="flex-row items-start justify-between"
+          pointerEvents={separateGestures ? 'box-none' : undefined}
         >
-          {avatarContent}
-        </Pressable>
-      ) : (
-        toElement(VStack(Embed(avatarContent)).margin('right', 'md'))
-      )), /* Content column — mirrors PostHeader's flex-1 name/handle/time byline
-                    plus the muted action phrase and the text preview. */ VStack(Embed(separateGestures ? (
-        <Pressable
-          className="gap-1"
-          onPress={handlePress}
-          onLongPress={handleLongPress}
-          accessible={false}
-          tabIndex={-1}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          {mainContent}
-        </Pressable>
-      ) : (
-        mainContent
-      )), isGroup && item.expandable ? VStack(expanded ? VStack(Embed(resolvedActors.map((actor, index) => (
-        <ProfileHoverCard key={actor.id ?? `slot-${index}`} username={actor.handle}>
-          {toElement(HStack(Embed(<AccountAvatar
-            account={actor}
-            source={actor.avatar}
-            size={STACK_AVATAR_SIZE}
-            variant={MEDIA_VARIANT_AVATAR}
-          />), Embed(<UserName name={actorLabel(actor, someone)} variant="small" />)).align('center').spacing('sm').onPress((event) => {
-            event.stopPropagation();
-            openActorProfile(actor);
-          }).role('button'))}
-        </ProfileHoverCard>
-      )))).spacing('sm') : null, VStack(RawText(expanded
-        ? t('notification.group.showLess', { defaultValue: 'Show less' })
-        : t('notification.group.showAll', { defaultValue: 'Show all' })).foreground('primary').font('14').leading('20px').weight('semibold')).onPress((event) => {
-        event.stopPropagation();
-        toggleExpanded();
-      }).hitSlop('md').role('button')).margin('top', 'xs').spacing('sm') : null, /* Accept/Decline are shown ONLY while the invite is genuinely pending.
-                      Once the viewer has responded, the row shows a resolved label
-                      instead — so a handled invite is never actionable again. */ isCollabInvite && collabInvitePending ? HStack(LButton(LText(t('collab.accept', { defaultValue: 'Accept' }))).onPress(openAcceptSheet).disabled(actionLoading).stopPropagation().grow(), LButton(LText(t('collab.decline', { defaultValue: 'Decline' }))).style('subtle').tint('neutral').stopPropagation().onPress(() => {
-        const intent = captureIntent();
-        if (intent) void runDecline(intent);
-      }).disabled(actionLoading).grow()).spacing('sm').margin('top', 'sm') : null, isCollabInvite && collabAccepted ? HStack(Icon(RiCheckboxCircleFill).size('sm').foreground('success'), RawText(t('collab.youAccepted', { defaultValue: 'You accepted' })).foreground('muted').font('md').leading('20px')).align('center').spacing('6').margin('top', 'xs').allowsHitTesting(separateGestures ? false : undefined) : null, isCollabInvite && collabDeclined ? HStack(Icon(RiCloseCircleLine).size('sm').foreground('muted'), RawText(t('collab.youDeclined', { defaultValue: 'You declined' })).foreground('muted').font('md').leading('20px')).align('center').spacing('6').margin('top', 'xs').allowsHitTesting(separateGestures ? false : undefined) : null).flex('1').spacing('xs').allowsHitTesting(separateGestures ? 'children' : undefined), /* Trailing media chip — a compact square still of the post's first
-                    image, mirroring the feed's thumb variant. Decorative: the row's
-                    own accessibilityLabel already describes the notification. */ Embed(thumbnailUrl ? (
-        <Image
-          source={{ uri: thumbnailUrl }}
-          className="bg-muted self-center ml-3 rounded-lg"
-          style={{ width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE }}
-          contentFit="cover"
-          transition={imageFade}
-          cachePolicy="memory-disk"
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-          pointerEvents={separateGestures ? 'none' : undefined}
-        />
-      ) : null), hasUnread ? VStack().frame({ width: 'sm', height: 'sm' }).background('primary').corner('infinite').alignSelf('center').margin('left', 'sm').allowsHitTesting(separateGestures ? false : undefined) : null).align('start').justify('between').allowsHitTesting(separateGestures ? 'children' : undefined)).padding('horizontal', 'md').allowsHitTesting(separateGestures ? 'children' : undefined))}
+          {/* Avatar column: avatar + themed action-badge overlay. */}
+          {separateGestures ? (
+            <Pressable
+              className="relative mr-3"
+              onPress={handlePress}
+              onLongPress={handleLongPress}
+              accessible={false}
+              tabIndex={-1}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              {avatarContent}
+            </Pressable>
+          ) : (
+            <View className="relative mr-3">{avatarContent}</View>
+          )}
+
+          {/* Content column — mirrors PostHeader's flex-1 name/handle/time byline
+              plus the muted action phrase and the text preview. */}
+          <View className="flex-1 gap-1" pointerEvents={separateGestures ? 'box-none' : undefined}>
+            {separateGestures ? (
+              <Pressable
+                className="gap-1"
+                onPress={handlePress}
+                onLongPress={handleLongPress}
+                accessible={false}
+                tabIndex={-1}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {mainContent}
+              </Pressable>
+            ) : (
+              mainContent
+            )}
+
+            {isGroup && item.expandable ? (
+              <View className="mt-1 gap-2">
+                {expanded ? (
+                  <View className="gap-2">
+                    {resolvedActors.map((actor, index) => (
+                      <ProfileHoverCard key={actor.id ?? `slot-${index}`} username={actor.handle}>
+                        <Pressable
+                          onPress={(event) => {
+                            event.stopPropagation();
+                            openActorProfile(actor);
+                          }}
+                          className="flex-row items-center gap-2"
+                          accessibilityRole="button"
+                        >
+                          <AccountAvatar
+                            account={actor}
+                            source={actor.avatar}
+                            size={STACK_AVATAR_SIZE}
+                            variant={MEDIA_VARIANT_AVATAR}
+                          />
+                          <UserName name={actorLabel(actor, someone)} variant="small" />
+                        </Pressable>
+                      </ProfileHoverCard>
+                    ))}
+                  </View>
+                ) : null}
+                <Pressable
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    toggleExpanded();
+                  }}
+                  hitSlop={tokens.hitSlop.md}
+                  accessibilityRole="button"
+                >
+                  <Text className="text-primary text-sm font-semibold">
+                    {expanded
+                      ? t('notification.group.showLess', { defaultValue: 'Show less' })
+                      : t('notification.group.showAll', { defaultValue: 'Show all' })}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+
+            {/* Accept/Decline are shown ONLY while the invite is genuinely pending.
+                Once the viewer has responded, the row shows a resolved label
+                instead — so a handled invite is never actionable again. */}
+            {isCollabInvite && collabInvitePending ? (
+              <View className="flex-row gap-2 mt-2">
+                <Button
+                  style={{ flex: 1 }}
+                  onPress={openAcceptSheet}
+                  disabled={actionLoading}
+                  stopPropagation
+                >
+                  {t('collab.accept', { defaultValue: 'Accept' })}
+                </Button>
+                <Button
+                  appearance="subtle"
+                  tone="neutral"
+                  style={{ flex: 1 }}
+                  stopPropagation
+                  onPress={() => {
+                    const intent = captureIntent();
+                    if (intent) void runDecline(intent);
+                  }}
+                  disabled={actionLoading}
+                >
+                  {t('collab.decline', { defaultValue: 'Decline' })}
+                </Button>
+              </View>
+            ) : null}
+
+            {isCollabInvite && collabAccepted ? (
+              <View
+                className="flex-row items-center gap-1.5 mt-1"
+                pointerEvents={separateGestures ? 'none' : undefined}
+              >
+                <RiCheckboxCircleFill width={16} height={16} fill={theme.colors.success} />
+                <Text className="text-muted-foreground text-[15px] leading-5">
+                  {t('collab.youAccepted', { defaultValue: 'You accepted' })}
+                </Text>
+              </View>
+            ) : null}
+
+            {isCollabInvite && collabDeclined ? (
+              <View
+                className="flex-row items-center gap-1.5 mt-1"
+                pointerEvents={separateGestures ? 'none' : undefined}
+              >
+                <RiCloseCircleLine width={16} height={16} fill={theme.colors.textSecondary} />
+                <Text className="text-muted-foreground text-[15px] leading-5">
+                  {t('collab.youDeclined', { defaultValue: 'You declined' })}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Trailing media chip — a compact square still of the post's first
+              image, mirroring the feed's thumb variant. Decorative: the row's
+              own accessibilityLabel already describes the notification. */}
+          {thumbnailUrl ? (
+            <Image
+              source={{ uri: thumbnailUrl }}
+              className="bg-muted self-center ml-3 rounded-lg"
+              style={{ width: THUMBNAIL_SIZE, height: THUMBNAIL_SIZE }}
+              contentFit="cover"
+              transition={imageFade}
+              cachePolicy="memory-disk"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              pointerEvents={separateGestures ? 'none' : undefined}
+            />
+          ) : null}
+          {hasUnread ? (
+            <View
+              className="w-2 h-2 rounded-full bg-primary self-center ml-2"
+              pointerEvents={separateGestures ? 'none' : undefined}
+            />
+          ) : null}
+        </View>
+      </View>
     </>
   );
   const rowClass = cn('group w-full border-b border-border py-3', hasUnread && 'bg-primary/5');
@@ -855,7 +1000,13 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   if (separateGestures) {
     return (
       <View className={rowClass} style={rowStyle}>
-        {toElement(VStack().position({ top: 'none', right: 'none', bottom: 'none', left: 'none' }).onPress(handlePress).onLongPress(handleLongPress).role('button').label(accessibilityLabel))}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={handlePress}
+          onLongPress={handleLongPress}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+        />
         {rowContent}
       </View>
     );

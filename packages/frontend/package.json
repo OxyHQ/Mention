@@ -37,7 +37,7 @@
   "jest": {
     "preset": "jest-expo",
     "transform": {
-      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|utils[/\\\\]notifications\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
+      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|emptyStateIllustrations|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|components[/\\\\](?:Fediverse|Trust)[/\\\\](?:Fediverse|Trust)InfoDialog\\.tsx|utils[/\\\\]notifications\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
       "\\.bloom$": "<rootDir>/test-support/bloomTransform.js"
     },
     "moduleFileExtensions": [

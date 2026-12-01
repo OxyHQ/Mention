@@ -1,16 +1,17 @@
 import { useScreenBack } from '@oxy.so/bloom/screen';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { View } from 'react-native';
+import { EmptyState } from '@/components/common/EmptyState';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
+import { PageHeader } from '@oxy.so/bloom/page-header';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 
 import { customFeedsService } from '@/services/customFeedsService';
 import FeedBuilder from '@/components/feeds/LazyFeedBuilder';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-
-import { Embed, Header, RawText, VStack, toElement } from '@oxy.so/bloom-language';
 
 /**
  * Edit an existing custom feed (owner only). Loads the feed, re-verifies
@@ -19,26 +20,66 @@ import { Embed, Header, RawText, VStack, toElement } from '@oxy.so/bloom-languag
  */
 function EditFeedScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const feedId = String(id);
+  const feedId = Array.isArray(id) ? (id[0] ?? '') : (id ?? '');
   const { t } = useTranslation();
   const back = useScreenBack();
   const { user, isAuthResolved, canUsePrivateApi } = useAuth();
 
-  const { data: feed, isLoading } = useQuery({
+  const {
+    data: feed,
+    isError,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: viewerQueryKeys.customFeed(user?.id, feedId),
     enabled: Boolean(feedId) && canUsePrivateApi,
     queryFn: () => customFeedsService.get(feedId),
   });
 
-  const notReady = !isAuthResolved || (canUsePrivateApi && (isLoading || !feed));
+  const notReady = !isAuthResolved || (canUsePrivateApi && isLoading);
   const isOwner = Boolean(user?.id && feed?.ownerOxyUserId === user.id);
 
   if (notReady) {
-    return toElement(VStack(Header(t('feeds.builder.editTitle')).onBack(back).backLabel(t('common.back', { defaultValue: 'Back' })).inPage(), Embed(<FormSkeleton />)).flex('1'));
+    return (
+      <View className="flex-1">
+        <PageHeader
+          title={t('feeds.builder.editTitle')}
+          onBack={back}
+          backLabel={t('common.back', { defaultValue: 'Back' })}
+        />
+        <FormSkeleton />
+      </View>
+    );
   }
 
   if (!feed || !isOwner) {
-    return toElement(VStack(Header(t('feeds.builder.editTitle')).onBack(back).backLabel(t('common.back', { defaultValue: 'Back' })).inPage(), VStack(RawText(t('feeds.builder.notAllowed', { defaultValue: "You can't edit this feed." })).font('16').leading('normal').textAlign('center').foreground('muted')).padding('horizontal', '3xl').flex('1').align('center').justify('center')).flex('1'));
+    return (
+      <View className="flex-1">
+        <PageHeader
+          title={t('feeds.builder.editTitle')}
+          onBack={back}
+          backLabel={t('common.back', { defaultValue: 'Back' })}
+        />
+        <View className="flex-1 items-center justify-center px-8">
+          {isError ? (
+            <EmptyState
+              error={{
+                title: t('common.error'),
+                message: t('common.tryAgain', { defaultValue: 'Please try again.' }),
+                onRetry: async () => {
+                  await refetch();
+                },
+              }}
+            />
+          ) : (
+            <EmptyState
+              illustration="privacy"
+              title={t('feeds.builder.notAllowed', { defaultValue: "You can't edit this feed." })}
+            />
+          )}
+        </View>
+      </View>
+    );
   }
 
   return <FeedBuilder feedId={feedId} initialFeed={feed} />;

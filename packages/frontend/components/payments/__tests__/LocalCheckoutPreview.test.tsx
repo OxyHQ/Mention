@@ -12,7 +12,10 @@ jest.mock('@/hooks/useCheckoutFeedback', () => ({
 }));
 jest.mock('@/components/ui/AccountAvatar', () => ({ AccountAvatar: () => null }));
 jest.mock('@oxy.so/stickers/react', () => ({ useSticker: jest.fn() }));
-jest.mock('@/components/common/EmptyStateSticker', () => ({ EmptyStateSticker: () => null }));
+jest.mock('@/components/common/EmptyState', () => ({
+  EmptyState: 'EmptyState',
+  EmptyStateArt: 'EmptyStateArt',
+}));
 jest.mock('../LocalCheckoutCardEntry', () => ({ LocalCheckoutCardEntry: () => null }));
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
   PeableCheckoutSheet: (props: PeableCheckoutSheetProps) => {
@@ -135,7 +138,7 @@ it('simulates completion only after required details and honors optional authori
   expect(mockContent.resultIllustration).toBeUndefined();
   act(() => jest.advanceTimersByTime(1000));
   expect(mockContent.step).toBe('success');
-  expect(mockContent.resultIllustration).toMatchObject({ props: { name: 'checkoutSuccess' } });
+  expect(mockContent.resultIllustration).toMatchObject({ props: { name: 'commerce' } });
 });
 it('does not update after a pending authorization resolves following dismissal', async () => {
   let finish: ((value: 'authorized') => void) | undefined;
@@ -187,7 +190,7 @@ it('keeps failures open for retry and cancels completion when navigating away', 
   await act(async () => mockContent.onAuthorize());
   act(() => jest.advanceTimersByTime(1000));
   expect(mockContent.step).toBe('failure');
-  expect(mockContent.resultIllustration).toMatchObject({ props: { name: 'checkoutFailure' } });
+  expect(mockContent.resultIllustration).toMatchObject({ props: { name: 'unavailable' } });
   act(() => jest.advanceTimersByTime(10000));
   expect(mockClose).not.toHaveBeenCalled();
   act(() => renderer.unmount());

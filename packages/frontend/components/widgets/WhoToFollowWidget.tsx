@@ -1,6 +1,7 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { Button } from '@oxy.so/bloom/button';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import React, { useMemo, useCallback } from 'react';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from '@/lib/navigation/router';
 import {
@@ -13,8 +14,6 @@ import { useCachedUserSnapshot } from '@/hooks/useCachedUser';
 import { useRecommendations } from '@/hooks/useRecommendations';
 import type { ProfileData } from '@/lib/recommendations';
 
-import { Button as LButton, Embed, Text, VStack, toElement } from '@oxy.so/bloom-language';
-
 const MAX_DISPLAY_USERS = 5;
 /** Height of the small plain "Show more" button (Bloom `Button size="sm"`). */
 const SHOW_MORE_HEIGHT = 32;
@@ -25,7 +24,7 @@ export function WhoToFollowWidget({ divider }: { divider?: boolean }) {
 
   // Shared cache: this widget reads a small slice of the same recommendations
   // entry the explore tab and other surfaces use, so it never re-fetches per mount.
-  const { recommendations, isLoading: loading, isError, refetch } = useRecommendations();
+  const { recommendations, isLoading: loading } = useRecommendations();
 
   const handleShowMore = useCallback(() => {
     router.push('/explore/who-to-follow');
@@ -42,34 +41,39 @@ export function WhoToFollowWidget({ divider }: { divider?: boolean }) {
         {/* The loaded widget's shape — as many rows as it shows, at the same
             inset, and the "Show more" button — so the rail below it (the
             footer) stays put when the suggestions land (#1216). */}
-        {toElement(VStack(Embed(<ProfileCardSkeletonList
-          count={MAX_DISPLAY_USERS}
-          showFollowButton
-          size="sm"
-          showDivider={false}
-        />), Embed(<Skeleton.Box width={88} height={SHOW_MORE_HEIGHT} borderRadius={SHOW_MORE_HEIGHT / 2} />)).spacing('sm'))}
+        <View className="gap-2">
+          <ProfileCardSkeletonList
+            count={MAX_DISPLAY_USERS}
+            showFollowButton
+            size="sm"
+            showDivider={false}
+          />
+          <Skeleton.Box width={88} height={SHOW_MORE_HEIGHT} borderRadius={SHOW_MORE_HEIGHT / 2} />
+        </View>
       </BaseWidget>
     );
   }
 
-  if (displayedUsers.length === 0) {
-    return (
-      <BaseWidget title={t('discovery.whoToFollow')} divider={divider}>
-        <EmptyState
-          compact
-          illustration={isError ? 'unavailable' : 'people'}
-          title={t(isError ? 'search.error.title' : 'connections.emptyRecommendations')}
-          action={isError ? { label: t('common.retry'), onPress: refetch } : undefined}
-        />
-      </BaseWidget>
-    );
-  }
+  if (displayedUsers.length === 0) return null;
 
   return (
     <BaseWidget title={t('discovery.whoToFollow')} divider={divider}>
-      {toElement(VStack(/* Compact Bloom rows align directly with the widget heading. */ VStack(Embed(displayedUsers.map((user) => (
-        <FollowRowComponent key={user.id} profileData={user} showBorder={false} />
-      )))), LButton(Text(t('common.showMore'))).style('plain').size('sm').onPress(handleShowMore).alignSelf('start')).spacing('sm'))}
+      <View className="gap-2">
+        {/* Compact Bloom rows align directly with the widget heading. */}
+        <View>
+          {displayedUsers.map((user) => (
+            <FollowRowComponent key={user.id} profileData={user} showBorder={false} />
+          ))}
+        </View>
+        <Button
+          appearance="plain"
+          size="sm"
+          onPress={handleShowMore}
+          style={{ alignSelf: 'flex-start' }}
+        >
+          {t('common.showMore')}
+        </Button>
+      </View>
     </BaseWidget>
   );
 }
@@ -86,7 +90,7 @@ const FollowRowComponent = React.memo(
       name: profileData.name,
       avatar: profileData.avatar || cachedUser?.avatar,
       color: profileData.color ?? cachedUser?.color,
-      trustLevel: profileData.trustLevel,
+      trustScore: profileData.trustScore,
       isFederated: profileData.isFederated,
       instance: profileData.instance,
       federation: profileData.federation,
