@@ -1,0 +1,229 @@
+// One trend, shared by every surface that lists them (the right-rail widget, Explore › Trending, the
+// in-feed card): `components/trending/TrendItemRow.tsx` with no TS, one source for the web (the DOM
+// and React) and Android.
+//
+// The row ends in a volume sparkline drawn from `trend.series`, the real history of the trend's
+// volume across the stored batches: geometry from the series and nothing else, no series means no
+// chart (the direction arrow instead, one honest bit from `momentum`), and a flat series still draws
+// flat. The arrow and the chart are alternatives, never both.
+
+import MentionCore
+
+/// The sparkline's box (50 × 24) and a face's side (18, what the server stores per trend).
+private let trendSizes = defineTokens(
+  { space: { trendW: 50, trendH: 24, dot: 16 }, avatarSize: { face: 18 } },
+)
+
+/// Two points form a line; the server owns the minimum history.
+private let minPolylinePoints = 2
+
+private let arrowUpGlyph: Glyph = .arrowUp
+private let arrowDownGlyph: Glyph = .arrowDown
+
+/// A face beside a trend, as Bloom's `AvatarGroup` reads a member.
+public struct TrendFace {
+  public var id: String
+  public var displayName: String? = none
+  public var username: String? = none
+  public var uri: String? = none
+}
+
+/// The line above the name: what KIND of thing this is (its category, never its provenance), and how
+/// big it is, in DISTINCT AUTHORS when known ("312 people" is a stronger claim than "312 posts").
+/// A person is not filed in a category: how many people mention them is what says something.
+public func trendLabel(_ trend: Trend) -> String {
+  if trend.type == .person {
+    let people = trend.authorCount ?? 0
+    return people > 0 ? String(
+      localized: "trend.person.mentionedBy",
+      count: Int(people),
+      args: ["formatted": formatCompactNumber(people)],
+      defaultValue: "Mentioned by {formatted} people",
+    ) : String(localized: "trend.person.kind", defaultValue: "Person")
+  }
+  var category = ""
+  if let name = trend.category {
+    category = String(localized: "trend.category.\(name)", defaultValue: "")
+  }
+  let kind = category.isEmpty ? String(
+    localized: "trend.trendingLabel",
+    defaultValue: "Trending",
+  ) : category
+  if let authors = trend.authorCount, authors > 0 {
+    let people = String(
+      localized: "trend.peopleCount",
+      count: Int(authors),
+      args: ["formatted": formatCompactNumber(authors)],
+      defaultValue: "{formatted} people",
+    )
+    return "\(kind) · \(people)"
+  }
+  if trend.volume > 0 {
+    let posts = String(
+      localized: "trend.postCount",
+      count: Int(trend.volume),
+      args: ["formatted": formatCompactNumber(trend.volume)],
+      defaultValue: "{formatted} posts",
+    )
+    return "\(kind) · \(posts)"
+  }
+  return kind
+}
+
+public struct TrendItemRow: View {
+  let trend: Trend
+  let onPress: (Trend) -> Unit
+  /// What the ⋯ menu of a trend does (the TSX's `getMenuActions`); none hides the button.
+  var getMenuActions: ((Trend) -> WidgetItemMenuActions)? = none
+  var showBorder: Bool = false
+  /// `compact` or `large`.
+  var size: String = "compact"
+  /// The 1-based position in the RENDERED list (not `trend.rank`, which counts the whole batch and
+  /// shows gaps once a trend is hidden); none where an ordinal means nothing.
+  var ordinal: Int? = none
+
+  /// The badge's fill and ink by tone.
+  func badgeView(_ badge: TrendBadge) -> View {
+    Text(badge.text)
+    .font("11")
+    .weight(.semibold)
+    .foreground(badge.tone == "hot" ? .destructive : badge.tone == "new" ? .primary : .muted)
+    .padding(.horizontal, "6")
+    .padding(.vertical, .xxs)
+    .background(
+      badge.tone == "hot" ? "destructive/10" : badge.tone == "new" ? "primary/10" : "mutedFill",
+    )
+    .corner(.full)
+    .margin(.leading, .sm)
+  }
+
+  var body: some View {
+    let isLarge = size == "large"
+    let series: [Double]? = (trend.series?.count ?? 0) >= minPolylinePoints ? trend.series : none
+    let badge = getTrendBadge(
+      TrendTiming(status: trend.status, startedAt: trend.startedAt, firstSeenAt: trend.firstSeenAt),
+    )
+    // Faces are evidence that real accounts are behind the trend, so they appear only where there is
+    // room to read them; a person's face is the row's subject, shown at any size.
+    let isPerson = trend.type == .person
+    let personHandle: String? = isPerson ? trend.actors?.first.flatMap {
+      normalizedUserHandle($0)
+    } : none
+    let faces: [TrendFace] = isLarge || isPerson ? (trend.actors ?? []).map {
+      actor in
+      TrendFace(
+        id: actor.id,
+        displayName: actor.name.displayName,
+        username: normalizedUserHandle(actor),
+        uri: actor.avatar,
+      )
+    } : []
+    let title = trend.displayName.isEmpty ? trend.text : trend.displayName
+    let row = HStack {
+      // Top-aligned, not centred: the title may wrap to two lines, and a centred ordinal would float
+      // against the middle of the text instead of beside the row it numbers.
+      HStack {
+        if let ordinal {
+          Text("\(ordinal)")
+          .font(isLarge ? .md : .sm)
+          .weight(.semibold)
+          .foreground(.muted)
+          .monospacedDigit()
+          .margin(.trailing, .sm)
+        }
+        VStack {
+          HStack {
+            Text(trendLabel(trend)).font(isLarge ? .sm : .xs).foreground(.muted)
+            if let badge { badgeView(badge) }
+          }
+          .align(.center)
+          .margin(.bottom, .xxs)
+          // Wraps to a second line rather than cutting a long name mid-word in the narrow rail; two
+          // lines is the cap.
+          Text(title).font(isLarge ? "16" : "14").weight(.bold).foreground(.foreground).lines(2)
+          if let personHandle {
+            Text("@\(personHandle)")
+            .font(isLarge ? .sm : .xs)
+            .foreground(.muted)
+            .lines(1)
+            .margin(.top, isLarge ? .xxs : .none)
+          }
+          if !trend.description.isEmpty {
+            Text(trend.description)
+            .font(isLarge ? .sm : .xs)
+            .foreground(.muted)
+            .lines(isLarge ? 2 : 1)
+            .margin(.top, isLarge ? .xs : .xxs)
+          }
+          if !faces.isEmpty {
+            HStack {
+              AvatarGroup(faces).size(trendSizes.avatarSize.face).max(faces.count).variant("avatar")
+            }
+            .margin(.top, "6")
+          }
+        }
+        .flex("1")
+        .margin(.trailing, .md)
+        if let series {
+          VStack {
+            Sparkline(series, { width: trendSizes.space.trendW, height: trendSizes.space.trendH })
+            .shape(.sharp)
+            .foreground(.primary)
+          }
+          .align(.end)
+        } else if trend.direction != "flat" {
+          VStack {
+            Icon(trend.direction == "up" ? arrowUpGlyph : arrowDownGlyph)
+            .size(.sm)
+            .foreground(.muted)
+          }
+          .align(.end)
+        }
+      }
+      .flex("1")
+      .align(.start)
+      .justify(.between)
+      .margin(.trailing, .sm)
+      if let getMenuActions { WidgetItemMenu(label: title, actions: getMenuActions(trend)) }
+    }
+      .align(.center)
+      .justify(.between)
+      .padding(.vertical, isLarge ? .md : "6")
+    // The hairline under it (`showBorder`), as the TS row's `itemBorder`. The press carries no role,
+    // as the TS row's TouchableOpacity has none.
+    if showBorder {
+      row
+      .border(.border, "0.5", .bottom)
+      .onPress { onPress(trend) }
+      .pressFade("70")
+      .cursor(.pointer)
+    } else {
+      row.onPress { onPress(trend) }.pressFade("70").cursor(.pointer)
+    }
+  }
+}
+
+/// A compact row's placeholder, built from the row's own box model: the same vertical padding and
+/// hairline, a label line as tall as the label row with its badge (16) plus its 2px gap, a one-line
+/// title (16), and the 24px menu button, so a list of these is as tall as the trends that replace it.
+public struct TrendItemRowSkeleton: View {
+  var showBorder: Bool = false
+
+  var body: some View {
+    let row = HStack {
+      VStack {
+        // The gap is the label row's own 2px, on a wrapper as the TS has it (a Skeleton takes no layers).
+        VStack { Skeleton("text").frame(width: "120").leading("16px") }.margin(.bottom, .xxs)
+        Skeleton("text").frame(width: "160").leading("16px")
+      }
+      .flex("1")
+      .margin(.trailing, .sm)
+      VStack { Skeleton("circle").frame(width: trendSizes.space.dot, height: trendSizes.space.dot) }
+      .padding(.all, .xs)
+    }
+      .align(.center)
+      .justify(.between)
+      .padding(.vertical, "6")
+    if showBorder { row.border(.border, "0.5", .bottom) } else { row }
+  }
+}
