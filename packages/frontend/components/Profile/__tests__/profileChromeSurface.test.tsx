@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
@@ -105,7 +106,18 @@ describe('profile avatar ring surface', () => {
   // A module written in Bloom's language is read from its `.bloom` file.
   const read = (file: string) => moduleSource(resolve(__dirname, '..', file));
 
-  it.each(['ProfileHeader.tsx', 'ChannelHeader.tsx', 'ProfileSkeleton.tsx'])(
+  // The person's header is MentionProfile's (the same file on the web and on Android): its ring
+  // is the avatar's box on the surface fill, the colour the summary sits on.
+  it('the person header (Sources/MentionProfile/ProfileHeader.bloom) rings the avatar in the surface fill', () => {
+    const source = readFileSync(
+      resolve(__dirname, '../../../Sources/MentionProfile/ProfileHeader.bloom'),
+      'utf8',
+    );
+    expect(source).toMatch(/\.background\(\.surfaceFill\)/);
+    expect(source).not.toMatch(/\.background\(\.background\)/);
+  });
+
+  it.each(['ChannelHeader.tsx', 'ProfileSkeleton.tsx'])(
     '%s rings the avatar in the surface fill',
     (file) => {
       const source = read(file);
