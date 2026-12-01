@@ -2,6 +2,9 @@
 // `.task`, the first five as the shared person row (`ProfileCard`, small, with its follow button)
 // and "Show more". One source for the web (the DOM and React) and Android.
 
+import MentionCards
+import MentionCore
+
 /// How many people the rail shows.
 private let maxDisplayUsers = 5
 /// The page the hook reads (`RECOMMENDATIONS_SINGLE_PAGE_SIZE`): the rail slices the same entry the
@@ -16,6 +19,17 @@ public struct WhoToFollowWidget: View {
 
   @State private var people: [ProfileData] = []
   @State private var loading = true
+
+  /// A press on a person opens their profile (`profileHrefForUser`): a local channel at `/c/`,
+  /// everyone else at `/@`.
+  func openPerson(_ profile: ProfileCardData) {
+    guard let handle = profileCardHandle(profile) else { return }
+    if profileCardIsChannel(profile) {
+      navigate("/c/\(handle)")()
+    } else {
+      navigate("/@\(handle)")()
+    }
+  }
 
   var body: some View {
     let shown = Array(people.prefix(maxDisplayUsers))
@@ -46,9 +60,11 @@ public struct WhoToFollowWidget: View {
               // Compact rows align directly with the widget's heading.
               VStack {
                 for person in shown {
+                  // The follow control needs the session, which `.bloom` doesn't have yet: signed
+                  // out the TSX draws none either.
                   ProfileCard(
                     profile: recommendationCardData(person),
-                    showFollowButton: true,
+                    onPress: { openPerson(recommendationCardData(person)) },
                     showDivider: false,
                     size: "sm",
                   )

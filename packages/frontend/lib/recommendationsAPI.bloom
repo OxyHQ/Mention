@@ -2,6 +2,8 @@
 // every surface lists, read over an `HTTPClient`. The rail's widget and Explore's Who to follow tab
 // both read it; the web (React and the DOM renderer) and Android.
 
+import MentionCards
+
 /// A kind of account the endpoint can leave out (`RecommendationExcludeType`).
 public enum RecommendationExcludeType: String, Codable, Equatable {
   case federated
