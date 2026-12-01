@@ -44,7 +44,7 @@ components/welcome/WelcomeScreen.bloom
 components/Compose/QuoteCard.bloom
 components/Jobs/JobCurrencyField.bloom
 components/Post/PostLanguageSheet.bloom
-components/Profile/ProfileMeta.bloom
+Sources/MentionProfile/ProfileMeta.bloom
 components/payments/PlusDisplayEstimate.bloom
 components/rooms/RoomsListSkeleton.bloom
 components/settings/pages/account.bloom

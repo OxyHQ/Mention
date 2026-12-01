@@ -1,0 +1,108 @@
+// The communities a profile belongs to (`components/Profile/ProfileCommunities.tsx`), as a pure
+// view: the same file on the web and on Android. A heading, then a card per community: its icon,
+// name, description and members, and a View button that opens it.
+
+/// A community of the profile (`Community`): only an entry with a name is shown.
+public struct ProfileCommunity: Codable, Equatable {
+  public var id: String? = none
+  public var name: String? = none
+  public var description: String? = none
+  public var icon: String? = none
+  public var memberCount: Int? = none
+}
+
+/// A community's icon: 100 points square.
+let PROFILE_COMMUNITY_ICON: Double = 100
+
+/// The account's communities, as `useProfileData` reads them: each entry with a name, in order.
+public func profileCommunities(_ user: ProfileUser) -> [ProfileCommunity] {
+  (user.communities ?? []).filter { c in !(c.name ?? "").isEmpty }
+}
+
+/// The communities section (`ProfileCommunities`): nothing when there are none.
+public struct ProfileCommunities: View {
+  let communities: [ProfileCommunity]
+  /// Opens the app's path of a community (`/community/:id`).
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    if !communities.isEmpty {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(String(localized: "profile.communities", defaultValue: "Communities"))
+        .font("14")
+        .weight(.bold)
+        .foreground(.foreground)
+        .margin(.bottom, .md)
+        for (index, community) in communities.enumerated() {
+          ProfileCommunityCard(community: community, onOpen: onOpen).id(community.id ?? "\(index)")
+        }
+      }
+      .margin(.top, .lg)
+    }
+  }
+}
+
+/// A community's card (`CommunityCard`).
+struct ProfileCommunityCard: View {
+  let community: ProfileCommunity
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .top, spacing: .md) {
+        if let icon = community.icon {
+          if !icon.isEmpty {
+            Image(icon, "")
+            .contentFit(.cover)
+            .frame(width: PROFILE_COMMUNITY_ICON, height: PROFILE_COMMUNITY_ICON)
+            .corner(.lg)
+            .clipped()
+          }
+        }
+        VStack(alignment: .leading, spacing: .none) {
+          Text(community.name ?? "")
+          .font("16")
+          .weight(.bold)
+          .foreground(.foreground)
+          .margin(.bottom, .xs)
+          if let description = community.description {
+            if !description.isEmpty {
+              Text(description).font("14").leading("18px").foreground(.muted).margin(.bottom, .sm)
+            }
+          }
+          if let members = community.memberCount {
+            if members > 0 {
+              Text(
+                String(
+                  localized: "profile.memberCount",
+                  count: Double(members),
+                  defaultValue: "{count} Members",
+                ),
+              )
+              .font(.sm)
+              .foreground(.muted)
+              .margin(.bottom, .md)
+            }
+          }
+        }
+        .grow()
+      }
+      .margin(.bottom, .md)
+      Text(String(localized: "profile.view", defaultValue: "View"))
+      .font(.md)
+      .weight(.semibold)
+      .foreground(.primary)
+      .frame(width: .full)
+      .textAlign(.center)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, "6")
+      .margin(.top, "10")
+      .onPress { if let id = community.id { onOpen("/community/\(id)") } }
+    }
+    .padding(.md)
+    .background(.mutedFill)
+    .border(.border)
+    .corner(.md)
+    .margin(.bottom, .md)
+  }
+}
