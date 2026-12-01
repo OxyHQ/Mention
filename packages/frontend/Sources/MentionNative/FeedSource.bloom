@@ -1,0 +1,31 @@
+import FeedIsland
+import PostDetailIsland
+
+/// A page of the home feed, as the screen draws it.
+public struct FeedPage: Codable, Equatable {
+  public let posts: [FeedPost]
+  /// The next page's number; none at the end.
+  public var next: Int? = none
+}
+
+/// A post's page: the focused post and the replies under it.
+public struct PostPage: Codable, Equatable {
+  public let focal: FocalPost
+  public var replies: [ThreadRow] = []
+}
+
+/// Where the screens read their rows. Today: the feed bench's fixture (the bench's 150 posts as the
+/// islands' own mappers draw them), answered by the host before any network, at an address no
+/// network has (`.invalid`). Next: Mention's API (`/feed/mtn`, `/posts/:id`) through the linked
+/// client, with the rows mapped in Bloom.
+public enum FeedSource {
+  static let client: HTTPClient = HTTPClient(baseURL: URL.parse("https://fixture.mention.invalid") ?? fatal("base URL"))
+
+  public static func page(_ n: Int) async throws -> FeedPage {
+    try await client.get("/feed/\(n).json", as: FeedPage.self)
+  }
+
+  public static func post(_ id: String) async throws -> PostPage {
+    try await client.get("/post/\(id).json", as: PostPage.self)
+  }
+}
