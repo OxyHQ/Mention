@@ -102,6 +102,9 @@ private func dayLabel(_ date: String) -> String {
 }
 
 public struct ExploreTrending: View {
+  /// Opens a trend, a profile or the trend graph: the host maps the link to its own route.
+  let onOpen: (MentionLink) -> Unit
+
   @Environment(\.locale) private var locale
 
   @State private var live: [Trend] = []
@@ -129,7 +132,7 @@ public struct ExploreTrending: View {
         rank: position,
         recId: trend.recId,
       )
-      navigate("/@\(handle)")()
+      onOpen(.profile(handle: handle, isChannel: false))
       return
     }
     if trend.text.isBlank { return }
@@ -140,7 +143,7 @@ public struct ExploreTrending: View {
       rank: position,
       recId: trend.recId,
     )
-    navigate("/t/[name]", name: trend.text)()
+    onOpen(.topic(name: trend.text))
   }
 
   func loadMore() async {
@@ -210,7 +213,7 @@ public struct ExploreTrending: View {
       .align(.center)
       .alignSelf(.start)
       .role(.button)
-      .onPress { navigate("/trend-graph")() }
+      .onPress { onOpen(.trendGraph) }
     }
     .padding(.horizontal, .lg)
     .padding(.top, .md)

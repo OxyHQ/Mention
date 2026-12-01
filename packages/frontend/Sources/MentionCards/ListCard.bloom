@@ -96,6 +96,6 @@ public struct ListCard: View {
     .corner(isRow ? .none : .lg)
     .border(.border, isRow ? .thin : .hairline, isRow ? .bottom : .all)
     .role(.button)
-    .onPress { if let onPress { onPress() } else { navigate("/lists/[id]", id: list.id)() } }
+    .onPress { if let onPress { onPress() } }
   }
 }

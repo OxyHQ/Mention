@@ -1,0 +1,47 @@
+// Where Search and Explore send the reader. The screens never navigate on their own: the host that
+// shows them maps each link to its own route (the native app's `Route`, the web's address through
+// `mentionLinkPath`), so the one source runs on React, the DOM and Android alike.
+
+/// A place Search or Explore opens.
+public enum MentionLink: Equatable {
+  /// A person's profile by handle (`user` or `user@domain`); a local channel opens its channel page.
+  case profile(handle: String, isChannel: Bool)
+  /// A trending term's page (`/t/<name>`).
+  case topic(name: String)
+  case hashtag(tag: String)
+  case feed(id: String)
+  case list(id: String)
+  case starterPack(id: String)
+  /// How the trends relate (`/trend-graph`).
+  case trendGraph
+  case search(query: String?)
+  /// An Explore tab by its address segment (`media`, `trending`, `who-to-follow`, `starter-packs`),
+  /// none for All.
+  case explore(tab: String?)
+}
+
+/// The web's address of `link`: what a web host pushes, and the same place on mention.org.
+public func mentionLinkPath(_ link: MentionLink) -> String {
+  switch link {
+  case let .profile(handle, isChannel):
+    return isChannel ? "/c/\(handle)" : "/@\(handle)"
+  case let .topic(name):
+    return "/t/\(percentEncoded(name))"
+  case let .hashtag(tag):
+    return "/hashtag/\(percentEncoded(tag))"
+  case let .feed(id):
+    return "/feeds/\(percentEncoded(id))"
+  case let .list(id):
+    return "/lists/\(percentEncoded(id))"
+  case let .starterPack(id):
+    return "/starter-packs/\(percentEncoded(id))"
+  case .trendGraph:
+    return "/trend-graph"
+  case let .search(query):
+    guard let query, !query.isEmpty else { return "/search" }
+    return "/search?q=\(percentEncoded(query))"
+  case let .explore(tab):
+    guard let tab, !tab.isEmpty else { return "/explore" }
+    return "/explore/\(tab)"
+  }
+}

@@ -42,21 +42,30 @@ public struct StarterPackCardData: Equatable {
 public struct StarterPackCard: View {
   let pack: StarterPackCardData
   var onPress: (() -> Unit)? = none
+  /// A press on the byline, with the creator's username; the byline is plain text without it.
+  var onCreatorPress: ((String) -> Unit)? = none
+  /// The reader made this pack: the byline reads "Starter pack by you" and is not pressable.
+  var isOwner: Bool = false
+  /// The member faces, in place of the URI facepile. The web's adapter passes the faces drawn from
+  /// `memberProfiles` (each face's kind and character) until `AvatarGroup` takes identities.
+  var faces: View? = none
   /// Hides the description (the compact variant notifications use).
   var noDescription: Bool = false
   /// An action inside the card, under its stats (a Follow all).
   var footer: View? = none
 
   var body: some View {
-    let faces = pack.memberAvatars
+    let memberFaces = pack.memberAvatars
       .enumerated()
       .map { (index, uri) in StarterPackFace(id: "\(pack.id)-avatar-\(index)", uri: uri) }
     let accounts = "\(pack.memberCount) \(pack.memberCount == 1 ? "account" : "accounts")"
     let used = pack.useCount
       > 0 ? " · Used by \(formatCompactNumber(Double(pack.useCount))) \(pack.useCount == 1 ? "person" : "people")" : ""
     VStack(spacing: "10") {
-      if !faces.isEmpty {
-        AvatarGroup(faces)
+      if let faces {
+        faces
+      } else if !memberFaces.isEmpty {
+        AvatarGroup(memberFaces)
         .size(.md)
         .max(maxRowAvatars)
         .total(pack.totalMembers ?? pack.memberCount)
@@ -66,14 +75,16 @@ public struct StarterPackCard: View {
       }
       VStack(spacing: .xxs) {
         Text(pack.name).font(.headline).weight(.semibold).leading("20px").lines(2)
-        if let creator = pack.creator {
+        if isOwner, pack.creator != none {
+          Text("Starter pack by you").font(.body).leading("18px").foreground(.muted).lines(1)
+        } else if let creator = pack.creator {
           Text("Starter pack by @\(creator.username)")
           .font(.body)
           .leading("18px")
           .foreground(.muted)
           .lines(1)
           .role(.button)
-          .onPress { navigate("/@\(creator.username)")() }
+          .onPress { if let onCreatorPress { onCreatorPress(creator.username) } }
           .pressFade("60")
         }
       }

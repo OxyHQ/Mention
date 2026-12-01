@@ -52,11 +52,9 @@ public func profileCardHandle(_ profile: ProfileCardData) -> String? {
   return username
 }
 
-/// Where a press on a person goes (`profileHrefForUser`): a local channel opens `/c/`, everyone
-/// else `/@`.
-public func profileCardPath(_ profile: ProfileCardData, handle: String) -> String {
-  if profile.kind == "channel" && profile.isFederated != true { return "/c/\(handle)" }
-  return "/@\(handle)"
+/// A local channel (`profileHrefForUser` opens it at `/c/`, everyone else at `/@`).
+public func profileCardIsChannel(_ profile: ProfileCardData) -> Bool {
+  profile.kind == "channel" && profile.isFederated != true
 }
 
 /// The identity line (`UserName` at the row's scale): the name and its one identity marker
@@ -87,17 +85,17 @@ private struct ProfileCardIdentity: View {
 
 public struct ProfileCard: View {
   let profile: ProfileCardData
-  /// Overrides the default push to the person's profile.
+  /// A press on the row (the person's profile); the row does not navigate on its own, its host does.
   var onPress: (() -> Unit)? = none
-  /// The canonical follow button; it draws nothing for the reader's own row or signed out.
-  var showFollowButton: Bool = false
-  /// Seeds the follow button's state when the row already carries the relationship.
-  var initiallyFollowing: Bool? = none
-  /// Told when the reader follows or unfollows from this row.
-  var onFollowChange: ((Bool) -> Unit)? = none
-  /// An extra muted line under the handle (a poke's time).
-  var meta: String? = none
-  /// A trailing control after the follow button (dismiss, poke).
+  /// The follow control, before `accessory`. The canonical follow button needs the session, which
+  /// `.bloom` doesn't have yet: the web's adapter passes React's `FollowButton` here.
+  var follow: View? = none
+  /// The avatar, in place of the initials disc. The web's adapter passes `AccountAvatar` (a bot's
+  /// character, the account colour's tint) until `Avatar` draws both.
+  var leading: View? = none
+  /// An extra line under the handle (a poke's time): `ProfileCardMeta(text)` for the muted line.
+  var meta: View? = none
+  /// A trailing control after the follow control (dismiss, poke).
   var accessory: View? = none
   /// The bottom hairline; off for the last row inside an already-bordered container.
   var showDivider: Bool = true
@@ -128,9 +126,10 @@ public struct ProfileCard: View {
     .prefix(
       // The initials disc when there is no picture, from the name (the account colour's tint waits on
       // `Avatar`'s placeholder colour).
-      Avatar(profile.avatar, { name: name ?? handle ?? "" }).size(
-        size == "sm" ? .lg : profileCardSizes.avatarSize.row,
-      ),
+      leading ??
+        Avatar(profile.avatar, { name: name ?? handle ?? "" }).size(
+          size == "sm" ? .lg : profileCardSizes.avatarSize.row,
+        ),
     )
     .content(
       VStack(spacing: .xxs) {
@@ -139,22 +138,30 @@ public struct ProfileCard: View {
           name: name ?? handle.map { "@\($0)" },
           handle: name == none ? none : handle,
           isFederated: profile.isFederated == true,
-          isChannel: profile.kind == "channel" && profile.isFederated != true,
+          isChannel: profileCardIsChannel(profile),
         )
-        if let meta { Text(meta).font("14").leading("18px").foreground(.muted).lines(1) }
+        if let meta { meta }
         if let description = profile.description, !description.isEmpty {
           Text(description).font("14").leading("20px").foreground(.muted).lines(2)
         }
       }.flex("1"),
     )
-    .trailing(HStack(spacing: .md) { if let accessory { accessory } }.align(.center))
-    .onPress {
-      if let onPress {
-        onPress()
-      } else if let handle, !handle.isEmpty {
-        navigate(profileCardPath(profile, handle: handle))()
-      }
-    }
+    .trailing(
+      HStack(spacing: .md) {
+        if let follow { follow }
+        if let accessory { accessory }
+      }.align(.center),
+    )
+    .onPress { if let onPress { onPress() } }
+  }
+}
+
+/// A person row's extra muted line under the handle (a poke's time).
+public struct ProfileCardMeta: View {
+  let text: String
+
+  var body: some View {
+    Text(text).font("14").leading("18px").foreground(.muted).lines(1)
   }
 }
 

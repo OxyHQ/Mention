@@ -55,7 +55,14 @@ public struct FeedCardData: Equatable {
 
 public struct FeedCard: View {
   let feed: FeedCardData
+  /// A press on the card (the feed); the card does not navigate on its own, its host does.
   var onPress: (() -> Unit)? = none
+  /// The feed's avatar, in place of Bloom's squircle. The web's adapter passes `AccountAvatar` (the
+  /// creator's bot character) until `Avatar` draws it.
+  var leading: View? = none
+  /// The member faces, in place of the URI facepile. The web's adapter passes the faces drawn from
+  /// `memberProfiles` (each face's kind and character) until `AvatarGroup` takes identities.
+  var faces: View? = none
   /// A control on the right when the feed has no member faces.
   var headerRight: View? = none
   var showDescription: Bool = true
@@ -66,12 +73,12 @@ public struct FeedCard: View {
   var body: some View {
     let isRow = variant == "row"
     let stats = feedStats(feed)
-    let faces = (feed.memberAvatars ?? [])
+    let memberFaces = (feed.memberAvatars ?? [])
       .enumerated()
       .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: uri) }
     VStack(spacing: isRow ? .xs : .sm) {
       HStack(spacing: .md) {
-        Avatar(feed.avatar ?? feed.creator?.avatar).size(.lg).shape(.squircle)
+        leading ?? Avatar(feed.avatar ?? feed.creator?.avatar).size(.lg).shape(.squircle)
         VStack {
           Text(feed.displayName).font("14").leading("18px").weight(.semibold).lines(1)
           if let creator = feed.creator {
@@ -83,8 +90,10 @@ public struct FeedCard: View {
           }
         }
         .flex("1")
-        if !faces.isEmpty {
-          AvatarGroup(faces).size(feedCardSizes.avatarSize.member).max(3)
+        if let faces {
+          faces
+        } else if !memberFaces.isEmpty {
+          AvatarGroup(memberFaces).size(feedCardSizes.avatarSize.member).max(3)
         } else if let headerRight {
           headerRight
         }
@@ -111,7 +120,7 @@ public struct FeedCard: View {
     .border(isRow ? .border : .transparent, .thin, .bottom)
     .role(.button)
     .testID("feed-\(feed.id)")
-    .onPress { if let onPress { onPress() } else { navigate("/feeds/[id]", id: feed.id)() } }
+    .onPress { if let onPress { onPress() } }
   }
 }
 

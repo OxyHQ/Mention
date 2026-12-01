@@ -141,6 +141,8 @@ private func filterRecents(_ history: [String], _ query: String, limit: Int) -> 
 public struct SearchScreen: View {
   /// The query the address carries; the field starts with it and a new one replaces it.
   var initialQuery: String = ""
+  /// Opens a result, a trend or a profile: the host maps the link to its own route.
+  let onOpen: (MentionLink) -> Unit
 
   @Environment(\.locale) private var locale
 
@@ -216,7 +218,7 @@ public struct SearchScreen: View {
         rank: position,
         recId: trend.recId,
       )
-      navigate("/@\(handle)")()
+      onOpen(.profile(handle: handle, isChannel: false))
       return
     }
     if trend.text.isBlank { return }
@@ -227,33 +229,33 @@ public struct SearchScreen: View {
       rank: position,
       recId: trend.recId,
     )
-    navigate("/t/[name]", name: trend.text)()
+    onOpen(.topic(name: trend.text))
   }
 
   func openPerson(_ user: SearchUser) {
     remember(committed)
     guard let handle = searchUserHandle(user) else { return }
-    navigate("/@\(handle)")()
+    onOpen(.profile(handle: handle, isChannel: profileCardIsChannel(profileCardData(user))))
   }
 
   func openHashtag(_ tag: String) {
     remember(committed)
-    navigate("/hashtag/[tag]", tag: tag)()
+    onOpen(.hashtag(tag: tag))
   }
 
   func openFeed(_ id: String) {
     remember(committed)
-    navigate("/feeds/[id]", id: id)()
+    onOpen(.feed(id: id))
   }
 
   func openList(_ id: String) {
     remember(committed)
-    navigate("/lists/[id]", id: id)()
+    onOpen(.list(id: id))
   }
 
   func openStarterPack(_ id: String) {
     remember(committed)
-    navigate("/starter-packs/[id]", id: id)()
+    onOpen(.starterPack(id: id))
   }
 
   /// One page of `tab` for `term`. Posts are auth-only: a signed-out reader gets none.
@@ -384,7 +386,7 @@ public struct SearchScreen: View {
     .padding(.vertical, .md)
     .border(.border, "0.5", .bottom)
     .role(.button)
-    .onPress { navigate("/@\(handle)")() }
+    .onPress { onOpen(.profile(handle: handle, isChannel: false)) }
   }
 
   func hashtagRow(_ hashtag: SearchHashtag) -> View {
@@ -497,11 +499,7 @@ public struct SearchScreen: View {
       ) {
         VStack {
           for user in results.users {
-            ProfileCard(
-              profile: profileCardData(user),
-              onPress: { openPerson(user) },
-              showFollowButton: true,
-            )
+            ProfileCard(profile: profileCardData(user), onPress: { openPerson(user) })
             .id("user-\(user.id)")
           }
         }
@@ -551,7 +549,14 @@ public struct SearchScreen: View {
         VStack {
           for pack in results.starterPacks {
             if let data = starterPackCardData(pack) {
-              StarterPackCard(pack: data, onPress: { openStarterPack(data.id) })
+              StarterPackCard(
+                pack: data,
+                onPress: { openStarterPack(data.id) },
+                onCreatorPress: {
+                  username in
+                  onOpen(.profile(handle: username, isChannel: false))
+                },
+              )
               .padding(.horizontal, .md)
               .padding(.vertical, .sm)
               .id("pack-\(data.id)")
