@@ -8,6 +8,7 @@
  * a background job that decided "still public" by a different rule than the
  * page would leave a hidden author's pages cached for the full edge TTL.
  */
+import type { OxyServer } from '@oxy.so/core/server';
 import type { OxyProfileData } from './webShellRenderer';
 import { mget as mgetUserSummaries } from '../accounts/userSummaryCache';
 import { cachedOxyAuthorVisibility } from '../accounts/oxyAuthorVisibilityCache';
@@ -34,10 +35,16 @@ const OG_FETCH_TIMEOUT_MS = 2500;
  * egress address: ~9,800 shell 503s a day ("Oxy profile lookup failed (429)",
  * production 2026-10-11/12). A first-party service token is limited per
  * application. Uncached in the SDK: `getShellCached` is this read's cache.
+ *
+ * `client` is the queue the read waits in: the process client by default, the
+ * profile page's own lane from that page (`getWebShellProfileClient`).
  */
-export async function fetchProfile(handle: string): Promise<OxyProfileData | null> {
+export async function fetchProfile(
+  handle: string,
+  client: Pick<OxyServer, 'withCallOptions'> = getServiceOxyClient(),
+): Promise<OxyProfileData | null> {
   try {
-    return await getServiceOxyClient()
+    return await client
       .withCallOptions({ deadline: OG_FETCH_TIMEOUT_MS, retry: false })
       .users.byUsername(handle, { cache: false });
   } catch (error) {
