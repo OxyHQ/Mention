@@ -25,9 +25,16 @@ describe('dynamic theme surfaces', () => {
     const modeLabel = styleBody(stylesFile, 'modeLabel');
     const modeDescription = styleBody(stylesFile, 'modeDescription');
 
-    expect(file).toContain("postingMode === 'thread' ? 'text-primary' : 'text-foreground'");
-    expect(file).toContain("postingMode === 'beast' ? 'text-primary' : 'text-foreground'");
-    expect(file).toContain('className="text-muted-foreground" style={styles.modeDescription}');
+    // The mode colours as class tokens, or as the language's colour roles (`.foreground(…)`).
+    expect(file).toMatch(
+      /postingMode === 'thread' \? 'text-primary' : 'text-foreground'|\.foreground\(postingMode === 'thread' \? 'primary' : 'foreground'\)/,
+    );
+    expect(file).toMatch(
+      /postingMode === 'beast' \? 'text-primary' : 'text-foreground'|\.foreground\(postingMode === 'beast' \? 'primary' : 'foreground'\)/,
+    );
+    expect(file).toMatch(
+      /className="text-muted-foreground" style=\{styles\.modeDescription\}|RawText\(t\('compose\.thread\.postAsLinked'\)\)\.foreground\('muted'\)/,
+    );
     expect(modeLabel).not.toMatch(/\bcolor\s*:/);
     expect(modeDescription).not.toMatch(/\bcolor\s*:/);
 

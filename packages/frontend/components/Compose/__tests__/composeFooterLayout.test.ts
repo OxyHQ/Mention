@@ -85,9 +85,10 @@ describe('the composer header', () => {
       screen.indexOf('styles.headerTitle'),
     );
     expect(header).toMatch(/presentation === 'tab' \?/);
-    expect(header).toContain('leadingIcon={RiCloseLine}');
-    expect(header).toContain('testID="compose-close"');
-    expect(header).toContain('leadingIcon={RiArrowLeftLine}');
+    // The close and back buttons, as JSX writes them or as the language's chain does.
+    expect(header).toMatch(/leadingIcon=\{RiCloseLine\}|LButton\(Icon\(RiCloseLine\)\)/);
+    expect(header).toMatch(/testID="compose-close"|\.testID\('compose-close'\)/);
+    expect(header).toMatch(/leadingIcon=\{RiArrowLeftLine\}|LButton\(Icon\(RiArrowLeftLine\)\)/);
     expect(header).not.toMatch(/\) : null\}\s*$/);
   });
 });

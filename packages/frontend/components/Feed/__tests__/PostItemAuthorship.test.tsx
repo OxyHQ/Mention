@@ -368,14 +368,17 @@ it('aligns focused actions with the full-width text and keeps them before metada
   const feedActions = host(feed, 'PostActions');
   const detailActions = host(detail, 'PostActions');
   expect(feedActions.parent?.props.style).toEqual({ paddingLeft: 64, paddingRight: 12 });
-  const bodyInset = host(detail, 'PostContentText').parent?.props.style.paddingHorizontal;
+  // The body's inset, as a `paddingHorizontal` or as the language's two edges.
+  const inset = (style: { paddingHorizontal?: number; paddingLeft?: number } | undefined) =>
+    style?.paddingHorizontal ?? style?.paddingLeft;
+  const bodyInset = inset(host(detail, 'PostContentText').parent?.props.style);
   expect(detailActions.parent?.props.style).toEqual({
     paddingLeft: bodyInset,
     paddingRight: bodyInset,
   });
   const rendered = JSON.stringify(detail.toJSON());
   expect(rendered.indexOf('PostActions')).toBeLessThan(rendered.indexOf('PostDetailStats'));
-  expect(host(detail, 'PostContentText').parent?.props.style.paddingHorizontal).toBe(12);
+  expect(inset(host(detail, 'PostContentText').parent?.props.style)).toBe(12);
   expect(lastHeader().children).toBeNull();
   act(() => {
     feed?.unmount();
