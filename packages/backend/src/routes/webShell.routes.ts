@@ -90,6 +90,7 @@ import { isApexHost } from '../middleware/apexFrontendProxy';
 import { createUrlBuilders } from '@oxy.so/federation';
 import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
+import { getWebShellProfileClient } from '../utils/oxyHelpers';
 import {
   authorizeInlineScripts,
   getProfilePalettes,
@@ -149,9 +150,15 @@ function wantsActivityPub(accept: string | undefined): boolean {
 
 /** The cached profile for a handle, SWR-backed. Null when unknown or unreachable. */
 async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
-  const profile = await getShellCached(`profile:${handle}`, () => fetchProfile(handle), {
-    rethrow: true,
-  });
+  // In the profile page's own Oxy queue: a crawl of profiles waits there, not in
+  // the queue every other Oxy call of this process waits in.
+  const profile = await getShellCached(
+    `profile:${handle}`,
+    () => fetchProfile(handle, getWebShellProfileClient()),
+    {
+      rethrow: true,
+    },
+  );
   // Revalidate cached payloads too: transport lookups may return an Oxy person,
   // but only their canonical username or proven public aliases grant a URL.
   if (!profile?.username) return null;
