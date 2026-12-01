@@ -46,6 +46,8 @@ public struct ProfileLinkMetadata: Codable, Equatable {
   public var description: String? = none
   public var image: String? = none
   public var id: String? = none
+  /// The site's icon, as Clarity serves it for the link's host.
+  public var faviconUrl: String? = none
 }
 
 /// `User['federation']`: where a federated account lives.

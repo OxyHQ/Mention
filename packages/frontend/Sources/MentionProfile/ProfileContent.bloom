@@ -66,7 +66,8 @@ public struct ProfileIdentity: View, Equatable {
 }
 
 /// Everything between the avatar row and the tab strip (`ProfileContent`): the identity, the
-/// counts (hidden on a private profile that isn't the reader's), the bio and the meta line.
+/// counts (hidden on a private profile that isn't the reader's), the bio, the link pills and the
+/// meta line.
 public struct ProfileContent: View {
   let user: ProfileUser
   var design: ProfileDesign? = none
@@ -115,6 +116,7 @@ public struct ProfileContent: View {
       if let bio = user.bio {
         if !bio.isEmpty { ProfileBio(bio: bio, collapse: collapseLongBio, onLink: onLink) }
       }
+      ProfileLinkChips(links: profileLinks(user), onOpen: onLink)
       ProfileMeta(
         location: user.primaryLocation,
         createdAt: facts.createdAt,

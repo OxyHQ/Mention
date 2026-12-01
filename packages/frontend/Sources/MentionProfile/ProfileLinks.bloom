@@ -1,0 +1,130 @@
+// A profile's links as pills under the bio (`components/Profile/ProfileLinkChips.tsx`), as a pure
+// view: the same file on the web and on Android. A tap opens one, a long press shows where it goes,
+// and past two lines the rest fold behind "+N". What the pills list is `ProfileLinkData.bloom`.
+
+/// A pill's site icon, as Clarity serves it for the link's host; the generic link glyph where
+/// there is none or it fails to load.
+struct ProfileLinkIcon: View {
+  let faviconUrl: String?
+  @State private var failed: Bool = false
+
+  var body: some View {
+    if let icon = faviconUrl {
+      if !failed && !icon.isEmpty {
+        Image(icon, "")
+        .contentFit(.cover)
+        .frame(width: .lg, height: .lg)
+        .corner(.sm)
+        .onError { _ in failed = true }
+      } else {
+        Icon(.link).size(.sm).foreground(.muted)
+      }
+    } else {
+      Icon(.link).size(.sm).foreground(.muted)
+    }
+  }
+}
+
+/// The profile's links as pills (`ProfileLinkChips`): a tap opens one, a long press shows its whole
+/// address with Open and Copy link; past two lines the rest fold behind a "+N" pill. Nothing when
+/// there are none.
+public struct ProfileLinkChips: View {
+  let links: [ProfileLink]
+  /// Opens an address (the screen's `openURL`).
+  let onOpen: (String) -> Void
+  @Environment(\.profileClient) private var client
+  /// The pill held down: its address in the sheet, which shows while `holding`.
+  @State private var held: String = ""
+  @State private var holding: Bool = false
+
+  func open(_ url: String) {
+    Task {
+      let target = await profileLinkTarget(client, url)
+      onOpen(target)
+    }
+  }
+
+  var body: some View {
+    if !links.isEmpty {
+      CappedChipRow {
+        for link in links {
+          ProfileLinkChip(
+            link: link,
+            onOpen: { url in open(url) },
+            onHold: { url in
+              held = url
+              holding = true
+            },
+          )
+          .id(link.id)
+        }
+      }
+      .lines(2)
+      .label(String(localized: "profile.links.title", defaultValue: "Links"))
+      .margin(.bottom, .md)
+      .sheet(
+        $holding,
+        {
+          ProfileLinkActions(
+            url: held,
+            onOpen: { url in
+              holding = false
+              open(url)
+            },
+            onDone: { holding = false },
+          )
+        },
+      )
+    }
+  }
+}
+
+/// A link's pill: its site icon, its label and the outbound arrow; a support platform's in the
+/// success tone, solid.
+struct ProfileLinkChip: View {
+  let link: ProfileLink
+  let onOpen: (String) -> Void
+  let onHold: (String) -> Void
+
+  var body: some View {
+    let support = supportProviderOf(link.url) != none
+    let label = profileLinkLabel(link)
+    Chip {
+      ProfileLinkIcon(faviconUrl: link.faviconUrl)
+      Text(label)
+      Icon(.arrowRightUp).size(.xs).foreground(support ? .onPrimary : .muted)
+    }
+    .size(.md)
+    .style(support ? .solid : .subtle)
+    .tint(support ? .success : none)
+    .label(label)
+    .onPress { onOpen(link.url) }
+    .onLongPress { onHold(link.url) }
+  }
+}
+
+/// A held pill's sheet (`LinkActionsSheet`): its whole address, Open, and Copy link.
+struct ProfileLinkActions: View {
+  let url: String
+  let onOpen: (String) -> Void
+  let onDone: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      GroupedSectionItem(String(localized: "common.open", defaultValue: "Open"))
+      .leadingView(Icon(.externalLink).size(.md).foreground(.muted))
+      .description(url)
+      .onPress { onOpen(url) }
+      GroupedSectionItem(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
+      .leadingView(Icon(.link).size(.md).foreground(.muted))
+      .onPress {
+        onDone()
+        Task { await Pasteboard.general.setString(url) }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .background(.background)
+  }
+}
