@@ -179,10 +179,14 @@ public struct ProfileConnectionsPage: Codable, Equatable {
   public var nextCursor: String? = none
 }
 
-/// Which side of the follow graph a connections page reads.
-public enum ConnectionKind: Equatable {
+/// A connections screen's list, its raw value the web's path segment (`/@nate/followers`,
+/// `/@nate/in-common`): the route's typed placeholder (`@path("@{username}/{list}")`) matches only
+/// these. In common and who may know are the signed-in viewer's.
+public enum ConnectionList: String, Codable, Equatable {
   case followers
   case following
+  case inCommon = "in-common"
+  case whoMayKnow = "who-may-know"
 }
 
 /// The profile tabs that are the account's own feed (`AuthorFeedFilter`, in the tab strip's
@@ -238,18 +242,19 @@ public func profileDesign(_ client: HTTPClient, _ userId: String) async throws -
   return answer.data
 }
 
-/// A page of an account's followers or following after `cursor` (none: the first).
+/// A page of an account's followers or following after `cursor` (none: the first). In common and
+/// who may know are read from the viewer's own sources, not here: they answer an empty page.
 public func profileConnections(
   _ client: HTTPClient,
   _ userId: String,
-  _ kind: ConnectionKind,
+  _ list: ConnectionList,
   after cursor: String? = none,
 ) async throws -> ProfileConnectionsPage {
-  let side = kind == .followers ? "followers" : "following"
+  if list != .followers && list != .following { return ProfileConnectionsPage() }
   var query: [String: String] = [:]
   if let c = cursor { query = query.setting("cursor", c) }
   return try await client.get(
-    "/profile/connections/\(userId)/\(side)",
+    "/profile/connections/\(userId)/\(list.rawValue)",
     as: ProfileConnectionsPage.self,
     query: query,
   )
