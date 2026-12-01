@@ -7,14 +7,15 @@ import FeedIsland
 import PostDetailIsland
 import VideosIsland
 
-/// The app's screens. `href` and deep links read their paths (`/post/<id>`).
+/// The app's screens. A case's path is the web app's for the same screen, so a mention.org link
+/// opens it here (`/p/<id>` is a post, `/you` the reader's profile); `href` writes the same paths.
 public enum Route: Routable {
   case home
   case videos
   case notifications
-  case profile
+  case you
   case compose
-  case post(id: String)
+  case p(id: String)
 }
 
 /// The app: the bottom bar's tabs (React Native's `bar: true` destinations), and every screen
@@ -27,7 +28,7 @@ public struct MentionApp: View {
         Tab(route: Route.home, title: "Home", icon: "home5"),
         Tab(route: Route.videos, title: "Clips", icon: "video"),
         Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
-        Tab(route: Route.profile, title: "Profile", icon: "avatar"),
+        Tab(route: Route.you, title: "Profile", icon: "avatar"),
       ],
       action: Tab(route: Route.compose, title: "New Post", icon: "quillPen"),
     ) { route in
@@ -35,9 +36,9 @@ public struct MentionApp: View {
       case .home: HomeScreen()
       case .videos: VideosScreen()
       case .notifications: SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
-      case .profile: SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+      case .you: SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
       case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
-      case .post(let id): PostScreen(id: id)
+      case .p(let id): PostScreen(id: id)
       }
     }
   }
