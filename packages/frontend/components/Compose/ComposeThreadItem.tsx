@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 // eight sheets, so naming it from inside `components/Compose/` pulled all of them
 // into every graph reaching this file — and made the module depend on its own
 // index. None of the four below is a sheet.
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
 import { PollCreator } from '@/components/Compose/PollCreator';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
@@ -440,11 +440,13 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                       className="border-border bg-muted"
                       style={styles.mediaPreviewItem}
                     >
-                      <ComposeMediaPreview
-                        type={mediaItem.type}
-                        uri={mediaUrl}
-                        imageStyle={styles.mediaPreviewImage}
-                      />
+                      {toElement(
+                        ComposeMediaPreview({
+                          type: mediaItem.type,
+                          uri: mediaUrl,
+                          imageStyle: styles.mediaPreviewImage,
+                        }),
+                      )}
                       {mediaItem.type === 'image' ? (
                         <ComposeAltButton
                           hasAlt={Boolean(mediaItem.alt?.trim())}

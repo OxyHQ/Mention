@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import { CommunitiesPreviewGate } from '@/hooks/useCommunitiesPreview';
+import { CommunitiesPreviewGate } from '@/hooks/useCommunitiesPreview.bloom';
 import { LazyOperatedAccountsScreen } from '@/components/sharedRouteScreens';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * The communities you moderate, and the one place to create another. A
@@ -42,9 +43,5 @@ function CommunitiesScreen() {
 }
 
 export default function CommunitiesRoute() {
-  return (
-    <CommunitiesPreviewGate>
-      <CommunitiesScreen />
-    </CommunitiesPreviewGate>
-  );
+  return toElement(CommunitiesPreviewGate({ children: Embed(<CommunitiesScreen />) }));
 }

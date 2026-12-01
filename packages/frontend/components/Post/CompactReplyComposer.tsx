@@ -19,7 +19,7 @@ import { GifAttachmentIcon } from '@oxy.so/bloom/icons/GifAttachmentIcon';
 import { useMediaPicker } from '@/hooks/useMediaPicker';
 import { usePrivateMediaUrls } from '@/hooks/usePrivateMediaUrls';
 import { presentSheet } from '@/utils/sheet';
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
 import { ScrollArea } from '@oxy.so/bloom/layout';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -36,6 +36,7 @@ import { usePostsStore } from '@/stores/postsStore';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { useStore } from 'zustand';
 import { createReplyDraft, type ReplyDraft } from '@/components/Post/replyDraft';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
 
@@ -239,13 +240,15 @@ export function CompactReplyComposer({
                 onRemove={() => replyDraft.store.getState().removeMedia(item.id)}
                 wrapperStyle={{ width: 64, height: 64, borderRadius: 8, overflow: 'hidden' }}
               >
-                {mediaUrl(item.id) ? (
-                  <ComposeMediaPreview
-                    type={item.type}
-                    uri={mediaUrl(item.id)}
-                    imageStyle={{ width: 64, height: 64 }}
-                  />
-                ) : null}
+                {mediaUrl(item.id)
+                  ? toElement(
+                      ComposeMediaPreview({
+                        type: item.type,
+                        uri: mediaUrl(item.id),
+                        imageStyle: { width: 64, height: 64 },
+                      }),
+                    )
+                  : null}
               </AttachmentCarouselItem>
             ))}
           </ScrollArea>

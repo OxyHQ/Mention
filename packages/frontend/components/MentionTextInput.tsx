@@ -22,8 +22,9 @@ import {
   type TextStyle,
 } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
-import MentionPicker, { type MentionUser } from './MentionPicker';
-import { HashtagPicker } from './HashtagPicker';
+import { MentionPicker } from './MentionPicker.bloom';
+import type { MentionUser } from '@/utils/mentionSearch';
+import { HashtagPicker } from './HashtagPicker.bloom';
 import { useHashtagSuggestions } from '@/hooks/useHashtagSuggestions';
 import { activeHashtag } from '@/utils/activeHashtag';
 import { asTextStyle } from '@/types/webStyles';
@@ -38,6 +39,7 @@ import { resolveTypedMentions } from '@/utils/mentionSearch';
 import { useMentionSearchCache } from '@/context/MentionSearchContext';
 import { useMentionSearchResults } from '@/hooks/useMentionSearchResults';
 import { logger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface MentionTextInputHandle {
   /** Insert text at the current cursor position */
@@ -420,24 +422,28 @@ const MentionTextInput = memo(
 
           {hashtags.length > 0 && (
             <View style={styles.pickerContainer}>
-              <HashtagPicker
-                hashtags={hashtags}
-                activeIndex={activeHashtagIndex}
-                onActiveIndexChange={setActiveHashtagIndex}
-                onSelect={handleHashtagSelect}
-              />
+              {toElement(
+                HashtagPicker({
+                  hashtags,
+                  activeIndex: activeHashtagIndex,
+                  onActiveIndexChange: setActiveHashtagIndex,
+                  onSelect: handleHashtagSelect,
+                }),
+              )}
             </View>
           )}
 
           {showMentionPicker && mentionQuery.length > 0 && (
             <View style={styles.pickerContainer}>
-              <MentionPicker
-                users={pickerUsers}
-                loading={pickerLoading}
-                activeIndex={activeIndex}
-                onActiveIndexChange={setActiveIndex}
-                onSelect={handleMentionSelect}
-              />
+              {toElement(
+                MentionPicker({
+                  users: pickerUsers,
+                  loading: pickerLoading,
+                  activeIndex,
+                  onActiveIndexChange: setActiveIndex,
+                  onSelect: handleMentionSelect,
+                }),
+              )}
             </View>
           )}
         </View>

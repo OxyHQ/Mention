@@ -27,7 +27,7 @@ import { Search } from '@oxy.so/bloom/search';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { cn } from '@/lib/utils';
 import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard';
-import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
+import { FeedSubscribeButton } from '@/components/FeedSubscribeButton.bloom';
 import type { CustomFeedListResponse } from '@mention/shared-types';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
@@ -98,13 +98,13 @@ const MarketplaceFeedCard = React.memo(function MarketplaceFeedCard({
         feed={feedData}
         showDescription
         showLikes={false}
-        headerRight={
-          <FeedSubscribeButton
-            isSubscribed={item.isLiked || false}
-            isSubscribing={isSubscribing}
-            onPress={handleSubscribe}
-          />
-        }
+        headerRight={toElement(
+          FeedSubscribeButton({
+            isSubscribed: item.isLiked || false,
+            isSubscribing,
+            onPress: handleSubscribe,
+          }),
+        )}
       />
       {/* Extra marketplace metadata below the card */}
       {(averageRating > 0 || subscriberCount > 0) && (

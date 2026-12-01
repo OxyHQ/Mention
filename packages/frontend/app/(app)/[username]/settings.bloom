@@ -1,6 +1,5 @@
 import { useRoutedProfileUsername } from "@/components/Profile/hooks/useRoutedProfileUsername"
 import { LazyOperatedAccountSettingsScreen } from "@/components/sharedRouteScreens"
-import { CommunitiesPreviewGate } from "@/hooks/useCommunitiesPreview"
 
 /// A COMMUNITY's settings, for its moderators. A community is a person-family
 /// page (`/@<handle>`), so its settings live under that family; the screen is

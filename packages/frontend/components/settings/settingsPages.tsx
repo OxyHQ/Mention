@@ -1,4 +1,4 @@
-import CommerceSettingsPage from './pages/commerce';
+import { CommerceSettingsPage } from './pages/commerce.bloom';
 import PlusSettingsPage from './pages/plus';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
 import { DeckSettingsPage } from './pages/deck.bloom';
@@ -21,7 +21,7 @@ import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
 import { AccountSettingsContent as Page0 } from './pages/account.bloom';
 import Page1 from './pages/about';
-import Page2 from './pages/accessibility';
+import { AccessibilitySettingsContent as Page2 } from './pages/accessibility.bloom';
 import { AppearanceSettingsScreen as Page3 } from './pages/appearance.bloom';
 import Page4 from './pages/connected-ai';
 import { ExternalMediaSettingsScreen as Page5 } from './pages/external-media.bloom';
@@ -62,7 +62,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
   const pages = {
     commerce: {
       title: t('commerce.shop', { defaultValue: 'Shop' }),
-      content: <CommerceSettingsPage />,
+      content: toElement(CommerceSettingsPage()),
     },
     deck: { title: t('deck.workspace.title', 'Deck'), content: toElement(DeckSettingsPage()) },
     account: {
@@ -85,7 +85,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.accessibility.title', {
         defaultValue: 'Accessibility',
       }),
-      content: <Page2 />,
+      content: toElement(Page2()),
     },
     appearance: {
       title: t('settings.appearance.title', 'Appearance'),

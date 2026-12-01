@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
 import PostArticlePreview from '@/components/Post/PostArticlePreview';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { describeContentLanguage } from '@/constants/contentLanguages';
@@ -18,6 +18,7 @@ import { MEDIA_CARD_HEIGHT, MEDIA_CARD_WIDTH, type ComposerMediaItem } from '@/u
 import type { ComposeVariantItem } from '@/utils/composeVariants';
 import { AVATAR_SIZE, BOTTOM_LEFT_PAD, HPAD } from './composeLayout';
 import type { MentionData, MentionTextValue } from '@/utils/mentions';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface VariantEditorProps {
   /** `MAIN_ITEM_ID` for the main post, or the thread item's id. */
@@ -177,11 +178,13 @@ const VariantEditor = memo(function VariantEditor({
           >
             {(ownMedia ?? sharedMedia).map((media) => (
               <View key={media.id} className="border-border bg-muted" style={styles.mediaCard}>
-                <ComposeMediaPreview
-                  type={media.type}
-                  uri={getFileDownloadUrl(media.id)}
-                  imageStyle={styles.mediaImage}
-                />
+                {toElement(
+                  ComposeMediaPreview({
+                    type: media.type,
+                    uri: getFileDownloadUrl(media.id),
+                    imageStyle: styles.mediaImage,
+                  }),
+                )}
                 {media.type === 'image' ? (
                   <ComposeAltButton
                     hasAlt={
