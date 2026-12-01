@@ -9,15 +9,27 @@ import PostDetailIsland
 /// The app's screens. `href` and deep links read their paths (`/post/<id>`).
 public enum Route: Routable {
   case home
+  case videos
+  case notifications
   case post(id: String)
 }
 
-/// The app: the home feed, and every screen pushed over it.
+/// The app: the bottom bar's tabs (React Native's `bar: true` destinations), and every screen
+/// pushed over them.
 public struct MentionApp: View {
   var body: some View {
-    NavigationStack(root: Route.home) { route in
+    NavigationStack(
+      root: Route.home,
+      tabs: [
+        Tab(route: Route.home, title: "Home", icon: "home"),
+        Tab(route: Route.videos, title: "Clips", icon: "play"),
+        Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
+      ],
+    ) { route in
       switch route {
       case .home: HomeScreen()
+      case .videos: SignedOutScreen(title: "Clips", message: "Clips from the people you follow show up here.")
+      case .notifications: SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
       case .post(let id): PostScreen(id: id)
       }
     }

@@ -1,21 +1,27 @@
 import FeedIsland
 import PostDetailIsland
 
+/// Where the screens read their rows; the host chooses (a bench build provides `.fixture`). Declared
+/// here, beside its readers: a key declared in another file of the module is not in scope yet.
+public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
+
 /// Home: the feed, a page at a time, the next one read when the end is near.
 struct HomeScreen: View {
+  @Environment(\.feedMode) private var mode
   @State private var posts: [FeedPost] = []
-  /// The next page to read; none at the end.
-  @State private var next: Int? = 0
+  /// The next page's cursor (none: the first); `ended` once the last page is read.
+  @State private var next: String? = none
+  @State private var ended: Bool = false
   @State private var loading: Bool = false
 
   func load() async {
-    guard let page = next else { return }
-    if loading { return }
+    if ended || loading { return }
     loading = true
     do {
-      let got = try await FeedSource.page(page)
+      let got = try await FeedSource.page(mode, after: next)
       posts = posts + got.posts
       next = got.next
+      ended = got.next == none
     } catch {
       print("BLOOM_NATIVE feed error \(error.message)")
     }
@@ -31,14 +37,27 @@ struct HomeScreen: View {
   }
 
   var body: some View {
-    FeedIsland(posts: posts, onIntent: { intent in handle(intent) })
-      .task { await load() }
+    VStack(spacing: .none) {
+      HStack {
+        Text("Mention").font(.xl).weight(.bold)
+        Spacer()
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      FeedIsland(
+        posts: posts,
+        header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For you")], active: "for_you"),
+        onIntent: { intent in handle(intent) },
+      )
+    }
+    .task { await load() }
   }
 }
 
 /// A post: its header with Back, then the thread (the focused post and its replies).
 struct PostScreen: View {
   let id: String
+  @Environment(\.feedMode) private var mode
   @State private var page: PostPage? = none
 
   func handle(_ intent: FeedIntent) {
@@ -65,10 +84,25 @@ struct PostScreen: View {
     }
     .task {
       do {
-        page = try await FeedSource.post(id)
+        page = try await FeedSource.post(mode, id)
       } catch {
         print("BLOOM_NATIVE post error \(error.message)")
       }
     }
+  }
+}
+
+/// A tab that needs a signed-in reader (or a source still to come): its title and why it is empty.
+struct SignedOutScreen: View {
+  let title: String
+  let message: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(title).font(.xl).weight(.bold)
+      Text(message).foregroundStyle(.secondary)
+      Spacer()
+    }
+    .padding(.md)
   }
 }
