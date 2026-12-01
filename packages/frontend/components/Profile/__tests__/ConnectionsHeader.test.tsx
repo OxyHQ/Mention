@@ -2,6 +2,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { ConnectionsHeader } from '../ConnectionsHeader.bloom';
 import type { ProfileData } from '@/hooks/useProfileData';
 import { toElement } from '@oxy.so/bloom-language';
+import { Tabs } from '@oxy.so/bloom/tabs';
 
 let mockPathname = '/@nate/followers';
 let mockProfile: {
@@ -66,7 +67,7 @@ test.each([
   mockPathname = `/@nate${path}`;
   const tree = render();
   const header = tree.root.findByType('header');
-  const tabs = header.props.accessory;
+  const tabs = tree.root.findByType(Tabs);
   expect(header.props.title).toBe(title);
   expect(tabs.props.value).toBe(selected);
   expect(
@@ -78,7 +79,7 @@ test.each([
 test('navigates between tabs using the resolved profile handle', () => {
   mockProfile = { username: 'alice', design: { displayName: 'Alice' } };
   const tree = render();
-  const tabs = tree.root.findByType('header').props.accessory;
+  const tabs = tree.root.findByType(Tabs);
   act(() => tabs.props.onValueChange('who-may-know'));
   expect(mockPush).toHaveBeenCalledWith('/@alice/who-may-know');
   act(() => tree.unmount());
@@ -89,7 +90,7 @@ test('falls back to the route handle and an unprefixed title before profile data
   const tree = render();
   const header = tree.root.findByType('header');
   expect(header.props.title).toBe('Followers');
-  act(() => header.props.accessory.props.onValueChange('following'));
+  act(() => tree.root.findByType(Tabs).props.onValueChange('following'));
   expect(mockPush).toHaveBeenCalledWith('/@nate/following');
   act(() => tree.unmount());
 });
