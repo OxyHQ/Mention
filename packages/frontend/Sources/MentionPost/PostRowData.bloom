@@ -8,14 +8,14 @@ import MentionCore
 import MentionTypes
 
 /// Oxy's CDN (`OXY_CLOUD_URL`).
-let oxyCloud = "https://cloud.oxy.so"
+let itemOxyCloud = "https://cloud.oxy.so"
 
 /// An Oxy file at a rendition (`assets.renderUrl`): an absolute URL as it is, else the CDN's.
-func renderURL(_ ref: String?, variant: String) -> String? {
+func itemRenderURL(_ ref: String?, variant: String) -> String? {
   guard let r = ref else { return none }
   if r.isEmpty { return none }
   if r.hasPrefix("http://") || r.hasPrefix("https://") { return r }
-  return "\(oxyCloud)/\(r)?variant=\(variant)"
+  return "\(itemOxyCloud)/\(r)?variant=\(variant)"
 }
 
 /// `displayNameOrHandle`: the structured name, else the handle.
@@ -26,7 +26,7 @@ public func postUserName(_ user: PostUser) -> String {
 }
 
 /// A post's author as the name line draws it.
-struct RowAuthor: Equatable {
+struct ItemAuthor: Equatable {
   let name: String
   /// The handle without its `@`.
   let handle: String
@@ -38,12 +38,12 @@ struct RowAuthor: Equatable {
   var isChannel: Bool = false
 }
 
-func rowAuthor(_ user: PostUser) -> RowAuthor {
+func itemAuthor(_ user: PostUser) -> ItemAuthor {
   let federated = user.isFederated ?? false
-  return RowAuthor(
+  return ItemAuthor(
     name: postUserName(user),
     handle: user.username ?? "",
-    avatar: renderURL(user.avatar, variant: "w96"),
+    avatar: itemRenderURL(user.avatar, variant: "w96"),
     isFederated: federated,
     isChannel: user.kind == "channel" && !federated,
   )
@@ -51,14 +51,14 @@ func rowAuthor(_ user: PostUser) -> RowAuthor {
 
 /// A run of the body: plain (`kind` empty), an address opened outside the app (`url`), a route of
 /// the app (`route`: a mention, a tag, a cashtag) or the "Read more" that opens the post (`more`).
-struct RowRun: Equatable {
+struct ItemRun: Equatable {
   let text: String
   var kind: String = ""
   var href: String = ""
 }
 
 /// A link's preview card (Bloom's `LinkPreviewCard`).
-struct RowLink: Equatable {
+struct ItemLink: Equatable {
   let url: String
   let title: String
   var site: String = ""
@@ -67,7 +67,7 @@ struct RowLink: Equatable {
 }
 
 /// A picture, a GIF or a video below the text.
-struct RowMedia: Equatable {
+struct ItemMedia: Equatable {
   /// `image`, `gif` or `video`.
   let kind: String
   /// The picture at the card's rendition, or the video's poster.
@@ -81,18 +81,19 @@ struct RowMedia: Equatable {
 }
 
 /// The post a post quotes, drawn as a card under the quoting post's text.
-struct RowQuote: Equatable {
+struct ItemQuote: Equatable {
   let id: String
   let user: PostUser
-  let author: RowAuthor
-  let text: String
+  let author: ItemAuthor
+  /// The quoted body as runs, cut where the feed cuts it.
+  let runs: [ItemRun]
   let time: String
-  var media: [RowMedia] = []
+  var media: [ItemMedia] = []
 
   static func == (a: Self, b: Self) -> Bool {
     a.id == b.id &&
       a.author == b.author &&
-      a.text == b.text &&
+      a.runs == b.runs &&
       a.time == b.time &&
       a.media == b.media
   }
@@ -100,7 +101,7 @@ struct RowQuote: Equatable {
 
 /// The parts of a post a row draws: shared by `HydratedPost` and `HydratedPostSummary` (a repost's
 /// original, a quoted post).
-struct RowParts {
+struct ItemParts {
   let id: String
   let user: PostUser
   let content: PostContent
@@ -112,8 +113,8 @@ struct RowParts {
   let metadata: PostMetadataState
 }
 
-func partsOf(_ p: HydratedPost) -> RowParts {
-  RowParts(
+func itemParts(_ p: HydratedPost) -> ItemParts {
+  ItemParts(
     id: p.id,
     user: p.user,
     content: p.content,
@@ -126,8 +127,8 @@ func partsOf(_ p: HydratedPost) -> RowParts {
   )
 }
 
-func summaryParts(_ p: HydratedPostSummary) -> RowParts {
-  RowParts(
+func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
+  ItemParts(
     id: p.id,
     user: p.user,
     content: p.content,
@@ -141,7 +142,7 @@ func summaryParts(_ p: HydratedPostSummary) -> RowParts {
 }
 
 /// The age as Mention's clock writes it (`formatTimeAgo`, short): now, 5m, 2h, 3d, then the date.
-func ageOf(_ iso: String, now: Date) -> String {
+func itemAge(_ iso: String, now: Date) -> String {
   guard let date = Date.parse(iso8601: iso) else { return "now" }
   let seconds = now.timeIntervalSince(date)
   if seconds < 60.0 { return "now" }
@@ -155,17 +156,17 @@ func ageOf(_ iso: String, now: Date) -> String {
 }
 
 /// Mention's body cut (`PostContentText`'s default): the first 280 characters.
-let bodyLimit = 280
+let itemBodyLimit = 280
 
 /// A character a handle runs on (`@name`, `@name@host.social`), a tag's, or a cashtag's.
-func runsOn(_ c: Character, _ sigil: Character) -> Bool {
+func itemRunsOn(_ c: Character, _ sigil: Character) -> Bool {
   if c.isLetter || c.isNumber || c == "_" { return true }
   if sigil == "@" { return c == "." || c == "-" || c == "@" }
   return false
 }
 
 /// The punctuation a link or a handle does not end on (`trimUrlTrailingPunctuation`).
-func trailing(_ c: Character) -> Bool {
+func itemTrailing(_ c: Character) -> Bool {
   c == "." ||
     c == "," ||
     c == "!" ||
@@ -180,8 +181,8 @@ func trailing(_ c: Character) -> Bool {
 
 /// The body's runs as `LinkifiedText` segments it: addresses (`url`, opened outside), mentions,
 /// tags and cashtags (`route`, the app's paths), the rest plain.
-func linkify(_ text: String) -> [RowRun] {
-  var out: [RowRun] = []
+func itemLinkify(_ text: String) -> [ItemRun] {
+  var out: [ItemRun] = []
   var plain = ""
   let chars = text.characters
   let n = chars.count
@@ -192,17 +193,17 @@ func linkify(_ text: String) -> [RowRun] {
     if starts && (c == "@" || c == "#" || c == "$") {
       var j = i + 1
       var word = ""
-      while j < n && runsOn(chars[j], c) {
+      while j < n && itemRunsOn(chars[j], c) {
         word = word + chars[j]
         j = j + 1
       }
-      while word.count > 0 && trailing(word.characters.last ?? "") { word = word.dropLast() }
+      while word.count > 0 && itemTrailing(word.characters.last ?? "") { word = word.dropLast() }
       let lettered = (word.characters.first ?? "").isLetter
       if word.count > 0 && (c != "$" || lettered) {
-        if !plain.isEmpty { out.append(RowRun(text: plain)) }
+        if !plain.isEmpty { out.append(ItemRun(text: plain)) }
         plain = ""
         let href = c == "@" ? "/@\(word)" : (c == "#" ? "/hashtag/\(word)" : "/search/$\(word)")
-        out.append(RowRun(text: "\(c)\(word)", kind: "route", href: href))
+        out.append(ItemRun(text: "\(c)\(word)", kind: "route", href: href))
         i = i + 1 + word.characters.count
         continue
       }
@@ -221,10 +222,10 @@ func linkify(_ text: String) -> [RowRun] {
           link = link + chars[j]
           j = j + 1
         }
-        while link.count > 0 && trailing(link.characters.last ?? "") { link = link.dropLast() }
-        if !plain.isEmpty { out.append(RowRun(text: plain)) }
+        while link.count > 0 && itemTrailing(link.characters.last ?? "") { link = link.dropLast() }
+        if !plain.isEmpty { out.append(ItemRun(text: plain)) }
         plain = ""
-        out.append(RowRun(text: link, kind: "url", href: link))
+        out.append(ItemRun(text: link, kind: "url", href: link))
         i = i + link.characters.count
         continue
       }
@@ -232,22 +233,22 @@ func linkify(_ text: String) -> [RowRun] {
     plain = plain + c
     i = i + 1
   }
-  if !plain.isEmpty { out.append(RowRun(text: plain)) }
+  if !plain.isEmpty { out.append(ItemRun(text: plain)) }
   return out
 }
 
 /// The body cut where the feed cuts it, as runs, with "Read more" when cut (`full`: the whole
 /// body, as Post detail draws it).
-func bodyRuns(_ text: String, full: Bool, more: String) -> [RowRun] {
-  if full || text.characters.count <= bodyLimit { return linkify(text) }
-  var runs = linkify(text.prefix(bodyLimit) + "…")
-  runs.append(RowRun(text: " \(more)", kind: "more"))
+func itemBodyRuns(_ text: String, full: Bool, more: String) -> [ItemRun] {
+  if full || text.characters.count <= itemBodyLimit { return itemLinkify(text) }
+  var runs = itemLinkify(text.prefix(itemBodyLimit) + "…")
+  runs.append(ItemRun(text: " \(more)", kind: "more"))
   return runs
 }
 
 /// The address a link card is for: the body's first address, else the first resolved document;
 /// none when it names the quoted post (the quote's card is the embed).
-func cardOf(_ runs: [RowRun], _ documents: [Document], quoted: [String]) -> RowLink? {
+func itemCard(_ runs: [ItemRun], _ documents: [Document], quoted: [String]) -> ItemLink? {
   let firstURL = runs.first(where: { $0.kind == "url" })?.href
   let document = documents.first(
     where: {
@@ -262,7 +263,7 @@ func cardOf(_ runs: [RowRun], _ documents: [Document], quoted: [String]) -> RowL
   let path = parsed?.path ?? ""
   let title = document?.title ?? (host + (path == "/" ? "" : path))
   let site = (document?.publisher ?? host).uppercased()
-  return RowLink(
+  return ItemLink(
     url: url,
     title: title,
     site: site == title.uppercased() ? "" : site,
@@ -273,19 +274,19 @@ func cardOf(_ runs: [RowRun], _ documents: [Document], quoted: [String]) -> RowL
 
 /// The media under the text, at the card's renditions (`PostAttachmentsRow`'s `thumb`: a picture's
 /// `thumbUrl`, a GIF's original, a video's poster and its HLS stream when it has one).
-func rowMedia(_ items: [MediaItem]) -> [RowMedia] {
-  var out: [RowMedia] = []
+func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
+  var out: [ItemMedia] = []
   for item in items {
     let w = item.width ?? 0.0
     let h = item.height ?? 0.0
     let aspect = item.aspectRatio ?? (w > 0.0 && h > 0.0 ? w / h : 1.5556)
     switch item.type {
     case .video:
-      let poster = item.posterUrl ?? item.thumbUrl ?? renderURL(item.id, variant: "poster")
+      let poster = item.posterUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "poster")
       if let p = poster {
         out
         .append(
-          RowMedia(
+          ItemMedia(
             kind: "video",
             url: p,
             aspect: aspect,
@@ -296,12 +297,12 @@ func rowMedia(_ items: [MediaItem]) -> [RowMedia] {
       }
     case .gif:
       if let url = item.url ??
-        item.fullUrl ?? item.thumbUrl ?? renderURL(item.id, variant: "w640") {
-        out.append(RowMedia(kind: "gif", url: url, aspect: aspect, key: item.id))
+        item.fullUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
+        out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, key: item.id))
       }
     case .image:
-      if let url = item.thumbUrl ?? item.url ?? renderURL(item.id, variant: "w640") {
-        out.append(RowMedia(kind: "image", url: url, aspect: aspect, key: item.id))
+      if let url = item.thumbUrl ?? item.url ?? itemRenderURL(item.id, variant: "w640") {
+        out.append(ItemMedia(kind: "image", url: url, aspect: aspect, key: item.id))
       }
     }
   }
@@ -309,15 +310,15 @@ func rowMedia(_ items: [MediaItem]) -> [RowMedia] {
 }
 
 /// Everything one row draws.
-struct RowData: Equatable {
+struct ItemData: Equatable {
   let id: String
   let user: PostUser
-  let author: RowAuthor
+  let author: ItemAuthor
   let time: String
-  var runs: [RowRun] = []
-  var media: [RowMedia] = []
-  var link: RowLink? = none
-  var quote: RowQuote? = none
+  var runs: [ItemRun] = []
+  var media: [ItemMedia] = []
+  var link: ItemLink? = none
+  var quote: ItemQuote? = none
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
   var isEdited: Bool = false
@@ -383,25 +384,25 @@ struct RowData: Equatable {
 }
 
 /// A count off the wire (a JS number, null for none).
-func count(_ n: Double?) -> Int { Int(n ?? 0.0) }
+func itemCount(_ n: Double?) -> Int { Int(n ?? 0.0) }
 
 /// The row a post is drawn as (PostItem.tsx's `viewPost`): a repost draws its original under the
 /// reposter's line. `full`: the whole body (Post detail).
-func rowData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> RowData {
-  var shown = partsOf(post)
+func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> ItemData {
+  var shown = itemParts(post)
   var reposter: PostUser? = none
   if let repost = post.repost ?? post.boost {
     if let original = repost.originalPost ?? post.originalPost {
-      shown = summaryParts(original)
+      shown = itemSummaryParts(original)
       reposter = repost.actor
     }
   }
-  let runs = bodyRuns(shown.content.text ?? "", full: full, more: more)
-  var row = RowData(
+  let runs = itemBodyRuns(shown.content.text ?? "", full: full, more: more)
+  var row = ItemData(
     id: shown.id,
     user: shown.user,
-    author: rowAuthor(shown.user),
-    time: ageOf(shown.metadata.createdAt, now: now),
+    author: itemAuthor(shown.user),
+    time: itemAge(shown.metadata.createdAt, now: now),
   )
   row.runs = runs
   row.isEdited = shown.metadata.isEdited ?? false
@@ -412,10 +413,11 @@ func rowData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> RowDa
   if let context = post.replyContext {
     row.replyUnknown = post.parentPostId != none && context.parentAuthor == none
   }
-  row.replies = count(shown.engagement.replies)
-  row.reposts = count(shown.engagement.reposts)
-  row.likes = count(shown.engagement.likes)
-  row.saves = count(shown.engagement.saves)
+  row.replies = itemCount(shown.engagement.replies)
+  // PostActions counts a repost's `boosts`.
+  row.reposts = itemCount(shown.engagement.boosts)
+  row.likes = itemCount(shown.engagement.likes)
+  row.saves = itemCount(shown.engagement.saves)
   row.isLiked = shown.viewerState.isLiked
   row.isReposted = shown.viewerState.isReposted
   row.isSaved = shown.viewerState.isSaved
@@ -425,23 +427,21 @@ func rowData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> RowDa
   row.sensitive = shown.metadata.isSensitive ?? false
   row.lane = reposter == none ? post.lane : none
   row.isPrivate = shown.metadata.visibility == .DIRECT
-  row.media = rowMedia(shown.attachments.media ?? shown.content.media ?? [])
-  row.link = cardOf(runs, shown.documents, quoted: post.quotedPostUrls ?? [])
+  row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
+  row.link = itemCard(runs, shown.documents, quoted: post.quotedPostUrls ?? [])
   row.quoteGone = post.quotedPostUnavailable ?? false
   if let quoted = post.quotedPost {
-    row.quote = RowQuote(
+    row.quote = ItemQuote(
       id: quoted.id,
       user: quoted.user,
-      author: rowAuthor(quoted.user),
-      text: (quoted.content.text ?? "").characters.count > bodyLimit ? (quoted.content.text ??
-        "").prefix(bodyLimit) +
-        "…" : (quoted.content.text ?? ""),
-      time: ageOf(quoted.metadata.createdAt, now: now),
-      media: rowMedia(quoted.attachments.media ?? quoted.content.media ?? []),
+      author: itemAuthor(quoted.user),
+      runs: itemBodyRuns(quoted.content.text ?? "", full: false, more: more),
+      time: itemAge(quoted.metadata.createdAt, now: now),
+      media: itemMedia(quoted.attachments.media ?? quoted.content.media ?? []),
     )
   }
   return row
 }
 
 /// The compact count the action bar writes ("1.5K"): Mention's `formatCompactNumber`.
-func compactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
+func itemCompactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
