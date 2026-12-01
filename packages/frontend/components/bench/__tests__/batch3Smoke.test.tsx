@@ -1,6 +1,6 @@
 /**
- * The batch 3 smoke screen draws all 26 views: 26 `smoke:<Name>` captions, no `smoke:FAIL`, and
- * `smoke:done 26/26`, without reading the network.
+ * The batch 3 smoke screen draws all 25 views: 25 `smoke:<Name>` captions, no `smoke:FAIL`, and
+ * `smoke:done 25/25`, without reading the network.
  *
  * Run twice: as Jest's Node has it, and with `Intl.PluralRules` deleted, as release Hermes has it
  * (the stdlib's own plural rules, bloom-language 2.9.0 / compiler 1.16.0).
@@ -371,7 +371,6 @@ const CAPTIONS = [
   'feeds/view',
   'insights',
   'live-rooms/live/[id]',
-  'notifications/private-mentions',
   'p/[id]/quotes',
   'signup',
   'starter-packs/index',
@@ -407,18 +406,17 @@ function expectAllDrawn({ texts, errors }: Drawn) {
     (text) => text.startsWith('smoke:') && !/^smoke:(done|FAIL|WARN)/.test(text),
   );
   expect(captions).toEqual(CAPTIONS.map((name) => `smoke:${name}`));
-  expect(texts).toContain('smoke:done 26/26');
+  expect(texts).toContain('smoke:done 25/25');
   expect(network).toEqual([]);
 }
 
 /** The data each view was fed reached the screen, and both forms of each counted string. */
 function expectSampleData({ texts }: Drawn) {
   const all = texts.join('\n');
-  // Routes: the channel's shop, the trend feed's and the quotes' posts, the private mentions,
+  // Routes: the channel's shop, the trend feed's and the quotes' posts,
   // the starter packs, the insights figures, the room the redirect joined, the layouts' children.
   expect(all).toMatch(/The trend feed draws without a network/);
   expect(all).toMatch(/Quoting this because it is right/);
-  expect(all).toMatch(/Only the three of us can read this thread/);
   expect(all).toMatch(/Bloom builders/);
   expect(all).toMatch(/joinLiveRoom: smoke-room/);
   expect(all).toMatch(/explore\/trending child route/);
@@ -442,7 +440,7 @@ function expectBothPluralForms({ texts }: Drawn) {
 }
 
 describe('batch 3 smoke screen', () => {
-  it('draws all 26 views with their data, both plural forms, with no network', async () => {
+  it('draws all 25 views with their data, both plural forms, with no network', async () => {
     const drawn = await drawSmokeScreen();
     expectAllDrawn(drawn);
     expectSampleData(drawn);

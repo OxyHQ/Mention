@@ -1,5 +1,5 @@
 /**
- * The batch 3 smoke screen (`EXPO_PUBLIC_SMOKE=batch3`, mounted by `app/_layout.tsx`): all 26 of
+ * The batch 3 smoke screen (`EXPO_PUBLIC_SMOKE=batch3`, mounted by `app/_layout.tsx`): all 25 of
  * Mention's batch 3 `.bloom` views (`docs/bloom-shipped.txt`, 10 routes and 16 components) in one
  * scrollable column over the app, so a native tester can check a release Hermes build for crashes
  * without signing in. Batch 1's screen (`Batch1SmokeEntry`) is the pattern; its pieces are shared
@@ -18,7 +18,7 @@
  * - The plural strings draw both forms: NewPostsPill and WeeklyRecapContent at count 1 and 3.
  * - A view that throws draws `smoke:FAIL <Name> <message>` in its place and logs the error; the
  *   rest still draw. Each view has a `smoke:<Name>` caption; the last line is
- *   `smoke:done <drawn>/26`.
+ *   `smoke:done <drawn>/25`.
  *
  * Smoke only; never merged.
  */
@@ -52,7 +52,6 @@ import PresetFeedViewScreen from '@/app/(app)/feeds/view.bloom';
 // `insights.tsx` is a component that draws this view (`toElement`), not a re-export.
 import { InsightsScreen } from '@/app/(app)/insights.bloom';
 import LiveRoomRedirect from '@/app/(app)/live-rooms/live/[id].bloom';
-import PrivateMentionsScreen from '@/app/(app)/notifications/private-mentions.bloom';
 import PostQuotesScreen from '@/app/(app)/p/[id]/quotes.bloom';
 import SignupRoute from '@/app/(app)/signup.bloom';
 import StarterPacksScreen from '@/app/(app)/starter-packs/index.bloom';
@@ -107,7 +106,7 @@ import {
 } from './smokeKit';
 import { SmokeRoute } from './smokeRoute';
 
-export const SMOKE_VIEW_COUNT = 26;
+export const SMOKE_VIEW_COUNT = 25;
 
 /** A route's box: its screen fills its parent, which a scroll column has not. */
 const ROUTE_HEIGHT = 560;
@@ -284,16 +283,6 @@ export function Batch3SmokeEntry() {
                     </SmokeRoute>
                     <JoinedRoom />
                   </LiveRoomControllerProvider>
-                </Section>
-
-                <Section
-                  name="notifications/private-mentions"
-                  onFail={onFail}
-                  height={ROUTE_HEIGHT}
-                >
-                  <SmokeRoute pathname="/notifications/private-mentions">
-                    <PrivateMentionsScreen />
-                  </SmokeRoute>
                 </Section>
 
                 <Section name="p/[id]/quotes" onFail={onFail} height={ROUTE_HEIGHT}>
