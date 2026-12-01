@@ -67,7 +67,7 @@ public struct ProfileIdentity: View, Equatable {
 
 /// Everything between the avatar row and the tab strip (`ProfileContent`): the identity, the
 /// counts (hidden on a private profile that isn't the reader's), the bio, the link pills, the
-/// meta line and the communities.
+/// meta line, the mutual followers and the communities.
 public struct ProfileContent: View {
   let user: ProfileUser
   var design: ProfileDesign? = none
@@ -86,6 +86,11 @@ public struct ProfileContent: View {
   /// The reader's "Collapse long bios" (`appearance.collapseLongBio`, on by default): the adapter
   /// reads the setting and passes it.
   var collapseLongBio: Bool = true
+  /// The reader's mutual followers with this account (`useMutualFollowers`): the screen reads them
+  /// with the signed-in reader's Oxy client; none signed out.
+  var mutuals: ProfileMutuals? = none
+  /// Opens the In common list (`/@handle/in-common`).
+  var onMutualsPress: () -> Void = {}
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
@@ -122,6 +127,7 @@ public struct ProfileContent: View {
         createdAt: facts.createdAt,
         onAboutPress: onAboutPress,
       )
+      if let m = mutuals { ProfileFollowedBy(mutuals: m, onPress: onMutualsPress) }
       if !isPrivate || isOwnProfile {
         ProfileCommunities(communities: profileCommunities(user), onOpen: onLink)
       }
