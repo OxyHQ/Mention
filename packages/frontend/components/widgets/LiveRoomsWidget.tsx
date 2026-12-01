@@ -1,4 +1,3 @@
-import { EmptyState } from '@/components/common/EmptyState';
 import { Button } from '@oxy.so/bloom/button';
 import { Text } from '@oxy.so/bloom/typography';
 import React, { useCallback, useEffect, useMemo } from 'react';
@@ -133,6 +132,7 @@ export function LiveRoomsWidget({ divider }: { divider?: boolean }) {
   const hasSettled = hasFetched || error !== null;
 
   if (!isAuthenticated) return null;
+  if (hasSettled && visibleRooms.length === 0) return null;
 
   return toElement(
     BaseWidget({
@@ -148,12 +148,6 @@ export function LiveRoomsWidget({ divider }: { divider?: boolean }) {
             </Skeleton.Row>
           ))}
         </View>
-      ) : visibleRooms.length === 0 ? (
-        <EmptyState
-          compact
-          illustration={error ? 'unavailable' : 'rooms'}
-          title={t(error ? 'agora.loadRoomsFailedTitle' : 'widgets.emptyRooms')}
-        />
       ) : (
         <View className="gap-2">
           <View>

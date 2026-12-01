@@ -91,6 +91,13 @@ export interface IsolatedDatabaseFile {
 
 export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
   {
+    path: 'src/__tests__/scripts/reportFollowDivergence.test.ts',
+    jobEntryPoint: 'reportFollowDivergence',
+    reason:
+      'Counts every outbound follow row in the database against Oxy, so another ' +
+      "file's follows would be part of the counts this file asserts.",
+  },
+  {
     path: 'src/__tests__/scripts/pruneFederatedRetention.test.ts',
     jobEntryPoint: 'pruneFederatedRetention',
     reason:

@@ -93,6 +93,7 @@ jest.mock('@/components/trending/TrendItemRow', () => ({
 const trendResponse = (summary: string) => ({
   data: { trending: [{ name: 'fixture', type: 'hashtag', score: 1, volume: 2 }], summary },
 });
+const emptyTrendResponse = () => ({ data: { trending: [], summary: '' } });
 let renderer: ReactTestRenderer | undefined;
 let commits: number;
 
@@ -181,7 +182,16 @@ it('retains loading, changes and hidden trends while skipping an unchanged refre
   expect(JSON.stringify(screen().toJSON())).toContain('Updated summary');
   expect(api.get).toHaveBeenCalledTimes(3);
   act(() => useTrendsStore.getState().hideTrend('hashtag:fixture'));
-  expect(JSON.stringify(screen().toJSON())).toContain('widgets.emptyTrends');
+  expect(screen().toJSON()).toBeNull();
+});
+
+it('renders nothing after a successful fetch with no visible trends', async () => {
+  jest.mocked(api.get).mockResolvedValueOnce(emptyTrendResponse());
+  mount();
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(screen().toJSON()).toBeNull();
 });
 
 it('settles an initial error and retains visible trends on a later error', async () => {
@@ -191,7 +201,7 @@ it('settles an initial error and retains visible trends on a later error', async
     await Promise.resolve();
   });
   expect(useTrendsStore.getState().error).toBe('offline');
-  expect(JSON.stringify(screen().toJSON())).toContain('error.fetch_trends');
+  expect(screen().toJSON()).toBeNull();
   jest.mocked(api.get).mockResolvedValueOnce(trendResponse('Recovered'));
   await act(async () => {
     await useTrendsStore.getState().fetchTrends();

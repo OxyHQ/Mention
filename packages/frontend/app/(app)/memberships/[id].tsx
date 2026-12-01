@@ -314,7 +314,7 @@ export default function MembershipCommunityScreen() {
                   contents.data?.pages.every((page) => page.items.length === 0) &&
                   (!thread || parent.data) ? (
                   <EmptyState
-                    illustration={thread ? 'conversation' : 'feed'}
+                    illustration={thread ? 'conversation' : 'membership'}
                     title={t(
                       thread ? 'feed.emptyState.thread.title' : 'feed.emptyState.posts.title',
                     )}

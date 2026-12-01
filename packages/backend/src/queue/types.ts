@@ -69,6 +69,15 @@ export interface InstagramGraphSyncJobData {
   trigger: 'profile_view' | 'follow';
 }
 
+/**
+ * Converge one follow pair that did not (`services/federation/followSync/`). Only
+ * the pair travels: what it is owed is read from Oxy when the job runs.
+ */
+export interface FollowSyncJobData {
+  followerId: string;
+  targetId: string;
+}
+
 /** Retry Oxy ffprobe/sharp metadata copy onto a post's content.media[]. */
 export interface MediaMetadataEnrichJobData {
   postId: string;

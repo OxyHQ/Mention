@@ -54,6 +54,9 @@ const scope = federationScope('pollbackoff');
 const redis = createMemoryRedis();
 const TICK = 15 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
+// Hundreds of scheduler ticks against Postgres: well past the 5 s default on a
+// loaded runner.
+const TICKS_TIMEOUT_MS = 30_000;
 const settings = MtnConfig.federation.followedPollBackoff.activityPub;
 const configured = config.federation.followedPollBackoff;
 let actorUri: string;
@@ -108,7 +111,7 @@ afterAll(async () => {
   await closePostgres();
 });
 
-describe('followed outbox poll backoff', () => {
+describe('followed outbox poll backoff', { timeout: TICKS_TIMEOUT_MS }, () => {
   it('is only measured by default', () => {
     expect(configured).toBe('shadow');
   });
