@@ -97,7 +97,7 @@ export default function MembershipsScreen() {
                 ) : (
                   <EmptyState
                     compact
-                    illustration="people"
+                    illustration="membership"
                     title={t('memberships.empty', 'No communities yet.')}
                   />
                 )}

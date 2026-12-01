@@ -1,5 +1,4 @@
 import { BaseWidget } from "./BaseWidget"
-import { EmptyState } from "@/components/common/EmptyState"
 import {
   ProfileCard,
   ProfileCardSkeletonList,
@@ -22,7 +21,7 @@ public struct WhoToFollowWidget: View {
 
   // Shared cache: this widget reads a small slice of the same recommendations
   // entry the explore tab and other surfaces use, so it never re-fetches per mount.
-  let { recommendations, isLoading: loading, isError, refetch } = useRecommendations()
+  let { recommendations, isLoading: loading } = useRecommendations()
 
   func handleShowMore() { router.push("/explore/who-to-follow") }
 
@@ -44,18 +43,7 @@ public struct WhoToFollowWidget: View {
           Skeleton.Box(width: 88, height: SHOW_MORE_HEIGHT, borderRadius: SHOW_MORE_HEIGHT / 2)
         }
       }
-    } else if displayedUsers.count == 0 {
-      BaseWidget(title: String(localized: "discovery.whoToFollow"), divider: divider) {
-        EmptyState(
-          compact: true,
-          illustration: isError ? "unavailable" : "people",
-          title: isError
-            ? String(localized: "search.error.title")
-            : String(localized: "connections.emptyRecommendations"),
-          action: isError ? { label: String(localized: "common.retry"), onPress: refetch } : none,
-        )
-      }
-    } else {
+    } else if displayedUsers.count != 0 {
       BaseWidget(title: String(localized: "discovery.whoToFollow"), divider: divider) {
         VStack(spacing: .sm) {
           // Compact Bloom rows align directly with the widget heading.
@@ -88,7 +76,7 @@ private struct FollowRowComponent: View {
     name: profileData.name,
     avatar: profileData.avatar || cachedUser?.avatar,
     color: profileData.color ?? cachedUser?.color,
-    trustLevel: profileData.trustLevel,
+    trustScore: profileData.trustScore,
     isFederated: profileData.isFederated,
     instance: profileData.instance,
     federation: profileData.federation,

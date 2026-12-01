@@ -201,8 +201,8 @@ export function useFeedCore(props: FeedProps) {
 
   // Infinite scroll for everyone, anonymous included. An anonymous reader is
   // never prompted to sign in by scrolling: `signIn()` opens the SDK sheet, and
-  // opening it from here hijacked public browse one fling in (#1272). The
-  // footer's tap is the only sign-in affordance. A bounded preview never pages.
+  // opening it from here hijacked public browse one fling in (#1272).
+  // A bounded preview never pages.
   //
   // The one exception is a minor's account (oxy ADR 0068): its feed loads on
   // request. This handler is the list's end-reached trigger, so it does nothing
@@ -298,12 +298,7 @@ export function useFeedCore(props: FeedProps) {
     !feedState.isLoading &&
     !feedState.error &&
     showsCaughtUp(feedDescriptor);
-  const showFooter =
-    isLoadingMore ||
-    loadMoreFailed ||
-    offersLoadMore ||
-    caughtUp ||
-    (!isAuthenticated && presentedRows.length > 0);
+  const showFooter = isLoadingMore || loadMoreFailed || offersLoadMore || caughtUp;
 
   const { listHeaderComponent, showComposeButton, onComposePress, hideHeader } = merged;
   const header = useMemo(

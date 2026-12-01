@@ -47,21 +47,15 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
-  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({
-  ...jest.requireActual('@oxy.so/bloom/page-header'),
-  PageHeader: () => null,
-}));
+jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
 jest.mock('@oxy.so/bloom/theme', () => ({
-  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
 jest.mock('@oxy.so/bloom/list', () => ({
-  ...jest.requireActual('@oxy.so/bloom/list'),
   ListItem: 'ListItem',
   List: 'List',
   VirtualList: ({
@@ -80,7 +74,7 @@ jest.mock('@oxy.so/bloom/list', () => ({
       : data.map((item) => <span key={keyExtractor(item)}>{renderItem({ item })}</span>),
 }));
 
-import PrivateMentionsScreen from '../private-mentions.bloom';
+import PrivateMentionsScreen from '../private-mentions';
 
 function conversation(
   rootId: string,

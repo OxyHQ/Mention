@@ -1,7 +1,7 @@
+import { IllustrationSlot } from '@/assets/illustrations/ThemedIllustration';
 import { memo, useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ViewStyle } from 'react-native';
-import { Image } from 'expo-image';
 import { EmptyState as BloomEmptyState, type EmptyStateAction } from '@oxy.so/bloom/empty-state';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
 import {
@@ -16,17 +16,8 @@ export function EmptyStateArt({
   name: EmptyStateIllustration;
   compact?: boolean;
 }) {
-  const size = compact ? 76 : 120;
-
-  return (
-    <Image
-      aria-hidden
-      alt=""
-      contentFit="contain"
-      source={EMPTY_STATE_ILLUSTRATIONS[name]}
-      style={{ width: size, height: size }}
-    />
-  );
+  const Illustration = EMPTY_STATE_ILLUSTRATIONS[name];
+  return <IllustrationSlot art={Illustration} size={compact ? 76 : 120} />;
 }
 
 export interface EmptyStateProps {

@@ -32,21 +32,21 @@ function badges(element: React.ReactElement) {
 
 describe('UserName trust badge', () => {
   it('draws nothing at level 0 or without a level', () => {
-    expect(badges(<UserName name="Nate" trustLevel={0} />)).toHaveLength(0);
+    expect(badges(<UserName name="Nate" trustScore={0} />)).toHaveLength(0);
     expect(badges(<UserName name="Nate" />)).toHaveLength(0);
   });
 
   it('draws the badge at the account level, inert without a handler', () => {
-    const [mark, ...rest] = badges(<UserName name="Nate" trustLevel={3} />);
+    const [mark, ...rest] = badges(<UserName name="Nate" trustScore={30} />);
 
     expect(rest).toHaveLength(0);
-    expect(mark.props.level).toBe(3);
+    expect(mark.props.score).toBe(30);
     expect(mark.props.onPress).toBeUndefined();
   });
 
   it('becomes pressable only when the caller passes the explainer handler', () => {
     const onExplainTrust = jest.fn();
-    const [mark] = badges(<UserName name="Nate" trustLevel={2} onExplainTrust={onExplainTrust} />);
+    const [mark] = badges(<UserName name="Nate" trustScore={2} onExplainTrust={onExplainTrust} />);
 
     expect(mark.props.onPress).toBe(onExplainTrust);
   });

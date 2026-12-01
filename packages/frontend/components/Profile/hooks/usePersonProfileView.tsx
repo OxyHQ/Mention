@@ -39,7 +39,7 @@ import { useProfileSEOPolicy } from '@/hooks/useProfileSEOPolicy';
 import { WEB_BASE_URL } from '@/config';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
 import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
 import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
 import UserName from '@/components/UserName';
 
@@ -309,8 +309,8 @@ export function usePersonProfileView({
 
   const isOwnProfile = viewerOwnsProfile(profileData, currentUser?.id, isFederated);
   const isPrivate = useMemo(() => isProfilePrivate(profileData), [profileData]);
-  // Oxy serves the public reputation total on the profile itself, so it lands
-  // with the follower counts. The stat is drawn ONLY for a positive total, so a
+  // The public reputation total rides the profile-design response, so it lands
+  // with the post counts. The stat is drawn ONLY for a positive total, so a
   // private profile (kept from non-followers), a federated or still-loading one,
   // and an account with no reputation yet all show nothing: none of those is a
   // measurement, and none may read as bad standing.
@@ -318,12 +318,12 @@ export function usePersonProfileView({
     (!isPrivate || isOwnProfile) && (profileData?.reputationTotal ?? 0) > 0
       ? profileData?.reputationTotal
       : undefined;
-  // The badge level, inert beside the name everywhere but here: this page is where
+  // The badge percentage, inert beside the name everywhere but here: this page is where
   // a reader asking "what is this?" gets the explainer.
-  const profileTrustLevel = trustLevelOf(profileData);
+  const profileTrustScore = trustScoreOf(profileData);
   const explainTrust = useCallback(
-    () => showTrustInfo({ level: profileTrustLevel }),
-    [profileTrustLevel],
+    () => showTrustInfo({ score: profileTrustScore }),
+    [profileTrustScore],
   );
 
   const refreshProfileSurface = useCallback(async () => {
@@ -512,7 +512,7 @@ export function usePersonProfileView({
           <UserName
             name={profileData.design.displayName}
             handle={profileData.username}
-            trustLevel={profileTrustLevel}
+            trustScore={profileTrustScore}
             isFederated={profileData.isFederated}
             kind={profileData.kind}
             // The profile is the ONE surface that opts the marker in: a reader

@@ -1,40 +1,50 @@
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Image, type ImageProps } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import type { ReputationRule, TrustLevel } from '@oxy.so/contracts';
+import type { ReputationRule } from '@oxy.so/contracts';
 import { reputationCategoryLabel } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Dialog, useDialogControl, useDialogFrame } from '@oxy.so/bloom/dialog';
 import { Button } from '@oxy.so/bloom/button';
+import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
 import { Text } from '@oxy.so/bloom/typography';
 import { TrustBadge } from '@oxy.so/bloom/trust-badge';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 
 export interface TrustInfoOptions {
-  /** The level of the account whose badge was pressed; shown as "this account". */
-  level?: TrustLevel;
+  /** The score (0-100) of the account whose badge was pressed; shown as "this account". */
+  score?: number;
 }
 
-/** The four shades, drawn once each so "shades of the same badge" can be seen. */
-const SHADES = [1, 2, 3, 4] as const;
+/** Sample percentages, drawn once each so the grey-to-blue scale of the badge can be seen. */
+const SAMPLE_SCORES = [10, 40, 70, 100] as const;
 
-const STEPS: readonly { title: string; body: readonly string[]; art: ImageProps['source'] }[] = [
+const STEPS: readonly {
+  title: string;
+  body: readonly string[];
+  Illustration: ReturnType<typeof lazyIllustration>;
+}[] = [
   {
     title: 'trust.explainer.title',
     body: ['trust.explainer.meaning', 'trust.explainer.notForSale'],
-    art: require('@/assets/illustrations/trust/trust-meaning.webp'),
+    Illustration: lazyIllustration(
+      () => import('@/assets/illustrations/trust/trust-meaning.svg.json'),
+    ),
   },
   {
-    title: 'profile.about.trustLevel',
-    body: ['trust.explainer.levels', 'trust.explainer.noBadge'],
-    art: require('@/assets/illustrations/trust/trust-levels.webp'),
+    title: 'profile.about.trustScore',
+    body: ['trust.explainer.scale', 'trust.explainer.noBadge'],
+    Illustration: lazyIllustration(
+      () => import('@/assets/illustrations/trust/trust-levels.svg.json'),
+    ),
   },
   {
     title: 'trust.explainer.earnTitle',
-    body: ['trust.explainer.yourLevel'],
-    art: require('@/assets/illustrations/trust/trust-earning.webp'),
+    body: ['trust.explainer.yourScore'],
+    Illustration: lazyIllustration(
+      () => import('@/assets/illustrations/trust/trust-earning.svg.json'),
+    ),
   },
 ];
 
@@ -114,38 +124,41 @@ function TrustInfoDialogContent({
       placement={{ base: 'bottom', md: 'center' }}
       label={t('trust.explainer.title')}
     >
-      <TrustInfoSteps level={options.level} onDone={control.close} />
+      <TrustInfoSteps score={options.score} onDone={control.close} />
     </Dialog>
   );
 }
 
-function TrustInfoSteps({ level, onDone }: { level?: TrustLevel; onDone: () => void }) {
+function TrustInfoSteps({ score, onDone }: { score?: number; onDone: () => void }) {
   const { t } = useTranslation();
   const [step, setStep] = useState(0);
-  const { title, body, art } = STEPS[step];
+  const { title, body, Illustration } = STEPS[step];
   const isFirstStep = step === 0;
   const isLastStep = step === STEPS.length - 1;
-  const showsLevels = step === 1;
+  const showsScale = step === 1;
 
   useDialogFrame({ key: title });
 
   return (
     <>
       <View className="items-center gap-4 py-4">
-        <Image aria-hidden source={art} className="h-[168px] w-full" contentFit="contain" alt="" />
+        <IllustrationSlot art={Illustration} size={168} />
         <Text variant="title-2-semibold" className="text-foreground text-center">
           {t(title)}
         </Text>
-        {showsLevels ? (
+        {showsScale ? (
           <View className="items-center gap-3">
             <View className="flex-row items-center gap-3">
-              {SHADES.map((shade) => (
-                <TrustBadge key={shade} level={shade} size="lg" />
+              {SAMPLE_SCORES.map((sample) => (
+                <View key={sample} className="items-center gap-1">
+                  <TrustBadge score={sample} size="lg" />
+                  <Text className="text-muted-foreground text-sm">{`${sample}%`}</Text>
+                </View>
               ))}
             </View>
-            {level ? (
+            {score ? (
               <Text className="text-foreground text-base font-semibold text-center">
-                {t('trust.explainer.thisAccount', { level })}
+                {t('trust.explainer.thisAccount', { score })}
               </Text>
             ) : null}
           </View>

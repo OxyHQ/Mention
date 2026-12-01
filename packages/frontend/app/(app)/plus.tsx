@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { useCheckoutConfiguration } from '@/hooks/useCheckoutConfiguration';
 import { captureCheckoutReview, type CheckoutReview } from '@/lib/payments/checkoutReview';
 import { PreparedPlusCheckout } from '@/components/payments/PreparedPlusCheckout';
@@ -272,11 +273,7 @@ export default function PlusScreen() {
           offer?.price &&
           toElement(PlusDisplayEstimate({ price: offer.price }))}
         {selected === 'plus' && !hasAccess && !purchaseAvailable && !failed && !loading && (
-          <View style={{ paddingHorizontal: 24, marginTop: 16, alignItems: 'center' }}>
-            <Text style={{ maxWidth: 480, textAlign: 'center', color: colors.textSecondary }}>
-              {t('plus.payment.notReady')}
-            </Text>
-          </View>
+          <EmptyState compact illustration="commerce" subtitle={t('plus.payment.notReady')} />
         )}
       </ScreenScrollView>
       {isLocalCheckoutPreview() &&

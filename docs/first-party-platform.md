@@ -247,3 +247,18 @@ checks covering Syra HTTP clients, live-room ownership and real Socket.IO sessio
 switches, five backend podcast checks, frozen install, registry-only lock guard
 and Oxy Doctor. CI and frontend deployment remain separate acceptance steps;
 this consumer pin does not activate workload-v1 retirement.
+
+## Follow feed that names no account (Oxy ADR 0069)
+
+One read is an exception to "a service token naming no account reaches nobody's
+data": the three follow routes under `/federation` (`follow-changes`,
+`follow-states`, `follow-edges`), which Mention's backend task reads to keep the
+follow each remote network holds in step with Oxy's follow graph
+(`services/federation/followSync/`,
+[federation behaviours](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
+Oxy admits only that workload identity, so the leader job, its retry worker and
+the `Report follow divergence` one-shot all run with the backend task role; the
+MCP service, an API key and a session are refused. There is no scope, consent,
+`actingFor` declaration or requester, and nothing of a person's request is
+forwarded. Source in this repository is not evidence of a deployment: the switch
+`FEDERATION_FOLLOW_SYNC` is `off` by default.

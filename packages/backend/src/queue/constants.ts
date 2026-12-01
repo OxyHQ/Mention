@@ -69,6 +69,12 @@ export const ACCOUNT_ERASURE_QUEUE = 'account-erasure';
  */
 export const POST_PAGE_EDGE_PURGE_QUEUE = 'post-page-edge-purge';
 
+/**
+ * One follow pair that did not converge to Oxy's follow graph
+ * (`services/federation/followSync/`). Retried from the pair's state read then.
+ */
+export const FEDERATION_FOLLOW_SYNC_QUEUE = 'federation-follow-sync';
+
 // --- Inbox worker tunables --------------------------------------------------
 
 /**
@@ -310,6 +316,32 @@ export const SHARING_CLEANUP_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
 /** Concurrency for the sharing-cleanup worker (per process). */
 export const SHARING_CLEANUP_WORKER_CONCURRENCY = 4;
 
+// --- Follow-sync retry worker tunables ---------------------------------------
+
+/**
+ * About a week of attempts: exponential from 30 s, then every 6 h. A pair that
+ * outlasts them is logged, stays among the failed jobs and is counted by the
+ * divergence report; a new change of the pair starts it again. Waits for the
+ * sync's budget, a Follow still being sent or Oxy's rate limit spend none.
+ */
+export const FOLLOW_SYNC_JOB_ATTEMPTS = 40;
+export const FOLLOW_SYNC_BACKOFF_BASE_MS = 30 * MS_PER_SECOND;
+export const FOLLOW_SYNC_BACKOFF_MAX_MS = 6 * 60 * 60 * MS_PER_SECOND;
+/** The name of the capped exponential backoff the worker supplies. */
+export const FOLLOW_SYNC_BACKOFF_STRATEGY = 'follow-sync';
+/** The wait before the first retry: the tick that failed has only just run. */
+export const FOLLOW_SYNC_FIRST_DELAY_MS = 10 * MS_PER_SECOND;
+/** The wait after Oxy's rate limit refused a retry, unless it named a longer one. */
+export const FOLLOW_SYNC_THROTTLED_WAIT_MS = 60 * MS_PER_SECOND;
+export const FOLLOW_SYNC_WORKER_CONCURRENCY = 2;
+/**
+ * Retries a minute across the fleet (BullMQ's limiter is per queue). One asks Oxy
+ * about six times, so this is a fifth of the 600 a minute Oxy allows the
+ * application, which the leader's feed reads share.
+ */
+export const FOLLOW_SYNC_RATE_MAX = 20;
+export const FOLLOW_SYNC_RATE_DURATION_MS = 60 * MS_PER_SECOND;
+
 // --- Media-metadata enrich worker tunables -----------------------------------
 
 /** Total attempts when Oxy ffprobe was not ready at post create. */
@@ -437,6 +469,7 @@ export const QUEUE_RETENTION: Readonly<Record<string, { completed: KeptJobs; fai
     [SUBSCRIBER_NOTIFICATION_QUEUE]: { completed: { count: 500 }, failed: keep(2_000, 14) },
     [ACCOUNT_ERASURE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 30) },
     [POST_PAGE_EDGE_PURGE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [FEDERATION_FOLLOW_SYNC_QUEUE]: { completed: keep(500, 30), failed: keep(5_000, 30) },
   };
 
 /** Stack traces a job keeps, and the longest failure text it stores. */
@@ -478,6 +511,8 @@ export const QUEUE_CAPACITY: Readonly<Record<string, QueueCapacity>> = {
   [SUBSCRIBER_NOTIFICATION_QUEUE]: { maxPending: 5_000 },
   [ACCOUNT_ERASURE_QUEUE]: { maxPending: 2_000 },
   [POST_PAGE_EDGE_PURGE_QUEUE]: { maxPending: 20_000 },
+  // Held to in every admission mode (`queue/producers`).
+  [FEDERATION_FOLLOW_SYNC_QUEUE]: { maxPending: 10_000 },
 };
 
 /**
