@@ -1,0 +1,32 @@
+// Mention's small display formatters as Bloom: what `.bloom` views call, on the web and on Kotlin.
+// `utils/displayName.ts` and `utils/formatNumber.ts` stay the facades their TS importers read and
+// call these, so each rule has one implementation.
+
+/// Identity-resolution policy: the entity's display name when it has one (after trimming),
+/// otherwise the caller's fallback (a `username`, an `@handle`, another name). Every profile, feed,
+/// picker and notification surface applies this one rule.
+public func displayNameOrHandle(_ displayName: String?, _ fallback: String) -> String {
+  let trimmed = (displayName ?? "").trimmed()
+  return trimmed.isEmpty ? fallback : trimmed
+}
+
+/// A count in compact notation (Twitter-style): 999, 1K, 1.5K, 9.9K, 10K, 1.2M, 1B. One decimal
+/// when the value is not a whole multiple of its unit, truncated, never rounded up: 9,999 is
+/// "9.9K", not "10.0K", a threshold it has not reached.
+public func formatCompactNumber(_ num: Double) -> String {
+  if !num.isFinite || num == 0 { return "0" }
+  let sign = num < 0 ? "-" : ""
+  let absNum = abs(num)
+  if absNum >= 1_000_000_000 { return "\(sign)\(tenths(absNum / 1_000_000_000))B" }
+  if absNum >= 1_000_000 { return "\(sign)\(tenths(absNum / 1_000_000))M" }
+  if absNum >= 1000 { return "\(sign)\(tenths(absNum / 1000))K" }
+  return "\(sign)\(floor(absNum))"
+}
+
+/// `value` floored to one decimal, the decimal left out when it is zero (`1.5`, `10`).
+private func tenths(_ value: Double) -> String {
+  let scaled = floor(value * 10)
+  let whole = scaled / 10
+  let tenth = scaled % 10
+  return tenth == 0 ? "\(whole)" : "\(whole).\(tenth)"
+}

@@ -1,3 +1,5 @@
+import { displayNameOrHandle as bloomDisplayNameOrHandle } from './formatting.bloom';
+
 /**
  * Identity-resolution policy: the entity's display name when it has one (after
  * trimming), otherwise the supplied handle/username fallback.
@@ -12,5 +14,6 @@ export function displayNameOrHandle(
   displayName: string | null | undefined,
   fallback: string,
 ): string {
-  return displayName?.trim() || fallback;
+  // The rule is Bloom's (`utils/formatting.bloom`), which `.bloom` views call; TS reads it here.
+  return bloomDisplayNameOrHandle(displayName ?? undefined, fallback);
 }

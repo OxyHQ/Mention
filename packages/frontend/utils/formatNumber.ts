@@ -14,53 +14,7 @@
  * - 1,000,000,000 -> "1B"
  */
 
-/**
- * Truncate to a single decimal place, never rounding up.
- * `toFixed(1)` would render 9,999 as "10.0K" — a threshold the number has not
- * reached — so the displayed value is floored and stays a lower bound.
- */
-function truncateToTenth(value: number): number {
-  return Math.floor(value * 10) / 10;
-}
-
-/**
- * Format a number with compact notation (Twitter-style)
- * Optimized for performance - single pass, minimal allocations
- * Shows one decimal whenever the value is not a whole multiple of the unit
- * (1,500 -> "1.5K"); whole multiples stay bare (10,000 -> "10K")
- *
- * @param num - The number to format
- * @returns Formatted string (e.g., "1.2K", "5M", "1B")
- */
-export function formatCompactNumber(num: number): string {
-  // Fast path: invalid input
-  if (typeof num !== 'number' || !isFinite(num)) {
-    return '0';
-  }
-
-  // Fast path: zero
-  if (num === 0) {
-    return '0';
-  }
-
-  const absNum = Math.abs(num);
-  const sign = num < 0 ? '-' : '';
-
-  // Billions (>= 1B)
-  if (absNum >= 1000000000) {
-    return `${sign}${truncateToTenth(absNum / 1000000000)}B`;
-  }
-
-  // Millions (>= 1M)
-  if (absNum >= 1000000) {
-    return `${sign}${truncateToTenth(absNum / 1000000)}M`;
-  }
-
-  // Thousands (>= 1K)
-  if (absNum >= 1000) {
-    return `${sign}${truncateToTenth(absNum / 1000)}K`;
-  }
-
-  // Less than 1000, return as-is
-  return `${sign}${Math.floor(absNum)}`;
-}
+// The rule is Bloom's (`utils/formatting.bloom`), which `.bloom` views call; TS reads it here.
+// It shows one decimal whenever the value is not a whole multiple of the unit (1,500 -> "1.5K"),
+// truncated, never rounded up (9,999 -> "9.9K", not "10.0K"); whole multiples stay bare.
+export { formatCompactNumber } from './formatting.bloom';
