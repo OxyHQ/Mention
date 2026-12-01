@@ -1,8 +1,9 @@
 // Mention's Videos tab in Bloom, the same file on the web and on Android: the videos feed
 // (`GET /feed/mtn?descriptor=videos`) read with the standard library's `HTTPClient` and drawn as
 // `VideosIsland`'s reels, the next page read as the reader nears the end. Signed out for now:
-// "For you" only (Following is the viewer's), the rail drawn with its counts and each of its actions asking to sign in, the
-// sound off until the speaker turns it on, a covered reel revealed in the screen's own state.
+// "For you" only (Following is the viewer's), the rail drawn with its counts and its actions
+// asking to sign in (a reply opens the post), the sound off until a tap on the video turns it on,
+// a covered reel revealed in the screen's own state.
 // A host with a viewer gives `videosClient` its signed-in client (the bearer).
 
 import FeedIsland
@@ -56,7 +57,7 @@ public func videosPage(_ client: HTTPClient, after cursor: String?) async throws
   return VideosPage(reels: got.items.compactMap { reelOf($0) }, next: got.hasMore ? got.nextCursor : none)
 }
 
-/// The Videos tab: the feed tabs and the speaker over the reels.
+/// The Videos tab: the feed tab over the reels.
 public struct VideosReel: View {
   var labels: VideoLabels = VideoLabels()
   /// The tab bar's room under the reels' overlay.
@@ -67,6 +68,7 @@ public struct VideosReel: View {
   var onOpen: (String) -> Void = { _ in }
 
   @Environment(\.videosClient) private var client
+  @Environment(\.safeAreaInsets) private var safeArea
   @State private var reels: [VideoReel] = []
   @State private var next: String? = none
   @State private var ended: Bool = false
@@ -111,10 +113,11 @@ public struct VideosReel: View {
       }
     } else if intent.kind == "more" {
       Task { await load() }
-    } else if intent.kind == "profile" || intent.kind == "open" {
+    } else if intent.kind == "profile" || intent.kind == "open" || intent.kind == "reply" {
+      // Reading a post's replies needs no viewer: the post opens.
       onOpen(intent.postId)
     } else {
-      // like, reply, repost, save, send, share and follow: a viewer's.
+      // like, repost, save, send, share and follow: a viewer's.
       onSignIn()
     }
   }
@@ -122,23 +125,16 @@ public struct VideosReel: View {
   var body: some View {
     ZStack {
       VideosIsland(reels: reels, labels: labels, videoMuted: muted, bottomInset: bottomInset, onIntent: { intent in handle(intent) })
+      // The header's title, as React Native's floating PageHeader centres VideoFeedTabs: the tab's
+      // label at 18 on 28, semibold, white for the selected tab, in a 44-high row (28, and 8 above
+      // and below) under the status bar. "Following" (white at 60%) joins it with the viewer. The
+      // sound is the video's: a tap on a muted reel turns it on, as React Native's reel does.
       VStack {
         HStack(alignment: .center, spacing: .xl) {
-          // "Following" is the viewer's feed: it joins "For you" with the session.
-          Text(labels.forYou).font("18").weight(.semibold).foregroundStyle(.white)
+          Text(labels.forYou).font("18").leading("28px").weight(.semibold).foregroundStyle(.white)
         }
-        .padding(.top, .lg)
-        Spacer()
-      }
-      VStack {
-        HStack {
-          Spacer()
-          Button(Icon(muted ? .volumeMute : .volumeUp).foregroundStyle(.white))
-            .label(muted ? labels.soundOn : labels.soundOff)
-            .onPress { muted = !muted }
-        }
-        .padding(.horizontal, .lg)
-        .padding(.top, .lg)
+        .padding(.vertical, .sm)
+        .padding(.top, safeArea.top)
         Spacer()
       }
       if reels.isEmpty && failed {
