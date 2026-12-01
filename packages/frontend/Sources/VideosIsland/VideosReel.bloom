@@ -160,7 +160,9 @@ public struct VideosReel: View {
       }
     }
     .frame(width: .full, height: .full)
-    .background(.black)
+    // Edge to edge, under the status bar, with no chrome of its own: the reel is the screen.
+    .ownScreen()
+    .screenBackground(.black)
     .task { await load() }
   }
 }
