@@ -82,6 +82,9 @@ public struct ProfileContent: View {
   var onAboutPress: (() -> Void)? = none
   /// A link, mention or tag of the bio: an address (`https://…`) or the app's path (`/@name`).
   var onLink: (String) -> Void = { _ in }
+  /// The reader's "Collapse long bios" (`appearance.collapseLongBio`, on by default): the adapter
+  /// reads the setting and passes it.
+  var collapseLongBio: Bool = true
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
@@ -109,7 +112,9 @@ public struct ProfileContent: View {
           onRepliesPress: onRepliesPress,
         )
       }
-      if let bio = user.bio { if !bio.isEmpty { ProfileBio(bio: bio, onLink: onLink) } }
+      if let bio = user.bio {
+        if !bio.isEmpty { ProfileBio(bio: bio, collapse: collapseLongBio, onLink: onLink) }
+      }
       ProfileMeta(
         location: user.primaryLocation,
         createdAt: facts.createdAt,
@@ -126,9 +131,10 @@ public struct ProfileContent: View {
 let PROFILE_BIO_COLLAPSE = 200
 let PROFILE_BIO_TOLERANCE = 0.1
 
-/// The bio's runs (`useExpandableText` with `collapseLongBio` on, its default): a long one cut at
-/// 200 with "Read more", or whole with "Show less" once opened.
-func profileBioRuns(_ bio: String, expanded: Bool) -> [LinkRun] {
+/// The bio's runs (`useExpandableText`): with `collapse` on, a long one cut at 200 with "Read
+/// more", or whole with "Show less" once opened; with it off, always whole.
+func profileBioRuns(_ bio: String, expanded: Bool, collapse: Bool = true) -> [LinkRun] {
+  if !collapse { return linkifyRuns(bio) }
   let long = Double(bio.characters.count)
     > Double(PROFILE_BIO_COLLAPSE) * (1.0 + PROFILE_BIO_TOLERANCE)
   if !long { return linkifyRuns(bio) }
@@ -157,13 +163,14 @@ func profileBioRuns(_ bio: String, expanded: Bool) -> [LinkRun] {
 /// The bio (`LinkifiedText` with the read-more suffix): links, mentions and tags pressable.
 struct ProfileBio: View {
   let bio: String
+  var collapse: Bool = true
   let onLink: (String) -> Void
   @State private var expanded: Bool = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       LinkifiedText(
-        runs: profileBioRuns(bio, expanded: expanded),
+        runs: profileBioRuns(bio, expanded: expanded, collapse: collapse),
         onRun: { r in if r.kind == "more" { expanded = !expanded } else { onLink(r.href) } },
       )
     }
