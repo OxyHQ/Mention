@@ -303,6 +303,9 @@ public struct ProfileScreen: View {
         .footerContent(VStack(spacing: .none) {}.frame(height: PROFILE_LIST_END))
         .stickyIndices([0])
         .onEndReached({ Task { await readPosts() } }, 2)
+        // A tab opens at the top with the summary showing, as a tab's own route does on the web
+        // (`app/(app)/[username]/<tab>`): the list is the tab's.
+        .id("list:\(active())")
       } else if load == .notFound {
         ProfileUnavailable(notFound: true, onRetry: { Task { await readProfile() } })
       } else if load == .failed {
