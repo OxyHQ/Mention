@@ -20,6 +20,7 @@ import { AppRootErrorBoundary } from '@/components/AppRootErrorBoundary';
 import AppSplashScreen from '@/components/AppSplashScreen';
 import { BootMilestone } from '@/components/BootMilestone';
 import { AccountSwitchReset } from '@/components/providers/AccountSwitchReset';
+import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { AccountScopeFollower } from '@/components/providers/AccountScopeFollower';
 import { AppShellProviders } from '@/components/providers/AppShellProviders';
 import { SurfaceHost } from '@oxy.so/bloom/surfaces';
@@ -125,6 +126,8 @@ export const AppProviders = memo(function AppProviders({
             }}
           >
             <AccountScopeFollower />
+            {/* Trends can reuse the public socket while account-specific screens remount. */}
+            <PublicRealtimeBridge />
             {/*
              * The boot visual, held up for exactly as long as AccountSwitchReset
              * keeps account-dependent descendants unmounted. It must be supplied

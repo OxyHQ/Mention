@@ -30,7 +30,6 @@ import { PushNotificationOpener } from '@/components/PushNotificationOpener';
 import { AppIconBadge } from '@/components/AppIconBadge';
 import { RealtimePostsBridge } from '@/components/RealtimePostsBridge';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
-import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { RightBar } from '@/components/RightBar';
 import { VideoSuggestions } from '@/components/videos/VideoSuggestions';
 import { WatchVideoRail } from '@/components/videos/WatchVideoDetails';
@@ -220,9 +219,6 @@ export default function AppLayout() {
       <ConnectionStatusToasts />
       <RealtimePostsBridge />
       <RealtimeNotificationsBridge />
-      {/* Ungated on purpose: the public socket is what makes trending realtime
-          for signed-out visitors, who cannot connect to the two above at all. */}
-      <PublicRealtimeBridge />
       <PostReplyNavigationContext.Provider value={ownsMainReplyNavigation}>
         <AppShell
           testID="mention-shell"
