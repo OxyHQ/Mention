@@ -2,6 +2,8 @@
 // block `ProfileShell` gives it), as a pure view: the same file on the web and on Android. The name
 // over the handle, the counts, the bio and the meta line. The screen gives it values and presses.
 
+import MentionCore
+
 /// Oxy's CDN (`OXY_CLOUD_URL`).
 let profileCloud = "https://cloud.oxy.so"
 
@@ -78,6 +80,8 @@ public struct ProfileContent: View {
   var onRepostsPress: () -> Void = {}
   var onRepliesPress: () -> Void = {}
   var onAboutPress: (() -> Void)? = none
+  /// A link, mention or tag of the bio: an address (`https://…`) or the app's path (`/@name`).
+  var onLink: (String) -> Void = { _ in }
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
@@ -105,11 +109,7 @@ public struct ProfileContent: View {
           onRepliesPress: onRepliesPress,
         )
       }
-      if let bio = user.bio {
-        if !bio.isEmpty {
-          Text(bio).font(.md).leading("20px").foregroundStyle(.foreground).padding(.bottom, .md)
-        }
-      }
+      if let bio = user.bio { if !bio.isEmpty { ProfileBio(bio: bio, onLink: onLink) } }
       ProfileMeta(
         location: user.primaryLocation,
         createdAt: facts.createdAt,
@@ -118,5 +118,55 @@ public struct ProfileContent: View {
     }
     .padding(.horizontal, .lg)
     .padding(.bottom, .lg)
+  }
+}
+
+/// Where a long bio is cut (`BIO_COLLAPSE_CHARS`), and how far past it a bio may run uncut
+/// (`computeExpandableText`'s 10% tolerance).
+let PROFILE_BIO_COLLAPSE = 200
+let PROFILE_BIO_TOLERANCE = 0.1
+
+/// The bio's runs (`useExpandableText` with `collapseLongBio` on, its default): a long one cut at
+/// 200 with "Read more", or whole with "Show less" once opened.
+func profileBioRuns(_ bio: String, expanded: Bool) -> [LinkRun] {
+  let long = Double(bio.characters.count)
+    > Double(PROFILE_BIO_COLLAPSE) * (1.0 + PROFILE_BIO_TOLERANCE)
+  if !long { return linkifyRuns(bio) }
+  if expanded {
+    var whole = linkifyRuns(bio)
+    whole
+    .append(
+      LinkRun(
+        text: " \(String(localized: "common.showLess", defaultValue: "Show less"))",
+        kind: "more",
+      ),
+    )
+    return whole
+  }
+  var cut = linkifyRuns(bio.prefix(PROFILE_BIO_COLLAPSE).trimmingEnd() + "…")
+  cut
+  .append(
+    LinkRun(
+      text: " \(String(localized: "profile.bio.readMore", defaultValue: "Read more"))",
+      kind: "more",
+    ),
+  )
+  return cut
+}
+
+/// The bio (`LinkifiedText` with the read-more suffix): links, mentions and tags pressable.
+struct ProfileBio: View {
+  let bio: String
+  let onLink: (String) -> Void
+  @State private var expanded: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      LinkifiedText(
+        runs: profileBioRuns(bio, expanded: expanded),
+        onRun: { r in if r.kind == "more" { expanded = !expanded } else { onLink(r.href) } },
+      )
+    }
+    .padding(.bottom, .md)
   }
 }

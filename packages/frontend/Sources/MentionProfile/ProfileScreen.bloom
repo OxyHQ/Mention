@@ -287,6 +287,15 @@ public struct ProfileScreen: View {
               { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
             onSignIn: onSignIn,
             onTab: { key in select(key) },
+            // An address opens outside; a mention or a tag is the app's own place.
+            onLink: {
+              href in
+              if href.hasPrefix("/") {
+                open(href)
+              } else if let url = URL(string: href) {
+                openURL(url)
+              }
+            },
           ),
         )
         .footerContent(VStack(spacing: .none) {}.frame(height: PROFILE_LIST_END))
@@ -405,6 +414,8 @@ struct ProfileSummary: View {
   var onAbout: (() -> Void)? = none
   var onSignIn: () -> Void = {}
   var onTab: (String) -> Void = { _ in }
+  /// A bio's link, mention or tag (an address, or the app's path).
+  var onLink: (String) -> Void = { _ in }
 
   var body: some View {
     ZStack {
@@ -438,6 +449,7 @@ struct ProfileSummary: View {
           onRepostsPress: { onTab("reposts") },
           onRepliesPress: { onTab("replies") },
           onAboutPress: onAbout,
+          onLink: onLink,
         )
       }
       .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
