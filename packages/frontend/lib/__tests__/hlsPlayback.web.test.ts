@@ -32,30 +32,34 @@ interface MockDecoder {
   emitError: (fatal: boolean) => void;
 }
 const mockHlsInstances: MockDecoder[] = [];
-jest.mock('hls.js', () => ({
-  __esModule: true,
-  default: class MockHls implements MockDecoder {
-    static Events: { ERROR: string } = { ERROR: 'error' };
-    url?: string;
-    private onError?: (event: string, data: { fatal: boolean }) => void;
-    attachMedia = jest.fn();
-    loadSource = jest.fn((source: string) => {
-      this.url = source;
-    });
-    startLoad = jest.fn();
-    stopLoad = jest.fn();
-    destroy = jest.fn();
-    constructor() {
-      mockHlsInstances.push(this);
-    }
-    on(_event: string, callback: (event: string, data: { fatal: boolean }) => void) {
-      this.onError = callback;
-    }
-    emitError(fatal: boolean) {
-      this.onError?.('error', { fatal });
-    }
-  },
-}));
+const mockImportDecoder = jest.fn();
+jest.mock('hls.js', () => {
+  mockImportDecoder();
+  return {
+    __esModule: true,
+    default: class MockHls implements MockDecoder {
+      static Events: { ERROR: string } = { ERROR: 'error' };
+      url?: string;
+      private onError?: (event: string, data: { fatal: boolean }) => void;
+      attachMedia = jest.fn();
+      loadSource = jest.fn((source: string) => {
+        this.url = source;
+      });
+      startLoad = jest.fn();
+      stopLoad = jest.fn();
+      destroy = jest.fn();
+      constructor() {
+        mockHlsInstances.push(this);
+      }
+      on(_event: string, callback: (event: string, data: { fatal: boolean }) => void) {
+        this.onError = callback;
+      }
+      emitError(fatal: boolean) {
+        this.onError?.('error', { fatal });
+      }
+    },
+  };
+});
 const mounted: TestRenderer.ReactTestRenderer[] = [];
 const fakePlayer = () =>
   ({
@@ -212,12 +216,13 @@ describe('HLS decoder lifetime and demand', () => {
     const viewRef: { current: VideoViewHandle | null } = { current: null };
     const player = fakePlayer();
     let playback: ReturnType<typeof useHlsPlayback> | undefined;
-    function Probe(props: {
+    interface ProbeProps {
       source: string;
       loading: boolean;
       fallback?: string;
       player: VideoPlayer;
-    }) {
+    }
+    function Probe(props: ProbeProps) {
       useVideoPlaybackControl(props.player, false, props.loading);
       playback = useHlsPlayback(props.source, viewRef, props.player, props.fallback);
       return null;
@@ -233,38 +238,51 @@ describe('HLS decoder lifetime and demand', () => {
     await act(async () => {
       playback?.ref(handle);
     });
+    const render = (next: Partial<ProbeProps>) => {
+      tree.update(createElement(Probe, { source, loading, fallback, player, ...next }));
+    };
     return {
       element,
       player,
       handle,
       ref: (value: VideoViewHandle | null) => playback?.ref(value),
-      update: async (next: {
-        source?: string;
-        loading?: boolean;
-        fallback?: string;
-        player?: VideoPlayer;
-      }) => {
-        await act(async () =>
-          tree.update(createElement(Probe, { source, loading, fallback, player, ...next })),
-        );
-      },
+      updateBeforeImportResolves: (next: Partial<ProbeProps>) => act(() => render(next)),
+      update: (next: Partial<ProbeProps>) => act(async () => render(next)),
       unmount: async () => {
         await act(async () => tree.unmount());
       },
     };
   }
 
-  it('defers the manifest until demanded, resumes buffered loading and releases on unmount', async () => {
+  it('imports on first demand and skips attaching when demand drops while it loads', async () => {
+    const importsBeforeMount = mockImportDecoder.mock.calls.length;
     const probe = await mountDecoder();
+    expect(mockImportDecoder).toHaveBeenCalledTimes(importsBeforeMount);
+    expect(mockHlsInstances).toHaveLength(0);
+
+    probe.updateBeforeImportResolves({ loading: true });
+    probe.updateBeforeImportResolves({ loading: false });
+    await act(async () => {});
+    expect(mockImportDecoder).toHaveBeenCalledTimes(1);
+    expect(mockHlsInstances).toHaveLength(0);
+
+    await probe.update({ loading: true });
+    expect(mockHlsInstances).toHaveLength(1);
+    expect(mockHlsInstances[0].attachMedia).toHaveBeenCalledWith(probe.element);
+    expect(mockHlsInstances[0].startLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('resumes buffered loading on the same decoder across handle changes and releases on unmount', async () => {
+    const probe = await mountDecoder();
+    expect(mockHlsInstances).toHaveLength(0);
+    await probe.update({ loading: true });
     const decoder = mockHlsInstances[0];
     expect(decoder.attachMedia).toHaveBeenCalledWith(probe.element);
-    expect(decoder.loadSource).not.toHaveBeenCalled();
-    await probe.update({ loading: true });
     expect(decoder.loadSource).toHaveBeenCalledTimes(1);
     expect(decoder.loadSource).toHaveBeenCalledWith(LADDER);
     expect(decoder.startLoad).toHaveBeenLastCalledWith(-1);
     await probe.update({ loading: false });
-    expect(decoder.stopLoad).toHaveBeenCalledTimes(2);
+    expect(decoder.stopLoad).toHaveBeenCalledTimes(1);
     await probe.update({ loading: true });
     expect(decoder.loadSource).toHaveBeenCalledTimes(1);
     expect(decoder.startLoad).toHaveBeenCalledTimes(2);
@@ -285,6 +303,10 @@ describe('HLS decoder lifetime and demand', () => {
     if (!publisher) throw new Error('Demand presenter did not mount');
     const demand = publisher;
     mounted.push(demand);
+    await probe.update({ loading: false });
+    expect(mockHlsInstances).toHaveLength(1);
+    expect(decoder.attachMedia).toHaveBeenCalledTimes(1);
+    expect(decoder.stopLoad).toHaveBeenCalledTimes(1);
     await probe.unmount();
     expect(decoder.destroy).toHaveBeenCalledTimes(1);
     const starts = decoder.startLoad.mock.calls.length;
@@ -348,6 +370,7 @@ it('does not attach a decoder when the view unmounts before its lazy import reso
   const viewRef = { current: null };
   let playback: ReturnType<typeof useHlsPlayback> | undefined;
   function Probe() {
+    useVideoPlaybackControl(player, false, true);
     playback = useHlsPlayback(LADDER, viewRef, player);
     return null;
   }
