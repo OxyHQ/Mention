@@ -1,9 +1,3 @@
-import { LazyNewUsersTab } from '@/components/sharedRouteScreens';
-
-/**
- * Explore › Who to follow › New (route `/explore/who-to-follow/new`) — the
- * newest people on Oxy, in sign-up order. Not linked from the tab strip.
- */
-export default function ExploreNewUsersScreen() {
-  return <LazyNewUsersTab />;
-}
+// `/explore/who-to-follow/new`: the screen is `new.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './new.bloom';

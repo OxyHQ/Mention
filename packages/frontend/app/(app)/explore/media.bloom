@@ -1,0 +1,14 @@
+import { default as Feed } from "@/components/Feed/Feed"
+import { TrendsWidget } from "@/components/widgets/TrendsWidget"
+import { useReselectReloadKey } from "@/hooks/useReselectReloadKey"
+
+/// Explore › Media (route `/explore/media`) — the media-only explore feed with the
+/// same scroll-away trending strip as the All tab.
+public struct ExploreMediaScreen: Screen {
+  let trendsHeader = TrendsWidget(variant: "inline")
+  let reloadKey = useReselectReloadKey()
+
+  var body: some View {
+    Feed(type: "media", listHeaderComponent: trendsHeader, reloadKey: reloadKey).ownScreen()
+  }
+}
