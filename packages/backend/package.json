@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@gemies/sdk": "catalog:",
-    "@aws-sdk/credential-provider-node": "3.972.98",
+    "@aws-sdk/credential-provider-node": "3.972.99",
     "@clarity.surf/sdk": "0.12.0",
     "@crowdsource.you/contracts": "1.1.1",
     "@crowdsource.you/core": "5.0.0",
@@ -38,7 +38,7 @@
     "@mercaria.co/sdk": "0.8.0",
     "@oxy.so/contracts": "catalog:",
     "@oxy.so/core": "catalog:",
-    "@oxy.so/db": "^1.5.0",
+    "@oxy.so/db": "^1.6.0",
     "@oxy.so/federation": "^3.4.0",
     "@oxy.so/mcp": "catalog:",
     "@oxy.so/mention-contracts": "workspace:*",
