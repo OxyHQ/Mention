@@ -16,30 +16,118 @@ public enum Route: Routable {
   case you
   case compose
   case p(id: String)
+  // The drawer's places (React Native's `useMentionDestinations`).
+  case explore(tab: String?)
+  case watch
+  case liveRooms
+  case channels
+  case saved
+  case feeds
+  case lists
+  case settings
+  // Search and Explore's screens (native-screens-search-1).
+  case search(query: String?)
+  case t(name: String)
+  case hashtag(tag: String)
+  case trendGraph
+  // A person's profile and their connections (native-screens-profile-1); `/@user` once `@path` lands.
+  case profile(username: String, tab: String?)
+  case connections(username: String, list: String)
+  // The signed-out footer's account entry.
+  case signIn
 }
 
-/// The app: the bottom bar's tabs (React Native's `bar: true` destinations), and every screen
-/// pushed over them.
+let homeGlyph: Glyph = .home5
+let homeFillGlyph: Glyph = .home5Fill
+let exploreGlyph: Glyph = .search
+let exploreFillGlyph: Glyph = .searchFill
+let clipsGlyph: Glyph = .video
+let watchGlyph: Glyph = .film
+let notificationsGlyph: Glyph = .notification3
+let notificationsFillGlyph: Glyph = .notification3Fill
+let liveRoomsGlyph: Glyph = .broadcast
+let channelsGlyph: Glyph = .megaphone
+let channelsFillGlyph: Glyph = .megaphoneFill
+let savedGlyph: Glyph = .bookmarkLine
+let feedsGlyph: Glyph = .hashtag
+let listsGlyph: Glyph = .listUnordered
+let settingsGlyph: Glyph = .settings3
+let settingsFillGlyph: Glyph = .settings3Fill
+let composeGlyph: Glyph = .quillPen
+
+/// The app: Mention's places, declared once (React Native's `useMentionDestinations`): the bar's
+/// tabs, the drawer's rows and the compose action; every screen pushed over them.
 public struct MentionApp: View {
+  @Environment(\.logoAction) private var logoAction
+
   var body: some View {
-    NavigationStack(
-      root: Route.home,
-      tabs: [
-        Tab(route: Route.home, title: "Home", icon: "home5"),
-        Tab(route: Route.videos, title: "Clips", icon: "video"),
-        Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
-        Tab(route: Route.you, title: "Profile", icon: "avatar"),
-      ],
-      action: Tab(route: Route.compose, title: "New Post", icon: "quillPen"),
-    ) { route in
-      switch route {
-      case .home: HomeScreen()
-      case .videos: VideosScreen()
-      case .notifications: SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
-      case .you: SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
-      case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
-      case .p(let id): PostScreen(id: id)
+    AppLayout {
+      NavigationStack(root: Route.home) { route in
+        switch route {
+        case .home: HomeScreen()
+        case .videos: VideosScreen()
+        case .notifications: SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
+        case .you: SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+        case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
+        case .p(let id): PostScreen(id: id)
+        case .explore: ComingScreen(title: "Explore", path: "/explore")
+        case .watch: ComingScreen(title: "Watch", path: "/watch")
+        case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
+        case .channels: ComingScreen(title: "Channels", path: "/channels")
+        case .saved: SignedOutScreen(title: "Saved", message: "Sign in to see the posts you saved.")
+        case .feeds: ComingScreen(title: "Feeds", path: "/feeds")
+        case .lists: ComingScreen(title: "Lists", path: "/lists")
+        case .settings: ComingScreen(title: "Settings", path: "/settings")
+        case .search: ComingScreen(title: "Search", path: "/search")
+        case .t(let name): ComingScreen(title: name, path: "/t/\(name)")
+        case .hashtag(let tag): ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
+        case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
+        case .profile(let username, _): ComingScreen(title: "@\(username)", path: "/@\(username)")
+        case .connections(let username, let list): ComingScreen(title: "@\(username)", path: "/@\(username)/\(list)")
+        case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
+        }
       }
     }
+    .destinations(
+      Destination("index", "/").label("Home").icon(homeGlyph).activeIcon(homeFillGlyph).bar(),
+      Destination("explore", "/explore").label("Explore").icon(exploreGlyph).activeIcon(exploreFillGlyph),
+      Destination("videos", "/videos").label("Clips").icon(clipsGlyph).bar(),
+      Destination("watch", "/watch").label("Watch").icon(watchGlyph),
+      Destination("notifications", "/notifications")
+        .label("Notifications")
+        .icon(notificationsGlyph)
+        .activeIcon(notificationsFillGlyph)
+        .bar(),
+      Destination("live-rooms", "/live-rooms").label("Live Rooms").icon(liveRoomsGlyph),
+      Destination("channels", "/channels").label("Channels").icon(channelsGlyph).activeIcon(channelsFillGlyph),
+      Destination("saved", "/saved").label("Saved").icon(savedGlyph),
+      Destination("feeds", "/feeds").label("Feeds").icon(feedsGlyph),
+      Destination("lists", "/lists").label("Lists").icon(listsGlyph),
+      // A signed-out reader has no profile to go to: a tab of the bar, not a row of the drawer.
+      Destination("you", "/you").label("Profile").icon(ProfileAvatar).bar().sidebar(false).sidebarAfter("index"),
+      Destination("settings", "/settings").label("Settings").icon(settingsGlyph).activeIcon(settingsFillGlyph),
+      Destination("write", "/compose").page(),
+    )
+    .primaryAction(composeGlyph, "New Post", "write")
+    .drawer(.reveal)
+    .navigationSidebar(
+      Sidebar()
+        .surface(.plain)
+        .size(.md)
+        .contentAlignment(.center)
+        .searchable(false)
+        .themeToggle(false)
+        .logo({ icon: MentionLogo(action: logoAction), accessibilityLabel: "Mention", onPress: { push(Route.home) } })
+        .footer { collapsed in
+          SidebarFooter()
+        }
+    )
+  }
+}
+
+/// The reader's avatar in the bar's Profile tab: Bloom's empty avatar until there is a session.
+struct ProfileAvatar: View {
+  var body: some View {
+    Avatar("").size(.xs)
   }
 }

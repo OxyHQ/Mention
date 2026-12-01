@@ -9,6 +9,10 @@ public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
 /// What copies a text to the clipboard: the host gives Android's (React Native's `expo-clipboard`).
 public let copyText = EnvironmentKey("copyText", default: { (text: String) -> Void in })
 
+/// The header's menu button (React Native's `MentionHomeHeader`): ☰, or ✕ while the drawer is open.
+let menuGlyph: Glyph = .menuLine
+let closeGlyph: Glyph = .close
+
 /// RiLinkM, the glyph of React Native's "Copy link" (`postMenuActions`).
 let copyLinkGlyph: Glyph = .linkM
 
@@ -43,6 +47,7 @@ struct HomeScreen: View {
   @Environment(\.feedMode) private var mode
   @Environment(\.openURL) private var openURL
   @Environment(\.logoAction) private var logoAction
+  @Environment(\.sidebar) private var sidebar
   /// The fixture's rows (a bench build).
   @State private var posts: [FeedPost] = []
   /// The API's items, and when they were read (their ages).
@@ -129,9 +134,11 @@ struct HomeScreen: View {
       Header(MentionLogo(action: logoAction))
         .titleAlign(.center)
         .toolbarLeading {
-          Button(Icon(.menuLine)).label("Navigation menu").onPress { openLink("/menu") }
+          if sidebar.isAvailable {
+            Button(Icon(sidebar.isOpen ? closeGlyph : menuGlyph)).label("Navigation menu").onPress { sidebar.toggle() }
+          }
           ButtonGroup {
-            Button(Icon(.search)).label("Search").onPress { openLink("/search") }
+            Button(Icon(.search)).label("Search").onPress { push(Route.search(query: none)) }
           }
         }
         .toolbar {
@@ -222,5 +229,76 @@ struct MentionLogo: View {
     } else {
       Icon("mentionLogo").foregroundStyle(.foreground)
     }
+  }
+}
+
+/// A place whose native screen is still to come: its title, and the same place on mention.org.
+struct ComingScreen: View {
+  let title: String
+  let path: String
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .md) {
+        Text("This screen is coming to the app soon.").foregroundStyle(.muted)
+        Button("Open on mention.org")
+          .onPress {
+            if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
+          }
+          .buttonStyle(.subtle)
+        .tint(.neutral)
+      }
+      .padding(.md)
+    }
+    .title(title)
+    .onBack { dismiss() }
+  }
+}
+
+/// The drawer's foot for a signed-out reader (React Native's `MentionSidebar` footer): the compose
+/// action, a circle stretched to the drawer's width in the navigation's colours (the logo's), then
+/// "Create account" and "Sign in". Each closes the drawer first.
+struct SidebarFooter: View {
+  @Environment(\.sidebar) private var sidebar
+  @Environment(\.logoAction) private var logoAction
+
+  var body: some View {
+    VStack(spacing: .md) {
+      if logoAction {
+        FAB {
+          Icon(composeGlyph)
+          Text("New Post")
+        }
+        .shape(.circle)
+        .size(.md)
+        .background(.tertiary)
+        .foregroundStyle(.onTertiary)
+        .label("New Post")
+        .frame(width: .full)
+        .onPress { go(Route.compose) }
+      } else {
+        FAB {
+          Icon(composeGlyph)
+          Text("New Post")
+        }
+        .shape(.circle)
+        .size(.md)
+        .background(.foreground)
+        .foregroundStyle(.background)
+        .label("New Post")
+        .frame(width: .full)
+        .onPress { go(Route.compose) }
+      }
+      VStack(spacing: .sm) {
+        Button("Create account").onPress { go(Route.signIn) }.tint(.accent).frame(width: .full)
+        Button("Sign in").onPress { go(Route.signIn) }.buttonStyle(.plain).tint(.neutral).frame(width: .full)
+      }
+    }
+  }
+
+  func go(_ route: Route) {
+    sidebar.close()
+    push(route)
   }
 }
