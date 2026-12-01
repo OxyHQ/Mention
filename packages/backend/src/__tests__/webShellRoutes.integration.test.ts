@@ -111,6 +111,7 @@ import { mapPostOg } from '../services/webshell/webShellRenderer';
 import { invalidateOxyAuthorVisibility } from '../services/accounts/oxyAuthorVisibilityCache';
 import { logger } from '../utils/logger';
 import * as profileReadBudget from '../services/webshell/profileReadBudget';
+import * as postRenderBudget from '../services/webshell/postRenderBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
@@ -218,6 +219,7 @@ beforeEach(() => {
   authorVisibilityStore.clear();
   // The suite has no Redis, so the budget counts in-process; every test starts a fresh minute.
   profileReadBudget.resetProfileReadBudgetForTests();
+  postRenderBudget.resetPostRenderBudgetForTests();
 });
 
 afterEach(async () => {
@@ -1212,6 +1214,67 @@ describe('webShell routes (integration)', () => {
       '[webShell] Profile page resolution failed',
       expect.anything(),
     );
+  });
+
+  // 2026-11-24..28: crawlers made 99% of the post pages rendered, nearly all
+  // cold, and nothing bounded how fast they spent Mention's Oxy allowance.
+  it("answers 503 before asking Oxy anything once the post pages' budget is spent", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender').mockResolvedValueOnce(false);
+
+    const refused = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(refused.headers['cache-control']).toBe('no-store');
+    expect(postHydrationService.hydratePosts).not.toHaveBeenCalled();
+    expect(byUsernameInScope).not.toHaveBeenCalled();
+
+    // The next one is served, and drew its own token.
+    const served = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(served.status).toBe(200);
+    expect(draw).toHaveBeenCalledTimes(2);
+    draw.mockRestore();
+  });
+
+  it("lets only the edge's verified-bot header, never a User-Agent, take the reserve", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender');
+
+    await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: false });
+
+    await request(makeApp())
+      .get(`/p/${postId}`)
+      .set('User-Agent', 'Googlebot/2.1')
+      .set(config.federation.crawlerSignalHeader, '1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: true });
+    draw.mockRestore();
+  });
+
+  it('takes no token for a page whose card is cached, and one for its refresh', async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const held = vi.spyOn(shellCache, 'hasShellCached').mockResolvedValue(true);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender');
+    // The suite has no Redis, so the "cached" card is computed: the refresh path.
+    const res = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(res.status).toBe(200);
+    expect(draw).toHaveBeenCalledTimes(1);
+
+    // Refused, a refresh computed inline (the card left the cache between the
+    // check and the read) fails like an outage: 503, nothing cached. Behind a
+    // stale card it is only a refresh skipped (the cache serves the stale card).
+    draw.mockResolvedValueOnce(false);
+    const refused = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(refused.status).toBe(503);
+    held.mockRestore();
+    draw.mockRestore();
   });
 
   it('serves the shell with post OG for a crawler /p/:id request', async () => {

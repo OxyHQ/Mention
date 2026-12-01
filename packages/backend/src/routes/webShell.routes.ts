@@ -59,7 +59,12 @@ import {
   buildShellBootstrapHtml,
   type ShellBootstrap,
 } from '../services/webshell/webShellRenderer';
-import { getShellCached, postOgCacheKey } from '../services/webshell/webShellOgCache';
+import {
+  getShellCached,
+  hasShellCached,
+  postOgCacheKey,
+} from '../services/webshell/webShellOgCache';
+import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
 import {
   type ProfileFrameSource,
   type ProfilePalettes,
@@ -85,6 +90,7 @@ import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts'
 import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
 import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
+import { isCrawlerSignal } from '../utils/crawlerRequest';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
 import { createUrlBuilders } from '@oxy.so/federation';
@@ -1259,6 +1265,18 @@ router.get(
         return;
       }
 
+      // A page whose card is not cached asks Oxy for everything below: it takes
+      // a token from the post pages' budget first (`postRenderBudget.ts`), so a
+      // crawl of distinct posts cannot spend Mention's Oxy allowance. A cached
+      // card's stale refresh takes its own, behind the response.
+      const coldRender = !(await hasShellCached(postOgCacheKey(id)));
+      const verifiedCrawler = isCrawlerSignal(
+        req.get(config.federation.crawlerSignalHeader) ?? undefined,
+      );
+      if (coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+        throw new PostRenderBudgetSpentError();
+      }
+
       // Every visibility decision is this request's own and current, and no
       // card is read from the cache or built before they all allow the page.
       const policyFor = requestAuthorPolicies();
@@ -1281,9 +1299,17 @@ router.get(
       // A gated post is re-rendered from the current row on every request.
       const og = safety.requiresWarning
         ? await fetchPostOg(post, safety)
-        : await getShellCached(postOgCacheKey(id), () => fetchPostOg(post, safety), {
-            rethrow: true,
-          });
+        : await getShellCached(
+            postOgCacheKey(id),
+            async () => {
+              // The cold render took its token above; a refresh takes one here.
+              if (!coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+                throw new PostRenderBudgetSpentError();
+              }
+              return fetchPostOg(post, safety);
+            },
+            { rethrow: true },
+          );
       if (!og) {
         await serveShell(
           res,
