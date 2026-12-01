@@ -3,8 +3,9 @@
 public struct ProfileMeta: View {
   var location: String? = none
   var createdAt: String? = none
-  /// The about screen's path (`/@handle/about`, `/c/handle/about`); none draws no chevron and no press.
-  let aboutHref: String?
+  /// Open the about screen (`/@handle/about`, `/c/handle/about`): the caller's push. None draws no
+  /// chevron and no press.
+  var onAboutPress: (() -> Void)? = none
 
   let hasLocation = (location != none && !location.isEmpty)
   let hasJoinDate = (createdAt != none && !createdAt.isEmpty)
@@ -35,11 +36,11 @@ public struct ProfileMeta: View {
               RawText(String(localized: "profile.joined"), " ", formatJoinDate(createdAt))
               .foreground(.muted)
               .font(.md)
-              if let aboutHref = aboutHref { Icon(.arrowRightS).size(.sm).foreground(.muted) }
+              if onAboutPress != none { Icon(.arrowRightS).size(.sm).foreground(.muted) }
             }
             .spacing(.xs)
-            .onPress(navigate(aboutHref ?? ""))
-            .disabled(aboutHref == none)
+            .onPress { if let open = onAboutPress { open() } }
+            .disabled(onAboutPress == none)
             .pressFade("70")
           }
         }

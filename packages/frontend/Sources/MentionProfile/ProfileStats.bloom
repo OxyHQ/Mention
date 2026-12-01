@@ -48,9 +48,10 @@ public struct ProfileStats: View {
   var repliesCount: Int? = none
   var reputationTotal: Int? = none
   var showReplies: Bool = true
-  /// The connections screen's paths; none leaves the count unpressable.
-  var followingHref: String? = none
-  var followersHref: String? = none
+  /// Open the connections screen (the TSX adapter's `router.push(followingHref)`, the native
+  /// host's route); none leaves the count unpressable.
+  var onFollowingPress: (() -> Void)? = none
+  var onFollowersPress: (() -> Void)? = none
   var onPostsPress: () -> Void = {}
   var onRepostsPress: () -> Void = {}
   var onRepliesPress: () -> Void = {}
@@ -62,8 +63,8 @@ public struct ProfileStats: View {
           figure: formatCompactNumber(following),
           label: String(localized: "profile.following", defaultValue: "Following"),
         )
-        .onPress(navigate(followingHref ?? ""))
-        .disabled(followingHref == none)
+        .onPress { if let open = onFollowingPress { open() } }
+        .disabled(onFollowingPress == none)
         .pressFade("20")
       }
       if let followers = followerCount {
@@ -74,8 +75,8 @@ public struct ProfileStats: View {
             defaultValue: "Members",
           ) : String(localized: "profile.followers", defaultValue: "Followers"),
         )
-        .onPress(navigate(followersHref ?? ""))
-        .disabled(followersHref == none)
+        .onPress { if let open = onFollowersPress { open() } }
+        .disabled(onFollowersPress == none)
         .pressFade("20")
       }
       ProfileStatItem(
