@@ -87,9 +87,9 @@ it('leaves the rows to the destinations and sends the logo Home through them', (
 });
 
 it.each([
-  ['light', '#191919', '#fafafa'],
-  ['dark', '#c9ff63', '#182500'],
-])('renders a circular FAB in %s mode', (mode, background, foreground) => {
+  ['light', false, '#191919', '#fafafa'],
+  ['dark', true, '#c9ff63', '#182500'],
+])('renders the sidebar FAB in %s mode', (mode, collapsed, background, foreground) => {
   act(() => {
     TestRenderer.create(<Probe />);
   });
@@ -111,13 +111,15 @@ it.each([
   expect(renderedLogo.root.findByType('LogoIcon' as never).props.color).toBe(background);
   let renderedFooter!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderedFooter = TestRenderer.create(footer({ collapsed: mode === 'dark' }));
+    renderedFooter = TestRenderer.create(footer({ collapsed }));
   });
   expect(renderedFooter.root.findByType(ProfileButton)).toBeTruthy();
   const action = renderedFooter.root.findByType('Fab' as never);
   expect(action.props).toMatchObject({
     shape: 'circle',
-    iconOnly: true,
+    iconOnly: collapsed,
+    label: collapsed ? undefined : 'New post',
+    labelStyle: { color: foreground },
     accessibilityLabel: 'New post',
     colors: { background, foreground },
   });
