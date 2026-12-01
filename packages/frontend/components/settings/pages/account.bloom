@@ -1,0 +1,125 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { DataExportButton } from "@/components/settings/DataExportButton"
+import { useMentionSettings } from "@/context/MentionSettingsContext"
+import { useProfileData } from "@/hooks/useProfileData"
+import { useAppearanceStore } from "@/stores/appearanceStore"
+import { confirmDialog } from "@/utils/alerts"
+import { SettingsProfilePage } from "@oxy.so/bloom/settings-modal"
+import { useBloomTheme } from "@oxy.so/bloom/theme"
+import { createLogger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+private let logger = createLogger("SettingsAccount")
+
+public struct AccountSettingsContent: View {
+  let { user, isAuthenticated, isAuthResolved, showBottomSheet, signIn, signOut } = useAuth()
+  let { data: profile, error: isError, loading, refresh: refetch } = useProfileData(user?.username)
+  let { resetTheme } = useBloomTheme()
+  let resetAppearance = useAppearanceStore { state in state.reset }
+  let { afterClose, navigate } = useMentionSettings()
+  let identityRows = useOxyIdentityRows()
+  func logout() async throws {
+    if !((try await confirmDialog(
+      title: String(localized: "settings.signOut"),
+      message: String(localized: "settings.signOutMessage"),
+      okText: String(localized: "settings.signOut"),
+      cancelText: String(localized: "common.cancel"),
+      destructive: true,
+    ))) {
+      return
+    }
+    do { try await signOut() } catch {
+      logger.warn("Sign-out failed; clearing local appearance", error: error)
+    }
+    resetAppearance()
+    resetTheme()
+    navigate("/")
+  }
+
+  var body: some View {
+    if isAuthenticated && (isError || (!profile && !loading)) {
+      SettingsProfilePage(
+        sections: [
+          {
+            key: "error",
+            rows: [
+              {
+                key: "retry",
+                label: String(
+                  localized: "settings.account.loadFailed",
+                  defaultValue: "Could not load your account",
+                ),
+                control: (Button(Text(String(localized: "common.retry", defaultValue: "Try again")))
+                  .style(.subtle)
+                  .tint(.neutral)
+                  .onPress { task { try await refetch() } }),
+              },
+            ],
+          },
+        ],
+      )
+    } else if !isAuthResolved || (isAuthenticated && !profile) {
+      SettingsSkeleton()
+    } else if !isAuthenticated {
+      VStack(spacing: .lg) {
+        Text(
+          String(
+            localized: "settings.account.signedOutSubtitle",
+            defaultValue: "Sign in to access your privacy, notifications, feed, and personalization settings.",
+          ),
+        )
+        Button(
+          Text(
+            String(
+              localized: "settings.account.signedOutTitle",
+              defaultValue: "Sign in to Mention",
+            ),
+          ),
+        )
+        .onPress { afterClose { task { try await signIn() } } }
+      }
+    } else {
+      SettingsProfilePage(
+        sections: [
+          { key: "identity", rows: [..identityRows] },
+          {
+            key: "account",
+            rows: [
+              {
+                key: "manage",
+                label: String(
+                  localized: "settings.account.manageAccount",
+                  defaultValue: "Manage account",
+                ),
+                description: String(
+                  localized: "settings.account.oxyDescription",
+                  defaultValue: "Manage your shared Oxy identity, profile and security.",
+                ),
+                control: (Button(Text(String(localized: "common.manage", defaultValue: "Manage")))
+                  .size(.sm)
+                  .style(.subtle)
+                  .tint(.neutral)
+                  .onPress { showBottomSheet?.("ManageAccount") }),
+              },
+              {
+                key: "export",
+                label: String(localized: "settings.account.exportData"),
+                description: String(localized: "settings.account.exportDescription"),
+                control: DataExportButton(),
+              },
+              {
+                key: "signout",
+                label: String(localized: "settings.signOut"),
+                control: (Button(Text(String(localized: "settings.signOut")))
+                  .size(.sm)
+                  .style(.subtle)
+                  .tint(.danger)
+                  .onPress(logout)),
+              },
+            ],
+          },
+        ],
+      )
+    }
+  }
+}

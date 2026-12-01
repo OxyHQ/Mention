@@ -23,12 +23,16 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { primary: '#0000ff', textSecondary: '#888888' } }),
 }));
 
 jest.mock('@oxy.so/bloom/icons', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { RiCheckboxCircleFill: () => <View testID="icon" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/icons'),
+    RiCheckboxCircleFill: () => <View testID="icon" />,
+  };
 });
 
 /** The picker is presented on the app's surface stack; the surface is a stub. */

@@ -1,8 +1,9 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
-import { ProfileSkeleton } from '@/components/Profile/ProfileSkeleton';
+import { ProfileSkeleton } from '@/components/Profile/ProfileSkeleton.bloom';
 import { Redirect } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * `/you` on WEB, where the bottom bar does not point here.
@@ -29,7 +30,7 @@ export default function YouTabWeb() {
   // Cold-boot SSO restore takes seconds; deciding "signed out" before it lands
   // would flash the sign-in prompt at a viewer whose session is about to return.
   if (!isAuthResolved) {
-    return <ProfileSkeleton />;
+    return toElement(ProfileSkeleton());
   }
 
   if (!isAuthenticated || !user?.username) {

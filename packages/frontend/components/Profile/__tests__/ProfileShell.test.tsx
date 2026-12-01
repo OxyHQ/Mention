@@ -30,8 +30,12 @@ const mockDock = jest.fn();
 const mockSticky = jest.fn();
 const mockCover = jest.fn();
 
-jest.mock('@oxy.so/bloom/styles', () => ({ useSurfaceFill: () => 'rgb(20, 55, 84)' }));
+jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'),
+  useSurfaceFill: () => 'rgb(20, 55, 84)',
+}));
 jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
   HeaderDockProvider: (props: { children: React.ReactNode }) => {
     mockDock(props);
     return props.children;
@@ -42,18 +46,21 @@ jest.mock('@oxy.so/bloom/layout', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: (props: object) => {
     mockHeader(props);
     return null;
   },
 }));
 jest.mock('@oxy.so/bloom/cover-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/cover-header'),
   CoverHeader: (props: { children: React.ReactNode }) => {
     mockCover(props);
     return props.children;
   },
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ isDark: false }),
 }));
 jest.mock('react-i18next', () => ({
@@ -63,7 +70,56 @@ jest.mock('react-i18next', () => ({
 }));
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
-jest.mock('../ProfileSkeleton', () => ({ ProfileSkeleton: () => null }));
+jest.mock('../ProfileSkeleton.bloom', () => {
+  // `ProfileSkeleton`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ ProfileSkeleton: () => null }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } =
+        jest.requireActual<typeof import('@oxy.so/bloom-language')>('@oxy.so/bloom-language');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, ProfileSkeleton: asView(mod.ProfileSkeleton) };
+});
 jest.mock('../ProfileTabs', () => ({
   ProfileTabs: (props: {
     listHeaderComponent?: React.ReactNode;
@@ -86,6 +142,7 @@ jest.mock('@oxy.so/bloom/list', () => {
     renderItem: (info: { item: string }) => React.ReactNode;
   };
   return {
+    ...jest.requireActual('@oxy.so/bloom/list'),
     VirtualList: (props: MockProps) => {
       mockList(props);
       return (
