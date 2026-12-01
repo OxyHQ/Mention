@@ -203,54 +203,11 @@ struct SignedOutScreen: View {
   }
 }
 
-/// Clips: the videos feed (`/feed/mtn?descriptor=videos`) as full-screen pages, the next page read
-/// as the reader nears the end. Sound is off until the reader turns it on.
+/// Clips: `VideosIsland`'s `VideosReel` (the videos feed, read and paged by the reel itself); a
+/// reel's post opens on its own route.
 struct VideosScreen: View {
-  @State private var reels: [VideoReel] = []
-  @State private var next: String? = none
-  @State private var ended: Bool = false
-  @State private var loading: Bool = false
-  @State private var muted: Bool = true
-
-  /// The reader revealed a covered reel.
-  func reveal(_ id: String) {
-    reels = reels.map { r in
-      if r.id != id { return r }
-      var shown = r
-      shown.concealed = false
-      return shown
-    }
-  }
-
-  func load() async {
-    if ended || loading { return }
-    loading = true
-    do {
-      let got = try await FeedSource.videos(after: next)
-      reels = reels + got.items.compactMap { reelOf($0) }
-      next = got.next
-      ended = got.next == none
-    } catch {
-      print("BLOOM_NATIVE videos error \(error.message)")
-    }
-    loading = false
-  }
-
-  func handle(_ intent: FeedIntent) {
-    if intent.kind == "reveal" {
-      reveal(intent.postId)
-    } else if intent.kind == "page" {
-      if let i = reels.firstIndex(where: { $0.id == intent.postId }) {
-        if i + 3 >= reels.count { Task { await load() } }
-      }
-    } else if intent.kind == "open" || intent.kind == "reply" {
-      push(Route.post(id: intent.postId))
-    }
-  }
-
   var body: some View {
-    VideosIsland(reels: reels, videoMuted: muted, onIntent: { intent in handle(intent) })
-      .task { await load() }
+    VideosReel(onOpen: { id in push(Route.post(id: id)) })
   }
 }
 

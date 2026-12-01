@@ -61,4 +61,11 @@ public struct VideoLabels: Codable, Equatable {
   /// The cover of a reel behind its warning (`SensitiveMediaCover`).
   public var sensitive: String = "Sensitive content"
   public var tapToReveal: String = "Tap to reveal"
+  /// The feed tab over the reels (`videos.tabs.forYou`).
+  public var forYou: String = "For you"
+  /// The retry of a first page that failed.
+  public var retry: String = "Try again"
+  /// The speaker button's names: the sound is off (turn it on), or on (turn it off).
+  public var soundOn: String = "Turn sound on"
+  public var soundOff: String = "Turn sound off"
 }
