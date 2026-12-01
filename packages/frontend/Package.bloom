@@ -16,6 +16,13 @@ let package = Package(
     displayName: "Mention",
     schemes: ["mention"],
     icon: "assets/images/mention-icon.png",
+    // Android's adaptive icon: app.config's `android.adaptiveIcon` layers, one source for every
+    // Android build (Bloom scales each to the launcher's densities).
+    adaptiveIcon: AdaptiveIcon(
+      foreground: "assets/images/mention-icon_foreground.png",
+      background: "assets/images/mention-icon_background.png",
+      monochrome: "assets/images/mention-icon_monochrome.png",
+    ),
     splash: "#0B0B0F",
     splashImage: "assets/images/splash-logo.png",
     permissions: ["android.permission.SYSTEM_ALERT_WINDOW", .vibrate, .camera, .microphone, "android.permission.MODIFY_AUDIO_SETTINGS", .location, "so.oxy.permission.IDENTITY", "so.oxy.permission.DEVICE_SESSION"],
