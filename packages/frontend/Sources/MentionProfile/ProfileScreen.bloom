@@ -12,6 +12,10 @@ struct ProfileRow: Identifiable, Equatable {
   let id: String
   var post: ProfilePost? = none
   var note: String? = none
+  /// A row of the media grid.
+  var cells: [ProfileMediaCell]? = none
+  /// A tab still to come: the same place on mention.org.
+  var web: String? = none
 }
 
 /// What the screen has read of the account.
@@ -38,8 +42,11 @@ public struct ProfileScreen: View {
   /// Follow with no reader: ask to sign in.
   var onSignIn: () -> Void = {}
   var onBack: () -> Void = {}
+  /// Open a post (a grid cell's).
+  var onOpen: (String) -> Void = { _ in }
 
   @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
   @State private var load: ProfileLoad = .loading
   @State private var user: ProfileUser? = none
   @State private var design: ProfileDesign? = none
@@ -51,6 +58,8 @@ public struct ProfileScreen: View {
   @State private var next: String? = none
   @State private var ended: Bool = false
   @State private var reading: Bool = false
+  /// The feed `next` pages: the tab's, or `posts` when a grid tab's own feed was empty.
+  @State private var paging: String = ""
 
   func active() -> String { chosen ?? tab ?? "posts" }
 
@@ -60,18 +69,32 @@ public struct ProfileScreen: View {
     profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
   }
 
-  /// The next page of the active tab's posts, or its first when the tab changed (`fresh`).
+  /// The next page of the active tab's posts, or its first when the tab changed (`fresh`). A grid
+  /// tab whose own feed is empty shows the posts tab's media (`useProfileMediaFeed`).
   func readPosts(fresh: Bool = false) async {
     guard let account = user else { return }
     let filter = active()
-    if !profileFeedTabs.contains(filter) || (isPrivate()) { return }
+    let grid = profileGridTabs.contains(filter)
+    if (!profileFeedTabs.contains(filter) && !grid) || (isPrivate()) { return }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
-      let page = try await profileFeedPage(client, account.id, filter, after: fresh ? none : next)
+      let source = fresh ? filter : paging
+      var page = grid ? try await profileMediaPage(
+        client,
+        account.id,
+        source,
+        after: fresh ? none : next,
+      ) : try await profileFeedPage(client, account.id, source, after: fresh ? none : next)
+      var read = source
+      if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
+        page = try await profileFeedPage(client, account.id, "posts", limit: 60)
+        read = "posts"
+      }
       if active() == filter {
         posts = fresh ? page.posts : posts + page.posts
         postsTab = filter
+        paging = read
         next = page.nextCursor
         ended = page.nextCursor == none
       }
@@ -124,14 +147,30 @@ public struct ProfileScreen: View {
           ),
         ),
       )
-    } else if !profileFeedTabs.contains(key) {
+    } else if !profileFeedTabs.contains(key) && !profileGridTabs.contains(key) {
       out
       .append(
         ProfileRow(
           id: "\u{0}note",
           note: String(localized: "plus.payment.comingSoon", defaultValue: "Coming soon"),
+          web: "https://mention.org/@\(user?.username ?? profileHandleKey(username))/\(key)",
         ),
       )
+    } else if postsTab == key && profileGridTabs.contains(key) {
+      let grid = profileMediaRows(profileMediaCells(posts))
+      for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
+      if grid.isEmpty && ended {
+        out
+        .append(
+          ProfileRow(
+            id: "\u{0}note",
+            note: key == "videos" ? String(
+              localized: "profile.videos.empty.title",
+              defaultValue: "No videos yet",
+            ) : String(localized: "profile.media.empty.title", defaultValue: "No media posts yet"),
+          ),
+        )
+      }
     } else if postsTab == key {
       for p in posts { out.append(ProfileRow(id: p.id, post: p)) }
       if posts.isEmpty && ended {
@@ -162,6 +201,8 @@ public struct ProfileScreen: View {
               active: active(),
               onSelect: { key in select(key) },
               row: row,
+              onOpen: onOpen,
+              onWeb: { href in if let url = URL(string: href) { openURL(url) } },
             )
           },
         )
@@ -201,12 +242,24 @@ struct ProfileListCell: View {
   let active: String
   let onSelect: (String) -> Void
   let row: (HydratedPost) -> View
+  let onOpen: (String) -> Void
+  let onWeb: (String) -> Void
 
   var body: some View {
     if let p = item.post {
       row(p.post)
+    } else if let cells = item.cells {
+      ProfileMediaRow(cells: cells, onOpen: onOpen)
     } else if let note = item.note {
-      Text(note).font(.md).foregroundStyle(.muted).padding(.horizontal, .lg).padding(.vertical, .xl)
+      VStack(alignment: .leading, spacing: .md) {
+        Text(note).font(.md).foregroundStyle(.muted)
+        if let href = item.web {
+          // The host's own fallback for a place still to come (its ComingScreen).
+          Button("Open on mention.org").style(.subtle).tint(.neutral).onPress { onWeb(href) }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .xl)
     } else if item.id == "\u{0}loading" {
       HStack(spacing: .none) {
         Spacer()

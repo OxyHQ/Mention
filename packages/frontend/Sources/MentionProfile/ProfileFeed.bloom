@@ -35,10 +35,11 @@ public func profileFeedPage(
   _ userId: String,
   _ filter: String,
   after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
 ) async throws -> ProfileFeedPage {
   var query: [String: String] = [
     "descriptor": authorFeedDescriptor(userId, filter),
-    "limit": "\(PROFILE_FEED_PAGE)",
+    "limit": "\(limit)",
   ]
   if let c = cursor { query = query.setting("cursor", c) }
   let response = try await client.send(.get, "/feed/mtn", query: query)

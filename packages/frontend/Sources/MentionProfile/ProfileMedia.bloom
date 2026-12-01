@@ -1,0 +1,195 @@
+// A profile's Media and Videos tabs (`components/Profile/MediaGrid.tsx`, `useProfileMediaFeed`), as
+// pure Bloom: the same file on the web and on Android. The author's pictures and videos in a grid of
+// three square cells, 1 apart. A post's own media first; a repost's or a quote's when it has none.
+// When the tab's feed is empty, the posts tab's media stand in (`useProfileMediaFeed`'s fallback).
+
+import MentionTypes
+
+/// How many posts a media page asks for (`PROFILE_MEDIA_FEED_LIMIT`).
+public let PROFILE_MEDIA_PAGE = 50
+/// The grid's columns and the gap between cells (`defaultProfileGridLayout`).
+public let PROFILE_GRID_COLUMNS = 3
+public let PROFILE_GRID_GAP = 1.0
+
+/// The tabs drawn as the media grid (`VIRTUALIZED_PROFILE_GRID_TABS`, less the shop).
+public let profileGridTabs: [String] = ["media", "videos"]
+
+/// One cell of the grid: a picture, or a video's poster, of a post.
+public struct ProfileMediaCell: Equatable {
+  /// The post it opens.
+  public let postId: String
+  /// The picture (none: a video with no poster, or a covered one).
+  public var uri: String? = none
+  public var isVideo: Bool = false
+  /// The post has more than one: the stack mark at the corner.
+  public var isCarousel: Bool = false
+  /// The post is warned (sensitive or a content warning): covered until opened.
+  public var concealed: Bool = false
+  public var index: Int = 0
+}
+
+/// Whether a post is warned (`isPostWarned`): sensitive, or with a content warning.
+func postWarned(_ metadata: PostMetadataState) -> Bool {
+  (metadata.isSensitive ?? false) ||
+    !(metadata.spoilerText ?? "").trimmingStart().trimmingEnd().isEmpty
+}
+
+/// The cells of one post's media (`MediaGrid`'s `pushUris`), each media id once.
+func mediaCells(_ media: [MediaItem], postId: String, concealed: Bool) -> [ProfileMediaCell] {
+  var out: [ProfileMediaCell] = []
+  var seen: [String: Bool] = [:]
+  for (i, item) in media.enumerated() {
+    if seen[item.id] ?? false { continue }
+    seen = seen.setting(item.id, true)
+    let carousel = media.count > 1
+    if item.type == .video {
+      out
+      .append(
+        ProfileMediaCell(
+          postId: postId,
+          uri: concealed ? none : (item.thumbUrl ?? item.posterUrl),
+          isVideo: true,
+          isCarousel: carousel,
+          concealed: concealed,
+          index: i,
+        ),
+      )
+    } else if let uri = item.thumbUrl ?? item.url {
+      out
+      .append(
+        ProfileMediaCell(
+          postId: postId,
+          uri: concealed ? none : uri,
+          isCarousel: carousel,
+          concealed: concealed,
+          index: i,
+        ),
+      )
+    }
+  }
+  return out
+}
+
+/// The grid's cells for a page of posts: a post's own media, else its repost's, quote's or
+/// original's, opening the post itself.
+public func profileMediaCells(_ posts: [ProfilePost]) -> [ProfileMediaCell] {
+  var out: [ProfileMediaCell] = []
+  for shown in posts {
+    let p = shown.post
+    let own = p.content.media ?? []
+    if !own.isEmpty {
+      out = out + mediaCells(own, postId: p.id, concealed: postWarned(p.metadata))
+      continue
+    }
+    let embedded = p.repost?.originalPost ?? p.quotedPost ?? p.originalPost
+    if let e = embedded {
+      let media = e.content.media ?? []
+      if !media.isEmpty {
+        out = out +
+          mediaCells(
+            media,
+            postId: p.id,
+            concealed: postWarned(e.metadata) || postWarned(p.metadata),
+          )
+      }
+    }
+  }
+  return out
+}
+
+/// A page of a grid tab's posts (`filter`: media or videos).
+public func profileMediaPage(
+  _ client: HTTPClient,
+  _ userId: String,
+  _ filter: String,
+  after cursor: String? = none,
+) async throws -> ProfileFeedPage {
+  try await profileFeedPage(client, userId, filter, after: cursor, limit: PROFILE_MEDIA_PAGE)
+}
+
+/// One cell: the picture (or the video's poster, with the play mark), the stack mark on a post of
+/// several, and the covered tile for a warned post. A press opens the post.
+public struct ProfileMediaTile: View, Equatable {
+  let cell: ProfileMediaCell
+  /// The gap after it (none after a row's last cell).
+  var gap: Double = 0.0
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    ZStack {
+      if cell.concealed {
+        ZStack { Icon(.eyeOff).size(.lg).foregroundStyle(.muted) }
+        .frame(width: .full, height: .full)
+        .background(.mutedFill)
+      } else if let uri = cell.uri {
+        Image(uri).contentFit(.cover).frame(width: .full, height: .full).background(.mutedFill)
+      } else {
+        VStack(spacing: .none) {}.frame(width: .full, height: .full).background(.mutedFill)
+      }
+      if cell.isVideo {
+        ZStack { Icon(.playFill).size(.lg).foregroundStyle(.white) }
+        .frame(width: .full, height: .full)
+      }
+      if cell.isCarousel {
+        VStack(spacing: .none) {
+          HStack(spacing: .none) {
+            Spacer()
+            Icon(.stackLine).size(.xs).foregroundStyle(.white).padding(.xs)
+          }
+          Spacer()
+        }
+        .frame(width: .full, height: .full)
+      }
+    }
+    .aspectRatio(1.0)
+    .onPress { onOpen(cell.postId) }
+    .padding(.trailing, gap)
+    .grow()
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.cell == b.cell }
+}
+
+/// A row of the grid: up to three cells, 1 apart; a short last row keeps its cells' width.
+public struct ProfileMediaRow: View, Equatable {
+  let cells: [ProfileMediaCell]
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .none) {
+      for (i, cell) in cells.enumerated() {
+        ProfileMediaTile(
+          cell: cell,
+          gap: i + 1 < PROFILE_GRID_COLUMNS ? PROFILE_GRID_GAP : 0.0,
+          onOpen: onOpen,
+        )
+      }
+      if cells.count < PROFILE_GRID_COLUMNS {
+        for i in cells.count..<PROFILE_GRID_COLUMNS {
+          VStack(spacing: .none) {}
+          .aspectRatio(1.0)
+          .padding(.trailing, i + 1 < PROFILE_GRID_COLUMNS ? PROFILE_GRID_GAP : 0.0)
+          .grow()
+        }
+      }
+    }
+    .padding(.bottom, PROFILE_GRID_GAP)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.cells == b.cells }
+}
+
+/// The cells in rows of three.
+public func profileMediaRows(_ cells: [ProfileMediaCell]) -> [[ProfileMediaCell]] {
+  var rows: [[ProfileMediaCell]] = []
+  var row: [ProfileMediaCell] = []
+  for cell in cells {
+    row.append(cell)
+    if row.count == PROFILE_GRID_COLUMNS {
+      rows.append(row)
+      row = []
+    }
+  }
+  if !row.isEmpty { rows.append(row) }
+  return rows
+}
