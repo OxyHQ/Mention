@@ -29,6 +29,11 @@ class MainActivity : ComponentActivity() {
     AppGlyphs.register("mentionLogo", MentionLogo)
     // The app's string catalogs (`String(localized:)`), bundled in the APK's assets (Bloom #1421).
     so.oxy.bloom.std.registerBundledCatalogs(assets)
+    // Oxy's file IDs as images (React Native's ImageResolverProvider, oxy's getFileDownloadUrl):
+    // Avatar asks the "thumb" variant, Image the full size.
+    so.oxy.bloom.ui.registerImageResolver { id, variant ->
+      if (variant == null) "https://cloud.oxy.so/$id" else "https://cloud.oxy.so/$id?variant=$variant"
+    }
     keepAppearance(intent)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
