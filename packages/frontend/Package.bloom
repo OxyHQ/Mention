@@ -23,6 +23,6 @@ let package = Package(
     // `MentionFeed`: the feed's row model (`buildFeedRows`: slices into rows with their thread
     // flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
     // threads and reposts the same way on the web and in the native app.
-    .module("MentionFeed", dependencies: ["MentionTypes"]),
+    .module("MentionFeed", dependencies: ["MentionPost", "MentionTypes"]),
   ]
 )
