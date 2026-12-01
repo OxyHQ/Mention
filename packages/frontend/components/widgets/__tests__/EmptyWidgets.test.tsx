@@ -1,6 +1,8 @@
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { LiveRoomsWidget } from '../LiveRoomsWidget';
-import { WhoToFollowWidget } from '../WhoToFollowWidget';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { WhoToFollowWidget } from '../WhoToFollowWidget.bloom';
 
 const mockLiveRoomsStore = jest.fn();
 const mockUseRecommendations = jest.fn();
@@ -10,6 +12,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ isAuthenticated: true }),
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   createTokenStyles: () => () => ({}),
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#777' } }),
 }));
@@ -21,7 +24,10 @@ jest.mock('@oxy.so/bloom/skeleton', () => ({
   Row: 'skeleton-row',
   Text: 'skeleton-text',
 }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'text' }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'text',
+}));
 jest.mock('@oxy.so/bloom/icons/RiBroadcastLine', () => ({ RiBroadcastLine: 'broadcast-icon' }));
 jest.mock('@oxy.so/bloom/icons/RiCustomerServiceLine', () => ({
   RiCustomerServiceLine: 'service-icon',
@@ -89,7 +95,7 @@ it('omits recommendations when the settled result has no users', () => {
     refetch: jest.fn(),
   });
   act(() => {
-    renderer = TestRenderer.create(<WhoToFollowWidget />);
+    renderer = TestRenderer.create(toElement(WhoToFollowWidget()));
   });
   expect(screen().toJSON()).toBeNull();
 });
@@ -119,7 +125,11 @@ it('keeps widgets visible while their initial results are loading', () => {
   renderer = undefined;
 
   act(() => {
-    renderer = TestRenderer.create(<WhoToFollowWidget />);
+    // The loading skeleton is Bloom's, drawn in a theme.
+    renderer = TestRenderer.create(
+      <BloomThemeProvider>{toElement(WhoToFollowWidget())}</BloomThemeProvider>,
+    );
   });
-  expect(screen().toJSON()).not.toBeNull();
+  // The provider may draw a host of its own: the widget itself is what must be there.
+  expect(screen().root.findAllByType('widget' as never)).toHaveLength(1);
 });
