@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
@@ -408,7 +408,7 @@ function FeedMarketplaceScreen() {
   }, [loading, debouncedSearch, theme, t]);
 
   const ListFooter = useMemo(
-    () => (loadingMore ? <ListSkeleton count={2} /> : <View className="h-8" />),
+    () => (loadingMore ? toElement(ListSkeleton({ count: 2 })) : <View className="h-8" />),
     [loadingMore],
   );
 

@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { experienceService } from '@/services/experienceService';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -228,7 +228,7 @@ export function ProfileExperience({
         </View>
       ) : null}
       {query.isPending ? (
-        <ListSkeleton />
+        toElement(ListSkeleton())
       ) : query.isError ? (
         <View className="items-center gap-3 py-8">
           <Text className="text-muted-foreground text-center">

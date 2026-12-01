@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { memo, useCallback, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -109,7 +109,7 @@ const PodcastPickerSheet = memo(function PodcastPickerSheet({
       {/* Results */}
       <View className="mt-2 min-h-[120px]">
         {search.isLoading ? (
-          <ListSkeleton />
+          toElement(ListSkeleton())
         ) : search.isError ? (
           toElement(
             EmptyState({

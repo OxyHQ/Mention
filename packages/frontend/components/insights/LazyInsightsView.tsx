@@ -1,7 +1,8 @@
-import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
+import { InsightsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { lazy, Suspense } from 'react';
 import type { InsightsViewProps } from './InsightsView';
 import { loadInsightsView } from './loadInsightsScreens';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // The insights dashboard is served by two routes, `/insights` and
 // `/c/<handle>/insights`. Each route is its own async chunk, so a static import
@@ -15,7 +16,7 @@ const InsightsView = lazy(loadInsightsView);
 
 export default function LazyInsightsView(props: InsightsViewProps) {
   return (
-    <Suspense fallback={<InsightsSkeleton />}>
+    <Suspense fallback={toElement(InsightsSkeleton())}>
       <InsightsView {...props} />
     </Suspense>
   );

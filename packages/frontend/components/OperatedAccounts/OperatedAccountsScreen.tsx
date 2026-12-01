@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -202,9 +202,7 @@ export function OperatedAccountsScreen({ kind, copy }: OperatedAccountsScreenPro
               </View>
 
               {isLoading ? (
-                <View className="py-8">
-                  <ListSkeleton />
-                </View>
+                <View className="py-8">{toElement(ListSkeleton())}</View>
               ) : ofKind.length === 0 ? (
                 toElement(EmptyState({ compact: true, illustration: 'people', title: copy.none }))
               ) : (

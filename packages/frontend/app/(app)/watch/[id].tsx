@@ -8,7 +8,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
-import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton';
+import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { VideoRecommendations } from '@/components/videos/VideoSuggestions';
 import { WatchPlayerSurface } from '@/components/videos/WatchPlayerSurface';
 import { WatchVideoDetails, usePublishWatchDetails } from '@/components/videos/WatchVideoDetails';
@@ -93,7 +93,7 @@ export default function WatchRoute() {
           <VideoRecommendations current={post} columns={width >= 600 ? 3 : 2} />
         </View>
       ) : pending ? (
-        <WatchVideoSkeleton showDetails={!hasSidebar} />
+        toElement(WatchVideoSkeleton({ showDetails: !hasSidebar }))
       ) : (
         toElement(EmptyState({ illustration: 'notFound', title: t('videos.unavailable') }))
       )}

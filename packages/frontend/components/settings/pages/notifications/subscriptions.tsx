@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 /**
  * Activity notification subscriptions — the accounts the viewer asked to be
  * notified about ("notify me when this account posts").
@@ -209,13 +209,13 @@ export default function ActivitySubscriptionsScreen() {
   const listFooter = useMemo(
     () =>
       // The shared modal owns scrolling; the explicit action below loads more.
-      isFetchingNextPage ? <ListSkeleton count={2} /> : <View className="h-8" />,
+      isFetchingNextPage ? toElement(ListSkeleton({ count: 2 })) : <View className="h-8" />,
     [isFetchingNextPage],
   );
 
   const renderContent = () => {
     if (isPrivateApiPending) {
-      return <ListSkeleton />;
+      return toElement(ListSkeleton());
     }
 
     if (!canUsePrivateApi) {

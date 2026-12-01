@@ -1,5 +1,4 @@
 import { SignInEmptyState } from "@/components/common/SignInEmptyState"
-import { FormSkeleton } from "@/components/loading/ContentSkeleton"
 import { useAuth } from "@oxy.so/services/ui/client"
 
 public struct SignInRequiredProps {

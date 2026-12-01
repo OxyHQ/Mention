@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
+import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import type React from 'react';
 import { useState } from 'react';
@@ -177,7 +177,7 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
 
       {loading ? (
         <View className="flex-1 justify-center items-center py-12">
-          <MediaGridSkeleton />
+          {toElement(MediaGridSkeleton())}
           <Text className="mt-3 text-sm text-muted-foreground">{t('compose.gif.loading')}</Text>
         </View>
       ) : search.isError ? (

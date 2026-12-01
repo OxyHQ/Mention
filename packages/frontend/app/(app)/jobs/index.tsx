@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -436,7 +436,7 @@ export default function JobsDiscoveryScreen() {
 
       // status row
       if (item.state === 'loading') {
-        return <ListSkeleton />;
+        return toElement(ListSkeleton());
       }
       if (item.state === 'error') {
         return (
@@ -485,7 +485,7 @@ export default function JobsDiscoveryScreen() {
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           <View className="items-center justify-center py-4">
-            {isFetchingNextPage ? <ListSkeleton count={2} /> : null}
+            {isFetchingNextPage ? toElement(ListSkeleton({ count: 2 })) : null}
           </View>
         }
       />

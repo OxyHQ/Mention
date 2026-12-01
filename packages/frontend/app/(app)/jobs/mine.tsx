@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type { Href } from '@/lib/navigation/router';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -181,9 +181,7 @@ export default function MyJobsScreen() {
   if (jobsQuery.isLoading) {
     return (
       <Screen header={header}>
-        <ScreenScrollView>
-          <ListSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(ListSkeleton())}</ScreenScrollView>
       </Screen>
     );
   }

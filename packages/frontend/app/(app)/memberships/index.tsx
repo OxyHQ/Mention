@@ -9,7 +9,7 @@ import { Card } from '@oxy.so/bloom/card';
 import { useIsFocused, useRouter } from '@/lib/navigation/router';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { membershipsService } from '@/services/membershipsService';
 import { membershipKeys, membershipQueryPolicy } from '@/components/Memberships/membershipQueries';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -56,7 +56,7 @@ export default function MembershipsScreen() {
     <Screen header={header}>
       <ScreenScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
         {query.isPending || query.isFetching ? (
-          <ListSkeleton />
+          toElement(ListSkeleton())
         ) : query.isError ? (
           toElement(
             EmptyState({

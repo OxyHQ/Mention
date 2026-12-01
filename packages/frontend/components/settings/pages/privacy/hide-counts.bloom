@@ -1,5 +1,4 @@
 import { SignInEmptyState } from "@/components/common/SignInEmptyState"
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
 import { createLogger } from "@oxy.so/core/logger"
 import { useAuth } from "@oxy.so/services/ui/client"

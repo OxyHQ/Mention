@@ -1,5 +1,5 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
-import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
+import { InsightsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useState, useCallback } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
@@ -117,7 +117,7 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
       </Tabs>
 
       {isPrivateApiPending || isLoading ? (
-        <InsightsSkeleton />
+        toElement(InsightsSkeleton())
       ) : !canUsePrivateApi ? (
         <SignInEmptyState
           illustration="analytics"

@@ -7,7 +7,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import VideoPosterCell from '@/components/common/VideoPosterCell';
-import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
+import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { Link, useRouter } from '@/lib/navigation/router';
 import { useViewCountSelector } from '@/stores/postsStore';
 import {
@@ -156,17 +156,17 @@ export default function VideosGrid({
   const isLoading =
     ((!primaryFeed && !postsFeed) || primaryFeed?.isLoading || postsFeed?.isLoading) &&
     videos.length === 0;
-  const emptyContent = isLoading ? (
-    <MediaGridSkeleton />
-  ) : videos.length === 0 ? (
-    toElement(
-      EmptyState({
-        title: t('profile.videos.empty.title', { defaultValue: 'No videos yet' }),
-        illustration: 'media',
-        containerStyle: { flex: 1 },
-      }),
-    )
-  ) : null;
+  const emptyContent = isLoading
+    ? toElement(MediaGridSkeleton())
+    : videos.length === 0
+      ? toElement(
+          EmptyState({
+            title: t('profile.videos.empty.title', { defaultValue: 'No videos yet' }),
+            illustration: 'media',
+            containerStyle: { flex: 1 },
+          }),
+        )
+      : null;
   const gridHeader = isOwnProfile ? (
     <View className="items-end px-3 py-3">
       <Button size="sm" appearance="outline" onPress={() => router.push('/video-upload')}>

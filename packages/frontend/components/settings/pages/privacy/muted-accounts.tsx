@@ -10,7 +10,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle, type User } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { muteService } from '@/services/muteService';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -81,7 +81,7 @@ export default function MutedAccountsScreen() {
       <SettingsSection label={t('settings.privacy.mutedAccounts.title')}>
         <GroupedSection>
           {isLoading ? (
-            <ListSkeleton />
+            toElement(ListSkeleton())
           ) : isError ? (
             <View className="py-4">
               {toElement(

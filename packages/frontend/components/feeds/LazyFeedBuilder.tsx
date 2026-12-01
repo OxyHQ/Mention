@@ -1,9 +1,10 @@
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FeedBuilder as FeedBuilderComponent } from './FeedBuilder';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Both routes share one async boundary, so Metro does not move the editor into
 // the startup bundle just because it is used by both create and edit.
@@ -22,7 +23,7 @@ function BuilderLoading({ editing }: { editing: boolean }) {
         />
       }
     >
-      <FormSkeleton />
+      {toElement(FormSkeleton())}
     </Screen>
   );
 }

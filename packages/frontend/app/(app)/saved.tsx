@@ -1,4 +1,4 @@
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { Screen } from '@oxy.so/bloom/screen';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -247,7 +247,7 @@ const SavedPostsScreen: React.FC = () => {
   const listEmpty = useMemo(() => {
     const initialLoading = isPrivateApiPending || (canUsePrivateApi && savedPostsPending);
     if (initialLoading) {
-      return <FeedSkeleton />;
+      return toElement(FeedSkeleton());
     }
 
     if (savedPostsFailed) {
@@ -297,7 +297,7 @@ const SavedPostsScreen: React.FC = () => {
   ]);
 
   const listFooter = isFetchingNextPage ? (
-    <FeedSkeleton count={2} />
+    toElement(FeedSkeleton({ count: 2 }))
   ) : (
     <View style={styles.listFooterSpace} />
   );

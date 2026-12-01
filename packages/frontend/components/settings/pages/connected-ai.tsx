@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { confirmDialog } from '@/utils/alerts';
@@ -107,11 +107,7 @@ export default function ConnectedAiScreen() {
   );
 
   if (!isAuthResolved || isPrivateApiPending) {
-    return (
-      <View className="gap-4">
-        <SettingsSkeleton />
-      </View>
-    );
+    return <View className="gap-4">{toElement(SettingsSkeleton())}</View>;
   }
 
   if (!canUsePrivateApi) {
@@ -133,7 +129,7 @@ export default function ConnectedAiScreen() {
     <View className="gap-4">
       <View className="gap-4">
         {isLoading ? (
-          <ListSkeleton />
+          toElement(ListSkeleton())
         ) : isError ? (
           toElement(
             EmptyState({

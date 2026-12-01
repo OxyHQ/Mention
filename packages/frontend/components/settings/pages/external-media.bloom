@@ -1,5 +1,4 @@
 import { SignInEmptyState } from "@/components/common/SignInEmptyState"
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { useExternalEmbedsStore } from "@/stores/externalEmbedsStore"
 import { EXTERNAL_EMBED_SOURCES, externalEmbedLabels } from "@mention/shared-types/externalEmbeds"
 import { useAuth } from "@oxy.so/services/ui/client"

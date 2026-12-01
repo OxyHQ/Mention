@@ -1,4 +1,4 @@
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -28,7 +28,7 @@ export function SupervisedFeatureGate({
         },
       }),
     );
-  if (!state.ready) return <DetailSkeleton />;
+  if (!state.ready) return toElement(DetailSkeleton());
   if (state.supervised && !allowSupervised)
     return toElement(
       EmptyState({

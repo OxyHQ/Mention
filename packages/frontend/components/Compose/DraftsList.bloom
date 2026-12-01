@@ -4,7 +4,6 @@ import {
   otherDraftLanguages,
 } from "./serverDraftActions"
 import { EmptyState } from "@/components/common/EmptyState"
-import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
 import { type Draft } from "@/hooks/useDrafts"
 import { useDraftsList, type DraftListItem } from "@/hooks/useDraftsList"
 import { confirmDialog } from "@/utils/alerts"

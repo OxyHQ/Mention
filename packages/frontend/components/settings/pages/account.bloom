@@ -1,4 +1,3 @@
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { DataExportButton } from "@/components/settings/DataExportButton"
 import { useMentionSettings } from "@/context/MentionSettingsContext"
 import { useProfileData } from "@/hooks/useProfileData"

@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { Fragment, useCallback, useEffect, useMemo } from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
 import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
@@ -280,13 +280,13 @@ export default function ExploreTrendingScreen() {
 
   const renderFooter = useCallback(() => {
     if (!historyQuery.isFetchingNextPage) return null;
-    return <ListSkeleton count={2} />;
+    return toElement(ListSkeleton({ count: 2 }));
   }, [historyQuery.isFetchingNextPage]);
 
   const isInitialLoading = historyQuery.isPending && visibleTrends.length === 0 && trendsLoading;
 
   if (isInitialLoading) {
-    return <ListSkeleton />;
+    return toElement(ListSkeleton());
   }
 
   const empty = toElement(

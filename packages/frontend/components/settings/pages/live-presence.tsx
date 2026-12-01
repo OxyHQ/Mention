@@ -1,5 +1,5 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
-import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { SettingsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import {
@@ -15,6 +15,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface PresenceOption {
   value: LiveVisibility;
@@ -80,11 +81,7 @@ export default function LivePresenceScreen() {
   const selected: LiveVisibility = preference ?? 'active';
 
   if (isPrivateApiPending) {
-    return (
-      <View className="gap-4">
-        <SettingsSkeleton />
-      </View>
-    );
+    return <View className="gap-4">{toElement(SettingsSkeleton())}</View>;
   }
 
   if (!canUsePrivateApi) {
@@ -103,11 +100,7 @@ export default function LivePresenceScreen() {
   }
 
   if (isLoading) {
-    return (
-      <View className="gap-4">
-        <SettingsSkeleton />
-      </View>
-    );
+    return <View className="gap-4">{toElement(SettingsSkeleton())}</View>;
   }
 
   return (

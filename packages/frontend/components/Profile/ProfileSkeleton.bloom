@@ -5,7 +5,6 @@ import {
   PROFILE_BANNER_HEIGHT,
 } from "./ProfilePageHeader"
 import { LAYOUT } from "./types"
-import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
 import { CoverHeader } from "@oxy.so/bloom/cover-header"
 import { useContentSafeAreaInsets } from "@oxy.so/bloom/layout"
 import * as Skeleton from "@oxy.so/bloom/skeleton"

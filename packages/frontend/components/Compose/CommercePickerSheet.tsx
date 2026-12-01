@@ -12,7 +12,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { MAX_COMMERCE_ATTACHMENTS, type CommerceReference } from '@mention/shared-types/commerce';
 import { commerceReferenceKey } from '@/utils/commerceReferences';
 import { commerceService } from '@/services/commerceService';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function CommercePickerSheet({
@@ -91,7 +91,7 @@ export default function CommercePickerSheet({
         />
       ) : null}
       {current.isLoading ? (
-        <ListSkeleton />
+        toElement(ListSkeleton())
       ) : current.isError ? (
         toElement(
           EmptyState({

@@ -1,4 +1,4 @@
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import type React from 'react';
 import { useEffect, useState, useCallback, useMemo } from 'react';
@@ -305,9 +305,7 @@ function ListDetailScreen() {
   if (loading) {
     return (
       <Screen header={<PageHeader backLabel={t('common.back', { defaultValue: 'Back' })} />}>
-        <ScreenScrollView>
-          <DetailSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(DetailSkeleton())}</ScreenScrollView>
       </Screen>
     );
   }

@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
@@ -144,7 +144,7 @@ export default function JobApplicationsScreen() {
         </View>
       );
     }
-    if (applicationsQuery.isPending) return <ListSkeleton />;
+    if (applicationsQuery.isPending) return toElement(ListSkeleton());
     if (applicationsQuery.isError) {
       return (
         <ErrorState
@@ -224,7 +224,7 @@ export default function JobApplicationsScreen() {
         ListEmptyComponent={renderEmpty()}
         ListFooterComponent={
           <View className="items-center justify-center py-4">
-            {isFetchingNextPage ? <ListSkeleton count={2} /> : null}
+            {isFetchingNextPage ? toElement(ListSkeleton({ count: 2 })) : null}
           </View>
         }
       />

@@ -1,6 +1,6 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
-import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
+import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -430,7 +430,7 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
       {/* Results */}
       <View className="mt-2 min-h-[120px]">
         {activeSearch.isLoading ? (
-          <MediaGridSkeleton />
+          toElement(MediaGridSkeleton())
         ) : activeSearch.isError ? (
           toElement(
             EmptyState({

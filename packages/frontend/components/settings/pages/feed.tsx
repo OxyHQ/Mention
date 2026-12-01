@@ -1,7 +1,7 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
-import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { SettingsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { Slider } from '@oxy.so/bloom/slider';
 import { DEFAULT_FEED_SETTINGS, useFeedSettings, type FeedSettings } from '@/hooks/useFeedSettings';
 import { confirmDialog } from '@/utils/alerts';
@@ -13,6 +13,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PRESETS = {
   mostRecent: {
@@ -152,11 +153,7 @@ export default function FeedSettingsScreen() {
   }
 
   if (isLoading) {
-    return (
-      <View className="gap-4">
-        <SettingsSkeleton />
-      </View>
-    );
+    return <View className="gap-4">{toElement(SettingsSkeleton())}</View>;
   }
 
   return (

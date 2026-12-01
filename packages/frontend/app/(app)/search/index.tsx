@@ -1,7 +1,7 @@
 import { handleKey } from '@mention/shared-types/handle';
 import { useDebouncedCallback } from '@oxy.so/bloom/hooks';
 import { tokens } from '@oxy.so/bloom/styles';
-import { FeedSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -1216,7 +1216,7 @@ function SearchIndex() {
         case 'trendsLoading':
           return (
             <View className="w-full border-b border-border">
-              <ListSkeleton count={2} />
+              {toElement(ListSkeleton({ count: 2 }))}
             </View>
           );
 
@@ -1327,11 +1327,9 @@ function SearchIndex() {
             }
             return (
               <View className="w-full">
-                {activeTab === 'posts' || activeTab === 'saved' ? (
-                  <FeedSkeleton />
-                ) : (
-                  <ListSkeleton />
-                )}
+                {activeTab === 'posts' || activeTab === 'saved'
+                  ? toElement(FeedSkeleton())
+                  : toElement(ListSkeleton())}
               </View>
             );
           }
@@ -1546,7 +1544,7 @@ function SearchIndex() {
               ListFooterComponent={
                 isFetchingNextPage ? (
                   <View className="items-center justify-center py-4">
-                    <ListSkeleton count={2} />
+                    {toElement(ListSkeleton({ count: 2 }))}
                   </View>
                 ) : null
               }

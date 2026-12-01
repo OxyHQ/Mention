@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
@@ -213,7 +213,7 @@ export default function HiddenWordsScreen() {
         >
           <GroupedSection>
             {isLoading ? (
-              <ListSkeleton />
+              toElement(ListSkeleton())
             ) : isError ? (
               <View className="py-4">
                 {toElement(

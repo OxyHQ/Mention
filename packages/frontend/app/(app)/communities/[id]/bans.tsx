@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback } from 'react';
 import { Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -99,9 +99,7 @@ function CommunityBansScreen() {
           children: Embed(
             <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 40 }}>
               {isLoading ? (
-                <View className="py-8">
-                  <ListSkeleton />
-                </View>
+                <View className="py-8">{toElement(ListSkeleton())}</View>
               ) : isError ? (
                 <Text className="text-muted-foreground text-[14px] px-4 py-6">
                   {t('communities.bansUnavailable', {

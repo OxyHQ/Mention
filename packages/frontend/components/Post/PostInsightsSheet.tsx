@@ -1,6 +1,6 @@
 import { commerceService } from '@/services/commerceService';
 import { usePostSelector } from '@/stores/postsStore';
-import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
+import { InsightsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -78,7 +78,7 @@ const PostInsightsSheet: React.FC<PostInsightsSheetProps> = ({ postId, onClose }
         contentContainerStyle={{ gap: 16, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 24 }}
       >
         {isLoading ? (
-          <InsightsSkeleton />
+          toElement(InsightsSkeleton())
         ) : !insights ? (
           toElement(
             EmptyState({

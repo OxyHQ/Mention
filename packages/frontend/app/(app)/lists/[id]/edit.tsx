@@ -2,7 +2,7 @@ import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSe
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
@@ -191,9 +191,7 @@ function EditListMembersScreen() {
   if (loading) {
     return (
       <Screen header={header}>
-        <ScreenScrollView>
-          <FormSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(FormSkeleton())}</ScreenScrollView>
       </Screen>
     );
   }

@@ -1,5 +1,5 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
-import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
+import { InsightsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
@@ -66,9 +66,7 @@ export default function WeeklyRecapScreen() {
       }
     >
       {isPrivateApiPending || isLoading ? (
-        <ScreenScrollView>
-          <InsightsSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(InsightsSkeleton())}</ScreenScrollView>
       ) : !canUsePrivateApi ? (
         <SignInEmptyState
           illustration="analytics"
@@ -91,7 +89,7 @@ export default function WeeklyRecapScreen() {
         )
       ) : (
         <ScreenScrollView>
-          <Suspense fallback={<InsightsSkeleton />}>{content}</Suspense>
+          <Suspense fallback={toElement(InsightsSkeleton())}>{content}</Suspense>
         </ScreenScrollView>
       )}
     </Screen>

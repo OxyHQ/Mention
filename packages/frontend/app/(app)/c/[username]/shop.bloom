@@ -1,7 +1,6 @@
 import { useProfileAccount } from "@/components/Profile/hooks/useProfileAccount"
 import { useRoutedProfileUsername } from "@/components/Profile/hooks/useRoutedProfileUsername"
 import { EmptyState } from "@/components/common/EmptyState"
-import { ListSkeleton } from "@/components/loading/ContentSkeleton"
 import { LazyProfileShop } from "@/components/sharedRouteScreens"
 
 public struct ChannelShopRoute: Screen {

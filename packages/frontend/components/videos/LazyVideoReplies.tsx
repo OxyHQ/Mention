@@ -1,4 +1,4 @@
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { lazy, Suspense } from 'react';
 import type { VideoRepliesProps } from './VideoReplies.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -12,7 +12,7 @@ const VideoReplies = lazy(() =>
 
 export function LazyVideoReplies(props: VideoRepliesProps) {
   return (
-    <Suspense fallback={<FeedSkeleton />}>
+    <Suspense fallback={toElement(FeedSkeleton())}>
       <VideoReplies {...props} />
     </Suspense>
   );

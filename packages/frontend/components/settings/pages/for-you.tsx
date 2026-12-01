@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSectionItem, GroupedSection } from '@oxy.so/bloom/grouped-section';
-import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { SettingsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { LessLikeThisSection } from '@/components/settings/LessLikeThisSection';
 import {
   FOR_YOU_TUNING_MODULES,
@@ -17,6 +17,7 @@ import { Text, View } from 'react-native';
 import { Slider } from '@oxy.so/bloom/slider';
 import { useForYouTuning } from '@/hooks/useForYouTuning';
 import { resolveTuning, updateTuning } from '@/utils/forYouTuning';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type TuningCategory = ForYouTuningModuleSpec['category'];
 
@@ -139,11 +140,7 @@ export default function ForYouTuningScreen() {
   }
 
   if (isLoading) {
-    return (
-      <View className="gap-4">
-        <SettingsSkeleton />
-      </View>
-    );
+    return <View className="gap-4">{toElement(SettingsSkeleton())}</View>;
   }
 
   return (

@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type { Href } from '@/lib/navigation/router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -263,7 +263,7 @@ export default function CreateJobScreen() {
                   {t('jobs.create.publish', { defaultValue: 'Publish' })}
                 </Button>
               </View>
-              {accountsLoading ? <ListSkeleton count={2} /> : null}
+              {accountsLoading ? toElement(ListSkeleton({ count: 2 })) : null}
             </ScreenScrollView>,
           ),
           label: t('jobs.signInRequired', { defaultValue: 'Sign in to publish jobs' }),

@@ -1,5 +1,5 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState';
-import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
+import { InsightsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useMemo, type ReactNode } from 'react';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
@@ -105,7 +105,7 @@ export default function ChannelInsightsScreen() {
       />
     );
   } else if (!readsReady || accountsPending) {
-    content = <InsightsSkeleton />;
+    content = toElement(InsightsSkeleton());
   } else if (!channel) {
     content = toElement(
       EmptyState({

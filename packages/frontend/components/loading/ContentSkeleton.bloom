@@ -1,0 +1,306 @@
+/// The lengths Mention's placeholders draw that Bloom's scales do not name: a few
+/// point sizes, and the share of the row a line of text takes.
+private let sk = defineTokens(
+  {
+    space: { "13": 13, "15": 15, "18": 18, "22": 22, "180": 180, "220": 220 },
+    length: {
+      "34%": "34%",
+      "35%": "35%",
+      "40%": "40%",
+      "45%": "45%",
+      "48%": "48%",
+      "55%": "55%",
+      "65%": "65%",
+      "68%": "68%",
+      "75%": "75%",
+      "76%": "76%",
+      "80%": "80%",
+      "82%": "82%",
+      "85%": "85%",
+      "88%": "88%",
+      "94%": "94%",
+      // The screen's own height on the web (Bloom's Screen sets the variable).
+      screenViewport: "var(--bloom-screen-viewport-height)",
+    },
+    corner: { "5": 5 },
+  },
+)
+
+/// Mention content anatomy; Bloom owns animation, accessibility and responsive layout.
+public struct FeedSkeleton: View {
+  var count: Int = 5
+
+  var body: some View {
+    SkeletonGroup {
+      for index in 0..<count {
+        HStack {
+          Skeleton("circle").frame(width: "4xl", height: "4xl")
+          VStack {
+            Skeleton("box").frame(width: sk.length["48%"], height: "14").corner("6")
+            Skeleton("box").frame(width: sk.length["94%"], height: "14").corner("6")
+            Skeleton("box")
+            .frame(width: index % 2 != 0 ? sk.length["68%"] : sk.length["82%"], height: "14")
+            .corner("6")
+            HStack {
+              for key in 0..<4 {
+                Skeleton("circle").frame(width: sk.space["18"], height: sk.space["18"]).id(key)
+              }
+            }
+            .padding(.top, .md)
+            .justify(.between)
+          }
+          .flex("1")
+          .spacing(.sm)
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .frame(width: .full)
+        .border(.border, .thin, .bottom)
+        .spacing(.md)
+        .id(index)
+      }
+    }
+    .frame(width: .full)
+    .testID("feed-skeleton")
+  }
+}
+
+public struct ListSkeleton: View {
+  var count: Int = 5
+
+  var body: some View {
+    SkeletonGroup {
+      for index in 0..<count {
+        HStack {
+          Skeleton("circle").frame(width: "4xl", height: "4xl")
+          VStack {
+            Skeleton("box").frame(width: sk.length["55%"], height: .lg).corner("6")
+            Skeleton("box").frame(width: sk.length["80%"], height: .md).corner("6")
+          }
+          .flex("1")
+          .spacing(.sm)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .lg)
+        .border(.border, .thin, .bottom)
+        .align(.center)
+        .spacing(.md)
+        .id(index)
+      }
+    }
+    .frame(width: .full)
+    .testID("list-skeleton")
+  }
+}
+
+public struct FormSkeleton: View {
+  var count: Int = 4
+
+  var body: some View {
+    SkeletonGroup {
+      VStack {
+        for index in 0..<count {
+          VStack {
+            Skeleton("box").frame(width: sk.length["34%"], height: "14").corner("6")
+            Skeleton("box").frame(width: .full, height: index == 1 ? "96" : "44").corner(.md)
+          }
+          .spacing(.sm)
+          .id(index)
+        }
+      }
+      .spacing(.xl)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .testID("form-skeleton")
+  }
+}
+
+public struct SettingsSkeleton: View {
+  var count: Int = 5
+
+  var body: some View {
+    SkeletonGroup {
+      VStack {
+        for index in 0..<count {
+          HStack {
+            VStack {
+              Skeleton("box").frame(width: sk.length["55%"], height: sk.space["15"]).corner("6")
+              Skeleton("box").frame(width: sk.length["85%"], height: .md).corner("6")
+            }
+            .flex("1")
+            .spacing(.sm)
+            Skeleton("box").frame(width: "4xl", height: "2xl").corner(.md)
+          }
+          .padding(.all, .lg)
+          .border(.border, .thin)
+          .corner(.lg)
+          .align(.center)
+          .spacing(.lg)
+          .id(index)
+        }
+      }
+      .spacing(.md)
+    }
+    .frame(width: .full)
+    .testID("settings-skeleton")
+  }
+}
+
+public struct PollSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack {
+        Skeleton("box").frame(width: sk.length["80%"], height: sk.space["18"]).corner("6")
+        for index in 0..<3 {
+          Skeleton("box").frame(width: .full, height: "4xl").corner(.md).id(index)
+        }
+        Skeleton("box").frame(width: sk.length["35%"], height: .md).corner("6")
+      }
+      .spacing(.md)
+    }
+    .frame(width: .full)
+    .testID("poll-skeleton")
+  }
+}
+
+public struct DetailSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack {
+        Skeleton("box").frame(width: sk.length["75%"], height: "28").corner(.sm)
+        Skeleton("box").frame(width: sk.length["45%"], height: "14").corner("6")
+        Skeleton("box").frame(width: .full, height: sk.space["180"]).corner(.lg)
+        for index in 0..<5 {
+          Skeleton("box")
+          .frame(width: index == 4 ? sk.length["65%"] : .full, height: "14")
+          .corner("6")
+          .id(index)
+        }
+      }
+      .spacing(.xl)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .testID("detail-skeleton")
+  }
+}
+
+public struct MediaGridSkeleton: View {
+  var count: Int = 6
+
+  var body: some View {
+    SkeletonGroup {
+      HStack {
+        for index in 0..<count {
+          // A square: the cell holds the ratio, the box fills it.
+          VStack { Skeleton("box").frame(width: .full, height: .full).corner(.none) }
+          .aspectRatio(1)
+          .padding(.all, .xxs)
+          .frame(width: "1/3")
+          .id(index)
+        }
+      }
+      .wrap()
+    }
+    .frame(width: .full)
+    .testID("media-grid-skeleton")
+  }
+}
+
+public struct InsightsSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack {
+        Skeleton("box").frame(width: sk.space["220"], height: "36").corner("18")
+        Grid(
+          [0, 1, 2, 3].map {
+            index in
+            VStack {
+              Skeleton("box").frame(width: sk.length["45%"], height: .lg).corner("6")
+              Skeleton("box").frame(width: sk.length["35%"], height: "36").corner(.sm)
+              Skeleton("box").frame(width: .full, height: "160").corner(.md)
+              HStack {
+                Skeleton("box").frame(width: "2/5", height: "28").corner(.sm)
+                Skeleton("box").frame(width: "2/5", height: "28").corner(.sm)
+              }
+              .spacing(.lg)
+            }
+            .padding(.all, .xl)
+            .frame(width: .full)
+            .border(.border, .thin)
+            .corner(.xxl)
+            .spacing(.lg)
+            .id(index)
+          },
+        )
+        .stretchItems()
+      }
+      .spacing(.lg)
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .testID("insights-skeleton")
+  }
+}
+
+public struct VideoSkeleton: View {
+  var body: some View {
+    // The wrapper holds the per-platform minimum height; the region fills it.
+    VStack {
+      SkeletonGroup {
+        VStack {
+          VStack().flex("1")
+          HStack {
+            Skeleton("circle").frame(width: "4xl", height: "4xl")
+            Skeleton("box").frame(width: "2/5", height: .lg).corner("6")
+          }
+          .align(.center)
+          .spacing(.md)
+          Skeleton("box").frame(width: sk.length["85%"], height: "14").corner("6")
+          Skeleton("box").frame(width: sk.length["65%"], height: "14").corner("6")
+        }
+        .justify(.end)
+        .spacing(.lg)
+        .grow()
+      }
+      .padding(.all, "2xl")
+      .grow()
+      .testID("video-skeleton")
+    }
+    .frame(width: .full)
+    .flex("1")
+    .when("native") { v in v.frame(minHeight: "384") }
+    .when("web") { v in v.frame(minHeight: sk.length.screenViewport) }
+  }
+}
+
+public struct WatchVideoSkeleton: View {
+  let showDetails: Bool
+
+  var body: some View {
+    SkeletonGroup {
+      VStack {
+        VStack { Skeleton("box").frame(width: .full, height: .full).corner(.lg) }
+        .aspectRatio(16.0 / 9.0)
+        .frame(width: .full)
+        if showDetails {
+          VStack {
+            Skeleton("box").frame(width: sk.length["76%"], height: sk.space["22"]).corner("6")
+            Skeleton("box").frame(width: "2/5", height: sk.space["13"]).corner(sk.corner["5"])
+            Skeleton("box")
+            .frame(width: sk.length["88%"], height: sk.space["13"])
+            .corner(sk.corner["5"])
+          }
+          .spacing(.sm)
+        }
+      }
+      .spacing(.lg)
+    }
+    .padding(.horizontal, .md)
+    .padding(.bottom, "3xl")
+    .padding(.top, .sm)
+    .frame(width: .full)
+    .testID("watch-video-skeleton")
+  }
+}
