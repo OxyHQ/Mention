@@ -844,20 +844,31 @@ router.get('/sitemap.xml', async (_req, res) => {
   }
 });
 
-// The former numeric shards must never fall through to the SPA shell: crawlers
-// can retain child sitemap URLs after the root index changes, and HTML at one of
-// those URLs is reported as a malformed sitemap. Gone is the truthful response;
-// the current root index is the only discovery entry point.
+/**
+ * A child sitemap that is gone: 410 with an empty `urlset`, cached a day.
+ *
+ * Crawlers keep child sitemap URLs after the root index changes (Googlebot and
+ * bingbot still asked for 64-bucket names like `posts-32-1.xml` daily in
+ * 2026-11, a 404 each). 410 says the URL is retired for good, so they drop it;
+ * a 404 reads as possibly temporary and is retried. Not a 301 to the index: a
+ * child sitemap URL that answers a sitemap INDEX nests one index in another,
+ * which the protocol does not allow and Search Console reports as an error, and
+ * the index is already where every crawler starts. HTML here (the SPA shell)
+ * would be reported as a malformed sitemap.
+ */
+function sitemapGone(res: Response): void {
+  res.status(410);
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+  res.send(
+    '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
+  );
+}
+
+// The former numeric shards.
 router.get(
   namedRoutePattern(/^\/sitemaps\/(profiles|posts)-(\d+)\.xml$/, '/sitemaps/:kind-:page.xml'),
-  (_req, res) => {
-    res.status(410);
-    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
-    res.send(
-      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
-    );
-  },
+  (_req, res) => sitemapGone(res),
 );
 
 router.get(
@@ -875,9 +886,12 @@ router.get(
     }
     try {
       // A cache read and nothing else: no request builds a sitemap (#1160).
+      // A shard the current catalog does not list is retired: an earlier
+      // build's bucket (the 64-bucket names) or page (the remote profiles'
+      // pages, no longer listed).
       const shard = await sitemapShard(kind, { bucket, page });
       if (shard.status === 'absent') {
-        res.status(404).setHeader('Cache-Control', 'public, max-age=3600').end();
+        sitemapGone(res);
         return;
       }
       sendXml(res, shard.xml, shard.builtAt);

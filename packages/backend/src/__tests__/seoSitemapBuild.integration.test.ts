@@ -13,12 +13,12 @@
  *    the only caller of both);
  *  - `buildAllSitemaps` lists a public post and its author, and leaves out a
  *    private post and an author Oxy does not return;
- *  - a shard the catalog does not list is a 404, not a build;
+ *  - a shard the catalog does not list is a 410, not a build, and so are the
+ *    retired 64-bucket and numeric shard names;
  *  - a fresh catalog is not rebuilt by the job;
  *  - only Mention's own posts are listed, never a federated copy, with their
  *    images and an honest lastmod;
- *  - remote profiles are listed from their actor rows, once per account, at
- *    their Oxy handle and with no Oxy call, unless their origin opted out.
+ *  - remote profiles are never listed, however indexable their page is.
  *
  * Redis is replaced by an in-memory store: `__tests__/setup.ts` mocks the real
  * client as never ready, which would make every read a miss.
@@ -205,10 +205,23 @@ describe('SEO sitemaps', () => {
       .set('If-None-Match', postShard.headers.etag);
     expect(revalidated.status).toBe(304);
 
-    // A page the catalog does not list is a cheap 404, never a build.
+    // A page the catalog does not list is retired: a cheap 410 with an empty
+    // urlset, never a build. So are the 64-bucket names crawlers kept asking for
+    // after the buckets were folded into one (`posts-32-1.xml`), and the
+    // numeric names before them.
     const callsBefore = serviceRequest.mock.calls.length;
-    const absent = await request(app).get(`/sitemaps/posts-${bucketOf(listed.id)}-7.xml`);
-    expect(absent.status).toBe(404);
+    for (const path of [
+      `/sitemaps/posts-${bucketOf(listed.id)}-7.xml`,
+      '/sitemaps/posts-32-1.xml',
+      '/sitemaps/profiles-29-0.xml',
+      '/sitemaps/profiles-3.xml',
+    ]) {
+      const gone = await request(app).get(path);
+      expect(gone.status).toBe(410);
+      expect(gone.headers['content-type']).toContain('application/xml');
+      expect(gone.text).toContain('<urlset');
+      expect(gone.text).not.toContain('<url>');
+    }
     expect(serviceRequest.mock.calls.length).toBe(callsBefore);
   });
 
@@ -362,69 +375,39 @@ describe('SEO sitemaps', () => {
         .where(sql`${federatedActors.uri} like ${`${origin}/%`}`);
     });
 
-    it('lists an indexable account once, at its Oxy handle, without asking Oxy', async () => {
+    // Owner, 2026-12-01: a crawler took 12,479 remote profiles from these
+    // shards and fetched them in 2.5 minutes; search engines barely read them.
+    // Their pages stay indexable (`webShellRoutes.integration.test.ts`).
+    it('lists no remote profile, however indexable, and still lists the local ones', async () => {
       await seedActor('listed', {});
-      // A second transport of the same person: one URL, not two.
-      await seedActor('listed-mirror', {
-        oxyUserId: scope.user('listed'),
-        networkAcct: handleOf('listed'),
-      });
-      const post = await seedRemotePost('listed');
-
-      const xml = await profileSitemap();
-
-      const url = `https://mention.earth/@${handleOf('listed')}`;
-      expect(xml.split(`<loc>${url}</loc>`)).toHaveLength(2);
-      expect(xml).toContain(`<lastmod>${post.createdAt.toISOString()}</lastmod>`);
-      const resolved = serviceRequest.mock.calls.flatMap(
-        ([, , body]) => (body as { ids: string[] }).ids,
-      );
-      expect(resolved).not.toContain(scope.user('listed'));
-    });
-
-    it('leaves out an account its origin keeps out of search engines, by any of its rows', async () => {
-      await seedActor('silent', { indexable: null });
-      await seedActor('hidden', { discoverable: false });
-      await seedActor('members', { protocol: 'atproto', indexable: null, requiresSignIn: true });
-      await seedActor('split', {});
-      // The same person through another transport that opted out.
-      await seedActor('split-mirror', { oxyUserId: scope.user('split'), indexable: false });
-      await seedActor('gone', { suspended: true });
-      // Opted out on Mention itself, as the page's policy also reads.
-      await seedActor('unlisted', {});
-      await getDb()
-        .insert(userSettings)
-        .values({ oxyUserId: scope.user('unlisted'), privacySearchEngineIndexing: false });
-      const locals = ['silent', 'hidden', 'members', 'split', 'gone', 'unlisted'];
-      try {
-        for (const local of locals) await seedRemotePost(local);
-
-        const xml = await profileSitemap();
-
-        for (const local of locals) expect(xml).not.toContain(`/@${handleOf(local)}<`);
-      } finally {
-        await getDb()
-          .delete(userSettings)
-          .where(eq(userSettings.oxyUserId, scope.user('unlisted')));
-      }
-    });
-
-    it('leaves out an account with no eligible stored post, or no Oxy handle', async () => {
-      await seedActor('quiet', {});
-      await seedActor('private', {});
+      await seedRemotePost('listed');
       await seedPost(scope, {
-        oxyUserId: scope.user('private'),
-        authorship: [{ oxyUserId: scope.user('private'), role: 'owner', status: 'accepted' }],
-        visibility: PostVisibility.PRIVATE,
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
       });
-      await seedActor('unlinked', { networkAcct: null });
-      await seedRemotePost('unlinked');
 
       const xml = await profileSitemap();
 
-      expect(xml).not.toContain(`/@${handleOf('quiet')}<`);
-      expect(xml).not.toContain(`/@${handleOf('private')}<`);
-      expect(xml).not.toContain(`/@${handleOf('unlinked')}<`);
+      expect(xml).toContain('<loc>https://mention.earth/@sitemapauthor</loc>');
+      expect(xml).not.toContain(`/@${handleOf('listed')}<`);
+      expect(xml).not.toContain('remote.example');
+    });
+
+    it('drops the shards the remote profiles filled from the index, and answers them 410', async () => {
+      await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      });
+      await buildAllSitemaps();
+      const app = makeApp();
+      const index = await request(app).get('/sitemap.xml');
+      const profileShards = [...index.text.matchAll(/<loc>([^<]+\/profiles-[^<]+)<\/loc>/g)];
+      // A handful of local profiles: one page.
+      expect(profileShards).toHaveLength(1);
+      expect(profileShards[0][1]).toMatch(/\/profiles-[0-9a-f]{2}-0\.xml$/);
+      const bucket = bucketOf(AUTHOR);
+      expect((await request(app).get(`/sitemaps/profiles-${bucket}-1.xml`)).status).toBe(410);
+      expect((await request(app).get(`/sitemaps/profiles-${bucket}-7.xml`)).status).toBe(410);
     });
   });
 
