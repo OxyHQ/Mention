@@ -35,7 +35,6 @@ public struct WidgetItemMenu: View {
         .padding(.all, .xs)
         .role(.button)
         .label("More options")
-        .hitSlop(.lg)
         .cursor(.pointer),
     ) {
       Item(String(localized: "widgetMenu.notInterested", defaultValue: "Not interested"))

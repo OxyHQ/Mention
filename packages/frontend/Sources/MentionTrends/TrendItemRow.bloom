@@ -166,9 +166,8 @@ public struct TrendItemRow: View {
         .margin(.trailing, .md)
         if let series {
           VStack {
-            Sparkline(series, { width: trendSizes.space.trendW, height: trendSizes.space.trendH })
+            Sparkline(series, { width: "4xl", height: "xl" })
             .shape(.sharp)
-            .foreground(.primary)
           }
           .align(.end)
         } else if trend.direction != "flat" {
