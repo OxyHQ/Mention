@@ -13,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
 import bloom.mention.mentionnative.FeedMode
 import bloom.mention.mentionnative.MentionApp
+import bloom.mention.mentionnative.copyText
 import bloom.mention.mentionnative.feedMode
 import bloom.mention.mentionnative.logoAction
 import so.oxy.bloom.ui.AppGlyphs
@@ -33,16 +34,24 @@ class MainActivity : ComponentActivity() {
       val dark = look.dark ?: isSystemInDarkTheme()
       val palette = BloomPresets.palette(look.preset, dark)
       // Mention's page is its panel's surface (`card`): the shell's page and the status bar's band
-      // are that fill, and every lens samples it.
-      val page = palette?.card?.let { mapOf("background" to (it.toArgb().toLong() and 0xFFFFFFFFL)) }
+      // are that fill, and every lens samples it. A sheet keeps the theme's background, as Bloom's
+      // sheets draw on it.
+      val page = palette?.card?.let { mapOf("page" to (it.toArgb().toLong() and 0xFFFFFFFFL)) }
       BloomThemeProvider(preset = look.preset, dark = dark, colors = page) {
         CompositionLocalProvider(
           feedMode.local provides mode,
           // React Native's `MentionNavigationLogo`: the action tone in an explicit dark mode.
           logoAction.local provides (look.dark == true),
+          // React Native's `Clipboard.setStringAsync`: the post menu's "Copy link".
+          copyText.local provides { text: String -> copy(text) },
         ) { MentionApp() }
       }
     }
+  }
+
+  private fun copy(text: String) {
+    val clipboard = getSystemService(android.content.ClipboardManager::class.java) ?: return
+    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Mention", text))
   }
 
   override fun onNewIntent(intent: Intent) {
