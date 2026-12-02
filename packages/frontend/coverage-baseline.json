@@ -698,7 +698,6 @@
     "components/NativeSplashRelease.tsx": [9,2,3,7],
     "components/NotFoundScreen.bloom": [4,2,1,4],
     "components/NotificationsList.native.bloom": [15,15,3,11],
-    "components/NotificationsList.tsx": [0,0,0,0],
     "components/NotificationsList.web.bloom": [10,9,2,9],
     "components/OperatedAccounts/ChannelBylineSettings.tsx": [17,2,6,17],
     "components/OperatedAccounts/CommunityModerationSettings.bloom": [6,0,1,5],
