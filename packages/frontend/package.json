@@ -29,7 +29,9 @@
     "web-font-preload:selftest": "node ./scripts/test-web-font-preload.mjs",
     "web-layout-preload:selftest": "node ./scripts/test-web-layout-preload.mjs",
     "web-theme-prepaint:selftest": "node ./scripts/test-web-theme-prepaint.mjs",
-    "typecheck": "bloom-lang-dts --root . app components constants context hooks lib modules services stores styles test-support types utils && tsc --noEmit",
+    "typecheck": "bloom-lang-dts --root . --allow-ts-imports . && tsc --noEmit",
+    "bloom-catalogs": "bun ./scripts/bloom-catalogs.ts",
+    "bloom-catalogs:check": "bun ./scripts/bloom-catalogs.ts --check",
     "lint": "expo lint .",
     "clean": "rm -rf dist .expo",
     "analyze-bundle": "bun ./scripts/analyze-bundle.js"
@@ -37,7 +39,7 @@
   "jest": {
     "preset": "jest-expo",
     "transform": {
-      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|utils[/\\\\]notifications\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
+      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|emptyStateIllustrations|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|components[/\\\\](?:Fediverse|Trust)[/\\\\](?:Fediverse|Trust)InfoDialog\\.tsx|utils[/\\\\]notifications\\.ts|utils[/\\\\]videoPlaybackSessionLoader\\.web\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
       "\\.bloom$": "<rootDir>/test-support/bloomTransform.js"
     },
     "moduleFileExtensions": [
@@ -60,6 +62,11 @@
     ],
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/test-support/bloomStrings.setup.ts",
+      "<rootDir>/test-support/bloomFonts.setup.ts",
+      "<rootDir>/test-support/bloomThemeHost.setup.ts"
     ],
     "resolver": "react-native-reanimated/jest/resolver",
     "moduleNameMapper": {
@@ -95,6 +102,7 @@
       "!test-support/perf*",
       "!**/*.test.{ts,tsx}",
       "!**/*.d.ts",
+      "!**/*.d.bloom.ts",
       "!android/**",
       "!ios/**",
       "!dist/**",
@@ -142,8 +150,8 @@
     "@oxy.so/bloom": "catalog:",
     "@oxy.so/bloom-avatar-native": "0.1.2",
     "@oxy.so/bloom-data": "catalog:",
-    "@oxy.so/bloom-language": "2.3.0",
-    "@oxy.so/bloom-language-compiler": "1.10.0",
+    "@oxy.so/bloom-language": "2.10.1",
+    "@oxy.so/bloom-language-compiler": "1.18.0",
     "@oxy.so/contracts": "catalog:",
     "@oxy.so/core": "catalog:",
     "@oxy.so/expo-splash": "^1.1.0",

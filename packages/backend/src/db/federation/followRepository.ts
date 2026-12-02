@@ -23,7 +23,7 @@
 
 import { and, asc, eq, gt, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
-import { federatedFollows } from '../schema/federation';
+import { federatedActors, federatedFollows } from '../schema/federation';
 
 type FollowRow = typeof federatedFollows.$inferSelect;
 
@@ -484,6 +484,47 @@ export async function markOutboundRejected(
     .update(federatedFollows)
     .set({ status: 'rejected', updatedAt: new Date() })
     .where(oneRowMatching(and(...clauses)));
+}
+
+/**
+ * A local account's outbound follows that are of one Oxy follow target: recorded
+ * under one of `actorUris`, or under a stored actor linked to one of
+ * `oxyUserIds` (`services/federation/followSync/`).
+ */
+export async function findOutboundFollowsOfTarget(
+  localUserId: string,
+  target: { actorUris: readonly string[]; oxyUserIds: readonly string[] },
+  db: DatabaseOrTransaction = getDb(),
+): Promise<FederatedFollowRecord[]> {
+  const matches: SQL[] = [];
+  if (target.actorUris.length > 0) {
+    matches.push(inArray(federatedFollows.remoteActorUri, [...target.actorUris]));
+  }
+  if (target.oxyUserIds.length > 0) {
+    matches.push(
+      inArray(
+        federatedFollows.remoteActorUri,
+        db
+          .select({ uri: federatedActors.uri })
+          .from(federatedActors)
+          .where(inArray(federatedActors.oxyUserId, [...target.oxyUserIds])),
+      ),
+    );
+  }
+  // Nothing to match is no row, never an unfiltered read.
+  if (matches.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(federatedFollows)
+    .where(
+      and(
+        eq(federatedFollows.localUserId, localUserId),
+        eq(federatedFollows.direction, 'outbound'),
+        or(...matches),
+      ),
+    )
+    .orderBy(asc(federatedFollows.id));
+  return rows.map(assemble);
 }
 
 /** Remove one edge by id. */

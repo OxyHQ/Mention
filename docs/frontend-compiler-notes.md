@@ -71,7 +71,7 @@ error path — that trades correctness for a cache.
 
 ## Web list virtualization lives in Bloom
 
-Every virtualized web list here (`Feed.web.tsx`, `NotificationsList.web.tsx`,
+Every virtualized web list here (`Feed.web.tsx`, `NotificationsList.web.bloom`,
 `SavedPostsList.web.tsx`, `ProfileGridList.web.tsx`) renders Bloom's
 `VirtualList` (`@oxy.so/bloom/list`). It windows against the scroller of the
 Screen in front — the window for document flow, the panel element for an

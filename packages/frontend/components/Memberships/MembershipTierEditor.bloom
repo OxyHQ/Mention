@@ -1,0 +1,136 @@
+import { membershipsService } from "@/services/membershipsService"
+import { getErrorMessage } from "@/utils/apiError"
+import {
+  MEMBERSHIP_BENEFITS,
+  type MembershipTier,
+  type MembershipBenefit,
+} from "@mention/shared-types/membership"
+
+public struct MembershipTierEditor: View {
+  let communityId: String
+  var tier: MembershipTier? = none
+  let onChange: () -> Promise<Unit>
+  @State private var name = tier?.name ?? ""
+  @State private var description = tier?.description ?? ""
+  @State private var benefits: [MembershipBenefit] = tier?.benefits ?? ["content_read"]
+  @State private var pending = false
+  @State private var error = ""
+  // bloom: review: `Record<MembershipBenefit, string>` is a `[String: String]`: its keys are no longer checked
+  let labels: [String: String] = [
+    "content_read": String(
+      localized: "memberships.benefitRead",
+      defaultValue: "Read member content",
+    ),
+    "discussion_write": String(
+      localized: "memberships.benefitDiscuss",
+      defaultValue: "Participate in discussions",
+    ),
+    "polls_vote": String(localized: "memberships.benefitVote", defaultValue: "Vote in polls"),
+    "media_download": String(
+      localized: "memberships.benefitDownload",
+      defaultValue: "Download private files",
+    ),
+  ]
+  func save(_ status: Foreign<"MembershipTier['status']">? = none) async {
+    pending = true
+    error = ""
+    defer { pending = false }
+    do {
+      if let tier = tier {
+        try await membershipsService.updateTier(
+          communityId,
+          tier.id,
+          {
+            name: name.trimmed(),
+            description: description.trimmed(),
+            benefits: benefits,
+            status: status != none ? status : none,
+          },
+        )
+      } else {
+        try await membershipsService.createTier(
+          communityId,
+          name: name.trimmed(),
+          description: description.trimmed(),
+          kind: "paid",
+          benefits: benefits,
+        )
+        name = ""
+        description = ""
+      }
+      try await onChange()
+    } catch let failure {
+      error = getErrorMessage(
+        failure,
+        String(localized: "memberships.failed", defaultValue: "The action could not be completed."),
+      )
+    }
+  }
+
+  var body: some View {
+    Card(
+      VStack {
+        RawText(
+          tier != none ? tier.name : String(
+            localized: "memberships.draftTier",
+            defaultValue: "Plan a paid tier",
+          ),
+        )
+        .weight(.semibold)
+        .foregroundStyle(.foreground)
+        TextField($name, String(localized: "memberships.tierName", defaultValue: "Tier name"))
+        .maxLength(120)
+        TextEditor($description)
+        .label(String(localized: "memberships.description", defaultValue: "Description"))
+        .maxLength(5000)
+        .rows(3)
+        for benefit in MEMBERSHIP_BENEFITS {
+          Button(Text(labels[benefit] ?? ""))
+          .size(.sm)
+          .style(benefits.contains(benefit) ? .solid : .outline)
+          .onPress {
+            benefits = benefits.contains(benefit) ? benefits.filter {
+              value in
+              value != benefit
+            } : [..benefits, benefit]
+          }
+          .id(benefit)
+        }
+        if tier == none || tier.kind == "paid" {
+          RawText(
+            String(
+              localized: "memberships.paidDraftOnly",
+              defaultValue: "Saved as a draft. Payment terms and billing must be configured before a paid tier can accept members.",
+            ),
+          )
+          .foregroundStyle(.muted)
+        }
+        Button(Text(String(localized: "common.save", defaultValue: "Save")))
+        .disabled((name.trimmed()).isEmpty || benefits.count == 0)
+        .loading(pending)
+        .onPress { task { await save() } }
+        if let tier = tier {
+          HStack(spacing: .sm) {
+            if tier.kind == "free" && tier.status != "active" {
+              Button(Text(String(localized: "memberships.activate", defaultValue: "Activate")))
+              .style(.outline)
+              .disabled(pending)
+              .onPress { task { await save("active") } }
+            }
+            if tier.status != "retired" {
+              Button(
+                Text(String(localized: "memberships.retire", defaultValue: "Stop new memberships")),
+              )
+              .style(.outline)
+              .disabled(pending)
+              .onPress { task { await save("retired") } }
+            }
+          }
+        }
+        if !error.isEmpty { RawText(error).foregroundStyle(.destructive).role(.alert) }
+      }
+        .padding(.all, .lg)
+        .spacing(.md),
+    )
+  }
+}

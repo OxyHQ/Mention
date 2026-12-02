@@ -1,5 +1,13 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
+import {
+  AppState,
+  PanResponder,
+  type GestureResponderEvent,
+  type LayoutChangeEvent,
+  type PanResponderGestureState,
+} from 'react-native';
+import { reportVideoPlayback } from '@/utils/feedTelemetry';
 
 /**
  * The reel's playhead lives in a shared value, not React state: `timeUpdate`
@@ -57,8 +65,13 @@ jest.mock('@oxy.so/bloom/video-playback', () => ({
   }),
 }));
 jest.mock('@/hooks/usePipAspectRatio', () => ({ usePipAspectRatio: () => undefined }));
+jest.mock('@/utils/feedTelemetry', () => ({ reportVideoPlayback: jest.fn() }));
 
-import { REEL_TIME_UPDATE_INTERVAL_S, useReelChrome } from '../useReelChrome';
+import {
+  REEL_TIME_UPDATE_INTERVAL_S,
+  useReelChrome,
+  type ReelChromeParams,
+} from '../useReelChrome';
 
 function fakePlayer(duration: number) {
   return {
@@ -79,16 +92,23 @@ function fakePlayer(duration: number) {
   };
 }
 
-let latest: { progressStyle: { width?: string } } | null = null;
+let latest: {
+  progressStyle: { width?: string };
+  onTrackLayout: ReturnType<typeof useReelChrome>['onTrackLayout'];
+} | null = null;
 
 function Harness({
   player,
   onBufferAhead,
   initialDurationSec,
+  clipPlayback,
+  onRegisterTransportSeek = () => () => {},
 }: {
   player: object;
   onBufferAhead?: (seconds: number) => void;
   initialDurationSec?: number;
+  clipPlayback?: ReelChromeParams['clipPlayback'];
+  onRegisterTransportSeek?: ReelChromeParams['onRegisterTransportSeek'];
 }) {
   latest = useReelChrome({
     player,
@@ -97,6 +117,7 @@ function Harness({
     videoUrl: 'https://example.test/clip.mp4',
     posterUrl: undefined,
     initialDurationSec,
+    clipPlayback,
     isActive: true,
     onBufferAhead,
     screenFocused: true,
@@ -112,7 +133,7 @@ function Harness({
     sessionSource: undefined,
     onSessionStart: () => {},
     onSessionEnd: () => {},
-    onRegisterTransportSeek: () => () => {},
+    onRegisterTransportSeek,
   } as never) as never;
   return null;
 }
@@ -173,5 +194,71 @@ describe('the reel playhead', () => {
     mount({ player, onBufferAhead });
     tick(4);
     expect(onBufferAhead).toHaveBeenCalledWith(8);
+  });
+
+  it('keeps transport and scrubber seeks out of measured Clips playback', () => {
+    const previousAppState = AppState.currentState;
+    AppState.currentState = 'active';
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(0);
+    const responder = jest.spyOn(PanResponder, 'create');
+    const playbackListeners = new Map<string, Listener>();
+    const player = {
+      ...fakePlayer(10),
+      playing: true,
+      playbackRate: 1,
+      addListener(event: string, listener: Listener) {
+        playbackListeners.set(event, listener);
+        return { remove: () => playbackListeners.delete(event) };
+      },
+    };
+    const registerSeek = jest.fn((_seek: (seconds: number) => void) => () => {});
+    const renderer = mount({
+      player,
+      clipPlayback: { viewerId: 'viewer-a', feedDescriptor: 'following' },
+      onRegisterTransportSeek: registerSeek,
+    });
+    const sample = (timeMs: number, position: number) => {
+      clock.mockReturnValue(timeMs);
+      player.currentTime = position;
+      playbackListeners.get('timeUpdate')?.({ currentTime: position });
+    };
+    jest.mocked(reportVideoPlayback).mockClear();
+    try {
+      sample(250, 0.25);
+      const seek = registerSeek.mock.lastCall?.[0];
+      expect(seek).toBeDefined();
+      seek?.(0.125);
+      expect(player.seekBy).toHaveBeenCalledWith(0.125);
+      sample(500, 0.625);
+      sample(750, 0.875);
+
+      const layout = { nativeEvent: { layout: { width: 100 } } } as LayoutChangeEvent;
+      act(() => latest?.onTrackLayout(layout));
+      const grant = responder.mock.lastCall?.[0].onPanResponderGrant;
+      expect(grant).toBeDefined();
+      const touch = { nativeEvent: { locationX: 10 } } as GestureResponderEvent;
+      act(() => {
+        grant?.(touch, {} as PanResponderGestureState);
+      });
+      expect(player.currentTime).toBe(1);
+      sample(1000, 1.25);
+      sample(1250, 1.5);
+    } finally {
+      act(() => renderer.unmount());
+      AppState.currentState = previousAppState;
+      clock.mockRestore();
+      responder.mockRestore();
+    }
+
+    expect(reportVideoPlayback).toHaveBeenCalledTimes(1);
+    expect(reportVideoPlayback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        surface: 'clips',
+        feedDescriptor: 'following',
+        playedMs: 750,
+        activeMs: 750,
+      }),
+      'viewer-a',
+    );
   });
 });

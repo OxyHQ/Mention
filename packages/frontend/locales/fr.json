@@ -1047,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Aucune organisation ne correspond",
       "add": "Ajouter une expérience",
       "edit": "Modifier l’expérience",
       "editRole": "Modifier {{title}}",
@@ -1130,8 +1131,8 @@
       "usernameChanges": "Changements de nom d'utilisateur",
       "website": "Site web",
       "trust": "Confiance",
-      "trustLevel": "Niveau de confiance",
-      "trustLevelValue": "Niveau {{level}} sur 4"
+      "trustScore": "Pourcentage de confiance",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Tu connais peut-être"
@@ -1701,6 +1702,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Aucun participant pour le moment",
     "title": "Salons en direct",
     "createRoom": "Créer un salon",
     "signInRequired": "Connectez-vous pour rejoindre les salons en direct",
@@ -2185,6 +2187,11 @@
       "threshold": "Seuil",
       "signInRequired": "Connecte-toi pour ajuster ton fil Pour toi",
       "signInRequiredDesc": "Choisis les filtres de qualité, d'interactions et de contenu qui façonnent ton fil de découverte.",
+      "lessLikeThis": {
+        "title": "Publications que vous avez demandé à moins voir",
+        "unavailable": "Cette publication n'est plus disponible",
+        "loadFailed": "Impossible de les charger"
+      },
       "categories": {
         "quality": "Qualité",
         "engagement": "Interactions",
@@ -2247,6 +2254,8 @@
     "thankYou": "Merci de nous aider à garder la communauté sûre."
   },
   "widgets": {
+    "emptyTrends": "Aucun sujet tendance pour le moment",
+    "emptyRooms": "Aucun salon en direct pour le moment",
     "notifications": "Widget Notifications",
     "savedPosts": "Widget Posts enregistrés",
     "profileStats": "Widget Statistiques du profil",
@@ -2425,6 +2434,12 @@
     "deletePost": "Supprimer le post",
     "deleteConfirmMessage": "Veux-tu vraiment supprimer ce post ? Cette action est irréversible.",
     "cancel": "Annuler",
+    "lessLikeThis": "Voir moins de contenus de ce type",
+    "lessLikeThisDone": "C'est noté. Merci de nous l'avoir dit.",
+    "lessLikeThisUndo": "Annuler",
+    "lessLikeThisUndone": "Annulé. La publication réapparaît à l'actualisation du fil.",
+    "lessLikeThisFailed": "Impossible d'enregistrer. Réessayez.",
+    "lessLikeThisUndoFailed": "Impossible d'annuler. Réessayez.",
     "reportPost": "Signaler le post",
     "copyLink": "Copier le lien",
     "muteUser": "Masquer @{{username}}",
@@ -2730,6 +2745,7 @@
     "moreCollectionProducts": "Afficher plus · {{title}}"
   },
   "memberships": {
+    "noReports": "Aucun signalement pour le moment",
     "benefitRead": "Lire le contenu réservé aux membres",
     "benefitDiscuss": "Participer aux discussions",
     "benefitVote": "Voter aux sondages",
@@ -3581,9 +3597,6 @@
       "signIn": "Se connecter",
       "title": "Ne rate rien de ce qui se passe",
       "subtitle": "Sur Mention, on est les premiers au courant."
-    },
-    "gate": {
-      "title": "Créez un compte gratuit pour en voir plus"
     }
   },
   "welcome": {
@@ -3640,12 +3653,12 @@
   "trust": {
     "explainer": {
       "title": "Badge de confiance",
-      "thisAccount": "Ce compte est au niveau {{level}} sur 4.",
+      "thisAccount": "Ce compte a gagné {{score}} % de confiance.",
       "meaning": "Le badge montre la réputation qu'un compte a gagnée : en étant recommandé par des personnes de confiance, en étant une personne réelle vérifiée et en aidant à modérer.",
-      "levels": "Les niveaux 1 à 4 sont des nuances du même badge, du gris au bleu. Plus il est bleu, plus le compte a gagné de réputation.",
+      "scale": "Le badge affiche un pourcentage de 1 % à 100 %, gagné grâce à la réputation. Plus il est élevé, plus le badge est bleu.",
       "notForSale": "Personne ne peut acheter ce badge ni se le voir offrir. Il n'est pas à vendre et l'équipe ne peut pas l'attribuer. Il reflète uniquement la réputation gagnée.",
       "noBadge": "Pas de badge signifie pas encore de réputation. Ce n'est pas le signe d'une mauvaise situation.",
-      "yourLevel": "Pour connaître votre niveau, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
+      "yourScore": "Pour connaître votre pourcentage, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
       "earnTitle": "Ce qui fait gagner de la réputation",
       "done": "Compris"
     }

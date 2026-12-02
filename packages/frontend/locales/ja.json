@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "一致する組織はありません",
       "add": "職歴を追加",
       "edit": "職歴を編集",
       "editRole": "{{title}}を編集",
@@ -1110,8 +1111,8 @@
       "usernameChanges": "ユーザー名の変更",
       "website": "ウェブサイト",
       "trust": "信頼",
-      "trustLevel": "信頼レベル",
-      "trustLevelValue": "レベル{{level}}（4段階中）"
+      "trustScore": "信頼スコア",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "知り合いかも"
@@ -1681,6 +1682,7 @@
     "cookies": "クッキー"
   },
   "agora": {
+    "noParticipants": "参加者はまだいません",
     "title": "ライブルーム",
     "createRoom": "ルームを作成",
     "signInRequired": "ライブルームに参加するにはサインインしてください",
@@ -2162,6 +2164,11 @@
       "threshold": "しきい値",
       "signInRequired": "おすすめフィードを調整するにはログインしてください",
       "signInRequiredDesc": "発見フィードに適用する品質・反応・コンテンツのフィルターを調整できます。",
+      "lessLikeThis": {
+        "title": "表示を減らすよう指定した投稿",
+        "unavailable": "この投稿は表示できなくなりました",
+        "loadFailed": "読み込めませんでした"
+      },
       "categories": {
         "quality": "品質",
         "engagement": "反応",
@@ -2224,6 +2231,8 @@
     "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
   },
   "widgets": {
+    "emptyTrends": "現在トレンドのトピックはありません",
+    "emptyRooms": "現在ライブ配信中のルームはありません",
     "notifications": "通知ウィジェット",
     "savedPosts": "保存した投稿ウィジェット",
     "profileStats": "プロフィール統計ウィジェット",
@@ -2399,6 +2408,12 @@
     "deletePost": "投稿を削除",
     "deleteConfirmMessage": "この投稿を削除してもよろしいですか？この操作は取り消せません。",
     "cancel": "キャンセル",
+    "lessLikeThis": "このような投稿を減らす",
+    "lessLikeThisDone": "承知しました。ご意見ありがとうございます。",
+    "lessLikeThisUndo": "元に戻す",
+    "lessLikeThisUndone": "元に戻しました。フィードを更新すると投稿が再び表示されます。",
+    "lessLikeThisFailed": "保存できませんでした。もう一度お試しください。",
+    "lessLikeThisUndoFailed": "元に戻せませんでした。もう一度お試しください。",
     "reportPost": "投稿を報告",
     "copyLink": "リンクをコピー",
     "muteUser": "@{{username}}をミュート",
@@ -2704,6 +2719,7 @@
     "moreCollectionProducts": "さらに読み込む · {{title}}"
   },
   "memberships": {
+    "noReports": "報告はまだありません",
     "benefitRead": "メンバー向けコンテンツを読む",
     "benefitDiscuss": "ディスカッションに参加する",
     "benefitVote": "アンケートに投票する",
@@ -3547,9 +3563,6 @@
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
       "subtitle": "Mentionのみんなが、いちばん早く知っています。"
-    },
-    "gate": {
-      "title": "続きを見るには無料アカウントを作成"
     }
   },
   "welcome": {
@@ -3606,12 +3619,12 @@
   "trust": {
     "explainer": {
       "title": "信頼バッジ",
-      "thisAccount": "このアカウントはレベル{{level}}（4段階中）です。",
+      "thisAccount": "このアカウントは信頼度{{score}}%を獲得しています。",
       "meaning": "このバッジは、アカウントが得た評判を示します。信頼できる人からの推薦、実在の人物として確認されていること、モデレーションへの協力によって得られます。",
-      "levels": "レベル1〜4は同じバッジの濃淡で、グレーから青まであります。青いほど、そのアカウントが得た評判が多いことを表します。",
+      "scale": "バッジは、評判によって得られる1%から100%までのパーセンテージを表します。高いほど、バッジは青くなります。",
       "notForSale": "このバッジは購入することも、贈られることもできません。販売されておらず、スタッフが付与することもできません。得られた評判だけを反映します。",
       "noBadge": "バッジがないのは、まだ評判がないという意味です。評価が低いという意味ではありません。",
-      "yourLevel": "自分のレベルは、プロフィールの名前の横のバッジで確認するか、「プロフィール情報」の「信頼」を開いてください。評判を得るほど上がります。",
+      "yourScore": "自分の信頼スコアは、プロフィールの名前の横のバッジで確認するか、「プロフィール情報」の「信頼」を開いてください。評判を得るほど上がります。",
       "earnTitle": "評判が得られること",
       "done": "了解"
     }

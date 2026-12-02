@@ -72,7 +72,7 @@ import {
 import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton';
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error } from '@/components/Error';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendsStore } from '@/stores/trendsStore';
@@ -83,7 +83,8 @@ import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
 type SearchTab = 'all' | ResultTab;
@@ -349,7 +350,7 @@ function toProfileCardData(user: SearchUserResult): ProfileCardData | null {
     kind: user.kind,
     character: user.character,
     color: user.color,
-    trustLevel: trustLevelOf(user),
+    trustScore: trustScoreOf(user),
     description: user.bio,
     isFederated: user.isFederated || user.type === 'federated',
     instance: user.instance || user.federation?.domain,
@@ -1220,19 +1221,13 @@ function SearchIndex() {
           );
 
         case 'trendsError':
-          return (
-            <View className="w-full px-3 py-4 gap-2 border-b border-border">
-              <Text className="text-sm text-muted-foreground">{t('error.fetch_trends')}</Text>
-              <TouchableOpacity
-                onPress={() => void fetchTrends()}
-                className="self-start rounded-full bg-muted px-4 py-2"
-                accessibilityRole="button"
-              >
-                <Text className="text-sm font-semibold text-primary">
-                  {t('search.retry', 'Retry')}
-                </Text>
-              </TouchableOpacity>
-            </View>
+          return toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'unavailable',
+              title: t('error.fetch_trends'),
+              action: { label: t('search.retry', 'Retry'), onPress: () => void fetchTrends() },
+            }),
           );
 
         case 'operators':
@@ -1355,12 +1350,12 @@ function SearchIndex() {
           }
           // A resolved cross-network actor is a normal row, so it keeps the
           // results non-empty on its own — nothing to special-case here.
-          return (
-            <EmptyState
-              title={t('search.noResults', 'No results found')}
-              subtitle={t('search.tryDifferent', 'Try searching for something else')}
-              sticker="searchNoResults"
-            />
+          return toElement(
+            EmptyState({
+              title: t('search.noResults', 'No results found'),
+              subtitle: t('search.tryDifferent', 'Try searching for something else'),
+              illustration: 'search',
+            }),
           );
 
         case 'user':
@@ -1464,16 +1459,22 @@ function SearchIndex() {
   // Idle with nothing to show yet (no history, no trends) — introduce the screen
   // instead of leaving the operator chips alone on an empty canvas.
   const showIdleIntro =
-    isIdle && searchHistory.length === 0 && visibleTrends.length === 0 && trendsFetched;
+    isIdle &&
+    searchHistory.length === 0 &&
+    visibleTrends.length === 0 &&
+    trendsFetched &&
+    !trendsError;
 
   const renderListHeader = () =>
-    showIdleIntro ? (
-      <EmptyState
-        title={t('search.startSearching', 'Search Mention')}
-        subtitle={t('search.startDescription', 'Find people, posts, hashtags, and more')}
-        sticker="searchIdle"
-      />
-    ) : null;
+    showIdleIntro
+      ? toElement(
+          EmptyState({
+            title: t('search.startSearching', 'Search Mention'),
+            subtitle: t('search.startDescription', 'Find people, posts, hashtags, and more'),
+            illustration: 'search',
+          }),
+        )
+      : null;
 
   return (
     <>

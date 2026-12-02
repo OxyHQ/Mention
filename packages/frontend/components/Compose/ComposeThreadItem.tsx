@@ -17,7 +17,7 @@ import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachmen
 import RoomCard from '@/components/RoomCard';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
-import ComposeMentionSummary from '@/components/Compose/ComposeMentionSummary';
+import { ComposeMentionSummary } from '@/components/Compose/ComposeMentionSummary.bloom';
 import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
@@ -39,6 +39,7 @@ import type { ComposerMediaItem } from '@/utils/composeUtils';
 import type { MentionTextValue } from '@/utils/mentions';
 
 import { HPAD, BOTTOM_LEFT_PAD } from './composeLayout';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The exact slice of the composer's stylesheet this row renders with. The
@@ -375,7 +376,12 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
             />
             {/* Who this item will address — a thread item is its own post, so it
               carries its own mentions and its own pasted profile links. */}
-            <ComposeMentionSummary texts={[item.text, ...variantTexts]} mentions={item.mentions} />
+            {toElement(
+              ComposeMentionSummary({
+                texts: [item.text, ...variantTexts],
+                mentions: item.mentions,
+              }),
+            )}
             <View style={styles.toolbarWrapper}>
               <ComposeToolbar
                 onMediaPress={handleMediaPress}

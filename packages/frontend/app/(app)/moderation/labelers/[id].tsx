@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
@@ -16,6 +17,7 @@ import { labelerService } from '@/services/labelerService';
 import { SEVERITY_COLORS, type Severity, type LabelActionType } from '@/components/LabelBadge';
 import { cn } from '@/lib/utils';
 import { logger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type LabelAction = LabelActionType;
 
@@ -276,9 +278,7 @@ const LabelerDetailScreen: React.FC = () => {
           contentView
           contentContainerStyle={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}
         >
-          <Text className="text-[15px] text-muted-foreground">
-            {t('labelers.notFound', { defaultValue: 'Labeler not found.' })}
-          </Text>
+          {toElement(EmptyState({ illustration: 'notFound', title: t('labelers.notFound') }))}
         </ScreenScrollView>
       </Screen>
     );

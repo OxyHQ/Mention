@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ import { portraitVideo, watchVideo } from '@/components/videos/watchVideo';
 import { useRouter } from '@/lib/navigation/router';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { feedService } from '@/services/feedService';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const WATCH_INSET = 16;
 
@@ -168,18 +170,15 @@ export default function WatchHomeRoute() {
               ))}
             </Skeleton.Region>
           ) : filter === 'clips' ? (
-            <View className="items-start gap-3" style={styles.inset}>
-              <Text className="text-muted-foreground">
-                {t(clips.isError ? 'videos.load_failed' : 'videos.no_video_posts_yet')}
-              </Text>
-              <Button
-                size="sm"
-                appearance="outline"
-                onPress={clips.isError ? () => void clips.refetch() : openClips}
-              >
-                {t(clips.isError ? 'common.retry' : 'videos.openClips')}
-              </Button>
-            </View>
+            toElement(
+              EmptyState({
+                illustration: clips.isError ? 'unavailable' : 'media',
+                title: t(clips.isError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
+                action: clips.isError
+                  ? { label: t('common.retry'), onPress: () => void clips.refetch() }
+                  : { label: t('videos.openClips'), onPress: openClips },
+              }),
+            )
           ) : null}
           {filter !== 'clips' && (
             <View className="gap-4" style={styles.gridInset}>
@@ -197,10 +196,12 @@ export default function WatchHomeRoute() {
                   />
                 </Skeleton.Region>
               ) : (
-                cards.length === 0 && (
-                  <Text className="py-2 text-muted-foreground">
-                    {t(videos.isError ? 'videos.load_failed' : 'videos.no_video_posts_yet')}
-                  </Text>
+                cards.length === 0 &&
+                toElement(
+                  EmptyState({
+                    illustration: videos.isError ? 'unavailable' : 'media',
+                    title: t(videos.isError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
+                  }),
                 )
               )}
               {videos.isError && (

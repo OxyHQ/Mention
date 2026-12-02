@@ -121,6 +121,64 @@ test('profile history returns directly between the routes the visitor opened', a
   expect(candidate.scriptErrors).toEqual([]);
 });
 
+test('the sidebar compose action stays rounded and follows the profile color scope', async ({
+  page,
+  candidate,
+}) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.route('https://api.oxy.so/profiles/username/sidebar-color-fixture**', (route) =>
+    route.fulfill({
+      json: {
+        id: 'd580d6a0-5f97-40ce-a6a1-54ebad2febb0',
+        username: 'sidebar-color-fixture',
+        name: { displayName: 'Sidebar Color Fixture' },
+        kind: 'personal',
+        color: 'mint',
+      },
+    }),
+  );
+  await page.route('**/profile/design/**', (route) =>
+    route.fulfill({ json: { privacy: { profileVisibility: 'public' }, appearance: {} } }),
+  );
+  await page.route('**/feed/mtn?**', (route) =>
+    route.fulfill({ json: { items: [], hasMore: false } }),
+  );
+  const logo = page.locator('[data-testid="sidebar-logo"]:visible svg path').first();
+  const action = page
+    .getByRole('button', { name: 'New Post', exact: true })
+    .filter({ visible: true });
+  const logoFill = () => logo.evaluate((element) => getComputedStyle(element).fill);
+
+  await page.goto('/');
+  const homeColor = await logoFill();
+  await page.goto('/@sidebar-color-fixture');
+  await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeVisible();
+  await expect.poll(logoFill).not.toBe(homeColor);
+  await expect(action).toHaveCSS('background-color', await logoFill());
+  const shape = () =>
+    action.evaluate((element) => {
+      const { width, height } = element.getBoundingClientRect();
+      const corners = getComputedStyle(element);
+      const radius = Math.min(
+        ...[
+          corners.borderTopLeftRadius,
+          corners.borderTopRightRadius,
+          corners.borderBottomRightRadius,
+          corners.borderBottomLeftRadius,
+        ].map(Number.parseFloat),
+      );
+      if (radius < height / 2) return 'squared';
+      return Math.abs(width - height) < 1 ? 'circle' : 'pill';
+    });
+  await expect(action.getByText('New Post', { exact: true })).toBeVisible();
+  await expect.poll(shape).toBe('pill');
+  await page.getByRole('button', { name: 'Collapse sidebar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Expand sidebar', exact: true })).toBeVisible();
+  await expect(action.getByText('New Post', { exact: true })).toHaveCount(0);
+  await expect.poll(shape).toBe('circle');
+  expect(candidate.servedPaths).toContain('/@sidebar-color-fixture');
+});
+
 test('a cold post deep link keeps its route until the post response resolves', async ({
   page,
   candidate,

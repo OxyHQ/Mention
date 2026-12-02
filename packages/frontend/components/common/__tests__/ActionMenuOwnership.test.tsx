@@ -12,7 +12,7 @@ jest.mock('@oxy.so/bloom/grouped-section', () => ({
   GroupedSection: () => null,
   GroupedSectionItem: () => null,
 }));
-import { showActionMenu, showCancelableActionMenu } from '../ActionMenu';
+import { showActionMenu, showCancelableActionMenu } from '../ActionMenu.bloom';
 
 it('does not dismiss an existing menu when the new owner is already cancelled', async () => {
   void showActionMenu({ label: 'Existing', groups: [] });

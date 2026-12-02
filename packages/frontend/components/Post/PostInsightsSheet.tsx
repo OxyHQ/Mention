@@ -14,13 +14,13 @@ import {
   ChartHeadline,
   ChartStatTiles,
 } from '@oxy.so/bloom/chart-cards';
-import { RiBarChartHorizontalLine } from '@oxy.so/bloom/icons/RiBarChartHorizontalLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { insightsService } from '@/services/insightsService';
 import { useTranslation } from 'react-i18next';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface PostInsightsSheetProps {
   postId: string | null;
@@ -80,10 +80,13 @@ const PostInsightsSheet: React.FC<PostInsightsSheetProps> = ({ postId, onClose }
         {isLoading ? (
           <InsightsSkeleton />
         ) : !insights ? (
-          <EmptyState
-            title={t('insights.post.noInsightsAvailable')}
-            icon={RiBarChartHorizontalLine}
-          />
+          toElement(
+            EmptyState({
+              title: t('insights.post.noInsightsAvailable'),
+              illustration: 'insights',
+              compact: true,
+            }),
+          )
         ) : (
           <>
             {commerce.data ? (

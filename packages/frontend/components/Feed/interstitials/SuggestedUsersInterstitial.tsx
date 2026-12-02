@@ -94,7 +94,7 @@ function toCardData(profile: ProfileData): ProfileCardData {
     username: profile.username,
     name: profile.name,
     avatar: profile.avatar,
-    trustLevel: profile.trustLevel,
+    trustScore: profile.trustScore,
     description: profile.description ?? profile.bio,
     isFederated: profile.isFederated,
     instance: profile.instance,

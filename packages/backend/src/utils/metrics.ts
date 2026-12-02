@@ -262,6 +262,11 @@ const DEFINITIONS = {
     help: 'What applied CrowdSource decisions did to the jury quality signals, by outcome',
     labelNames: ['outcome'],
   },
+  quality_viewer_signal_total: {
+    kind: 'counter',
+    help: '"Show less like this" said or taken back, and how many people stand behind the post it was said about',
+    labelNames: ['op', 'people'],
+  },
   quality_signals_effect_total: {
     kind: 'counter',
     help: 'What consulting stored notes and signals changed, or in shadow would change, by consumer',
@@ -331,6 +336,21 @@ const DEFINITIONS = {
     kind: 'counter',
     help: 'Derived feed view and skip signals',
     labelNames: ['signal', 'descriptor'],
+  },
+  feed_video_playback_total: {
+    kind: 'counter',
+    help: 'Foreground video exposures and playback outcomes by surface, feed and media duration band',
+    labelNames: ['surface', 'descriptor', 'duration_band', 'outcome'],
+  },
+  feed_video_played_ms: {
+    kind: 'histogram',
+    help: 'First-pass media milliseconds played per foreground video exposure',
+    labelNames: ['surface', 'descriptor', 'duration_band'],
+  },
+  feed_video_watched_ms: {
+    kind: 'histogram',
+    help: 'Actively watched wall-clock milliseconds per foreground video exposure',
+    labelNames: ['surface', 'descriptor', 'duration_band'],
   },
   feed_report_total: {
     kind: 'counter',

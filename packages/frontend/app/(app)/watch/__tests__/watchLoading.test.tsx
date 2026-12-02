@@ -66,9 +66,11 @@ jest.mock('@/components/videos/VideoPreviewCard', () => ({
   VideoPreviewGrid: () => null,
   VideoPreviewSkeleton: () => null,
 }));
-jest.mock('@/components/videos/VideoSuggestions', () => ({ VideoRecommendations: () => null }));
-jest.mock('@/components/videos/WatchVideoDetails', () => ({
+jest.mock('@/components/videos/lazyVideoContext', () => ({
+  VideoRecommendations: () => null,
   WatchVideoDetails: () => null,
+}));
+jest.mock('@/components/videos/videoContextRailState', () => ({
   usePublishWatchDetails: () => undefined,
 }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({

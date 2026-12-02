@@ -14,7 +14,7 @@ import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiEqualizerLine } from '@oxy.so/bloom/icons/RiEqualizerLine';
 import { useRouter } from '@/lib/navigation/router';
 import { usePostReadAccess } from '@/hooks/usePostReadAccess';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import Feed from '@/components/Feed/Feed';
@@ -35,7 +35,7 @@ import {
   usePostSelector,
 } from '@/stores/postsStore';
 import { presentSheet } from '@/utils/sheet';
-import ReplyPreferencesSheet from '@/components/ReplyPreferencesSheet';
+import { ReplyPreferencesSheet } from '@/components/ReplyPreferencesSheet.bloom';
 import type { FeedType, HydratedPost, Reply, FeedRepost as Boost } from '@mention/shared-types';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -49,9 +49,10 @@ import { readServerSEO, serverDocumentPathIs } from '@/lib/seoHandoff';
 import { isPrivateMention, postAcceptsReplies } from '@/utils/postReplies';
 import { isPostWarned } from '@/utils/postWarning';
 import { Admonition } from '@oxy.so/bloom/admonition';
-import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice';
+import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice.bloom';
 import { createLogger } from '@oxy.so/core/logger';
 import { getFollowingCachedPost } from '@/modules/mention-widgets';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type PostDetailEntity = HydratedPost | Reply | Boost;
 
@@ -210,7 +211,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
   const feedContentStyle = useMemo(() => ({ paddingBottom: FEED_BOTTOM_PADDING }), []);
 
   const openReplyPreferences = useCallback(() => {
-    void presentSheet(() => <ReplyPreferencesSheet />);
+    void presentSheet(() => toElement(ReplyPreferencesSheet()));
   }, []);
 
   const handleOpenReply = useCallback(() => {
@@ -472,7 +473,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
     const hasContinuations = continuations.length > 0;
     return (
       <View>
-        <RestrictedPostNotice status={post.metadata?.status} />
+        {toElement(RestrictedPostNotice({ status: post.metadata?.status }))}
         {/* A private mention says who can see it before anything else in the
             thread; replies here stay inside the conversation (server-enforced). */}
         {isPrivateMention(post) ? (
@@ -610,13 +611,15 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         bottomBarPlacement="overlay"
         bottomBarKeyboardBehavior="follow"
       >
-        <EmptyState
-          error={{
-            title: t('safety.contentUnavailable'),
-            message: t('safety.retryDescription'),
-            onRetry: access.retry,
-          }}
-        />
+        {toElement(
+          EmptyState({
+            error: {
+              title: t('safety.contentUnavailable'),
+              message: t('safety.retryDescription'),
+              onRetry: access.retry,
+            },
+          }),
+        )}
       </Screen>
     );
   }

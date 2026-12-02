@@ -14,4 +14,4 @@
  */
 export { default as PostInsightsSheet } from '@/components/Post/PostInsightsSheet';
 export { InsightsView } from './InsightsView';
-export { WeeklyRecapContent } from './WeeklyRecapContent';
+export { WeeklyRecapContent } from './WeeklyRecapContent.bloom';

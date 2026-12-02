@@ -18,7 +18,7 @@ import { RiGroupLine } from '@oxy.so/bloom/icons/RiGroupLine';
 import { RiFlowerLine } from '@oxy.so/bloom/icons/RiFlowerLine';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
-import { CommunityPanel } from '@/components/Community/CommunityPanel';
+import { CommunityPanel } from '@/components/Community/CommunityPanel.bloom';
 import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import { RiSendPlaneFill } from '@oxy.so/bloom/icons/RiSendPlaneFill';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
@@ -39,14 +39,14 @@ import { useProfileSEOPolicy } from '@/hooks/useProfileSEOPolicy';
 import { WEB_BASE_URL } from '@/config';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
 import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
-import { trustLevelOf } from '@/utils/trustLevel';
-import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
+import { trustScoreOf } from '@/utils/trustScore';
+import { SuggestedUsers } from '@/components/suggestions/LazySuggestedUsers';
 import UserName from '@/components/UserName';
 
 import { profileTabsOffset } from '../ProfilePageHeader';
-import { AccountCategoryLine } from '../AccountCategoryLine';
-import { PrivateBadge } from '../PrivateBadge';
-import { ProfileMovedNotice } from '../ProfileMovedNotice';
+import { AccountCategoryLine } from '../AccountCategoryLine.bloom';
+import { PrivateBadge } from '../PrivateBadge.bloom';
+import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
 import { ProfileContent } from '../ProfileContent';
 import { ProfileHeader } from '../ProfileHeader';
 import { profileBasePath, profileRouteFamily } from '../profileRoute';
@@ -68,11 +68,12 @@ import {
   type ProfileAccount,
 } from './useProfileAccount';
 import { useProfileChrome, type ProfileChrome } from './useProfileChrome';
-import { ProfileMoreMenu } from '../ProfileMoreMenu';
+import { ProfileMoreMenu } from '../ProfileMoreMenu.bloom';
 import { useOperatesAccount } from './useOperatesAccount';
 import { useJustFollowed } from './useJustFollowed';
 import { useSubscription } from './useSubscription';
 import { schemaOrgEntityType } from '@/lib/profileSchemaOrg';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /** Feed types cleared from the local store when a profile turns out to be private. */
 const FEED_TYPES: FeedType[] = ['posts', 'replies', 'media', 'likes', 'reposts', 'mentions'];
@@ -308,8 +309,8 @@ export function usePersonProfileView({
 
   const isOwnProfile = viewerOwnsProfile(profileData, currentUser?.id, isFederated);
   const isPrivate = useMemo(() => isProfilePrivate(profileData), [profileData]);
-  // Oxy serves the public reputation total on the profile itself, so it lands
-  // with the follower counts. The stat is drawn ONLY for a positive total, so a
+  // The public reputation total rides the profile-design response, so it lands
+  // with the post counts. The stat is drawn ONLY for a positive total, so a
   // private profile (kept from non-followers), a federated or still-loading one,
   // and an account with no reputation yet all show nothing: none of those is a
   // measurement, and none may read as bad standing.
@@ -317,12 +318,12 @@ export function usePersonProfileView({
     (!isPrivate || isOwnProfile) && (profileData?.reputationTotal ?? 0) > 0
       ? profileData?.reputationTotal
       : undefined;
-  // The badge level, inert beside the name everywhere but here: this page is where
+  // The badge percentage, inert beside the name everywhere but here: this page is where
   // a reader asking "what is this?" gets the explainer.
-  const profileTrustLevel = trustLevelOf(profileData);
+  const profileTrustScore = trustScoreOf(profileData);
   const explainTrust = useCallback(
-    () => showTrustInfo({ level: profileTrustLevel }),
-    [profileTrustLevel],
+    () => showTrustInfo({ score: profileTrustScore }),
+    [profileTrustScore],
   );
 
   const refreshProfileSurface = useCallback(async () => {
@@ -511,7 +512,7 @@ export function usePersonProfileView({
           <UserName
             name={profileData.design.displayName}
             handle={profileData.username}
-            trustLevel={profileTrustLevel}
+            trustScore={profileTrustScore}
             isFederated={profileData.isFederated}
             kind={profileData.kind}
             // The profile is the ONE surface that opts the marker in: a reader
@@ -530,7 +531,12 @@ export function usePersonProfileView({
               all four kinds carry categories. A personal account never has any,
               so this renders nothing for the overwhelming majority of
               profiles. */}
-          <AccountCategoryLine accountCategories={profileData.accountCategories} align="start" />
+          {toElement(
+            AccountCategoryLine({
+              accountCategories: profileData.accountCategories,
+              align: 'start',
+            }),
+          )}
           {/* A community's page is a remote profile like any other; this says
               what it is — a forum its members post into, which the follow
               button joins. */}
@@ -546,14 +552,17 @@ export function usePersonProfileView({
           )}
           {/* A community takes posts from here, hosted here or remote; one hosted
               here also says who moderates it. */}
-          {communitiesPreview && profileData.kind === 'community' && profileData.id && (
-            <CommunityPanel
-              communityId={profileData.id}
-              username={profileData.username}
-              hosted={isMentionCommunity(profileData)}
-            />
-          )}
-          {profileData.movedTo && <ProfileMovedNotice movedTo={profileData.movedTo} />}
+          {communitiesPreview &&
+            profileData.kind === 'community' &&
+            profileData.id &&
+            toElement(
+              CommunityPanel({
+                communityId: profileData.id,
+                username: profileData.username,
+                hosted: isMentionCommunity(profileData),
+              }),
+            )}
+          {profileData.movedTo && toElement(ProfileMovedNotice({ movedTo: profileData.movedTo }))}
           {/* What a federated account's origin says about it: kept in memory of
               someone who died, or approving each follower. */}
           {(profileData.memorial || profileData.locked) && (
@@ -578,7 +587,7 @@ export function usePersonProfileView({
           )}
           {isPrivate && (
             <View className="flex-row items-center gap-2 flex-wrap">
-              <PrivateBadge privacySettings={profileData.privacy} />
+              {toElement(PrivateBadge({ privacySettings: profileData.privacy }))}
             </View>
           )}
         </View>
@@ -679,18 +688,24 @@ export function usePersonProfileView({
             defaultValue: "Share @{{handle}}'s profile",
           })}
         />
-        {!isOwnProfile && canUsePrivateApi && (
-          <ProfileMoreMenu profileData={profileData} viewerOperatesAccount={operatesThisAccount}>
-            <Button
-              iconOnly
-              leadingIcon={RiMoreFill}
-              accessibilityLabel={t('profile.actions.more', {
-                handle,
-                defaultValue: 'More options for @{{handle}}',
-              })}
-            />
-          </ProfileMoreMenu>
-        )}
+        {!isOwnProfile &&
+          canUsePrivateApi &&
+          toElement(
+            ProfileMoreMenu({
+              children: Embed(
+                <Button
+                  iconOnly
+                  leadingIcon={RiMoreFill}
+                  accessibilityLabel={t('profile.actions.more', {
+                    handle,
+                    defaultValue: 'More options for @{{handle}}',
+                  })}
+                />,
+              ),
+              profileData,
+              viewerOperatesAccount: operatesThisAccount,
+            }),
+          )}
       </Button.Group>
     </>
   );

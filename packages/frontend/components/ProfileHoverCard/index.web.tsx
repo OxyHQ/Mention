@@ -2,6 +2,7 @@ import type React from 'react';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { HoverCard, HoverCardTrigger } from '@oxy.so/bloom/hover-card';
 import type { ProfileHoverCardProps } from './types';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * A profile preview on hover. Bloom owns WHEN and WHERE it appears (`HoverCard`:
@@ -20,7 +21,17 @@ const CAN_HOVER =
 // startup JavaScript. A page that can hover asks for it once it is idle, so it
 // is normally there before the first card opens; a card opened sooner shows
 // its content as soon as the chunk arrives.
-const loadPreview = () => import('./ProfileHoverPreview');
+const loadPreview = () =>
+  import('./ProfileHoverPreview.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ProfilePreview> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ProfilePreview>[number]>,
+    ) =>
+      toElement(
+        (m.ProfilePreview as (...args: unknown[]) => ReturnType<typeof m.ProfilePreview>)(props),
+      ),
+  }));
 const ProfilePreview = lazy(loadPreview);
 let previewRequested = false;
 function requestPreviewWhenIdle(): void {

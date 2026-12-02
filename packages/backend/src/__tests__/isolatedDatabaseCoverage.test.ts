@@ -120,6 +120,8 @@ interface JobEntryPoint {
 const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
   { name: 'calculateTrending', call: /\.calculateTrending\s*\(/ },
   { name: 'cleanupOldTrends', call: /\bcleanupOldTrends\s*\(/ },
+  // Reads (and its suite replaces) the latest trend batch of the whole table.
+  { name: 'TopicObservationReporter', call: /\bnew TopicObservationReporter\s*\(/ },
   // Global reads also need isolation when their result cohort is the fixture.
   { name: 'gatherGlobalLane', call: /\bgatherGlobalLane\s*\(/ },
   // Reads the latest trend batch of the whole table: a fixture batch is the answer.
@@ -140,6 +142,8 @@ const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
   // Whole-table aggregates over `posts` (NodeInfo, #1748): any concurrent fixture insert moves them.
   { name: 'measureNodeinfoStatistics', call: /\bmeasureNodeinfoStatistics\s*\(/ },
   { name: 'reportNodeinfoAuthors', call: /\breportNodeinfoAuthors\s*\(/ },
+  // Reads every outbound follow row: another file's follows would be in its counts.
+  { name: 'reportFollowDivergence', call: /\breportFollowDivergence\s*\(/ },
   // The Bluesky pull jobs select every due atproto actor and stamp it.
   { name: 'syncFollowedAtprotoAccounts', call: /\bsyncFollowedAtprotoAccounts\s*\(/ },
   // The history walk takes the next due actors of the whole table and writes their progress.

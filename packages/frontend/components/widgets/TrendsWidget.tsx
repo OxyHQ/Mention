@@ -7,12 +7,13 @@ import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from '@/lib/navigation/router';
-import { BaseWidget } from './BaseWidget';
+import { BaseWidget } from './BaseWidget.bloom';
 import { useTrendsStore } from '@/stores/trendsStore';
 import type { Trend } from '@/interfaces/Trend';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
 import { TrendItemRow, TrendItemRowSkeleton } from '@/components/trending/TrendItemRow';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles(() => ({
   trendName: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
@@ -74,14 +75,8 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
     [navigateToTrend, visibleTrends],
   );
 
-  // A failed fetch is settled too: the widget has nothing to say, so it says
-  // nothing rather than turning the rail into an error report. Trends that are
-  // already on screen survive a later failure — they are stale, not wrong.
   const hasSettled = hasFetched || error !== null;
-
-  if (hasSettled && visibleTrends.length === 0) {
-    return null;
-  }
+  if (hasSettled && visibleTrends.length === 0) return null;
 
   // The placeholder has the loaded list's shape — the same five rows and the
   // "Show more" button below them — so the widgets under this one stay put
@@ -144,9 +139,5 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
     );
   }
 
-  return (
-    <BaseWidget title={t('discovery.trending')} divider={divider}>
-      {content}
-    </BaseWidget>
-  );
+  return toElement(BaseWidget({ children: content, title: t('discovery.trending'), divider }));
 }

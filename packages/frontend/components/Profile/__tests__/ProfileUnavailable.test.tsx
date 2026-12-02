@@ -13,7 +13,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   ...jest.requireActual('@oxy.so/bloom/screen'),
   useScreenBack: () => mockBack,
 }));
-jest.mock('@/components/common/EmptyState', () => ({
+jest.mock('@/components/common/EmptyState.bloom', () => ({
   EmptyState: (props: unknown) => {
     mockEmptyState(props);
     return null;

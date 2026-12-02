@@ -15,7 +15,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import { SEO } from '@/components/SEO';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { Fab } from '@oxy.so/bloom/fab';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
@@ -24,6 +24,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { logger } from '@oxy.so/core/logger';
 import SavedPostsList, { type SavedPost } from '@/components/saved/SavedPostsList';
 import { usePostsStore } from '@/stores/postsStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PAGE_SIZE = 30;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -250,46 +251,39 @@ const SavedPostsScreen: React.FC = () => {
     }
 
     if (savedPostsFailed) {
-      return (
-        <EmptyState
-          error={{
+      return toElement(
+        EmptyState({
+          error: {
             title: t('common.error', 'Something went wrong'),
             message: t('saved.loadError', 'Saved posts could not be loaded.'),
             onRetry: async () => {
               await refetchSavedPosts();
             },
-          }}
-          sticker="offline"
-          containerStyle={{ paddingTop: 60 }}
-        />
+          },
+          illustration: 'offline',
+          containerStyle: { paddingTop: 60 },
+        }),
       );
     }
 
-    return (
-      <EmptyState
-        title={
-          debouncedSearch
-            ? t('saved.empty.search.title', 'No results found')
-            : selectedFolder
-              ? t('saved.empty.folder.title', 'This folder is empty')
-              : t('saved.empty.title', 'No saved posts yet')
-        }
-        subtitle={
-          debouncedSearch
+    return toElement(
+      EmptyState({
+        title: debouncedSearch
+          ? t('saved.empty.search.title', 'No results found')
+          : selectedFolder
+            ? t('saved.empty.folder.title', 'This folder is empty')
+            : t('saved.empty.title', 'No saved posts yet'),
+        subtitle: debouncedSearch
+          ? t('saved.empty.search.subtitle', 'No saved post matches that search. Try another term.')
+          : selectedFolder
             ? t(
-                'saved.empty.search.subtitle',
-                'No saved post matches that search. Try another term.',
+                'saved.empty.folder.subtitle',
+                'Long-press a saved post to move it into this folder.',
               )
-            : selectedFolder
-              ? t(
-                  'saved.empty.folder.subtitle',
-                  'Long-press a saved post to move it into this folder.',
-                )
-              : t('saved.empty.subtitle', 'Posts you save are kept here, private to you.')
-        }
-        sticker={debouncedSearch ? 'searchNoResults' : 'saved'}
-        containerStyle={{ paddingTop: 60 }}
-      />
+            : t('saved.empty.subtitle', 'Posts you save are kept here, private to you.'),
+        illustration: debouncedSearch ? 'search' : 'collections',
+        containerStyle: { paddingTop: 60 },
+      }),
     );
   }, [
     canUsePrivateApi,

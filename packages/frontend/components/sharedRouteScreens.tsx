@@ -4,6 +4,7 @@ import type { ProfileShopProps } from './Commerce/ProfileShop';
 import type { OperatedAccountSettingsScreenProps } from './OperatedAccounts/OperatedAccountSettingsScreen';
 import type { OperatedAccountsScreenProps } from './OperatedAccounts/OperatedAccountsScreen';
 import type { WhoToFollowTabProps } from './WhoToFollowTab';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Screens that more than one ROUTE renders, each behind its one async boundary.
@@ -18,7 +19,20 @@ import type { WhoToFollowTabProps } from './WhoToFollowTab';
  * a second static importer hoists the screen straight back.
  */
 const AccountInfoScreen = lazy(() =>
-  import('./AccountInfoScreen').then((module) => ({ default: module.AccountInfoScreen })),
+  import('./AccountInfoScreen.bloom').then((module) => ({
+    default: (
+      props: Parameters<typeof module.AccountInfoScreen> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof module.AccountInfoScreen>[number]>,
+    ) =>
+      toElement(
+        (
+          module.AccountInfoScreen as (
+            ...args: unknown[]
+          ) => ReturnType<typeof module.AccountInfoScreen>
+        )(props),
+      ),
+  })),
 );
 const ConnectionsScreen = lazy(() => import('./Profile/ConnectionsScreen'));
 const OperatedAccountsScreen = lazy(() =>
@@ -35,7 +49,18 @@ const ProfileShop = lazy(() =>
   import('./Commerce/ProfileShop').then((module) => ({ default: module.ProfileShop })),
 );
 const JobFormFields = lazy(() =>
-  import('./Jobs/JobFormFields').then((module) => ({ default: module.JobFormFields })),
+  import('./Jobs/JobFormFields.bloom').then((module) => ({
+    default: (
+      props: Parameters<typeof module.JobFormFields> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof module.JobFormFields>[number]>,
+    ) =>
+      toElement(
+        (module.JobFormFields as (...args: unknown[]) => ReturnType<typeof module.JobFormFields>)(
+          props,
+        ),
+      ),
+  })),
 );
 // One module, so the two tabs are one chunk.
 const loadWhoToFollow = () => import('./WhoToFollowTab');

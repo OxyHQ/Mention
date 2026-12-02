@@ -1,7 +1,7 @@
 import type { HydratedPost } from '@mention/shared-types';
 import es from '@/locales/es.json';
 import { appI18n, initializeI18n } from '@/lib/i18n';
-import { confirmAndCancel } from '../ScheduledPostsList';
+import { confirmAndCancel } from '../ScheduledPostsList.bloom';
 import { confirmAndDeleteServerDraft, confirmAndPublishDraft } from '../serverDraftActions';
 
 /**

@@ -1,9 +1,9 @@
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { EmptyState } from '@/components/common/EmptyState';
-import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Unreviewed product surfaces are unavailable, not a request to weaken protection. */
 export function SupervisedFeatureGate({
@@ -17,25 +17,25 @@ export function SupervisedFeatureGate({
   const { t } = useTranslation();
   const state = useSupervisionState();
   if (state.isError)
-    return (
-      <EmptyState
-        error={{
+    return toElement(
+      EmptyState({
+        error: {
           title: t('safety.checkFailed'),
           message: t('safety.retryDescription'),
           onRetry: async () => {
             await state.refresh();
           },
-        }}
-      />
+        },
+      }),
     );
   if (!state.ready) return <DetailSkeleton />;
   if (state.supervised && !allowSupervised)
-    return (
-      <EmptyState
-        icon={RiLockLine}
-        title={t('safety.unavailableTitle')}
-        subtitle={t('safety.unavailableDescription')}
-      />
+    return toElement(
+      EmptyState({
+        illustration: 'privacy',
+        title: t('safety.unavailableTitle'),
+        subtitle: t('safety.unavailableDescription'),
+      }),
     );
   return children;
 }

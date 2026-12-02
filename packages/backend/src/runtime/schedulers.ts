@@ -148,6 +148,16 @@ export function startSchedulers(): void {
     logger.warn('Failed to start account event reconciliation job', error);
   }
 
+  // Follow sync (leader-gated): reads Oxy's follow feed and brings the remote
+  // half of each changed follow in step (Oxy ADR 0069). A no-op while
+  // `FEDERATION_FOLLOW_SYNC` is off.
+  try {
+    const { followSyncJob } = require('../services/federation/followSync/FollowSyncJob');
+    followSyncJob.start();
+  } catch (error) {
+    logger.warn('Failed to start follow sync job', error);
+  }
+
   // Blocklist proposal sweep (leader-gated): reads the blocklists other
   // instances publish and leaves newly corroborated domains in a review queue.
   // It PROPOSES only — it cannot block anything, by construction (see
@@ -304,6 +314,13 @@ export async function stopSchedulers(): Promise<void> {
     accountEventReconciliationJob.stop();
   } catch (error) {
     logger.warn('Failed to stop account event reconciliation job', error);
+  }
+
+  try {
+    const { followSyncJob } = require('../services/federation/followSync/FollowSyncJob');
+    followSyncJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop follow sync job', error);
   }
 
   try {

@@ -32,8 +32,8 @@ import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
 import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
 import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
 import { postContentWarning } from '@/utils/postWarning';
-import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs';
-import { usePublishVideoSuggestions } from '@/components/videos/VideoSuggestions';
+import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs.bloom';
+import { usePublishVideoSuggestions } from '@/components/videos/videoContextRailState';
 import { RiHeartFill } from '@oxy.so/bloom/icons/RiHeartFill';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
@@ -54,7 +54,7 @@ import { SpinnerIcon } from '@oxy.so/bloom/loading';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { SEO } from '@/components/SEO';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostActions from '@/components/Post/PostActions';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -106,6 +106,7 @@ import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // ── Tuning constants ─────────────────────────────────────────────
 // One-screen vertical pager: keep the live-player window tight so only the
@@ -344,6 +345,7 @@ interface VideoItemProps {
   // The signed-in viewer's id — hides the on-video follow button on the
   // author's own video.
   viewerId?: string;
+  clipPlaybackFeed?: VideoFeedTab;
   // PiP session plumbing, forwarded to the surface (see ActiveVideoSurfaceProps).
   ownsSession: boolean;
   sessionActive: boolean;
@@ -487,6 +489,7 @@ const ReelSurface: React.FC<
   onPosterError,
   onPosterShape,
   initialDurationSec,
+  clipPlayback,
   intrinsicSize,
   isActive,
   onBufferAhead,
@@ -538,6 +541,7 @@ const ReelSurface: React.FC<
     fallbackVideoUrl,
     posterUrl,
     initialDurationSec,
+    clipPlayback,
     intrinsicSize,
     isActive,
     onBufferAhead,
@@ -818,6 +822,7 @@ const VideoItem = memo<VideoItemProps>(
     wideSlideWidth,
     nearBackdrop,
     viewerId,
+    clipPlaybackFeed,
     ownsSession,
     sessionActive,
     sessionSource,
@@ -946,6 +951,11 @@ const VideoItem = memo<VideoItemProps>(
               onPosterError={handlePosterError}
               onPosterShape={handlePosterShape}
               initialDurationSec={item.durationSec}
+              clipPlayback={
+                viewerId && clipPlaybackFeed && item.user?.id !== viewerId
+                  ? { viewerId, feedDescriptor: clipPlaybackFeed }
+                  : undefined
+              }
               intrinsicSize={item.intrinsicSize}
               isActive={isActive}
               onBufferAhead={onBufferAhead}
@@ -1028,9 +1038,9 @@ const VideoItem = memo<VideoItemProps>(
                       <Text style={styles.userFullName} numberOfLines={1}>
                         {userName}
                       </Text>
-                      {item.user?.trustLevel ? (
+                      {item.user?.trustScore ? (
                         <TrustBadge
-                          level={item.user.trustLevel}
+                          score={item.user.trustScore}
                           size="xs"
                           style={styles.verifiedIcon}
                         />
@@ -1129,12 +1139,16 @@ function VideoStatus({
       {isLoading ? (
         <VideoSkeleton />
       ) : (
-        <EmptyState
-          title={t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet')}
-          subtitle={t(hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description')}
-          sticker={hasLoadError ? 'loadError' : 'videosTab'}
-          action={{ label: t('common.retry'), onPress: onRetry }}
-        />
+        toElement(
+          EmptyState({
+            title: t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
+            subtitle: t(
+              hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description',
+            ),
+            illustration: hasLoadError ? 'unavailable' : 'media',
+            action: { label: t('common.retry'), onPress: onRetry },
+          }),
+        )
       )}
     </View>
   );
@@ -1734,7 +1748,7 @@ export default function VideosScreen() {
   }, [loadMutedState]);
 
   const activeVideoPost = posts[currentVisibleIndex];
-  usePublishVideoSuggestions(activeVideoPost, Platform.OS === 'web' && isFocused && !inDeck);
+  usePublishVideoSuggestions(activeVideoPost?.id, Platform.OS === 'web' && isFocused && !inDeck);
   // Replies a viewer opened stay with the video that is playing.
   const followReplies = repliesPanel?.followReplies;
   const activeVideoPostId = activeVideoPost?.id;
@@ -1836,6 +1850,7 @@ export default function VideosScreen() {
     viewerId,
     canReportImpressions: canUsePrivateApi,
   });
+  const clipPlaybackFeed = canUsePrivateApi ? activeFeed : undefined;
 
   const renderVideoItem = useCallback(
     ({ item, index }: { item: VideoPost; index: number }) => (
@@ -1870,6 +1885,7 @@ export default function VideosScreen() {
         wideSlideWidth={wideSlideWidth}
         nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
         viewerId={viewerId}
+        clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
         ownsSession={item.id === pipOwnerId}
         sessionActive={pipOwnerId !== null}
         sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
@@ -1897,6 +1913,8 @@ export default function VideosScreen() {
       WINDOW_HEIGHT,
       wideSlideWidth,
       viewerId,
+      targetPostId,
+      clipPlaybackFeed,
       pipOwnerId,
       sessionSource,
       startPipSession,
@@ -1955,7 +1973,7 @@ export default function VideosScreen() {
                 onPress={() => router.push('/video-upload')}
               />
             }
-            title={<VideoFeedTabs value={activeFeed} onValueChange={handleSelectFeed} />}
+            title={toElement(VideoFeedTabs({ value: activeFeed, onValueChange: handleSelectFeed }))}
           />
         }
       >
@@ -2012,6 +2030,7 @@ export default function VideosScreen() {
                       wideSlideWidth={wideSlideWidth}
                       nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
                       viewerId={viewerId}
+                      clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
                       ownsSession={item.id === pipOwnerId}
                       sessionActive={pipOwnerId !== null}
                       sessionSource={item.id === pipOwnerId ? sessionSource : undefined}

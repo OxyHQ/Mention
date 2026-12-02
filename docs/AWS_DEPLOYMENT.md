@@ -247,10 +247,17 @@ section of each switch's own document says what it does and what to measure.
 | `FEDERATION_ORIGIN_PEOPLE`         | `off`     | `shadow`, `enforce` | Reads from other networks when a list is opened.                                                                                                                                                  |
 | `FEDERATION_ORIGIN_CHANGES`        | `off`     | `shadow`, `enforce` | **`enforce` deletes and rewrites posts**, which a rollback cannot restore.                                                                                                                        |
 | `FEDERATION_SIGNATURE_POLICY`      | `report`  | `off`, `enforce`    | `enforce` refuses deliveries, which may be lost. Needs 72 hours of `report` data ([federation behaviours](./federation-behaviors.md#inbound-signature-policy-federation_signature_policy)).       |
+| `FEDERATION_FOLLOW_SYNC`           | `off`     | `shadow`, `enforce` | **`enforce` sends Follows and Undos** for good. See `shadow` figures first ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).        |
 | `QUALITY_STORE`                    | `off`     | `shadow`, `enforce` | `shadow` and `enforce` write quality rows, which stay.                                                                                                                                            |
 | `QUALITY_ACCOUNT_REVIEW`           | `true`    | `false`             | Only acts while `QUALITY_STORE` is not `off`.                                                                                                                                                     |
 | `QUALITY_SIGNALS`                  | `off`     | `shadow`, `enforce` | Little to consult unless `QUALITY_STORE` has been writing. `enforce` changes what is recommended and ranked and what the discovery backfill keeps; a post it dropped comes in only if read again. |
+| `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
+
+`FEDERATION_FOLLOW_SYNC_OVERRIDE` is not a switch but an optional variable
+(unset, it is removed from the revision): it lets one tick the follow sync's
+circuit breaker holds through, and its value comes from the breaker's log
+([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
 
 A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
 `SWITCH_ENV_<NAME>` binding, and to `switch_values` in

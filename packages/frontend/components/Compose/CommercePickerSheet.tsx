@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useEffect, useState } from 'react';
@@ -12,6 +13,7 @@ import { MAX_COMMERCE_ATTACHMENTS, type CommerceReference } from '@mention/share
 import { commerceReferenceKey } from '@/utils/commerceReferences';
 import { commerceService } from '@/services/commerceService';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function CommercePickerSheet({
   accountId,
@@ -91,11 +93,14 @@ export default function CommercePickerSheet({
       {current.isLoading ? (
         <ListSkeleton />
       ) : current.isError ? (
-        <Text className="text-muted-foreground">
-          {t('commerce.catalogUnavailable', {
-            defaultValue: 'No connected store or catalog unavailable. Try again shortly.',
-          })}
-        </Text>
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'unavailable',
+            title: t('commerce.catalogUnavailable'),
+            action: { label: t('common.retry'), onPress: () => void current.refetch() },
+          }),
+        )
       ) : (
         <FlatList
           data={rows}
@@ -118,11 +123,13 @@ export default function CommercePickerSheet({
           onEndReached={() => {
             if (current.hasNextPage && !current.isFetchingNextPage) void current.fetchNextPage();
           }}
-          ListEmptyComponent={
-            <Text className="text-muted-foreground p-4">
-              {t('commerce.empty', { defaultValue: 'No items found' })}
-            </Text>
-          }
+          ListEmptyComponent={toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'commerce',
+              title: t('commerce.empty', { defaultValue: 'No items found' }),
+            }),
+          )}
         />
       )}
     </View>

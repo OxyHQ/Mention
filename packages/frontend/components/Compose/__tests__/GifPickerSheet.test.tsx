@@ -13,7 +13,11 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 const mockTranslate = (key: string) => key;
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: mockTranslate }) }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {} }) }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  // The rest of the module stays: the language reads its paint (`readThemePaint`) from it.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: {} }),
+}));
 jest.mock('@oxy.so/bloom/search', () => ({
   Search: (props: object) => {
     const { TextInput } = require('react-native');
@@ -113,11 +117,9 @@ it('shows a failed search with a retry action instead of stale trending results'
     tree.root.findAllByType(Text).some((node) => node.props.children === 'compose.gif.loadFailed'),
   ).toBe(true);
   mockGet.mockResolvedValue(result('frog'));
-  const retry = tree.root
-    .findAllByType(Text)
-    .find((node) => node.props.children === 'common.retry');
+  const retry = tree.root.find((node) => node.props.action?.label === 'common.retry');
   await act(async () => {
-    retry?.props.onPress();
+    retry.props.action.onPress();
   });
   await settle();
   expect(ids()).toEqual(['frog']);

@@ -13,6 +13,7 @@ import {
   type ProfileScreenProps,
   type ProfileTabDescriptor,
 } from './Profile';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * ONE PERSON's profile page, at `/@<handle>` — the NATIVE composition.
@@ -79,29 +80,31 @@ const ProfileScreen: React.FC<ProfileScreenProps> = ({
     return <Redirect href={view.canonicalHref} />;
   }
 
-  const tabBar = (
-    <ProfileTabBarRow>
-      <Tabs
-        value={view.activeDescriptor?.key ?? 'posts'}
-        onValueChange={(key) => {
-          if (key === 'manage-lanes') router.push('/lanes');
-          else view.selectTab(key);
-        }}
-        variant="underline"
-      >
-        {view.tabDescriptors
-          .map((descriptor) => ({
-            id: descriptor.key,
-            label: descriptor.label,
-          }))
-          .map((tab: { id: string; label: string; count?: number }) => (
-            <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
-          ))}
-        {view.isOwnProfile && (
-          <TabsTrigger value="manage-lanes" label={t('lanes.title', { defaultValue: 'Lanes' })} />
-        )}
-      </Tabs>
-    </ProfileTabBarRow>
+  const tabBar = toElement(
+    ProfileTabBarRow({
+      children: Embed(
+        <Tabs
+          value={view.activeDescriptor?.key ?? 'posts'}
+          onValueChange={(key) => {
+            if (key === 'manage-lanes') router.push('/lanes');
+            else view.selectTab(key);
+          }}
+          variant="underline"
+        >
+          {view.tabDescriptors
+            .map((descriptor) => ({
+              id: descriptor.key,
+              label: descriptor.label,
+            }))
+            .map((tab: { id: string; label: string; count?: number }) => (
+              <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
+            ))}
+          {view.isOwnProfile && (
+            <TabsTrigger value="manage-lanes" label={t('lanes.title', { defaultValue: 'Lanes' })} />
+          )}
+        </Tabs>,
+      ),
+    }),
   );
 
   return (

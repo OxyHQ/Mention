@@ -21,11 +21,13 @@ import TestRenderer, { act } from 'react-test-renderer';
  * The native feed used to answer `onEndReached` for an anonymous reader with
  * `signIn()` instead of the next page. With a 1000px draw distance the first
  * page's end is in range after one fling, so the SDK sign-in sheet opened by
- * itself over public browse (found measuring #1103 on a Pixel 8a). Web never
- * did this; the footer's tap is the only sign-in affordance on both.
+ * itself over public browse (found measuring #1103 on a Pixel 8a).
  */
 
-const mockList: { onEndReached?: () => void } = {};
+const mockList: {
+  onEndReached?: () => void;
+  ListFooterComponent?: React.ReactElement | null;
+} = {};
 const mockLoadMore = jest.fn();
 const mockSignIn = jest.fn(() => Promise.resolve());
 const mockAuth = { authenticated: false };
@@ -40,6 +42,7 @@ jest.mock('react-native-reanimated', () => {
   const React_ = require('react') as typeof import('react');
   const { View: RNView } = require('react-native') as typeof import('react-native');
   return {
+    ...jest.requireActual('react-native-reanimated'),
     __esModule: true,
     default: {
       createAnimatedComponent: (component: unknown) => component,
@@ -73,10 +76,15 @@ jest.mock('@shopify/flash-list', () => {
   const { View: RNView } = require('react-native') as typeof import('react-native');
   const FlashList = React_.forwardRef<
     unknown,
-    { children?: React.ReactNode; onEndReached?: () => void }
+    {
+      children?: React.ReactNode;
+      onEndReached?: () => void;
+      ListFooterComponent?: React.ReactElement | null;
+    }
   >((props, ref) => {
     React_.useImperativeHandle(ref, () => ({ scrollToOffset: () => undefined }));
     mockList.onEndReached = props.onEndReached;
+    mockList.ListFooterComponent = props.ListFooterComponent;
     return React_.createElement(RNView, null, props.children);
   });
   FlashList.displayName = 'MockFlashList';
@@ -109,15 +117,24 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { primary: '#1d9bf0', border: '#e1e8ed', background: '#fff' } }),
 }));
 jest.mock('@oxy.so/bloom/error-boundary', () => ({
+  ...jest.requireActual('@oxy.so/bloom/error-boundary'),
   ErrorBoundary: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
-jest.mock('@oxy.so/bloom/scroll', () => ({ useScrollRestoration: () => undefined }));
-jest.mock('@oxy.so/bloom/layout', () => ({ useHeaderDockInset: () => 0 }));
+jest.mock('@oxy.so/bloom/scroll', () => ({
+  ...jest.requireActual('@oxy.so/bloom/scroll'),
+  useScrollRestoration: () => undefined,
+}));
+jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
+  useHeaderDockInset: () => 0,
+}));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: jest.fn() }),
   useIsFocused: () => true,
 }));
@@ -134,6 +151,7 @@ jest.mock('@/utils/feedTelemetry', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/video-playback', () => ({
+  ...jest.requireActual('@oxy.so/bloom/video-playback'),
   VideoViewabilityProvider: ({ children }: { children?: React.ReactNode }) => children ?? null,
   VideoViewabilityScope: ({ children }: { children?: React.ReactNode }) => children ?? null,
 }));
@@ -144,7 +162,7 @@ jest.mock('@oxy.so/bloom/video-playback', () => ({
  * ships ESM this transform does not take.
  */
 jest.mock('../feedRows', () => ({
-  buildFeedRows: () => [],
+  buildFeedRows: () => [{ kind: 'post', key: 'post' }],
   renderFeedRow: () => null,
   feedRowKey: (row: { key?: string }) => row.key ?? 'row',
   feedRowType: () => 'post',
@@ -152,9 +170,161 @@ jest.mock('../feedRows', () => ({
 }));
 
 jest.mock('../FeedHeader', () => ({ FeedHeader: () => null }));
-jest.mock('../FeedFooter', () => ({ FeedFooter: () => null }));
-jest.mock('../NewPostsPill', () => ({ NewPostsPill: () => null }));
-jest.mock('../FeedEmptyState', () => ({ FeedEmptyState: () => null }));
+jest.mock('../FeedFooter.bloom', () => {
+  // `FeedFooter`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ FeedFooter: () => null }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // The language's core entry: the root's source pulls in every family (454 modules under
+      // jest-expo, seconds on a cold cache); these three are the core's.
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, FeedFooter: asView(mod.FeedFooter) };
+});
+jest.mock('../NewPostsPill.bloom', () => {
+  // `NewPostsPill`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ NewPostsPill: () => null }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, NewPostsPill: asView(mod.NewPostsPill) };
+});
+jest.mock('../FeedEmptyState.bloom', () => {
+  // `FeedEmptyState`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ FeedEmptyState: () => null }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, FeedEmptyState: asView(mod.FeedEmptyState) };
+});
 
 // Every mock above must be installed first.
 import Feed from '../Feed.native';
@@ -180,6 +350,7 @@ describe('reaching the end of a page', () => {
   it('loads the next page for an anonymous reader and never opens sign-in', () => {
     mockAuth.authenticated = false;
     mount();
+    expect(mockList.ListFooterComponent).toBeNull();
     act(() => {
       mockList.onEndReached?.();
     });

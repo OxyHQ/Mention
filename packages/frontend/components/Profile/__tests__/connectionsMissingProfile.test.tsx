@@ -4,7 +4,10 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   useScreenBack: () => mockBack,
 }));
 jest.mock('@/utils/shareLink', () => ({ shareLink: jest.fn() }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 jest.mock('@/hooks/useSupervisionState', () => ({
   useSupervisionState: () => ({ ready: true, supervised: false, isError: false }),
 }));
@@ -44,6 +47,7 @@ const mockBack = jest.fn();
 let mockPathname = '/@qa_missing/followers';
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   useLocalSearchParams: () => ({ username: '@qa_missing' }),
   usePathname: () => mockPathname,
@@ -100,25 +104,25 @@ jest.mock('@/components/ProfileCard', () => {
     ProfileCardSkeletonList: () => <RNView testID="connections-skeletons" />,
   };
 });
-jest.mock('@/components/common/EmptyState', () => {
+jest.mock('@/components/common/EmptyState.bloom', () => {
   const {
     Pressable,
     Text: RNText,
     View: RNView,
   } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    // Two empty states share this component: the missing profile (sticker
-    // `profileNotFound`) and an empty list, told apart by the sticker.
+    // Two empty states share this component: the missing profile (illustration
+    // `notFound`) and an empty list, told apart by the illustration.
     EmptyState: ({
       title,
       action,
       error,
-      sticker,
+      illustration,
     }: {
       title?: string;
       action?: { label: string; onPress: () => void };
       error?: { message: string; onRetry?: () => Promise<void> };
-      sticker?: string;
+      illustration?: string;
     }) =>
       error ? (
         <Pressable
@@ -129,8 +133,8 @@ jest.mock('@/components/common/EmptyState', () => {
         >
           <RNText>{error.message}</RNText>
         </Pressable>
-      ) : sticker !== 'profileNotFound' ? (
-        <RNView testID="connections-empty" accessibilityHint={sticker}>
+      ) : illustration !== 'notFound' ? (
+        <RNView testID="connections-empty" accessibilityHint={illustration}>
           <RNText>{title}</RNText>
         </RNView>
       ) : (
@@ -156,16 +160,36 @@ jest.mock('@/components/Error', () => {
     ),
   };
 });
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text: RNText };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text: RNText,
+  };
 });
-jest.mock('@oxy.so/bloom/icons/RiArrowRightSLine', () => ({ RiArrowRightSLine: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiGroupFill', () => ({ RiGroupFill: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiGroupLine', () => ({ RiGroupLine: () => null }));
-jest.mock('@oxy.so/bloom/tabs', () => ({ Tabs: () => null, TabsTrigger: () => null }));
+jest.mock('@oxy.so/bloom/icons/RiArrowRightSLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiArrowRightSLine'),
+  RiArrowRightSLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiGroupFill', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiGroupFill'),
+  RiGroupFill: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiGroupLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiGroupLine'),
+  RiGroupLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
+  Tabs: () => null,
+  TabsTrigger: () => null,
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
   useTheme: () => ({ colors: { card: '#fff', textSecondary: '#666' } }),
@@ -174,6 +198,7 @@ jest.mock('@oxy.so/bloom/list', () => {
   const { Text: RNText, View: RNView } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/list'),
     VirtualList: ({
       data,
       renderItem,
@@ -308,9 +333,7 @@ describe.each(['followers', 'following'])('the %s route', (tab) => {
     );
     const empty = byTestId(tree, 'connections-empty');
     expect(empty).toHaveLength(1);
-    expect(empty[0].props.accessibilityHint).toBe(
-      tab === 'followers' ? 'connectionsFollowers' : 'connectionsFollowing',
-    );
+    expect(empty[0].props.accessibilityHint).toBe('people');
   });
 });
 

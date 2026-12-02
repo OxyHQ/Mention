@@ -1029,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "No matching organizations",
       "add": "Add experience",
       "edit": "Edit experience",
       "editRole": "Edit {{title}}",
@@ -1110,8 +1111,8 @@
       "usernameChanges": "Username changes",
       "website": "Website",
       "trust": "Trust",
-      "trustLevel": "Trust level",
-      "trustLevelValue": "Level {{level}} of 4"
+      "trustScore": "Trust score",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Who May Know"
@@ -1681,6 +1682,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "No participants yet",
     "title": "Live Rooms",
     "createRoom": "Create Room",
     "signInRequired": "Sign in to join live rooms",
@@ -2162,6 +2164,11 @@
       "threshold": "Threshold",
       "signInRequired": "Sign in to tune your For You feed",
       "signInRequiredDesc": "Adjust which quality, engagement, and content filters shape your discovery feed.",
+      "lessLikeThis": {
+        "title": "Posts you asked to see less of",
+        "unavailable": "This post is no longer available",
+        "loadFailed": "Could not load them"
+      },
       "categories": {
         "quality": "Quality",
         "engagement": "Engagement",
@@ -2224,6 +2231,8 @@
     "thankYou": "Thank you for helping keep our community safe."
   },
   "widgets": {
+    "emptyTrends": "No trending topics right now",
+    "emptyRooms": "No live rooms right now",
     "notifications": "Notifications Widget",
     "savedPosts": "Saved Posts Widget",
     "profileStats": "Profile Stats Widget",
@@ -2399,6 +2408,12 @@
     "deletePost": "Delete post",
     "deleteConfirmMessage": "Are you sure you want to delete this post? This action cannot be undone.",
     "cancel": "Cancel",
+    "lessLikeThis": "Show less like this",
+    "lessLikeThisDone": "Got it. Thanks for telling us.",
+    "lessLikeThisUndo": "Undo",
+    "lessLikeThisUndone": "Undone. The post returns when the feed refreshes.",
+    "lessLikeThisFailed": "Could not save that. Try again.",
+    "lessLikeThisUndoFailed": "Could not undo that. Try again.",
     "reportPost": "Report post",
     "copyLink": "Copy link",
     "muteUser": "Mute @{{username}}",
@@ -2704,6 +2719,7 @@
     "moreCollectionProducts": "Load more · {{title}}"
   },
   "memberships": {
+    "noReports": "No reports yet",
     "benefitRead": "Read member content",
     "benefitDiscuss": "Participate in discussions",
     "benefitVote": "Vote in polls",
@@ -3547,9 +3563,6 @@
       "signIn": "Sign in",
       "title": "Don’t miss what’s happening",
       "subtitle": "People on Mention are the first to know."
-    },
-    "gate": {
-      "title": "Create a free account to see more"
     }
   },
   "welcome": {
@@ -3606,12 +3619,12 @@
   "trust": {
     "explainer": {
       "title": "Trust badge",
-      "thisAccount": "This account is at level {{level}} of 4.",
+      "thisAccount": "This account has earned {{score}}% trust.",
       "meaning": "The badge shows reputation an account has earned: by being endorsed by people who are trusted, by being a verified real person, and by helping moderate.",
-      "levels": "Levels 1 to 4 are shades of the same badge, from grey to blue. The bluer it is, the more reputation the account has earned.",
+      "scale": "The badge shows a percentage from 1% to 100%, earned through reputation. The higher it is, the bluer the badge.",
       "notForSale": "Nobody can buy this badge or be given it. It is not for sale and staff cannot award it. It only reflects reputation that was earned.",
       "noBadge": "No badge means no reputation yet. It is not a sign of bad standing.",
-      "yourLevel": "To read your own level, look at the badge beside your name on your profile, or open Trust under About. It rises as you earn reputation.",
+      "yourScore": "To read your own score, look at the badge beside your name on your profile, or open Trust under About. It rises as you earn reputation.",
       "earnTitle": "What earns reputation",
       "done": "Got it"
     }

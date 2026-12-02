@@ -474,6 +474,35 @@ function tagMediaResponse(res: Response, requestedUrl: string, finalUrl?: string
 }
 
 /**
+ * The media headers a successful answer sets BEFORE its first byte. An error
+ * sent after them must take them back: a 502 that kept `public, max-age=86400,
+ * immutable` (and the media's `Content-Type` and `Content-Length`) would be a
+ * cacheable error, pinned at Cloudflare's edge for a day under the media's URL.
+ */
+const MEDIA_SUCCESS_HEADERS = [
+  'Content-Type',
+  'Content-Length',
+  'Content-Range',
+  'Content-Disposition',
+  'Accept-Ranges',
+  'ETag',
+  'Last-Modified',
+  'Access-Control-Allow-Origin',
+  'Cross-Origin-Resource-Policy',
+] as const;
+
+/**
+ * Answer an error that may follow a success's headers (an upstream that fails
+ * before its first byte, the request deadline): never cacheable, and none of
+ * the media's own headers.
+ */
+function sendUncacheableError(res: Response, status: number, body: { error: string }): void {
+  for (const header of MEDIA_SUCCESS_HEADERS) res.removeHeader(header);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(status).json(body);
+}
+
+/**
  * Read at most `maxBytes` from an upstream response into a single Buffer. Once
  * the cap is hit the upstream socket is destroyed (we have enough of the prefix)
  * — this is intentional for the poster path, where a keyframe lives near the
@@ -999,7 +1028,7 @@ router.get(
         maxMs: MAX_REQUEST_DURATION_MS,
       });
       if (canRespond) {
-        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream media timed out' });
+        sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream media timed out' });
       }
     });
 
@@ -1171,7 +1200,7 @@ router.get(
     response.on('error', (error: Error) => {
       logger.warn('[MediaProxy] Upstream stream error', { reason: error.message });
       if (!res.headersSent) {
-        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream media unavailable' });
+        sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream media unavailable' });
       } else {
         res.destroy();
       }
@@ -1380,7 +1409,7 @@ router.get('/gif', gifMediaRateLimiter, async (req: Request, res: Response): Pro
       maxMs: MAX_REQUEST_DURATION_MS,
     });
     if (canRespond) {
-      res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream GIF timed out' });
+      sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream GIF timed out' });
     }
   });
 
@@ -1484,7 +1513,7 @@ router.get('/gif', gifMediaRateLimiter, async (req: Request, res: Response): Pro
   response.on('error', (error: Error) => {
     logger.warn('[GifMediaProxy] Upstream stream error', { reason: error.message });
     if (!res.headersSent) {
-      res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream GIF unavailable' });
+      sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream GIF unavailable' });
     } else {
       res.destroy();
     }

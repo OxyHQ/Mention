@@ -4,6 +4,8 @@ import { logger } from '../../utils/logger';
 
 const PRESENCE_PREFIX = 'presence:v1:user:';
 const DEFAULT_TTL_SECONDS = 90;
+// Three commands per lease. Leave room in the shared client's 1,000-command queue.
+const HEARTBEAT_BATCH_SIZE = 100;
 
 export class DistributedPresenceService {
   constructor(
@@ -13,22 +15,30 @@ export class DistributedPresenceService {
   ) {}
 
   async markOnline(userId: string): Promise<void> {
-    if (!validUserId(userId)) return;
+    if (validUserId(userId)) await this.refreshLeases([userId]);
+  }
+
+  private async refreshLeases(userIds: readonly string[]): Promise<boolean> {
     const client = this.getClient();
-    if (!client?.isReady) return;
-    const key = `${PRESENCE_PREFIX}${userId}`;
-    const expiresAt = Date.now() + this.ttlSeconds * 1_000;
+    if (!client?.isReady) return false;
+    const now = Date.now();
+    const expiresAt = now + this.ttlSeconds * 1_000;
     try {
-      await client
-        .multi()
-        .zRemRangeByScore(key, 0, Date.now())
-        .zAdd(key, { score: expiresAt, value: this.instanceId })
-        .expire(key, this.ttlSeconds * 2)
-        .execAsPipeline();
+      const commands = client.multi();
+      for (const userId of userIds) {
+        const key = `${PRESENCE_PREFIX}${userId}`;
+        commands
+          .zRemRangeByScore(key, 0, now)
+          .zAdd(key, { score: expiresAt, value: this.instanceId })
+          .expire(key, this.ttlSeconds * 2);
+      }
+      await commands.execAsPipeline();
+      return true;
     } catch (error) {
       logger.debug('[presence] failed to refresh distributed presence', {
         reason: error instanceof Error ? error.message : String(error),
       });
+      return false;
     }
   }
 
@@ -51,13 +61,9 @@ export class DistributedPresenceService {
     if (!client?.isReady) return localFallback;
     const key = `${PRESENCE_PREFIX}${userId}`;
     try {
-      const transaction = await client
-        .multi()
-        .zRemRangeByScore(key, 0, Date.now())
-        .zCard(key)
-        .execAsPipeline();
-      const activeInstances = Number(transaction[1] ?? 0);
-      return activeInstances > 0;
+      // Only a future expiry is online. Refreshes prune old members, and keys
+      // without refreshes expire on their own.
+      return (await client.zCount(key, `(${Date.now()}`, '+inf')) > 0;
     } catch (error) {
       logger.debug('[presence] distributed lookup degraded to local state', {
         reason: error instanceof Error ? error.message : String(error),
@@ -80,6 +86,16 @@ export class DistributedPresenceService {
   }
 
   async heartbeat(userIds: Iterable<string>): Promise<void> {
-    await Promise.all([...userIds].map((userId) => this.markOnline(userId)));
+    let batch: string[] = [];
+    for (const userId of userIds) {
+      if (!validUserId(userId)) continue;
+      batch.push(userId);
+      if (batch.length < HEARTBEAT_BATCH_SIZE) continue;
+      // A failure can leave accepted commands queued in node-redis. Wait for
+      // the next heartbeat before offering any more work.
+      if (!(await this.refreshLeases(batch))) return;
+      batch = [];
+    }
+    if (batch.length > 0) await this.refreshLeases(batch);
   }
 }

@@ -92,11 +92,11 @@ export function mapHomepageOg(): OgData {
       logoUrl: config.deployment?.branding.logoUrl,
     }),
     image: `${WEB_ORIGIN}/og-image.jpg`,
-    imageWidth: 1280,
-    imageHeight: 720,
+    imageWidth: 1200,
+    imageHeight: 630,
     imageType: 'image/jpeg',
     imageAlt:
-      'Illustration of friends and a dog gathered around the Mention logo under a blue sky.',
+      'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
   };
 }
 

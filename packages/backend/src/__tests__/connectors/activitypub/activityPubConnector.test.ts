@@ -19,7 +19,6 @@ const mocks = vi.hoisted(() => ({
   resolveWebFinger: vi.fn(),
   sendFollow: vi.fn(),
   sendUndoFollow: vi.fn(),
-  sendQueuedFollow: vi.fn(),
   findActorByUriOrAcct: vi.fn(),
 }));
 
@@ -64,7 +63,6 @@ vi.mock('../../../connectors/activitypub/delivery.service', () => ({
     sendFollow: mocks.sendFollow,
     sendUndoFollow: mocks.sendUndoFollow,
   },
-  sendQueuedFollow: mocks.sendQueuedFollow,
 }));
 
 vi.mock('../../../connectors/activitypub/inbox.service', () => ({
@@ -207,15 +205,33 @@ describe('ActivityPubConnector follow delivery', () => {
   it('queues a durable Follow before resolving, for a caller that exits right after', async () => {
     await activityPubConnector.deliverDurably(follow(ACTOR_URI));
 
-    expect(mocks.sendQueuedFollow).toHaveBeenCalledWith('local-1', 'mention', ACTOR_URI);
+    expect(mocks.sendFollow).toHaveBeenCalledWith('local-1', 'mention', ACTOR_URI, {
+      durable: true,
+    });
   });
 
-  it('rejects a durable Follow that was not queued', async () => {
-    mocks.sendQueuedFollow.mockRejectedValueOnce(new Error('ActivityPub Follow was not queued'));
+  it('rejects a durable Follow the engine could not queue', async () => {
+    mocks.sendFollow.mockRejectedValueOnce(new Error('The Follow could not be queued'));
+
+    await expect(activityPubConnector.deliverDurably(follow(ACTOR_URI))).rejects.toThrow(
+      'could not be queued',
+    );
+  });
+
+  it('rejects a durable Follow the engine refused before queueing', async () => {
+    mocks.sendFollow.mockResolvedValue({ success: false, pending: false });
 
     await expect(activityPubConnector.deliverDurably(follow(ACTOR_URI))).rejects.toThrow(
       'Follow was not queued',
     );
+  });
+
+  it('queues a durable Undo(Follow) before its row goes', async () => {
+    await activityPubConnector.deliverDurably({ ...follow(ACTOR_URI), kind: 'follow.remove' });
+
+    expect(mocks.sendUndoFollow).toHaveBeenCalledWith('local-1', 'mention', ACTOR_URI, {
+      durable: true,
+    });
   });
 
   it('rejects a handle that does not resolve, sending nothing', async () => {

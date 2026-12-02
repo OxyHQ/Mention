@@ -54,6 +54,14 @@ Every reversible action has its inverse: \`unlike-post\`, \`unsave-post\`, \`unr
 
 Tools that act on a person (\`mute-user\`, \`subscribe-to-user\`, \`poke-user\`, \`get-profile\`) take the Oxy user id every post prints on its author line (\`· user id: …\`).
 
+## Insights (analytics)
+\`get-account-insights\` (posts, impressions, interactions, engagement rate, daily series, posts by type), \`get-top-posts\` (up to 10, with a text snippet; \`sort: "views"\` ranks by impressions) and \`get-post-insights\` report on the **active** account; call \`switch-account\` first to read another connected account. \`get-platform-stats\` is instance-wide: local users (with \`computedAt\` and \`stale\`) and local post totals.
+- Impressions are feed views counted once per viewer per post per 24 h.
+- \`days\` selects posts CREATED in the window; their counts are lifetime totals, not activity inside the window.
+- Reach and unique viewers are not measured yet and are null; do not estimate them.
+- If a local-user total is \`stale\`, say so and give its \`computedAt\`.
+- These tools need \`social.insights.read\`; a connection made before it existed must reconnect to get it.
+
 ## Pagination
 Feed and list tools support \`cursor\` and \`limit\`. Responses include \`hasMore\` and \`nextCursor\` when more results exist.
 

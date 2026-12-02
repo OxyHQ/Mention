@@ -28,6 +28,9 @@ const READ_ONLY_SCRIPTS = new Set([
   'reportFederationImportReview.ts',
   // Aggregate counts in one READ ONLY transaction; prints no id, handle or content.
   'reportNodeinfoAuthors.ts',
+  // Compares follow rows with Oxy's follow graph: SELECTs only, counts only, no
+  // write mode (its suite asserts that no row or cursor changes).
+  'reportFollowDivergence.ts',
   // Re-derives one field from a pure function over data already on the post.
   // Idempotent, and the ingest path rewrites the same field anyway.
   'rebaselineTrendTerms.ts',

@@ -1047,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Nessuna organizzazione corrispondente",
       "add": "Aggiungi esperienza",
       "edit": "Modifica esperienza",
       "editRole": "Modifica {{title}}",
@@ -1130,8 +1131,8 @@
       "usernameChanges": "Modifiche del nome utente",
       "website": "Sito web",
       "trust": "Fiducia",
-      "trustLevel": "Livello di fiducia",
-      "trustLevelValue": "Livello {{level}} su 4"
+      "trustScore": "Percentuale di fiducia",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Persone che potresti conoscere"
@@ -1701,6 +1702,7 @@
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "Ancora nessun partecipante",
     "title": "Stanze live",
     "createRoom": "Crea stanza",
     "signInRequired": "Accedi per partecipare alle stanze dal vivo",
@@ -2185,6 +2187,11 @@
       "threshold": "Soglia",
       "signInRequired": "Accedi per regolare il tuo feed Per te",
       "signInRequiredDesc": "Regola quali filtri di qualità, interazioni e contenuto modellano il tuo feed di scoperta.",
+      "lessLikeThis": {
+        "title": "Post di cui hai chiesto di vedere meno",
+        "unavailable": "Questo post non è più disponibile",
+        "loadFailed": "Impossibile caricarli"
+      },
       "categories": {
         "quality": "Qualità",
         "engagement": "Interazioni",
@@ -2247,6 +2254,8 @@
     "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità."
   },
   "widgets": {
+    "emptyTrends": "Al momento nessun argomento di tendenza",
+    "emptyRooms": "Al momento nessuna stanza in diretta",
     "notifications": "Widget notifiche",
     "savedPosts": "Widget post salvati",
     "profileStats": "Widget statistiche profilo",
@@ -2425,6 +2434,12 @@
     "deletePost": "Elimina post",
     "deleteConfirmMessage": "Sei sicuro di voler eliminare questo post? Questa azione non può essere annullata.",
     "cancel": "Annulla",
+    "lessLikeThis": "Mostra meno contenuti simili",
+    "lessLikeThisDone": "Ricevuto. Grazie per avercelo detto.",
+    "lessLikeThisUndo": "Annulla",
+    "lessLikeThisUndone": "Annullato. Il post ritorna quando il feed si aggiorna.",
+    "lessLikeThisFailed": "Impossibile salvare. Riprova.",
+    "lessLikeThisUndoFailed": "Impossibile annullare. Riprova.",
     "reportPost": "Segnala post",
     "copyLink": "Copia link",
     "muteUser": "Silenzia @{{username}}",
@@ -2730,6 +2745,7 @@
     "moreCollectionProducts": "Carica altro · {{title}}"
   },
   "memberships": {
+    "noReports": "Ancora nessuna segnalazione",
     "benefitRead": "Leggere i contenuti per i membri",
     "benefitDiscuss": "Partecipare alle discussioni",
     "benefitVote": "Votare nei sondaggi",
@@ -3581,9 +3597,6 @@
       "signIn": "Accedi",
       "title": "Non perderti quello che succede",
       "subtitle": "Chi è su Mention lo scopre per primo."
-    },
-    "gate": {
-      "title": "Crea un account gratuito per vedere altro"
     }
   },
   "welcome": {
@@ -3640,12 +3653,12 @@
   "trust": {
     "explainer": {
       "title": "Badge di fiducia",
-      "thisAccount": "Questo account è al livello {{level}} su 4.",
+      "thisAccount": "Questo account ha guadagnato il {{score}}% di fiducia.",
       "meaning": "Il badge mostra la reputazione che un account si è guadagnato: grazie al sostegno di persone fidate, essendo una persona reale verificata e aiutando a moderare.",
-      "levels": "I livelli da 1 a 4 sono sfumature dello stesso badge, dal grigio al blu. Più è blu, più reputazione si è guadagnato l'account.",
+      "scale": "Il badge mostra una percentuale dall'1% al 100% guadagnata con la reputazione. Più è alta, più il badge è blu.",
       "notForSale": "Nessuno può comprare questo badge né riceverlo in regalo. Non è in vendita e lo staff non può assegnarlo. Riflette solo la reputazione guadagnata.",
       "noBadge": "Nessun badge significa che non c'è ancora reputazione. Non è un segno di cattiva reputazione.",
-      "yourLevel": "Per vedere il tuo livello, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni reputazione.",
+      "yourScore": "Per vedere la tua percentuale, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni reputazione.",
       "earnTitle": "Cosa fa guadagnare reputazione",
       "done": "Ho capito"
     }

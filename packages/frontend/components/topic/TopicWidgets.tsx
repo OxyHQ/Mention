@@ -6,12 +6,13 @@ import { Text } from '@oxy.so/bloom/typography';
 import { Sparkline } from '@oxy.so/bloom/chart-cards/sparkline';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import type { PostUser, TrendRelatedDTO, TrendTopicResponse } from '@mention/shared-types';
-import { BaseWidget } from '@/components/widgets/BaseWidget';
+import { BaseWidget } from '@/components/widgets/BaseWidget.bloom';
 import { ProfileCard, type ProfileCardData } from '@/components/ProfileCard';
 import { useRouter } from '@/lib/navigation/router';
 import { trendingService } from '@/services/trendingService';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { formatCompactNumber } from '@/utils/formatNumber';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   statValue: { fontSize: 18, fontWeight: '700' },
@@ -35,7 +36,7 @@ function toProfileCard(user: PostUser): ProfileCardData {
     username: user.username,
     name: user.name,
     avatar: user.avatar,
-    trustLevel: user.trustLevel,
+    trustScore: user.trustScore,
     isFederated: user.isFederated,
     kind: user.kind,
     character: user.character,
@@ -47,14 +48,23 @@ function toProfileCard(user: PostUser): ProfileCardData {
 function TopicPeopleWidget({ authors }: { authors: PostUser[] }) {
   const { t } = useTranslation();
   if (authors.length === 0) return null;
-  return (
-    <BaseWidget title={t('trend.topic.people', { defaultValue: 'Personas relevantes' })} divider>
-      <View className="gap-2">
-        {authors.map((user) => (
-          <ProfileCard key={user.id} profile={toProfileCard(user)} size="sm" showDivider={false} />
-        ))}
-      </View>
-    </BaseWidget>
+  return toElement(
+    BaseWidget({
+      children: Embed(
+        <View className="gap-2">
+          {authors.map((user) => (
+            <ProfileCard
+              key={user.id}
+              profile={toProfileCard(user)}
+              size="sm"
+              showDivider={false}
+            />
+          ))}
+        </View>,
+      ),
+      title: t('trend.topic.people', { defaultValue: 'Personas relevantes' }),
+      divider: true,
+    }),
   );
 }
 
@@ -65,34 +75,38 @@ function TopicMovementWidget({ topic }: { topic: TrendTopicResponse }) {
   const series = topic.series ?? [];
   const momentumPercent = Math.round((topic.momentum ?? 0) * 100);
 
-  return (
-    <BaseWidget title={t('trend.topic.movement', { defaultValue: 'Cómo se mueve' })} divider>
-      <View className="gap-3">
-        {series.length > 1 ? (
-          <Sparkline
-            data={series}
-            width={240}
-            height={48}
-            shape="sharp"
-            color={theme.colors.primary}
-          />
-        ) : null}
-        <View className="flex-row justify-between">
-          <Stat
-            value={formatCompactNumber(topic.volume ?? 0)}
-            label={t('trend.topic.statPosts', { defaultValue: 'publicaciones' })}
-          />
-          <Stat
-            value={formatCompactNumber(topic.authorCount ?? 0)}
-            label={t('trend.topic.statPeople', { defaultValue: 'personas' })}
-          />
-          <Stat
-            value={`${momentumPercent}%`}
-            label={t('trend.topic.statMomentum', { defaultValue: 'ritmo' })}
-          />
-        </View>
-      </View>
-    </BaseWidget>
+  return toElement(
+    BaseWidget({
+      children: Embed(
+        <View className="gap-3">
+          {series.length > 1 ? (
+            <Sparkline
+              data={series}
+              width={240}
+              height={48}
+              shape="sharp"
+              color={theme.colors.primary}
+            />
+          ) : null}
+          <View className="flex-row justify-between">
+            <Stat
+              value={formatCompactNumber(topic.volume ?? 0)}
+              label={t('trend.topic.statPosts', { defaultValue: 'publicaciones' })}
+            />
+            <Stat
+              value={formatCompactNumber(topic.authorCount ?? 0)}
+              label={t('trend.topic.statPeople', { defaultValue: 'personas' })}
+            />
+            <Stat
+              value={`${momentumPercent}%`}
+              label={t('trend.topic.statMomentum', { defaultValue: 'ritmo' })}
+            />
+          </View>
+        </View>,
+      ),
+      title: t('trend.topic.movement', { defaultValue: 'Cómo se mueve' }),
+      divider: true,
+    }),
   );
 }
 
@@ -112,28 +126,32 @@ function TopicRelatedWidget({ related }: { related: TrendRelatedDTO[] }) {
   const { t } = useTranslation();
   const router = useRouter();
   if (related.length === 0) return null;
-  return (
-    <BaseWidget title={t('trend.topic.related', { defaultValue: 'Relacionados' })} divider>
-      <View className="gap-2">
-        {related.map((item) => (
-          <TouchableOpacity
-            key={item.term}
-            accessibilityRole="link"
-            onPress={() => router.push(`/t/${encodeURIComponent(item.term)}`)}
-          >
-            <Text style={textStyles.name} numberOfLines={1}>
-              {item.displayName ?? item.term}
-            </Text>
-            <Text style={textStyles.quiet}>
-              {t('trend.topic.relatedPosts', {
-                count: item.volume,
-                defaultValue: '{{count}} publicaciones',
-              })}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </BaseWidget>
+  return toElement(
+    BaseWidget({
+      children: Embed(
+        <View className="gap-2">
+          {related.map((item) => (
+            <TouchableOpacity
+              key={item.term}
+              accessibilityRole="link"
+              onPress={() => router.push(`/t/${encodeURIComponent(item.term)}`)}
+            >
+              <Text style={textStyles.name} numberOfLines={1}>
+                {item.displayName ?? item.term}
+              </Text>
+              <Text style={textStyles.quiet}>
+                {t('trend.topic.relatedPosts', {
+                  count: item.volume,
+                  defaultValue: '{{count}} publicaciones',
+                })}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>,
+      ),
+      title: t('trend.topic.related', { defaultValue: 'Relacionados' }),
+      divider: true,
+    }),
   );
 }
 

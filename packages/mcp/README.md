@@ -95,7 +95,7 @@ The four external connection-management tools (`whoami`, `list-accounts`,
 `link-account`, `switch-account`) remain MCP-only; a native agent never gains
 OAuth bundle administration through a Mention content grant.
 
-## MCP tools (97 total)
+## MCP tools (103 total)
 
 ### Accounts (auth required)
 
@@ -105,6 +105,30 @@ OAuth bundle administration through a Mention content grant.
 | `list-accounts`  | `GET /mcp/bundles/accounts`    |
 | `link-account`   | `POST /mcp/bundles/link-token` |
 | `switch-account` | `POST /mcp/bundles/active`     |
+
+### Insights (auth required, read-only)
+
+| Tool                   | Backend                                                   | Capability             |
+| ---------------------- | --------------------------------------------------------- | ---------------------- |
+| `get-account-insights` | `GET /statistics/user?days=` (1-366, default 30)          | `social.insights.read` |
+| `get-top-posts`        | `GET /statistics/user?days=&sort=` (`topPosts`, up to 10) | `social.insights.read` |
+| `get-post-insights`    | `GET /statistics/post/:postId`                            | `social.insights.read` |
+| `get-platform-stats`   | `GET /statistics/platform`                                | `social.insights.read` |
+
+The account tools read the active account (`switch-account`); the API takes it
+from the token, so no tool accepts an account id. Impressions are feed views
+counted once per viewer per post per 24 h. A window selects posts created in it,
+and their counts are lifetime totals, not events inside the window. Reach and
+unique viewers are not stored yet and are always `null`.
+
+`get-platform-stats` returns the instance-wide figures `GET /nodeinfo/2.0`
+publishes, from the same caches: Oxy's registered-account total with `computedAt`
+and `stale` (true while Oxy serves its last good count), plus the local public
+post and reply estimates. Aggregates only, no account data.
+
+`social.insights.read` is a new capability. A connection authorized before it
+existed does not carry it and gets `This tool requires: social.insights.read.`
+until the user reconnects Mention; no broader scope stands in for it.
 
 ### Posts (auth required)
 

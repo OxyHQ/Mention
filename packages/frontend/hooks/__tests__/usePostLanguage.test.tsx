@@ -713,7 +713,11 @@ describe('no automatic translation', () => {
     expect(hookSource).not.toMatch(/autoTranslate|queueMicrotask/i);
 
     const settingsSource = fs.readFileSync(
-      path.join(root, 'components/settings/pages/language.tsx'),
+      // Migrated to Bloom, the screen is read from its `.bloom` file.
+      [
+        path.join(root, 'components/settings/pages/language.tsx'),
+        path.join(root, 'components/settings/pages/language.bloom'),
+      ].find((p) => fs.existsSync(p)) as string,
       'utf8',
     );
     expect(settingsSource).not.toMatch(/autoTranslate/i);

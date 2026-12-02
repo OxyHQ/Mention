@@ -11,25 +11,25 @@ export { useProfileScroll } from './hooks/useProfileScroll';
 export { useProfileAccount, useProfileCanonicalHref } from './hooks/useProfileAccount';
 export { useRoutedProfileUsername } from './hooks/useRoutedProfileUsername';
 export { useProfileChrome } from './hooks/useProfileChrome';
-export { ProfileMoreMenu } from './ProfileMoreMenu';
+export { ProfileMoreMenu } from './ProfileMoreMenu.bloom';
 export { useOperatesAccount } from './hooks/useOperatesAccount';
 export { useJustFollowed } from './hooks/useJustFollowed';
 export { useChannelWriters } from './hooks/useChannelWriters';
 
 // Components
-export { ProfileSkeleton } from './ProfileSkeleton';
+export { ProfileSkeleton } from './ProfileSkeleton.bloom';
 export { ProfileShell } from './ProfileShell';
 export { ProfilePageHeader } from './ProfilePageHeader';
-export { ProfileTabBarRow } from './ProfileTabBarRow';
+export { ProfileTabBarRow } from './ProfileTabBarRow.bloom';
 export { ProfileHeader } from './ProfileHeader';
-export { ChannelHeader, ChannelActions } from './ChannelHeader';
+export { ChannelHeader, ChannelActions } from './ChannelHeader.bloom';
 export { ProfileStats } from './ProfileStats';
-export { ProfileMeta } from './ProfileMeta';
+export { ProfileMeta } from './ProfileMeta.bloom';
 export { ProfileCommunities } from './ProfileCommunities';
 export { ProfileTabs } from './ProfileTabs';
-export { ProfileWriters } from './ProfileWriters';
-export { PrivateBadge } from './PrivateBadge';
-export { AccountCategoryLine } from './AccountCategoryLine';
+export { ProfileWriters } from './ProfileWriters.bloom';
+export { PrivateBadge } from './PrivateBadge.bloom';
+export { AccountCategoryLine } from './AccountCategoryLine.bloom';
 export { ProfileContent } from './ProfileContent';
 
 // Re-export existing components

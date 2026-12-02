@@ -286,7 +286,8 @@ current rules.
   `QUALITY_ACCOUNT_REVIEW=false` stops it.
 - **`quality_signals`** holds revocable outside judgements (`jury`, `viewer`).
   [Jury decisions](./moderation-crowdsource.md#jury-decisions-as-quality-signals)
-  write the first; nothing writes the second yet.
+  write the first; [show less like this](#show-less-like-this-quality_feedback)
+  the second.
 - Who reads them: [consulting the evidence](#consulting-the-evidence-quality_signals).
 
 Writes wait 30 s in memory, are compared with what is held, and are dropped
@@ -384,6 +385,67 @@ and rests that task's reads, longer each time in a row.
 **Switching.** As `QUALITY_STORE`: set the repository variable `QUALITY_SIGNALS`
 and redeploy the backend configuration. There is little to consult unless
 `QUALITY_STORE` has been writing.
+
+### Show less like this (`QUALITY_FEEDBACK`)
+
+The app offers it in a post's menu on the recommendation feeds
+(`RECOMMENDATION_FEED_SOURCES`), for another account's public post. It keeps one
+`viewer` signal per reader and post
+(`packages/backend/src/services/quality/store/viewerSignals.ts`); a repost's
+signal is about the post it carries.
+
+| Value           | The app                                | The reader's recommendations                     |
+| --------------- | -------------------------------------- | ------------------------------------------------ |
+| `off` (default) | does not offer it                      | nothing is read; listing and undo still answer   |
+| `shadow`        | does not offer it; the API still keeps | unchanged; kept taps counted (`source="viewer"`) |
+| `enforce`       | offers it                              | changed as below                                 |
+
+`shadow` measures what the taps already kept would change (and whatever another
+client sends). The app is told to offer the button only under `enforce`: one that
+says "got it" and changes nothing is not offered.
+
+**Undo.** The toast offers it at once. Settings, For You lists every post the
+reader still has a standing tap on (`GET /posts/less-like-this/mine`), each with
+an undo, including one that is gone or no longer readable.
+
+Under `enforce`, in
+`packages/backend/src/mtn/feed/recommendation/viewerPreference.ts`:
+
+- the post, and a repost of it, leave that reader's recommendation feeds, their
+  thread context included;
+- its author ranks lower for them (weight 0.5, then 0.25 from a second post of
+  theirs), and a primary topic (0.7) once they said it about three posts of it;
+  neither removes anything;
+- an account they follow, subscribe to or list, and their communities, are never
+  weighed. A relationship the app only learned from their activity is;
+- taps older than 90 days say nothing; the newest 200 are read.
+
+Nothing is written into the learned behaviour: the preference is derived from the
+standing signals on every page, so an undo restores it exactly. A ranked session
+weighs the posts it already holds from its next page. The popular fallback, which
+pages on its own cursor, moves a lowered post to the end of the page it was read
+on, so none is skipped.
+
+**Brigading.** A viewer signal changes the feeds of the person who gave it and of
+nobody else: no consumer reads another person's, the jury rulings read excludes
+them, and they reach no account note, so any number of taps costs an author
+nothing with anyone else. `quality_viewer_signal_total{op="say",people}` measures
+how many people stand behind one post. A shared rule would need that evidence, a
+threshold, and defences against new and coordinated accounts; there is none.
+
+**Cost.** One read per recommendation request of a signed-in reader: their signals
+off `quality_signals_actor_idx`, joined to `posts` by primary key, 500 ms
+timeout, fail-open. A failed read rests that reader's preference for a minute;
+five different readers failing, with none answering in between, rest the task's
+reads with backoff.
+Writes are limited to 30 a minute per account.
+
+**Retention.** A `viewer` signal untouched for 90 days says nothing and is swept
+by the expiry job (`sweepExpiredViewerSignals`, `packages/backend/src/db/expiry.ts`),
+in bounded batches; it walks the table, and rests a day once drained. Jury rulings
+are not swept.
+
+These weights are first values, not measured against any label.
 
 ## Read-Surface Safety Gating
 
@@ -492,6 +554,10 @@ scores. Pre-scored sources retain their own score order.
 - Surface-aware engagement: likes/saves/boosts from the Videos feed dampen
   author affinity but boost topic + post-type affinity. `Like.source` is
   persisted.
+- For You and Videos rank topic affinity by the strongest matching learned
+  topic or hashtag. Topic IDs and legacy names can both match. A match provides
+  a bounded lift, so repeated tags and duplicate classification evidence
+  cannot accumulate extra weight.
 - `userBehavior` context is loaded in `feed.controller` on every ForYou
   request — affinity and preferred-topic signals were dead without it.
 - Viewer languages: `loadViewerLanguages` (`utils/viewerLanguage.ts`) reads
@@ -528,6 +594,23 @@ translates on its own, and an edit drops them.
 The language filter describes the post text, not speech or text embedded inside
 video frames. Mention does not transcribe audio or OCR video as part of feed
 selection.
+
+### Watch and Clips
+
+The Watch shelf uses the open post's classified topics, hashtags, and author
+to retrieve and rank related landscape videos inside a bounded recent media
+window. General landscape videos can fill the page when related inventory is
+sparse or the contextual query times out. The feed applies the viewer's
+language and recommendation eligibility and checks permission to read the
+anchor before retrieving suggestions. Contextual ranking uses public,
+published anchor metadata. A shelf request returns one page.
+
+Watch and Clips report foreground playback summaries separately from viewport
+dwell. Watch measures playback while its detail page is focused. Clips measures
+clips shown in its feeds. A summary includes active time and first-pass progress
+through the media. Use reported exposures as the denominator for qualified
+plays, completion, and early swipes in Clips. Compare the rates within each
+duration band. Playback summaries update aggregate telemetry only.
 
 ### The Videos lanes with a reader language
 

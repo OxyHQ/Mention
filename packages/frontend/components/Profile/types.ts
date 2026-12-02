@@ -1,7 +1,6 @@
 import type { ViewStyle, TextStyle, StyleProp } from 'react-native';
 import type { Href } from '@/lib/navigation/router';
 import type { AccountKind } from '@oxy.so/core';
-import type { TrustLevel } from '@oxy.so/contracts';
 import type { ProfileData } from '@/hooks/useProfileData';
 
 /**
@@ -362,11 +361,11 @@ export interface UserNameProps {
   name?: string | null;
   handle?: string | null;
   /**
-   * The account's reputation level (0..4). 0 or absent draws no badge; 1..4 draw
-   * Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * The account's reputation percentage (0..100). 0 or absent draws no badge;
+   * 1..100 draw Bloom's `TrustBadge`. It is derived from reputation alone, so the old
    * `verified` flag no longer decides anything here.
    */
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   isFederated?: boolean;
   /**
    * The account's Oxy kind. Passed alongside `isFederated` so the identity
@@ -452,7 +451,7 @@ export interface ProfileHeaderBaseProps {
  */
 export interface ChannelHeaderProps extends ProfileHeaderBaseProps {
   displayName?: string;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   UserNameComponent: UserNameComponent;
   isPrivate: boolean;
   privacySettings?: ProfileData['privacy'];
@@ -500,6 +499,20 @@ export interface ProfileStatsProps {
   /** A community's followers are its MEMBERS, and the stat says so. */
   accountKind?: AccountKind;
   postsCount: number;
+  createdAt?: string;
+  aboutHref: Href | null;
+  /**
+   * Where the follow-graph stats lead. Passed in rather than built from a handle
+   * because the two URL families answer it differently, and a stat row is the
+   * wrong place to know which family it is on. `null` renders the count without
+   * making it a link.
+   */
+  followingHref: Href | null;
+  followersHref: Href | null;
+  onPostsPress: () => void;
+}
+
+export interface ProfileActivityStatsProps {
   boostsCount: number;
   repliesCount: number;
   /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
@@ -512,15 +525,6 @@ export interface ProfileStatsProps {
    * disagree.
    */
   showReplies?: boolean;
-  /**
-   * Where the follow-graph stats lead. Passed in rather than built from a handle
-   * because the two URL families answer it differently, and a stat row is the
-   * wrong place to know which family it is on. `null` renders the count without
-   * making it a link.
-   */
-  followingHref: Href | null;
-  followersHref: Href | null;
-  onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
 }
@@ -622,7 +626,7 @@ export interface ProfileContentProps {
    * part that genuinely does not care.
    */
   identity: React.ReactNode;
-  /** Whether the replies stat is shown; see {@link ProfileStatsProps.showReplies}. */
+  /** Whether the replies stat is shown; see {@link ProfileActivityStatsProps.showReplies}. */
   showReplies: boolean;
   aboutHref: Href | null;
   followingHref: Href | null;

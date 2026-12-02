@@ -3,7 +3,8 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { HydratedPost } from '@mention/shared-types';
 import { scheduledPostFixture } from '@/__fixtures__/scheduledPost';
-import ScheduledPostsList from '../ScheduledPostsList';
+import { ScheduledPostsList, type ScheduledPostsListProps } from '../ScheduledPostsList.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * Two properties matter on this row and neither is visible from reading it:
@@ -43,6 +44,7 @@ jest.mock('@/lib/i18n', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -55,9 +57,16 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiArrowRightSLine: () => null,
   RiCalendarLine: () => null,
   RiDeleteBinLine: () => null,
@@ -65,7 +74,10 @@ jest.mock('@oxy.so/bloom/icons', () => ({
   RiImageLine: () => null,
   RiListCheck3: () => null,
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('@/utils/alerts', () => ({
   confirmDialog: (...args: unknown[]) => mockConfirm(...args),
 }));
@@ -88,20 +100,22 @@ function post(overrides: Parameters<typeof scheduledPostFixture>[0] = {}): Hydra
   return scheduledPostFixture({ scheduledFor: SCHEDULED_AT, ...overrides });
 }
 
-function renderList(overrides: Partial<React.ComponentProps<typeof ScheduledPostsList>> = {}) {
+function renderList(overrides: Partial<ScheduledPostsListProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ScheduledPostsList
-        posts={[post()]}
-        isLoading={false}
-        isError={false}
-        onRetry={() => {}}
-        onPreview={() => {}}
-        onEdit={() => {}}
-        onCancel={async () => {}}
-        {...overrides}
-      />,
+      toElement(
+        ScheduledPostsList({
+          posts: [post()],
+          isLoading: false,
+          isError: false,
+          onRetry: () => {},
+          onPreview: () => {},
+          onEdit: () => {},
+          onCancel: async () => {},
+          ...overrides,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('ScheduledPostsList failed to render');

@@ -1,19 +1,21 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { useAuth, OxyAuthPrompt } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import type { HydratedPost } from '@mention/shared-types';
 import { insightsService } from '@/services/insightsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { usePostsStore } from '@/stores/postsStore';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import {
   loadInsightsScreens,
   loadWeeklyRecapContent,
 } from '@/components/insights/loadInsightsScreens';
 import { lazy, Suspense, useEffect } from 'react';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // The recap draws with the chart cards, which load with every insights surface
 // in one chunk (`components/insights/insightsScreens`), never at startup. The
@@ -47,7 +49,13 @@ export default function WeeklyRecapScreen() {
     queryFn: () => insightsService.getWeeklySummary(),
     retry: false,
   });
-  const content = data ? <WeeklyRecapContent {...data} summary={summary?.summary ?? null} /> : null;
+  const content = data ? (
+    <WeeklyRecapContent {...data} summary={summary?.summary ?? null} />
+  ) : (
+    toElement(
+      EmptyState({ illustration: 'analytics', title: t('insights.weeklyRecap.noDataAvailable') }),
+    )
+  );
   return (
     <Screen
       header={
@@ -62,22 +70,25 @@ export default function WeeklyRecapScreen() {
           <InsightsSkeleton />
         </ScreenScrollView>
       ) : !canUsePrivateApi ? (
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="analytics"
           label={t('insights.signInRequired')}
           description={t('insights.signInRequiredDesc')}
         />
       ) : isError ? (
-        <EmptyState
-          error={{
-            title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
-            message: t('insights.unavailable.message', {
-              defaultValue: 'These insights could not be loaded. Please try again.',
-            }),
-            onRetry: async () => {
-              await refetch();
+        toElement(
+          EmptyState({
+            error: {
+              title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
+              message: t('insights.unavailable.message', {
+                defaultValue: 'These insights could not be loaded. Please try again.',
+              }),
+              onRetry: async () => {
+                await refetch();
+              },
             },
-          }}
-        />
+          }),
+        )
       ) : (
         <ScreenScrollView>
           <Suspense fallback={<InsightsSkeleton />}>{content}</Suspense>

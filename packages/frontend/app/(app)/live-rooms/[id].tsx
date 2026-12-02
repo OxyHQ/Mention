@@ -5,7 +5,7 @@ import { View, Text } from 'react-native';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useEntities } from '@oxy.so/bloom-data';
 import { User as UserRecord } from '@oxy.so/services/ui/client';
-import type { OxyServices, User } from '@oxy.so/core';
+import type { OxyServices } from '@oxy.so/core';
 import { toast } from '@oxy.so/bloom/toast';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { AvatarGroup, type AvatarGroupItem } from '@oxy.so/bloom/avatar-group';
@@ -32,7 +32,7 @@ import { PageFooter } from '@oxy.so/bloom/page-footer';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView, useScreenBack } from '@oxy.so/bloom/screen';
 import { Text as BloomText } from '@oxy.so/bloom/typography';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { SEO } from '@/components/SEO';
 
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
@@ -54,6 +54,7 @@ import { LIVE_INDICATOR_COLOR } from '@/styles/colors';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles(() => ({
   rowTitle: { fontSize: 16, lineHeight: 24, fontWeight: '600' },
@@ -398,15 +399,19 @@ const RoomDetailScreen = () => {
           {loading ? (
             <DetailSkeleton />
           ) : !room ? (
-            <EmptyState
-              error={{
-                title: t('agora.roomUnavailableTitle', { defaultValue: "Couldn't load this room" }),
-                message: t('agora.roomUnavailableMessage', {
-                  defaultValue: 'The room may have ended, or your connection dropped.',
-                }),
-                onRetry: loadRoom,
-              }}
-            />
+            toElement(
+              EmptyState({
+                error: {
+                  title: t('agora.roomUnavailableTitle', {
+                    defaultValue: "Couldn't load this room",
+                  }),
+                  message: t('agora.roomUnavailableMessage', {
+                    defaultValue: 'The room may have ended, or your connection dropped.',
+                  }),
+                  onRetry: loadRoom,
+                },
+              }),
+            )
           ) : (
             <>
               {/* Status */}
@@ -467,7 +472,13 @@ const RoomDetailScreen = () => {
                     onPressItem={(item) => openRoomMember(router, item)}
                   />
                 ) : (
-                  <Text className="text-sm text-muted-foreground">No participants yet</Text>
+                  toElement(
+                    EmptyState({
+                      compact: true,
+                      illustration: 'people',
+                      title: t('agora.noParticipants'),
+                    }),
+                  )
                 )}
               </View>
 

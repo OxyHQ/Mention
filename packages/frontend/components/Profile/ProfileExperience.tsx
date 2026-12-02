@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { experienceService } from '@/services/experienceService';
 import { useState } from 'react';
@@ -15,6 +16,7 @@ import type { Organization, SafetyOrganizationIdentity } from '@oxy.so/contracts
 import { useSupervisionState } from '@/hooks/useSupervisionState';
 import { ExperienceEditor } from './ExperienceEditor';
 import { experienceMonthLabel, experienceMonths, groupExperience } from './experiencePresentation';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 function CompanyLogo({
   company,
@@ -237,14 +239,15 @@ export function ProfileExperience({
           </Button>
         </View>
       ) : !query.data?.length ? (
-        <View className="py-10 gap-2">
-          <Text className="text-foreground text-lg font-semibold text-center">
-            {t('profile.experience.empty')}
-          </Text>
-          <Text className="text-muted-foreground text-center">
-            {t(canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor')}
-          </Text>
-        </View>
+        toElement(
+          EmptyState({
+            illustration: 'work',
+            title: t('profile.experience.empty'),
+            subtitle: t(
+              canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor',
+            ),
+          }),
+        )
       ) : (
         groupExperience(displayEntries).map((group, index, groups) => (
           <View

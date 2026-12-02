@@ -5,7 +5,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import VideoPosterCell from '@/components/common/VideoPosterCell';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { Link, useRouter } from '@/lib/navigation/router';
@@ -22,6 +22,7 @@ import { videoPublicationDate, videoViewCount } from '@/components/videos/videoM
 import { useProfileMediaFeed } from './useProfileMediaFeed';
 import { ProfileGridList, type ProfileGridEntry } from './ProfileGridList';
 import type { ProfileGridLayout } from './ProfileGridList.types';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface VideosGridProps {
   userId?: string;
@@ -158,11 +159,13 @@ export default function VideosGrid({
   const emptyContent = isLoading ? (
     <MediaGridSkeleton />
   ) : videos.length === 0 ? (
-    <EmptyState
-      title={t('profile.videos.empty.title', { defaultValue: 'No videos yet' })}
-      sticker="profileVideos"
-      containerStyle={{ flex: 1 }}
-    />
+    toElement(
+      EmptyState({
+        title: t('profile.videos.empty.title', { defaultValue: 'No videos yet' }),
+        illustration: 'media',
+        containerStyle: { flex: 1 },
+      }),
+    )
   ) : null;
   const gridHeader = isOwnProfile ? (
     <View className="items-end px-3 py-3">

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -16,6 +17,7 @@ import { Muted } from '@oxy.so/bloom/typography';
 import type { TopicData } from '@oxy.so/core';
 import { resolveFollowPrimaryAction, useAuth, useFollowTarget } from '@oxy.so/services/ui/client';
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** How many of the chosen topics are asked for related ones, and how many chips that adds. */
 const MAX_RELATED_SEEDS = 5;
@@ -112,19 +114,19 @@ export function TopicPicker({ query }: { query: string }) {
   }
 
   if (topics.length === 0) {
-    return (
-      <View className="px-4 py-4">
-        <Muted>
-          {trimmedQuery.length > 0
-            ? t('settings.interests.noMatches', {
-                query: trimmedQuery,
-                defaultValue: 'No topics match “{{query}}”.',
-              })
-            : t('settings.interests.noTopics', {
-                defaultValue: 'No topics are available yet.',
-              })}
-        </Muted>
-      </View>
+    return toElement(
+      EmptyState({
+        compact: true,
+        illustration: trimmedQuery ? 'search' : 'discover',
+        title: trimmedQuery
+          ? t('settings.interests.noMatches', {
+              query: trimmedQuery,
+              defaultValue: 'No topics match “{{query}}”.',
+            })
+          : t('settings.interests.noTopics', {
+              defaultValue: 'No topics are available yet.',
+            }),
+      }),
     );
   }
 

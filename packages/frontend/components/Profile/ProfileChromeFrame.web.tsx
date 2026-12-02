@@ -6,9 +6,9 @@ import { RouterTabs, type RouterTabItem } from '@oxy.so/bloom/tabs/expo-router';
 
 import { profileTabsOffset } from './ProfilePageHeader';
 import { ProfileShell } from './ProfileShell';
-import { ConnectionsHeader } from './ConnectionsHeader';
+import { ConnectionsHeader } from './ConnectionsHeader.bloom';
 import { PageHeader } from '@oxy.so/bloom/page-header';
-import { ProfileTabBarRow } from './ProfileTabBarRow';
+import { ProfileTabBarRow } from './ProfileTabBarRow.bloom';
 import { usePersonProfileView } from './hooks/usePersonProfileView';
 import { useRoutedProfileUsername } from './hooks/useRoutedProfileUsername';
 import {
@@ -19,6 +19,7 @@ import {
 import { useSupervisionState } from '@/hooks/useSupervisionState';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import type { ProfileChromeFrameProps, ProfileTabDescriptor } from './types';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * The `[username]` layout's body — WEB, where it owns the profile chrome.
@@ -143,20 +144,24 @@ export default function ProfileChromeFrame({ children }: ProfileChromeFrameProps
   // navigator invariant above.
   const loading = view.loading || view.canonicalHref !== null;
 
-  const tabBar = (
-    <ProfileTabBarRow>
-      <RouterTabs
-        items={items}
-        // The profile strip is itself horizontally scrollable — nine static tabs
-        // plus one per lane — so a horizontal pan here means "scroll the strip",
-        // and a swipe-to-change-tab gesture would take that drag away from it.
-        swipeEnabled={false}
-        // Re-tapping the tab you are on conventionally means "back to the top",
-        // and here that is the top of the CONTENT rather than of the document —
-        // the same place the stats row jumps to, so the two agree.
-        onReselect={() => view.chrome.scrollToContent(profileTabsOffset(view.chrome.contentHeight))}
-      />
-    </ProfileTabBarRow>
+  const tabBar = toElement(
+    ProfileTabBarRow({
+      children: Embed(
+        <RouterTabs
+          items={items}
+          // The profile strip is itself horizontally scrollable — nine static tabs
+          // plus one per lane — so a horizontal pan here means "scroll the strip",
+          // and a swipe-to-change-tab gesture would take that drag away from it.
+          swipeEnabled={false}
+          // Re-tapping the tab you are on conventionally means "back to the top",
+          // and here that is the top of the CONTENT rather than of the document —
+          // the same place the stats row jumps to, so the two agree.
+          onReselect={() =>
+            view.chrome.scrollToContent(profileTabsOffset(view.chrome.contentHeight))
+          }
+        />,
+      ),
+    }),
   );
 
   return (
@@ -167,7 +172,9 @@ export default function ProfileChromeFrame({ children }: ProfileChromeFrameProps
           active={active}
           routeHeader={
             connectionTab && canShowSupervisedHeader ? (
-              <ConnectionsHeader username={routedUsername} profileData={view.accountProfile} />
+              toElement(
+                ConnectionsHeader({ username: routedUsername, profileData: view.accountProfile }),
+              )
             ) : pathname?.endsWith('/about') && canShowSupervisedHeader ? (
               <PageHeader
                 title={t('profile.about.title', { defaultValue: 'About' })}

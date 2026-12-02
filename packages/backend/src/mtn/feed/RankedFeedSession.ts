@@ -1,5 +1,5 @@
 import { MtnConfig } from '@mention/shared-types';
-import { EXPLORE_RANKING_VERSION } from './CursorBuilder';
+import { DEFAULT_RANKING_VERSION, rankingVersionFor } from './CursorBuilder';
 import { createHash, randomUUID } from 'node:crypto';
 import { getRedisClient } from '../../utils/redis';
 import { withRedisFallback } from '../../utils/redisHelpers';
@@ -64,11 +64,12 @@ export function rankedSessionBinding(
   ctx: FeedEngineContext,
   limit: number,
 ): string {
+  const scoreRevision = rankingVersionFor(definition);
   return createHash('sha256')
     .update(
       JSON.stringify({
         definition,
-        ...(definition.id === 'explore' ? { scoreRevision: EXPLORE_RANKING_VERSION } : {}),
+        ...(scoreRevision !== DEFAULT_RANKING_VERSION ? { scoreRevision } : {}),
         // A changed (or switched-off) quality rule changes what a session may hold.
         ...(definition.execution?.recommendation
           ? { recommendationPolicy: MtnConfig.feed.recommendationQuality }
