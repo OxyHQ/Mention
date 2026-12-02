@@ -406,12 +406,13 @@ struct PostMuteButton: View, Equatable {
 /// looping while it is on screen, its poster until the first frame.
 /// The hairline rule inside a picture's or a video's corners (Bloom's MediaInsetBorder, which the
 /// Kotlin backend doesn't draw yet): the border colour at 60%, over the media (it has no press: the media's own is around it).
+/// The colour carries the 60%, not the view: a view's opacity is an offscreen layer on Android, one
+/// per picture in the feed.
 struct PostInsetRule: View {
   var body: some View {
     VStack(spacing: .none) {}
-    .border(.border, .hairline)
+    .border("border/60", .hairline)
     .corner("15")
-    .opacity("60")
     .position({ top: "none", bottom: "none", leading: "none", trailing: "none" })
   }
 }
@@ -841,9 +842,9 @@ struct PostEventCard: View, Equatable {
             Text(event.year)
             .font("2xs")
             .weight(.medium)
-            .foregroundStyle(.white)
-            // `opacity-90` is the text's, not its colour's.
-            .opacity("90")
+            // `opacity-90` (the TSX's is the text's; one colour, so the same pixels, with no
+            // offscreen layer on Android).
+            .foregroundStyle(.white.opacity(0.9))
             .padding(.top, "2xs")
           }
         }
