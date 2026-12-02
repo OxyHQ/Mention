@@ -62,6 +62,12 @@ async function expectPinnedPaint(control: Locator) {
   expect(geometry?.hasOpaqueBackground).toBe(true);
 }
 
+async function expectSearchFieldAboveTabs(field: Locator, tabs: Locator) {
+  const [fieldBox, tabsBox] = await Promise.all([field.boundingBox(), tabs.boundingBox()]);
+  if (!fieldBox || !tabsBox) throw new Error('Search field or tabs have no bounds');
+  expect(fieldBox.y + fieldBox.height).toBeLessThan(tabsBox.y);
+}
+
 for (const width of [390, 1440]) {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`search header and tabs remain painted while scrolling at ${width}px in ${colorScheme}`, async ({
@@ -73,7 +79,15 @@ for (const width of [390, 1440]) {
       await page.goto('/search?q=sticky');
       const search = page.getByPlaceholder('Search...', { exact: true });
       const tabs = page.getByRole('tablist');
+      const title = page.getByTestId('search-page-header');
+      const tabsFill = page.getByTestId('search-tabs-dock-fill');
       await expect(search).toHaveValue('sticky');
+      await expect(title).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(page.getByTestId('search-field-row')).toHaveCSS(
+        'background-color',
+        'rgba(0, 0, 0, 0)',
+      );
+      await expect(tabsFill).toHaveCSS('opacity', '0');
       await expect(page.getByText('Search for "sticky"', { exact: true })).toHaveCount(0);
       await expect(
         page.getByRole('button', { name: /Search sticky person 0/ }).first(),
@@ -83,12 +97,20 @@ for (const width of [390, 1440]) {
         .toBeGreaterThan(1600);
       await page.evaluate(() => window.scrollTo(0, 700));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
-      await expectPinnedPaint(search);
       await expectPinnedPaint(tabs);
-      const title = page.getByTestId('search-page-header');
+      await expect(tabsFill).toHaveCSS('opacity', '1');
+      const titleFill = page.getByTestId('search-page-header-docked-fill');
+      const titleFillColor = await titleFill.evaluate(
+        (node) => getComputedStyle(node).backgroundColor,
+      );
+      await expect(tabsFill).toHaveCSS('background-color', titleFillColor);
       await expect(title).toBeVisible();
       expect((await title.boundingBox())?.y).toBeGreaterThanOrEqual(0);
       expect((await title.boundingBox())?.y).toBeLessThan(100);
+      await expectSearchFieldAboveTabs(search, tabs);
+      const [titleBox, tabsBox] = await Promise.all([title.boundingBox(), tabs.boundingBox()]);
+      if (!titleBox || !tabsBox) throw new Error('Search header or tabs have no bounds');
+      expect(Math.abs(titleBox.y + titleBox.height - tabsBox.y)).toBeLessThanOrEqual(1);
       await tabs.getByRole('tab', { name: 'Users', exact: true }).click();
       await expect(tabs.getByRole('tab', { name: 'Users', exact: true })).toHaveAttribute(
         'aria-selected',
@@ -184,8 +206,8 @@ test('search header stays painted within the Deck column', async ({ page, candid
     element.scrollTop = 700;
   });
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(500);
-  await expectPinnedPaint(search);
   await expectPinnedPaint(tabs);
+  await expectSearchFieldAboveTabs(search, tabs);
   await tabs.getByRole('tab', { name: 'Users', exact: true }).click();
   await expect(tabs.getByRole('tab', { name: 'Users', exact: true })).toHaveAttribute(
     'aria-selected',
@@ -194,7 +216,7 @@ test('search header stays painted within the Deck column', async ({ page, candid
   expect(candidate.scriptErrors).toEqual([]);
 });
 
-test('starter pack results keep the same horizontal gutter as their panel', async ({
+test('starter pack results use the full panel width like other search rows', async ({
   page,
   candidate,
 }) => {
@@ -221,6 +243,6 @@ test('starter pack results keep the same horizontal gutter as their panel', asyn
   expect(cardBox).not.toBeNull();
   expect(panelBox).not.toBeNull();
   if (!cardBox || !panelBox) throw new Error('The pack or its panel has no bounds');
-  expect(cardBox.x - panelBox.x).toBeGreaterThanOrEqual(10);
-  expect(panelBox.x + panelBox.width - cardBox.x - cardBox.width).toBeGreaterThanOrEqual(10);
+  expect(Math.abs(cardBox.x - panelBox.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(cardBox.width - panelBox.width)).toBeLessThanOrEqual(1);
 });

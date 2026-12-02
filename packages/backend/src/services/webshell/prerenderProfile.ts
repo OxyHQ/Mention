@@ -117,11 +117,7 @@ export function prerenderProfile(
       posts: design.posts,
       reposts: design.reposts,
       replies: design.replies,
-      // Only earned reputation is a number worth showing: zero is "none yet".
-      reputation:
-        profile.reputationTotal && profile.reputationTotal > 0
-          ? profile.reputationTotal
-          : undefined,
+      reputation: profile.reputationTotal,
     },
     links: (profile.links ?? [])
       .filter((url) => /^https?:\/\//i.test(url))
@@ -143,9 +139,8 @@ export function prerenderProfile(
 }
 
 function stat(value: number | undefined, label: string): string {
-  return typeof value === 'number' && value >= 0
-    ? `<span class="mp-stat"><b>${value}</b> ${label}</span>`
-    : '';
+  const display = typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : '—';
+  return `<span class="mp-stat"><b>${display}</b> ${label}</span>`;
 }
 
 /** The tabs the app's strip shows, in its order. */
@@ -169,9 +164,8 @@ export function renderPrerenderProfile(page: PrerenderProfile, profilePath: stri
         `${escapeHtml(link.title)} &#8599;</a>`,
     )
     .join('');
-  const joined = page.joined
-    ? `<p class="mp-joined">Joined ${escapeHtml(JOINED_FORMAT.format(new Date(page.joined)))}</p>`
-    : '';
+  const joinedTimestamp = page.joined ? Date.parse(page.joined) : NaN;
+  const joined = Number.isFinite(joinedTimestamp) ? JOINED_FORMAT.format(joinedTimestamp) : '—';
   return (
     `<div id="${PRERENDER_ELEMENT_ID}" data-mention-prerender${page.preset ? ` data-palette="${escapeHtml(page.preset)}"` : ''}>` +
     `<header class="mp-pf-bar"><a class="mp-pf-back" href="/" aria-label="Mention">&#8592;</a></header>` +
@@ -183,7 +177,7 @@ export function renderPrerenderProfile(page: PrerenderProfile, profilePath: stri
     `<p class="mp-stats">${stat(page.counts.following, 'Following')}${stat(page.counts.followers, 'Followers')}${stat(page.counts.posts, 'Posts')}${stat(page.counts.reposts, 'Reposts')}</p>` +
     `<p class="mp-stats">${stat(page.counts.replies, 'Replies')}${stat(page.counts.reputation, 'Reputation')}</p>` +
     (links ? `<div class="mp-chips">${links}</div>` : '') +
-    joined +
+    `<p class="mp-joined">Joined ${escapeHtml(joined)}</p>` +
     `</div>` +
     `<nav class="mp-tabs" aria-label="Profile">${TABS.map((tab, index) => `<span${index === 0 ? ' class="mp-tab-on"' : ''}>${tab}</span>`).join('')}</nav>` +
     `</main></div>`

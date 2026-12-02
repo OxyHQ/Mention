@@ -26,7 +26,7 @@ interface PublicProfileDesignResponse {
   repliesCount?: number;
   /**
    * Oxy's public reputation total, beside the counts so the profile's stats
-   * arrive together. Omitted when there is none yet or Oxy did not answer.
+   * arrive together. Omitted when Oxy did not supply a total.
    */
   reputationTotal?: number;
   profileHeaderImage?: string;

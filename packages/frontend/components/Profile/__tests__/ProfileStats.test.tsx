@@ -1,6 +1,6 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { ProfileActivityStats, ProfileStats } from '../ProfileStats';
+import { ProfileStats } from '../ProfileStats';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -14,9 +14,6 @@ const BASE_PROPS: React.ComponentProps<typeof ProfileStats> = {
   followingHref: null,
   followersHref: null,
   onPostsPress: jest.fn(),
-};
-
-const ACTIVITY_PROPS: React.ComponentProps<typeof ProfileActivityStats> = {
   boostsCount: 4,
   repliesCount: 5,
   onRepostsPress: jest.fn(),
@@ -38,55 +35,77 @@ async function renderedText(element: React.ReactElement): Promise<string[]> {
 
 describe('ProfileStats reputation', () => {
   it('renders a compact Oxy reputation total for people', async () => {
-    const text = await renderedText(
-      <ProfileActivityStats {...ACTIVITY_PROPS} reputationTotal={1234} />,
-    );
+    const text = await renderedText(<ProfileStats {...BASE_PROPS} reputationTotal={1234} />);
 
     expect(text).toContain('1.2K');
     expect(text).toContain('profile.stats.reputation');
   });
 
-  it('shows nothing for zero or unknown reputation instead of a placeholder', async () => {
-    for (const reputationTotal of [0, undefined]) {
-      const text = await renderedText(
-        <ProfileActivityStats {...ACTIVITY_PROPS} reputationTotal={reputationTotal} />,
-      );
+  it('keeps reputation and replies visible on channels with missing totals', async () => {
+    const text = await renderedText(
+      <ProfileStats
+        {...BASE_PROPS}
+        accountKind="channel"
+        canOpenReplies={false}
+        repliesCount={undefined}
+      />,
+    );
 
-      expect(text).not.toContain('--');
-      expect(text).not.toContain('profile.stats.reputation');
-    }
-  });
+    const replies = text.indexOf('profile.stats.replies');
+    expect(replies).toBeGreaterThanOrEqual(0);
+    expect(text[replies + 1]).toBe('—');
 
-  it('does not add a reputation stat for channels', async () => {
-    const text = await renderedText(<ProfileActivityStats {...ACTIVITY_PROPS} />);
-
-    expect(text).not.toContain('profile.stats.reputation');
+    const index = text.indexOf('profile.stats.reputation');
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(text[index + 1]).toBe('—');
   });
 });
 
 describe('ProfileStats follow-graph totals', () => {
-  it('renders a real zero', async () => {
-    const text = await renderedText(<ProfileStats {...BASE_PROPS} followerCount={0} />);
+  it('renders every reported zero under its label', async () => {
+    const text = await renderedText(
+      <ProfileStats
+        {...BASE_PROPS}
+        followerCount={0}
+        followingCount={0}
+        postsCount={0}
+        repliesCount={0}
+        boostsCount={0}
+        reputationTotal={0}
+      />,
+    );
 
-    expect(text).toContain('0');
-    expect(text).toContain('profile.followers');
+    expect(text).toEqual([
+      'profile.followers',
+      '0',
+      'profile.following',
+      '0',
+      'profile.stats.posts',
+      '0',
+      'profile.stats.replies',
+      '0',
+      'profile.stats.reposts',
+      '0',
+      'profile.stats.reputation',
+      '0',
+      'profile.joined',
+      '—',
+    ]);
   });
 
-  it('hides a total that is unknown instead of rendering 0', async () => {
+  it('keeps both follow rows visible when the origin did not report totals', async () => {
     const text = await renderedText(
       <ProfileStats {...BASE_PROPS} followerCount={undefined} followingCount={undefined} />,
     );
 
-    expect(text).not.toContain('profile.followers');
-    expect(text).not.toContain('profile.following');
-    expect(text).toContain('profile.stats.posts');
+    expect(text.slice(0, 4)).toEqual(['profile.followers', '—', 'profile.following', '—']);
   });
 });
 
 describe('ProfileStats join date', () => {
-  it('renders the year below Joined at the end of the main stats', async () => {
+  it('renders every value under its label, including the join year and activity', async () => {
     const text = await renderedText(
-      <ProfileStats {...BASE_PROPS} createdAt="2023-01-01T00:00:00.000Z" />,
+      <ProfileStats {...BASE_PROPS} createdAt="2023-01-01T00:00:00.000Z" reputationTotal={6} />,
     );
 
     expect(text).toEqual([
@@ -96,16 +115,22 @@ describe('ProfileStats join date', () => {
       '1',
       'profile.stats.posts',
       '3',
+      'profile.stats.replies',
+      '5',
+      'profile.stats.reposts',
+      '4',
+      'profile.stats.reputation',
+      '6',
       'profile.joined',
       '2023',
     ]);
   });
 
-  it('omits Joined when the registration date is missing or invalid', async () => {
+  it('keeps Joined visible when the registration date is missing or invalid', async () => {
     for (const createdAt of [undefined, 'not-a-date']) {
       const text = await renderedText(<ProfileStats {...BASE_PROPS} createdAt={createdAt} />);
 
-      expect(text).not.toContain('profile.joined');
+      expect(text.slice(-2)).toEqual(['profile.joined', '—']);
     }
   });
 });

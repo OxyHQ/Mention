@@ -1,23 +1,20 @@
 import { Button } from '@oxy.so/bloom/button';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Text } from '@oxy.so/bloom/typography';
-import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
+import { useTheme } from '@oxy.so/bloom/theme';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from '@/lib/navigation/router';
 import { BaseWidget } from './BaseWidget.bloom';
 import { useTrendsStore } from '@/stores/trendsStore';
+import type { TrendEventSurface } from '@mention/shared-types';
 import type { Trend } from '@/interfaces/Trend';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
 import { TrendItemRow, TrendItemRowSkeleton } from '@/components/trending/TrendItemRow';
 import { toElement } from '@oxy.so/bloom-language/core';
-
-const useTextStyles = createTokenStyles(() => ({
-  trendName: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
-}));
 
 const MAX_TRENDS_DISPLAYED = 5;
 /** Height of the small plain "Show more" button (Bloom `Button size="small"`). */
@@ -27,23 +24,42 @@ const TRENDING_ROUTE = '/explore/trending';
 interface TrendsWidgetProps {
   variant?: 'card' | 'inline';
   divider?: boolean;
+  showAvatars?: boolean;
+  surface?: TrendEventSurface;
+  empty?: ReactNode;
+  renderError?: (retry: () => void) => ReactNode;
 }
 
-export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
-  const textStyles = useTextStyles();
+export function TrendsWidget({
+  variant = 'card',
+  divider,
+  showAvatars,
+  surface = 'widget',
+  empty,
+  renderError,
+}: TrendsWidgetProps) {
   const { t } = useTranslation();
-  const { trends, summary, hasFetched, error, hiddenTrendIds, startPolling, stopPolling } =
-    useTrendsStore(
-      useShallow((state) => ({
-        trends: state.trends,
-        summary: state.summary,
-        hasFetched: state.hasFetched,
-        error: state.error,
-        hiddenTrendIds: state.hiddenTrendIds,
-        startPolling: state.startPolling,
-        stopPolling: state.stopPolling,
-      })),
-    );
+  const {
+    trends,
+    summary,
+    hasFetched,
+    error,
+    hiddenTrendIds,
+    fetchTrends,
+    startPolling,
+    stopPolling,
+  } = useTrendsStore(
+    useShallow((state) => ({
+      trends: state.trends,
+      summary: state.summary,
+      hasFetched: state.hasFetched,
+      error: state.error,
+      hiddenTrendIds: state.hiddenTrendIds,
+      fetchTrends: state.fetchTrends,
+      startPolling: state.startPolling,
+      stopPolling: state.stopPolling,
+    })),
+  );
   const router = useRouter();
   const theme = useTheme();
   const getTrendMenuActions = useTrendItemMenu();
@@ -56,7 +72,8 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
   const { navigateToTrend } = useTrendNavigation();
 
   const visibleTrends = useMemo(
-    () => (trends || []).filter((trend) => !hiddenTrendIds.includes(trend.id)),
+    () =>
+      trends.filter((trend) => !hiddenTrendIds.includes(trend.id)).slice(0, MAX_TRENDS_DISPLAYED),
     [trends, hiddenTrendIds],
   );
 
@@ -70,13 +87,15 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
   const handleTrendPress = useCallback(
     (trend: Trend) => {
       const position = visibleTrends.findIndex((candidate) => candidate.id === trend.id);
-      navigateToTrend(trend, 'widget', position >= 0 ? position + 1 : undefined);
+      navigateToTrend(trend, surface, position >= 0 ? position + 1 : undefined);
     },
-    [navigateToTrend, visibleTrends],
+    [navigateToTrend, surface, visibleTrends],
   );
 
   const hasSettled = hasFetched || error !== null;
-  if (hasSettled && visibleTrends.length === 0) return null;
+  if (hasSettled && visibleTrends.length === 0) {
+    return error ? (renderError?.(() => void fetchTrends()) ?? null) : (empty ?? null);
+  }
 
   // The placeholder has the loaded list's shape — the same five rows and the
   // "Show more" button below them — so the widgets under this one stay put
@@ -102,8 +121,8 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
             {summary}
           </Text>
         ) : null}
-        {visibleTrends.slice(0, MAX_TRENDS_DISPLAYED).map((trend: Trend, index: number) => {
-          const isLast = index === Math.min(visibleTrends.length, MAX_TRENDS_DISPLAYED) - 1;
+        {visibleTrends.map((trend: Trend, index: number) => {
+          const isLast = index === visibleTrends.length - 1;
           return (
             <TrendItemRow
               key={trend.id}
@@ -115,6 +134,7 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
               onPress={handleTrendPress}
               getMenuActions={getTrendMenuActions}
               showBorder={!isLast}
+              showAvatars={showAvatars}
             />
           );
         })}
@@ -133,7 +153,9 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
   if (variant === 'inline') {
     return (
       <View className="px-4 pt-3 pb-2 border-b border-border">
-        <Text style={textStyles.trendName}>{t('discovery.trending')}</Text>
+        <Text variant="title-3-bold" accessibilityRole="header" className="mb-1">
+          {t('discovery.trending')}
+        </Text>
         {content}
       </View>
     );

@@ -41,10 +41,11 @@ import {
 import { searchHashtagsWithCounts } from '../services/search/hashtagSearch';
 import {
   countListMembers,
-  countPackMembers,
   feedLane,
   listLane,
+  loadStarterPackPreviewMembers,
   resolveLaneOwners,
+  resolveOverviewIdentities,
   starterPackLane,
   toFeedPreviews,
   toListPreviews,
@@ -162,14 +163,22 @@ router.get('/overview', async (req: AuthRequest, res: Response) => {
         withStatementTimeout(LANE_STATEMENT_BUDGET_MS, (tx) => starterPackLane(tx, query, limit)),
       ]);
 
-      const owners = await resolveLaneOwners([feeds.rows, packs.rows]);
-      const packMemberCounts = await countPackMembers(packs.rows.map((row) => row.id));
+      const packIds = packs.rows.map((row) => row.id);
+      const packMembers = packIds.length
+        ? await withStatementTimeout(LANE_STATEMENT_BUDGET_MS, (tx) =>
+            loadStarterPackPreviewMembers(tx, packIds),
+          )
+        : undefined;
+      const { owners, members } = await resolveOverviewIdentities(
+        [feeds.rows, packs.rows],
+        packMembers,
+      );
 
       return {
         hashtags: { items: hashtags.results, hasMore: hashtags.hasMore },
         feeds: { items: toFeedPreviews(feeds.rows, owners), hasMore: feeds.hasMore },
         starterPacks: {
-          items: toStarterPackPreviews(packs.rows, owners, packMemberCounts),
+          items: packMembers ? toStarterPackPreviews(packs.rows, owners, packMembers, members) : [],
           hasMore: packs.hasMore,
         },
       };

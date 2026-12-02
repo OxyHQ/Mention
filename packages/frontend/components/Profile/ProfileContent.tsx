@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
-import { ProfileActivityStats, ProfileStats } from './ProfileStats';
+import { ProfileStats } from './ProfileStats';
 import { ProfileMeta } from './ProfileMeta.bloom';
 import { ProfileLinkChips } from './ProfileLinkChips';
 import { ProfileMedia } from './ProfileMedia';
@@ -37,7 +37,7 @@ export const ProfileContent = memo(function ProfileContent({
   reputationTotal,
   profileHandle,
   identity,
-  showReplies,
+  canOpenReplies,
   aboutHref,
   followingHref,
   followersHref,
@@ -80,12 +80,18 @@ export const ProfileContent = memo(function ProfileContent({
           followingCount={followingCount}
           followerCount={followerCount}
           accountKind={profileData.kind}
-          postsCount={profileData.postsCount ?? 0}
+          postsCount={profileData.postsCount}
           createdAt={profileData.createdAt}
           aboutHref={aboutHref}
           followingHref={followingHref}
           followersHref={followersHref}
           onPostsPress={onPostsPress}
+          boostsCount={profileData.boostsCount}
+          repliesCount={profileData.repliesCount}
+          reputationTotal={reputationTotal}
+          canOpenReplies={canOpenReplies}
+          onRepostsPress={onRepostsPress}
+          onRepliesPress={onRepliesPress}
         />
       )}
 
@@ -129,16 +135,6 @@ export const ProfileContent = memo(function ProfileContent({
         }),
       )}
 
-      {showStats && (
-        <ProfileActivityStats
-          boostsCount={profileData.boostsCount ?? 0}
-          repliesCount={profileData.repliesCount ?? 0}
-          reputationTotal={reputationTotal}
-          showReplies={showReplies}
-          onRepostsPress={onRepostsPress}
-          onRepliesPress={onRepliesPress}
-        />
-      )}
 
       {/* Profile media — SONG branch renders here, right after the profile meta, when
           pinned (nothing renders when empty; management now lives on the Edit

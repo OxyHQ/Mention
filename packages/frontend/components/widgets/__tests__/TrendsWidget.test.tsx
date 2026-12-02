@@ -186,6 +186,18 @@ it('retains loading, changes and hidden trends while skipping an unchanged refre
   expect(screen().toJSON()).toBeNull();
 });
 
+it('uses the same inline list on search with actor avatars and search attribution', async () => {
+  jest.mocked(api.get).mockResolvedValueOnce(trendResponse('Search trends'));
+  await act(async () => {
+    renderer = TestRenderer.create(<TrendsWidget variant="inline" surface="search" showAvatars />);
+  });
+  const row = screen().root.find((node) => String(node.type) === 'trend-row');
+  expect(row.props.showAvatars).toBe(true);
+  expect(row.props.ordinal).toBe(1);
+  act(() => row.props.onPress(row.props.trend));
+  expect(mockNavigateToTrend).toHaveBeenCalledWith(row.props.trend, 'search', 1);
+});
+
 it('renders nothing after a successful fetch with no visible trends', async () => {
   jest.mocked(api.get).mockResolvedValueOnce(emptyTrendResponse());
   mount();
