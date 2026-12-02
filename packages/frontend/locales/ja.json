@@ -35,6 +35,20 @@
     "noReports": "確認が必要な新しいコンテンツの報告がここに表示されます。"
   },
   "plus": {
+    "settings": {
+      "cancel": "サブスクリプションを解約",
+      "renews": "{{date}}に更新",
+      "canceled": "解約を予約しました。Plusは{{date}}に終了します。",
+      "status": "お支払いをご確認ください。",
+      "noSubscription": "Plus単体のサブスクリプションはありません。",
+      "loadFailed": "Plusのサブスクリプションを読み込めませんでした。",
+      "cancelFailed": "サブスクリプションを解約できませんでした。もう一度お試しください。",
+      "withdraw": "ここで契約を撤回する",
+      "confirmWithdrawal": "契約の撤回を確定する",
+      "withdrawalReceived": "契約の撤回を受け付けました。受領確認はメールでご確認ください。",
+      "withdrawalFailed": "撤回を送信できませんでした。もう一度お試しください。",
+      "firstRenewal": "本日登録した場合の初回更新日：{{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "MentionにPlusを今すぐ開始するよう求めます。14日以内に契約を撤回した場合は利用済みの日数分を支払い、その期間内にサービスが完全に提供された場合は撤回権を失うことを理解しています。",
+      "taxInclusiveSuffix": {
+        "month": "／月（税込）",
+        "year": "／年（税込）"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

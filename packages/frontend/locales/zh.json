@@ -35,6 +35,20 @@
     "noReports": "新的内容举报会显示在这里，供你审核。"
   },
   "plus": {
+    "settings": {
+      "cancel": "取消订阅",
+      "renews": "将于 {{date}} 续订",
+      "canceled": "已安排取消。Plus 将于 {{date}} 到期。",
+      "status": "请检查付款。",
+      "noSubscription": "没有独立的 Plus 订阅。",
+      "loadFailed": "无法加载你的 Plus 订阅。",
+      "cancelFailed": "无法取消订阅。请重试。",
+      "withdraw": "在此撤回合同",
+      "confirmWithdrawal": "确认撤回",
+      "withdrawalReceived": "已收到撤回申请。请查收确认邮件。",
+      "withdrawalFailed": "无法提交撤回申请。请重试。",
+      "firstRenewal": "今天订阅的首次续订日期：{{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "我请求 Mention 立即开通 Plus。我明白，如果我在 14 天内撤回合同，我需要支付已使用天数的费用；如果服务在这段时间内已全部提供，我将失去撤回权。",
+      "taxInclusiveSuffix": {
+        "month": "/ 月，含税",
+        "year": "/ 年，含税"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

@@ -4,6 +4,40 @@ Mention Plus is purchasable as a standalone product and is also included with Ox
 Oxy remains authoritative for both subscription sources; Mention does not create
 a second price catalogue or paid-access flag.
 
+## Legal release and subscription management
+
+Settings → Plus shows the standalone subscription's next renewal date. Cancel
+subscription sends one account-bound request to Oxy's
+`POST /billing/product-subscriptions/cancel` and confirms the paid period end.
+Oxy One is managed separately through Oxy Accounts.
+
+Eligible purchases show **Withdraw from contract here** in Settings → Plus.
+**Confirm withdrawal** submits the declaration to
+`POST /billing/mention-plus/withdrawals`. Oxy records the account, subscription
+and timestamp, queues an email acknowledgement, immediately cancels the named
+subscription through Peable, and refunds the unused portion of the original
+tax-inclusive payment. The 14-day window starts when paid service begins.
+Oxy retries delivery and settlement independently. The matching
+`GET /billing/mention-plus/withdrawals` lists eligibility and prior declarations.
+
+`GET /billing/mention-plus/checkout` returns the configured terms version and
+first-renewal dates for a purchase made today. The review shows the approved
+tax-inclusive amount, billing period and first renewal. The immediate-start
+checkbox starts unchecked and requires an affirmative choice before a session
+can be created. `POST /billing/mention-plus/checkout` compares the reviewed
+amount, currency, date and terms with Oxy's current values, then persists the
+timestamp, terms version, account and frozen price on the checkout intent.
+
+Oxy checkout requires `BILLING_MENTION_PLUS_CHECKOUT_ENABLED=true`,
+`BILLING_MENTION_PLUS_WITHDRAWAL_ENABLED=true`, and the published
+`BILLING_MENTION_PLUS_TERMS_VERSION`. Checkout also needs the existing
+`OXY_ONE_PEABLE_RUNTIME_ENABLED` and `OXY_ONE_PEABLE_RUNTIME_FILE` with
+`purchasesEnabled` and `recoveryEnabled`, and both offers must be published in
+`BILLING_PRODUCT_CATALOGUE_FILE`. Keep Plus checkout disabled until Legalus
+publishes the terms and the consent, withdrawal and cancellation paths are
+deployed and verified. Confirm supported tax registrations and rehearse the
+complete Peable-to-Stripe flow in a test namespace before enabling billing.
+
 Subscribe opens a Bloom detached **Pay with Peable** bottom sheet. The page and sheet both read
 the selected monthly or annual standalone offer from Oxy's published product-plan catalogue; they show no
 static replacement price when it is unavailable. The canonical SDK preparation shows the item,

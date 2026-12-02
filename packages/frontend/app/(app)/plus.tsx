@@ -128,7 +128,7 @@ export default function PlusScreen() {
             amount: plusPriceMajorUnits(offer.price),
             currency: offer.price.currency,
             locale: i18n.language,
-            suffix: t(`plus.payment.priceSuffix.${offer.price.interval}`),
+            suffix: t(`plus.payment.taxInclusiveSuffix.${offer.price.interval}`),
             description: offer.displayName,
           }
         : t(

@@ -35,6 +35,20 @@
     "noReports": "Yeni içerik bildirimleri incelenmek üzere burada görünür."
   },
   "plus": {
+    "settings": {
+      "cancel": "Aboneliği iptal et",
+      "renews": "Yenileme tarihi: {{date}}",
+      "canceled": "İptal planlandı. Plus {{date}} tarihinde sona erecek.",
+      "status": "Ödemenizi kontrol edin.",
+      "noSubscription": "Bağımsız bir Plus aboneliğiniz yok.",
+      "loadFailed": "Plus aboneliğiniz yüklenemedi.",
+      "cancelFailed": "Aboneliğiniz iptal edilemedi. Tekrar deneyin.",
+      "withdraw": "Sözleşmeden burada cayın",
+      "confirmWithdrawal": "Caymayı onayla",
+      "withdrawalReceived": "Cayma bildirimi alındı. Alındı onayı için e-postanızı kontrol edin.",
+      "withdrawalFailed": "Cayma bildirimi gönderilemedi. Tekrar deneyin.",
+      "firstRenewal": "Bugün abone olursanız ilk yenileme: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Mention’dan Plus’ı şimdi başlatmasını istiyorum. 14 gün içinde cayarsam hizmeti kullandığım günler için ödeme yapacağımı ve hizmet bu süre içinde tamamen sunulursa cayma hakkımı kaybedeceğimi anlıyorum.",
+      "taxInclusiveSuffix": {
+        "month": "/ ay, vergiler dahil",
+        "year": "/ yıl, vergiler dahil"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

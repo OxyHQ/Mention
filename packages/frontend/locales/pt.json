@@ -35,6 +35,20 @@
     "noReports": "Novas denúncias de conteúdo aparecerão aqui para revisão."
   },
   "plus": {
+    "settings": {
+      "cancel": "Cancelar assinatura",
+      "renews": "Renova em {{date}}",
+      "canceled": "Cancelamento agendado. O Plus termina em {{date}}.",
+      "status": "O pagamento precisa de atenção.",
+      "noSubscription": "Nenhuma assinatura independente do Plus.",
+      "loadFailed": "Não foi possível carregar sua assinatura Plus.",
+      "cancelFailed": "Não foi possível cancelar sua assinatura. Tente novamente.",
+      "withdraw": "Desistir do contrato aqui",
+      "confirmWithdrawal": "Confirmar desistência",
+      "withdrawalReceived": "Desistência recebida. Confira o comprovante no seu e-mail.",
+      "withdrawalFailed": "Não foi possível enviar a desistência. Tente novamente.",
+      "firstRenewal": "Primeira renovação se assinar hoje: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Peço à Mention que ative o Plus agora. Entendo que, se desistir em até 14 dias, pagarei pelos dias já utilizados e que perderia meu direito de desistência se o serviço fosse integralmente prestado nesse prazo.",
+      "taxInclusiveSuffix": {
+        "month": "/ mês, impostos incluídos",
+        "year": "/ ano, impostos incluídos"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

@@ -35,6 +35,20 @@
     "noReports": "Les noves denúncies de contingut apareixeran aquí perquè es puguin revisar."
   },
   "plus": {
+    "settings": {
+      "cancel": "Cancel·la la subscripció",
+      "renews": "Es renova el {{date}}",
+      "canceled": "Baixa programada. Plus acaba el {{date}}.",
+      "status": "El pagament requereix atenció.",
+      "noSubscription": "No tens cap subscripció independent a Plus.",
+      "loadFailed": "No s’ha pogut carregar la subscripció a Plus.",
+      "cancelFailed": "No s’ha pogut cancel·lar la subscripció. Torna-ho a provar.",
+      "withdraw": "Desisteix del contracte aquí",
+      "confirmWithdrawal": "Confirma el desistiment",
+      "withdrawalReceived": "Hem rebut el desistiment. Consulta el justificant al correu electrònic.",
+      "withdrawalFailed": "No s’ha pogut enviar el desistiment. Torna-ho a provar.",
+      "firstRenewal": "Primera renovació si et subscrius avui: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Demano a Mention que activi Plus ara. Entenc que, si desisteixo en un termini de 14 dies, pagaré pels dies ja utilitzats, i que perdria el dret de desistiment si el servei es prestés íntegrament dins d’aquest termini.",
+      "taxInclusiveSuffix": {
+        "month": "/ mes, impostos inclosos",
+        "year": "/ any, impostos inclosos"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

@@ -1,5 +1,19 @@
 import { publicQueryKeys, viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
 
+it('shares public Plus checkout review and scopes withdrawals to the subscription and session', () => {
+  expect(publicQueryKeys.mentionPlusCheckoutReview()).toEqual([
+    ...publicQueryKeys.all(),
+    'mention-plus-checkout-review',
+  ]);
+  const withdrawals = viewerQueryKeys.mentionPlusWithdrawals('viewer-a', 'session-a');
+  expect(withdrawals).toEqual([
+    ...viewerQueryKeys.mentionPlusSubscriptions('viewer-a', 'session-a'),
+    'withdrawals',
+  ]);
+  expect(withdrawals).not.toEqual(viewerQueryKeys.mentionPlusWithdrawals('viewer-b', 'session-a'));
+  expect(withdrawals).not.toEqual(viewerQueryKeys.mentionPlusWithdrawals('viewer-a', 'session-b'));
+});
+
 describe('viewer-scoped private cache', () => {
   function everyPrivateKey(viewerId: string) {
     return [

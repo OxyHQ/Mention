@@ -35,6 +35,20 @@
     "noReports": "পর্যালোচনার জন্য নতুন কনটেন্ট রিপোর্ট এখানে দেখা যাবে।"
   },
   "plus": {
+    "settings": {
+      "cancel": "সাবস্ক্রিপশন বাতিল করুন",
+      "renews": "{{date}} তারিখে নবায়ন হবে",
+      "canceled": "বাতিলের সময় নির্ধারিত হয়েছে। Plus শেষ হবে {{date}} তারিখে।",
+      "status": "পেমেন্ট পরীক্ষা করুন।",
+      "noSubscription": "কোনো স্বতন্ত্র Plus সাবস্ক্রিপশন নেই।",
+      "loadFailed": "Plus সাবস্ক্রিপশন লোড করা যায়নি।",
+      "cancelFailed": "সাবস্ক্রিপশন বাতিল করা যায়নি। আবার চেষ্টা করুন।",
+      "withdraw": "এখানে চুক্তি থেকে প্রত্যাহার করুন",
+      "confirmWithdrawal": "প্রত্যাহার নিশ্চিত করুন",
+      "withdrawalReceived": "প্রত্যাহারের অনুরোধ পেয়েছি। প্রাপ্তিস্বীকারের জন্য আপনার ইমেইল দেখুন।",
+      "withdrawalFailed": "প্রত্যাহারের অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।",
+      "firstRenewal": "আজ সাবস্ক্রাইব করলে প্রথম নবায়ন: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "আমি Mention-কে এখনই Plus চালু করতে বলছি। আমি বুঝি যে ১৪ দিনের মধ্যে চুক্তি থেকে প্রত্যাহার করলে ইতিমধ্যে ব্যবহার করা দিনগুলোর জন্য আমাকে মূল্য দিতে হবে এবং ওই সময়ের মধ্যে পরিষেবাটি সম্পূর্ণ প্রদান করা হলে আমার প্রত্যাহারের অধিকার হারাব।",
+      "taxInclusiveSuffix": {
+        "month": "/ মাস, করসহ",
+        "year": "/ বছর, করসহ"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

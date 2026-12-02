@@ -26,6 +26,7 @@ export function viewerCacheId(viewerId: ViewerId): string {
  * `useEntity(User, id)` and written through `lib/actorCache`.
  */
 export const publicQueryKeys = {
+  mentionPlusCheckoutReview: () => [...PUBLIC_ROOT, 'mention-plus-checkout-review'] as const,
   commerceProducts: (query: string) => [...PUBLIC_ROOT, 'commerce-products', query] as const,
   all: () => PUBLIC_ROOT,
   customFeedReviews: (feedId: string) => [...PUBLIC_ROOT, 'custom-feed-reviews', feedId] as const,
@@ -212,6 +213,10 @@ export const viewerQueryKeys = {
       productId,
       capabilityKey,
     ] as const,
+  mentionPlusSubscriptions: (viewerId: ViewerId, sessionId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'mention-plus-subscriptions', sessionId] as const,
+  mentionPlusWithdrawals: (viewerId: ViewerId, sessionId: string) =>
+    [...viewerQueryKeys.mentionPlusSubscriptions(viewerId, sessionId), 'withdrawals'] as const,
   mentionPersonalization: (
     viewerId: ViewerId,
     sessionId: string | null | undefined,
