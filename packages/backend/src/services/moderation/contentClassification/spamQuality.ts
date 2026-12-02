@@ -23,15 +23,21 @@ import {
 } from '@mention/shared-types/textEntities';
 import { detectLowEffort, type LowEffortResult } from './lowEffort';
 import { detectBotShape, type BotShapeResult, type BotSignalContext } from './botSignals';
+import { readLinkOnlyBody } from './linkOnly';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
 /**
- * Optional federated-origin context for the low-effort / bot-shape heuristics.
- * Purely ADDITIVE: native (and unknown-origin) callers pass nothing, and the
- * deterministic scores are byte-identical to the context-free result. Structurally
- * a {@link BotSignalContext} — passed straight through to the bot detector.
+ * Optional facts about the post beside its text. Purely ADDITIVE: a caller that
+ * passes nothing gets the text-only result. The origin fields are a
+ * {@link BotSignalContext}, passed straight through to the bot detector.
  */
-export type ScoreContext = BotSignalContext;
+export interface ScoreContext extends BotSignalContext {
+  /**
+   * The post carries nothing besides its body: no media, poll, quote, title,
+   * content warning or other attachment. Left unset when the caller cannot say.
+   */
+  bodyOnly?: boolean;
+}
 
 /** The deterministic 0..1 score subset this module actually computes. */
 export interface DeterministicScores {
@@ -545,18 +551,18 @@ function computeToxicity(features: TextFeatures): number {
  * spam/quality heuristics agree with the rest of the classifier on what counts
  * as a hashtag, including any pulled from the text).
  *
- * `context` is OPTIONAL and ADDITIVE: it feeds only the low-effort/bot-shape
- * detectors. When omitted (all native paths, and every existing caller), the
- * bot-mirror signal is inert and the scores are byte-identical to the prior
- * behavior — off-language real prose is NOT penalized here (that is handled by
- * ranking, not classification).
+ * `context` is OPTIONAL and ADDITIVE. Without an origin the bot-mirror signal is
+ * inert. A post said to be `bodyOnly`, with no hashtag, is read through
+ * {@link readLinkOnlyBody}. Off-language real prose is NOT penalized here (that is
+ * handled by ranking, not classification).
  */
 export function computeDeterministicScores(
   text: string | null | undefined,
   hashtagCount: number,
   context?: ScoreContext,
 ): DeterministicScores {
-  const raw = text ?? '';
+  const written = text ?? '';
+  const raw = context?.bodyOnly && hashtagCount === 0 ? readLinkOnlyBody(written) : written;
   const features = extractFeatures(raw, hashtagCount);
   const lowEffort = detectLowEffort(raw, SPAM_QUALITY_CONFIG.lowEffort);
   const botShape = detectBotShape(features, context ?? {}, SPAM_QUALITY_CONFIG.bot);
