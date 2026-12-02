@@ -14,7 +14,16 @@ type Store = typeof import('../videoMuteStore');
 const mockStorage = new Map<string, unknown>();
 const mockPlatform = { OS: 'web' as 'web' | 'ios' };
 
-jest.mock('react-native', () => ({ Platform: mockPlatform }));
+// The real module, with only `Platform.OS` stood in: the `.bloom` store's runtime needs the rest.
+jest.mock('react-native', () => {
+  const actual = jest.requireActual('react-native');
+  const platform = new Proxy(actual.Platform, {
+    get: (target, key) => (key === 'OS' ? mockPlatform.OS : target[key]),
+  });
+  return new Proxy(actual, {
+    get: (target, key) => (key === 'Platform' ? platform : target[key]),
+  });
+});
 jest.mock('../../utils/storage', () => ({
   Storage: {
     get: async (key: string) => (mockStorage.has(key) ? mockStorage.get(key) : null),
