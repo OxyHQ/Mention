@@ -102,7 +102,8 @@ const text = (renderer: TestRenderer.ReactTestRenderer) => JSON.stringify(render
 it('draws the catalogue, then the related topics it does not already show', () => {
   const renderer = draw();
   expect(named(renderer)).toEqual(['#art', '#music', '#design']);
-  expect(text(renderer)).toContain('#design');
+  // The chips' own text, not only their labels.
+  expect(chips(renderer).map((chip) => chip.props.children)).toEqual(['#art', '#music', '#design']);
   expect(chips(renderer)[2].props.accessibilityLabel).toBe('settings.interests.chipFollow:#design');
   act(() => renderer.unmount());
 });

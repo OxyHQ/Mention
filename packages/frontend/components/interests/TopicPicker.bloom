@@ -200,7 +200,8 @@ struct TopicChip: View {
   // address a row that does not exist yet.
   let disabled = !followsReady || targetId == none || targetId.isEmpty || follow.isPending
 
-  let label = topic.displayName || topic.slug
+  // Typed: an untyped TS value drawn as a child is taken for a view, and a string draws nothing.
+  let label: String = topic.displayName || topic.slug
 
   var body: some View {
     // The stack only carries the report: a target that cannot be resolved takes
