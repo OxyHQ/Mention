@@ -203,11 +203,6 @@ for (const width of [1440, 390]) {
     await sheet.evaluate((element) => element.setAttribute('data-preparation-probe', 'same-sheet'));
     await expect(sheet.getByRole('textbox', { name: 'Email address', exact: true })).toHaveCount(0);
     const continueButton = sheet.getByRole('button', { name: 'Continue', exact: true });
-    await expect(continueButton).toBeDisabled();
-    const immediateStart = sheet.getByRole('checkbox', { name: /I ask Mention to start Plus now/ });
-    await expect(immediateStart).not.toBeChecked();
-    await immediateStart.click();
-    await expect(continueButton).toBeEnabled();
     await expect(continueButton).toBeInViewport({ ratio: 1 });
     await expect
       .poll(() =>
@@ -229,7 +224,22 @@ for (const width of [1440, 390]) {
     });
     await expect(continueButton).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `/tmp/mention-canonical-review-${width}.png` });
-    await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
+    await continueButton.click();
+
+    // The first Continue opens the SDK's details step. Its Continue is the
+    // action that creates a checkout session and is gated by affirmative consent.
+    const immediateStart = sheet.getByRole('checkbox', { name: /I ask Mention to start Plus now/ });
+    await expect(immediateStart).toBeVisible();
+    await expect(sheet.getByText('$5.99 / month, tax included', { exact: true })).toBeVisible();
+    await expect(sheet.getByText(/First renewal if you subscribe today:/)).toBeVisible();
+    await expect(immediateStart).not.toBeChecked();
+    await expect(continueButton).toBeDisabled();
+    expect(starts).toBe(0);
+    await immediateStart.click();
+    await expect(immediateStart).toBeChecked();
+    await expect(continueButton).toBeEnabled();
+    expect(starts).toBe(0);
+    await continueButton.click();
     await expect.poll(() => starts).toBe(1);
 
     await expect(sheet.getByText('FairCoin', { exact: true }).first()).toBeVisible();
