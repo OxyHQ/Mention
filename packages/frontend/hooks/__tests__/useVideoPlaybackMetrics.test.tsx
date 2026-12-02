@@ -3,9 +3,26 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { AppState } from 'react-native';
 import type { VideoPlayer } from 'expo-video';
 import { reportVideoPlayback } from '@/utils/feedTelemetry';
-import { loadVideoPlaybackSession, useVideoPlaybackMetrics } from '../useVideoPlaybackMetrics';
+import { loadVideoPlaybackSession } from '@/utils/videoPlaybackSessionLoader';
+import { useVideoPlaybackMetrics } from '../useVideoPlaybackMetrics';
 
 jest.mock('@/utils/feedTelemetry', () => ({ reportVideoPlayback: jest.fn() }));
+// Web's loader: the measurement arrives after the first hook renders. (Jest
+// resolves the native loader, which has it from the start.)
+jest.mock('@/utils/videoPlaybackSessionLoader', () => {
+  let loaded: unknown;
+  let loading: Promise<unknown> | undefined;
+  return {
+    loadedVideoPlaybackSession: () => loaded,
+    loadVideoPlaybackSession: () => {
+      loading ??= Promise.resolve().then(() => {
+        loaded = jest.requireActual('@/utils/videoPlaybackSession');
+        return loaded;
+      });
+      return loading;
+    },
+  };
+});
 const report = jest.mocked(reportVideoPlayback);
 
 function fakePlayer() {

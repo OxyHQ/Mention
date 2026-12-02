@@ -3,31 +3,11 @@ import { AppState } from 'react-native';
 import type { VideoPlayer } from 'expo-video';
 import type { VideoPlaybackInteractionInput } from '@mention/shared-types';
 import type { VideoPlaybackSession } from '@/utils/videoPlaybackSession';
-
-type SessionModule = typeof import('@/utils/videoPlaybackSession');
-
-// The measurement loads on demand, so it stays out of the web boot chunk (the
-// Watch player and the Clips pager both reach this hook from boot). The first
-// hook to render starts the load; a player needs its media before it can play,
-// so the module is in by the time there is playback to count.
-let sessionModule: SessionModule | undefined;
-let sessionModuleLoad: Promise<SessionModule> | undefined;
-
-/** Loads the playback measurement once; later calls share the same load. */
-export function loadVideoPlaybackSession(): Promise<SessionModule> {
-  sessionModuleLoad ??= import('@/utils/videoPlaybackSession').then(
-    (module) => {
-      sessionModule = module;
-      return module;
-    },
-    (error: unknown) => {
-      // A failed chunk load is retried by the next hook that renders.
-      sessionModuleLoad = undefined;
-      throw error;
-    },
-  );
-  return sessionModuleLoad;
-}
+import {
+  loadedVideoPlaybackSession,
+  loadVideoPlaybackSession,
+  type VideoPlaybackSessionModule,
+} from '@/utils/videoPlaybackSessionLoader';
 
 export type VideoPlaybackFeedDescriptor = VideoPlaybackInteractionInput['feedDescriptor'];
 
@@ -60,7 +40,9 @@ export function useVideoPlaybackMetrics({
   initialDurationSec,
 }: VideoPlaybackMetricsOptions): () => void {
   const sessionRef = useRef<VideoPlaybackSession | undefined>(undefined);
-  if (!sessionModule) void loadVideoPlaybackSession().catch(() => undefined);
+  // On web the measurement is its own chunk: the first hook to render starts
+  // the load, and a player needs its media before there is playback to count.
+  if (!loadedVideoPlaybackSession()) void loadVideoPlaybackSession().catch(() => undefined);
   // PiP resizing can move the pager's viewability to another slide. The
   // owner keeps its exposure through that resize, with sampling paused.
   const selected = (isActive && screenFocused) || Boolean(ownsSession);
@@ -83,7 +65,7 @@ export function useVideoPlaybackMetrics({
 
     let session: VideoPlaybackSession | undefined;
     let stopped = false;
-    const start = ({ startVideoPlaybackSession }: SessionModule) => {
+    const start = ({ startVideoPlaybackSession }: VideoPlaybackSessionModule) => {
       session = startVideoPlaybackSession({
         player,
         surface,
@@ -95,7 +77,8 @@ export function useVideoPlaybackMetrics({
       });
       sessionRef.current = session;
     };
-    if (sessionModule) start(sessionModule);
+    const loaded = loadedVideoPlaybackSession();
+    if (loaded) start(loaded);
     else
       loadVideoPlaybackSession().then(
         (module) => {

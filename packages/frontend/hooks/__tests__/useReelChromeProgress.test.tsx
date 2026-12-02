@@ -72,7 +72,6 @@ import {
   useReelChrome,
   type ReelChromeParams,
 } from '../useReelChrome';
-import { loadVideoPlaybackSession } from '../useVideoPlaybackMetrics';
 
 function fakePlayer(duration: number) {
   return {
@@ -159,9 +158,6 @@ beforeEach(() => {
 });
 
 describe('the reel playhead', () => {
-  // The playback measurement loads on demand; load it before the reels play.
-  beforeAll(() => loadVideoPlaybackSession());
-
   it('raises an adopted player to the reel cadence, so the scrubber has events to follow', () => {
     const player = fakePlayer(20);
     mount({ player });
