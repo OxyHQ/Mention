@@ -16,7 +16,7 @@ import { watchVideo } from './watchVideo';
 import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
 import { isPostWarned } from '@/utils/postWarning';
 import { toElement } from '@oxy.so/bloom-language/core';
-import { VideoPreviewGrid } from './VideoPreviewCard';
+import { VideoPreviewGrid } from './VideoPreviewGrid';
 import { useActiveVideo } from './videoContextRailState';
 
 const CLIP_SUGGESTION_DELAY_MS = 300;
