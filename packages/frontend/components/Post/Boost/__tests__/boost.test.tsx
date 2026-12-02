@@ -20,6 +20,9 @@ jest.mock('react-i18next', () =>
     .requireActual<typeof import('@/test-support/catalog')>('@/test-support/catalog')
     .catalogTranslationMock(),
 );
+jest.mock('expo-crypto', () => ({
+  randomUUID: jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID,
+}));
 jest.mock('@/hooks/useVoteStyle', () => ({ useVoteStyle: () => 'heart' }));
 jest.mock('@/utils/api', () => ({
   authenticatedClient: { get: jest.fn(), post: jest.fn() },
@@ -251,6 +254,7 @@ it('requires a valid amount and both unchecked declarations before initiating ch
       political: false,
       immediateStartAcknowledged: true,
       termsVersion: review.termsVersion,
+      requestId: expect.any(String),
     },
     { signal: expect.anything() },
   );
@@ -282,6 +286,21 @@ it('does not create a contribution when the checkout UI cannot load', async () =
   } finally {
     load.mockRestore();
   }
+});
+
+it('reuses the order request ID when its response was lost', async () => {
+  post.mockRejectedValueOnce({ status: 503 });
+  post.mockResolvedValueOnce({ data: { contribution: { id: 'contribution', status: 'paid' } } });
+  await renderSheet(initial, true);
+  get.mockResolvedValueOnce({ data: initial });
+  await enterAmount('8.75');
+  await check('promotion.declaration');
+  await check('promotion.immediateStart');
+  await act(async () => button('promotion.continue')?.props.onPress());
+  await act(async () => button('promotion.continue')?.props.onPress());
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(post.mock.calls[0]?.[1]).toMatchObject({ requestId: expect.any(String) });
+  expect(post.mock.calls[0]?.[1]).toEqual(post.mock.calls[1]?.[1]);
 });
 
 it('uses the exact Peable-paid remainder in the embedded payment sheet', async () => {

@@ -234,6 +234,35 @@ describe('Paid Boost enabled', () => {
     );
   });
 
+  it('replays a fully funded request without opening or consuming another checkout', async () => {
+    const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+    const path = `/posts/${post.id}/boost/contributions`;
+    const request = {
+      ...checkout,
+      requestId: '0399f1e8-55ea-4c7f-9f62-02b9be0ddc55',
+    };
+    const paidAt = Date.now();
+    vi.mocked(gateway.start).mockImplementationOnce(async (accountId, input) => ({
+      state: 'fulfilled',
+      operationKey: input.idempotencyKey,
+      intentId: `boost-credit:${input.idempotencyKey}`,
+      accountId,
+      postId: input.postId,
+      amount: input.amount,
+      currency: input.currency,
+      paidAt: new Date(paidAt).toISOString(),
+      withdrawalDeadline: new Date(paidAt + 14 * 86_400_000).toISOString(),
+    }));
+    const first = await client(payer, 'adult', gateway).post(path).send(request);
+    expect(first.status).toBe(201);
+    expect(first.body.contribution.status).toBe('paid');
+    const starts = vi.mocked(gateway.start).mock.calls.length;
+    const retry = await client(payer, 'adult', gateway).post(path).send(request);
+    expect(retry.status).toBe(201);
+    expect(retry.body).toEqual(first.body);
+    expect(gateway.start).toHaveBeenCalledTimes(starts);
+  });
+
   it('polls the persisted operation key after losing the checkout response', async () => {
     const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
     vi.mocked(gateway.start).mockRejectedValueOnce(new BoostCheckoutError());

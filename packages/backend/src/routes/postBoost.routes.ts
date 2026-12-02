@@ -61,6 +61,7 @@ const contributionSchema = z.object({
   political: z.literal(false),
   immediateStartAcknowledged: z.literal(true),
   termsVersion: boostTermsVersion.optional(),
+  requestId: z.uuid().optional(),
 });
 
 async function refused(res: Response, postId: string, payer: string, reasons: string[]) {

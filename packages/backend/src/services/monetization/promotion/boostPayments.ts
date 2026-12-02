@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { MtnConfig } from '../../../config';
 import {
   applyPayment,
@@ -49,6 +49,7 @@ export async function startContribution(
     political: false;
     immediateStartAcknowledged: true;
     termsVersion?: string;
+    requestId?: string;
   },
   gateway: BoostCheckoutGateway,
 ): Promise<ContributionResult> {
@@ -84,7 +85,11 @@ export async function startContribution(
     amountMinor,
     authorOxyUserId: post.oxyUserId,
     termsVersion: review.termsVersion,
-    checkoutKey: randomUUID(),
+    checkoutKey: input.requestId
+      ? createHash('sha256')
+          .update(JSON.stringify([input.contributorOxyUserId, input.postId, input.requestId]))
+          .digest('hex')
+      : randomUUID(),
   });
   if (!contribution) return { ok: false, reason: 'post-not-found' };
   if (
@@ -94,6 +99,14 @@ export async function startContribution(
   ) {
     return { ok: false, reason: 'payment_pending' };
   }
+  const paidContribution = {
+    id: contribution.id,
+    postId: input.postId,
+    status: 'paid',
+  };
+  if (contribution.status === 'paid') return { ok: true, contribution: paidContribution };
+  if (contribution.status === 'canceled') return { ok: false, reason: 'CHECKOUT_REVIEW_CHANGED' };
+
   const payment = await gateway.start(input.contributorOxyUserId, {
     postId: input.postId,
     amount: input.amount,
@@ -107,9 +120,10 @@ export async function startContribution(
       currency: 'EUR',
     },
   });
-  if (!(await applyPayment(contribution.id, payment)) || payment.state === 'closed') {
+  if (!(await applyPayment(contribution.id, payment))) {
     return { ok: false, reason: 'payment_unavailable' };
   }
+  if (payment.state === 'closed') return { ok: false, reason: 'CHECKOUT_REVIEW_CHANGED' };
   return {
     ok: true,
     contribution: {

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { MtnConfig } from '../../config';
 import { loadPostRecord } from '../posts/postRepository';
 import type { PostRecord } from '../posts/postRecord';
@@ -113,20 +113,21 @@ export async function createPendingContribution(input: {
       .where(eq(posts.id, input.postId))
       .for('update');
     if (!post) return null;
-    const [pending] = await tx
+    const sameRequest = eq(postBoostContributions.checkoutKey, input.checkoutKey);
+    const [existing] = await tx
       .select()
       .from(postBoostContributions)
       .where(
         and(
           eq(postBoostContributions.postId, input.postId),
           eq(postBoostContributions.contributorOxyUserId, input.contributorOxyUserId),
-          eq(postBoostContributions.status, 'pending_payment'),
           sql`${postBoostContributions.checkoutKey} is not null`,
+          or(sameRequest, eq(postBoostContributions.status, 'pending_payment')),
         ),
       )
-      .orderBy(postBoostContributions.createdAt)
+      .orderBy(sql`case when ${sameRequest} then 0 else 1 end`, postBoostContributions.createdAt)
       .limit(1);
-    if (pending) return pending;
+    if (existing) return existing;
     const [row] = await tx
       .insert(postBoostContributions)
       .values({

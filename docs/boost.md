@@ -82,6 +82,7 @@ Mention validates the post and the payer before issuing a contribution. The purc
 requires `political: false`, `immediateStartAcknowledged: true`, the reviewed
 `termsVersion` and an exact EUR amount. The contribution persists the consent time,
 acknowledgement, terms version and checkout key before making provider calls.
+The embedded sheet reuses its request ID when retrying the same reviewed order.
 
 Boost is Oxy Platforms, Inc.'s own sale. Mention uses `peableForOxyService` with
 its registered workload acting for the payer. It creates an embedded, one-time

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { randomUUID } from 'expo-crypto';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
@@ -87,6 +88,7 @@ export default function BoostSheet({
   const [reviewFailed, setReviewFailed] = useState(false);
   const [reviewAttempt, setReviewAttempt] = useState(0);
   const inFlight = useRef(false);
+  const request = useRef<{ id: string; review: string } | undefined>(undefined);
   const paging = useRef(false);
   const readVersion = useRef(0);
 
@@ -202,6 +204,7 @@ export default function BoostSheet({
   }
 
   function finishCheckout() {
+    request.current = undefined;
     setStatus('paymentSubmitted');
     setAmount('');
     setPoliticalDeclaration(false);
@@ -223,6 +226,10 @@ export default function BoostSheet({
     try {
       const { sessionSource } = await loadPeableCheckoutUi();
       if (signal.aborted) return;
+      const checkoutReview = JSON.stringify([minorUnits, currency, review.termsVersion]);
+      if (request.current?.review !== checkoutReview) {
+        request.current = { id: randomUUID(), review: checkoutReview };
+      }
       const { data } = await authenticatedClient.post<BoostCheckoutResponse>(
         `${endpoint}/contributions`,
         {
@@ -231,6 +238,7 @@ export default function BoostSheet({
           political: false,
           immediateStartAcknowledged: true,
           termsVersion: review.termsVersion,
+          requestId: request.current.id,
         },
         { signal },
       );
@@ -267,7 +275,11 @@ export default function BoostSheet({
       const { status, code } = normalizeApiError(error);
       if (status === 404) hide();
       else if (status === 503 || code === 'payment_unavailable') setStatus('checkoutUnavailable');
-      else if (status === 409 && code === 'CHECKOUT_REVIEW_CHANGED') {
+      else if (
+        status === 409 &&
+        (code === 'CHECKOUT_REVIEW_CHANGED' || code === 'BOOST_CREDIT_PERIOD_CHANGED')
+      ) {
+        request.current = undefined;
         reloadReview();
         setStatus('reviewChanged');
       } else if (status === 422) {
