@@ -358,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "查看 Mention Plus",
+    "benefitSchedule": "定时发布帖子",
+    "benefitEdit": "在 24 小时内编辑帖子",
+    "freeBenefitEdit": "在 30 分钟内编辑帖子",
+    "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -405,6 +410,7 @@
     "draftPreviewEdit": "继续撰写",
     "draftPreviewThread": "此串文中还有 {{count}} 条，这是第一条",
     "schedule": {
+      "requiresPlus": "定时发布帖子需要 Mention Plus。",
       "a11y": "为这条帖子设置定时",
       "now": "现在",
       "chipA11y": "已定时于 {{time}} 发布，点按可修改。",
@@ -662,6 +668,7 @@
       "title": "编辑帖子",
       "loading": "正在加载帖子…",
       "loadFailed": "加载帖子失败",
+      "plusEditingNotice": "你正在编辑帖子。请在创建帖子后的 24 小时内保存更改。",
       "loadForEditFailed": "加载待编辑的帖子失败",
       "notFound": "未找到帖子"
     },
@@ -2872,6 +2879,8 @@
     "openClips": "打开短片",
     "reel": "视频",
     "upload": "上传视频",
+    "freeUploadLimits": "上传最长 3 分钟、最高 720p 的视频。",
+    "plusUploadLimits": "上传最长 20 分钟、最高 1080p 的视频。",
     "uploadTitle": "视频标题",
     "uploadDescription": "描述",
     "chooseFile": "选择视频文件",

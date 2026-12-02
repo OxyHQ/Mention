@@ -4,12 +4,22 @@
  */
 
 import { ApiError, respondWithApiError } from '../../utils/error';
+import {
+  mentionPlusEnforced,
+  requireMentionScheduling,
+} from '../../services/accounts/mentionPlusFeatures';
+import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
 import type { Response } from 'express';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../../db/postgres';
 import { posts as postsTable } from '../../db/schema/posts';
-import { CHRONO_DESC, findPostRecords, loadPostRecord } from '../../db/posts/postRepository';
+import {
+  CHRONO_DESC,
+  findPostRecords,
+  loadPostRecord,
+  lockPostContent,
+} from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { postCreationService } from '../../services/posts/PostCreationService';
@@ -27,6 +37,10 @@ import { invalidateMany as invalidatePostDetailCaches } from '../../services/pos
 import { loadScheduledChain, parentHasPublished } from '../../services/scheduling/scheduledChain';
 
 const scheduleTimestamp = z.iso.datetime({ offset: true });
+
+function scheduleConflict() {
+  return new ApiError(409, 'The post changed. Reload it and try again.', 'POST_SCHEDULE_CONFLICT');
+}
 
 /** Change the queue state of an existing post while preserving its content and ID. */
 export const updatePostSchedule = async (req: AuthRequest, res: Response) => {
@@ -67,7 +81,12 @@ export const updatePostSchedule = async (req: AuthRequest, res: Response) => {
       return res.status(409).json({ message: 'Only draft or scheduled posts can change schedule' });
     }
 
-    if (scheduledFor) await assertStoredPostCanPublish(post);
+    const validateDraftVideo =
+      scheduledFor !== null && previousStatus === 'draft' && mentionPlusEnforced();
+    if (scheduledFor) {
+      await requireMentionScheduling(req);
+      if (!validateDraftVideo) await assertStoredPostCanPublish(post);
+    }
     const chain =
       previousStatus === 'scheduled' ? await loadScheduledChain(post.id, ownerId) : null;
     if (chain && !chain.ok) {
@@ -79,13 +98,21 @@ export const updatePostSchedule = async (req: AuthRequest, res: Response) => {
     if (!postIds.includes(post.id)) {
       return res.status(409).json({ message: 'The post changed. Reload it and try again.' });
     }
-    if (scheduledFor && scheduledFor.getTime() <= Date.now()) {
-      return res.status(400).json({ message: 'scheduledFor must be in the future' });
-    }
-
     // The owner and prior status guard the write against publication and other
     // queue changes. Any conflict rolls back the entire scheduled thread.
     await getDb().transaction(async (tx) => {
+      if (validateDraftVideo) {
+        await lockPostContent(tx, post.id);
+        const draft = await loadPostRecord(post.id, tx);
+        if (!draft || draft.status !== 'draft' || draft.oxyUserId !== ownerId) {
+          throw scheduleConflict();
+        }
+        await assertStoredPostCanPublish(draft);
+        await assertPostVideoLimits(req, [draft.content]);
+      }
+      if (scheduledFor && scheduledFor.getTime() <= Date.now()) {
+        throw new ApiError(400, 'scheduledFor must be in the future', 'INVALID_SCHEDULE_TIME');
+      }
       const rows = await tx
         .update(postsTable)
         .set({ status, scheduledFor })
@@ -98,11 +125,7 @@ export const updatePostSchedule = async (req: AuthRequest, res: Response) => {
         )
         .returning({ id: postsTable.id });
       if (rows.length !== postIds.length) {
-        throw new ApiError(
-          409,
-          'The post changed. Reload it and try again.',
-          'POST_SCHEDULE_CONFLICT',
-        );
+        throw scheduleConflict();
       }
     });
 
@@ -254,6 +277,9 @@ export const publishScheduledPostNow = async (req: AuthRequest, res: Response) =
         postId: targetId,
         ownerId,
         from: 'draft',
+        ...(mentionPlusEnforced()
+          ? { validateDraft: (draft: PostRecord) => assertPostVideoLimits(req, [draft.content]) }
+          : {}),
       });
     } else {
       const chain = await loadScheduledChain(targetId, ownerId);
@@ -324,6 +350,7 @@ export const publishScheduledPostNow = async (req: AuthRequest, res: Response) =
 
     res.json(hydratedPosts[0]);
   } catch (error) {
+    if (respondWithApiError(res, error)) return;
     logger.error('Error publishing scheduled post', error);
     res.status(500).json({ message: 'Error publishing scheduled post' });
   }

@@ -1166,6 +1166,8 @@ export type ClaimablePostStatus = 'scheduled' | 'draft';
  *
  * `ownerId` narrows the claim to one author for the request path. The sweep omits
  * it, since it publishes on nobody's behalf.
+ * The caller may supply a transaction to keep draft validation and the claim
+ * under the same content lock.
  *
  * Returns the whole record so the caller can run the pipeline without a second
  * read. `RETURNING id` then assembling is deliberate — a post is nine tables and
@@ -1176,8 +1178,8 @@ export async function claimUnpublishedPost(
   ownerId: string | undefined,
   from: ClaimablePostStatus = 'scheduled',
   dueBy?: Date,
+  db: DatabaseOrTransaction = getDb(),
 ): Promise<PostRecord | null> {
-  const db = getDb();
   const [claimed] = await db
     .update(posts)
     .set({

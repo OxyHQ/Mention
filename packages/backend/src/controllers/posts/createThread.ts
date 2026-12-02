@@ -1,4 +1,6 @@
 import { respondWithApiError } from '../../utils/error';
+import { requireMentionScheduling } from '../../services/accounts/mentionPlusFeatures';
+import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
 import { parseCommerceReferences } from '../../utils/commerceReferences';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent } from '@mention/shared-types/vibbr';
@@ -105,6 +107,7 @@ export const createThread = async (req: AuthRequest, res: Response) => {
       if (parsed.getTime() <= Date.now()) {
         return res.status(400).json({ message: 'Scheduled time must be in the future' });
       }
+      await requireMentionScheduling(req);
       threadScheduledFor = parsed;
     }
 
@@ -347,17 +350,22 @@ export const createThread = async (req: AuthRequest, res: Response) => {
      * array and its plain `content.text` stays the body, exactly as before.
      */
     const entryVariants: PostContentVariant[][] = [];
-    for (const entry of posts) {
+    const entryMedia = posts.map((entry) => normalizeMediaItems(entry?.content?.media));
+    for (const [index, entry] of posts.entries()) {
       // The shared media set the variants localize — resolved the same way the
       // creation loop resolves it, so a variant may only override alt text for
       // media the entry actually carries.
-      const entryMediaIds = normalizeMediaItems(entry?.content?.media).map((item) => item.id);
+      const entryMediaIds = entryMedia[index].map((item) => item.id);
       const variantResult = validateAuthorVariants(entry?.content?.variants, entryMediaIds);
       if (!variantResult.ok) {
         return res.status(400).json({ message: variantResult.error });
       }
       entryVariants.push(variantResult.variants);
     }
+    await assertPostVideoLimits(
+      req,
+      entryMedia.map((media, index) => ({ media, variants: entryVariants[index] })),
+    );
 
     /**
      * Every other client-supplied field of an entry, validated for the WHOLE
@@ -491,7 +499,7 @@ export const createThread = async (req: AuthRequest, res: Response) => {
         i === 0 && threadCommunity ? normalizeCommunityPostTitle(content?.title) : undefined;
       const postContent: PostContent = {
         text: authorLanguageVariants[0]?.text ?? content?.text ?? '',
-        media: normalizeMediaItems(content?.media),
+        media: entryMedia[i],
         ...(authorLanguageVariants.length > 0 ? { variants: authorLanguageVariants } : {}),
         ...(title ? { title } : {}),
       };

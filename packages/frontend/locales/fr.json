@@ -358,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Voir Mention Plus",
+    "benefitSchedule": "Programmer des publications",
+    "benefitEdit": "Modifier des publications pendant 24 heures",
+    "freeBenefitEdit": "Modifier des publications pendant 30 minutes",
+    "benefitVideo": "Importer des vidéos de 20 minutes maximum en 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -406,6 +411,7 @@
     "draftPreviewEdit": "Continuer à écrire",
     "draftPreviewThread": "Premier post sur {{count}} autres dans ce fil de discussion",
     "schedule": {
+      "requiresPlus": "Mention Plus est nécessaire pour programmer des publications.",
       "a11y": "Programmer ce post",
       "now": "Maintenant",
       "chipA11y": "Programmé pour {{time}}. Appuie pour modifier.",
@@ -663,6 +669,7 @@
       "title": "Modifier le post",
       "loading": "Chargement du post…",
       "loadFailed": "Impossible de charger le post",
+      "plusEditingNotice": "Vous modifiez une publication. Enregistrez vos changements dans les 24 heures suivant sa création.",
       "loadForEditFailed": "Impossible de charger le post pour le modifier",
       "notFound": "Post introuvable"
     },
@@ -2898,6 +2905,8 @@
     "openClips": "Ouvrir les clips",
     "reel": "Vidéo",
     "upload": "Importer une vidéo",
+    "freeUploadLimits": "Importez des vidéos de 3 minutes maximum en 720p.",
+    "plusUploadLimits": "Importez des vidéos de 20 minutes maximum en 1080p.",
     "uploadTitle": "Titre de la vidéo",
     "uploadDescription": "Description",
     "chooseFile": "Choisir un fichier vidéo",

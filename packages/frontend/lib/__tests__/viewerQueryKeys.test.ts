@@ -22,6 +22,8 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.mentionPlusOffer(viewerId, undefined, undefined, undefined, undefined),
       viewerQueryKeys.mentionPlusAccess(viewerId, 'session-a', 'mention-product', 'plus'),
       viewerQueryKeys.mentionPlusAccess(viewerId, undefined, undefined, undefined),
+      viewerQueryKeys.mentionPlusFeatures(viewerId, 'session-a'),
+      viewerQueryKeys.mentionPlusFeatures(viewerId, null),
       viewerQueryKeys.commerceStorefront(viewerId, 'account-a'),
       viewerQueryKeys.commerceStorefront(viewerId),
       viewerQueryKeys.commerceCatalog(viewerId, 'account-a', 'store-a', 'products'),

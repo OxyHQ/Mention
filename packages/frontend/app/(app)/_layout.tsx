@@ -20,6 +20,8 @@ import { RiQuillPenLine } from '@oxy.so/bloom/icons/RiQuillPenLine';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
 import { DeckColumn, DeckColumnHeaderActions } from '@/components/deck/DeckColumn';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
+import { canUseDeckColor } from '@/lib/colorEntitlement';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { registerPanelSurface } from '@/components/shell/panelSurface';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 
@@ -57,6 +59,7 @@ function KeyboardShortcutsHost() {
 export default function AppLayout() {
   const { t } = useTranslation();
   useDeckSync();
+  const plus = useMentionPlusFeatures();
   const { selectTab } = useTabPager();
   const composeAction = {
     icon: RiQuillPenLine,
@@ -335,7 +338,10 @@ export default function AppLayout() {
                       errorBoundary: { onError: reportBoundaryError },
                       width: panel.width,
                       appearance: panel.appearance,
-                      colorPreset: panel.colorPreset,
+                      colorPreset:
+                        panel.colorPreset && canUseDeckColor(panel.colorPreset, plus)
+                          ? panel.colorPreset
+                          : undefined,
                       minWidth: 300,
                       maxWidth: 620,
                       resizable: panel.resizable,

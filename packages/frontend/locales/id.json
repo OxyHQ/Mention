@@ -358,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Lihat Mention Plus",
+    "benefitSchedule": "Jadwalkan postingan",
+    "benefitEdit": "Edit postingan dalam 24 jam",
+    "freeBenefitEdit": "Edit postingan dalam 30 menit",
+    "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -405,6 +410,7 @@
     "draftPreviewEdit": "Lanjut menulis",
     "draftPreviewThread": "Postingan pertama dari {{count}} lainnya di utas ini",
     "schedule": {
+      "requiresPlus": "Penjadwalan postingan memerlukan Mention Plus.",
       "a11y": "Jadwalkan postingan ini",
       "now": "Sekarang",
       "chipA11y": "Dijadwalkan untuk {{time}}. Ketuk untuk mengubah.",
@@ -662,6 +668,7 @@
       "title": "Edit postingan",
       "loading": "Memuat postingan...",
       "loadFailed": "Gagal memuat postingan",
+      "plusEditingNotice": "Anda sedang mengedit postingan. Simpan perubahan dalam 24 jam sejak postingan dibuat.",
       "loadForEditFailed": "Gagal memuat postingan untuk diedit",
       "notFound": "Postingan tidak ditemukan"
     },
@@ -2872,6 +2879,8 @@
     "openClips": "Buka klip",
     "reel": "Video",
     "upload": "Unggah video",
+    "freeUploadLimits": "Unggah video hingga 3 menit dan 720p.",
+    "plusUploadLimits": "Unggah video hingga 20 menit dan 1080p.",
     "uploadTitle": "Judul video",
     "uploadDescription": "Deskripsi",
     "chooseFile": "Pilih berkas video",

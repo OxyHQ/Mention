@@ -1,4 +1,7 @@
 import { loadPostSafetyDecisions } from '../services/posts/access/postSafetyAccess';
+import { postEditWindowMinutes } from '../services/posts/access/postEditWindow';
+import { requireMentionScheduling } from '../services/accounts/mentionPlusFeatures';
+import { respondWithApiError } from '../utils/error';
 import {
   requesterPublicationPolicy,
   PostPublicationPolicyError,
@@ -75,6 +78,7 @@ export const getPostEditSource = async (
     if (refusal) {
       return res.status(refusal.status).json({ message: refusal.message });
     }
+    if (post.status === 'scheduled') await requireMentionScheduling(req);
 
     const requester = safetyRequesterFor(req);
     const policy = await requesterPublicationPolicy(requester);
@@ -143,9 +147,13 @@ export const getPostEditSource = async (
       // answers by APPLYING the window: absent therefore means "assume the
       // window", and the client needs no separate outage branch.
       ...(authorKind ? { authorKind } : {}),
+      ...(post.status === 'published' && authorKind !== 'channel'
+        ? { editWindowMinutes: await postEditWindowMinutes(req) }
+        : {}),
     };
     return res.json(response);
   } catch (error) {
+    if (respondWithApiError(res, error)) return;
     if (error instanceof PostPublicationPolicyError)
       return res
         .status(error.status)

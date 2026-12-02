@@ -1,5 +1,10 @@
 import { adultSafetyFixture } from '../helpers/adultSafety';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { config } from '../../config';
+import { hasMentionPlus } from '../../services/accounts/mentionPlusAccess';
+import { mediaMetadataService } from '../../services/media/MediaMetadataService';
+
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({ hasMentionPlus: vi.fn() }));
 
 /**
  * What the author can do to a scheduled THREAD between scheduling it and its
@@ -129,6 +134,9 @@ function buildRequest(id: string, userId: string | undefined = AUTHOR) {
 function buildResponse() {
   const payload: { status?: number; value?: Record<string, unknown> } = {};
   const res = {
+    set() {
+      return this;
+    },
     status(code: number) {
       payload.status = code;
       return this;
@@ -172,6 +180,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  config.insights.plusRequired = false;
+  config.insights.officialAccountIds.clear();
+  vi.restoreAllMocks();
   await clearServiceScope(scope);
 });
 
@@ -203,6 +214,78 @@ describe('changing an existing post schedule', () => {
     ]);
     expect((await readPost(draft.id))?.content).toEqual(draft.content);
     expect(hoisted.claim).not.toHaveBeenCalled();
+  });
+
+  it('requires Plus to schedule or reschedule and lets Free return a queued post to draft', async () => {
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockResolvedValue(false);
+    const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
+    const scheduledFor = later().toISOString();
+    const schedule = { status: 'scheduled', scheduledFor };
+
+    expect(await change(draft.id, schedule)).toMatchObject({
+      status: 403,
+      value: { error: { code: 'MENTION_PLUS_REQUIRED' } },
+    });
+    expect((await readPost(draft.id))?.status).toBe('draft');
+
+    vi.mocked(hasMentionPlus).mockResolvedValueOnce(true);
+    expect((await change(draft.id, schedule)).value).toEqual({ id: draft.id, ...schedule });
+    expect(hasMentionPlus).toHaveBeenLastCalledWith({ accountId: AUTHOR });
+
+    const laterTime = new Date(Date.parse(scheduledFor) + 60_000).toISOString();
+    expect((await change(draft.id, { ...schedule, scheduledFor: laterTime })).status).toBe(403);
+    expect((await readPost(draft.id))?.scheduledFor?.toISOString()).toBe(scheduledFor);
+
+    expect((await change(draft.id, { status: 'draft' })).value).toEqual({
+      id: draft.id,
+      status: 'draft',
+      scheduledFor: null,
+    });
+    expect(hasMentionPlus).toHaveBeenCalledTimes(3);
+  });
+
+  it('lets a configured official author schedule without an entitlement request', async () => {
+    config.insights.plusRequired = true;
+    config.insights.officialAccountIds.add(AUTHOR);
+    const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
+    const schedule = { status: 'scheduled', scheduledFor: later().toISOString() };
+
+    expect((await change(draft.id, schedule)).value).toEqual({ id: draft.id, ...schedule });
+    expect(hasMentionPlus).not.toHaveBeenCalled();
+  });
+
+  it('checks a draft’s video before admitting it to the queue', async () => {
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockResolvedValue(true);
+    const videoId = 'draft-video';
+    const draft = await seedPost(scope, {
+      oxyUserId: AUTHOR,
+      status: 'draft',
+      content: { media: [{ id: videoId, type: 'video' }] },
+    });
+    vi.spyOn(mediaMetadataService, 'resolveOxyAssets').mockResolvedValue(
+      new Map([
+        [
+          videoId,
+          {
+            id: videoId,
+            sha256: '',
+            mime: 'video/mp4',
+            size: 2_000,
+            status: 'active',
+            width: 1920,
+            height: 1080,
+            durationSec: 1201,
+          },
+        ],
+      ]),
+    );
+
+    expect(
+      await change(draft.id, { status: 'scheduled', scheduledFor: later().toISOString() }),
+    ).toMatchObject({ status: 422, value: { error: { code: 'VIDEO_LIMIT_EXCEEDED' } } });
+    expect(await readPost(draft.id)).toMatchObject({ status: 'draft', scheduledFor: null });
   });
 
   it('moves and cancels an already-scheduled thread together', async () => {

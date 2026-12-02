@@ -6,6 +6,7 @@ import {
   useCameraPermissions,
   useMicrophonePermissions,
   type CameraType,
+  type VideoQuality,
 } from 'expo-camera';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
@@ -103,6 +104,7 @@ interface CameraCaptureProps {
   onCaptured: (capture: LocalCapture) => void;
   /** Leave the camera — the X, and the hardware back. */
   onClose: () => void;
+  videoQuality?: VideoQuality;
 }
 
 /**
@@ -158,7 +160,7 @@ interface CameraCaptureProps {
  * why the page declares `preload: false` — a camera mounted merely for being
  * Home's neighbour would do all of that behind the feed.
  */
-export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
+export function CameraCapture({ onCaptured, onClose, videoQuality }: CameraCaptureProps) {
   const textStyles = useTextStyles();
   const { t } = useTranslation();
   const [permission, requestPermission] = useCameraPermissions();
@@ -461,6 +463,7 @@ export function CameraCapture({ onCaptured, onClose }: CameraCaptureProps) {
             style={StyleSheet.absoluteFill}
             facing={facing}
             mode={mode}
+            videoQuality={videoQuality}
             flash={flash}
             // The torch is the flash's meaning DURING a recording: a still's
             // flash fires once and would light nothing for a video.

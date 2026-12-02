@@ -358,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus を見る",
+    "benefitSchedule": "投稿を予約する",
+    "benefitEdit": "投稿を作成から24時間以内に編集",
+    "freeBenefitEdit": "投稿を作成から30分以内に編集",
+    "benefitVideo": "最長20分、最大1080pの動画をアップロード",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -405,6 +410,7 @@
     "draftPreviewEdit": "続きを書く",
     "draftPreviewThread": "このスレッドの最初の投稿（ほか{{count}}件）",
     "schedule": {
+      "requiresPlus": "投稿の予約には Mention Plus が必要です。",
       "a11y": "この投稿を予約する",
       "now": "今すぐ",
       "chipA11y": "{{time}}に予約済み。タップして変更します。",
@@ -662,6 +668,7 @@
       "title": "投稿を編集",
       "loading": "投稿を読み込み中...",
       "loadFailed": "投稿を読み込めませんでした",
+      "plusEditingNotice": "投稿を編集中です。作成から24時間以内に変更を保存してください。",
       "loadForEditFailed": "編集する投稿を読み込めませんでした",
       "notFound": "投稿が見つかりません"
     },
@@ -2872,6 +2879,8 @@
     "openClips": "クリップを開く",
     "reel": "動画",
     "upload": "動画をアップロード",
+    "freeUploadLimits": "最長3分、最大720pの動画をアップロードできます。",
+    "plusUploadLimits": "最長20分、最大1080pの動画をアップロードできます。",
     "uploadTitle": "動画のタイトル",
     "uploadDescription": "説明",
     "chooseFile": "動画ファイルを選択",

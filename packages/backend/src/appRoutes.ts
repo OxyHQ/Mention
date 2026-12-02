@@ -3,6 +3,7 @@ import { mediaRateLimiter, postWriteRateLimiter } from './middleware/security';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
+import { getMentionPlusFeatures } from './controllers/mentionPlusFeatures.controller';
 import { config } from './config';
 import { createDeploymentAdmission } from './middleware/deployment-admission';
 import express, { type RequestHandler } from 'express';
@@ -135,6 +136,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use(createMentionCapabilityEffectIdempotency());
   const mcpEffectIdempotency = createMcpEffectIdempotency();
   publicApi.use(mcpEffectIdempotency);
+  publicApi.get('/plus/features', getMentionPlusFeatures);
   publicApi.use('/hashtags', hashtagsRoutes);
   publicApi.use('/apple-podcasts', applePodcastRateLimiter, applePodcastRoutes);
   // `/search/overview` on the PUBLIC api, one mount before the authenticated

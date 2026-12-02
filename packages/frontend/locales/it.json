@@ -358,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Scopri Mention Plus",
+    "benefitSchedule": "Programma i post",
+    "benefitEdit": "Modifica i post entro 24 ore",
+    "freeBenefitEdit": "Modifica i post entro 30 minuti",
+    "benefitVideo": "Carica video fino a 20 minuti e 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -406,6 +411,7 @@
     "draftPreviewEdit": "Continua a scrivere",
     "draftPreviewThread": "Primo post di altri {{count}} in questo thread",
     "schedule": {
+      "requiresPlus": "Per programmare i post serve Mention Plus.",
       "a11y": "Programma questo post",
       "now": "Ora",
       "chipA11y": "Programmato per {{time}}. Tocca per cambiare.",
@@ -663,6 +669,7 @@
       "title": "Modifica post",
       "loading": "Caricamento del post...",
       "loadFailed": "Impossibile caricare il post",
+      "plusEditingNotice": "Stai modificando un post. Salva le modifiche entro 24 ore dalla creazione.",
       "loadForEditFailed": "Impossibile caricare il post da modificare",
       "notFound": "Post non trovato"
     },
@@ -2898,6 +2905,8 @@
     "openClips": "Apri le clip",
     "reel": "Video",
     "upload": "Carica un video",
+    "freeUploadLimits": "Carica video fino a 3 minuti e 720p.",
+    "plusUploadLimits": "Carica video fino a 20 minuti e 1080p.",
     "uploadTitle": "Titolo del video",
     "uploadDescription": "Descrizione",
     "chooseFile": "Scegli un file video",

@@ -1,5 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
-import { APP_ORIGIN, FIXTURE_VIEWER_SETTINGS } from '../environment';
+import { API_ORIGIN, APP_ORIGIN, FIXTURE_VIEWER_SETTINGS } from '../environment';
+import { fixturePlusFeatures } from '../contractApi';
 import { guardSyntheticSession } from '../syntheticSession';
 import { expect, test } from '../fixtures';
 
@@ -80,6 +81,9 @@ async function installSession(context: BrowserContext) {
     if (method !== 'GET' && !(method === 'POST' && path === '/session/device/token')) {
       unexpected.push(`${method} ${url.host}${path}`);
       return route.abort('blockedbyclient');
+    }
+    if (url.origin === API_ORIGIN && method === 'GET' && path === '/plus/features') {
+      return json(fixturePlusFeatures(request.headers().authorization ? viewer.id : null));
     }
     if (path.startsWith('/auth/oauth/client/'))
       return json({

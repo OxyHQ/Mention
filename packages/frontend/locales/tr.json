@@ -358,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus’ı Gör",
+    "benefitSchedule": "Gönderileri planla",
+    "benefitEdit": "Gönderileri 24 saat içinde düzenle",
+    "freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
+    "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -405,6 +410,7 @@
     "draftPreviewEdit": "Yazmaya devam et",
     "draftPreviewThread": "Bu konu dizisindeki ilk gönderi, {{count}} gönderi daha var",
     "schedule": {
+      "requiresPlus": "Gönderi planlamak için Mention Plus gerekir.",
       "a11y": "Bu gönderiyi zamanla",
       "now": "Şimdi",
       "chipA11y": "Zamanlandı: {{time}}. Değiştirmek için dokun.",
@@ -662,6 +668,7 @@
       "title": "Gönderiyi düzenle",
       "loading": "Gönderi yükleniyor...",
       "loadFailed": "Gönderi yüklenemedi",
+      "plusEditingNotice": "Gönderiyi düzenliyorsun. Değişikliklerini gönderiyi oluşturduktan sonraki 24 saat içinde kaydet.",
       "loadForEditFailed": "Gönderi düzenlemek üzere yüklenemedi",
       "notFound": "Gönderi bulunamadı"
     },
@@ -2872,6 +2879,8 @@
     "openClips": "Klipleri aç",
     "reel": "Video",
     "upload": "Video yükle",
+    "freeUploadLimits": "3 dakikaya ve 720p’ye kadar video yükle.",
+    "plusUploadLimits": "20 dakikaya ve 1080p’ye kadar video yükle.",
     "uploadTitle": "Video başlığı",
     "uploadDescription": "Açıklama",
     "chooseFile": "Video dosyası seç",
