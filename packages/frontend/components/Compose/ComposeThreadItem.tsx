@@ -13,8 +13,8 @@ import {
 import type { AccountNode } from '@oxy.so/core';
 import PostArticlePreview from '@/components/Post/PostArticlePreview';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
-import RoomCard from '@/components/RoomCard';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
+import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
 import { ComposeMentionSummary } from '@/components/Compose/ComposeMentionSummary.bloom';
@@ -590,13 +590,15 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                 {itemHasPodcast && item.podcast && (
                   <View style={styles.pollAttachmentWrapper}>
                     <View className="border-border bg-card" style={styles.articleAttachmentWrapper}>
-                      <PostPodcastAttachment
-                        podcast={item.podcast}
-                        width={320}
-                        height={120}
-                        showSaveButton={false}
-                        onPress={handlePodcastPress}
-                      />
+                      {toElement(
+                        PostPodcastAttachment({
+                          podcast: item.podcast,
+                          width: 320,
+                          height: 120,
+                          showSaveButton: false,
+                          onPress: handlePodcastPress,
+                        }),
+                      )}
                     </View>
                     <TouchableOpacity
                       onPress={handlePodcastRemove}
@@ -620,18 +622,20 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                         },
                       ]}
                     >
-                      <RoomCard
-                        room={{
-                          _id: item.room.roomId,
-                          title: item.room.title,
-                          status: item.room.status || 'scheduled',
-                          topic: item.room.topic,
-                          participants: [],
-                          host: item.room.host || '',
-                        }}
-                        variant="compact"
-                        style={styles.articleAttachmentPreview}
-                      />
+                      {toElement(
+                        RoomCard({
+                          room: {
+                            _id: item.room.roomId,
+                            title: item.room.title,
+                            status: item.room.status || 'scheduled',
+                            topic: item.room.topic,
+                            participants: [],
+                            host: item.room.host || '',
+                          },
+                          variant: 'compact',
+                          style: styles.articleAttachmentPreview,
+                        }),
+                      )}
                     </View>
                     <TouchableOpacity
                       onPress={handleRoomRemove}

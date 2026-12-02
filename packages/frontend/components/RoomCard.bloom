@@ -1,0 +1,74 @@
+import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from "@/styles/colors"
+import { Card } from "@oxy.so/bloom/card"
+import { IconCircle } from "@oxy.so/bloom/icon-circle"
+import { RiBroadcastLine } from "@oxy.so/bloom/icons/RiBroadcastLine"
+import { RiCalendarLine } from "@oxy.so/bloom/icons/RiCalendarLine"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { type StyleProp, type ViewStyle } from "react-native"
+
+public struct RoomCardData {
+  let _id: String
+  let title: String
+  let status: "scheduled" | "live" | "ended"
+  @jsNull var topic: String? = none
+  var participants: [String]? = none
+  let host: String
+}
+
+/// Lightweight room preview. Audio/LiveKit stays behind the route-level Syra
+/// provider and is loaded only after this card is activated.
+public struct RoomCard: View {
+  let room: RoomCardData
+  var variant: "default" | "compact" = "default"
+  var onPress: (() -> Unit)? = none
+  var style: StyleProp<ViewStyle>? = none
+  let theme = useTheme()
+  let live = room.status == "live"
+  let listeners = room.participants?.count ?? 0
+  let compact = variant == "compact"
+  let disc = compact ? 34 : 40
+
+  var body: some View {
+    Card(
+      radius: "radius-16",
+      onPress: onPress,
+      accessibilityLabel: "\(room.title), \(room.status)",
+      style: [{ padding: compact ? 12 : 16 }, style],
+      appearance: "outline",
+    ) {
+      HStack(alignment: .center) {
+        // A live room's disc is the fixed live signal; any other state sits on
+        // the quiet secondary surface. Both halves of the pair are overridden
+        // together, as `IconCircle` asks.
+        IconCircle(
+          icon: room.status == "live" ? RiBroadcastLine : RiCalendarLine,
+          size: compact ? "sm" : "md",
+          style: {
+            width: disc,
+            height: disc,
+            backgroundColor: room.status ==
+              "live" ? LIVE_INDICATOR_COLOR : theme.colors.backgroundSecondary,
+          },
+          iconStyle: {
+            color: room.status == "live" ? LIVE_INDICATOR_FOREGROUND_COLOR : theme.colors.text,
+          },
+        )
+        VStack {
+          RawText(room.title).weight(.semibold).foreground(.foreground).lines(1)
+          RawText(
+            room.status == "live" ? "\(listeners) listening" : room.status,
+            room.topic != none && !room.topic.isEmpty ? " · \(room.topic)" : "",
+          )
+          .margin(.top, .xxs)
+          .font(.xs)
+          .leading("16px")
+          .foreground(.muted)
+          .lines(1)
+        }
+        .flex("1")
+        if let onPress = onPress { Icon(.arrowRightS).size("18").foreground(.muted) }
+      }
+      .spacing(.md)
+    }
+  }
+}

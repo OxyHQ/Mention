@@ -1,0 +1,201 @@
+import { WatchVideoRailFrame } from "./WatchPlayerSurface"
+import { useWatchDetails } from "./videoContextRailState"
+import { videoPublicationDate, videoTitleText, videoViewCount } from "./videoMetadata"
+import { useRevealedVideos } from "./videoWarning"
+import { default as Feed } from "@/components/Feed/Feed"
+import { usePostInteractions } from "@/components/Feed/postInteractions"
+import { showRepostMenu } from "@/components/Feed/showRepostMenu"
+import { FollowButton } from "@/components/FollowButton"
+import { CompactReplyComposer } from "@/components/Post/CompactReplyComposer"
+import { default as PostActions } from "@/components/Post/PostActions"
+import { profileHrefForUser } from "@/components/Profile/profileRoute"
+import { LinkifiedText } from "@/components/common/LinkifiedText"
+import { Link, useRouter } from "@/lib/navigation/router"
+import { usePostSelector } from "@/stores/postsStore"
+import { postAcceptsReplies } from "@/utils/postReplies"
+import { postContentWarning } from "@/utils/postWarning"
+import { type HydratedPost } from "@mention/shared-types"
+import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
+import { Avatar } from "@oxy.so/bloom/avatar"
+import { Button } from "@oxy.so/bloom/button"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { Boolean } from "js"
+import { useTranslation } from "react-i18next"
+import { Pressable, Text, View } from "react-native"
+
+public struct WatchVideoRail: View {
+  let post = useWatchDetails { state in state.post }
+
+  var body: some View {
+    if post { WatchVideoRailFrame(postId: post.id) { WatchVideoDetails(post: post).id(post.id) } }
+  }
+}
+
+public struct WatchVideoDetails: View {
+  let post: HydratedPost
+  let { t, i18n } = useTranslation()
+  let locale = i18n.resolvedLanguage || i18n.language
+  let { user } = useAuth()
+  let router = useRouter()
+  let interactions = usePostInteractions()
+  let current = usePostSelector(post.id) ?? post
+  let engagement = current.engagement
+  let viewerState = current.viewerState
+  @State private var showReplies = false
+  @State private var expanded = false
+  let revealed = useRevealedVideos { state in state.ids.has(post.id) }
+
+  // Until the reader opens it, the warning stands in for the author's words.
+  let warning = revealed ? "" : postContentWarning(post)
+  let description = !warning.isEmpty ? none : post.content.text?.trimmed()
+  let caption = videoTitleText(description?.components(separatedBy: "\n")[0])
+  let writtenTitle = (warning.isEmpty ? videoTitleText(post.content.title) : warning)
+  let canExpand = (description != none &&
+    !description.isEmpty &&
+    (description.utf16.count > 110 || description.components(separatedBy: "\n").count > 3))
+  let title = (writtenTitle.isEmpty ? (caption.isEmpty ? t(
+    "videos.reel",
+    defaultValue: "Video",
+  ) : caption) : writtenTitle)
+  let handle = getNormalizedUserHandle(post.user)
+  let author = post.user.name?.displayName ||
+    (handle != none && !handle.isEmpty ? "@\(handle)" : "")
+  let profile = profileHrefForUser(post.user)
+  // Typed here: an untyped TS value drawn as a child is taken for a view, and a string draws nothing.
+  let publication = videoPublicationDate(post.metadata.createdAt, locale)
+  let relative: String = publication.relative
+  let absolute: String = publication.absolute
+  let views = videoViewCount(t, locale, engagement.views)
+  let metadata = [views, relative].filter(Boolean).joined(" · ")
+  let byline = Group {
+    Avatar(source: post.user.avatar, size: 36, variant: MEDIA_VARIANT_AVATAR)
+    View(className: "min-w-0 flex-1") {
+      Text(numberOfLines: 1, className: "text-sm font-semibold text-foreground") { author }
+      if handle != none && !handle.isEmpty && author != "@\(handle)" {
+        Text(numberOfLines: 1, className: "text-xs text-muted-foreground", children: "@\(handle)")
+      }
+    }
+  }
+
+  var body: some View {
+    View(className: "gap-3", testID: "watch-video-details") {
+      Text(
+        accessibilityRole: "header",
+        numberOfLines: !writtenTitle.isEmpty ? none : 3,
+        className: "text-[22px] font-bold leading-7 text-foreground",
+      ) { title }
+      if !metadata.isEmpty {
+        Text(
+          testID: "watch-video-metadata",
+          className: "text-sm font-medium text-muted-foreground",
+        ) { metadata }
+      }
+      if description != none &&
+        !description.isEmpty &&
+        (writtenTitle.isEmpty || videoTitleText(description) != writtenTitle) {
+        View(className: "gap-1", testID: "watch-video-description") {
+          LinkifiedText(
+            text: description,
+            numberOfLines: expanded || !canExpand ? none : 3,
+            className: "text-sm leading-5 text-foreground",
+          )
+          if expanded && !absolute.isEmpty && absolute != relative {
+            Text(className: "text-xs text-muted-foreground") { absolute }
+          }
+          if canExpand {
+            Pressable(
+              accessibilityRole: "button",
+              accessibilityState: { expanded: expanded },
+              onPress: { expanded = !expanded },
+            ) {
+              Text(className: "text-xs font-semibold text-foreground") {
+                expanded ? t("common.showLess", defaultValue: "Show less") : t(
+                  "common.showMore",
+                  defaultValue: "Show more",
+                )
+              }
+            }
+          }
+        }
+      }
+      if !author.isEmpty {
+        View(className: "flex-row items-center gap-2") {
+          if profile {
+            Link(href: profile, asChild: true) {
+              Pressable(
+                accessibilityRole: "link",
+                className: "min-w-0 flex-1 flex-row items-center gap-2.5 py-1",
+              ) { byline }
+            }
+          } else {
+            View(className: "min-w-0 flex-1 flex-row items-center gap-2.5 py-1") { byline }
+          }
+          if !post.user.id.isEmpty && post.user.id != user?.id {
+            FollowButton(userId: post.user.id, username: handle, size: "sm")
+          }
+        }
+      }
+      View(testID: "watch-video-actions") {
+        PostActions(
+          t: t,
+          engagement: {
+            likes: engagement.likes,
+            replies: engagement.replies,
+            boosts: engagement.reposts,
+            saves: engagement.saves,
+          },
+          isLiked: viewerState.isLiked,
+          isDownvoted: viewerState.isDownvoted,
+          isBoosted: viewerState.isReposted,
+          isSaved: viewerState.isSaved,
+          onLike: {
+            if !interactions.requireSession() { return false }
+            task { try await interactions.toggleLike(current, "videos") }
+            return true
+          },
+          onDownvote: { task { try await interactions.toggleDownvote(current) } },
+          onReply: postAcceptsReplies(current) || (engagement.replies ?? 0) > 0 ? {
+            showReplies = !showReplies
+          } : none,
+          onRepost: {
+            if !interactions.requireSession() { return }
+            showRepostMenu(
+              isBoosted: viewerState.isReposted,
+              quotesDisabled: current.metadata.quotesDisabled == true,
+              onRepost: { task { try await interactions.toggleRepost(current, "videos") } },
+              onQuote: { router.push(pathname: "/compose", params: { quotePostId: post.id }) },
+            )
+          },
+          onSave: { task { try await interactions.toggleSave(current, "videos") } },
+          onShare: { interactions.share(current) },
+          onSendInAllo: { interactions.sendInAllo(post.id) },
+        )
+      }
+      if showReplies {
+        View(className: "gap-3 border-t border-border pt-3", testID: "watch-video-replies") {
+          View(className: "flex-row items-center justify-between") {
+            Text(
+              accessibilityRole: "header",
+              className: "text-base font-semibold text-foreground",
+            ) { t("videos.replies") }
+            Button(
+              size: "sm",
+              appearance: "subtle",
+              tone: "neutral",
+              onPress: { showReplies = false },
+            ) { t("common.close") }
+          }
+          if user && postAcceptsReplies(current) {
+            CompactReplyComposer(postId: post.id).id(user.id)
+          }
+          Feed(
+            type: "replies",
+            filters: { postId: post.id, parentPostId: post.id },
+            hideHeader: true,
+          )
+        }
+      }
+    }
+  }
+}
