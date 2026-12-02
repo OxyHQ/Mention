@@ -1,0 +1,127 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import {
+  getLivePresencePreference,
+  updateLivePresencePreference,
+  type LiveVisibility,
+} from "@/lib/syraApi"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { RiBroadcastLine } from "@oxy.so/bloom/icons/RiBroadcastLine"
+import { RiMic2Line } from "@oxy.so/bloom/icons/RiMic2Line"
+import { SettingsGeneralPage } from "@oxy.so/bloom/settings-modal"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+private struct PresenceOption {
+  let value: LiveVisibility
+  let labelKey: String
+  let labelDefault: String
+  let descKey: String
+  let descDefault: String
+  let icon: BloomIcon
+}
+
+private let OPTIONS: [PresenceOption] = [
+  {
+    value: "active",
+    labelKey: "settings.livePresence.active",
+    labelDefault: "When I'm in a live room",
+    descKey: "settings.livePresence.activeDesc",
+    descDefault: "Your avatar shows a live badge to others whenever you join a live room.",
+    icon: RiBroadcastLine,
+  },
+  {
+    value: "speaking",
+    labelKey: "settings.livePresence.speaking",
+    labelDefault: "Only when I'm speaking",
+    descKey: "settings.livePresence.speakingDesc",
+    descDefault: "Your avatar shows a live badge only while you hold the mic.",
+    icon: RiMic2Line,
+  },
+]
+
+public struct LivePresenceScreen: View {
+  let queryClient = useQueryClient()
+  let { canUsePrivateApi, isPrivateApiPending, user } = useAuth()
+  let viewerId = user?.id
+  let livePresenceQueryKey = viewerQueryKeys.livePresence(viewerId)
+
+  let { data: preference, isLoading } = useQuery(
+    queryKey: livePresenceQueryKey,
+    queryFn: getLivePresencePreference,
+    enabled: canUsePrivateApi && !!viewerId,
+    staleTime: 60000,
+  )
+
+  let mutation = useMutation(
+    mutationFn: updateLivePresencePreference,
+    onMutate: { next: LiveVisibility in
+      await queryClient.cancelQueries(queryKey: livePresenceQueryKey)?
+      let previous: LiveVisibility = queryClient.getQueryData(livePresenceQueryKey)
+      queryClient.setQueryData(livePresenceQueryKey, next)
+      return { previous: previous }
+    },
+    onError: {
+      _error, _next, context in
+      if context { queryClient.setQueryData(livePresenceQueryKey, context.previous) }
+    },
+    onSettled: { queryClient.invalidateQueries(queryKey: livePresenceQueryKey) },
+  )
+
+  let selected: LiveVisibility = preference ?? "active"
+
+  var body: some View {
+    if isPrivateApiPending {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else if !canUsePrivateApi {
+      VStack(spacing: .lg) {
+        SignInEmptyState(
+          label: String(
+            localized: "settings.livePresence.signInRequired",
+            defaultValue: "Sign in to manage your live presence",
+          ),
+          description: String(
+            localized: "settings.livePresence.signInRequiredDesc",
+            defaultValue: "Choose when others see you live in a room.",
+          ),
+        )
+      }
+    } else if isLoading {
+      VStack(spacing: .lg) { SettingsSkeleton() }
+    } else {
+      SettingsGeneralPage(
+        sections: [
+          {
+            key: "presence",
+            rows: [
+              {
+                key: "visibility",
+                label: String(
+                  localized: "settings.livePresence.title",
+                  defaultValue: "Live presence",
+                ),
+                description: String(
+                  localized: "settings.livePresence.footer",
+                  defaultValue: "This controls when your avatar shows a live badge across Mention.",
+                ),
+                control: (SettingsSelect(
+                  String(localized: "settings.livePresence.title", defaultValue: "Live presence"),
+                  Binding(
+                    get: selected,
+                    set: { value in if !mutation.isPending { mutation.mutate(value) } },
+                  ),
+                  OPTIONS.map {
+                    option in
+                    ({
+                      value: option.value,
+                      label: String(localized: option.labelKey, defaultValue: option.labelDefault),
+                    })
+                  },
+                )),
+              },
+            ],
+          },
+        ],
+      )
+    }
+  }
+}
