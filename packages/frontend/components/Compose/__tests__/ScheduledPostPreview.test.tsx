@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { HydratedPost } from '@mention/shared-types';
 import { scheduledPostFixture } from '@/__fixtures__/scheduledPost';
@@ -240,8 +240,12 @@ describe('ScheduledPostPreview', () => {
   it('renders the post inert, so a preview tap cannot open a 404 or like an unpublished post', () => {
     const tree = renderPreview();
 
+    // Bloom's `.allowsHitTesting(false)` writes the style's `pointerEvents`, not the prop.
     const inert = tree.root.findAll(
-      (node) => node.type === View && node.props.pointerEvents === 'none',
+      (node) =>
+        node.type === View &&
+        (node.props.pointerEvents === 'none' ||
+          StyleSheet.flatten(node.props.style)?.pointerEvents === 'none'),
     );
     expect(inert).toHaveLength(1);
     expect(inert[0].findAllByType(Text).some((node) => node.props.children === 'POST ITEM')).toBe(

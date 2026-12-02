@@ -1,12 +1,12 @@
 /**
- * The queues' sizes, published periodically by each process that runs workers,
- * whatever `QUEUE_ADMISSION_MODE` is: reading is all it does.
+ * Shared queue sizes, reported once a minute across workers, whatever
+ * `QUEUE_ADMISSION_MODE` is.
  */
 
 import type { Queue } from 'bullmq';
 import { logger } from '../utils/logger';
 import { metrics } from '../utils/metrics';
-import { countPending } from './capacity';
+import { PENDING_JOB_TYPES } from './capacity';
 import { getQueueConnection } from './connection';
 import { QUEUE_CAPACITY, QUEUE_METRICS_INTERVAL_MS, QUEUE_METRICS_SCAN_LIMIT } from './constants';
 import {
@@ -63,14 +63,18 @@ async function dataBytes(
 
 async function pendingIds(queue: Queue): Promise<string[]> {
   const redis = getQueueConnection();
-  const last = String(QUEUE_METRICS_SCAN_LIMIT - 1);
-  const ids = [
-    ...(await redis.lrange(queue.toKey('wait'), 0, last)),
-    ...(await redis.lrange(queue.toKey('active'), 0, last)),
-    ...(await redis.zrange(queue.toKey('delayed'), 0, last)),
-    ...(await redis.zrange(queue.toKey('prioritized'), 0, last)),
-  ];
-  return ids.slice(0, QUEUE_METRICS_SCAN_LIMIT);
+  const ids: string[] = [];
+  for (const type of PENDING_JOB_TYPES) {
+    const remaining = QUEUE_METRICS_SCAN_LIMIT - ids.length;
+    if (remaining === 0) break;
+    const key = queue.toKey(type === 'waiting' ? 'wait' : type);
+    const next =
+      type === 'waiting' || type === 'active'
+        ? await redis.lrange(key, 0, remaining - 1)
+        : await redis.zrange(key, 0, String(remaining - 1));
+    ids.push(...next);
+  }
+  return ids;
 }
 
 /**
@@ -80,24 +84,45 @@ async function pendingIds(queue: Queue): Promise<string[]> {
  */
 export async function reportQueueMetrics(): Promise<void> {
   try {
+    // Queue Redis is shared by the workers even when the app cache is separate.
+    // Claim a wall-clock interval, so workers with offset timers cannot repeat
+    // its scan and a failed worker leaves the following interval available.
+    const interval = Math.floor(Date.now() / QUEUE_METRICS_INTERVAL_MS);
+    const claimed = await getQueueConnection().set(
+      `mention:queue-metrics:${interval}`,
+      '1',
+      'PX',
+      2 * QUEUE_METRICS_INTERVAL_MS,
+      'NX',
+    );
+    if (claimed !== 'OK') return;
+
     let fullest = 0;
     for (const queue of allQueues()) {
       const labels = { queue: queue.name };
-      const pending = await countPending(queue);
+      const counts = await queue.getJobCounts(...PENDING_JOB_TYPES, 'failed');
+      const pending = PENDING_JOB_TYPES.reduce((total, type) => total + counts[type], 0);
       metrics.setGauge('queue_pending_jobs', pending, labels);
-      metrics.setGauge('queue_delayed_jobs', await queue.getJobCountByTypes('delayed'), labels);
-      metrics.setGauge('queue_failed_jobs', await queue.getJobCountByTypes('failed'), labels);
+      metrics.setGauge('queue_delayed_jobs', counts.delayed, labels);
+      metrics.setGauge('queue_failed_jobs', counts.failed, labels);
       const capacity = QUEUE_CAPACITY[queue.name];
       if (!capacity) continue;
       fullest = Math.max(fullest, pending / capacity.maxPending);
       const { payload } = capacity;
       if (!payload) continue;
-      const held = await dataBytes(queue, await pendingIds(queue), payload.smallBytes);
-      const failedIds = await getQueueConnection().zrange(
-        queue.toKey('failed'),
-        0,
-        String(QUEUE_METRICS_SCAN_LIMIT - 1),
+      const held = await dataBytes(
+        queue,
+        pending > 0 ? await pendingIds(queue) : [],
+        payload.smallBytes,
       );
+      const failedIds =
+        counts.failed > 0
+          ? await getQueueConnection().zrange(
+              queue.toKey('failed'),
+              0,
+              String(QUEUE_METRICS_SCAN_LIMIT - 1),
+            )
+          : [];
       const failed = await dataBytes(queue, failedIds, payload.smallBytes);
       metrics.setGauge('queue_pending_data_bytes', held.all, labels);
       metrics.setGauge('queue_pending_large_bytes', held.large, labels);

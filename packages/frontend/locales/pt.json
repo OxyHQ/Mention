@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Verifique sua conexão e tente novamente.",
+    "feedProfiles": {
+      "title": "Nenhum perfil neste feed",
+      "body": "Os perfis aparecerão aqui quando a pessoa que criou o feed os adicionar."
+    },
+    "feedTopics": {
+      "title": "Nenhum assunto neste feed",
+      "body": "Os assuntos que a pessoa que criou o feed adicionar aparecerão aqui."
+    },
+    "feedReviews": {
+      "title": "Ainda não há avaliações",
+      "body": "Já experimentou este feed? Conte o que foi útil para você.",
+      "failed": "Não foi possível carregar as avaliações",
+      "write": "Escrever uma avaliação"
+    },
+    "trending": {
+      "title": "Nenhum assunto em alta neste período",
+      "body": "Escolha outro intervalo ou volte mais tarde.",
+      "failed": "Não foi possível carregar os assuntos em alta"
+    },
+    "gifSearch": "Tente outra palavra, reação ou expressão.",
+    "podcastSearch": "Tente o nome do programa, de quem o apresenta ou uma palavra-chave mais curta.",
+    "notesToRate": "Volte quando houver mais notas prontas para a revisão da comunidade.",
+    "notesRated": "As notas que você avaliar aparecerão aqui.",
+    "notesWritten": "As notas que você enviar a partir de uma publicação aparecerão aqui.",
+    "accountsSearch": "Tente outro nome ou o nome de usuário exato.",
+    "noBlocked": "As contas que você bloquear aparecerão aqui. Você pode desbloqueá-las nesta lista.",
+    "noMuted": "As contas que você silenciar aparecerão aqui. Você pode reativá-las nesta lista.",
+    "shopSearch": "Use um termo mais curto ou limpe os filtros para ver tudo na loja.",
+    "shopProducts": "Os produtos aparecerão aqui quando a loja os adicionar.",
+    "shopCollections": "As coleções aparecerão aqui quando a loja as publicar.",
+    "shopShelf": "Os produtos aparecerão nesta coleção quando o vendedor os adicionar.",
+    "noReports": "Novas denúncias de conteúdo aparecerão aqui para revisão."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",

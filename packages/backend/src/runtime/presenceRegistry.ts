@@ -72,6 +72,8 @@ export class PresenceRegistry {
   private readonly emitPresence: (userId: string, payload: PresencePayload) => void;
   private cleanupInterval: ReturnType<typeof setInterval> | null = null;
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+  private heartbeatInFlight: { controller: AbortController; completion: Promise<void> } | null =
+    null;
 
   constructor(deps: PresenceRegistryDeps) {
     this.distributedPresence = deps.distributedPresence;
@@ -161,7 +163,24 @@ export class PresenceRegistry {
 
   /** Refresh the distributed lease for every user this instance still holds. */
   runHeartbeat(): Promise<void> {
-    return this.distributedPresence.heartbeat(this.onlineUsers.keys());
+    if (this.heartbeatInFlight) return this.heartbeatInFlight.completion;
+    const controller = new AbortController();
+    const completion = this.distributedPresence
+      .heartbeat(this.heartbeatUsers(controller.signal))
+      .finally(() => {
+        this.heartbeatInFlight = null;
+      });
+    this.heartbeatInFlight = { controller, completion };
+    return completion;
+  }
+
+  private *heartbeatUsers(signal: AbortSignal): Iterable<string> {
+    // Take a finite snapshot, then recheck each user as the next batch is queued.
+    // A disconnect during an earlier Redis round trip can remove them meanwhile.
+    for (const userId of [...this.onlineUsers.keys()]) {
+      if (signal.aborted) return;
+      if (this.isUserOnline(userId)) yield userId;
+    }
   }
 
   startHousekeeping(): void {
@@ -182,10 +201,12 @@ export class PresenceRegistry {
     if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
     this.cleanupInterval = null;
     this.heartbeatInterval = null;
+    this.heartbeatInFlight?.controller.abort();
   }
 
   /** Shutdown step: release every distributed lease this instance holds. */
   async drainOffline(): Promise<void> {
+    this.heartbeatInFlight?.controller.abort();
     await Promise.allSettled(
       [...this.onlineUsers.keys()].map((userId) => this.distributedPresence.markOffline(userId)),
     );

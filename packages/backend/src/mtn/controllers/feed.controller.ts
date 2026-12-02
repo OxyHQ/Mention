@@ -446,13 +446,13 @@ class MtnFeedController {
           requestLanguages,
           anonFreshMsFor(descriptor),
         );
-        if (cached) {
-          res.json({ success: true, data: cached });
+        if (cached?.freshness === 'fresh') {
+          res.json({ success: true, data: cached.page });
           return;
         }
         // Past freshness but still kept: answer with it NOW and let one request
         // rebuild it. Nobody waits for a build, and nobody builds a second copy.
-        let stale = await anonFeedCache.readStale(anonCacheKey, requestLanguages);
+        let stale = cached?.page ?? null;
         // Just after a rule change nothing is kept under the current rules yet:
         // the previous first page stands in while this request builds one.
         const previousNamespace = cursor
@@ -497,6 +497,18 @@ class MtnFeedController {
       // blocks it throws, because a feed served without them could show a
       // blocked author.
       const feedSource = parseFeedDescriptor(descriptor).source;
+      const requestedSort = queryString(req.query.sort);
+      if (
+        feedSource === 'following' &&
+        requestedSort !== undefined &&
+        requestedSort !== 'chronological' &&
+        requestedSort !== 'relevance'
+      ) {
+        reply(400, { success: false, error: 'Invalid Following sort' });
+        return;
+      }
+      // Protected accounts land on chronological Following instead of ranked Home.
+      const { feedProfile } = protectionsFor(ageBandOf(req.user));
       const requestOxyClient = createScopedOxyClient(req);
       // Viewer-private endpoints (blocks/restrictions) must use ONLY the
       // authenticated request client. Graph reads retain the existing singleton
@@ -520,12 +532,6 @@ class MtnFeedController {
       // never rejects (soft-fails to `[]`), so leaving it un-awaited on a blank page
       // cannot surface an unhandled rejection.
       const muteWordsPromise = loadMuteWords(currentUserId);
-      // The seen set the engine excludes on ranked feeds, started here for the
-      // same reason. Never rejects (Redis failures fall back to memory).
-      const seenPostIdsPrefetch =
-        currentUserId && !relatedTo
-          ? feedSeenPostsService.getSeenPostIds(currentUserId)
-          : undefined;
 
       // The viewer's accepted OUTBOUND federated follows, read ONCE and handed to
       // both consumers as the same pending read: the feed context merges it into
@@ -550,19 +556,38 @@ class MtnFeedController {
           })
         : undefined;
 
-      const [privacyState, context, mutualIds, fofIds] = await Promise.all([
+      const contextRead = loadViewerFeedContext(
+        currentUserId,
+        feedOxyClient,
+        acceptedOutboundFollowUris,
+        requestLanguageTags,
+        { activitySubscriptions: feedSource === 'for_you' },
+      );
+      const definitionRead = (async () => {
+        const storedSort =
+          feedSource === 'following' && requestedSort === undefined
+            ? (await contextRead).feedSettings?.following?.sort
+            : undefined;
+        const followingSort: 'relevance' | 'chronological' =
+          (requestedSort ?? storedSort) === 'relevance' ? 'relevance' : 'chronological';
+        const resolveContext = { currentUserId, followingSort, feedProfile };
+        const definition = await resolveDefinition(descriptor, resolveContext);
+        // Only definitions that consume the seen set prefetch it. The hot ranked
+        // presets resolve without waiting for the viewer context.
+        const seenPostIdsPrefetch =
+          currentUserId && !relatedTo && definition?.execution?.seenPosts
+            ? feedSeenPostsService.getSeenPostIds(currentUserId)
+            : undefined;
+        return { definition, resolveContext, seenPostIdsPrefetch };
+      })();
+
+      const [privacyState, context, mutualIds, fofIds, resolved] = await Promise.all([
         currentUserId
           ? UserPrivacyManager.loadPrivacyState(currentUserId, {
               oxyClient: requestOxyClient,
             })
           : Promise.resolve(null),
-        loadViewerFeedContext(
-          currentUserId,
-          feedOxyClient,
-          acceptedOutboundFollowUris,
-          requestLanguageTags,
-          { activitySubscriptions: feedSource === 'for_you' },
-        ),
+        contextRead,
         // The Mutuals feed cannot be built without its set (503); For You only
         // widens its social proof with it, so a failed read there just omits it.
         needsMutuals && currentUserId
@@ -579,7 +604,9 @@ class MtnFeedController {
               throw graphUnavailable(error);
             })
           : Promise.resolve<string[] | null>(null),
+        definitionRead,
       ]);
+      const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
@@ -623,28 +650,6 @@ class MtnFeedController {
         }
       }
 
-      // Resolve the descriptor to a composable feed DEFINITION and run it through
-      // the engine. Custom feeds resolve via the viewer context (owner/visibility
-      // checked); `feedgen|uri` (external stub) is the only remaining legacy path.
-      const requestedSort = queryString(req.query.sort);
-      if (
-        feedSource === 'following' &&
-        requestedSort !== undefined &&
-        requestedSort !== 'chronological' &&
-        requestedSort !== 'relevance'
-      ) {
-        reply(400, { success: false, error: 'Invalid Following sort' });
-        return;
-      }
-      const storedSort = context.feedSettings?.following?.sort;
-      const followingSort: 'relevance' | 'chronological' =
-        (requestedSort ?? storedSort) === 'relevance' ? 'relevance' : 'chronological';
-      // A minor's feed profile (oxy ADR 0068): nothing ranked by engagement.
-      // The band is on the user Oxy returned for this session; an account of
-      // unknown age has none and gets the standard profile.
-      const { feedProfile } = protectionsFor(ageBandOf(req.user));
-      const resolveContext = { ...context, followingSort, feedProfile };
-      const resolvedDefinition = await resolveDefinition(descriptor, resolveContext);
       if (
         resolvedDefinition === null &&
         feedProfile === 'protected' &&
@@ -680,6 +685,7 @@ class MtnFeedController {
       if (context.socialGraphUnavailable && GRAPH_FEED_SOURCES.has(feedSource)) {
         throw graphUnavailable('following list unreadable');
       }
+      // The external generator stub is the only descriptor outside the engine.
       const feedApi = definition ? null : resolveLegacyFeed(descriptor);
       const runFeed = definition
         ? () => feedEngine.run(definition, context, { cursor, limit })

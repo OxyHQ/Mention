@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -64,10 +64,12 @@ export default function MutedAccountsScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('settings.privacy.mutedAccounts.signInRequired')}
-          description={t('settings.privacy.mutedAccounts.description')}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.privacy.mutedAccounts.signInRequired'),
+            description: t('settings.privacy.mutedAccounts.description'),
+          }),
+        )}
       </View>
     );
   }
@@ -102,6 +104,7 @@ export default function MutedAccountsScreen() {
               {toElement(
                 EmptyState({
                   title: t('settings.privacy.mutedAccounts.empty'),
+                  subtitle: t('emptyStates.noMuted'),
                   illustration: 'privacy',
                 }),
               )}

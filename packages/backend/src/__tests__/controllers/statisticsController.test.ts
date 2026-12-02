@@ -392,6 +392,40 @@ describe('topPosts', () => {
     expect(top[0].createdAt).toBeInstanceOf(Date);
   });
 
+  it('carries a one-line snippet of the primary body, and null for a post without text', async () => {
+    const userId = owner();
+    const long = `First line\n\n  ${'word '.repeat(60)}`;
+    const withText = await seedPost({ owner: userId, likes: 3, body: long });
+    const withoutText = await seedPost({ owner: userId, likes: 1 });
+
+    const res = await call(getUserStatistics, { user: { id: userId }, query: {} });
+    const top = (res.body as { topPosts: Array<{ postId: string; snippet: string | null }> })
+      .topPosts;
+
+    expect(top.map((post) => post.postId)).toEqual([withText, withoutText]);
+    expect(top[0].snippet).toMatch(/^First line word word/);
+    expect(top[0].snippet).toHaveLength(140);
+    expect(top[0].snippet?.endsWith('…')).toBe(true);
+    expect(top[1].snippet).toBeNull();
+  });
+
+  it('ranks by views when asked to', async () => {
+    const userId = owner();
+    const engaging = await seedPost({ owner: userId, likes: 9, views: 10 });
+    const seen = await seedPost({ owner: userId, likes: 1, views: 500 });
+
+    const byViews = await call(getUserStatistics, {
+      user: { id: userId },
+      query: { sort: 'views' },
+    });
+    const byDefault = await call(getUserStatistics, { user: { id: userId }, query: {} });
+
+    const ids = (res: { body: unknown }) =>
+      (res.body as { topPosts: Array<{ postId: string }> }).topPosts.map((post) => post.postId);
+    expect(ids(byViews)).toEqual([seen, engaging]);
+    expect(ids(byDefault)).toEqual([engaging, seen]);
+  });
+
   it('breaks a full engagement+createdAt tie by id, so the top ten is reproducible', async () => {
     /**
      * There is no offset here — this is one bounded leaderboard — so the `id`

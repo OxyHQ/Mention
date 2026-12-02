@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Bağlantını kontrol edip yeniden dene.",
+    "feedProfiles": {
+      "title": "Bu akışta profil yok",
+      "body": "Akışı oluşturan kişi profil eklediğinde burada görünür."
+    },
+    "feedTopics": {
+      "title": "Bu akışta konu yok",
+      "body": "Akışı oluşturan kişinin eklediği konular burada görünür."
+    },
+    "feedReviews": {
+      "title": "Henüz değerlendirme yok",
+      "body": "Bu akışı denedin mi? Neyi faydalı bulduğunu paylaş.",
+      "failed": "Değerlendirmeler yüklenemedi",
+      "write": "Değerlendirme yaz"
+    },
+    "trending": {
+      "title": "Bu dönemde popüler konu yok",
+      "body": "Başka bir tarih aralığı seç veya daha sonra tekrar bak.",
+      "failed": "Popüler konular yüklenemedi"
+    },
+    "gifSearch": "Başka bir kelime, tepki veya ifade dene.",
+    "podcastSearch": "Programın ya da sunucunun adını veya daha kısa bir anahtar kelimeyi dene.",
+    "notesToRate": "Topluluğun inceleyebileceği yeni notlar olduğunda tekrar bak.",
+    "notesRated": "Puanladığın notlar burada görünür.",
+    "notesWritten": "Bir gönderiden yolladığın notlar burada görünür.",
+    "accountsSearch": "Başka bir ad veya tam kullanıcı adını dene.",
+    "noBlocked": "Engellediğin hesaplar burada görünür. Engellerini bu listeden kaldırabilirsin.",
+    "noMuted": "Sessize aldığın hesaplar burada görünür. Bu listeden hesapların sesini açabilirsin.",
+    "shopSearch": "Mağazadaki her şeyi görmek için daha kısa bir arama yap veya filtreleri temizle.",
+    "shopProducts": "Mağaza ürün eklediğinde burada görünür.",
+    "shopCollections": "Mağaza koleksiyon yayımladığında burada görünür.",
+    "shopShelf": "Satıcı ürün eklediğinde ürünler bu koleksiyonda görünür.",
+    "noReports": "Yeni içerik bildirimleri incelenmek üzere burada görünür."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",

@@ -191,7 +191,12 @@ const GifPickerSheet: React.FC<GifPickerSheetProps> = ({ onClose, onSelectGif })
         )
       ) : gifs.length === 0 ? (
         toElement(
-          EmptyState({ compact: true, illustration: 'media', title: t('compose.gif.empty') }),
+          EmptyState({
+            compact: true,
+            illustration: searchQuery.trim() ? 'search' : 'media',
+            title: t('compose.gif.empty'),
+            subtitle: t('emptyStates.gifSearch'),
+          }),
         )
       ) : (
         <FlatList

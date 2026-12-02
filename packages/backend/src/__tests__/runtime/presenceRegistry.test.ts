@@ -196,6 +196,51 @@ describe('PresenceRegistry', () => {
       expect(distributedPresence.heartbeat).toHaveBeenCalledTimes(1);
       expect([...distributedPresence.heartbeat.mock.calls[0][0]]).toEqual(['user-1', 'user-2']);
     });
+
+    it('reuses an in-progress heartbeat and skips users who disconnect before their batch', async () => {
+      track('user-1', 'socket-a');
+      track('user-2', 'socket-b');
+      track('user-3', 'socket-c');
+      const release = Promise.withResolvers<void>();
+      const refreshed: string[] = [];
+      distributedPresence.heartbeat.mockImplementation(async (ids: Iterable<string>) => {
+        for (const id of ids) {
+          refreshed.push(id);
+          await release.promise;
+        }
+      });
+
+      const first = registry.runHeartbeat();
+      expect(registry.runHeartbeat()).toBe(first);
+      connectedSocketIds.delete('socket-b');
+      await registry.runCleanup();
+      release.resolve();
+      await first;
+
+      expect(distributedPresence.markOffline).toHaveBeenCalledWith('user-2');
+      expect(refreshed).toEqual(['user-1', 'user-3']);
+    });
+
+    it('stops queuing leases before shutdown releases them', async () => {
+      track('user-1', 'socket-a');
+      track('user-2', 'socket-b');
+      const release = Promise.withResolvers<void>();
+      const refreshed: string[] = [];
+      distributedPresence.heartbeat.mockImplementation(async (ids: Iterable<string>) => {
+        for (const id of ids) {
+          refreshed.push(id);
+          await release.promise;
+        }
+      });
+
+      const heartbeat = registry.runHeartbeat();
+      await registry.drainOffline();
+      release.resolve();
+      await heartbeat;
+
+      expect(refreshed).toEqual(['user-1']);
+      expect(distributedPresence.markOffline).toHaveBeenCalledWith('user-2');
+    });
   });
 
   describe('housekeeping timers', () => {

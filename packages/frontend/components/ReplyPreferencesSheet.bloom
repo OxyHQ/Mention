@@ -1,4 +1,3 @@
-import { RowIcon } from "@/components/settings/RowIcon"
 import { useThreadPreferencesStore } from "@/hooks/useThreadPreferences"
 import { RiListUnordered } from "@oxy.so/bloom/icons/RiListUnordered"
 import { RiNodeTree } from "@oxy.so/bloom/icons/RiNodeTree"

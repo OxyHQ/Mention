@@ -35,13 +35,13 @@ import {
   CHRONO_DESC,
   countQuotesOf,
   deletePostRecord,
-  findRepostedPostIds,
   findPostRecords,
   insertPostRecord,
   insertPostRecords,
   loadAncestorPostIds,
   loadPostRecord,
   loadPostRecords,
+  loadViewerPostInteractions,
   replacePostAuthorship,
   replacePostContent,
   POST_BATCH_WRITE_CONCURRENCY,
@@ -730,9 +730,10 @@ describe('reads the rest of the port depends on', () => {
       content: { variants: [] },
     });
 
-    const reposted = await findRepostedPostIds(COLLABORATOR, [original.id, untouched.id]);
-    expect([...reposted]).toEqual([original.id]);
-    expect(await findRepostedPostIds(AUTHOR, [original.id])).toEqual(new Set());
+    expect(await loadViewerPostInteractions(COLLABORATOR, [original.id, untouched.id])).toEqual([
+      { postId: original.id, kind: 'reposted' },
+    ]);
+    expect(await loadViewerPostInteractions(AUTHOR, [original.id])).toEqual([]);
   });
 
   it('cascades a boost away with its original and spares a quote', async () => {

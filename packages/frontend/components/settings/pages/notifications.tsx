@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useSettingsRouter as useRouter } from '@/context/MentionSettingsContext';
@@ -13,6 +13,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface NotificationPreferences {
   pushEnabled: boolean;
@@ -79,15 +80,17 @@ export default function NotificationSettingsScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          illustration="activity"
-          label={t('settings.notifications.signInRequired', {
-            defaultValue: 'Sign in to manage notifications',
-          })}
-          description={t('settings.notifications.signInRequiredDesc', {
-            defaultValue: 'Choose what alerts you receive and how.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            illustration: 'activity',
+            label: t('settings.notifications.signInRequired', {
+              defaultValue: 'Sign in to manage notifications',
+            }),
+            description: t('settings.notifications.signInRequiredDesc', {
+              defaultValue: 'Choose what alerts you receive and how.',
+            }),
+          }),
+        )}
       </View>
     );
   }
