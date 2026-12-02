@@ -32,7 +32,8 @@ const mockFetchViewerSettings = jest.fn();
 const mockSaveViewerSettings = jest.fn();
 jest.mock('@/lib/viewerSettings', () => ({
   fetchViewerSettings: (viewerId: unknown) => mockFetchViewerSettings(viewerId),
-  saveViewerSettings: (viewerId: unknown, patch: unknown) => mockSaveViewerSettings(viewerId, patch),
+  saveViewerSettings: (viewerId: unknown, patch: unknown) =>
+    mockSaveViewerSettings(viewerId, patch),
 }));
 
 const mockLogError = jest.fn();
