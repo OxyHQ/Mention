@@ -12,14 +12,15 @@ jest.mock('@/hooks/useWelcome', () => ({
   useWelcomeStatus: () => ({ needsWelcome: mockNeedsWelcome }),
 }));
 
-import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
+import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 function renderAt(pathname: string, needsWelcome: boolean) {
   mockPathname = pathname;
   mockNeedsWelcome = needsWelcome;
   mockRedirect.mockClear();
   act(() => {
-    TestRenderer.create(<WelcomeRedirectGate />);
+    TestRenderer.create(toElement(WelcomeRedirectGate()));
   });
   return mockRedirect.mock.calls.map(([props]) => props.href);
 }

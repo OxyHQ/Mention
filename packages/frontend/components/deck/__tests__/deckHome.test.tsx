@@ -1,8 +1,9 @@
 import React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
-import { DeckHomeEntry } from '../DeckHomeEntry';
+import { DeckHomeEntry } from '../DeckHomeEntry.bloom';
 import { useDeckSettings } from '../deckSettings';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 let mockAvailable = true;
 let mockPathname = '/';
@@ -30,9 +31,7 @@ function home() {
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     renderer = TestRenderer.create(
-      <DeckHomeEntry>
-        <Text>Route content</Text>
-      </DeckHomeEntry>,
+      toElement(DeckHomeEntry({ children: Embed(<Text>Route content</Text>) })),
     );
   });
   if (!renderer) throw new Error('Renderer was not created');
@@ -110,11 +109,7 @@ it('keeps the Expo navigator mounted while the preference opens Deck', () => {
   }
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
-    renderer = TestRenderer.create(
-      <DeckHomeEntry>
-        <Navigator />
-      </DeckHomeEntry>,
-    );
+    renderer = TestRenderer.create(toElement(DeckHomeEntry({ children: Embed(<Navigator />) })));
   });
   act(() => useDeckSettings.getState().setHomeScreen(true));
   expect(mounted).toHaveBeenCalledTimes(1);

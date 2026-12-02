@@ -1,0 +1,17 @@
+import { useWelcomeStatus } from "@/hooks/useWelcome"
+import { Redirect, usePathname } from "expo-router"
+
+/// Sends an account that has not been through `/welcome` there, once, and back
+/// to where it was going afterwards (`next`). It renders nothing otherwise, and
+/// it never touches the home screen itself: the flow is its own route.
+public struct WelcomeRedirectGate: View {
+  let { needsWelcome } = useWelcomeStatus()
+  let pathname = usePathname()
+
+  var body: some View {
+    if !(!needsWelcome || pathname == "/welcome") {
+      // `[:]`, an empty map: a bare `{}` here is an empty closure.
+      Redirect(href: { pathname: "/welcome", params: pathname == "/" ? [:] : { next: pathname } })
+    }
+  }
+}

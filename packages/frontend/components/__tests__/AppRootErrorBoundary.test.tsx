@@ -1,78 +1,99 @@
-import type { ReactNode } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { AppRootErrorBoundary } from '../AppRootErrorBoundary';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
+import { AppRootErrorBoundary } from '../AppRootErrorBoundary.bloom';
 
-const mockRetry = jest.fn();
+const mockRecover = jest.fn();
+jest.mock('@/lib/chunkReload', () => ({
+  recoverChunkError: (error: unknown) => mockRecover(error),
+}));
+jest.mock('@oxy.so/core/logger', () => ({
+  createLogger: () => ({ error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() }),
+}));
 const mockCopy = jest.fn(async (_text: string) => true);
-let mockRetryCount = 0;
+jest.mock('expo-clipboard', () => ({ setStringAsync: (text: string) => mockCopy(text) }));
 
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('expo-clipboard', () => ({
-  setStringAsync: (text: string) => mockCopy(text),
-}));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
-jest.mock('@oxy.so/bloom/layout', () => ({ ScrollArea: 'ScrollArea' }));
-jest.mock('@oxy.so/bloom-language/core', () => ({ toElement: (child: ReactNode) => child }));
-jest.mock('@/components/common/EmptyState.bloom', () => {
-  const React = jest.requireActual<typeof import('react')>('react');
-  return {
-    EmptyState: ({ footer, ...props }: { footer: ReactNode }) =>
-      React.createElement('RecoveryEmptyState', props, footer),
-  };
-});
-jest.mock('@oxy.so/bloom/error-boundary', () => ({
-  AppErrorFallback: () => null,
-  buildErrorReport: (error: Error) => error.message,
-  ErrorBoundary: ({
-    children,
-    fallback,
-  }: {
-    children: ReactNode;
-    fallback: ReactNode | ((ctx: object) => ReactNode);
-  }) =>
-    typeof fallback === 'function'
-      ? fallback({
-          error: new Error('test failure'),
-          errorInfo: null,
-          retry: mockRetry,
-          retryCount: mockRetryCount,
-        })
-      : children,
-}));
+function Thrower(): never {
+  throw new Error('boom');
+}
 
-function renderRecovery() {
-  let tree!: TestRenderer.ReactTestRenderer;
+type Instance = TestRenderer.ReactTestInstance;
+
+function textOf(node: Instance | string): string {
+  if (typeof node === 'string') return node;
+  return node.children.map(textOf).join('');
+}
+
+/** The pressable control whose label reads `label`, if one is drawn. */
+function control(root: Instance, label: string): Instance | undefined {
+  return root
+    .findAll(
+      (node) =>
+        typeof node.type !== 'string' &&
+        typeof node.props.onPress === 'function' &&
+        node.props.accessibilityRole === 'button',
+    )
+    .find((node) => textOf(node) === label);
+}
+
+/** The recovery's retry: the action Bloom's empty state draws, when it has one. */
+function retryAction(root: Instance): { label: string; onPress: () => void } | undefined {
+  return root.findByProps({ testID: 'app-error-state' }).props.action;
+}
+
+function renderThrowing() {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+  let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    tree = TestRenderer.create(<AppRootErrorBoundary>{null}</AppRootErrorBoundary>);
+    renderer = TestRenderer.create(
+      toElement(AppRootErrorBoundary({ children: Embed(<Thrower />) })),
+    );
   });
-  return { tree, state: tree.root.findByType('RecoveryEmptyState' as never) };
+  return { renderer, restore: () => consoleError.mockRestore() };
 }
 
 beforeEach(() => {
-  mockRetryCount = 0;
-  mockRetry.mockClear();
+  mockRecover.mockClear();
   mockCopy.mockClear();
 });
 
-it('shows an illustrated recovery with retry and a way to copy diagnostics', async () => {
-  const { tree, state } = renderRecovery();
-  expect(state.props.illustration).toBe('unavailable');
-  expect(state.props.title).toBe('error.boundary.title');
-  expect(state.props.subtitle).toBe('error.boundary.message');
-  act(() => state.props.action.onPress());
-  expect(mockRetry).toHaveBeenCalledTimes(1);
+/**
+ * The last-resort boundary draws the illustrated recovery when the app throws: `fallback`
+ * must hand ErrorBoundary a React element (a language node there would throw again, past
+ * the boundary).
+ */
+it('reports the error and draws the recovery with a retry and a way to copy the details', async () => {
+  const { renderer, restore } = renderThrowing();
+  try {
+    expect(mockRecover).toHaveBeenCalledWith(expect.objectContaining({ message: 'boom' }));
+    const state = renderer.root.findByProps({ testID: 'app-error-state' });
+    expect(textOf(state)).toContain('Oops! Something went wrong');
+    expect(retryAction(renderer.root)?.label).toBe('Retry');
 
-  const copy = tree.root.findByType('Button' as never);
-  await act(async () => copy.props.onPress());
-  expect(mockCopy).toHaveBeenCalledWith('test failure');
-  expect(copy.props.children).toBe('common.copied');
-  act(() => tree.unmount());
+    const copy = control(renderer.root, 'Copy error details');
+    expect(copy).toBeDefined();
+    await act(async () => copy?.props.onPress());
+    expect(mockCopy).toHaveBeenCalledWith(expect.stringContaining('boom'));
+    expect(control(renderer.root, 'Copied')).toBeDefined();
+  } finally {
+    act(() => renderer.unmount());
+    restore();
+  }
 });
 
-it('shows the recovery guidance after all retry attempts are used', () => {
-  mockRetryCount = 3;
-  const { tree, state } = renderRecovery();
-  expect(state.props.subtitle).toBe('error.boundary.exhausted');
-  expect(state.props.action).toBeUndefined();
-  act(() => tree.unmount());
+it('drops the retry and says to reopen the app once the retries are used', () => {
+  const { renderer, restore } = renderThrowing();
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const retry = retryAction(renderer.root);
+      expect(retry?.label).toBe('Retry');
+      act(() => retry?.onPress());
+    }
+    expect(retryAction(renderer.root)).toBeUndefined();
+    expect(textOf(renderer.root.findByProps({ testID: 'app-error-state' }))).toContain(
+      'This keeps failing. Close and reopen the app.',
+    );
+  } finally {
+    act(() => renderer.unmount());
+    restore();
+  }
 });
