@@ -14,19 +14,12 @@ import {
   TRAFFIC_EVENT_BATCH_MAX,
   TRAFFIC_INSIGHTS_DEFAULT_DAYS,
   TRAFFIC_INSIGHTS_MAX_DAYS,
-  type TrafficInsightsResponse,
 } from '@mention/shared-types';
-import {
-  postLinkTotals,
-  profileVisitsByDay,
-  topPostsByLinkTraffic,
-  utcDay,
-} from '../db/traffic/trafficMetricsRepository';
+import { trafficInsightsFor } from '../services/traffic/trafficInsights';
 import { recordTrafficEvents } from '../services/traffic/trafficEvents';
 import { logger } from '../utils/logger';
 import { queryInt } from '../utils/queryParams';
 
-const TOP_POSTS_LIMIT = 10;
 const id = z.string().trim().min(1).max(128);
 
 const TrafficEventSchema = z.discriminatedUnion('type', [
@@ -66,14 +59,6 @@ export function requestedTrafficDays(value: unknown): number {
   return Math.min(TRAFFIC_INSIGHTS_MAX_DAYS, Math.max(1, Math.trunc(parsed)));
 }
 
-/** The trailing `days` UTC days ending today, oldest first. */
-export function trafficDays(days: number, now = new Date()): string[] {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return Array.from({ length: days }, (_, i) =>
-    utcDay(new Date(today - (days - 1 - i) * 24 * 60 * 60 * 1000)),
-  );
-}
-
 /**
  * `GET /statistics/traffic?days=` — the authenticated (active) account's own
  * profile visits per day and its posts' link clicks and post-started profile
@@ -83,25 +68,7 @@ export async function getTrafficInsights(req: AuthRequest, res: Response) {
   const userId = req.user?.id;
   if (!userId) return res.status(401).json({ message: 'Unauthorized' });
   try {
-    const days = trafficDays(requestedTrafficDays(req.query.days));
-    const window = { startDay: days[0] ?? utcDay(), endDay: days[days.length - 1] ?? utcDay() };
-    const [visitsByDay, postTotals, topPosts] = await Promise.all([
-      profileVisitsByDay(userId, window),
-      postLinkTotals(userId, window),
-      topPostsByLinkTraffic(userId, window, TOP_POSTS_LIMIT),
-    ]);
-    const dailyProfileVisits = days.map((day) => ({ day, visits: visitsByDay.get(day) ?? 0 }));
-    const body: TrafficInsightsResponse = {
-      period: { ...window, days: days.length },
-      totals: {
-        profileVisits: dailyProfileVisits.reduce((sum, row) => sum + row.visits, 0),
-        linkClicks: postTotals.linkClicks,
-        profileVisitsFromPosts: postTotals.profileVisits,
-      },
-      dailyProfileVisits,
-      topPosts,
-    };
-    res.json(body);
+    res.json(await trafficInsightsFor(userId, requestedTrafficDays(req.query.days)));
   } catch (error) {
     logger.error('[TrafficStatistics] Error fetching traffic insights:', error);
     res.status(500).json({ message: 'Error fetching traffic insights' });

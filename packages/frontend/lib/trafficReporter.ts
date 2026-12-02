@@ -13,7 +13,7 @@ import {
   TRAFFIC_EVENT_BATCH_MAX,
   type TrafficEvent,
   type TrafficEventBatch,
-} from '@mention/shared-types';
+} from '@mention/shared-types/trafficInsights';
 import { hasAnalyticsConsent } from '@/lib/analyticsConsentState';
 
 /**
