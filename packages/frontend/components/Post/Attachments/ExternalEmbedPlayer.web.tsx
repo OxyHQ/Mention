@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { getPlayerAspect, type EmbedPlayerParams } from '@/utils/embedPlayer';
-import { ExternalEmbedPoster } from './ExternalEmbedPoster';
+import { ExternalEmbedPoster } from './ExternalEmbedPoster.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface ExternalEmbedPlayerProps {
   params: EmbedPlayerParams;
@@ -54,12 +55,7 @@ export function ExternalEmbedPlayer({
           style={{ border: 0, width: '100%', height: '100%', backgroundColor: 'transparent' }}
         />
       ) : null}
-      <ExternalEmbedPoster
-        thumb={thumb}
-        active={active}
-        loading={loading}
-        onPressPlay={onPressPlay}
-      />
+      {toElement(ExternalEmbedPoster({ thumb, active, loading, onPressPlay }))}
     </View>
   );
 }

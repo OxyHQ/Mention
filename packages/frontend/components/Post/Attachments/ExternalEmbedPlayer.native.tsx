@@ -11,7 +11,8 @@ import { useFocusEffect } from '@/lib/navigation/router';
 import { WebView } from 'react-native-webview';
 import { getPlayerAspect, type EmbedPlayerParams } from '@/utils/embedPlayer';
 import { WEB_BASE_URL } from '@/config';
-import { ExternalEmbedPoster } from './ExternalEmbedPoster';
+import { ExternalEmbedPoster } from './ExternalEmbedPoster.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Exact hostname allowlist for in-WebView navigation on YouTube embeds.
 // Hostname comparison (not substring matching) so a crafted URL such as
@@ -141,12 +142,7 @@ export function ExternalEmbedPlayer({
           style={styles.webview}
         />
       ) : null}
-      <ExternalEmbedPoster
-        thumb={thumb}
-        active={active}
-        loading={loading}
-        onPressPlay={onPressPlay}
-      />
+      {toElement(ExternalEmbedPoster({ thumb, active, loading, onPressPlay }))}
     </Animated.View>
   );
 }
