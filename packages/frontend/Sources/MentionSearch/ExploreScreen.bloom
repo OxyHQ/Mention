@@ -3,9 +3,10 @@
 // Android. Each tab is its own address (`/explore`, `/explore/<tab>`), so the route's case carries
 // the tab (`explore(tab: String?)`) and a press on a tab asks the host for its address.
 //
-// Tabs drawn here today: Trending (`ExploreTrending`). All and Media are the ranked explore feed
-// under the trends strip, which waits on the feed's `.bloom` port (lang-mention-34's queue); Who to
-// follow waits on the recommendations reader (signed in); Starter packs is next on this lane.
+// Tabs drawn here today: Trending (`ExploreTrending`), Who to follow (`ExploreWhoToFollow`, a list
+// of its own with the tab bar at its head, so it reads its next page near the end) and Starter packs
+// (`ExploreStarterPacks`). All and Media are the ranked explore feed under the trends strip, which
+// waits on the shared feed's `.bloom` port.
 
 /// Every tab, once: its id, its label's key and its address segment (none for All, `/explore`).
 private struct ExploreTab {
@@ -36,6 +37,8 @@ public struct ExploreScreen: View {
   let onOpen: (MentionLink) -> Unit
   /// Leaves Explore: the header's back button (RN's PageHeader `onBack`), the host's own pop.
   var onBack: () -> Unit = {}
+  /// Who to follow's invite banner: the host's share sheet with Mention's invite message.
+  var onInvite: () -> Unit = {}
 
   @State private var selected = "all"
 
@@ -45,15 +48,29 @@ public struct ExploreScreen: View {
     onOpen(.explore(tab: target.segment))
   }
 
+  func tabBar(_ active: String) -> View {
+    Tabs(Binding(get: active, set: { id in go(id) })) {
+      for item in exploreTabs { TabItem(item.id, String(localized: item.label)) }
+    }
+    .pressOpenTab(.reselect)
+    .style(.underline)
+  }
+
   var body: some View {
     let active = exploreTabId(tab)
-    VStack {
-      Tabs(Binding(get: active, set: { id in go(id) })) {
-        for item in exploreTabs { TabItem(item.id, String(localized: item.label)) }
+    ZStack {
+      // A list tab scrolls itself, the tab bar at its head (React's screen scroll moves both).
+      if active == "people" {
+        ExploreWhoToFollow(header: tabBar(active), onOpen: onOpen, onInvite: onInvite)
+      } else {
+        ScrollView {
+          VStack {
+            tabBar(active)
+            if active == "trending" { ExploreTrending(onOpen: onOpen) }
+            if active == "starter-packs" { ExploreStarterPacks() }
+          }
+        }
       }
-      .pressOpenTab(.reselect)
-      .style(.underline)
-      if active == "trending" { ExploreTrending(onOpen: onOpen) }
     }
     .header(
       Header(String(localized: "explore.title", defaultValue: "Explore"))
