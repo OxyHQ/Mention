@@ -174,3 +174,10 @@ export const MENTION_PLUS_UI_PREVIEW =
   typeof __DEV__ !== 'undefined' &&
   __DEV__ &&
   process.env.EXPO_PUBLIC_MENTION_PLUS_UI_PREVIEW === 'true';
+
+/**
+ * A batch smoke screen (`components/bench/Batch<N>SmokeEntry`, `EXPO_PUBLIC_SMOKE=mc5b14`): that batch's `.bloom` views over the app, with sample data, for crash
+ * checks on a release build. Smoke only, never merged. A flag for runtime branches only;
+ * `app/_layout.tsx` compares the variable inline, so a build without it folds the screen away.
+ */
+export const SMOKE_SCREEN = Boolean(process.env.EXPO_PUBLIC_SMOKE);
