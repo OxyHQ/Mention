@@ -58,6 +58,10 @@ import { laneMutes, lanes } from '../../../db/schema/channels';
 import { communityBans } from '../../../db/schema/communities';
 import { accountFollowerDaily } from '../../../db/schema/followerHistory';
 import {
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from '../../../db/schema/accountActivityDaily';
+import {
   authorFollowerSnapshots,
   notifications,
   pushTokens,
@@ -654,6 +658,18 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     accountFollowerDaily,
     accountFollowerDaily.id,
     accountIs(accountFollowerDaily.oxyUserId),
+  ),
+  'account_activity_daily.oxyUserId': deleteRows(
+    'account',
+    accountActivityDaily,
+    accountActivityDaily.oxyUserId,
+    accountIs(accountActivityDaily.oxyUserId),
+  ),
+  'account_activity_rollup_accounts.oxyUserId': deleteRows(
+    'account',
+    accountActivityRollupAccounts,
+    accountActivityRollupAccounts.oxyUserId,
+    accountIs(accountActivityRollupAccounts.oxyUserId),
   ),
   'author_follower_snapshots.oxyUserId': deleteRows(
     'account',

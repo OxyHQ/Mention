@@ -511,20 +511,26 @@ describe('GET /statistics/post/:postId', () => {
     await seedPost({ owner: userId, type: 'quote', quoteOf: subject });
     // A post related to NOTHING must not be counted by any of the three.
     await seedPost({ owner: userId });
-    // Reach: two distinct viewers (one seen twice); the author's own impression
-    // and a click-only viewer are not reach.
+    // Reach: two distinct viewers (one seen twice) in the last 30 days; the
+    // author's own impression, a click-only viewer and a viewer from before the
+    // window are not reach.
+    const fortyDaysAgo = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
     await db.insert(feedInteractions).values(
-      [
-        ['viewer-a', 'impression'],
-        ['viewer-a', 'impression'],
-        ['viewer-b', 'impression'],
-        [userId, 'impression'],
-        ['viewer-c', 'click'],
-      ].map(([viewer, event]) => ({
+      (
+        [
+          ['viewer-a', 'impression'],
+          ['viewer-a', 'impression'],
+          ['viewer-b', 'impression'],
+          [userId, 'impression'],
+          ['viewer-c', 'click'],
+          ['viewer-d', 'impression', fortyDaysAgo],
+        ] as const
+      ).map(([viewer, event, createdAt]) => ({
         userId: viewer,
         feedDescriptor: 'for_you',
         postUri: subject,
-        event: event as 'impression' | 'click',
+        event,
+        ...(createdAt ? { createdAt } : {}),
       })),
     );
 
@@ -550,7 +556,7 @@ describe('GET /statistics/post/:postId', () => {
     // The counters, not the related rows: likes + comments + boosts + shares.
     expect(body.engagement.totalInteractions).toBe(5);
     expect(body.engagement.engagementRate).toBe(5);
-    expect(body.engagement).toMatchObject({ reach: 2, uniqueViewers: 2, reachWindowDays: 90 });
+    expect(body.engagement).toMatchObject({ reach: 2, uniqueViewers: 2, reachWindowDays: 30 });
     expect(body.breakdown).toEqual({
       likedBy: 4,
       hasReplies: true,

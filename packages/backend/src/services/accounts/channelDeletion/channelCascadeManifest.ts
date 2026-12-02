@@ -931,6 +931,20 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: "The channel's own daily follower-count history (insights).",
   },
   {
+    table: 'account_activity_daily',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "The channel's own daily activity summaries (insights).",
+  },
+  {
+    table: 'account_activity_rollup_accounts',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'Marks the channel for the daily activity rollup; with the channel gone it rolls nothing.',
+  },
+  {
     table: 'author_follower_snapshots',
     column: 'oxyUserId',
     scope: 'channel-account',

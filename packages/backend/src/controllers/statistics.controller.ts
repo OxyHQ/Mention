@@ -7,7 +7,8 @@ import { PostVisibility } from '@mention/shared-types';
 import { qualified } from '@oxy.so/db';
 import { getDb, type Transaction } from '../db/postgres';
 import { posts } from '../db/schema/posts';
-import { FEED_INTERACTION_RETENTION_DAYS, feedInteractions } from '../db/schema/feeds';
+import { feedInteractions } from '../db/schema/feeds';
+import { ACTIVITY_RAW_MAX_DAYS } from '../services/engagement/accountActivity';
 import { postAuthorships, postContentVariants } from '../db/schema/postContent';
 import { userSettings } from '../db/schema/userProfile';
 import { logger } from '../utils/logger';
@@ -600,6 +601,12 @@ export const getUserActivity = async (req: AuthRequest, res: Response) => {
  * Get post-specific insights
  * Shows views, likes, replies, reach, and engagement for a specific post
  */
+/**
+ * A post's reach (distinct signed-in feed viewers) covers this many trailing
+ * days, the same cap as an account window's reach (`ACTIVITY_RAW_MAX_DAYS`).
+ */
+const POST_REACH_WINDOW_DAYS = ACTIVITY_RAW_MAX_DAYS;
+
 export const getPostInsights = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;
@@ -702,10 +709,11 @@ export const getPostInsights = async (req: AuthRequest, res: Response) => {
       return row;
     });
 
-    // Distinct signed-in viewers who got the post in a feed, from the feed
-    // telemetry (kept 90 days, so this is the last 90 days, not the lifetime).
-    // The author's own impressions are recorded too and are excluded. One probe
-    // of `feed_interactions_post_event_idx`; only the count leaves the query.
+    // Distinct signed-in viewers who got the post in a feed over the last
+    // `POST_REACH_WINDOW_DAYS`, from the feed telemetry. The author's own
+    // impressions are recorded too and are excluded. One probe of
+    // `feed_interactions_post_event_idx`; only the count leaves the query.
+    const reachSince = new Date(Date.now() - POST_REACH_WINDOW_DAYS * 24 * 60 * 60 * 1000);
     const uniqueViewers = await withStatisticsTimeout(async (tx) => {
       const [row] = await tx
         .select({
@@ -716,6 +724,7 @@ export const getPostInsights = async (req: AuthRequest, res: Response) => {
           and(
             eq(feedInteractions.postUri, post.id),
             eq(feedInteractions.event, 'impression'),
+            gte(feedInteractions.createdAt, reachSince),
             post.oxyUserId ? ne(feedInteractions.userId, post.oxyUserId) : undefined,
           ),
         );
@@ -747,7 +756,7 @@ export const getPostInsights = async (req: AuthRequest, res: Response) => {
         // `views`; it now carries the same measured number as `uniqueViewers`.
         reach: uniqueViewers,
         uniqueViewers,
-        reachWindowDays: FEED_INTERACTION_RETENTION_DAYS,
+        reachWindowDays: POST_REACH_WINDOW_DAYS,
       },
       breakdown: {
         likedBy: post.likesCount,

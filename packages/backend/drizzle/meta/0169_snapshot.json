@@ -1,6 +1,6 @@
 {
-  "id": "d23af69e-0ce7-4094-be07-c905d7f6c763",
-  "prevId": "34771c2a-0a50-4709-892a-907b1ec4e352",
+  "id": "34771c2a-0a50-4709-892a-907b1ec4e352",
+  "prevId": "14783ec9-35a1-41fa-898c-5beccd088a1c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6902,123 +6902,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.account_follower_daily": {
-      "name": "account_follower_daily",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "oxy_user_id": {
-          "name": "oxy_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "followers": {
-          "name": "followers",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "following": {
-          "name": "following",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sampled_at": {
-          "name": "sampled_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sample'"
-        },
-        "requested_at": {
-          "name": "requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "account_follower_daily_sampled_at_idx": {
-          "name": "account_follower_daily_sampled_at_idx",
-          "columns": [
-            {
-              "expression": "sampled_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "account_follower_daily_requested_at_idx": {
-          "name": "account_follower_daily_requested_at_idx",
-          "columns": [
-            {
-              "expression": "requested_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"account_follower_daily\".\"requested_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "account_follower_daily_owner_day_key": {
-          "name": "account_follower_daily_owner_day_key",
-          "nullsNotDistinct": false,
-          "columns": [
-            "oxy_user_id",
-            "day"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "account_follower_daily_followers_check": {
-          "name": "account_follower_daily_followers_check",
-          "value": "\"account_follower_daily\".\"followers\" >= 0"
-        },
-        "account_follower_daily_following_check": {
-          "name": "account_follower_daily_following_check",
-          "value": "\"account_follower_daily\".\"following\" is null or \"account_follower_daily\".\"following\" >= 0"
-        },
-        "account_follower_daily_source_check": {
-          "name": "account_follower_daily_source_check",
-          "value": "\"account_follower_daily\".\"source\" in ('sample', 'snapshot')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.postgates": {
@@ -19886,6 +19769,294 @@
           "value": "\"profile_daily_metrics\".\"visits\" >= 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.account_follower_daily": {
+      "name": "account_follower_daily",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "oxy_user_id": {
+          "name": "oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "followers": {
+          "name": "followers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "following": {
+          "name": "following",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sampled_at": {
+          "name": "sampled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'sample'"
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "account_follower_daily_sampled_at_idx": {
+          "name": "account_follower_daily_sampled_at_idx",
+          "columns": [
+            {
+              "expression": "sampled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_follower_daily_requested_at_idx": {
+          "name": "account_follower_daily_requested_at_idx",
+          "columns": [
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"account_follower_daily\".\"requested_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "account_follower_daily_owner_day_key": {
+          "name": "account_follower_daily_owner_day_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "oxy_user_id",
+            "day"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "account_follower_daily_followers_check": {
+          "name": "account_follower_daily_followers_check",
+          "value": "\"account_follower_daily\".\"followers\" >= 0"
+        },
+        "account_follower_daily_following_check": {
+          "name": "account_follower_daily_following_check",
+          "value": "\"account_follower_daily\".\"following\" is null or \"account_follower_daily\".\"following\" >= 0"
+        },
+        "account_follower_daily_source_check": {
+          "name": "account_follower_daily_source_check",
+          "value": "\"account_follower_daily\".\"source\" in ('sample', 'snapshot')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.account_activity_daily": {
+      "name": "account_activity_daily",
+      "schema": "",
+      "columns": {
+        "oxy_user_id": {
+          "name": "oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "impressions": {
+          "name": "impressions",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "views": {
+          "name": "views",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reach": {
+          "name": "reach",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "post_opens": {
+          "name": "post_opens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "likes": {
+          "name": "likes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "reposts": {
+          "name": "reposts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "replies": {
+          "name": "replies",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "quotes": {
+          "name": "quotes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "rolled_at": {
+          "name": "rolled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "account_activity_daily_day_idx": {
+          "name": "account_activity_daily_day_idx",
+          "columns": [
+            {
+              "expression": "day",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "account_activity_daily_oxy_user_id_day_pk": {
+          "name": "account_activity_daily_oxy_user_id_day_pk",
+          "columns": [
+            "oxy_user_id",
+            "day"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "account_activity_daily_nonnegative": {
+          "name": "account_activity_daily_nonnegative",
+          "value": "\"account_activity_daily\".\"impressions\" >= 0 and \"account_activity_daily\".\"views\" >= 0 and \"account_activity_daily\".\"reach\" >= 0 and \"account_activity_daily\".\"post_opens\" >= 0 and \"account_activity_daily\".\"likes\" >= 0 and \"account_activity_daily\".\"reposts\" >= 0 and \"account_activity_daily\".\"replies\" >= 0 and \"account_activity_daily\".\"quotes\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.account_activity_rollup_accounts": {
+      "name": "account_activity_rollup_accounts",
+      "schema": "",
+      "columns": {
+        "oxy_user_id": {
+          "name": "oxy_user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "rolled_through": {
+          "name": "rolled_through",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failed_at": {
+          "name": "failed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "account_activity_rollup_accounts_requested_at_idx": {
+          "name": "account_activity_rollup_accounts_requested_at_idx",
+          "columns": [
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },
