@@ -1058,6 +1058,7 @@ export class FeedEngine {
         viewerGraph: this.viewerGraphOption(ctx),
         viewerPrivacy: this.viewerPrivacyOption(ctx),
         viewerLanguages: ctx.viewerLanguages,
+        requestLanguages: ctx.requestLanguages,
       }),
     ]);
     if (definition.id === 'for_you' || definition.id === 'friends_popular')
@@ -1474,6 +1475,7 @@ export class FeedEngine {
       // context that never resolved them leaves hydration to its
       // own lookup, exactly as before.
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     if (definition.id === 'for_you' || definition.id === 'friends_popular')
@@ -1624,6 +1626,7 @@ export class FeedEngine {
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     let nextCursor: string | undefined = scan?.nextCursor;
@@ -1672,6 +1675,7 @@ export class FeedEngine {
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     if (exec.markSaved) {
@@ -1898,6 +1902,7 @@ export class FeedEngine {
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     // A fallback page counts as seen exactly like a ranked one. Without this the

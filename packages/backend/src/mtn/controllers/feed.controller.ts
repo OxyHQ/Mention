@@ -32,7 +32,7 @@ import { ageBandOf } from '../../utils/ageBand';
 import { forYouUsesSocialProof } from '../feed/definitions/presets';
 import { feedEngine } from '../feed/engine/FeedEngine';
 import type { FeedEngineContext } from '../feed/engine/types';
-import { loadViewerFeedContext, resolveViewerBaseLanguages } from '../feed/feedContext';
+import { loadViewerFeedContext } from '../feed/feedContext';
 import {
   languageLadder,
   requestLanguageCandidates,
@@ -250,7 +250,7 @@ function resolveLegacyFeed(descriptor: FeedDescriptor): FeedAPI | null {
  * never read each other's entries for an overlapping descriptor name.
  */
 // Hydrated anonymous DTOs must not reuse pre-fix entries that omitted quote subjects.
-const ANON_FEED_CACHE_NAMESPACE = 'mtn:quote-v2';
+const ANON_FEED_CACHE_NAMESPACE = 'mtn:quote-v2:locale-v1';
 
 /**
  * A first page kept under the previous recommendation rules, without its
@@ -431,7 +431,7 @@ class MtnFeedController {
           type: descriptor,
           limit,
           cursor,
-          languages: resolveViewerBaseLanguages([], requestLanguageTags),
+          languages: requestLanguageTags,
           ...(videoFilters ? { filters: videoFilters as Record<string, unknown> } : {}),
         });
       // Contextual pages depend on the anchor's current read permissions and
@@ -608,6 +608,7 @@ class MtnFeedController {
       ]);
       const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
+      context.requestLanguages = requestLanguages;
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
       context.seenPostIdsPrefetch = seenPostIdsPrefetch;

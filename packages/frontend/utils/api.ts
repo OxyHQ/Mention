@@ -3,6 +3,7 @@ import type { LinkedHttpClient } from '@oxy.so/core';
 import { createPublicHttpClient } from '@/utils/publicHttp';
 import { API_URL } from '@/config';
 import i18n from '@/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@/lib/constants';
 
 const API_TIMEOUT_MS = 15_000;
 
@@ -11,17 +12,11 @@ interface DataResponse<T> {
 }
 
 /**
- * The reader's language, as an `Accept-Language` header.
- *
- * The backend resolves a multilingual post to ONE body per viewer, and this
- * header is how it learns which one to serve. It is read at CALL time, never
- * captured at module load: changing the app language in Settings must take
- * effect on the very next request. Absent while i18n is still initializing —
- * the server then falls back to the account's languages and the post's primary.
+ * Oxy Services selects the app locale. Send the resolved catalog on every
+ * request, including guests and any reads started before localization boots.
  */
 function readerLanguageHeaders(): Record<string, string> {
-  const language = i18n.language;
-  return typeof language === 'string' && language.length > 0 ? { 'Accept-Language': language } : {};
+  return { 'Accept-Language': i18n.resolvedLanguage || DEFAULT_LANGUAGE };
 }
 
 function withReaderLanguage<C extends { headers?: Record<string, string> }>(config?: C): C {
