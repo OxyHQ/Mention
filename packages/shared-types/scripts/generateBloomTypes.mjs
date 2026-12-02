@@ -452,11 +452,15 @@ function structText(name, type, file, docText) {
   }
   // A string index signature beside the fields (`[key: string]: unknown`): the other keys, kept as
   // they came (Bloom #1444's `@rest`), so a TS value of the type passes as the struct.
-  const index = checker.getIndexInfosOfType(type).find((i) => i.keyType.flags & ts.TypeFlags.String);
+  const index = checker
+    .getIndexInfosOfType(type)
+    .find((i) => i.keyType.flags & ts.TypeFlags.String);
   if (index && index.type.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) {
     const taken = new Set(checker.getPropertiesOfType(type).map((p) => p.getName()));
     const rest = ['extra', 'otherKeys', 'restKeys'].find((n) => !taken.has(n));
-    lines.push(`  /// The object's other keys, as they came.\n  @rest public let ${rest}: [String: JSONValue] = [:]`);
+    lines.push(
+      `  /// The object's other keys, as they came.\n  @rest public let ${rest}: [String: JSONValue] = [:]`,
+    );
   }
   return `${docText}public struct ${name}: ${conformances(lines)} {\n${lines.join('\n')}\n}\n`;
 }
@@ -517,7 +521,10 @@ function openEnum(name, body, raws, docText) {
   // The unknown case is the enum's own (core31's ruling A: its TS union and allCases leave it
   // out), so it never takes a raw value or a name a real case has: `other` when free, else
   // `unknown` (FeedCategory and MentionJobEmploymentType list a real "other").
-  const names = body.split('\n').map((l) => l.match(/^\s*case (\w+)/)?.[1]).filter(Boolean);
+  const names = body
+    .split('\n')
+    .map((l) => l.match(/^\s*case (\w+)/)?.[1])
+    .filter(Boolean);
   const unknown = ['other', 'unknown', 'unknownValue'].find(
     (n) => !raws.includes(n) && !names.includes(n),
   );
