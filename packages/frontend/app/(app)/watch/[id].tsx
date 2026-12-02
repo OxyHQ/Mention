@@ -66,7 +66,7 @@ export default function WatchRoute() {
     >
       {video && post ? (
         <View className="gap-4 px-3 pb-8 pt-2">
-          <View className="min-w-0 flex-1 gap-4">
+          <View className="min-w-0 gap-4">
             <WatchPlayerSurface
               video={video}
               focused={focused}
