@@ -129,9 +129,8 @@ public struct TopicPicker: View {
             for topic in [..topics, ..related] {
               TopicChip(
                 topic: topic,
-                seeded: followed.byUri.get(
-                  topicFollowUri(topic.slug),
-                ), // Until the sweep lands, a chip cannot tell "not followed" from "not
+                seeded: followed.byUri.get(topicFollowUri(topic.slug)),
+                // Until the sweep lands, a chip cannot tell "not followed" from "not
                 // asked yet", and offering to follow something already followed is
                 // the one mistake this grid must not make.
                 followsReady: followed.isReady,
