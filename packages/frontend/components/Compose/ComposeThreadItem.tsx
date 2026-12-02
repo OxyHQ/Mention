@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { AccountNode } from '@oxy.so/core';
-import PostArticlePreview from '@/components/Post/PostArticlePreview';
+import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
 import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
 import RoomCard from '@/components/RoomCard';
@@ -28,11 +28,11 @@ import { useTranslation } from 'react-i18next';
 // into every graph reaching this file — and made the module depend on its own
 // index. None of the four below is a sheet.
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import { PollCreator } from '@/components/Compose/PollCreator';
-import { LocationDisplay } from '@/components/Compose/LocationDisplay';
-import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
+import { PollCreator } from '@/components/Compose/PollCreator.bloom';
+import { LocationDisplay } from '@/components/Compose/LocationDisplay.bloom';
+import { ComposeAltButton } from '@/components/Compose/ComposeAltButton.bloom';
 import { ComposeIdentityHeader } from '@/components/Compose/ComposeIdentityHeader.bloom';
-import InteractionSettingsPills from '@/components/Compose/InteractionSettingsPills';
+import { InteractionSettingsPills } from '@/components/Compose/InteractionSettingsPills.bloom';
 import type { ReplyPermission } from '@/components/Compose/replyPermission';
 import type { ThreadItem } from '@/hooks/useThreadManager';
 import type { ComposerMediaItem } from '@/utils/composeUtils';
@@ -445,13 +445,15 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                         uri={mediaUrl}
                         imageStyle={styles.mediaPreviewImage}
                       />
-                      {mediaItem.type === 'image' ? (
-                        <ComposeAltButton
-                          hasAlt={Boolean(mediaItem.alt?.trim())}
-                          raised={mediaCount > 1}
-                          onPress={() => onMediaAltPress(threadId, mediaItem)}
-                        />
-                      ) : null}
+                      {mediaItem.type === 'image'
+                        ? toElement(
+                            ComposeAltButton({
+                              hasAlt: Boolean(mediaItem.alt?.trim()),
+                              raised: mediaCount > 1,
+                              onPress: () => onMediaAltPress(threadId, mediaItem),
+                            }),
+                          )
+                        : null}
                       {mediaCount > 1 ? (
                         <View style={[styles.mediaReorderControls, pointerEventsBoxNone]}>
                           <TouchableOpacity
@@ -520,12 +522,14 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                       activeOpacity={0.85}
                       onPress={handleArticlePress}
                     >
-                      <PostArticlePreview
-                        title={item.article.title}
-                        body={item.article.body}
-                        onPress={handleArticlePress}
-                        style={styles.articleAttachmentPreview}
-                      />
+                      {toElement(
+                        PostArticlePreview({
+                          title: item.article.title,
+                          body: item.article.body,
+                          onPress: handleArticlePress,
+                          style: styles.articleAttachmentPreview,
+                        }),
+                      )}
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleArticleRemove}
@@ -648,41 +652,45 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
           )}
 
           {/* Thread item poll creator */}
-          {item.showPollCreator && (
-            <PollCreator
-              pollTitle={item.pollTitle || ''}
-              onTitleChange={handlePollTitleChange}
-              durationDays={item.pollDurationDays}
-              onDurationChange={handlePollDurationChange}
-              pollOptions={item.pollOptions}
-              onOptionChange={(index, value) => onPollOptionChange(threadId, index, value)}
-              onAddOption={handlePollOptionAdd}
-              onRemoveOption={(index) => onPollOptionRemove(threadId, index)}
-              onRemove={handlePollRemove}
-              style={pollMarginStyle}
-            />
-          )}
+          {item.showPollCreator &&
+            toElement(
+              PollCreator({
+                pollTitle: item.pollTitle || '',
+                onTitleChange: handlePollTitleChange,
+                durationDays: item.pollDurationDays,
+                onDurationChange: handlePollDurationChange,
+                pollOptions: item.pollOptions,
+                onOptionChange: (index, value) => onPollOptionChange(threadId, index, value),
+                onAddOption: handlePollOptionAdd,
+                onRemoveOption: (index) => onPollOptionRemove(threadId, index),
+                onRemove: handlePollRemove,
+                style: pollMarginStyle,
+              }),
+            )}
 
           {/* Thread item location display */}
-          {item.location && (
-            <LocationDisplay
-              location={item.location}
-              onRemove={handleLocationRemove}
-              style={pollMarginStyle}
-            />
-          )}
+          {item.location &&
+            toElement(
+              LocationDisplay({
+                location: item.location,
+                onRemove: handleLocationRemove,
+                style: pollMarginStyle,
+              }),
+            )}
 
           {/* Per-item interaction settings (beast mode only) */}
           {postingMode === 'beast' && (
             <View style={interactionMarginStyle}>
-              <InteractionSettingsPills
-                replyPermission={item.replyPermission}
-                quotesDisabled={item.quotesDisabled}
-                isSensitive={item.isSensitive}
-                onReplyPermissionChange={handleReplyPermissionChange}
-                onQuotesDisabledChange={handleQuotesDisabledChange}
-                onSensitiveToggle={handleSensitiveToggle}
-              />
+              {toElement(
+                InteractionSettingsPills({
+                  replyPermission: item.replyPermission,
+                  quotesDisabled: item.quotesDisabled,
+                  isSensitive: item.isSensitive,
+                  onReplyPermissionChange: handleReplyPermissionChange,
+                  onQuotesDisabledChange: handleQuotesDisabledChange,
+                  onSensitiveToggle: handleSensitiveToggle,
+                }),
+              )}
             </View>
           )}
         </View>

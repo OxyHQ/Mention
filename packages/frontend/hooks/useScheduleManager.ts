@@ -1,7 +1,7 @@
 import { useState, useCallback, createElement, Suspense } from 'react';
 import type { TFunction } from 'i18next';
 import type { toast as toastFn } from '@oxy.so/bloom/toast';
-import type { ScheduleOption, ScheduleSheetProps } from '@/components/Compose/ScheduleSheet';
+import type { ScheduleOption, ScheduleSheetProps } from '@/components/Compose/ScheduleSheet.bloom';
 import { presentSheet } from '@/utils/sheet';
 import { addMinutes, formatScheduledLabel } from '@/utils/dateUtils';
 

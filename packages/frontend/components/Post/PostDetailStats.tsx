@@ -6,9 +6,10 @@ import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import type { ReplyPermission } from '@mention/shared-types';
-import { KnownLikersRow } from '@/components/Post/KnownLikersRow';
+import { KnownLikersRow } from '@/components/Post/KnownLikersRow.bloom';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { POST_ITEM_SPACING } from '@/styles/shared';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const { HPAD, SECTION_GAP } = POST_ITEM_SPACING;
 
@@ -129,13 +130,15 @@ const PostDetailStats = memo<Props>(function PostDetailStats({
           so the faces land next to the like button that produced them. It draws
           nothing at all when the viewer follows none of the likers, so the rows
           below simply move up. */}
-      {postId ? (
-        <KnownLikersRow
-          postId={postId}
-          onPress={onLikesPress}
-          rowStyle={[rowStyle, { paddingBottom: SECTION_GAP }]}
-        />
-      ) : null}
+      {postId
+        ? toElement(
+            KnownLikersRow({
+              postId,
+              onPress: onLikesPress,
+              rowStyle: [rowStyle, { paddingBottom: SECTION_GAP }],
+            }),
+          )
+        : null}
 
       {timestampLabel || restrictions.length > 0 ? (
         <View
