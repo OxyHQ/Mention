@@ -103,6 +103,10 @@ public struct ProfileScreen: View {
   /// A community's panel under its label (the web's CommunityPanel).
   var communityPanel: ((ProfileUser) -> View)? = none
   var tabView: ((String, ProfileUser) -> View)? = none
+  /// The page's head for search engines and link previews (the web's SEO): the account and its
+  /// design once read (none for a profile that could not be shown), and the tab shown. None: no
+  /// head (Android).
+  var seo: ((ProfileUser?, ProfileDesign?, String) -> View)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -127,6 +131,11 @@ public struct ProfileScreen: View {
   /// The pinned post, read once the posts tab shows (none: none pinned, or not read yet).
   @State private var pinned: HydratedPost? = none
   @State private var pinnedRead: Bool = false
+  /// The row the list scrolls to its top: the tab strip, for a press on the tab shown (or on its
+  /// stat), where ProfileChromeFrame's `onReselect` and `usePersonProfileView.selectTab` jump.
+  @State private var top: String? = none
+  /// A pull to refresh is reading the page again.
+  @State private var refreshing: Bool = false
 
   func active() -> String { chosen ?? tab ?? "posts" }
 
@@ -239,10 +248,19 @@ public struct ProfileScreen: View {
   }
 
   /// The pinned post, once, when the posts tab shows a profile the reader may see
-  /// (`canLoadPinnedPost`): a private profile's stays unread.
-  func readPinned(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+  /// (`canLoadPinnedPost`): a private profile's stays unread. `again`: read it again (a pull to
+  /// refresh).
+  func readPinned(
+    read: ProfileUser? = none,
+    tab: String? = none,
+    hidden: Bool? = none,
+    again: Bool = false,
+  ) async {
     guard let account = read ?? user else { return }
-    if (tab ?? active()) != "posts" || laneId != none || (hidden ?? isHidden()) || pinnedRead {
+    if (tab ?? active()) != "posts" ||
+      laneId != none ||
+      (hidden ?? isHidden()) ||
+      (pinnedRead && !again) {
       return
     }
     pinnedRead = true
@@ -258,8 +276,10 @@ public struct ProfileScreen: View {
     }
   }
 
-  func readProfile() async {
-    load = .loading
+  /// Read the account, its design and the tab's first page. Again (`again`, a pull to refresh):
+  /// the page stays drawn while it reads, and a failed read keeps it.
+  func readProfile(again: Bool = false) async {
+    if !again { load = .loading }
     do {
       guard let found = try await profileByHandle(client, username) else {
         load = .notFound
@@ -272,17 +292,35 @@ public struct ProfileScreen: View {
       load = .loaded
       // A private profile's posts are hidden from everyone but the reader it belongs to.
       let hidden = profileIsPrivate(read) && !(viewerId == found.id && !profileIsFederated(found))
-      await readPinned(read: found, tab: active(), hidden: hidden)
+      await readPinned(read: found, tab: active(), hidden: hidden, again: again)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden)
     } catch {
       print("BLOOM_NATIVE profile error \(error.message)")
-      load = .failed
+      if !again { load = .failed }
     }
   }
 
+  /// A pull to refresh: the account, its counts and the tab's first page, read again
+  /// (`usePersonProfileView`'s `refreshProfileSurface`, which the tab's feed pulls).
+  func refresh() async {
+    refreshing = true
+    await readProfile(again: true)
+    refreshing = false
+  }
+
+  /// Scroll the list so the tab strip is at its top, the summary scrolled away.
+  func jumpToStrip() {
+    top = none
+    top = "\u{0}tabs"
+  }
+
   func select(_ key: String) {
-    if key == active() { return }
+    // The tab shown, pressed again (or its stat): back to its top, the strip pinned.
+    if key == active() {
+      jumpToStrip()
+      return
+    }
     // The web's tabs are routes: the host opens the tab's own (a history entry, as RouterTabs pushes).
     if let route = onSelectTab {
       route(key)
@@ -461,6 +499,11 @@ public struct ProfileScreen: View {
         .footerContent(VStack(spacing: .none) {}.frame(height: PROFILE_LIST_END))
         .stickyIndices([0])
         .onEndReached({ Task { await readPosts() } }, 2)
+        // The screen's scroller: on the web the window scrolls the page and the header stays sticky
+        // in its column (ProfileShell's `Screen`); on Android the header's fade and insets bind to it.
+        .screen()
+        .scrollPosition(id: $top)
+        .refreshable({ refreshing: refreshing, onRefresh: { Task { await refresh() } } })
         // A tab opens at the top with the summary showing, as a tab's own route does on the web
         // (`app/(app)/[username]/<tab>`): the list is the tab's.
         .id("list:\(active())")
@@ -475,6 +518,8 @@ public struct ProfileScreen: View {
       } else {
         ProgressView()
       }
+      // The page's head, once the read settled: the account's, or "unavailable" for none.
+      if load != .loading { if let head = seo { head(user, design, active()) } }
     }
     // No title at the top: ProfilePageHeader's floats over the banner with its buttons only.
     // The banner starts behind the header (ProfileShell's `headerPlacement`): a drawn account always
@@ -501,6 +546,8 @@ public struct ProfileScreen: View {
         }
       }
     }
+    // Pressing the profile's destination while it is in front: back to the strip.
+    .onReselect { jumpToStrip() }
     .task(id: username) { await readProfile() }
   }
 }
