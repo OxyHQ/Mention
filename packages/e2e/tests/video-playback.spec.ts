@@ -1,4 +1,5 @@
 import { arrangeVideoPost, POST_ID, MEDIA_ORIGIN, POSTER } from '../fixtures/videoPlayback';
+import { installReplySession } from '../fixtures/replySession';
 import type { Page } from '@playwright/test';
 import { expect, contractTest as test } from '../fixtures';
 
@@ -19,6 +20,58 @@ async function observeFrames(page: Page, index = 0) {
   });
   return page.locator('video[data-playback-subject="true"]');
 }
+
+test('a feed vote follows the video into Clips while its request is pending', async ({
+  page,
+  context,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await installReplySession(context);
+  await arrangeVideoPost(page, 'mp4');
+  let finishVote!: () => void;
+  const votePending = new Promise<void>((resolve) => {
+    finishVote = resolve;
+  });
+  const requests: string[] = [];
+  await page.route(`**/posts/${POST_ID}/like`, async (route) => {
+    const method = route.request().method();
+    requests.push(method);
+    if (method === 'POST') await votePending;
+    await route.fulfill({
+      json: { liked: method === 'POST', likesCount: method === 'POST' ? 12 : 11 },
+    });
+  });
+
+  try {
+    await page.goto('/');
+    const feedVote = page.getByLabel('Like', { exact: true }).first();
+    await feedVote.click();
+    await expect.poll(() => requests).toEqual(['POST']);
+    await expect(feedVote).toHaveAttribute('aria-pressed', 'true');
+
+    const video = await observeFrames(page);
+    const bounds = await video.boundingBox();
+    if (!bounds) throw new Error('Video has no bounds');
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect(page).toHaveURL(new RegExp(`/videos\\?postId=${POST_ID}&mediaIndex=0`));
+    const clipVote = page.getByTestId('videos-screen').getByLabel('Like', { exact: true });
+    await expect(clipVote).toHaveAttribute('aria-pressed', 'true');
+    finishVote();
+    await expect(clipVote).toHaveText('12');
+    await clipVote.click();
+    await expect(clipVote).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => requests).toEqual(['POST', 'DELETE']);
+    // Stay in the same app session so the feed can read the shared post.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(feedVote).toHaveAttribute('aria-pressed', 'false');
+    await expect(feedVote).toHaveText('11');
+    expect(candidate.scriptErrors).toEqual([]);
+  } finally {
+    finishVote();
+  }
+});
 
 test('Watch keeps its decoder in the right column while browsing the app', async ({
   page,

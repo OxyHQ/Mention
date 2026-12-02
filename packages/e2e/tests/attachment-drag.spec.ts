@@ -5,6 +5,7 @@ test('dragging post images scrolls the row without opening the viewer; clicking 
   candidate,
 }) => {
   const id = 'c186e8a0-e9a5-4e84-9c97-15b285a78888';
+  const singleId = 'c186e8a0-e9a5-4e84-9c97-15b285a78889';
   const media = ['red', 'blue', 'green', 'orange'].map((color, index) => ({
     id: `drag-fixture-${index}`,
     type: 'image',
@@ -13,42 +14,61 @@ test('dragging post images scrolls the row without opening the viewer; clicking 
     alt: `Carousel image ${index + 1}`,
     url: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="${color}"/></svg>`)}`,
   }));
-  await page.route(`**/feed/item/${id}`, (route) =>
-    route.fulfill({
-      json: {
-        id,
-        type: 'post',
-        user: {
-          id: 'attachment-fixture-user',
-          username: 'attachment-fixture',
-          name: { displayName: 'Attachment Fixture' },
+  await page.route(
+    (url) => [`/feed/item/${id}`, `/feed/item/${singleId}`].includes(url.pathname),
+    (route) => {
+      const single = route.request().url().endsWith(singleId);
+      return route.fulfill({
+        json: {
+          id: single ? singleId : id,
+          type: 'post',
+          user: {
+            id: 'attachment-fixture-user',
+            username: 'attachment-fixture',
+            name: { displayName: 'Attachment Fixture' },
+          },
+          authors: [],
+          attachments: {},
+          viewerState: {
+            isOwner: false,
+            isCollaborator: false,
+            isLiked: false,
+            isDownvoted: false,
+            isBoosted: false,
+            isSaved: false,
+            isFollowingAuthor: false,
+          },
+          content: {
+            text: 'Attachment carousel regression',
+            media: single ? media.slice(0, 1) : media,
+          },
+          metadata: {
+            visibility: 'public',
+            status: 'published',
+            createdAt: '2026-01-01T00:00:00Z',
+          },
+          engagement: { likes: 0, downvotes: 0, replies: 0, boosts: 0, views: 0 },
         },
-        authors: [],
-        attachments: {},
-        viewerState: {
-          isOwner: false,
-          isCollaborator: false,
-          isLiked: false,
-          isDownvoted: false,
-          isBoosted: false,
-          isSaved: false,
-          isFollowingAuthor: false,
-        },
-        content: { text: 'Attachment carousel regression', media },
-        metadata: { visibility: 'public', status: 'published', createdAt: '2026-01-01T00:00:00Z' },
-        engagement: { likes: 0, downvotes: 0, replies: 0, boosts: 0, views: 0 },
-      },
-    }),
+      });
+    },
   );
-  await page.route(`**/feed/replies/${id}**`, (route) =>
-    route.fulfill({ json: { items: [], hasMore: false, totalCount: 0 } }),
-  );
-  await page.route(`**/statistics/post/${id}/view`, (route) =>
-    route.fulfill({ json: { viewsCount: 1 } }),
-  );
-  await page.goto(`/p/${id}`);
-
+  for (const postId of [id, singleId]) {
+    await page.route(`**/feed/replies/${postId}**`, (route) =>
+      route.fulfill({ json: { items: [], hasMore: false, totalCount: 0 } }),
+    );
+    await page.route(`**/statistics/post/${postId}/view`, (route) =>
+      route.fulfill({ json: { viewsCount: 1 } }),
+    );
+  }
   const image = page.locator('img[alt="Carousel image 1"]');
+
+  await page.goto(`/p/${singleId}`);
+  await image.hover();
+  await expect(image).not.toHaveCSS('cursor', /grab/);
+  await image.click();
+  await expect(page.getByRole('button', { name: 'Close media viewer', exact: true })).toBeVisible();
+
+  await page.goto(`/p/${id}`);
   await expect(image).toBeVisible();
   await expect
     .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0))
