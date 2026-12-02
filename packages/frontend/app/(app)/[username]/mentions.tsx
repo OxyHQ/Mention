@@ -1,7 +1,3 @@
-import ProfileScreen from '@/components/ProfileScreen';
-import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
-
-export default function ProfileMentionsRoute() {
-  const username = useRoutedProfileUsername();
-  return <ProfileScreen username={username} tab="mentions" />;
-}
+// /@<user>/mentions: the screen is `mentions.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './mentions.bloom';

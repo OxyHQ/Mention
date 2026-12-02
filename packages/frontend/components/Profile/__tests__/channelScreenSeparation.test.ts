@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { moduleSource } from '@/test-support/moduleSource';
 
@@ -24,6 +24,15 @@ const SOURCE_FILES = walk(join(FRONTEND, 'components')).concat(
   walk(join(FRONTEND, 'app')),
   walk(join(FRONTEND, 'hooks')),
 );
+
+/**
+ * A route's source: its `.bloom` once it is written in Bloom's language (the `.tsx` beside it is
+ * then only the shim Expo Router finds), else its `.tsx`.
+ */
+function routeSource(route: string): string {
+  const bloom = join(FRONTEND, `${route}.bloom`);
+  return readFileSync(existsSync(bloom) ? bloom : join(FRONTEND, `${route}.tsx`), 'utf8');
+}
 
 /** A module's source; one written in Bloom's language is read from its `.bloom` file. */
 function read(...segments: string[]): string {
@@ -169,18 +178,19 @@ describe('a channel has its own about page', () => {
     // identity rules to drift, which is the whole reason the profile screens
     // share their primitives rather than their code being copied.
     for (const route of [
-      join('app', '(app)', '[username]', 'about.tsx'),
-      join('app', '(app)', 'c', '[username]', 'about.tsx'),
+      join('app', '(app)', '[username]', 'about'),
+      join('app', '(app)', 'c', '[username]', 'about'),
     ]) {
-      const source = readFileSync(join(FRONTEND, route), 'utf8');
-      expect(source).toMatch(/LazyAccountInfoScreen \} from '@\/components\/sharedRouteScreens'/);
+      expect(routeSource(route)).toMatch(
+        /LazyAccountInfoScreen \} from ['"]@\/components\/sharedRouteScreens['"]/,
+      );
     }
     // And each declares which family it is, rather than sniffing the pathname.
-    expect(
-      readFileSync(join(FRONTEND, 'app', '(app)', 'c', '[username]', 'about.tsx'), 'utf8'),
-    ).toMatch(/routedFamily="channel"/);
-    expect(readFileSync(join(FRONTEND, 'app', '(app)', '[username]', 'about.tsx'), 'utf8')).toMatch(
-      /routedFamily="person"/,
+    expect(routeSource(join('app', '(app)', 'c', '[username]', 'about'))).toMatch(
+      /routedFamily(?:="|: ")channel"/,
+    );
+    expect(routeSource(join('app', '(app)', '[username]', 'about'))).toMatch(
+      /routedFamily(?:="|: ")person"/,
     );
   });
 
