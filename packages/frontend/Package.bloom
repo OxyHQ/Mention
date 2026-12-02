@@ -8,6 +8,9 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionFollows"]),
+    // `MentionFollows`: what the viewer follows besides people (`EntityFollowStore.shared`: hashtags
+    // and lists), pure Bloom for the web and Android; `stores/entityFollowStore.ts` is its TS facade.
+    .module("MentionFollows"),
   ]
 )
