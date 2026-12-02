@@ -24,7 +24,6 @@ const TRENDING_ROUTE = '/explore/trending';
 interface TrendsWidgetProps {
   variant?: 'card' | 'inline';
   divider?: boolean;
-  showAvatars?: boolean;
   surface?: TrendEventSurface;
   empty?: ReactNode;
   renderError?: (retry: () => void) => ReactNode;
@@ -33,7 +32,6 @@ interface TrendsWidgetProps {
 export function TrendsWidget({
   variant = 'card',
   divider,
-  showAvatars,
   surface = 'widget',
   empty,
   renderError,
@@ -134,7 +132,7 @@ export function TrendsWidget({
               onPress={handleTrendPress}
               getMenuActions={getTrendMenuActions}
               showBorder={!isLast}
-              showAvatars={showAvatars}
+              showAvatars={variant === 'inline'}
             />
           );
         })}
