@@ -82,6 +82,8 @@ struct ItemMedia: Equatable {
   var video: String? = none
   /// The media's id: what a reveal is kept under.
   var key: String = ""
+  /// A picture's alt text, trimmed (the author's; empty: none): its "ALT" chip.
+  var alt: String = ""
 }
 
 /// The post a post quotes, drawn as a card under the quoting post's text.
@@ -145,18 +147,20 @@ func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
   )
 }
 
-/// The age as Mention's clock writes it (`formatTimeAgo`, short): now, 5m, 2h, 3d, then the date.
+/// The age as Mention's clock writes it (`formatTimeAgo`, short; Bluesky's `dateDiff`): now under 5
+/// seconds, then 12s, 5m, 2h, 20d (under 30 days), 3mo (months of 30 days, under 12), then the date
+/// as `toLocaleDateString()` writes it (6/11/2025). Each value rounds down.
 func itemAge(_ iso: String, now: Date) -> String {
   guard let date = Date.parse(iso8601: iso) else { return "now" }
-  let seconds = now.timeIntervalSince(date)
-  if seconds < 60.0 { return "now" }
-  let minutes = Int(seconds / 60.0)
-  if minutes < 60 { return "\(minutes)m" }
-  let hours = minutes / 60
-  if hours < 24 { return "\(hours)h" }
-  let days = hours / 24
-  if days < 7 { return "\(days)d" }
-  return date.formatted(DateFormat.dateTime.month(.abbreviated).day())
+  let seconds = Int(now.timeIntervalSince(date))
+  if seconds < 5 { return "now" }
+  if seconds < 60 { return "\(seconds)s" }
+  if seconds < 3600 { return "\(seconds / 60)m" }
+  if seconds < 86400 { return "\(seconds / 3600)h" }
+  if seconds < 2592000 { return "\(seconds / 86400)d" }
+  let months = seconds / 2592000
+  if months < 12 { return "\(months)mo" }
+  return date.formatted(DateFormat.dateTime.year().month(.defaultDigits).day())
 }
 
 /// Mention's body cut (`PostContentText`'s default): the first 280 characters.
@@ -360,7 +364,16 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
       }
     case .image:
       if let url = item.thumbUrl ?? item.url ?? itemRenderURL(item.id, variant: "w640") {
-        out.append(ItemMedia(kind: "image", url: url, aspect: aspect, key: item.id))
+        out
+        .append(
+          ItemMedia(
+            kind: "image",
+            url: url,
+            aspect: aspect,
+            key: item.id,
+            alt: (item.alt ?? "").trimmingStart().trimmingEnd(),
+          ),
+        )
       }
     default:
       ()
