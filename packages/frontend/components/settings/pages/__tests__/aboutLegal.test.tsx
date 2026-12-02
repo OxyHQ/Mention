@@ -34,8 +34,8 @@ it('opens both Mention legal pages from the About section', () => {
   expect(rows?.map((row) => row.props.title)).toEqual(['Terms of Service', 'Privacy Policy']);
   for (const row of rows ?? []) act(() => row.props.onPress());
   expect(jest.mocked(openExternalLink).mock.calls).toEqual([
-    ['https://oxy.so/transparency/legal/mention-terms/'],
-    ['https://oxy.so/transparency/legal/mention-privacy/'],
+    ['https://oxy.so/transparency/legal/terms/#section-24'],
+    ['https://oxy.so/transparency/legal/privacy/#section-11'],
   ]);
   act(() => tree.unmount());
 });
