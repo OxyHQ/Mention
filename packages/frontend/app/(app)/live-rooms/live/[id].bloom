@@ -1,11 +1,11 @@
 import { useLiveRoom } from "@/context/LiveRoomContext"
-import { useRouter, useLocalSearchParams } from "@/lib/navigation/router"
+import { useRouter } from "@/lib/navigation/router"
 
 /// Deep link redirect: when navigating to /live-rooms/live/[id],
 /// open the live room bottom sheet and go back to the live-rooms list.
 public struct LiveRoomRedirect: Screen {
   let router = useRouter()
-  let { id }: { id: String? } = useLocalSearchParams()
+  let id: String?
   let { joinLiveRoom } = useLiveRoom()
 
   var body: some View {

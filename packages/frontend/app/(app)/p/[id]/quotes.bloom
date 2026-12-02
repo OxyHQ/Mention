@@ -1,12 +1,11 @@
 import { default as Feed } from "@/components/Feed/Feed"
 import { SEO } from "@/components/SEO"
-import { useLocalSearchParams } from "@/lib/navigation/router"
 
 /// The posts quoting a given post — where the "N quotes" count on the post-detail
 /// screen leads. Quotes are posts, not actors, so this is a feed screen rather
 /// than the user-list sheet that likes and boosts open.
 public struct PostQuotesScreen: Screen {
-  let { id }: { id: String } = useLocalSearchParams()
+  let id: String
 
   let filters = ({ postId: "\(id)" })
   let title = String(localized: "post.quotes.title", defaultValue: "Quotes")

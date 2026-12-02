@@ -24,7 +24,7 @@ public struct Error: View {
     } else if router.canGoBack() {
       router.back()
     } else {
-      router.push("/")
+      navigate("/")()
     }
   }
 

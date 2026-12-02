@@ -1,6 +1,5 @@
 import { AccountAvatarGroup } from "@/components/ui/AccountAvatarGroup"
 import { useMutualFollowers } from "@/hooks/useMutualFollowers"
-import { useRouter } from "@/lib/navigation/router"
 import { displayNameOrHandle } from "@/utils/displayName"
 import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
 import { type AvatarGroupItem } from "@oxy.so/bloom/avatar-group"
@@ -19,7 +18,6 @@ import { type AvatarGroupItem } from "@oxy.so/bloom/avatar-group"
 public struct FollowedByRow: View {
   let profileId: String
   let username: String
-  let router = useRouter()
   let { mutuals, total, isPending } = useMutualFollowers(profileId)
 
   let avatarItems: [AvatarGroupItem] = mutuals.map {
@@ -78,7 +76,7 @@ public struct FollowedByRow: View {
       }
       .spacing(.sm)
       .margin(.bottom, .md)
-      .onPress { router.push("/@\(username)/in-common") }
+      .onPress(navigate("/[username]/in-common", username: "@\(username)"))
       .role(.button)
       .label(label)
     }
