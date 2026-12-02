@@ -327,6 +327,13 @@ Authenticated statistics routes:
 The public activity route is
 `GET /statistics/user/:userId/activity`.
 
+Advanced insights are free by default. `MENTION_INSIGHTS_PLUS_REQUIRED=true`
+enforces Mention Plus on private analytics reads, including MCP. Keep it unset
+or `false` until the updated Plus terms are published and Oxy's product-access read
+is available to Mention. Before enabling it, configure the comma-separated
+`MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` with the official account IDs used by
+Soshie. Public post counters and public posting activity remain free.
+
 `GET /statistics/user` reports the lifetime counters of the posts created in a
 window. `GET /statistics/user/activity?days=` (1-400, default 30) reports what
 happened to any of the account's posts inside the last `days` UTC days, by
