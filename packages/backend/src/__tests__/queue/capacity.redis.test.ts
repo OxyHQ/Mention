@@ -281,7 +281,10 @@ suite('queue bounds on a real Redis', () => {
     if (!delivery) throw new Error('no queue');
     expect(Number(await redis.get(queues.payloadKeys(delivery).total))).toBeGreaterThan(20_000);
 
-    await queues.reportQueueMetrics();
+    const readCounts = vi.spyOn(delivery, 'getJobCounts');
+    await Promise.all([queues.reportQueueMetrics(), queues.reportQueueMetrics()]);
+    expect(readCounts).toHaveBeenCalledOnce();
+    readCounts.mockRestore();
     expect(queues.metrics.getGauge('queue_pending_jobs', { queue: 'federation-delivery' })).toBe(1);
     expect(await redis.hget('bull:federation-delivery:meta', 'opts.maxLenEvents')).toBe('1000');
   });

@@ -525,7 +525,7 @@ export const PAYLOAD_RECOUNT_INTERVAL_MS = 5 * MS_PER_SECOND;
 /** What an origin is told to wait before delivering again to a full inbox. */
 export const INBOX_RETRY_AFTER_SECONDS = 5 * SECONDS_PER_MINUTE;
 
-/** How often each worker process publishes the queues' sizes. */
+/** How often the worker fleet publishes the shared queues' sizes. */
 export const QUEUE_METRICS_INTERVAL_MS = MS_PER_MINUTE;
 
 /** The most jobs of one queue whose data sizes a report reads. */

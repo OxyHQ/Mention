@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import Feed from '@/components/Feed/Feed';
 import type { FeedType } from '@mention/shared-types';
 import { SEO } from '@/components/SEO';
-import { TopicInlineWidgets } from '@/components/topic/TopicWidgets';
+import { TopicInlineWidgets } from '@/components/topic/LazyTopicWidgets';
 import { WEB_BASE_URL } from '@/config';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
 import { ReportModal } from '@/components/report/ReportModal';

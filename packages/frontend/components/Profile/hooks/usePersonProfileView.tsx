@@ -40,7 +40,7 @@ import { WEB_BASE_URL } from '@/config';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
 import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
 import { trustScoreOf } from '@/utils/trustScore';
-import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
+import { SuggestedUsers } from '@/components/suggestions/LazySuggestedUsers';
 import UserName from '@/components/UserName';
 
 import { profileTabsOffset } from '../ProfilePageHeader';

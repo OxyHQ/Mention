@@ -525,6 +525,38 @@ initial gzip target is unchanged and is missed by more than before. Issue #2132
 tracks winning the growth back. The other ceilings and the deferred-source rules
 are unchanged.
 
+### Watch off the boot path, and back under the ceiling (2026-12-02)
+
+#2324 put three Watch files in `__common` and took main 3,027 B over the
+initial gzip ceiling. Its budget jobs were skipped. #2363 moved them out
+without raising any ceiling:
+
+- `VideoPreviewGrid` has its own module, so the rail's `VideoSuggestions`
+  (in boot through the `(app)` layout) no longer pulls in `VideoPreviewCard`.
+- The playback measurement (`utils/videoPlaybackSession`) is a web async chunk
+  behind `utils/videoPlaybackSessionLoader.web`'s one `import()`. The thin
+  `useVideoPlaybackMetrics` hook stays in boot, because the Watch player and
+  the Clips pager both reach it.
+- The same PR carries #2339 (`TopicWidgets` and `SuggestedUsers` each behind
+  one lazy boundary).
+
+The `deferredSources` gate now covers the card, the session and the
+measurement.
+
+Native never loads these through `import()`. Expo's asyncRequire evaluates an
+`import()` target synchronously, inside the render that asks for it, and on
+the Pixel 8a's release build the measurement's `import()` threw "Cannot find
+module" from the first reel. Native bundles have no async chunks to save, so
+the loader and both lazy wrappers have `.native` forks that import directly.
+
+Measured `initialJavascriptGzipBytes` on CI's `build:analyze` export:
+
+| Build                        | Bytes     | vs main | Headroom to 2,044,723 |
+| ---------------------------- | --------- | ------- | --------------------- |
+| main 8193cc5a3               | 2,047,750 |         | −3,027                |
+| Watch split only             | 2,045,463 | −2,287  | −740                  |
+| #2363 (with #2339 and #2362) | 2,042,621 | −5,129  | 2,102                 |
+
 ### Reanimated's layout animations and the feed's first request (2026-10-15)
 
 Two root causes, each measured on its own export of the same commit
@@ -689,10 +721,12 @@ The matching histograms — `db_request_queries`, `db_request_duration_ms`,
 — reach CloudWatch too, but only as aggregates; **the log line is the one that
 keeps a single request's numbers together**.
 
-Read them together. `postHydrationStatementBudget.test.ts` pins one hydration
-at seven statements whether it hydrates one post or twenty, so a route that is
-slow with a small `queryCount` is slow somewhere else, and `oxyCallCount` is
-where to look first: `buildViewerContext` (`services/posts/postHydration/viewerContext.ts`) resolves the
+`postHydrationStatementBudget.test.ts` measured eight statements before combining
+likes, downvotes, bookmarks and reposts into one query. Cold authenticated
+hydration now issues six statements for either one native post or twenty in
+that fixture. Use `queryDurationMs` and `oxyDurationMs` alongside the counts
+to attribute request latency. `buildViewerContext`
+(`services/posts/postHydration/viewerContext.ts`) resolves the
 viewer's blocked, restricted, following and follower sets live for any caller
 that does not thread a pre-resolved `viewerGraph` — which the feed path does
 and post detail, notifications, profile and search do not.

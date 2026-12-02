@@ -33,6 +33,14 @@ class PublicRealtimeService {
   // restored. See `lib/socketBfcache.web.ts`.
   private frozenForPageCache = false;
 
+  private readonly handleConnected = () => {
+    useTrendsStore.getState().setRealtimeConnected(true);
+  };
+
+  private readonly handleDisconnected = () => {
+    useTrendsStore.getState().setRealtimeConnected(false);
+  };
+
   private readonly handleTrendsUpdated = () => {
     // The payload is a notice; the data arrives through the one cached, filtered
     // `GET /trending`. Silent so a push never flashes the list back to a spinner.
@@ -69,6 +77,8 @@ class PublicRealtimeService {
     this.socket.on('connect_error', (error) => {
       logger.warn('Public socket connection failed', { error });
     });
+    this.socket.on('connect', this.handleConnected);
+    this.socket.on('disconnect', this.handleDisconnected);
     this.socket.on(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, this.handleTrendsUpdated);
     // Reconnection has exactly one owner: Socket.IO's Manager.
     this.socket.io.on('reconnect', this.handleReconnect);
@@ -76,7 +86,10 @@ class PublicRealtimeService {
 
   disconnect(): void {
     this.frozenForPageCache = false;
+    this.handleDisconnected();
     if (!this.socket) return;
+    this.socket.off('connect', this.handleConnected);
+    this.socket.off('disconnect', this.handleDisconnected);
     this.socket.off(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, this.handleTrendsUpdated);
     this.socket.off('connect_error');
     this.socket.io.off('reconnect', this.handleReconnect);
@@ -104,6 +117,7 @@ class PublicRealtimeService {
     if (this.frozenForPageCache) return;
     this.frozenForPageCache = true;
     if (!this.socket) return;
+    this.handleDisconnected();
     this.socket.io.reconnection(false);
     this.socket.disconnect();
   }
