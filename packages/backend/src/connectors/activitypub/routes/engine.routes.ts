@@ -254,7 +254,7 @@ const moveInbox = federationMoveInbox({
       ? accountId
       : null;
   },
-  processFollow: processMoveDestinationFollow,
+  processFollow: (...args) => processMoveDestinationFollow(...args),
 });
 
 /** Actor GET + inbox POST + followers/following router. */

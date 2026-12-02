@@ -7,7 +7,9 @@ export const MENTION_MOVE_SOURCE = 'mention.earth';
 export const MENTION_MOVE_DESTINATION = 'mention.org';
 export const MOVE_FOLLOW_ID_PREFIX = ':mention-org-move:';
 
-export function readMoveFollow(activity: Record<string, unknown>, verifiedActor: string) {
+export function readMoveFollow(value: unknown, verifiedActor: string) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const activity = value as Record<string, unknown>;
   const type = primaryApType(activity.type);
   if (type !== 'Follow' && type !== 'Undo') return null;
   const follow = type === 'Follow' ? activity : activity.object;
