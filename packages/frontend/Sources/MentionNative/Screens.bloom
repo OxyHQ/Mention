@@ -362,9 +362,9 @@ struct SignInBanner: View {
               Text(parts[2]),
             )
               .font(.xs)
-              // React Native nests the notice in the subtitle's text: its lines keep about the
-              // paragraph's leading (the 8a: 154 px for the three lines; 12 x 1.625 = 19.5), not text-xs's own.
-              .leading(.relaxed)
+              // React Native's notice is text-xs, 12/16: on the 8a its two lines are 48 px each
+              // (native-parity-5, nh13-x29). The subtitle is .body, body-regular 14/20 as React Native's.
+              .leading("16px")
               .foregroundStyle(.muted)
               .textAlign(.center)
               .frame(width: .full)
