@@ -3655,6 +3655,7 @@
       "withOxy": "使用 Oxy 登录"
     },
     "banner": {
+      "continueWithOxy": "使用 Oxy 继续",
       "createAccount": "创建帐户",
       "signIn": "登录",
       "title": "不错过正在发生的一切",

@@ -3689,6 +3689,7 @@
       "withOxy": "Se connecter avec Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continuer avec Oxy",
       "createAccount": "Créer un compte",
       "signIn": "Se connecter",
       "title": "Ne rate rien de ce qui se passe",

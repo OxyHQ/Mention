@@ -3655,6 +3655,7 @@
       "withOxy": "Mit Oxy anmelden"
     },
     "banner": {
+      "continueWithOxy": "Mit Oxy fortfahren",
       "createAccount": "Konto erstellen",
       "signIn": "Anmelden",
       "title": "Verpasse nicht, was gerade passiert",

@@ -3790,6 +3790,7 @@
       "withOxy": "تسجيل الدخول عبر Oxy"
     },
     "banner": {
+      "continueWithOxy": "المتابعة باستخدام Oxy",
       "createAccount": "إنشاء حساب",
       "signIn": "تسجيل الدخول",
       "title": "لا تفوّت ما يحدث",

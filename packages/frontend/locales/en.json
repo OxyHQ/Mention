@@ -3655,6 +3655,7 @@
       "withOxy": "Sign In with Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continue with Oxy",
       "createAccount": "Create account",
       "signIn": "Sign in",
       "title": "Don’t miss what’s happening",

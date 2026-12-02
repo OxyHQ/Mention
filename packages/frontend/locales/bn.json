@@ -3655,6 +3655,7 @@
       "withOxy": "Oxy দিয়ে সাইন ইন করুন"
     },
     "banner": {
+      "continueWithOxy": "Oxy দিয়ে চালিয়ে যান",
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "signIn": "সাইন ইন",
       "title": "যা ঘটছে তা মিস করবেন না",

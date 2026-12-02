@@ -3655,6 +3655,7 @@
       "withOxy": "Oxyでログイン"
     },
     "banner": {
+      "continueWithOxy": "Oxyで続行",
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",

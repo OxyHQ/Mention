@@ -3689,6 +3689,7 @@
       "withOxy": "Inicia la sessió amb Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continua amb Oxy",
       "createAccount": "Crea un compte",
       "signIn": "Inicia la sessió",
       "title": "No et perdis el que està passant",
