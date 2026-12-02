@@ -8,6 +8,9 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionMedia"]),
+    // `MentionMedia`: how the app plays media (`VideoMuteStore.shared`), pure Bloom for the web and
+    // Android; `stores/videoMuteStore.ts` is its TS facade.
+    .module("MentionMedia"),
   ]
 )
