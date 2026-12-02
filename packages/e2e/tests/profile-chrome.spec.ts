@@ -318,6 +318,9 @@ test('old federated profile links open the verified move destination', async ({
       },
     });
   });
+  // The followers tab asks for the old account's list as soon as its id is known, before the
+  // design payload that carries `movedTo` lands and the layout redirects.
+  await page.route('**/profile/connections/**', (route) => route.fulfill({ json: { users: [] } }));
   await page.route('**/profile/design/**', (route) =>
     route.fulfill({
       json: {
