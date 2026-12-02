@@ -101,7 +101,9 @@ public struct ProfileTabStrip: View, Equatable {
       ScrollArea {
         Tabs(Binding(get: active, set: { key in onSelect(key) })) {
           for tab in tabs {
-            TabItem(tab.key, tab.label).padding(.horizontal, "10").frame(height: PROFILE_TAB_HEIGHT)
+            // Bloom's underline trigger is already 10 across (ProfileTabBarRow's); on Kotlin a
+            // `.padding` here added 10 more outside the press (the 8a strip ran 26 px in, 64 apart).
+            TabItem(tab.key, tab.label).frame(height: PROFILE_TAB_HEIGHT)
           }
         }
         .style(.underline)
