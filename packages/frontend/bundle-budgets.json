@@ -33,6 +33,7 @@
     "Bloom's tag field loads with the feed builder or the job form (components/common/tagFieldLoader's one import()), never with the page": "/node_modules/@oxy\\.so/bloom/lib/module/tag-field/",
     "The topic picker loads with the settings dialog or /welcome (components/interests/topicPickerLoader's one import()), never with the page": "/packages/frontend/(components/interests/TopicPicker\\.tsx|hooks/useTopicFollows\\.ts)$",
     "Bloom's input group loads with the composer, the new channel or community form or the job application (components/common/inputGroupLoader's one import()), never with the page": "/node_modules/@oxy\\.so/bloom/lib/module/input-group/",
-    "The Plus checkout's runtime (billing calls, checkout keys, expo-crypto) and the /plus offer hook load on first use (lib/payments/loadPlusCheckoutRuntime's one import()) or with /plus, never with the page": "/packages/frontend/(lib/payments/(plusBilling|plusCheckoutStorage|plusCheckoutRuntime)|hooks/usePlusOffer)\\.ts$|/node_modules/expo-crypto/"
+    "The Plus checkout's runtime (billing calls, checkout keys, expo-crypto) and the /plus offer hook load on first use (lib/payments/loadPlusCheckoutRuntime's one import()) or with /plus, never with the page": "/packages/frontend/(lib/payments/(plusBilling|plusCheckoutStorage|plusCheckoutRuntime)|hooks/usePlusOffer)\\.ts$|/node_modules/expo-crypto/",
+    "The compact reply composer loads with the post page, the watch page's details or the video replies panel (components/Post/compactReplyComposerLoader's one import()), never with the page": "/packages/frontend/components/Post/CompactReplyComposer\\.tsx$"
   }
 }

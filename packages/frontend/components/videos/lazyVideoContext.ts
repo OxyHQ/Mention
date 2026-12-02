@@ -1,9 +1,14 @@
 import { lazy } from 'react';
+import { preloadCompactReplyComposer } from '@/components/Post/compactReplyComposerLoader';
 
 // Both the shell and the Watch route use these imports. Keeping the loaders
 // shared leaves the video-specific rails out of Metro's initial common bundle.
 const loadSuggestions = () => import('./VideoSuggestions');
-const loadWatchDetails = () => import('./WatchVideoDetails');
+// The details draw the reply composer, its own chunk: fetched alongside.
+const loadWatchDetails = () =>
+  Promise.all([import('./WatchVideoDetails'), preloadCompactReplyComposer()]).then(
+    ([module]) => module,
+  );
 
 export const VideoSuggestions = lazy(() =>
   loadSuggestions().then(({ VideoSuggestions }) => ({ default: VideoSuggestions })),
