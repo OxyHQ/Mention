@@ -39,7 +39,10 @@ public final class AppearanceStore {
     do {
       let doc = try await read(owner)
       if started != viewerEpoch { return }
-      if let doc = doc, doc != mySettings { mySettings = doc }
+      // Written, not compared: a write of the value already held changes nothing (on the web the
+      // same object, as the shared settings query answers an unchanged read; Compose compares
+      // structurally), and a field-by-field `!=` here would add half a kilobyte to the web boot.
+      if let doc = doc { mySettings = doc }
       loading = false
     } catch {
       if started != viewerEpoch { return }
@@ -52,9 +55,9 @@ public final class AppearanceStore {
   /// save's state, when no reset came since `epoch`.
   public func hold(_ settings: UserAppearance?, loading: Bool, error: String?, epoch: Int) {
     if epoch != viewerEpoch { return }
-    if settings != mySettings { mySettings = settings }
-    if loading != self.loading { self.loading = loading }
-    if error != self.error { self.error = error }
+    mySettings = settings
+    self.loading = loading
+    self.error = error
   }
 
   /// A new viewer: nothing of the previous one's settings, reads or saves carries over.
