@@ -14,7 +14,7 @@ import { Text } from '@oxy.so/bloom/typography';
 
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error as ErrorComponent } from '@/components/Error';
-import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
+import { SuggestedUsers } from '@/components/suggestions/LazySuggestedUsers';
 import { SEO } from '@/components/SEO';
 import { ProfileCard } from '@/components/ProfileCard';
 import { pokeService, type PokeUser } from '@/services/pokeService';

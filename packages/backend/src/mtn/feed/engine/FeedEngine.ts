@@ -3,7 +3,6 @@ import {
   eligibleSocialActors,
   eligibleSocialPostIds,
 } from '../../../services/feed/socialFeedEvidence';
-import { EXPLORE_RANKING_VERSION } from '../CursorBuilder';
 import { encodeChronoCursor } from '../../../utils/chronoCursor';
 import { eligibleActivitySubscriptionAuthors } from '../../../services/notifications/activitySubscriptionInterest';
 import { activitySubscriptionMatches } from '../activitySubscriptionMatches';
@@ -32,7 +31,7 @@ import { feedSeenPostsService } from '../../../services/feed/FeedSeenPostsServic
 import { postHydrationService } from '../../../services/posts/PostHydrationService';
 import { threadSlicingService } from '../../../services/posts/ThreadSlicingService';
 import { FeedResponseBuilder } from '../../../utils/FeedResponseBuilder';
-import { ScoreCursor, didCursorAdvance } from '../CursorBuilder';
+import { ScoreCursor, didCursorAdvance, rankingVersionFor } from '../CursorBuilder';
 import { diversifyByAuthor } from '../diversifyByAuthor';
 import { selectRankedPage } from '../selectRankedPage';
 import { standaloneNumberIds, isStandaloneNumber } from '../recommendationEligibility';
@@ -257,8 +256,7 @@ export class FeedEngine {
     const { cursor, limit } = options;
     const parsedScoreCursor = ScoreCursor.parse(cursor);
 
-    // The neutral engagement base changes the score scale. Never compare an
-    // old in-flight ranking boundary against this revision's scores.
+    // Never compare an old in-flight ranking boundary against a new formula.
     if (
       cursor &&
       definition.mode === 'ranked' &&
@@ -266,7 +264,7 @@ export class FeedEngine {
       !exec.preScored &&
       !isRankedSessionCursor(cursor) &&
       !parsedScoreCursor?.fromPopularFallback &&
-      parsedScoreCursor?.rankingVersion !== 2
+      parsedScoreCursor?.rankingVersion !== rankingVersionFor(definition)
     )
       throw expiredFeedCursor();
 
@@ -276,7 +274,7 @@ export class FeedEngine {
       cursor &&
       definition.id === 'explore' &&
       !isRankedSessionCursor(cursor) &&
-      parsedScoreCursor?.rankingVersion !== EXPLORE_RANKING_VERSION
+      parsedScoreCursor?.rankingVersion !== rankingVersionFor(definition)
     )
       throw expiredFeedCursor();
 
@@ -1296,12 +1294,24 @@ export class FeedEngine {
         }
       }
     } else {
+      // Older videos can still answer what the viewer is watching. Use gradual
+      // decay on this bounded shelf while honoring the reader's explicit settings.
+      const feedSettings = ctx.videoFilters?.relatedTo
+        ? {
+            ...ctx.feedSettings,
+            recency: {
+              halfLifeHours: 30 * 24,
+              maxAgeHours: Number.POSITIVE_INFINITY,
+              ...ctx.feedSettings?.recency,
+            },
+          }
+        : ctx.feedSettings;
       const rankedPosts = await feedRankingService.rankPosts(pool, ctx.currentUserId, {
         activitySubscribedAuthorIds: ctx.activitySubscribedAuthorIds,
         followingIds: ctx.followingIds,
         socialEngagerIds: eligibleSocialActors(ctx),
         userBehavior: ctx.userBehavior,
-        feedSettings: ctx.feedSettings,
+        feedSettings,
         enabledSignals: this.resolveEnabledSignalKeys(definition),
         seenPostIds: ctx.seenPostIds,
         mutualIds: ctx.mutualIds,
@@ -1324,7 +1334,10 @@ export class FeedEngine {
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
         const weighed = applyQualityWeight(post);
-        if (weighed.finalScore !== undefined) weighed.finalScore *= preference.weight(weighed);
+        if (weighed.finalScore !== undefined) {
+          const watchBoost = 1 + (weighed._watchRelatedness ?? 0) / 2;
+          weighed.finalScore *= preference.weight(weighed) * watchBoost;
+        }
         const candidate = toRankedCandidate(weighed);
         if (candidate) ranked.push(candidate);
       }
@@ -1494,7 +1507,7 @@ export class FeedEngine {
             ? undefined
             : {
                 asOf: ctx.rankingAsOf,
-                rankingVersion: definition.id === 'explore' ? EXPLORE_RANKING_VERSION : 2,
+                rankingVersion: rankingVersionFor(definition),
                 // Keep a bounded rolling guard rather than only the cursor row.
                 // Current-page ids come first so the most recent boundary is
                 // always protected when the 100-id cap is reached.

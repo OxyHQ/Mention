@@ -54,7 +54,7 @@ import {
   type LaneTabInput,
   type ProfileTab,
 } from './Profile';
-import { SuggestedUsers } from './suggestions/SuggestedUsers';
+import { SuggestedUsers } from './suggestions/LazySuggestedUsers';
 import { trustScoreOf } from '@/utils/trustScore';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
 

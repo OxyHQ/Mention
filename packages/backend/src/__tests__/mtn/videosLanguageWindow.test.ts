@@ -13,7 +13,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { eq, inArray } from 'drizzle-orm';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
-const budget = vi.hoisted(() => ({ exhausted: false, runs: 0 }));
+const budget = vi.hoisted(() => ({
+  exhausted: false,
+  runs: 0,
+  timedOutBudgets: new Set<number>(),
+}));
 
 vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/withStatementTimeout')>();
@@ -23,7 +27,8 @@ vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
       async (ms: number, work: Parameters<typeof actual.withStatementTimeout>[1]) => {
         budget.runs += 1;
         // What Postgres raises when `statement_timeout` cancels the statement.
-        if (budget.exhausted) throw Object.assign(new Error('canceled'), { code: '57014' });
+        if (budget.exhausted || budget.timedOutBudgets.has(ms))
+          throw Object.assign(new Error('canceled'), { code: '57014' });
         return actual.withStatementTimeout(ms, work);
       },
     ),
@@ -49,24 +54,40 @@ const BASE = new Date('2097-01-01T00:00:00.000Z');
 const at = (minutes: number) => new Date(BASE.getTime() + minutes * 60_000);
 const LONG_ENOUGH = MtnConfig.videosFeed.minDurationSec + 5;
 
-async function seed(language: string, minute: number, likes = 0): Promise<string> {
+async function seed(
+  language: string,
+  minute: number,
+  likes = 0,
+  {
+    author = OWNER,
+    orientation = 'portrait',
+    topics = [],
+    tags = [],
+  }: {
+    author?: string;
+    orientation?: 'portrait' | 'landscape';
+    topics?: string[];
+    tags?: string[];
+  } = {},
+): Promise<string> {
   const record = await insertPostRecord({
-    oxyUserId: OWNER,
-    authorship: [{ oxyUserId: OWNER, role: 'owner', status: 'accepted' }],
+    oxyUserId: author,
+    authorship: [{ oxyUserId: author, role: 'owner', status: 'accepted' }],
     type: PostType.VIDEO,
     visibility: PostVisibility.PUBLIC,
     status: 'published',
     createdAt: at(minute),
-    postClassification: { languages: [language] },
+    hashtags: tags,
+    postClassification: { languages: [language], topics },
     content: {
       variants: [{ source: 'author', tag: language, text: `clip ${minute}` }],
       media: [
         {
           id: `window-${minute}`,
           type: 'video',
-          width: 720,
-          height: 1280,
-          orientation: 'portrait',
+          width: orientation === 'portrait' ? 720 : 1280,
+          height: orientation === 'portrait' ? 1280 : 720,
+          orientation,
           durationSec: LONG_ENOUGH,
         },
       ],
@@ -93,6 +114,7 @@ beforeAll(async () => {
 beforeEach(() => {
   budget.exhausted = false;
   budget.runs = 0;
+  budget.timedOutBudgets.clear();
   forgetSlowVideoScans();
 });
 
@@ -230,5 +252,55 @@ describe('the videos sources for a reader with a language', () => {
     });
     const next = await popularVideosSource.gather(reader({ seenPostIds: [seen], cursor }), {}, 60);
     expect(mine(next)).toEqual([quiet]);
+  });
+});
+
+describe('Watch contextual video candidates', () => {
+  const rail = { orientation: 'landscape', topics: ['railways'], tags: ['modeltrains'] } as const;
+  const railwayVideo = {
+    orientation: rail.orientation,
+    topics: [...rail.topics],
+    tags: [...rail.tags],
+  };
+
+  it('finds older related videos beyond the recent list and fills with readable landscape videos', async () => {
+    const related = await seed('es', 1, 0, { ...railwayVideo, author: 'watch-related-author' });
+    const anchor = await seed('es', 2, 0, railwayVideo);
+    const sameAuthor = await seed('es', 3, 0, { orientation: 'landscape' });
+    const recent = await seed('es', 4, 0, {
+      orientation: 'landscape',
+      author: 'watch-generic-author',
+    });
+    await seed('de', 5, 0, railwayVideo);
+    await seed('es', 6, 0, { ...railwayVideo, orientation: 'portrait' });
+    await seed('es', 7, 0, { ...railwayVideo, author: 'watch-excluded-author' });
+
+    const page = await videosSource.gather(
+      reader({
+        videoFilters: { orientation: 'landscape', relatedTo: anchor },
+        excludedAuthorIds: ['watch-excluded-author'],
+      }),
+      {},
+      3,
+    );
+
+    expect(mine(page)).toEqual([related, sameAuthor, recent]);
+    expect(page.map((post) => post._watchRelatedness)).toEqual([5, 1, 0]);
+  });
+
+  it('falls back to general landscape videos if the contextual scan times out', async () => {
+    const anchor = await seed('es', 1, 0, railwayVideo);
+    const recent = await seed('es', 2, 0, { orientation: 'landscape' });
+    budget.timedOutBudgets.add(2_000);
+
+    const page = await videosSource.gather(
+      reader({ videoFilters: { orientation: 'landscape', relatedTo: anchor } }),
+      {},
+      1,
+    );
+
+    expect(mine(page)).toEqual([recent]);
+    expect(page[0]._watchRelatedness).toBeUndefined();
+    expect(budget.runs).toBe(2);
   });
 });

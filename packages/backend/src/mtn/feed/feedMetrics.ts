@@ -28,7 +28,7 @@
  * explode the label space).
  */
 
-import { isValidFeedDescriptor } from '@mention/shared-types';
+import { isValidFeedDescriptor, type VideoPlaybackInteractionInput } from '@mention/shared-types';
 import { metrics } from '../../utils/metrics';
 
 export const FEED_METRICS = {
@@ -43,6 +43,9 @@ export const FEED_METRICS = {
   impression: 'feed_impression_total',
   interactionSignal: 'feed_interaction_signal_total',
   report: 'feed_report_total',
+  videoPlayback: 'feed_video_playback_total',
+  videoPlayedMs: 'feed_video_played_ms',
+  videoWatchedMs: 'feed_video_watched_ms',
 } as const;
 
 /** A post's origin for metric labelling: federated when it carries a `federation` subdoc. */
@@ -140,6 +143,40 @@ export function recordInteractionSignal(signal: string, descriptor: string): voi
     signal,
     descriptor: baseDescriptor(descriptor),
   });
+}
+
+/**
+ * Aggregate a foreground video exposure. Completion uses 90% of the known media
+ * duration. Completion can qualify a short play below the fixed time threshold.
+ */
+export function recordVideoPlayback({
+  surface,
+  feedDescriptor,
+  playedMs,
+  activeMs,
+  mediaDurationMs,
+  swipedAway,
+}: VideoPlaybackInteractionInput): void {
+  const durationBand =
+    mediaDurationMs === undefined
+      ? 'unknown'
+      : mediaDurationMs < 15_000
+        ? 'under_15s'
+        : mediaDurationMs < 60_000
+          ? '15_to_59s'
+          : '60s_or_more';
+  const labels = { surface, descriptor: feedDescriptor, duration_band: durationBand };
+  const completed = mediaDurationMs !== undefined && playedMs >= mediaDurationMs * 0.9;
+  const outcomes = ['exposure'];
+  if (activeMs >= 3000 || completed) outcomes.push('qualified_play');
+  if (swipedAway && activeMs < 2000 && !completed) outcomes.push('early_abandon');
+  if (completed) outcomes.push('completion');
+
+  for (const outcome of outcomes) {
+    metrics.incrementCounter(FEED_METRICS.videoPlayback, 1, { ...labels, outcome });
+  }
+  metrics.observeValue(FEED_METRICS.videoPlayedMs, playedMs, labels);
+  metrics.observeValue(FEED_METRICS.videoWatchedMs, activeMs, labels);
 }
 
 /** Count a viewer report on a feed post, split by origin. */

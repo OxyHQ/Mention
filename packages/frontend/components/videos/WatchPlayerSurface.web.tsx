@@ -71,6 +71,7 @@ export function WatchPlayerSurface({
     source,
     fallbackSource,
     poster,
+    duration,
   } = video;
   useLayoutEffect(() => {
     if (!playback || !node || !focused || concealed) return;
@@ -81,7 +82,16 @@ export function WatchPlayerSurface({
     surface.className = 'h-full w-full';
     playback.setState({
       inline,
-      session: { postId, mediaIndex, source, fallbackSource, poster, canContinue, surface },
+      session: {
+        postId,
+        mediaIndex,
+        source,
+        fallbackSource,
+        poster,
+        duration,
+        canContinue,
+        surface,
+      },
       started: sameVideo && started,
     });
     return () => {
@@ -98,6 +108,7 @@ export function WatchPlayerSurface({
     source,
     fallbackSource,
     poster,
+    duration,
     canContinue,
   ]);
 
@@ -110,7 +121,7 @@ export function WatchPlayerSurface({
       {concealed ? (
         children
       ) : !playback && (focused || !inColumn) ? (
-        <WatchPlaybackVideo video={video} />
+        <WatchPlaybackVideo video={video} postId={postId} focused={focused} />
       ) : null}
     </div>
   );
@@ -246,6 +257,8 @@ function WatchPlaybackMount({
   return createPortal(
     <WatchPlaybackVideo
       video={session}
+      postId={session.postId}
+      focused={Boolean(inline)}
       onPlaybackStart={
         session.canContinue
           ? () => {

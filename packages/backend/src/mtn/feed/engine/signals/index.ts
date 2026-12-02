@@ -10,6 +10,7 @@
  * the definitions self-describing and give the custom-feed builder a catalog.
  */
 
+import { WEIGHTED_TOPIC_AFFINITY } from '../../../../services/feed/ranking/signalContext';
 import { feedModuleRegistry, type FeedModuleRegistry } from '../FeedModuleRegistry';
 import type { SignalModule } from '../types';
 
@@ -36,6 +37,8 @@ const SIGNAL_WEIGHT_KEYS: Record<string, string> = {
   authorRelationship: 'relationship',
   authorAuthority: 'authority',
   personalization: 'personalization',
+  // Selects the topic part of the preset personalization formula.
+  [WEIGHTED_TOPIC_AFFINITY]: WEIGHTED_TOPIC_AFFINITY,
   quality: 'quality',
   trendingVelocity: 'trending',
   timeOfDay: 'timeOfDay',
@@ -69,7 +72,9 @@ export const signalModules: SignalModule[] = Object.entries(SIGNAL_WEIGHT_KEYS).
     id,
     kind: 'signal',
     weightKey,
-    ...(id === 'activitySubscriptionBoost' || id === 'promotion' ? { userComposable: false } : {}),
+    ...(id === 'activitySubscriptionBoost' || id === 'promotion' || id === WEIGHTED_TOPIC_AFFINITY
+      ? { userComposable: false }
+      : {}),
   }),
 );
 
