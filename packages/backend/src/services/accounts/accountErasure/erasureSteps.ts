@@ -56,6 +56,7 @@ import { articles } from '../../../db/schema/articles';
 import { blocklistProposals } from '../../../db/schema/blocklist';
 import { laneMutes, lanes } from '../../../db/schema/channels';
 import { communityBans } from '../../../db/schema/communities';
+import { accountFollowerDaily } from '../../../db/schema/followerHistory';
 import {
   authorFollowerSnapshots,
   notifications,
@@ -647,6 +648,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     userBehaviors,
     userBehaviors.blockedAuthors,
     userBehaviors.id,
+  ),
+  'account_follower_daily.oxyUserId': deleteRows(
+    'account',
+    accountFollowerDaily,
+    accountFollowerDaily.id,
+    accountIs(accountFollowerDaily.oxyUserId),
   ),
   'author_follower_snapshots.oxyUserId': deleteRows(
     'account',

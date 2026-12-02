@@ -1,5 +1,5 @@
 {
-  "id": "34771c2a-0a50-4709-892a-907b1ec4e352",
+  "id": "ff61ee53-9e90-4ec7-804a-ee5e7df16ec9",
   "prevId": "dc664111-48a8-4335-a8cb-87e8503e59ed",
   "version": "7",
   "dialect": "postgresql",
@@ -6902,6 +6902,123 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.account_follower_daily": {
+      "name": "account_follower_daily",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "oxy_user_id": {
+          "name": "oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "day": {
+          "name": "day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "followers": {
+          "name": "followers",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "following": {
+          "name": "following",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sampled_at": {
+          "name": "sampled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'sample'"
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "account_follower_daily_sampled_at_idx": {
+          "name": "account_follower_daily_sampled_at_idx",
+          "columns": [
+            {
+              "expression": "sampled_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "account_follower_daily_requested_at_idx": {
+          "name": "account_follower_daily_requested_at_idx",
+          "columns": [
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"account_follower_daily\".\"requested_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "account_follower_daily_owner_day_key": {
+          "name": "account_follower_daily_owner_day_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "oxy_user_id",
+            "day"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "account_follower_daily_followers_check": {
+          "name": "account_follower_daily_followers_check",
+          "value": "\"account_follower_daily\".\"followers\" >= 0"
+        },
+        "account_follower_daily_following_check": {
+          "name": "account_follower_daily_following_check",
+          "value": "\"account_follower_daily\".\"following\" is null or \"account_follower_daily\".\"following\" >= 0"
+        },
+        "account_follower_daily_source_check": {
+          "name": "account_follower_daily_source_check",
+          "value": "\"account_follower_daily\".\"source\" in ('sample', 'snapshot')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.postgates": {
@@ -19624,149 +19741,6 @@
         "membership_billing_receipts_version_check": {
           "name": "membership_billing_receipts_version_check",
           "value": "\"membership_billing_receipts\".\"offer_version\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.post_daily_link_metrics": {
-      "name": "post_daily_link_metrics",
-      "schema": "",
-      "columns": {
-        "post_id": {
-          "name": "post_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "link_clicks": {
-          "name": "link_clicks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "profile_visits": {
-          "name": "profile_visits",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "post_daily_link_metrics_day_idx": {
-          "name": "post_daily_link_metrics_day_idx",
-          "columns": [
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "post_daily_link_metrics_post_id_posts_id_fk": {
-          "name": "post_daily_link_metrics_post_id_posts_id_fk",
-          "tableFrom": "post_daily_link_metrics",
-          "tableTo": "posts",
-          "columnsFrom": [
-            "post_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "post_daily_link_metrics_post_id_day_pk": {
-          "name": "post_daily_link_metrics_post_id_day_pk",
-          "columns": [
-            "post_id",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "post_daily_link_metrics_nonnegative": {
-          "name": "post_daily_link_metrics_nonnegative",
-          "value": "\"post_daily_link_metrics\".\"link_clicks\" >= 0 and \"post_daily_link_metrics\".\"profile_visits\" >= 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.profile_daily_metrics": {
-      "name": "profile_daily_metrics",
-      "schema": "",
-      "columns": {
-        "oxy_user_id": {
-          "name": "oxy_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "visits": {
-          "name": "visits",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {
-        "profile_daily_metrics_day_idx": {
-          "name": "profile_daily_metrics_day_idx",
-          "columns": [
-            {
-              "expression": "day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "profile_daily_metrics_oxy_user_id_day_pk": {
-          "name": "profile_daily_metrics_oxy_user_id_day_pk",
-          "columns": [
-            "oxy_user_id",
-            "day"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "profile_daily_metrics_nonnegative": {
-          "name": "profile_daily_metrics_nonnegative",
-          "value": "\"profile_daily_metrics\".\"visits\" >= 0"
         }
       },
       "isRLSEnabled": false

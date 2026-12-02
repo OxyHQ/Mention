@@ -509,6 +509,13 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: "The account inside someone else's blocked-authors list.",
   },
   {
+    table: 'account_follower_daily',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's own daily follower-count history (insights).",
+  },
+  {
     table: 'author_follower_snapshots',
     column: 'oxyUserId',
     disposition: 'delete-row',

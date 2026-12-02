@@ -59,6 +59,7 @@ Tools that act on a person (\`mute-user\`, \`subscribe-to-user\`, \`poke-user\`,
 - Impressions are feed views counted once per viewer per post per 24 h.
 - \`days\` selects posts CREATED in the window; their counts are lifetime totals, not activity inside the window.
 - Reach and unique viewers are not measured yet and are null; do not estimate them.
+- \`get-follower-stats\` gives the active account's live follower count and one sampled count per UTC day: each day's change is NET (gains and losses are unknown), missing days are absent rather than zero, history starts when sampling began, and local follow timestamps do not exist.
 - If a local-user total is \`stale\`, say so and give its \`computedAt\`.
 - \`get-traffic-insights\` gives the active account's profile visits per day and link clicks / profile visits per post. They are anonymous, opt-in counts (consented devices only, so they undercount) that start at the deploy that added them; never present them as complete traffic.
 - These tools need \`social.insights.read\`; a connection made before it existed must reconnect to get it.

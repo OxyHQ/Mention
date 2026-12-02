@@ -1,7 +1,7 @@
 -- oxy:deploy-phase=pre
 -- Anonymous daily traffic counters (OxyHQ/Mention#2371): profile visits and clicks on links inside
 -- posts. Two new, empty tables with no viewer, IP, session or user-agent column. The FK to posts is
--- NOT VALID (the table is empty) and validated alone in 0168, so `posts` is held only for the commit.
+-- NOT VALID (the table is empty) and validated alone in 0169, so `posts` is held only for the commit.
 CREATE TABLE "post_daily_link_metrics" (
 	"post_id" text NOT NULL,
 	"day" date NOT NULL,

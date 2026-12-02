@@ -122,6 +122,7 @@ describe('schema invariants', () => {
       'commerce_store_daily_metrics.day',
       'post_promotion_impressions.day',
       'post_boost_impressions.day',
+      'account_follower_daily.day',
       'post_daily_link_metrics.day',
       'profile_daily_metrics.day',
     ]);
