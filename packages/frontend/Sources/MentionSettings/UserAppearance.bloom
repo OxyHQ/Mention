@@ -1,0 +1,67 @@
+// The viewer's own Mention settings (`GET/PUT /profile/settings`) and the public profile-design
+// payload they share fields with: `UserAppearance` of stores/appearanceStore.ts, as Bloom types.
+
+/// `AppearanceSettings`: the reader's display preferences.
+public struct AppearanceSettings: Codable, Equatable {
+  /// Bloom's `ThemeMode`: `light`, `dark`, `system` or `adaptive`.
+  public var themeMode: String? = none
+  /// How much of a post's body shows before "Read more": `default`, `more`, `muchMore` or `all`.
+  public var postTextExpand: String? = none
+  /// What tapping "Read more" does: `openPost` or `expandInline`.
+  public var postReadMoreAction: String? = none
+  /// "Collapse long bios", on when absent.
+  public var collapseLongBio: Bool? = none
+}
+
+/// `ProfileMedia`: the song or podcast show pinned to a profile, never both. `type` says which;
+/// the other kind's fields are absent (one struct until the language has tagged unions).
+public struct ProfileMedia: Codable, Equatable {
+  /// `song` or `podcast`.
+  public let type: String
+  public let title: String
+  public var artworkUrl: String? = none
+  // A song's.
+  public var syraTrackId: String? = none
+  public var artist: String? = none
+  public var previewUrl: String? = none
+  public var startSec: Double? = none
+  public var durationSec: Double? = none
+  // A podcast show's.
+  public var syraPodcastId: String? = none
+  public var author: String? = none
+  public var showUrl: String? = none
+}
+
+/// `UserAppearance['privacy']`.
+public struct ProfilePrivacy: Codable, Equatable {
+  /// `public`, `private` or `followers_only`.
+  public var profileVisibility: String? = none
+  public var searchEngineIndexing: Bool? = none
+  /// Other people may see what the account liked (the Likes tab).
+  public var showLikes: Bool? = none
+}
+
+/// `UserAppearance['interests']`.
+public struct ProfileInterests: Codable, Equatable {
+  public var tags: [String]? = none
+}
+
+/// `UserAppearance`: the viewer's own settings document. A stored one always names its owner.
+public struct UserAppearance: Codable, Equatable {
+  public let oxyUserId: String
+  public var appearance: AppearanceSettings = AppearanceSettings()
+  /// A bare Oxy file id, or an absolute URL already at its rendition.
+  public var profileHeaderImage: String? = none
+  public var profileMedia: ProfileMedia? = none
+  public var privacy: ProfilePrivacy? = none
+  public var interests: ProfileInterests? = none
+  public var postsCount: Int? = none
+  public var boostsCount: Int? = none
+  public var repliesCount: Int? = none
+  public var reputationTotal: Int? = none
+  public var createdAt: String? = none
+  public var updatedAt: String? = none
+
+  /// "Collapse long bios", on unless the viewer turned it off.
+  public var collapsesLongBio: Bool { appearance.collapseLongBio ?? true }
+}
