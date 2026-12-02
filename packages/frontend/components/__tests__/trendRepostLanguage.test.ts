@@ -1,5 +1,5 @@
 import { showActionMenu } from '@/components/common/ActionMenu.bloom';
-import { showRepostMenu } from '@/components/Feed/showRepostMenu';
+import { showRepostMenu } from '@/components/Feed/showRepostMenu.bloom';
 import { getTrendBadge } from '@/components/trending/trendBadge';
 import { appI18n, initializeI18n } from '@/lib/i18n';
 import es from '@/locales/es.json';

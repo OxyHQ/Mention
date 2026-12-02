@@ -74,7 +74,8 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       sourceFiles(full, out);
-    } else if (/\.tsx?$/.test(entry)) {
+    } else if (/\.(tsx?|bloom)$/.test(entry) && !entry.endsWith('.d.bloom.ts')) {
+      // A module migrated to Bloom is its `.bloom` file.
       out.push(full);
     }
   }
@@ -98,7 +99,8 @@ describe('action menu wiring', () => {
   it('routes every imperative menu through showActionMenu', () => {
     const callers = files
       .filter((file) => /showActionMenu\(/.test(readFileSync(file, 'utf8')))
-      .map((f) => f.slice(FRONTEND.length + 1))
+      // By module: a migrated caller is its `.bloom` file.
+      .map((f) => f.slice(FRONTEND.length + 1).replace(/\.bloom$/, '.tsx'))
       // The definition itself, not a caller.
       .filter((f) => f !== join('components', 'common', 'ActionMenu.tsx'));
 
