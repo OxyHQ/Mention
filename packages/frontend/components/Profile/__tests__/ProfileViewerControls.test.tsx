@@ -42,7 +42,7 @@ jest.mock('@/components/FollowButton', () => ({
     return null;
   },
 }));
-jest.mock('@/components/suggestions/SuggestedUsers', () => ({ SuggestedUsers: () => null }));
+jest.mock('@/components/suggestions/LazySuggestedUsers', () => ({ SuggestedUsers: () => null }));
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
