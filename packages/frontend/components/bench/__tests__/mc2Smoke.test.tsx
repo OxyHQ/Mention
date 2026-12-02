@@ -1,6 +1,6 @@
 /**
  * The mc2 smoke screen (#2341) draws all 14 views: 14 `smoke:<Name>` captions, no `smoke:FAIL`, and
- * `smoke:done 14/14`, without reading the network.
+ * `smoke:done 15/15`, without reading the network.
  *
  * Run twice: as Jest's Node has it, and with `Intl.PluralRules` deleted, as release Hermes has it
  * (the stdlib's own plural rules).
@@ -236,7 +236,12 @@ interface Drawn {
  * Draws the screen. The modules load on the first draw (after the mocks above), and the stdlib
  * reads `Intl.PluralRules` when it draws a string, so a run sees the engine it is given.
  */
-async function drawSmokeScreen(): Promise<Drawn> {
+type Interaction = (
+  renderer: import('react-test-renderer').ReactTestRenderer,
+  act: typeof import('react-test-renderer').act,
+) => Promise<void>;
+
+async function drawSmokeScreen(interact?: Interaction): Promise<Drawn> {
   const TestRenderer = require('react-test-renderer') as typeof import('react-test-renderer');
   const { act } = TestRenderer;
   const { BloomThemeProvider } = require('@oxy.so/bloom/theme');
@@ -332,6 +337,8 @@ async function drawSmokeScreen(): Promise<Drawn> {
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
     }
+    if (interact)
+      await interact(renderer as unknown as import('react-test-renderer').ReactTestRenderer, act);
     return { texts: texts(), errors };
   } finally {
     await act(async () => {
@@ -362,6 +369,7 @@ const CAPTIONS = [
   'FeedSubscribeButton',
   'HashtagPicker',
   'MentionPicker',
+  'MentionTextInput',
   'MediaBackdrop',
   'LocalOrderPreview',
   'AccessibilitySettingsContent',
@@ -383,10 +391,10 @@ function expectAllDrawn({ texts, errors }: Drawn) {
     (text) => text.startsWith('smoke:') && !/^smoke:(done|FAIL|WARN|open-action-menu)/.test(text),
   );
   expect(captions).toEqual(CAPTIONS.map((name) => `smoke:${name}`));
-  expect(texts).toContain('smoke:done 14/14');
+  expect(texts).toContain('smoke:done 15/15');
   // The column's last line.
   const smokeLines = texts.filter((text) => text.startsWith('smoke:'));
-  expect(smokeLines[smokeLines.length - 1]).toBe('smoke:done 14/14');
+  expect(smokeLines[smokeLines.length - 1]).toBe('smoke:done 15/15');
   expect(network).toEqual([]);
 }
 
@@ -404,8 +412,52 @@ function expectSampleData({ texts }: Drawn) {
   expect(all).not.toMatch(/mc2 communities preview/); // CommunitiesPreviewGate: not a preview handle
 }
 
+/** Types into the composer's real field as a tester would: text, then `@a`, then `#g`. */
+const typeIntoMentionField: Interaction = async (renderer, act) => {
+  // The field's TextInput: the one under that test ID that takes typed text.
+  const field = () =>
+    renderer.root.findAll(
+      (node) =>
+        node.props.testID === 'smoke-mention-field' &&
+        typeof node.props.onChangeText === 'function',
+    )[0];
+  const type = async (text: string) => {
+    await act(async () => {
+      field().props.onSelectionChange?.({
+        nativeEvent: { selection: { start: text.length, end: text.length } },
+      });
+    });
+    await act(async () => {
+      field().props.onChangeText(text);
+    });
+    // The pickers' searches are debounced (300 ms people, 200 ms hashtags).
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+  };
+  // The field's section only: the standalone pickers above draw the same people.
+  const drawn = () => {
+    const all = textOf(renderer.toJSON()).join('\n');
+    return all.slice(all.indexOf('smoke:MentionTextInput'), all.indexOf('smoke:MediaBackdrop'));
+  };
+  await type('Hello @a');
+  expect(drawn()).toMatch(/Ana Ruiz/); // the mention picker, opened by typing, answered in place
+  expect(drawn()).toMatch(/@ana/);
+  await type('Hello #g');
+  expect(drawn()).toMatch(/granvia/); // the hashtag picker
+  expect(drawn()).toMatch(/gardens/);
+  expect(drawn()).not.toMatch(/@ana/); // the mention picker closed
+  expect(drawn()).toMatch(/value: Hello #g \(0 mentions\)/);
+};
+
 describe('mc2 smoke screen (#2341)', () => {
-  it('draws all 14 views with their data, with no network', async () => {
+  it("opens the real text field's pickers as text is typed", async () => {
+    const drawn = await drawSmokeScreen(typeIntoMentionField);
+    expect(drawn.texts.filter((text) => text.startsWith('smoke:FAIL'))).toEqual([]);
+    expect(network).toEqual([]);
+  }, 180_000);
+
+  it('draws all 15 views with their data, with no network', async () => {
     const drawn = await drawSmokeScreen();
     expectAllDrawn(drawn);
     expectSampleData(drawn);

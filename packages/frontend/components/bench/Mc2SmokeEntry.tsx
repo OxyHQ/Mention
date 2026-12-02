@@ -10,13 +10,16 @@
  *   EntityFollowButton, FeedSubscribeButton, HashtagPicker, MentionPicker, MediaBackdrop (and
  *   PosterWithBackdrop beside it), LocalOrderPreview, AccessibilitySettingsContent,
  *   CommerceSettingsPage, ReelMediaGate and CommunitiesPreviewGate (useCommunitiesPreview's view).
+ * - Plus the composer's real text field, MentionTextInput (`SmokeMentionField`), which #2341 keeps
+ *   compiled by the React Compiler: type text, then `@a` (people) and `#g` (hashtags), and its
+ *   pickers open above it, answered in place.
  * - The views draw as a signed-in viewer that exists only on this screen (`SmokeSignedIn`); every
  *   query they read is answered in this screen's own React Query client, and the entity-follow
  *   store is told the status it would fetch. Images are inline `data:` URIs and the video a local
  *   path that does not exist, so the screen reads no network.
  * - A view that throws draws `smoke:FAIL <Name> <message>` in its place and logs the error; the
  *   rest still draw. Each view has a `smoke:<Name>` caption; the last line is
- *   `smoke:done <drawn>/14`.
+ *   `smoke:done <drawn>/15`.
  *
  * Smoke only; never merged.
  */
@@ -54,9 +57,10 @@ import {
   installBatch4StandIns,
 } from './batch4SmokeFixture';
 import { Section, SmokeOxy, SmokeSignedIn, Variant, failedView, smokeStyles } from './smokeKit';
+import { SmokeMentionField } from './SmokeMentionField';
 import { SmokeRoute } from './smokeRoute';
 
-export const SMOKE_VIEW_COUNT = 14;
+export const SMOKE_VIEW_COUNT = 15;
 
 /** A screen's box: it fills its parent, which a scroll column has not. */
 const ROUTE_HEIGHT = 560;
@@ -241,6 +245,11 @@ export function Mc2SmokeEntry() {
                       }),
                     )}
                   </Variant>
+                </Section>
+
+                {/* #2341's must-check: the composer's real field, its pickers opened by typing. */}
+                <Section name="MentionTextInput" onFail={onFail}>
+                  <SmokeMentionField />
                 </Section>
 
                 <Section name="MediaBackdrop" onFail={onFail} height={MEDIA_HEIGHT}>
