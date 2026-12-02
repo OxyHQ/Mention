@@ -7,11 +7,8 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
-import {
-  activityWindow,
-  getAccountActivity,
-  queryAccountActivity,
-} from '../../controllers/statisticsActivity.controller';
+import { getAccountActivity } from '../../controllers/statisticsActivity.controller';
+import { activityWindow, queryAccountActivity } from '../../services/engagement/accountActivity';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { postAuthorships } from '../../db/schema/postContent';

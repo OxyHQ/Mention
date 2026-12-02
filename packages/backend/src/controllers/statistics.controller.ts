@@ -149,7 +149,7 @@ function ownedPostsCreatedBetween(userId: string, start: Date, end: Date): SQL |
   );
 }
 
-export async function withStatisticsTimeout<T>(run: (tx: Transaction) => Promise<T>): Promise<T> {
+async function withStatisticsTimeout<T>(run: (tx: Transaction) => Promise<T>): Promise<T> {
   return getDb().transaction(async (tx) => {
     await tx.execute(
       sql`select set_config('statement_timeout', ${String(STATISTICS_QUERY_MAX_TIME_MS)}, true)`,
