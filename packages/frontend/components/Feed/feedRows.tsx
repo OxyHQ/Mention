@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 import type { useRouter } from '@/lib/navigation/router';
 import type {
   FeedType,
@@ -15,7 +16,7 @@ import type {
 } from '@mention/shared-types';
 import PostItem from './PostItem';
 import { PostErrorBoundary } from './PostErrorBoundary';
-import FeedInterstitial from './interstitials/FeedInterstitialSlot';
+import { FeedInterstitialSlot as FeedInterstitial } from './interstitials/FeedInterstitialSlot.bloom';
 import { enterThreadHover, leaveThreadHover } from '@/stores/threadHoverStore';
 import { ThreadHoverOverlay } from './ThreadHoverOverlay';
 import { createLogger } from '@oxy.so/core/logger';
@@ -499,13 +500,9 @@ export function renderFeedRow(
     // and a card that inherited another card's instance would inherit its
     // dismissals, its carousel's scroll position and its "impression already
     // reported" flag — so the second card of a kind would never count as seen.
-    return (
-      <FeedInterstitial
-        key={row.slot.key}
-        slot={row.slot}
-        ordinal={row.ordinal}
-        feedDescriptor={feedDescriptor}
-      />
+    return toElement(
+      FeedInterstitial({ slot: row.slot, ordinal: row.ordinal, feedDescriptor }),
+      row.slot.key,
     );
   }
 

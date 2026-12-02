@@ -1,0 +1,32 @@
+import { type FeedInterstitialSlot as SlotPlan } from "@mention/shared-types"
+#if os(web)
+import lazy { default as LazyFeedInterstitial } from "./FeedInterstitial"
+#else
+import { default as FeedInterstitial } from "./FeedInterstitial"
+#endif
+
+/// A feed's recommendation card, as the feed rows draw it.
+///
+/// On the web the card is its own chunk, fetched the first time a feed draws
+/// one and never with startup JavaScript (~44 KB: the five card kinds, their
+/// shell, carousel and suggestion reads). A card already draws nothing until
+/// its suggestions arrive, so it appears the way it did, once its chunk and its
+/// data are there. The feed rows key it per slot, so a recycled cell still
+/// remounts the card. Native (and Jest) draw the card module directly: Metro
+/// inlines `import()` there, so a lazy boundary would save nothing.
+public struct FeedInterstitialSlot: View {
+  /// The placement the server planned: which kind of card, anchored where.
+  let slot: SlotPlan
+  /// Which interstitial this is within the accumulated feed (0, 1, 2…).
+  let ordinal: Int
+  /// The descriptor of the feed this card sits in, absent outside a real feed.
+  let feedDescriptor: String?
+
+  var body: some View {
+    #if os(web)
+    Deferred { LazyFeedInterstitial(slot: slot, ordinal: ordinal, feedDescriptor: feedDescriptor) }
+    #else
+    FeedInterstitial(slot: slot, ordinal: ordinal, feedDescriptor: feedDescriptor)
+    #endif
+  }
+}
