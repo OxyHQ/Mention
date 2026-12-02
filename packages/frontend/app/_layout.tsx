@@ -5,7 +5,7 @@ import { registerChunkErrorRecovery } from '@/lib/chunkReload';
 import NetInfo from '@react-native-community/netinfo';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
-import { type ComponentType, useEffect, useState } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { BloomNativeWindTheme } from '@/components/BloomNativeWindTheme';
@@ -76,8 +76,9 @@ registerChunkErrorRecovery();
 installTrafficTransport();
 
 // A store smoke screen (`components/bench/Bd12p2479SmokeEntry`). The flag is compared inline so a build
-// without it folds the `require` away, and its screen with it.
-const SmokeEntry: ComponentType | null =
+// without it folds the `require` away, and its screen with it. The screen holds the app's routes
+// (`children`) until it is dismissed, so the feed's avatars are not presence readers during the run.
+const SmokeEntry: ComponentType<{ children?: ReactNode }> | null =
   process.env.EXPO_PUBLIC_SMOKE === 'bd12p2479'
     ? require('../components/bench/Bd12p2479SmokeEntry').Bd12p2479SmokeEntry
     : null;
@@ -236,8 +237,11 @@ export default function RootLayout() {
                       the outlet below. */}
                     <MentionAskProvider askRef={aliaRef}>
                       <OverlayInertBoundary>
-                        {toElement(AuthRouter())}
-                        {SmokeEntry ? <SmokeEntry /> : null}
+                        {SmokeEntry ? (
+                          <SmokeEntry>{toElement(AuthRouter())}</SmokeEntry>
+                        ) : (
+                          toElement(AuthRouter())
+                        )}
                       </OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />

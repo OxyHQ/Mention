@@ -9,6 +9,10 @@
  *   nobody; rows missing an id are skipped; a reset (new viewer) takes every ring off.
  * - Demand: the poll is wanted while an avatar is on screen and not once none is.
  *
+ * The app's routes (`children`) mount only once the screen is dismissed ("show app"): the home
+ * feed's post headers are live avatars too, and drawn under the screen they kept the poll wanted
+ * after the screen's last avatar left (8a, 12-03: "demand stayed with no avatar on screen").
+ *
  * The app's presence poll (`LivePresencePoller`, signed out) would fetch the real live list as soon
  * as an avatar is on screen and write it over the fixture, so the screen first cancels any fetch in
  * flight and gives that query a fresh, empty answer: the poll does not run while the screen does.
@@ -16,7 +20,7 @@
  * Each case draws `smoke:LivePresence(<case>) ok` or `smoke:FAIL LivePresence(<case>) <why>`; the
  * last line is `smoke:done <passed>/3`. No outbound links. Smoke only, never merged.
  */
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@oxy.so/bloom/button';
@@ -125,7 +129,7 @@ async function runDemand(show: Show): Promise<Outcome> {
   return 'ok';
 }
 
-export function Bd12p2479SmokeEntry() {
+export function Bd12p2479SmokeEntry({ children }: { children?: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [outcomes, setOutcomes] = useState<Readonly<Record<string, Outcome>>>({});
@@ -165,7 +169,7 @@ export function Bd12p2479SmokeEntry() {
     };
   }, []);
 
-  if (hidden) return null;
+  if (hidden) return <>{children}</>;
   const names = ['LivePresence(GoLive)', 'LivePresence(Changes)', 'LivePresence(Demand)'];
   const finished = names.filter((name) => outcomes[name] !== undefined).length;
   const passed = names.filter((name) => outcomes[name] === 'ok').length;

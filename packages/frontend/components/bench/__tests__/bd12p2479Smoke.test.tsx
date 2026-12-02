@@ -2,6 +2,11 @@
  * The bd12p2479 smoke screen (the live-presence store, #2479) runs its 3 cases to
  * `smoke:LivePresence(<case>) ok`, no `smoke:FAIL`, and `smoke:done 3/3`, without reading the
  * network.
+ *
+ * The app's routes are the screen's `children`, as `app/_layout.tsx` passes them; here a stand-in
+ * feed with a live avatar (the home feed's post headers are live avatars). On the 8a (12-03) the
+ * feed was drawn under the screen and its avatars kept the poll wanted ("demand stayed with no
+ * avatar on screen"); the routes now mount only once the screen is dismissed.
  */
 import 'react-native-gesture-handler/jestSetup';
 
@@ -38,6 +43,19 @@ it('a live list rings only its hosts, unchanged lists re-render nobody, demand f
   const { SafeAreaProvider } = require('react-native-safe-area-context');
   const { Bd12p2479SmokeEntry } =
     require('../Bd12p2479SmokeEntry') as typeof import('../Bd12p2479SmokeEntry');
+  const { LiveAvatar } = require('@/components/ui/LiveAvatar');
+  const { Text } = require('react-native');
+  const { useHasLivePresenceDemand } = require('@/stores/livePresenceStore');
+  let feedDemand: boolean | null = null;
+  function Feed() {
+    feedDemand = useHasLivePresenceDemand();
+    return (
+      <>
+        <Text>app: home feed</Text>
+        <LiveAvatar userId="bd12-smoke-feed-author" size={40} />
+      </>
+    );
+  }
   // The screen's script waits on real timers.
   const waitUntil = async (predicate: () => boolean, description: string) => {
     for (let attempt = 0; attempt < 500; attempt += 1) {
@@ -64,7 +82,9 @@ it('a live list rings only its hosts, unchanged lists re-render nobody, demand f
           }}
         >
           <BloomThemeProvider>
-            <Bd12p2479SmokeEntry />
+            <Bd12p2479SmokeEntry>
+              <Feed />
+            </Bd12p2479SmokeEntry>
           </BloomThemeProvider>
         </SafeAreaProvider>,
       );
@@ -84,6 +104,20 @@ it('a live list rings only its hosts, unchanged lists re-render nobody, demand f
     expect(drawn).toContain('smoke:done 3/3');
     expect(network).toEqual([]);
     expect(errors.filter((line) => line.includes('smoke:FAIL'))).toEqual([]);
+    expect(drawn).not.toContain('app: home feed');
+
+    // "show app": the routes mount, and their avatar is a presence reader again.
+    const showApp = (
+      renderer as unknown as import('react-test-renderer').ReactTestRenderer
+    ).root.findAll(
+      (node) =>
+        node.props.testID === 'bd12p2479-show-app' && typeof node.props.onPress === 'function',
+    )[0];
+    await act(async () => {
+      showApp.props.onPress();
+    });
+    await waitUntil(() => texts().includes('app: home feed'), 'the app shows after the screen');
+    await waitUntil(() => feedDemand === true, "the feed's avatar wants the poll");
   } finally {
     await act(async () => {
       (renderer as import('react-test-renderer').ReactTestRenderer | null)?.unmount();
