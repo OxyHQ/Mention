@@ -3,10 +3,10 @@
 // Android. Each tab is its own address (`/explore`, `/explore/<tab>`), so the route's case carries
 // the tab (`explore(tab: String?)`) and a press on a tab asks the host for its address.
 //
-// Tabs drawn here today: Trending (`ExploreTrending`), Who to follow (`ExploreWhoToFollow`, a list
-// of its own with the tab bar at its head, so it reads its next page near the end) and Starter packs
-// (`ExploreStarterPacks`). All and Media are the ranked explore feed under the trends strip, which
-// waits on the shared feed's `.bloom` port.
+// Tabs drawn here today: All's trends strip (`ExploreTrendsStrip`), Trending (`ExploreTrending`), Who
+// to follow (`ExploreWhoToFollow`, a list of its own with the tab bar at its head, so it reads its
+// next page near the end) and Starter packs (`ExploreStarterPacks`). Gap: the ranked explore feed
+// under All's strip, and Media's, wait on a feed list the host can hand this screen.
 
 /// Every tab, once: its id, its label's key and its address segment (none for All, `/explore`).
 private struct ExploreTab {
@@ -66,6 +66,7 @@ public struct ExploreScreen: View {
         ScrollView {
           VStack {
             tabBar(active)
+            if active == "all" { ExploreTrendsStrip(onOpen: onOpen) }
             if active == "trending" { ExploreTrending(onOpen: onOpen) }
             if active == "starter-packs" { ExploreStarterPacks() }
           }
