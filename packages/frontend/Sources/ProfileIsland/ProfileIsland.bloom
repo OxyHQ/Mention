@@ -186,7 +186,6 @@ struct ProfileSummaryView: View, Equatable {
         .padding(.bottom, "10")
         HStack(spacing: .xs) {
           Text(summary.name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
-          if summary.trustLevel > 0 { TrustBadge(summary.trustLevel).size(.lg) }
           if summary.isFederated { Icon(.fediverse).size(.lg).foregroundStyle(.foreground) }
         }
         .padding(.top, "10")

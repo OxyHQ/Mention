@@ -14,13 +14,8 @@ layer, and the two never mix.
 
 `bloom-native emit --target kotlin-compose . --module MentionNative --std JSON,Core,HTTP
 --android-project <dir> --app-id org.mention.app.dev` writes the Gradle project, and this folder is
-laid over it. It holds:
+laid over it. It holds the activity: the theme and an appearance preview.
 
-- the activity (the theme, deep links, and an appearance preview);
-- the bench's network;
-- Mention's glyphs.
-
-A bench build (with `fixture/` in the APK's assets) answers the screens' reads from the feed
-bench's fixture. That is Mention #2268's 150 posts, drawn by the islands' own mappers. It refuses
-every other request, and logs the same `BLOOM_BENCH` lines as React Native's bench
-(`feed-page <n>`, `net-blocked <host>`). Any other build reads Mention's API.
+The app reads Mention's API. Deep links, the bench's fixture network and Mention's own glyphs come
+back with the Bloom runtime that carries them (App Links, Bloom #1343; the HTTP interceptor and app
+glyphs, Bloom #1287).
