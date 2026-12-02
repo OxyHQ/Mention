@@ -1,6 +1,5 @@
 import { ListSkeleton } from "@/components/loading/ContentSkeleton"
 import { usePublisherLanes } from "@/hooks/usePublisherLanes"
-import { useRouter } from "@/lib/navigation/router"
 import { type Lane } from "@mention/shared-types"
 import { type AccountNode } from "@oxy.so/core"
 
@@ -30,7 +29,6 @@ public struct LanePickerSheet: View {
   let onSelect: (@jsNull String?) -> Unit
   var publishAs: AccountNode? = none
   let onClose: () -> Unit
-  let router = useRouter()
 
   let { lanes, isLoading } = usePublisherLanes(publishAs)
 
@@ -41,7 +39,7 @@ public struct LanePickerSheet: View {
 
   func handleManage() {
     onClose()
-    router.push("/lanes")
+    navigate("/lanes")()
   }
 
   func renderItem(_ item: Lane) -> View {

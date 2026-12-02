@@ -61,7 +61,7 @@ public struct OrganizationJobRow: View {
       let path = (URL(string: job.canonicalUrl)?.path ?? "")
       // bloom: review: `as Href` dropped: annotate where the value lands if tsc needs it
       router.push((path.isEmpty ? "/jobs/\(job.id)" : path))
-    } catch { router.push("/jobs/\(job.id)") }
+    } catch { navigate("/jobs/[id]", id: job.id)() }
   }
 
   let isPublished = job.status == "published"

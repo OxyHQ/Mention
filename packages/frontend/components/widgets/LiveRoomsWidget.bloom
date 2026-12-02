@@ -129,9 +129,7 @@ public struct LiveRoomsWidget: View {
                   RoomRow(
                     room: room,
                     isLast: index == displayedRooms.count - 1,
-                    onPress: {
-                      router.push(pathname: "/live-rooms/live/[id]", params: { id: room._id })
-                    },
+                    onPress: { navigate("/live-rooms/live/[id]", id: room._id)() },
                     getMenuActions: getMenuActions,
                   )
                   .id(room._id)
