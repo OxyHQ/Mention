@@ -9,7 +9,7 @@ import {
 import { useRevealedVideos } from "./videoWarning"
 import { default as Feed } from "@/components/Feed/Feed"
 import { usePostInteractions } from "@/components/Feed/postInteractions"
-import { showRepostMenu } from "@/components/Feed/showRepostMenu"
+import { showRepostMenu } from "@/components/Feed/showRepostMenu.bloom"
 import { FollowButton } from "@/components/FollowButton"
 import { BoostAction } from "@/components/Post/Boost/BoostAction"
 import { CompactReplyComposer } from "@/components/Post/LazyCompactReplyComposer"

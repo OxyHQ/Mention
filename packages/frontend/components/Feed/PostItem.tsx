@@ -25,10 +25,10 @@ import PostContentText from '../Post/PostContentText';
 import PostLaneChip from '../Post/PostLaneChip';
 import { PostCrosspostRow } from '../Post/PostCrosspostRow.bloom';
 import PostCommunityRow from '../Post/PostCommunityRow';
-import ContentWarning from '../Post/ContentWarning';
+import { ContentWarning } from '../Post/ContentWarning.bloom';
 import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
-import PostCorrectionNotice from '../Post/PostCorrectionNotice';
+import { PostCorrectionNotice } from '../Post/PostCorrectionNotice.bloom';
 import PostActions from '../Post/PostActions';
 import { BoostAction } from '../Post/Boost/BoostAction';
 import type { PromotionPost } from '@/types/boost';
@@ -41,7 +41,7 @@ import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import { usePostInteractions } from './postInteractions';
 import { noteProfileVisitOrigin } from '@/lib/trafficReporter';
-import { showRepostMenu } from './showRepostMenu';
+import { showRepostMenu } from './showRepostMenu.bloom';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
 import { useColorTokens } from '@oxy.so/bloom/theme';
@@ -118,6 +118,10 @@ const PostLocationView = (props: Parameters<typeof PostLocation>[0]) =>
   toElement(PostLocation(props));
 const ThreadHoverOverlayView = (props: Parameters<typeof ThreadHoverOverlay>[0]) =>
   toElement(ThreadHoverOverlay(props));
+const ContentWarningView = (props: Parameters<typeof ContentWarning>[0]) =>
+  toElement(ContentWarning(props));
+const PostCorrectionNoticeView = (props: Parameters<typeof PostCorrectionNotice>[0]) =>
+  toElement(PostCorrectionNotice(props));
 
 /** Stable identity for the "no link previews" case (see `documents` below). */
 const EMPTY_LINK_PREVIEWS: ClarityDocument[] = [];
@@ -1050,7 +1054,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const postBody = (
     <>
       {spoilerText ? (
-        <ContentWarning
+        <ContentWarningView
           text={spoilerText}
           revealed={isContentWarningOpen}
           onToggle={toggleContentWarning}
@@ -1094,7 +1098,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
         />
       ) : null}
       {corrections && viewPostId && !isContentGated ? (
-        <PostCorrectionNotice postId={viewPostId} count={corrections.count} />
+        <PostCorrectionNoticeView postId={viewPostId} count={corrections.count} />
       ) : null}
     </>
   );

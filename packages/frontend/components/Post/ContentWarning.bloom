@@ -1,0 +1,84 @@
+// The content-warning summary carried on the post (e.g. Mastodon `summary`).
+// Whether the reader has chosen to see what the warning covers.
+
+/// A post's content warning, as a GATE rather than a label.
+///
+/// Federated posts (Mastodon and friends) carry a content warning as
+/// `metadata.spoilerText`. The warning exists so a reader decides BEFORE seeing
+/// the post, so while it is closed the post shows this block instead of its body
+/// and every block below it (media, links, the quoted post) — `PostItem` owns
+/// that and passes `revealed`. Once opened it shrinks to one line that can close
+/// it again.
+///
+/// It is the author's warning, not a moderation or community verdict, and says
+/// so only through its label: it is styled as part of the post, never as a
+/// system notice.
+public struct ContentWarning: View {
+  let text: String
+  let revealed: Bool
+  let onToggle: () -> Unit
+  let label = String(localized: "post.contentWarning", defaultValue: "Content warning")
+  let show = String(localized: "post.contentWarningShow", defaultValue: "Show")
+  let hide = String(localized: "post.contentWarningHide", defaultValue: "Hide")
+
+  var body: some View {
+    if revealed {
+      HStack {
+        Icon(.alert).size("13").foregroundStyle(.muted)
+        RawText(!text.isEmpty ? "\(label) · \(text)" : label)
+        .foregroundStyle(.muted)
+        .shrink(.normal)
+        .font(.sm)
+        .lineLimit(1)
+        VStack { RawText(hide).foregroundStyle(.primary).font(.sm).weight(.semibold) }
+        .onPress(onToggle)
+        .hitSlop(.md)
+        .role(.button)
+        .label(hide)
+      }
+      .margin(.bottom, "6")
+      .align(.center)
+      .spacing("6")
+    } else {
+      HStack {
+        VStack { Icon(.alert).size("18").foregroundStyle(.muted) }
+        .frame(width: "36", height: "36")
+        .background(.background)
+        .corner(.infinite)
+        .align(.center)
+        .justify(.center)
+        VStack {
+          RawText(label)
+          .foregroundStyle(.muted)
+          .font(.xs)
+          .weight(.semibold)
+          .textCase(.uppercase)
+          .tracking(.wide)
+          if !text.isEmpty {
+            RawText(text).foregroundStyle(.foreground).font(.md).weight(.semibold).lineLimit(3)
+          }
+        }
+        .flex("1")
+        .shrink(.normal)
+        .spacing(.xxs)
+        VStack { RawText(show).foregroundStyle(.onPrimary).font(.sm).weight(.semibold) }
+        .padding(.horizontal, "14")
+        .padding(.vertical, "6")
+        .background(.primary)
+        .corner(.infinite)
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+      .background(.mutedFill)
+      .border(.border, .thin)
+      .corner(.lg)
+      .margin(.top, .xxs)
+      .align(.center)
+      .spacing(.md)
+      .when(.pressed, { v in v.opacity("80") })
+      .onPress(onToggle)
+      .role(.button)
+      .label(!text.isEmpty ? "\(label): \(text). \(show)" : "\(label). \(show)")
+    }
+  }
+}
