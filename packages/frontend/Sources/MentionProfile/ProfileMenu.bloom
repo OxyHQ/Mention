@@ -51,6 +51,8 @@ public struct ProfileMenu: View {
   /// The profile on mention.org, shared and copied.
   let shareUrl: String
   var onShare: (String) -> Void = { _ in }
+  /// Copy `shareUrl` (the host's clipboard); none draws no Copy link row.
+  var onCopyLink: ((String) -> Void)? = none
   var onAbout: () -> Void = {}
   var onSignIn: () -> Void = {}
   var onOpenURL: (String) -> Void = { _ in }
@@ -66,8 +68,10 @@ public struct ProfileMenu: View {
     Menu(Button(Icon(.more)).style(.subtle).label(label)) {
       Item(String(localized: "profile.actions.share", defaultValue: "Share…"))
       .onPress { onShare(shareUrl) }
-      Item(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
-      .onPress { Task { await Pasteboard.general.setString(shareUrl) } }
+      if let copy = onCopyLink {
+        Item(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
+        .onPress { copy(shareUrl) }
+      }
       Item(String(localized: "profile.about.title", defaultValue: "About")).onPress { onAbout() }
       if !isOwnProfile && !profileIsFederated(account) {
         // The poke reaches a local account only; it needs the reader's session.

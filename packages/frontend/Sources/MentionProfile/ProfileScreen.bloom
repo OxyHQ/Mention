@@ -54,6 +54,8 @@ public struct ProfileScreen: View {
   var onAsk: (String) -> Void = { _ in }
   /// Share the profile's address.
   var onShare: (String) -> Void = { _ in }
+  /// Copy the profile's address (the host's clipboard); none draws no Copy link row.
+  var onCopyLink: ((String) -> Void)? = none
   /// Open a place a card names (`/feeds/:id`, `/lists/:id`, `/starter-packs/:id`, `/@handle`), a
   /// web path the host maps to its route. None: the same place on mention.org.
   var onPlace: ((String) -> Void)? = none
@@ -112,6 +114,26 @@ public struct ProfileScreen: View {
   func isOwn() -> Bool {
     guard let account = user, let reader = viewerId else { return false }
     return !profileIsFederated(account) && reader == account.id
+  }
+
+  /// The header's "…" menu: the host's (with the reader's session), else `ProfileMenu`.
+  func headerMenu(_ account: ProfileUser) -> View {
+    if let host = moreMenu {
+      host(account)
+    } else {
+      ProfileMenu(
+        account: account,
+        isOwnProfile: isOwn(),
+        viewerOperatesAccount: isOwn(),
+        shareUrl: profileWebURL(),
+        onShare: onShare,
+        onCopyLink: onCopyLink,
+        onAbout: onAbout ??
+          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+        onSignIn: onSignIn,
+        onOpenURL: { href in if let url = URL(string: href) { openURL(url) } },
+      )
+    }
   }
 
   func tabs() -> [ProfileTabItem] {
@@ -346,18 +368,7 @@ public struct ProfileScreen: View {
             isSelf: isOwn() && viewerUsername == account.username,
             controls: isOwn() ? none : controls,
             below: isOwn() ? none : belowSummary,
-            menu: moreMenu?.(account) ??
-              ProfileMenu(
-                account: account,
-                isOwnProfile: isOwn(),
-                viewerOperatesAccount: isOwn(),
-                shareUrl: profileWebURL(),
-                onShare: onShare,
-                onAbout: onAbout ??
-                  { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
-                onSignIn: onSignIn,
-                onOpenURL: { href in if let url = URL(string: href) { openURL(url) } },
-              ),
+            menu: headerMenu(account),
             onEditProfile: onEditProfile,
             onInsights: onInsights,
             onSettings: onSettings,
