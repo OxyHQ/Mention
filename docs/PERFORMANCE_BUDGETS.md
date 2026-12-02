@@ -689,10 +689,12 @@ The matching histograms — `db_request_queries`, `db_request_duration_ms`,
 — reach CloudWatch too, but only as aggregates; **the log line is the one that
 keeps a single request's numbers together**.
 
-Read them together. `postHydrationStatementBudget.test.ts` pins one hydration
-at seven statements whether it hydrates one post or twenty, so a route that is
-slow with a small `queryCount` is slow somewhere else, and `oxyCallCount` is
-where to look first: `buildViewerContext` (`services/posts/postHydration/viewerContext.ts`) resolves the
+`postHydrationStatementBudget.test.ts` measured eight statements before combining
+likes, downvotes, bookmarks and reposts into one query. Cold authenticated
+hydration now issues six statements for either one native post or twenty in
+that fixture. Use `queryDurationMs` and `oxyDurationMs` alongside the counts
+to attribute request latency. `buildViewerContext`
+(`services/posts/postHydration/viewerContext.ts`) resolves the
 viewer's blocked, restricted, following and follower sets live for any caller
 that does not thread a pre-resolved `viewerGraph` — which the feed path does
 and post detail, notifications, profile and search do not.

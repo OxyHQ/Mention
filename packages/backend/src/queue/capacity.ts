@@ -171,9 +171,12 @@ export async function settlePayload(
   );
 }
 
+/** BullMQ states counted against a queue's pending capacity. */
+export const PENDING_JOB_TYPES = ['waiting', 'active', 'delayed', 'prioritized'] as const;
+
 /** Jobs of a queue that are not finished. */
 export function countPending(queue: Pick<Queue, 'getJobCountByTypes'>): Promise<number> {
-  return queue.getJobCountByTypes('waiting', 'active', 'delayed', 'prioritized');
+  return queue.getJobCountByTypes(...PENDING_JOB_TYPES);
 }
 
 /** Adds this process has under way, per queue: not in the count yet. */
