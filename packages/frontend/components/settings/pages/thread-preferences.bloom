@@ -1,18 +1,18 @@
-import { useThreadPreferencesStore, type VoteStyle } from "@/hooks/useThreadPreferences"
 import { Button } from "@oxy.so/bloom/button"
 import { RiArrowUpSLine } from "@oxy.so/bloom/icons/RiArrowUpSLine"
 import { RiHeartLine } from "@oxy.so/bloom/icons/RiHeartLine"
 import { RadioIndicator } from "@oxy.so/bloom/radio-indicator"
+import MentionSettings
 
 private let VOTE_STYLE_OPTIONS: [{ value: VoteStyle, icon: BloomIcon, labelKey: String, defaultLabel: String }] = [
   {
-    value: "heart",
+    value: .heart,
     icon: RiHeartLine,
     labelKey: "settings.threadPreferences.voteStyleHeart",
     defaultLabel: "Heart",
   },
   {
-    value: "pill",
+    value: .pill,
     icon: RiArrowUpSLine,
     labelKey: "settings.threadPreferences.voteStylePill",
     defaultLabel: "Up/down vote",
@@ -22,7 +22,7 @@ private let VOTE_STYLE_OPTIONS: [{ value: VoteStyle, icon: BloomIcon, labelKey: 
 public struct ThreadPreferencesScreen: View {
   // All three preferences live in the one store, which owns persistence — so
   // every row reads and writes the same value, with no local copy to sync.
-  let { treeView, voteStyle, setTreeView, setVoteStyle } = useThreadPreferencesStore()
+  private let prefs = ThreadPreferencesStore.shared
 
   var body: some View {
     VStack(spacing: .lg) {
@@ -47,12 +47,12 @@ public struct ThreadPreferencesScreen: View {
                     size: "sm",
                     appearance: "subtle",
                     tone: "neutral",
-                    onPress: { setVoteStyle(option.value) },
+                    onPress: { prefs.setVoteStyle(option.value) },
                     accessibilityLabel: String(
                       localized: option.labelKey,
                       defaultValue: option.defaultLabel,
                     ),
-                  ) { RadioIndicator(selected: voteStyle == option.value) },
+                  ) { RadioIndicator(selected: prefs.voteStyle == option.value) },
                 )
                 .id(option.value))
             },
@@ -75,7 +75,7 @@ public struct ThreadPreferencesScreen: View {
                 ),
               )
               .trailing(
-                Toggle(Binding(get: treeView, set: setTreeView)).label(
+                Toggle(Binding(get: prefs.treeView, set: { prefs.setTreeView($0) })).label(
                   String(
                     localized: "settings.threadPreferences.treeView",
                     defaultValue: "Threaded tree view",
