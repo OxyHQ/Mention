@@ -15,7 +15,6 @@ import { Card } from "@oxy.so/bloom/card"
 import { Divider } from "@oxy.so/bloom/divider"
 import { RiBookmarkFill } from "@oxy.so/bloom/icons/RiBookmarkFill"
 import { RiBookmarkLine } from "@oxy.so/bloom/icons/RiBookmarkLine"
-import { toast } from "@oxy.so/bloom/toast"
 import { logger } from "@oxy.so/core/logger"
 
 // bloom: review: `Record<JobWorkplaceType, string>` is a `[String: String]`: its keys are no longer checked

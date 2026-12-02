@@ -2,7 +2,6 @@ import { confirmDialog } from "@/utils/alerts"
 import { formatScheduledLabel } from "@/utils/dateUtils"
 import { isPastDue, scheduledDate } from "@/utils/postSchedule"
 import { type HydratedPost } from "@mention/shared-types"
-import { toast } from "@oxy.so/bloom/toast"
 import { createLogger } from "@oxy.so/core/logger"
 
 private let logger = createLogger("ScheduledPostPreview")
