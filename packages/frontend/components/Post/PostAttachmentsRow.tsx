@@ -62,7 +62,7 @@ import {
 import { parseEmbedPlayerFromUrl, canEmbed, type EmbedPlayerParams } from '@/utils/embedPlayer';
 import { documentByline, postLinkCards } from '@/utils/postLinkCards';
 import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
-import { useReaderStateStore } from '@/stores/readerStateStore';
+import { readPostReader } from '@/stores/readerStateStore';
 import type { NestedPostRenderer } from './Attachments/PostAttachmentNested';
 import type { OpenPostPanel } from '@/components/Post/postEngagementContext';
 
@@ -809,9 +809,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         }
         // Swiping must not reveal what a tap did not: the viewer opens on the
         // images the reader uncovered. Read at the press, not subscribed to.
-        const revealed = postId
-          ? useReaderStateStore.getState().posts.get(postId)?.revealedMedia
-          : undefined;
+        const revealed = postId ? readPostReader(postId).revealedMedia : undefined;
         const opened = imageItems.flatMap((item, i) =>
           i === index || revealed?.[item.mediaId] ? [i] : [],
         );
