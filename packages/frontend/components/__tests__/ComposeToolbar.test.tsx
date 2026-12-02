@@ -1,7 +1,12 @@
 import type React from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import ComposeToolbar from '@/components/ComposeToolbar';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { ComposeToolbar as ComposeToolbarView } from '@/components/ComposeToolbar.bloom';
+
+/** The row as the composer draws it: the view, as a React component. */
+const ComposeToolbar = (props: Parameters<typeof ComposeToolbarView>[0]) =>
+  toElement(ComposeToolbarView(props));
 import { RiTimeFill } from '@oxy.so/bloom/icons/RiTimeFill';
 import { RiTimeLine } from '@oxy.so/bloom/icons/RiTimeLine';
 import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
@@ -45,6 +50,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
