@@ -50,7 +50,7 @@ const OVERVIEW_FRESH_MS = 60_000;
  * changes — and it matters for the payload too: a reader deserializing an older
  * lane shape would not fail, it would render wrongly.
  */
-const OVERVIEW_PREFIX = 'searchOverview:v1:';
+const OVERVIEW_PREFIX = 'searchOverview:v2:';
 
 const cache = createCache({
   name: 'SearchOverviewCache',

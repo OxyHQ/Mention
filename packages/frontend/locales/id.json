@@ -3056,6 +3056,7 @@
     }
   },
   "search": {
+    "seeAll": "Lihat semua",
     "filters": {
       "label": "Saring postingan",
       "media": "Dengan media",

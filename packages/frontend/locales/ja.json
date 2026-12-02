@@ -3056,6 +3056,7 @@
     }
   },
   "search": {
+    "seeAll": "すべて見る",
     "filters": {
       "label": "投稿を絞り込む",
       "media": "メディアあり",

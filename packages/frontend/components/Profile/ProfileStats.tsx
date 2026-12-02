@@ -53,7 +53,15 @@ function ProfileStat({ label, value, href, onPress }: ProfileStatProps) {
   );
 }
 
-/** Unknown follow totals and registration dates are omitted. */
+const UNAVAILABLE_STAT = '—';
+
+function formatCount(value?: number): string {
+  return value !== undefined && Number.isFinite(value)
+    ? formatCompactNumber(value)
+    : UNAVAILABLE_STAT;
+}
+
+/** Keep the categories visible even when an account has missing data. */
 export const ProfileStats = memo(function ProfileStats({
   followingCount,
   followerCount,
@@ -67,7 +75,7 @@ export const ProfileStats = memo(function ProfileStats({
   boostsCount,
   repliesCount,
   reputationTotal,
-  showReplies = true,
+  canOpenReplies = true,
   onRepostsPress,
   onRepliesPress,
 }: ProfileStatsProps) {
@@ -76,46 +84,37 @@ export const ProfileStats = memo(function ProfileStats({
 
   return (
     <View style={styles.container} testID="profile-stats">
-      {followerCount !== undefined && (
-        <ProfileStat
-          label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
-          value={formatCompactNumber(followerCount)}
-          href={followersHref}
-        />
-      )}
-      {followingCount !== undefined && (
-        <ProfileStat
-          label={t('profile.following')}
-          value={formatCompactNumber(followingCount)}
-          href={followingHref}
-        />
-      )}
       <ProfileStat
-        label={t('profile.stats.posts', { count: postsCount })}
-        value={formatCompactNumber(postsCount)}
+        label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
+        value={formatCount(followerCount)}
+        href={followersHref}
+      />
+      <ProfileStat
+        label={t('profile.following')}
+        value={formatCount(followingCount)}
+        href={followingHref}
+      />
+      <ProfileStat
+        label={t('profile.stats.posts', { count: postsCount ?? 0 })}
+        value={formatCount(postsCount)}
         onPress={onPostsPress}
       />
-      {showReplies && (
-        <ProfileStat
-          label={t('profile.stats.replies', { count: repliesCount })}
-          value={formatCompactNumber(repliesCount)}
-          onPress={onRepliesPress}
-        />
-      )}
       <ProfileStat
-        label={t('profile.stats.reposts', { count: boostsCount })}
-        value={formatCompactNumber(boostsCount)}
+        label={t('profile.stats.replies', { count: repliesCount ?? 0 })}
+        value={formatCount(repliesCount)}
+        onPress={canOpenReplies ? onRepliesPress : undefined}
+      />
+      <ProfileStat
+        label={t('profile.stats.reposts', { count: boostsCount ?? 0 })}
+        value={formatCount(boostsCount)}
         onPress={onRepostsPress}
       />
-      {reputationTotal !== undefined && reputationTotal > 0 && (
-        <ProfileStat
-          label={t('profile.stats.reputation')}
-          value={formatCompactNumber(reputationTotal)}
-        />
-      )}
-      {Number.isFinite(joinedYear) && (
-        <ProfileStat label={t('profile.joined')} value={String(joinedYear)} href={aboutHref} />
-      )}
+      <ProfileStat label={t('profile.stats.reputation')} value={formatCount(reputationTotal)} />
+      <ProfileStat
+        label={t('profile.joined')}
+        value={Number.isFinite(joinedYear) ? String(joinedYear) : UNAVAILABLE_STAT}
+        href={aboutHref}
+      />
     </View>
   );
 });

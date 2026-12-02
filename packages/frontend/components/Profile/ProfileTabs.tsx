@@ -18,6 +18,7 @@ import { FeedCard } from '@/components/FeedCard';
 import {
   StarterPackCard,
   StarterPackCardSkeleton,
+  starterPackCardData,
   type StarterPackCardData,
 } from '@/components/StarterPackCard';
 import { customFeedsService } from '@/services/customFeedsService';
@@ -532,20 +533,7 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
       try {
         const params = isOwnProfile ? { mine: true } : { userId: profileId };
         const res = await starterPacksService.list(params);
-        return (res.items || []).map((pack) => {
-          const memberIds = (pack.memberOxyUserIds || []) as string[];
-          return {
-            id: String(pack._id || pack.id),
-            name: (pack.name as string) || 'Untitled Pack',
-            description: pack.description as string | undefined,
-            creator: pack.creator as StarterPackCardData['creator'],
-            memberCount: memberIds.length,
-            useCount: (pack.useCount as number) || 0,
-            memberAvatars: pack.memberAvatars || [],
-            memberProfiles: pack.memberProfiles,
-            totalMembers: memberIds.length,
-          };
-        });
+        return (res.items || []).map(starterPackCardData);
       } catch {
         logger.warn('Failed to load profile starter packs');
         return [];
@@ -555,7 +543,7 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
 
   if (loading) {
     return (
-      <View className="p-4 gap-3">
+      <View>
         {Array.from({ length: 3 }).map((_, i) => (
           <StarterPackCardSkeleton key={i} />
         ))}
@@ -576,7 +564,7 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
   }
 
   return (
-    <View className="p-4 gap-3">
+    <View>
       {packs.map((pack) => (
         <StarterPackCard
           key={pack.id}

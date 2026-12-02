@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { keepPreviousData, useQueries, type UseQueryResult } from '@tanstack/react-query';
+import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import { logger } from '@oxy.so/core/logger';
 
 import { viewerQueryKeys, type ViewerId } from '@/lib/viewerQueryKeys';
@@ -23,11 +23,11 @@ export interface SearchAllSourcesOptions {
 }
 
 export interface SearchAllSourcesState {
-  /** Every section, filled from whichever sources have answered so far. */
+  /** All available sections for the committed search. */
   results: Required<SearchResults>;
-  /** Nothing to show yet: no source has answered and not all have failed. */
+  /** The first set of results is waiting for one or more sources. */
   loading: boolean;
-  /** Some source is still fetching — a section yet to land, or a refinement. */
+  /** One or more sources are fetching. */
   fetching: boolean;
   /** Every source that ran failed, and there is nothing to show. */
   failed: boolean;
@@ -35,19 +35,8 @@ export interface SearchAllSourcesState {
 }
 
 /**
- * The "All" search tab, one query per source.
- *
- * It was one query awaiting all four sources, so the screen showed nothing
- * until the SLOWEST answered: in production the people and hashtag sections
- * were ready in well under a second and sat behind the posts search for 3–7s
- * (issue #1140). Each source is now its own query and the screen renders each
- * section as it lands; `fetching` drives the refreshing hairline while the
- * rest are still on their way.
- *
- * Which sources run, and what each one fills, is `searchService`'s
- * (`searchAllSources`, `searchAllSource`) — the same pieces its combined
- * `searchAll` uses. `keepPreviousData` keeps a source's sections on screen
- * while a refined query refetches it, as the single-query version did.
+ * The "All" tab runs its sources in parallel and presents their first results
+ * together so sections do not shift underneath the reader as requests finish.
  */
 export function useSearchAllSources({
   viewerId,
@@ -65,11 +54,12 @@ export function useSearchAllSources({
   const combine = useCallback(
     (queries: UseQueryResult<SearchResults>[]): SearchAllSourcesState => {
       const answered = queries.flatMap((q) => (q.data === undefined ? [] : [q.data]));
+      const loading = enabled && queries.some((q) => q.isPending);
       const failed =
         enabled && queries.length > 0 && queries.every((q) => q.isError && q.data === undefined);
       return {
         results: mergeSearchResults(answered),
-        loading: enabled && answered.length === 0 && !failed,
+        loading,
         fetching: enabled && queries.some((q) => q.isFetching),
         failed,
         retry: () => queries.forEach((q) => void q.refetch()),
@@ -93,7 +83,6 @@ export function useSearchAllSources({
       // error state and its Retry) rather than stacking React Query retries on
       // the transport's own bounded timeout.
       retry: false,
-      placeholderData: keepPreviousData,
     })),
     combine,
   });

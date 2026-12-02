@@ -55,6 +55,8 @@ import {
 } from '../../utils/searchPredicates';
 import { resolveUserSummaries } from '../posts/PostHydrationService';
 import type { CachedUserSummary } from '../accounts/userSummaryCache';
+import type { AvatarIdentitySummary } from '@mention/shared-types';
+import { avatarIdentitySummary } from '../../utils/avatarIdentitySummary';
 import { logger } from '../../utils/logger';
 
 /** The owner shape the search cards read. Matches the loose client type. */
@@ -91,7 +93,15 @@ export interface StarterPackPreview {
   memberCount: number;
   useCount: number;
   creator?: LaneOwner;
+  memberProfiles: AvatarIdentitySummary[];
 }
+
+interface PackPreviewMembers {
+  count: number;
+  ids: string[];
+}
+
+const PACK_PREVIEW_AVATAR_LIMIT = 4;
 
 /** A row from one of the three lanes, before its owner is attached. */
 interface OwnedRow {
@@ -105,17 +115,14 @@ interface OwnedRow {
  * NUMBER, and fetching every member id to call `.length` on it is the shape
  * that turns a five-row preview into thousands of rows for a large list.
  */
-async function countMembers(
-  table: typeof accountListMembers | typeof starterPackMembers,
-  parentColumn: typeof accountListMembers.listId | typeof starterPackMembers.packId,
-  parentIds: string[],
-): Promise<Map<string, number>> {
+export async function countListMembers(listIds: string[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
-  if (parentIds.length === 0) return counts;
+  if (listIds.length === 0) return counts;
+  const parentColumn = accountListMembers.listId;
   const rows = await getDb()
     .select({ parentId: parentColumn, count: sql<number>`count(*)::int` })
-    .from(table)
-    .where(inArray(parentColumn, parentIds))
+    .from(accountListMembers)
+    .where(inArray(parentColumn, listIds))
     .groupBy(parentColumn);
   for (const row of rows) counts.set(row.parentId, row.count);
   return counts;
@@ -128,9 +135,10 @@ async function countMembers(
  * leaves the cards without an owner line rather than failing the lane, because
  * a search result missing its author byline is still a usable result.
  */
-export async function resolveLaneOwners(
+export async function resolveOverviewIdentities(
   rows: readonly OwnedRow[][],
-): Promise<Map<string, LaneOwner>> {
+  packMembers: ReadonlyMap<string, PackPreviewMembers> = new Map(),
+) {
   const ids = Array.from(
     new Set(
       rows
@@ -140,14 +148,20 @@ export async function resolveLaneOwners(
     ),
   );
   const owners = new Map<string, LaneOwner>();
-  if (ids.length === 0) return owners;
+  const memberIds = Array.from(packMembers.values()).flatMap((pack) => pack.ids);
+  const members = new Map<string, AvatarIdentitySummary>();
+  const lookupIds = Array.from(new Set([...ids, ...memberIds]));
+  if (lookupIds.length === 0) return { owners, members };
 
   let summaries = new Map<string, CachedUserSummary>();
   try {
-    summaries = await resolveUserSummaries(ids);
+    summaries = await resolveUserSummaries(lookupIds);
   } catch (error) {
-    logger.warn('[SearchOverview] Failed to resolve lane owners', { count: ids.length, error });
-    return owners;
+    logger.warn('[SearchOverview] Failed to resolve identities', {
+      count: lookupIds.length,
+      error,
+    });
+    return { owners, members };
   }
 
   for (const id of ids) {
@@ -163,7 +177,15 @@ export async function resolveLaneOwners(
       avatar: typeof user?.avatar === 'string' ? user.avatar : undefined,
     });
   }
-  return owners;
+  for (const id of memberIds) {
+    const user = summaries.get(id)?.user;
+    if (user) members.set(id, avatarIdentitySummary(user));
+  }
+  return { owners, members };
+}
+
+export async function resolveLaneOwners(rows: readonly OwnedRow[][]) {
+  return (await resolveOverviewIdentities(rows)).owners;
 }
 
 /** One row over the limit, so `hasMore` is observed rather than counted. */
@@ -272,25 +294,41 @@ export function toFeedPreviews(
 export function toStarterPackPreviews(
   rows: readonly (typeof starterPacks.$inferSelect)[],
   owners: Map<string, LaneOwner>,
-  memberCounts: Map<string, number>,
+  packMembers: ReadonlyMap<string, PackPreviewMembers>,
+  members: ReadonlyMap<string, AvatarIdentitySummary>,
 ): StarterPackPreview[] {
   return rows.map((row) => ({
     id: row.id,
     _id: row.id,
     name: row.name,
     ...(row.description === null ? {} : { description: row.description }),
-    memberCount: memberCounts.get(row.id) ?? 0,
+    memberCount: packMembers.get(row.id)?.count ?? 0,
+    memberProfiles: (packMembers.get(row.id)?.ids ?? [])
+      .map((id) => members.get(id))
+      .filter((member) => member !== undefined),
     useCount: row.useCount,
     creator: owners.get(row.ownerOxyUserId),
   }));
 }
 
-/** Member counts for a page of lists. */
-export function countListMembers(listIds: string[]): Promise<Map<string, number>> {
-  return countMembers(accountListMembers, accountListMembers.listId, listIds);
-}
-
-/** Member counts for a page of starter packs. */
-export function countPackMembers(packIds: string[]): Promise<Map<string, number>> {
-  return countMembers(starterPackMembers, starterPackMembers.packId, packIds);
+/** Fetch an exact count and the first few identities using the pack/position index. */
+export async function loadStarterPackPreviewMembers(
+  db: DatabaseOrTransaction,
+  packIds: string[],
+): Promise<Map<string, PackPreviewMembers>> {
+  if (packIds.length === 0) return new Map();
+  const belongsToPack = sql`${starterPackMembers.packId} = ${starterPacks.id}`;
+  const rows = await db
+    .select({
+      packId: starterPacks.id,
+      count: sql<number>`(select count(*)::int from ${starterPackMembers} where ${belongsToPack})`,
+      ids: sql<string[]>`array(
+        select ${starterPackMembers.oxyUserId} from ${starterPackMembers}
+        where ${belongsToPack} order by ${starterPackMembers.position}
+        limit ${PACK_PREVIEW_AVATAR_LIMIT}
+      )`,
+    })
+    .from(starterPacks)
+    .where(inArray(starterPacks.id, packIds));
+  return new Map(rows.map(({ packId, count, ids }) => [packId, { count, ids }]));
 }
