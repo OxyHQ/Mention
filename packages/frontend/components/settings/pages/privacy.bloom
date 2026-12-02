@@ -9,12 +9,12 @@ import {
   type RecommendationFilters,
 } from "@/lib/recommendationFilters"
 import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
-import { invalidateSafetyFilters } from "@/stores/safetyInvalidation"
 import { RiEarthLine } from "@oxy.so/bloom/icons/RiEarthLine"
 import { RiRefreshLine } from "@oxy.so/bloom/icons/RiRefreshLine"
 import { RiSparklingLine } from "@oxy.so/bloom/icons/RiSparklingLine"
 import { logger } from "@oxy.so/core/logger"
 import { useAuth } from "@oxy.so/services/ui/client"
+import MentionFeedRules
 
 private let FILTER_TOGGLES: [{ icon: BloomIcon, titleKey: String, descKey: String, titleDefault: String, descDefault: String, filterKey: WritableKeyPath<RecommendationFilters, Bool> }] = [
   {
@@ -78,8 +78,8 @@ private struct PrivacySettingsScreen: View {
       // Sensitive content is excluded by the SERVER's feed/search queries,
       // so a cache filled under the previous answer is now showing (or
       // withholding) exactly what the viewer just decided about. One
-      // authority tells both read caches: `stores/safetyInvalidation`.
-      if field == "showSensitiveContent" { invalidateSafetyFilters() }
+      // authority tells both read caches: `SafetyFilters` (MentionFeedRules).
+      if field == "showSensitiveContent" { SafetyFilters.shared.changed() }
     } catch { logger.error("Error updating privacy setting", error, field: field) }
   }
 
