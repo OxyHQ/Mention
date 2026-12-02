@@ -1202,6 +1202,7 @@
     "signOut": "Keluar",
     "signOutMessage": "Yakin ingin keluar?",
     "aboutMention": {
+      "legal": "Informasi Hukum",
       "version": "Versi {{version}}",
       "build": "Build",
       "buildVersion": "Info build tidak tersedia",
@@ -1577,6 +1578,10 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "legal": {
+      "terms": "Ketentuan Layanan",
+      "privacy": "Kebijakan Privasi"
+    },
     "remove": "Hapus",
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "Tentang",
-    "privacy": "Privasi",
-    "terms": "Ketentuan",
+    "oxyTerms": "Ketentuan Oxy",
     "cookies": "Cookie"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "Cari di Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Dengan mendaftar, Anda menyetujui {{terms}} dan {{privacy}} Mention."
+    },
     "signIn": {
       "createAccount": "Buat akun",
       "valueProp": "Ikuti orang di Mention dan di seluruh fediverse dengan satu akun.",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "Buat akun",
       "signIn": "Masuk",
-      "title": "Jangan lewatkan apa yang sedang terjadi",
-      "subtitle": "Orang-orang di Mention yang pertama tahu."
+      "title": "Jangan lewatkan apa yang sedang terjadi"
     }
   },
   "welcome": {

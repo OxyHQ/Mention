@@ -1202,6 +1202,7 @@
     "signOut": "退出登录",
     "signOutMessage": "确定要退出登录吗？",
     "aboutMention": {
+      "legal": "法律信息",
       "version": "版本 {{version}}",
       "build": "构建版本",
       "buildVersion": "构建信息不可用",
@@ -1577,6 +1578,10 @@
     "liveBadge": "直播中"
   },
   "common": {
+    "legal": {
+      "terms": "服务条款",
+      "privacy": "隐私政策"
+    },
     "remove": "移除",
     "tryAgain": "重试",
     "loadMore": "加载更多",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "关于",
-    "privacy": "隐私",
-    "terms": "条款",
+    "oxyTerms": "Oxy 条款",
     "cookies": "Cookie"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "搜索 Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "注册即表示您同意 Mention 的《{{terms}}》和《{{privacy}}》。"
+    },
     "signIn": {
       "createAccount": "创建账号",
       "valueProp": "用一个账号关注 Mention 和整个联邦宇宙中的人。",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "创建帐户",
       "signIn": "登录",
-      "title": "不错过正在发生的一切",
-      "subtitle": "Mention 上的用户总是第一时间知晓。"
+      "title": "不错过正在发生的一切"
     }
   },
   "welcome": {

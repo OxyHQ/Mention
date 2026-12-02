@@ -1222,6 +1222,7 @@
     "signOut": "Cerrar sesión",
     "signOutMessage": "¿Estás seguro de que quieres cerrar sesión?",
     "aboutMention": {
+      "legal": "Información legal",
       "version": "Versión {{version}}",
       "build": "Compilación",
       "buildVersion": "Información de compilación no disponible",
@@ -1597,6 +1598,10 @@
     "liveBadge": "VIVO"
   },
   "common": {
+    "legal": {
+      "terms": "Términos del servicio",
+      "privacy": "Política de privacidad"
+    },
     "remove": "Eliminar",
     "tryAgain": "Reintentar",
     "loadMore": "Cargar más",
@@ -1770,8 +1775,7 @@
   },
   "rightBar": {
     "about": "Acerca de",
-    "privacy": "Privacidad",
-    "terms": "Términos",
+    "oxyTerms": "Términos de Oxy",
     "cookies": "Cookies"
   },
   "agora": {
@@ -3660,6 +3664,9 @@
     "placeholder": "Buscar en Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Al registrarte, aceptas los {{terms}} y la {{privacy}} de Mention."
+    },
     "signIn": {
       "createAccount": "Crear cuenta",
       "valueProp": "Sigue a personas en Mention y en todo el fediverso con una sola cuenta.",
@@ -3670,8 +3677,7 @@
     "banner": {
       "createAccount": "Crear cuenta",
       "signIn": "Iniciar sesión",
-      "title": "No te pierdas lo que está pasando",
-      "subtitle": "Quienes están en Mention se enteran antes."
+      "title": "No te pierdas lo que está pasando"
     }
   },
   "welcome": {

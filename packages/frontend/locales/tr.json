@@ -1202,6 +1202,7 @@
     "signOut": "Çıkış yap",
     "signOutMessage": "Çıkış yapmak istediğine emin misin?",
     "aboutMention": {
+      "legal": "Yasal Bilgiler",
       "version": "Sürüm {{version}}",
       "build": "Derleme",
       "buildVersion": "Derleme bilgisi yok",
@@ -1577,6 +1578,10 @@
     "liveBadge": "CANLI"
   },
   "common": {
+    "legal": {
+      "terms": "Hizmet Koşulları",
+      "privacy": "Gizlilik Politikası"
+    },
     "remove": "Kaldır",
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "Hakkında",
-    "privacy": "Gizlilik",
-    "terms": "Koşullar",
+    "oxyTerms": "Oxy Koşulları",
     "cookies": "Çerezler"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "Mention'da ara"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Kaydolduğunuzda Mention’ın «{{terms}}» ve «{{privacy}}» belgelerini kabul etmiş olursunuz."
+    },
     "signIn": {
       "createAccount": "Hesap oluştur",
       "valueProp": "Tek hesapla Mention'daki ve tüm fediverse'teki kişileri takip edin.",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "Hesap oluştur",
       "signIn": "Giriş yap",
-      "title": "Neler olduğunu kaçırma",
-      "subtitle": "Mention'daki insanlar her şeyi ilk öğrenenlerdir."
+      "title": "Neler olduğunu kaçırma"
     }
   },
   "welcome": {

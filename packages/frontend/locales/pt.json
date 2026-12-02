@@ -1222,6 +1222,7 @@
     "signOut": "Terminar sessão",
     "signOutMessage": "Tens a certeza de que queres terminar sessão?",
     "aboutMention": {
+      "legal": "Informações legais",
       "version": "Versão {{version}}",
       "build": "Compilação",
       "buildVersion": "Informação de compilação indisponível",
@@ -1597,6 +1598,10 @@
     "liveBadge": "EM DIRETO"
   },
   "common": {
+    "legal": {
+      "terms": "Termos de Serviço",
+      "privacy": "Política de Privacidade"
+    },
     "remove": "Remover",
     "tryAgain": "Tentar novamente",
     "loadMore": "Carregar mais",
@@ -1770,8 +1775,7 @@
   },
   "rightBar": {
     "about": "Acerca",
-    "privacy": "Privacidade",
-    "terms": "Termos",
+    "oxyTerms": "Termos da Oxy",
     "cookies": "Cookies"
   },
   "agora": {
@@ -3660,6 +3664,9 @@
     "placeholder": "Pesquisar no Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Ao se cadastrar, você concorda com os {{terms}} e a {{privacy}} do Mention."
+    },
     "signIn": {
       "createAccount": "Criar conta",
       "valueProp": "Siga pessoas no Mention e em todo o fediverso com uma única conta.",
@@ -3670,8 +3677,7 @@
     "banner": {
       "createAccount": "Criar conta",
       "signIn": "Iniciar sessão",
-      "title": "Não percas o que se passa",
-      "subtitle": "Quem está no Mention é o primeiro a saber."
+      "title": "Não percas o que se passa"
     }
   },
   "welcome": {

@@ -1202,6 +1202,7 @@
     "signOut": "Sign out",
     "signOutMessage": "Are you sure you want to sign out?",
     "aboutMention": {
+      "legal": "Legal",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Build info not available",
@@ -1577,6 +1578,10 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "legal": {
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy"
+    },
     "remove": "Remove",
     "tryAgain": "Try again",
     "loadMore": "Load more",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "About",
-    "privacy": "Privacy",
-    "terms": "Terms",
+    "oxyTerms": "Oxy Terms",
     "cookies": "Cookies"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "Search Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "By signing up, you agree to Mention’s {{terms}} and {{privacy}}."
+    },
     "signIn": {
       "createAccount": "Create account",
       "valueProp": "Follow people on Mention and across the fediverse, from one account.",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "Create account",
       "signIn": "Sign in",
-      "title": "Don’t miss what’s happening",
-      "subtitle": "People on Mention are the first to know."
+      "title": "Don’t miss what’s happening"
     }
   },
   "welcome": {

@@ -1222,6 +1222,7 @@
     "signOut": "Tanca la sessió",
     "signOutMessage": "Segur que vols tancar la sessió?",
     "aboutMention": {
+      "legal": "Informació legal",
       "version": "Versió {{version}}",
       "build": "Compilació",
       "buildVersion": "Informació de compilació no disponible",
@@ -1597,6 +1598,10 @@
     "liveBadge": "EN DIRECTE"
   },
   "common": {
+    "legal": {
+      "terms": "Condicions del servei",
+      "privacy": "Política de privadesa"
+    },
     "remove": "Elimina",
     "tryAgain": "Torna-ho a provar",
     "loadMore": "Carrega'n més",
@@ -1770,8 +1775,7 @@
   },
   "rightBar": {
     "about": "Quant a",
-    "privacy": "Privadesa",
-    "terms": "Condicions",
+    "oxyTerms": "Condicions d’Oxy",
     "cookies": "Galetes"
   },
   "agora": {
@@ -3660,6 +3664,9 @@
     "placeholder": "Cerca a Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "En registrar-te, acceptes les {{terms}} i la {{privacy}} de Mention."
+    },
     "signIn": {
       "createAccount": "Crea un compte",
       "valueProp": "Segueix gent a Mention i a tot el fedivers amb un sol compte.",
@@ -3670,8 +3677,7 @@
     "banner": {
       "createAccount": "Crea un compte",
       "signIn": "Inicia la sessió",
-      "title": "No et perdis el que està passant",
-      "subtitle": "La gent de Mention és la primera a assabentar-se'n."
+      "title": "No et perdis el que està passant"
     }
   },
   "welcome": {
