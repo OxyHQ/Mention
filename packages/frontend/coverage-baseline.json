@@ -886,7 +886,6 @@
     "components/feeds/LazyFeedBuilder.tsx": [6,2,4,5],
     "components/insights/InsightsDashboard.tsx": [66,46,32,60],
     "components/insights/InsightsView.tsx": [24,22,9,22],
-    "components/insights/LazyInsightsView.tsx": [2,0,1,2],
     "components/insights/WeeklyRecapContent.bloom": [44,97,21,36],
     "components/insights/insightsScreens.ts": [0,0,0,0],
     "components/insights/insightsSeries.ts": [51,22,7,45],

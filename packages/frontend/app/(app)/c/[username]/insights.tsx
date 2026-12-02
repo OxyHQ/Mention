@@ -10,7 +10,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
 
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import LazyInsightsView from '@/components/insights/LazyInsightsView';
+import { LazyInsightsView } from '@/components/insights/LazyInsightsView.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -116,7 +116,7 @@ export default function ChannelInsightsScreen() {
       }),
     );
   } else {
-    content = <LazyInsightsView accountId={channel.accountId} />;
+    content = toElement(LazyInsightsView({ accountId: channel.accountId }));
   }
 
   return (

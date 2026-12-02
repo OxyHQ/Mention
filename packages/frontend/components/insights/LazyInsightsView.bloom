@@ -1,0 +1,16 @@
+import lazy { InsightsView } from "./insightsScreens"
+import { InsightsSkeleton } from "@/components/loading/ContentSkeleton"
+
+/// The insights dashboard, served by `/insights` and `/c/<handle>/insights`.
+///
+/// Both routes draw it through this one boundary, so the dashboard loads with
+/// the insights chunk (`./insightsScreens`, shared with the post insights sheet
+/// and the weekly recap) the first time someone opens it, never with startup.
+public struct LazyInsightsView: View {
+  /// The account the numbers are about; absent means the signed-in viewer.
+  let accountId: String?
+
+  var body: some View {
+    Deferred { InsightsView(accountId: accountId) } placeholder: { InsightsSkeleton() }
+  }
+}

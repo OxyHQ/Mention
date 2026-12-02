@@ -11,10 +11,14 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 jest.mock('expo-font', () => ({ useFonts: () => [true, null], isLoaded: () => true }));
 jest.mock('@/components/SEO', () => ({ SEO: 'SEO' }));
-jest.mock('@/components/insights/LazyInsightsView', () => ({
-  __esModule: true,
-  default: 'LazyInsightsView',
-}));
+// The dashboard boundary is a Bloom view; it is drawn as a host here.
+jest.mock('@/components/insights/LazyInsightsView.bloom', () => {
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { Embed } = jest.requireActual<typeof import('@oxy.so/bloom-language/core')>(
+    '@oxy.so/bloom-language/core',
+  );
+  return { LazyInsightsView: () => Embed(createElement('LazyInsightsView')) };
+});
 // The screen's chrome is Bloom's own; it is drawn as a host here so its props can be read.
 jest.mock('@oxy.so/bloom/screen', () => {
   const { createElement } = jest.requireActual<typeof import('react')>('react');

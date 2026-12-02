@@ -1,5 +1,4 @@
 import { SEO } from "@/components/SEO"
-import { default as LazyInsightsView } from "@/components/insights/LazyInsightsView"
 import { Screen } from "@oxy.so/bloom/screen"
 
 /// The VIEWER's own insights.
@@ -21,7 +20,7 @@ public struct InsightsScreen: View {
           .presentation(.floating)
           .backLabel(String(localized: "common.back", defaultValue: "Back"))
           .inPage(),
-      ) { LazyInsightsView() }
+      ) { LazyInsightsView(accountId: nil) }
     }
   }
 }
