@@ -9,12 +9,14 @@ import TestRenderer, { act } from 'react-test-renderer';
 const mockLoad = jest.fn();
 jest.mock('./loadInsightsScreens', () => ({ loadInsightsScreens: () => mockLoad() }));
 
-const card =
-  (name: string) =>
-  ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => {
+function card(name: string) {
+  const Card = ({ children, ...props }: React.PropsWithChildren<Record<string, unknown>>) => {
     const React = require('react');
     return React.createElement(name, props, children);
   };
+  Card.displayName = name;
+  return Card;
+}
 const chunk = { LineChartCard: card('LineChartCard'), BarListCard: card('BarListCard') };
 
 function render(element: React.ReactElement) {
