@@ -80,7 +80,8 @@ jest.mock('@/components/Post/PostActions', () => ({ __esModule: true, default: (
 jest.mock('@/components/Post/CompactReplyComposer', () => ({ CompactReplyComposer: () => null }));
 jest.mock('@/components/common/VideoPlayer', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/common/LinkifiedText', () => ({
-  LinkifiedText: ({ text }: { text: string }) => text,
+  LinkifiedText: ({ text }: { text: string }) =>
+    jest.requireActual('@mention/shared-types/textEntities').toReaderText(text),
 }));
 jest.mock('@/lib/navigation/router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
