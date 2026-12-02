@@ -17,7 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import Feed from '@/components/Feed/Feed';
-import { PostReplyFooter } from './PostReplyFooter';
+import { PostReplyFooter } from './PostReplyFooter.bloom';
 import { CompactReplyComposer } from './LazyCompactReplyComposer';
 import { Screen, useScreenBack } from '@oxy.so/bloom/screen';
 import {
@@ -50,7 +50,7 @@ import { Admonition } from '@oxy.so/bloom/admonition';
 import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice.bloom';
 import { createLogger } from '@oxy.so/core/logger';
 import { getFollowingCachedPost } from '@/modules/mention-widgets';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 
 type PostDetailEntity = HydratedPost | Reply | Boost;
 
@@ -584,21 +584,26 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
       }
     />
   );
-  const replyFooter = user ? (
-    <PostReplyFooter>
-      {post && access.allowed && postAcceptsReplies(post) ? (
-        <CompactReplyComposer
-          key={`${user.id}:${composeReplyTargetId}`}
-          postId={composeReplyTargetId}
-          placeholder={
-            isPrivateMention(post)
-              ? t('privateMentions.replyPlaceholder', { defaultValue: 'Reply privately' })
-              : t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
-          }
-        />
-      ) : undefined}
-    </PostReplyFooter>
-  ) : undefined;
+  const replyFooter = user
+    ? toElement(
+        PostReplyFooter({
+          children:
+            post && access.allowed && postAcceptsReplies(post)
+              ? Embed(
+                  <CompactReplyComposer
+                    key={`${user.id}:${composeReplyTargetId}`}
+                    postId={composeReplyTargetId}
+                    placeholder={
+                      isPrivateMention(post)
+                        ? t('privateMentions.replyPlaceholder', { defaultValue: 'Reply privately' })
+                        : t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
+                    }
+                  />,
+                )
+              : undefined,
+        }),
+      )
+    : undefined;
   if (access.failed) {
     return (
       <Screen
