@@ -10,7 +10,6 @@ import { useDraftsList, type DraftListItem } from "@/hooks/useDraftsList"
 import { confirmDialog } from "@/utils/alerts"
 import { DraftConflictError } from "@/utils/draftSession"
 import { type HydratedPost } from "@mention/shared-types"
-import { toast } from "@oxy.so/bloom/toast"
 import { getNormalizedUserHandle } from "@oxy.so/core"
 import { createLogger } from "@oxy.so/core/logger"
 

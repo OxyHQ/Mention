@@ -4,7 +4,6 @@ import { useSettingsRouter as useRouter } from "@/context/MentionSettingsContext
 import { confirmDialog } from "@/utils/alerts"
 import { api } from "@/utils/api"
 import { localFederatedHandle } from "@/utils/localFederatedHandle"
-import { toast } from "@oxy.so/bloom/toast"
 import { createLogger } from "@oxy.so/core/logger"
 import { useAuth } from "@oxy.so/services/ui/client"
 
