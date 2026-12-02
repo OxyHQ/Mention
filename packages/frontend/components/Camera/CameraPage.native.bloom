@@ -1,5 +1,4 @@
 import { CameraCapture } from "@/components/Camera/CameraCapture"
-import { CaptureReview } from "@/components/Camera/CaptureReview"
 import { useCaptureUpload, type LocalCapture } from "@/components/Camera/useCaptureUpload"
 import { useMentionPlusFeatures } from "@/hooks/useMentionPlusFeatures"
 import { usePublicationContinuation } from "@/hooks/usePublicationContinuation"
