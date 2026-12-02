@@ -8,6 +8,10 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionLive"]),
+    // `MentionLive`: who is live in a Syra room (`LivePresenceStore.shared`: each live user's room and
+    // whether anything on screen reads it), pure Bloom for the web and Android;
+    // `stores/livePresenceStore.ts` is its TS facade.
+    .module("MentionLive"),
   ]
 )
