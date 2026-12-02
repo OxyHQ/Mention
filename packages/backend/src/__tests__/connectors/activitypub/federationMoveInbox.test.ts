@@ -3,7 +3,7 @@ import { createSign, generateKeyPairSync } from 'node:crypto';
 import { signRequest } from '@oxy.so/federation';
 import express from 'express';
 import request from 'supertest';
-import { federationMoveInbox } from '../../../connectors/activitypub/routes/federationMoveInbox';
+import { federationMoveInboxRouter } from '../../../connectors/activitypub/routes/federationMoveInbox';
 
 const actor = 'https://sandbox.example/users/follower';
 const keyId = `${actor}#main-key`;
@@ -17,9 +17,9 @@ function harness(accountId: string | null = 'qa-id') {
   const processFollow = mock(async () => undefined);
   const app = express();
   app.use(express.json({ type: 'application/activity+json' }));
-  app.post(
-    '/ap/users/:username/inbox',
-    federationMoveInbox({
+  app.use(
+    '/ap',
+    federationMoveInboxRouter({
       enabled: true,
       resolveMovingAccount,
       processFollow,
@@ -55,7 +55,9 @@ function harness(accountId: string | null = 'qa-id') {
 describe('the destination migration inbox', () => {
   it('handles a verified Follow and a verified Undo that addresses the same actor', async () => {
     const { post, resolveMovingAccount, processFollow } = harness();
-    expect((await post(follow)).status).toBe(202);
+    const response = await post(follow);
+    expect(response.status).toBe(202);
+    expect(response.headers['ratelimit-limit']).toBe('120');
     const undo = { type: 'Undo', id: `${actor}/undo/1`, actor, object: follow };
     expect((await post(undo)).status).toBe(202);
     expect(resolveMovingAccount).toHaveBeenCalledWith('qa', target);

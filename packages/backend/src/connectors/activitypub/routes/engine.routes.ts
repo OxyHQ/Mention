@@ -40,7 +40,7 @@ import { isErasedActorHandle } from '../../../services/accounts/accountErasure/e
 import { instanceActorPageRedirect } from './instanceActorPage';
 import { hasFederationMoveIntent } from '../../../services/federation/federationMoveIntent';
 import { MENTION_MOVE_DESTINATION, MENTION_MOVE_SOURCE } from '../federationMoveFollow';
-import { federationMoveInbox } from './federationMoveInbox';
+import { federationMoveInboxRouter } from './federationMoveInbox';
 
 /**
  * Mention's binding of the shared `@oxy.so/federation` webfinger + actor + inbox
@@ -243,7 +243,7 @@ const moveIdentity =
   config.federation.actorDomain === MENTION_MOVE_DESTINATION &&
   config.federation.alsoKnownAsDomain === MENTION_MOVE_SOURCE;
 
-const moveInbox = federationMoveInbox({
+const moveInbox = federationMoveInboxRouter({
   enabled: FEDERATION_ENABLED,
   fetchPublicKey: (keyId, options) => actorService.fetchPublicKey(keyId, options),
   async resolveMovingAccount(username, target) {
@@ -288,9 +288,7 @@ export const actorRouter = Router()
       wantsActivityPub: (accept) => isActivityPubAccept(accept),
       homeUrl: `${config.web.origin}/`,
     }),
-  )
-  .post(['/users/:username/inbox', '/inbox'], (req, res, next) => {
-    if (moveIdentity) return moveInbox(req, res, next);
-    next();
-  })
-  .use(answerRefusedDeliveries, engineActorRouter);
+  );
+
+if (moveIdentity) actorRouter.use(moveInbox);
+actorRouter.use(answerRefusedDeliveries, engineActorRouter);

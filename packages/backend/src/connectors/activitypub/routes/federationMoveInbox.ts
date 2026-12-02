@@ -1,5 +1,8 @@
 import { verifyHttpSignature, type FetchPublicKey } from '@oxy.so/federation';
-import type { Request, RequestHandler } from 'express';
+import { Router, type Request, type RequestHandler } from 'express';
+import rateLimit from 'express-rate-limit';
+import { RedisStore } from '../../../middleware/rateLimitStore';
+import { hashedIpKey } from '../../../utils/ipKey';
 import { logger } from '../../../utils/logger';
 import { buildInboundSignaturePolicy } from '../inboundSignaturePolicy';
 import { MENTION_MOVE_DESTINATION, readMoveFollow } from '../federationMoveFollow';
@@ -9,7 +12,18 @@ const signaturePolicy = buildInboundSignaturePolicy({
   expectedHosts: [MENTION_MOVE_DESTINATION],
 });
 
-export function federationMoveInbox(deps: {
+// A Follow can fetch a remote key, write the follow edge, and wait on a
+// signed callback. Bound those requests before doing any of that work.
+const moveInboxRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:federation-move-inbox:', windowMs: 60_000 }),
+  windowMs: 60_000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req: Request) => hashedIpKey(req),
+});
+
+export function federationMoveInboxRouter(deps: {
   enabled: boolean;
   fetchPublicKey: FetchPublicKey;
   resolveMovingAccount(username: string, target: string): Promise<string | null>;
@@ -19,8 +33,8 @@ export function federationMoveInbox(deps: {
     verifiedActor: string,
     follow: NonNullable<ReturnType<typeof readMoveFollow>>,
   ): Promise<void>;
-}): RequestHandler {
-  return async (req, res) => {
+}): Router {
+  const inbox: RequestHandler = async (req, res) => {
     if (!deps.enabled) {
       res.sendStatus(404);
       return;
@@ -61,4 +75,5 @@ export function federationMoveInbox(deps: {
       res.set('Retry-After', '60').sendStatus(503);
     }
   };
+  return Router().post(['/users/:username/inbox', '/inbox'], moveInboxRateLimiter, inbox);
 }
