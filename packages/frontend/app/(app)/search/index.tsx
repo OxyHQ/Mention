@@ -1,5 +1,5 @@
 import { handleKey } from '@mention/shared-types/handle';
-import { SEARCH_OVERVIEW_LANE_LIMIT } from '@mention/shared-types';
+import { SEARCH_OVERVIEW_LANE_LIMIT } from '@mention/shared-types/search';
 import { useDebouncedCallback } from '@oxy.so/bloom/hooks';
 import { tokens, useSurfaceFill } from '@oxy.so/bloom/styles';
 import { FeedSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
