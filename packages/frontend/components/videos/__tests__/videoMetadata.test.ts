@@ -27,6 +27,26 @@ it('shows relative publication times for recent videos and an absolute date for 
   }
 });
 
+it('falls back to the compact post-header label where Intl has no RelativeTimeFormat (Hermes)', () => {
+  // After the fake clock: it installs its own copy of Intl.
+  jest.useFakeTimers({ now: new Date('2025-02-04T12:00:00Z') });
+  const intl = Intl as { RelativeTimeFormat?: typeof Intl.RelativeTimeFormat };
+  const { RelativeTimeFormat } = intl;
+  delete intl.RelativeTimeFormat;
+  try {
+    expect(videoPublicationDate('2025-02-04T12:00:00Z', 'en').relative).toBe('now');
+    expect(videoPublicationDate('2025-02-04T09:00:00Z', 'en').relative).toBe('3h');
+    expect(videoPublicationDate('2025-01-04T12:00:00Z', 'en').relative).toBe('1mo');
+    expect(videoPublicationDate('2024-01-04T12:00:00Z', 'en')).toEqual({
+      relative: 'January 4, 2024',
+      absolute: 'January 4, 2024',
+    });
+  } finally {
+    intl.RelativeTimeFormat = RelativeTimeFormat;
+    jest.useRealTimers();
+  }
+});
+
 it('provides localized counts only when the video has a view count', () => {
   const translate = jest.fn(
     (_: string, options: { formattedCount: string }) => options.formattedCount,
