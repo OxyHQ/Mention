@@ -87,6 +87,7 @@ describe('preset definitions include Phase 2b signals', () => {
       ...forYouIds.filter((id) => id !== 'activitySubscriptionBoost' && id !== 'promotion'),
       'portraitBoost',
     ]);
+    expect(forYouIds).toContain('weightedTopicAffinity');
     expect(forYouIds).toContain('activitySubscriptionBoost');
     expect(videoIds).not.toContain('activitySubscriptionBoost');
     expect(videoIds).not.toContain('promotion');

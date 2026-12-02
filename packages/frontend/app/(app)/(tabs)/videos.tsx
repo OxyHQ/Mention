@@ -345,6 +345,7 @@ interface VideoItemProps {
   // The signed-in viewer's id — hides the on-video follow button on the
   // author's own video.
   viewerId?: string;
+  clipPlaybackFeed?: VideoFeedTab;
   // PiP session plumbing, forwarded to the surface (see ActiveVideoSurfaceProps).
   ownsSession: boolean;
   sessionActive: boolean;
@@ -488,6 +489,7 @@ const ReelSurface: React.FC<
   onPosterError,
   onPosterShape,
   initialDurationSec,
+  clipPlayback,
   intrinsicSize,
   isActive,
   onBufferAhead,
@@ -539,6 +541,7 @@ const ReelSurface: React.FC<
     fallbackVideoUrl,
     posterUrl,
     initialDurationSec,
+    clipPlayback,
     intrinsicSize,
     isActive,
     onBufferAhead,
@@ -819,6 +822,7 @@ const VideoItem = memo<VideoItemProps>(
     wideSlideWidth,
     nearBackdrop,
     viewerId,
+    clipPlaybackFeed,
     ownsSession,
     sessionActive,
     sessionSource,
@@ -947,6 +951,11 @@ const VideoItem = memo<VideoItemProps>(
               onPosterError={handlePosterError}
               onPosterShape={handlePosterShape}
               initialDurationSec={item.durationSec}
+              clipPlayback={
+                viewerId && clipPlaybackFeed && item.user?.id !== viewerId
+                  ? { viewerId, feedDescriptor: clipPlaybackFeed }
+                  : undefined
+              }
               intrinsicSize={item.intrinsicSize}
               isActive={isActive}
               onBufferAhead={onBufferAhead}
@@ -1739,7 +1748,7 @@ export default function VideosScreen() {
   }, [loadMutedState]);
 
   const activeVideoPost = posts[currentVisibleIndex];
-  usePublishVideoSuggestions(activeVideoPost, Platform.OS === 'web' && isFocused && !inDeck);
+  usePublishVideoSuggestions(activeVideoPost?.id, Platform.OS === 'web' && isFocused && !inDeck);
   // Replies a viewer opened stay with the video that is playing.
   const followReplies = repliesPanel?.followReplies;
   const activeVideoPostId = activeVideoPost?.id;
@@ -1841,6 +1850,7 @@ export default function VideosScreen() {
     viewerId,
     canReportImpressions: canUsePrivateApi,
   });
+  const clipPlaybackFeed = canUsePrivateApi ? activeFeed : undefined;
 
   const renderVideoItem = useCallback(
     ({ item, index }: { item: VideoPost; index: number }) => (
@@ -1875,6 +1885,7 @@ export default function VideosScreen() {
         wideSlideWidth={wideSlideWidth}
         nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
         viewerId={viewerId}
+        clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
         ownsSession={item.id === pipOwnerId}
         sessionActive={pipOwnerId !== null}
         sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
@@ -1902,6 +1913,8 @@ export default function VideosScreen() {
       WINDOW_HEIGHT,
       wideSlideWidth,
       viewerId,
+      targetPostId,
+      clipPlaybackFeed,
       pipOwnerId,
       sessionSource,
       startPipSession,
@@ -2017,6 +2030,7 @@ export default function VideosScreen() {
                       wideSlideWidth={wideSlideWidth}
                       nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
                       viewerId={viewerId}
+                      clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
                       ownsSession={item.id === pipOwnerId}
                       sessionActive={pipOwnerId !== null}
                       sessionSource={item.id === pipOwnerId ? sessionSource : undefined}

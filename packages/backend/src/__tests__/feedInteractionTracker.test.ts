@@ -53,6 +53,7 @@ vi.mock('../services/feed/UserPreferenceService', () => ({
 import { eq } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { feedInteractions } from '../db/schema/feeds';
+import { metrics } from '../utils/metrics';
 import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 import {
   applyImpressionSignals,
@@ -165,6 +166,55 @@ describe('applyImpressionSignals', () => {
   });
 
   describe('a batch', () => {
+    it('records Clips outcomes without persisting or learning from a playback summary', async () => {
+      const playbackViewer = scope.user('playback-viewer');
+      const labels = { surface: 'clips', descriptor: 'videos', duration_band: 'under_15s' };
+      const qualified = { ...labels, outcome: 'qualified_play' };
+      const early = { ...labels, outcome: 'early_abandon' };
+      const completion = { ...labels, outcome: 'completion' };
+      const counter = (event: typeof qualified) =>
+        metrics.getCounter('feed_video_playback_total', event);
+      const prior = [counter(qualified), counter(early), counter(completion)];
+
+      const result = await trackFeedInteractions([
+        {
+          event: 'video_playback',
+          surface: 'clips',
+          feedDescriptor: 'videos',
+          userId: playbackViewer,
+          timestamp: new Date(),
+          playedMs: 950,
+          activeMs: 475,
+          mediaDurationMs: 1000,
+          swipedAway: true,
+        },
+        {
+          event: 'video_playback',
+          surface: 'clips',
+          feedDescriptor: 'videos',
+          userId: playbackViewer,
+          timestamp: new Date(),
+          playedMs: 500,
+          activeMs: 500,
+          mediaDurationMs: 7000,
+          swipedAway: true,
+        },
+      ]);
+
+      expect(result).toEqual([null, null]);
+      expect([counter(qualified), counter(early), counter(completion)]).toEqual(
+        prior.map((n) => n + 1),
+      );
+      expect(recordDedupedView).not.toHaveBeenCalled();
+      expect(recordDwell).not.toHaveBeenCalled();
+      expect(recordInteractions).not.toHaveBeenCalled();
+      const rows = await getDb()
+        .select()
+        .from(feedInteractions)
+        .where(eq(feedInteractions.userId, playbackViewer));
+      expect(rows).toEqual([]);
+    });
+
     it("applies the viewer's signals in ONE preference write, in the order observed", async () => {
       const first = await seedPost(scope, { oxyUserId: AUTHOR });
       const second = await seedPost(scope, { oxyUserId: AUTHOR });

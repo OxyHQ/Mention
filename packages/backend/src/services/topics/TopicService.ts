@@ -80,6 +80,10 @@ class TopicService {
 
   // --- Topic Identity (proxied to Oxy API) ---
 
+  /**
+   * The registry topic each name means, keyed by the name exactly as asked. The
+   * topic's own name may differ (casing, accents, an alias, a merged topic).
+   */
   async resolveNames(
     names: Array<{ name: string; type: TopicType }>,
   ): Promise<Map<string, TopicData>> {
@@ -87,8 +91,13 @@ class TopicService {
 
     try {
       const oxy = getServiceOxyClient();
-      const topics = await oxy.topics.resolveNames(names);
-      return new Map(topics.map((t) => [t.name, t]));
+      const topics = await oxy.topics.resolveEach(names);
+      return new Map(
+        names.flatMap(({ name }, index) => {
+          const topic = topics[index];
+          return topic ? [[name, topic] as const] : [];
+        }),
+      );
     } catch (error) {
       logger.error('[TopicService] Failed to resolve topic names via Oxy API:', error);
       return new Map();
@@ -354,6 +363,7 @@ Return ONLY valid JSON.`;
       if (unenriched.length === 0) return 0;
 
       const names = unenriched.map((t) => t.name);
+      const slugByName = new Map(unenriched.map((t) => [t.name.toLowerCase(), t.slug]));
 
       const rawResult = await inferenceJSON<unknown>(
         [
@@ -376,6 +386,9 @@ Return ONLY valid JSON.`;
       let enrichedCount = 0;
 
       for (const enrichment of enrichments) {
+        // The model may answer for a name it was not asked about.
+        const slug = slugByName.get(enrichment.name.toLowerCase());
+        if (!slug) continue;
         try {
           const updateData: {
             description?: string;
@@ -387,7 +400,7 @@ Return ONLY valid JSON.`;
             updateData.translations = enrichment.translations;
           }
 
-          await oxy.topics.update(enrichment.name.toLowerCase(), updateData);
+          await oxy.topics.update(slug, updateData);
           enrichedCount++;
         } catch (err) {
           logger.warn(`[TopicService] Failed to update topic "${enrichment.name}" via Oxy:`, err);

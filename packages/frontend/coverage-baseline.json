@@ -139,6 +139,7 @@
     "hooks/useUnreadCount.ts": {"statements":[14,17],"branches":[5,8],"functions":[5,6],"lines":[12,14]},
     "hooks/useVideoFeed.ts": {"statements":[114,115],"branches":[68,79],"functions":[35,35],"lines":[91,91]},
     "hooks/useVideoPipSession.ts": {"statements":[32,33],"branches":[27,28],"functions":[10,10],"lines":[26,26]},
+    "hooks/useVideoPlaybackMetrics.ts": {"statements":[57,67],"branches":[40,54],"functions":[14,18],"lines":[50,55]},
     "hooks/useViewerFollowing.ts": {"statements":[0,15],"branches":[0,8],"functions":[0,3],"lines":[0,14]},
     "hooks/useViewerSettings.ts": {"statements":[17,19],"branches":[2,2],"functions":[4,4],"lines":[16,18]},
     "hooks/useVisibleReference.ts": {"statements":[7,7],"branches":[2,2],"functions":[5,5],"lines":[5,5]},
@@ -374,6 +375,7 @@
     "utils/userEnrichment.ts": {"statements":[21,21],"branches":[6,6],"functions":[13,13],"lines":[16,16]},
     "utils/userPlaceholderColor.ts": {"statements":[2,2],"branches":[4,4],"functions":[1,1],"lines":[2,2]},
     "utils/video-feed-pagination.ts": {"statements":[12,12],"branches":[10,10],"functions":[1,1],"lines":[8,8]},
+    "utils/videoPlaybackMeasurement.ts": {"statements":[40,41],"branches":[37,40],"functions":[7,7],"lines":[37,37]},
     "utils/videoSource.ts": {"statements":[13,13],"branches":[8,8],"functions":[1,1],"lines":[11,11]},
     "utils/webUrl.ts": {"statements":[1,1],"branches":[0,0],"functions":[1,1],"lines":[1,1]}
   },
