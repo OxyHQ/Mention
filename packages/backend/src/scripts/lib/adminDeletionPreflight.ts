@@ -26,6 +26,7 @@ import {
   muteWords,
   mutes,
   pokes,
+  postOriginEngagement,
   postSubscriptions,
 } from '../../db/schema/engagement';
 import {
@@ -60,6 +61,7 @@ import {
   postRecentRepliers,
 } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
+import { postQuality, qualitySignals } from '../../db/schema/quality';
 import { postEvaluations } from '../../db/schema/postEvaluations';
 import { laneMutes, lanes } from '../../db/schema/channels';
 import { mcpConnections } from '../../db/schema/mcp';
@@ -188,9 +190,23 @@ export const POST_REFERENCE_PROBE_NAMES = [
   'likes.post_id',
   'bookmarks.post_id',
   'post_corrections.post_id',
+  'post_origin_engagement.post_id',
+  'post_quality.post_id',
+  'quality_signals.post_id',
 ] as const;
 
 export type PostReferenceProbeName = (typeof POST_REFERENCE_PROBE_NAMES)[number];
+
+/**
+ * The references that only describe the post (its network's totals, what was
+ * judged and said about it) and cascade with it, so any caller that has decided a
+ * post goes has decided they go too.
+ */
+export const POST_DESCRIPTION_REFERENCES = [
+  'post_origin_engagement.post_id',
+  'post_quality.post_id',
+  'quality_signals.post_id',
+] as const satisfies readonly PostReferenceProbeName[];
 
 /** What a caller's own cascade covers, so the preflight can stop demanding it. */
 export interface PostDeletionAcknowledgements {
@@ -312,6 +328,16 @@ function buildPostReferenceProbes(
       anyRow(bookmarks, bookmarks.id, inArray(bookmarks.postId, idStrings)),
     'post_corrections.post_id': () =>
       anyRow(postCorrections, postCorrections.id, inArray(postCorrections.postId, idStrings)),
+    'post_origin_engagement.post_id': () =>
+      anyRow(
+        postOriginEngagement,
+        postOriginEngagement.postId,
+        inArray(postOriginEngagement.postId, idStrings),
+      ),
+    'post_quality.post_id': () =>
+      anyRow(postQuality, postQuality.postId, inArray(postQuality.postId, idStrings)),
+    'quality_signals.post_id': () =>
+      anyRow(qualitySignals, qualitySignals.id, inArray(qualitySignals.postId, idStrings)),
   };
 }
 
@@ -346,13 +372,28 @@ export async function assertPostsSafeToDelete(
   // The post graph is checked ALWAYS, and is the one probe no cascade may
   // acknowledge away — only `allowDanglingReplyReferences` narrows it, and only
   // ever to leave `repost_of` covered.
+  //
+  // One probe per reference column, not one `or()` across them: "a post outside
+  // the batch whose repost_of OR quote_of OR parent OR thread is in it" is the
+  // same question as "is there such a post for ANY one column", but only the
+  // per-column form reaches each column's index. Asked as one `or()` under
+  // `limit 1`, the planner walked `posts` in order hoping to stop early, and for
+  // the usual answer — nothing references the batch — read all of it:
+  // ~20 s per 500-post batch of `pruneFederatedRetention` on production
+  // (2026-11-29), against 9 ms per column (production EXPLAIN). It stops at the
+  // first column that finds a reference.
+  const outsideTheBatch = notInArray(posts.id, idStrings);
   const probes: ReferenceProbe[] = [
     {
       name: options.allowDanglingReplyReferences
         ? 'posts.repost_of'
         : 'posts.repost_of/quote_of/parent_post_id/thread_id',
-      hasReference: () =>
-        postExists(and(notInArray(posts.id, idStrings), or(...danglingReferences))),
+      hasReference: async () => {
+        for (const reference of danglingReferences) {
+          if (await postExists(and(outsideTheBatch, reference))) return true;
+        }
+        return false;
+      },
     },
   ];
 

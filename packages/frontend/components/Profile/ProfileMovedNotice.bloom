@@ -1,0 +1,44 @@
+import { profileBasePath } from "./profileRoute"
+import { useRouter } from "@/lib/navigation/router"
+import { type RemoteProfileMove } from "@mention/shared-types/profile"
+import { useTheme } from "@oxy.so/bloom/theme"
+
+/// "This account has moved to @new@server" on a federated profile whose owner
+/// announced a verified `Move` to another server — the notice Mastodon shows on a
+/// moved account. Tapping it opens the new account's profile here.
+public struct ProfileMovedNotice: View {
+  let movedTo: RemoteProfileMove
+  let router = useRouter()
+  let theme = useTheme()
+  let label = String(
+    localized: "profile.movedTo",
+    args: ["handle": "\(movedTo.handle)"],
+    defaultValue: "This account has moved to @{handle}",
+  )
+
+  var body: some View {
+    HStack {
+      VStack {
+        RawText(label)
+        .foregroundStyle(.foreground)
+        .font("14")
+        .leading("20px")
+        .weight(.medium)
+        .lineLimit(2)
+      }
+      .flex("1")
+      Icon(.arrowRight).size(.sm).foregroundStyle(.muted)
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .background(.mutedFill)
+    .corner(.md)
+    .align(.center)
+    .spacing(.sm)
+    .margin(.top, .xs)
+    .margin(.bottom, .sm)
+    .role(.link)
+    .label(label)
+    .onPress { router.push(profileBasePath("person", movedTo.handle)) }
+  }
+}

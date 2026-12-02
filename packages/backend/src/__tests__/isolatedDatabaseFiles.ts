@@ -91,10 +91,39 @@ export interface IsolatedDatabaseFile {
 
 export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
   {
+    path: 'src/__tests__/services/topicObservationReporter.test.ts',
+    jobEntryPoint: 'TopicObservationReporter',
+    reason:
+      'Reads the LATEST trend batch of the whole table, and replaces the table to seed it, so ' +
+      'a shared database would exchange batches between this file and the trending suites.',
+  },
+  {
+    path: 'src/__tests__/scripts/reportFollowDivergence.test.ts',
+    jobEntryPoint: 'reportFollowDivergence',
+    reason:
+      'Counts every outbound follow row in the database against Oxy, so another ' +
+      "file's follows would be part of the counts this file asserts.",
+  },
+  {
+    path: 'src/__tests__/scripts/pruneFederatedRetention.test.ts',
+    jobEntryPoint: 'pruneFederatedRetention',
+    reason:
+      'Walks every old public post and deletes the federated ones nothing references, and ' +
+      'drains the table-wide follow-edge expiry; it truncates its tables between tests.',
+  },
+  {
     path: 'src/__tests__/services/membershipMediaDrafts.test.ts',
     jobEntryPoint: 'expireMembershipMediaDrafts',
     reason:
       'Expires unattached upload drafts globally; concurrent unrelated fixture uploads must not enter its deletion candidates.',
+  },
+  {
+    path: 'src/__tests__/scripts/backfillPostEngagementRanks.test.ts',
+    jobEntryPoint: 'backfillPostEngagementRanks',
+    reason:
+      'Walks every post by id and copies or repairs post_engagement_ranks for every listed one, so ' +
+      "another file's posts are in its ranges, and its repair would remove the stale side rows " +
+      '`popularEngagementBands.test.ts` writes on purpose.',
   },
   {
     path: 'src/__tests__/scripts/backfillPostHashtags.test.ts',
@@ -327,6 +356,13 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
       "`outbox_backfill_*` columns of whatever it selected, another file's actors included.",
   },
   {
+    path: 'src/__tests__/services/federation/followReopensBackfill.db.test.ts',
+    jobEntryPoint: 'syncRecentOutboxBackfills',
+    reason:
+      'Walks the next due actors of `federated_actors`, followed or not, and writes the ' +
+      "`outbox_backfill_*` columns of whatever it selected, another file's actors included.",
+  },
+  {
     path: 'src/__tests__/connectors/remoteGraphMirror.test.ts',
     jobEntryPoint: 'syncRemoteGraphMirror',
     reason:
@@ -510,6 +546,13 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
     reason:
       'Counts distinct authors and posts across the whole `posts` table; its exact author and ' +
       "post counts include any row another file's fixture inserted.",
+  },
+  {
+    path: 'src/__tests__/qualityStore.db.test.ts',
+    jobEntryPoint: 'AccountQualityReviewJob',
+    reason:
+      'Reads again, rewrites and removes whichever account notes are oldest and due in the ' +
+      "whole table, and counts the rows left, so another file's notes would move both.",
   },
 ];
 

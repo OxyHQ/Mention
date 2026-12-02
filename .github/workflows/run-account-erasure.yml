@@ -9,6 +9,10 @@ name: Run account erasure (one Oxy account, by hand)
 # `operator:<oxy user id>` row in `account_erasures` and runs the SAME erasure an
 # Oxy event runs. A re-run resumes that row.
 #
+# It is also how an erasure that reached the retry ceiling (the
+# `account_erasure_stuck` alarm) is resumed: when the account already has
+# unfinished rows, a live run resumes those, past their backoff and the ceiling.
+#
 # WHY IT IS SHAPED LIKE ITS SIBLINGS (`run-quoted-posts-backfill.yml`):
 # the database is on a private VPC address, so the script runs as an ECS one-shot
 # inside the VPC, reusing the live service's task definition; and it runs code
@@ -99,7 +103,7 @@ jobs:
         run: bash .github/scripts/require-current-main.sh
 
       - name: Configure AWS credentials (OIDC, no stored keys)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}

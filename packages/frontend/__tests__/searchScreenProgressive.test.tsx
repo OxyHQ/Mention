@@ -104,6 +104,7 @@ jest.mock('@/stores/trendsStore', () => {
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: new Proxy({}, { get: () => '#000' }) }),
 }));
 
@@ -177,7 +178,7 @@ jest.mock('@/components/search/PostSearchFilterChips', () => ({
   PostSearchFilterChips: () => null,
 }));
 jest.mock('@/components/Error', () => ({ Error: mockStub('error') }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: mockStub('empty') }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: mockStub('empty') }));
 jest.mock('@/components/trending/TrendItemRow', () => ({ TrendItemRow: mockStub('trend') }));
 jest.mock('@/components/search/ExternalActorFollowButton', () => ({
   ExternalActorFollowButton: mockStub('follow'),

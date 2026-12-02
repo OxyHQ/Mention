@@ -120,6 +120,9 @@ private const val FIELD_DISPLAY_NAME = "displayName"
 private const val FIELD_USERNAME = "username"
 private const val FIELD_AVATAR = "avatar"
 private const val FIELD_HYDRATED = "hydrated"
+private const val FIELD_METADATA = "metadata"
+private const val FIELD_IS_SENSITIVE = "isSensitive"
+private const val FIELD_SPOILER_TEXT = "spoilerText"
 
 /**
  * Read `GET /feed/mtn?descriptor=explore`.
@@ -227,19 +230,30 @@ internal fun preferPostsWithPictures(posts: List<WidgetPost>, limit: Int): List<
     return (withPicture + withoutPicture).take(limit)
 }
 
+/**
+ * A home screen has no way to cover a warned post (flagged sensitive, or carrying a
+ * content warning), so its card gets no picture, and a content warning stands for its
+ * words. The running app applies the same rule before its handoff (`feedWidgetSync.ts`).
+ */
 private fun readPost(post: JSONObject, retainHydrated: Boolean): WidgetPost? {
     val user = post.optJSONObject(FIELD_USER) ?: return null
+    val metadata = post.optJSONObject(FIELD_METADATA)
+    val warning = metadata?.optString(FIELD_SPOILER_TEXT).orEmpty().trim()
+    val warned = warning.isNotEmpty() || metadata?.optBoolean(FIELD_IS_SENSITIVE) == true
     val firstPreview = post.optJSONArray(FIELD_LINK_PREVIEWS)?.optJSONObject(0)
     val firstMedia = post.optJSONObject(FIELD_ATTACHMENTS)?.optJSONArray(FIELD_MEDIA)?.optJSONObject(0)
+    val shownMedia = firstMedia.takeUnless { warned }
 
     return buildWidgetPost(
         id = post.optString(FIELD_ID),
-        postText = post.optJSONObject(FIELD_CONTENT)?.optString(FIELD_TEXT).orEmpty(),
-        previewTitle = firstPreview?.optString(FIELD_TITLE).orEmpty(),
-        mediaThumbUrl = firstMedia?.optString(FIELD_THUMB_URL).orEmpty(),
-        mediaUrl = firstMedia?.optString(FIELD_URL).orEmpty(),
-        previewImageUrl = firstPreview?.optString(FIELD_IMAGE).orEmpty(),
-        imageAlt = firstMedia?.optString(FIELD_ALT).orEmpty(),
+        postText = warning.ifEmpty {
+            post.optJSONObject(FIELD_CONTENT)?.optString(FIELD_TEXT).orEmpty()
+        },
+        previewTitle = if (warning.isEmpty()) firstPreview?.optString(FIELD_TITLE).orEmpty() else "",
+        mediaThumbUrl = shownMedia?.optString(FIELD_THUMB_URL).orEmpty(),
+        mediaUrl = shownMedia?.optString(FIELD_URL).orEmpty(),
+        previewImageUrl = if (warned) "" else firstPreview?.optString(FIELD_IMAGE).orEmpty(),
+        imageAlt = shownMedia?.optString(FIELD_ALT).orEmpty(),
         authorName = user.optJSONObject(FIELD_NAME)?.optString(FIELD_DISPLAY_NAME).orEmpty(),
         authorHandle = user.optString(FIELD_USERNAME),
         authorAvatar = user.optString(FIELD_AVATAR),

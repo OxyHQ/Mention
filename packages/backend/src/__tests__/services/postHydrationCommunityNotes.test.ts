@@ -2,6 +2,7 @@ vi.mock('../../db/posts/postSafetyRepository', () => ({
   loadPostSafetyAssessments: vi.fn(async () => new Map()),
 }));
 import { adultSafetyFixture } from '../helpers/adultSafety';
+import { lookupManyOf } from '../helpers/oxyLookup';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { CachedUserSummary } from '../../services/accounts/userSummaryCache';
 
@@ -45,6 +46,7 @@ vi.mock('../../utils/oxyHelpers', () => ({
   getServiceOxyClient: () => ({
     safety: adultSafetyFixture(),
     getUsersByIds,
+    users: { lookupMany: lookupManyOf((ids: string[]) => getUsersByIds(ids)) },
     getClarityDocuments: vi.fn(async () => ({})),
     getFileDownloadUrl: (id: string) => `https://cdn.test/${id}`,
   }),
@@ -174,5 +176,45 @@ describe('PostHydrationService — community notes', () => {
 
     expect(hydrated?.id).toBe(POST_ID);
     expect(hydrated?.communityNote).toBeUndefined();
+  });
+
+  it('asks CrowdSource beside the author lookup, not after the whole hydration', async () => {
+    // The author lookup answers only once the notes were asked for (or after a
+    // second, so a regression fails instead of hanging). When the notes read
+    // waited for the whole hydration, as it did, it started after the lookup.
+    const order: string[] = [];
+    let notesAsked: () => void = () => undefined;
+    const asked = new Promise<void>((resolve) => {
+      notesAsked = resolve;
+    });
+    loadShownNotes.mockImplementation(async () => {
+      order.push('notes asked');
+      notesAsked();
+      return new Map([[POST_ID, note]]);
+    });
+    getUsersByIds.mockImplementation(async () => {
+      await Promise.race([asked, new Promise((resolve) => setTimeout(resolve, 1000))]);
+      order.push('authors answered');
+      return [
+        {
+          id: AUTHOR_OXY_ID,
+          username: 'author',
+          name: { displayName: 'Author' },
+          badges: [],
+          verified: false,
+        },
+      ];
+    });
+
+    const [hydrated] = await service.hydratePosts([makePostRow()], {
+      safetyRequester: { accessToken: 'test-viewer-session' },
+      viewerId: VIEWER_ID,
+      oxyClient: makeClient() as never,
+    });
+
+    expect(order).toEqual(['notes asked', 'authors answered']);
+    expect(loadShownNotes).toHaveBeenCalledTimes(1);
+    expect(loadShownNotes).toHaveBeenCalledWith([POST_ID]);
+    expect(hydrated.communityNote).toEqual(note);
   });
 });

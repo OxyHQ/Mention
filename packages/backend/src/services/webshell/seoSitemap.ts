@@ -1,5 +1,5 @@
 /**
- * The SEO sitemaps: `/sitemap.xml` and its 64 stable profile and post buckets.
+ * The SEO sitemaps: `/sitemap.xml` and its profile and post shards.
  *
  * ## Built in one pass, off the request path (#1160)
  *
@@ -19,7 +19,7 @@
  * Requests only READ that cache: no crawler, however
  * many URLs it asks for, can make this service query the database for a sitemap.
  *
- * A child sitemap that is not in the catalog is 404, never a build; an empty
+ * A child sitemap that is not in the catalog is 410, never a build; an empty
  * cache (a fresh deployment, a flushed Redis) is 503 with a Retry-After until
  * the leader's first build lands.
  */
@@ -30,6 +30,7 @@ import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
 import { getDb, getPostgresClient } from '../../db/postgres';
 import {
+  type FederatedVisibilityOptOuts,
   federatedSearchOptOutExists,
   findFederatedVisibilityOptOuts,
 } from '../../db/federation/actorRepository';
@@ -39,12 +40,30 @@ import { discoverySafeSql } from '../../mtn/feed/feedSafety';
 import { config } from '../../config';
 import { createCache } from '../../utils/cache';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
-import { canonicalProfilePath } from './webShellRenderer';
+import { resolveMediaRef } from '../../utils/mediaResolver';
+import { logger } from '../../utils/logger';
+import {
+  INDEXNOW_BASELINE_KEY,
+  type ListedUrls,
+  changedUrls,
+  parseUrlSet,
+  submitToIndexNow,
+} from './indexNow';
+import { canonicalProfilePath, isFederatedProfile } from './webShellRenderer';
 
 /** Safely below Google's 50,000-URL and 50 MB limits. */
 export const SITEMAP_URL_LIMIT = 40_000;
-/** Stable hash buckets keep new rows from reshuffling the whole sitemap catalog. */
-export const SITEMAP_BUCKET_COUNT = 64;
+/**
+ * One bucket. The post sitemaps list only Mention's OWN posts (a few thousand),
+ * and 64 hash buckets spread that over 64 child sitemaps of ~50 URLs; the
+ * profile sitemaps list only local accounts. A bucket pages at
+ * {@link SITEMAP_URL_LIMIT} URLs. Within a bucket rows are in id order, and
+ * post ids are UUIDv7 (time-ordered), so a new post lands on the LAST page and
+ * the earlier pages stay as they were — the stability the buckets were for.
+ */
+export const SITEMAP_BUCKET_COUNT = 1;
+/** Google reads at most 1,000 images per URL; a post has a handful. */
+const SITEMAP_IMAGES_PER_URL = 20;
 const OXY_BULK_BATCH_SIZE = 100;
 const OXY_BULK_CONCURRENCY = 2;
 /**
@@ -75,6 +94,11 @@ const sitemapCache = createCache({
   ttlSeconds: SITEMAP_TTL_SECONDS,
   staleAfterMs: SITEMAP_REFRESH_MS,
 });
+/**
+ * IndexNow's one piece of state, the baseline marker: kept for a year rather
+ * than the sitemaps' week, so it does not lapse and resubmit every URL.
+ */
+const indexNowState = createCache({ name: 'seoIndexNowState', ttlSeconds: 400 * 24 * 60 * 60 });
 const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
 
@@ -93,11 +117,19 @@ export type SitemapKind = 'profiles' | 'posts';
 interface SitemapUrl {
   loc: string;
   lastModified?: Date | string;
+  /** Absolute image URLs on the page (Google's image sitemap extension). */
+  images?: string[];
+}
+
+/** A child sitemap as the catalog lists it. */
+export interface SitemapCatalogShard extends SitemapShard {
+  /** The newest `lastmod` among its URLs: the index's `<lastmod>` for it. */
+  lastmod?: string;
 }
 
 export interface SitemapCatalog {
-  profiles: SitemapShard[];
-  posts: SitemapShard[];
+  profiles: SitemapCatalogShard[];
+  posts: SitemapCatalogShard[];
   /**
    * When the build that wrote this catalog finished. Absent on a catalog left
    * by the on-demand builder, which the job therefore treats as due.
@@ -132,8 +164,9 @@ export interface MentionProfileSeoPolicy {
  */
 export async function mentionProfileSeoPolicy(
   oxyUserId: string | undefined,
+  options: { federated?: boolean } = {},
 ): Promise<MentionProfileSeoPolicy> {
-  if (!oxyUserId) return { visible: true, indexable: true };
+  if (!oxyUserId) return { visible: true, indexable: !options.federated };
   const [[settings], federated] = await Promise.all([
     getDb()
       .select({
@@ -148,8 +181,29 @@ export async function mentionProfileSeoPolicy(
   const visible = (!settings || settings.visibility === 'public') && !federated?.requiresSignIn;
   return {
     visible,
-    indexable: visible && (!settings || settings.searchEngineIndexing) && !federated?.searchOptOut,
+    indexable:
+      visible &&
+      (!settings || settings.searchEngineIndexing) &&
+      originAllowsIndexing(Boolean(options.federated), federated),
   };
+}
+
+/**
+ * Whether an account's origin lets search engines index its Mention page — the
+ * ONE rule the profile page's robots and the profile sitemap share.
+ *
+ * A local account has no origin to opt out at. A federated account needs an
+ * actor row Mention holds (without one, nothing says the origin consented, and
+ * Mastodon reads silence as "no"), and none of its rows may opt out
+ * (`federatedSearchOptOutSql`: hidden from signed-out readers, not
+ * `discoverable`, or an ActivityPub actor that did not state `indexable: true`).
+ */
+export function originAllowsIndexing(
+  federated: boolean,
+  optOuts: FederatedVisibilityOptOuts | undefined,
+): boolean {
+  if (!optOuts) return !federated;
+  return !optOuts.requiresSignIn && !optOuts.searchOptOut;
 }
 
 /**
@@ -193,6 +247,20 @@ function publicSeoAuthorPost(): ReturnType<typeof and> {
   );
 }
 
+/**
+ * Mention's OWN post: neither an activity id nor an actor URI, the boundary
+ * nodeinfo counts by (`posts_local_kind_idx` is partial on exactly this, with
+ * public and published, so the sitemap reads walk that index).
+ *
+ * The post sitemaps list only these. A federated post is a copy of a page on
+ * another server, served `noindex,follow` with its origin's page as canonical
+ * (the web shell); ~10M of them would spend the crawl budget on other servers'
+ * content. Remote profiles are not listed either ({@link buildProfileSitemaps}).
+ */
+function localPost(): ReturnType<typeof and> {
+  return and(isNull(posts.federationActorUri), isNull(posts.federationActivityId));
+}
+
 /** A post that may be listed: an author's post (above) that is not behind a content warning. */
 function publicSeoPost(): ReturnType<typeof and> {
   return and(
@@ -225,13 +293,31 @@ function isoDate(value: Date | string | undefined): string | undefined {
 
 export function renderUrlSet(urls: SitemapUrl[]): string {
   if (urls.length > SITEMAP_URL_LIMIT) throw new Error('Sitemap URL limit exceeded');
+  const withImages = urls.some((url) => url.images?.length);
   const entries = urls
-    .map(({ loc, lastModified }) => {
+    .map(({ loc, lastModified, images }) => {
       const lastmod = isoDate(lastModified);
-      return `<url><loc>${xmlEscape(loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</url>`;
+      const imageTags = (images ?? [])
+        .slice(0, SITEMAP_IMAGES_PER_URL)
+        .map((image) => `<image:image><image:loc>${xmlEscape(image)}</image:loc></image:image>`)
+        .join('');
+      return `<url><loc>${xmlEscape(loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}${imageTags}</url>`;
     })
     .join('');
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries}</urlset>`;
+  const namespaces =
+    'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"' +
+    (withImages ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '');
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset ${namespaces}>${entries}</urlset>`;
+}
+
+/** The newest `lastmod` among some URLs, as the index states it for their child sitemap. */
+function newestLastmod(urls: readonly SitemapUrl[]): string | undefined {
+  let newest: string | undefined;
+  for (const url of urls) {
+    const lastmod = isoDate(url.lastModified);
+    if (lastmod && (!newest || lastmod > newest)) newest = lastmod;
+  }
+  return newest;
 }
 
 export function shardPath(kind: SitemapKind, shard: SitemapShard): string {
@@ -240,12 +326,18 @@ export function shardPath(kind: SitemapKind, shard: SitemapShard): string {
 }
 
 export function renderSitemapIndex(catalog: SitemapCatalog): string {
-  const urls = [
-    ...catalog.profiles.map((shard) => `${config.web.origin}${shardPath('profiles', shard)}`),
-    ...catalog.posts.map((shard) => `${config.web.origin}${shardPath('posts', shard)}`),
+  const entries = [
+    ...catalog.profiles.map((shard) => ({ path: shardPath('profiles', shard), shard })),
+    ...catalog.posts.map((shard) => ({ path: shardPath('posts', shard), shard })),
   ];
-  if (urls.length > 50_000) throw new Error('Sitemap index limit exceeded');
-  return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((loc) => `<sitemap><loc>${xmlEscape(loc)}</loc></sitemap>`).join('')}</sitemapindex>`;
+  if (entries.length > 50_000) throw new Error('Sitemap index limit exceeded');
+  const body = entries
+    .map(({ path, shard }) => {
+      const lastmod = isoDate(shard.lastmod);
+      return `<sitemap><loc>${xmlEscape(`${config.web.origin}${path}`)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</sitemap>`;
+    })
+    .join('');
+  return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</sitemapindex>`;
 }
 
 function shardKey(kind: SitemapKind, shard: SitemapShard): string {
@@ -330,8 +422,8 @@ function inCatalog(catalog: SitemapCatalog, kind: SitemapKind, shard: SitemapSha
 
 /**
  * One child sitemap, from the cache. A shard the catalog does not list is
- * `absent` — a crawler probing bucket/page numbers gets a cheap 404, never a
- * query.
+ * `absent`: retired (an earlier build's bucket or page) or never one. The route
+ * answers it 410, cheaply, never with a query.
  */
 export async function sitemapShard(
   kind: SitemapKind,
@@ -361,19 +453,31 @@ async function compressShard(urls: SitemapUrl[]): Promise<CompressedXml> {
   };
 }
 
+interface CompressedPage {
+  xml: CompressedXml;
+  lastmod?: string;
+}
+
 interface CompressedBucket {
   bucket: number;
   /** One compressed child sitemap per page of the bucket, in page order. */
-  pages: CompressedXml[];
+  pages: CompressedPage[];
 }
 
-/** Render and compress one bucket's URLs as as many pages as it needs. */
-async function compressBucket(bucket: number, urls: SitemapUrl[]): Promise<CompressedBucket> {
-  const pages: CompressedXml[] = [];
+/**
+ * Render and compress one bucket's URLs as as many pages as it needs, noting
+ * each URL and its `<lastmod>` in `listed` (what IndexNow compares).
+ */
+async function compressBucket(
+  bucket: number,
+  urls: SitemapUrl[],
+  listed: Map<string, string | undefined>,
+): Promise<CompressedBucket> {
+  for (const url of urls) listed.set(url.loc, isoDate(url.lastModified));
+  const pages: CompressedPage[] = [];
   for (let page = 0; page * SITEMAP_URL_LIMIT < urls.length; page += 1) {
-    pages.push(
-      await compressShard(urls.slice(page * SITEMAP_URL_LIMIT, (page + 1) * SITEMAP_URL_LIMIT)),
-    );
+    const slice = urls.slice(page * SITEMAP_URL_LIMIT, (page + 1) * SITEMAP_URL_LIMIT);
+    pages.push({ xml: await compressShard(slice), lastmod: newestLastmod(slice) });
   }
   return { bucket, pages };
 }
@@ -382,13 +486,13 @@ async function compressBucket(bucket: number, urls: SitemapUrl[]): Promise<Compr
 async function writeBuckets(
   kind: SitemapKind,
   buckets: readonly CompressedBucket[],
-): Promise<SitemapShard[]> {
-  const shards: SitemapShard[] = [];
+): Promise<SitemapCatalogShard[]> {
+  const shards: SitemapCatalogShard[] = [];
   for (const { bucket, pages } of buckets) {
-    for (const [page, value] of pages.entries()) {
+    for (const [page, { xml, lastmod }] of pages.entries()) {
       const shard = { bucket, page };
-      await sitemapCache.set(shardKey(kind, shard), value);
-      shards.push(shard);
+      await sitemapCache.set(shardKey(kind, shard), xml);
+      shards.push(lastmod ? { ...shard, lastmod } : shard);
     }
   }
   return shards;
@@ -401,21 +505,31 @@ interface ProfileRow {
 }
 
 /**
- * Every profile sitemap, from ONE grouped read of the eligible posts. Returns
- * the pages written and the authors Oxy resolved as publicly listable, which is
- * exactly the author set the post sitemaps may list.
+ * Every profile sitemap: Mention's own profiles, from ONE grouped read of the
+ * eligible LOCAL posts resolved through Oxy. Returns the pages written and the
+ * local authors Oxy resolved as publicly listable, which is exactly the author
+ * set the post sitemaps may list (they list local posts only).
+ *
+ * Remote profiles are not listed (owner, 2026-12-01). Their pages stay
+ * indexable with a self-canonical (`originAllowsIndexing`) and search engines
+ * reach them through links. Listed, they were 292,511 of the sitemap's 292,538
+ * profile URLs; search engines barely read those shards (Googlebot once and
+ * bingbot 7 times in 31 hours), and a crawler took 12,479 of them from the
+ * sitemap at 2026-12-01 03:23Z and fetched them in 2.5 minutes. The same
+ * boundary as federated posts (#2114).
  */
-async function buildProfileSitemaps(): Promise<{
-  pages: SitemapShard[];
+async function buildProfileSitemaps(listed: Map<string, string | undefined>): Promise<{
+  pages: SitemapCatalogShard[];
   listable: Set<string>;
   authors: number;
 }> {
   const bucket = stableBucket(posts.oxyUserId);
   const rows: ProfileRow[] = await getDb()
-    .select({ bucket, oxyUserId: posts.oxyUserId, lastModified: max(posts.updatedAt) })
+    // A profile page shows its newest posts, so it changed when one was published.
+    .select({ bucket, oxyUserId: posts.oxyUserId, lastModified: max(posts.createdAt) })
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
-    .where(publicSeoAuthorPost())
+    .where(and(publicSeoAuthorPost(), localPost()))
     .groupBy(posts.oxyUserId)
     .orderBy(asc(posts.oxyUserId));
 
@@ -424,7 +538,13 @@ async function buildProfileSitemaps(): Promise<{
   if (ids.length > 0 && users.length === 0) {
     throw new Error('Oxy returned no users for a non-empty author set');
   }
-  const userById = new Map(users.filter((user) => user.username).map((user) => [user.id, user]));
+  // Defensive: a local post's author is a local account, and a federated
+  // profile is never listed.
+  const userById = new Map(
+    users
+      .filter((user) => user.username && !isFederatedProfile(user))
+      .map((user) => [user.id, user]),
+  );
 
   const urlsByBucket = new Map<number, SitemapUrl[]>();
   for (const row of rows) {
@@ -433,24 +553,42 @@ async function buildProfileSitemaps(): Promise<{
     const urls = urlsByBucket.get(row.bucket) ?? [];
     urls.push({
       loc: `${config.web.origin}${canonicalProfilePath(user)}`,
-      lastModified: user.updatedAt ?? row.lastModified ?? undefined,
+      lastModified: newestLastmod([
+        { loc: '', lastModified: user.updatedAt ?? undefined },
+        { loc: '', lastModified: row.lastModified ?? undefined },
+      ]),
     });
     urlsByBucket.set(row.bucket, urls);
   }
 
   const buckets: CompressedBucket[] = [];
   for (const bucketId of [...urlsByBucket.keys()].sort((a, b) => a - b)) {
-    buckets.push(await compressBucket(bucketId, urlsByBucket.get(bucketId) ?? []));
+    buckets.push(await compressBucket(bucketId, urlsByBucket.get(bucketId) ?? [], listed));
   }
   const pages = await writeBuckets('profiles', buckets);
-  return { pages, listable: new Set(userById.keys()), authors: ids.length };
+  return {
+    pages,
+    listable: new Set(userById.keys()),
+    authors: ids.length,
+  };
 }
 
 interface PostStreamRow {
   bucket: number;
   id: string;
   oxy_user_id: string | null;
-  updated_at: Date | string | null;
+  /** When the page's content last changed: its creation, or its last edit. */
+  modified_at: Date | string | null;
+  /** The post's image media ids, in order (withheld ones excluded). */
+  image_refs: string[] | null;
+}
+
+/** A post's image media as absolute URLs, the way its page renders them. */
+function sitemapImageUrls(refs: readonly string[] | null): string[] | undefined {
+  const urls = (refs ?? [])
+    .map((ref) => resolveMediaRef(ref).url)
+    .filter((url) => /^https?:\/\//i.test(url));
+  return urls.length ? urls : undefined;
 }
 
 /**
@@ -466,20 +604,32 @@ interface PostStreamRow {
  */
 async function buildPostSitemaps(
   listable: Set<string>,
-): Promise<{ pages: SitemapShard[]; rows: number }> {
+  listed: Map<string, string | undefined>,
+): Promise<{ pages: SitemapCatalogShard[]; rows: number }> {
   const bucket = stableBucket(posts.id);
   const query = getDb()
     .select({
       bucket: sql<number>`${bucket}`.as('bucket'),
       id: posts.id,
       oxyUserId: posts.oxyUserId,
-      updatedAt: posts.updatedAt,
+      // `updated_at` moves on every like and counter write (and a 2026-10-20
+      // backfill stamped most rows), so it is not when the page changed. Google
+      // ignores a sitemap's lastmod once it proves inaccurate.
+      modifiedAt:
+        sql<string>`case when ${posts.isEdited} then ${posts.updatedAt} else ${posts.createdAt} end`.as(
+          'modified_at',
+        ),
+      imageRefs: sql<
+        string[] | null
+      >`(select array_agg(pm.media_id order by pm.position) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'image' and pm.withheld is null)`.as(
+        'image_refs',
+      ),
     })
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
     // A boost's page repeats its original and is `noindex`; the original is
-    // the URL to list.
-    .where(and(publicSeoPost(), isNull(posts.repostOf)))
+    // the URL to list. A federated post is a copy and is `noindex` too.
+    .where(and(publicSeoPost(), localPost(), isNull(posts.repostOf)))
     .orderBy(asc(bucket), asc(posts.id))
     .toSQL();
 
@@ -490,7 +640,7 @@ async function buildPostSitemaps(
 
   const flush = async (): Promise<void> => {
     if (currentBucket !== null && urls.length > 0) {
-      buckets.push(await compressBucket(currentBucket, urls));
+      buckets.push(await compressBucket(currentBucket, urls, listed));
     }
     urls = [];
   };
@@ -503,9 +653,11 @@ async function buildPostSitemaps(
         currentBucket = row.bucket;
       }
       if (row.oxy_user_id && listable.has(row.oxy_user_id)) {
+        const images = sitemapImageUrls(row.image_refs);
         urls.push({
           loc: `${config.web.origin}/p/${encodeURIComponent(row.id)}`,
-          lastModified: row.updated_at ?? undefined,
+          lastModified: row.modified_at ?? undefined,
+          ...(images ? { images } : {}),
         });
       }
     }
@@ -545,6 +697,60 @@ export interface SitemapBuildReport {
   authors: number;
   postRows: number;
   durationMs: number;
+  /** What IndexNow was sent, when a key is configured (`indexNow.ts`). */
+  indexNow?: IndexNowBuildReport;
+}
+
+export interface IndexNowBuildReport {
+  /** URLs new or changed since the sitemaps this build replaced (all of them on the baseline). */
+  changed: number;
+  baseline: boolean;
+  submitted: number;
+  failed: number;
+  batches: number;
+  statuses: number[];
+}
+
+/**
+ * Every URL the published sitemaps list, with its `<lastmod>`: what this build
+ * replaces, and what IndexNow compares it with. Empty before the first build.
+ */
+export async function readListedUrls(): Promise<Map<string, string | undefined>> {
+  const listed = new Map<string, string | undefined>();
+  const catalog = await readSitemapCatalog();
+  if (!catalog) return listed;
+  for (const kind of ['profiles', 'posts'] as const) {
+    for (const shard of catalog[kind]) {
+      const lookup = await sitemapShard(kind, shard);
+      if (lookup.status === 'ok') parseUrlSet(lookup.xml, listed);
+    }
+  }
+  return listed;
+}
+
+/**
+ * Submit what changed to IndexNow. Never throws and never fails the build: the
+ * catalog is already written, and a failure is only logged.
+ */
+async function submitChangedUrls(
+  key: string,
+  previous: ListedUrls,
+  current: ListedUrls,
+): Promise<IndexNowBuildReport | undefined> {
+  try {
+    const baseline = !(await indexNowState.get<boolean>(INDEXNOW_BASELINE_KEY));
+    const urls = baseline ? [...current.keys()] : changedUrls(previous, current);
+    const result = await submitToIndexNow(urls, { key, origin: config.web.origin });
+    if (baseline && result.failed === 0 && urls.length > 0) {
+      await indexNowState.set(INDEXNOW_BASELINE_KEY, true);
+    }
+    return { changed: urls.length, baseline, ...result };
+  } catch (error) {
+    logger.warn('[seoSitemap] IndexNow submission failed', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return undefined;
+  }
 }
 
 /**
@@ -554,20 +760,36 @@ export interface SitemapBuildReport {
  */
 export async function buildAllSitemaps(): Promise<SitemapBuildReport> {
   const startedAt = Date.now();
-  const profiles = await buildProfileSitemaps();
-  const postSitemaps = await buildPostSitemaps(profiles.listable);
+  const indexNowKey = config.indexNow.key;
+  // Read BEFORE the build overwrites the shards: what changed is measured
+  // against the sitemaps the engines last saw. A failed read skips IndexNow
+  // for this build rather than submitting everything as new.
+  const previous = indexNowKey
+    ? await readListedUrls().catch((error: unknown) => {
+        logger.warn('[seoSitemap] could not read the published sitemaps for IndexNow', {
+          reason: error instanceof Error ? error.message : 'unknown',
+        });
+        return undefined;
+      })
+    : undefined;
+  const listed = new Map<string, string | undefined>();
+  const profiles = await buildProfileSitemaps(listed);
+  const postSitemaps = await buildPostSitemaps(profiles.listable, listed);
   const catalog: SitemapCatalog = {
     profiles: profiles.pages,
     posts: postSitemaps.pages,
     builtAt: new Date().toISOString(),
   };
   await sitemapCache.set(CATALOG_KEY, catalog);
+  const indexNow =
+    indexNowKey && previous ? await submitChangedUrls(indexNowKey, previous, listed) : undefined;
   return {
     profilePages: profiles.pages.length,
     postPages: postSitemaps.pages.length,
     authors: profiles.authors,
     postRows: postSitemaps.rows,
     durationMs: Date.now() - startedAt,
+    ...(indexNow ? { indexNow } : {}),
   };
 }
 

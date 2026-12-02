@@ -354,6 +354,11 @@ describe('processInboxActivity validation gate — valid Like/Announce/Undo stil
     // which `seedPost` defaults to — and which is now a property of the ROW
     // rather than of a second stub that could disagree with the first.
     const postId = await seedResolvablePost(announcedUri);
+    // The creator is mocked, so it stores the boost row as the real one does: the
+    // counters move with that insert.
+    mocks.postCreatorCreate.mockImplementationOnce((params) =>
+      seedPost(scope, { ...params, type: 'boost', content: {} }),
+    );
 
     await federationService.processInboxActivity(
       {
@@ -375,9 +380,7 @@ describe('processInboxActivity validation gate — valid Like/Announce/Undo stil
         updatedAt: new Date('2026-06-18T09:30:00Z'),
       }),
     );
-    // The counters move on the stored row, in lockstep. `postCreatorCreate` is
-    // mocked here, so no boost row exists to count — the increment is what the
-    // import performs itself.
+    // The counters move on the stored row, in lockstep, and only once.
     const [counters] = await getDb()
       .select({
         boosts: posts.statsRepostsCount,

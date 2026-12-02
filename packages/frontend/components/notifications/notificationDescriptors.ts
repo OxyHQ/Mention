@@ -13,12 +13,10 @@ import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
 import { RiUserAddFill } from '@oxy.so/bloom/icons/RiUserAddFill';
+import i18n from '@/lib/i18n';
 
 /** A Bloom theme color token — resolved at render time as `theme.colors[token]`. */
 export type ColorToken = keyof Theme['colors'];
-
-/** The i18next `t` signature used to build localized notification strings. */
-export type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
 /**
  * Single source of truth for how each notification `type` renders: its action
@@ -41,9 +39,10 @@ export interface NotificationDescriptor {
   /**
    * Localized, NAME-LESS action phrase rendered as the muted second byline line
    * (e.g. "liked your post", "started following you"). Shared by single and
-   * grouped rows — the actor(s) are the bold name above it.
+   * grouped rows — the actor(s) are the bold name above it. In the app's language when it is
+   * called (`@/lib/i18n`); the row calls it in render and re-renders on a language switch.
    */
-  actionPhrase: (t: TranslateFn) => string;
+  actionPhrase: () => string;
 }
 
 /**
@@ -54,8 +53,8 @@ const DEFAULT_DESCRIPTOR: NotificationDescriptor = {
   icon: RiNotification3Fill,
   colorToken: 'primary',
   hasPreview: false,
-  actionPhrase: (t) =>
-    t('notification.action.default', { defaultValue: 'interacted with your content' }),
+  actionPhrase: () =>
+    i18n.t('notification.action.default', { defaultValue: 'interacted with your content' }),
 };
 
 /**
@@ -68,27 +67,28 @@ const DESCRIPTORS: Record<string, NotificationDescriptor> = {
     icon: RiCalendarLine,
     colorToken: 'primary',
     hasPreview: true,
-    actionPhrase: (t) =>
-      t('events.noticeUpdated', { defaultValue: 'updated an event you are attending' }),
+    actionPhrase: () =>
+      i18n.t('events.noticeUpdated', { defaultValue: 'updated an event you are attending' }),
   },
   event_cancelled: {
     icon: RiCalendarLine,
     colorToken: 'warning',
     hasPreview: true,
-    actionPhrase: (t) =>
-      t('events.noticeCancelled', { defaultValue: 'cancelled an event you are attending' }),
+    actionPhrase: () =>
+      i18n.t('events.noticeCancelled', { defaultValue: 'cancelled an event you are attending' }),
   },
   like: {
     icon: RiHeart3Fill,
     colorToken: 'success',
     hasPreview: true,
-    actionPhrase: (t) => t('notification.action.like', { defaultValue: 'liked your post' }),
+    actionPhrase: () => i18n.t('notification.action.like', { defaultValue: 'liked your post' }),
   },
   repost: {
     icon: RiRepeat2Line,
     colorToken: 'success',
     hasPreview: true,
-    actionPhrase: (t) => t('notification.action.repost', { defaultValue: 'reposted your post' }),
+    actionPhrase: () =>
+      i18n.t('notification.action.repost', { defaultValue: 'reposted your post' }),
   },
   // The old name of `repost` (docs/repost-rename.md): notifications stored before the rename still
   // carry it until they are rewritten.
@@ -96,19 +96,21 @@ const DESCRIPTORS: Record<string, NotificationDescriptor> = {
     icon: RiRepeat2Line,
     colorToken: 'success',
     hasPreview: true,
-    actionPhrase: (t) => t('notification.action.repost', { defaultValue: 'reposted your post' }),
+    actionPhrase: () =>
+      i18n.t('notification.action.repost', { defaultValue: 'reposted your post' }),
   },
   reply: {
     icon: RiChat3Line,
     colorToken: 'warning',
     hasPreview: true,
-    actionPhrase: (t) => t('notification.action.reply', { defaultValue: 'replied to your post' }),
+    actionPhrase: () =>
+      i18n.t('notification.action.reply', { defaultValue: 'replied to your post' }),
   },
   mention: {
     icon: RiAtLine,
     colorToken: 'primary',
     hasPreview: true,
-    actionPhrase: (t) => t('notification.action.mention', { defaultValue: 'mentioned you' }),
+    actionPhrase: () => i18n.t('notification.action.mention', { defaultValue: 'mentioned you' }),
   },
   // A direct post addressed to the reader: it opens the conversation like any
   // post notice, and the lock says only its participants can see it.
@@ -116,53 +118,54 @@ const DESCRIPTORS: Record<string, NotificationDescriptor> = {
     icon: RiLockLine,
     colorToken: 'primary',
     hasPreview: true,
-    actionPhrase: (t) =>
-      t('notification.action.privateMention', { defaultValue: 'sent you a private mention' }),
+    actionPhrase: () =>
+      i18n.t('notification.action.privateMention', { defaultValue: 'sent you a private mention' }),
   },
   quote: {
     icon: RiDoubleQuotesL,
     colorToken: 'primary',
     hasPreview: true,
-    actionPhrase: (t) => t('notification.action.quote', { defaultValue: 'quoted your post' }),
+    actionPhrase: () => i18n.t('notification.action.quote', { defaultValue: 'quoted your post' }),
   },
   follow: {
     icon: RiUserAddFill,
     colorToken: 'primary',
     hasPreview: false,
-    actionPhrase: (t) => t('notification.action.follow', { defaultValue: 'started following you' }),
+    actionPhrase: () =>
+      i18n.t('notification.action.follow', { defaultValue: 'started following you' }),
   },
   post: {
     icon: RiEditBoxLine,
     colorToken: 'primary',
     hasPreview: true,
-    actionPhrase: (t) => t('notification.action.post', { defaultValue: 'posted a new update' }),
+    actionPhrase: () => i18n.t('notification.action.post', { defaultValue: 'posted a new update' }),
   },
   poke: {
     icon: RiHand,
     colorToken: 'warning',
     hasPreview: false,
-    actionPhrase: (t) => t('notification.action.poke', { defaultValue: 'poked you' }),
+    actionPhrase: () => i18n.t('notification.action.poke', { defaultValue: 'poked you' }),
   },
   collab_invite: {
     icon: RiGroupFill,
     colorToken: 'primary',
     hasPreview: true,
-    actionPhrase: (t) =>
-      t('collab.actionInvite', { defaultValue: 'invited you to collaborate on a post' }),
+    actionPhrase: () =>
+      i18n.t('collab.actionInvite', { defaultValue: 'invited you to collaborate on a post' }),
   },
   collab_accepted: {
     icon: RiGroupFill,
     colorToken: 'primary',
     hasPreview: false,
-    actionPhrase: (t) =>
-      t('collab.actionAccepted', { defaultValue: 'accepted your collaboration invite' }),
+    actionPhrase: () =>
+      i18n.t('collab.actionAccepted', { defaultValue: 'accepted your collaboration invite' }),
   },
   collab_declined: {
     icon: RiGroupFill,
     colorToken: 'primary',
     hasPreview: false,
-    actionPhrase: (t) =>
-      t('collab.actionDeclined', { defaultValue: 'declined your collaboration invite' }),
+    actionPhrase: () =>
+      i18n.t('collab.actionDeclined', { defaultValue: 'declined your collaboration invite' }),
   },
   welcome: {
     icon: RiNotification3Fill,
@@ -170,7 +173,7 @@ const DESCRIPTORS: Record<string, NotificationDescriptor> = {
     hasPreview: false,
     // Welcome has no actor: the byline shows the welcome title and this phrase
     // is the welcome body (see NotificationItem's `isWelcome` branch).
-    actionPhrase: (t) => t('notification.welcome.body'),
+    actionPhrase: () => i18n.t('notification.welcome.body'),
   },
 };
 

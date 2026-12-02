@@ -54,6 +54,7 @@ import { posts } from '../../db/schema/posts';
 import { uuidv7 } from '@oxy.so/db';
 import { clearPostScope, postScope, seedCrosspostCluster, seedPost } from '../helpers/postFixtures';
 import listRoutes from '../../routes/lists';
+import { endorsementSignalService } from '../../services/feed/EndorsementSignalService';
 
 const scope = postScope('lists-routes');
 
@@ -260,6 +261,52 @@ describe('membership order survives the junction', () => {
 
     expect(res.body.title).toBe('renamed');
     expect(res.body.memberOxyUserIds).toEqual(['a', 'b']);
+  });
+
+  it('retracts every endorsement when a public list is made private, and re-endorses when public again', async () => {
+    const created = await createList({ memberOxyUserIds: ['a', 'b'] });
+    const sync = vi.mocked(endorsementSignalService.syncScopeMembershipChange);
+    sync.mockClear();
+
+    await request(app).put(`/lists/${created.body.id}`).send({ isPublic: false }).expect(200);
+    expect(sync).toHaveBeenLastCalledWith(
+      'accountList',
+      created.body.id,
+      expect.any(String),
+      ['a', 'b'],
+      [],
+    );
+
+    await request(app).put(`/lists/${created.body.id}`).send({ isPublic: true }).expect(200);
+    expect(sync).toHaveBeenLastCalledWith(
+      'accountList',
+      created.body.id,
+      expect.any(String),
+      ['a', 'b'],
+      ['a', 'b'],
+    );
+  });
+
+  it('retracts a member a PRIVATE list replaces, since it may have endorsed them before lists went quiet', async () => {
+    // Before #2157 a private list endorsed its members like a public one, and
+    // those edges are still in Oxy. Replacing Bob with Cara has to retract Bob,
+    // or his endorsement outlives the only row that could ever name him again.
+    const created = await createList({ isPublic: false, memberOxyUserIds: ['bob'] });
+    const sync = vi.mocked(endorsementSignalService.syncScopeMembershipChange);
+    sync.mockClear();
+
+    await request(app)
+      .put(`/lists/${created.body.id}`)
+      .send({ memberOxyUserIds: ['cara'] })
+      .expect(200);
+
+    expect(sync).toHaveBeenLastCalledWith(
+      'accountList',
+      created.body.id,
+      expect.any(String),
+      ['bob'],
+      [],
+    );
   });
 
   it('deletes a list along with its members', async () => {

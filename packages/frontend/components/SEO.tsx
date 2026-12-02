@@ -4,6 +4,7 @@ import { useCallback, useEffect } from 'react';
 import { Platform } from 'react-native';
 import { useFocusEffect, usePathname } from '@/lib/navigation/router';
 import { releaseServerSEO } from '@/lib/seoHandoff';
+import { releasePrerender } from '@/lib/prerender';
 import { WEB_BASE_URL } from '@/config';
 import ExpoHead from 'expo-router/head';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +14,11 @@ export interface SEOProps {
   description?: string;
   image?: string;
   url?: string;
+  /**
+   * The `rel=canonical` target when it is not {@link url}: the server's choice
+   * for a federated post, its page on the origin server. `og:url` stays `url`.
+   */
+  canonical?: string;
   type?: 'website' | 'article' | 'profile';
   siteName?: string;
   twitterHandle?: string;
@@ -29,18 +35,19 @@ const defaultSEO = {
   siteName: 'Mention',
   twitterHandle: '@mention',
   type: 'website' as const,
-  imageAlt: 'Illustration of friends and a dog gathered around the Mention logo under a blue sky.',
+  imageAlt:
+    'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
 };
 
 /**
  * What the default social image is, stated next to it: dimensions, type and alt
  * text. Only the default image has these — an entity's own image (a profile's
  * avatar, a post's media) has sizes this component does not know, and a card
- * must not claim the homepage's 1280x720 for it.
+ * must not claim the homepage's 1200x630 for it.
  */
 const DEFAULT_IMAGE_TAGS: ReadonlyArray<readonly ['property' | 'name', string, string]> = [
-  ['property', 'og:image:width', '1280'],
-  ['property', 'og:image:height', '720'],
+  ['property', 'og:image:width', '1200'],
+  ['property', 'og:image:height', '630'],
   ['property', 'og:image:type', 'image/jpeg'],
   ['property', 'og:image:alt', defaultSEO.imageAlt],
   ['name', 'twitter:image:alt', defaultSEO.imageAlt],
@@ -89,7 +96,7 @@ let headWatch: { observer: MutationObserver; users: number } | undefined;
  * vendored react-helmet-async) resolves each tag to the NEWEST instance that
  * declares it, and only the default image has these five, so an older screen
  * still mounted under the current one (the home tab under a profile) kept its
- * 1280x720 on the profile's avatar card (#1225).
+ * 1200x630 on the profile's avatar card (#1225).
  *
  * Nor can a screen own them. A stacked screen stays mounted under the one
  * pushed over it, and which screen's `og:image` the head shows is decided by
@@ -132,6 +139,7 @@ export const SEO: React.FC<SEOProps> = ({
   description,
   image,
   url,
+  canonical,
   type = 'website',
   siteName,
   twitterHandle = defaultSEO.twitterHandle,
@@ -146,12 +154,11 @@ export const SEO: React.FC<SEOProps> = ({
   const pathname = usePathname();
   const { t } = useTranslation();
 
-  // Generate full URL
-  const fullUrl =
-    url ||
-    (Platform.OS === 'web' && typeof window !== 'undefined'
-      ? `${window.location.origin}${pathname}`
-      : `https://mention.earth${pathname}`);
+  // The canonical, og:url and twitter:url are on the configured canonical web
+  // origin, never the page's own: the same app is also served on alias hosts
+  // (mention.org), and a canonical rewritten to the alias after hydration would
+  // move the search index there. The server-rendered canonical agrees.
+  const fullUrl = url || `${WEB_BASE_URL.replace(/\/$/, '')}${pathname}`;
 
   // Use provided siteName or translated default
   const finalSiteName = siteName || t('seo.siteName', { defaultValue: defaultSEO.siteName });
@@ -179,6 +186,8 @@ export const SEO: React.FC<SEOProps> = ({
     useCallback(() => {
       if (!panel && Platform.OS === 'web' && ready && typeof document !== 'undefined') {
         releaseServerSEO(document);
+        // The route has committed its content: hand over from the first frame.
+        releasePrerender();
       }
     }, [ready, panel]),
   );
@@ -229,7 +238,7 @@ export const SEO: React.FC<SEOProps> = ({
       )}
 
       {/* Additional meta tags */}
-      <link rel="canonical" href={fullUrl} />
+      <link rel="canonical" href={canonical || fullUrl} />
     </ExpoHead>
   );
 };

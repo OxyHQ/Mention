@@ -212,6 +212,20 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'A like is an edge to a post; with the post gone it has no subject. `ON DELETE CASCADE` on `posts.id`.',
   },
   {
+    table: 'post_quality',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'A verdict on a post that is gone judges nothing. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'quality_signals',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'A signal about a post that is gone goes with it. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
     table: 'bookmarks',
     column: 'postId',
     scope: 'channel-posts',
@@ -263,6 +277,16 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-posts',
     action: 'database',
     why: 'A trigger-maintained hashtag index row for a destroyed post. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'post_engagement_ranks',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why:
+      'The popular-order row of a destroyed post. No foreign key (`deferredForeignKeys.ts` says why): ' +
+      'the AFTER DELETE trigger `posts_engagement_rank_delete` removes it in the deleting statement, ' +
+      'the effect an ON DELETE CASCADE on `posts.id` would have.',
   },
   {
     table: 'post_corrections',
@@ -395,6 +419,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-posts',
     action: 'database',
     why: 'What each transport copy of a destroyed post said. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'post_origin_engagement',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: "The origin network's engagement totals for a destroyed post. `ON DELETE CASCADE` on `posts.id`.",
   },
   {
     table: 'post_link_previews',
@@ -752,7 +783,8 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     action: 'delete-row',
     why:
       'Undelivered outbound activities from the channel. They must go BEFORE the actor delete is ' +
-      'broadcast, or a queued Create races the Delete and republishes a post on the receiving instance.',
+      'broadcast, or a queued Create races the Delete and republishes a post on the receiving instance. ' +
+      'Queued Deletes stay: a re-run must not cancel the ones an earlier attempt queued.',
   },
   {
     table: 'federated_follows',
@@ -885,6 +917,27 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why: 'Denormalized follower counts used by feed ranking.',
   },
   {
+    table: 'account_quality',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "The quality judge's note on the channel's own posts.",
+  },
+  {
+    table: 'quality_signals',
+    column: 'subjectOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'Judgements about the channel; signals on its posts also cascade with the posts.',
+  },
+  {
+    table: 'quality_signals',
+    column: 'actorOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'Signals given as the channel; defensive.',
+  },
+  {
     table: 'author_post_counts',
     column: 'oxyUserId',
     scope: 'channel-account',
@@ -984,8 +1037,8 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-account',
     action: 'delete-row',
     why:
-      "Likes BY the channel on other people's posts. Their `stats_likes_count` is repaired in the same " +
-      'run — a surviving post must not keep a count that includes a deleted record.',
+      "Likes BY the channel on other people's posts. Their counter moves in the same statement as the " +
+      'delete — a surviving post must not keep a count that includes a deleted record.',
   },
   {
     table: 'bookmarks',
@@ -1180,6 +1233,41 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-posts',
     action: 'database',
     why: 'The ledger of a destroyed promotion. `ON DELETE CASCADE` on `post_promotions.id`.',
+  },
+  {
+    table: 'post_boost_contributions',
+    column: 'contributorOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'A contribution names the person who paid; Peable retains the fiscal record.',
+  },
+  {
+    table: 'post_boost_contributions',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'The contributions to a destroyed post end with it, unrefunded. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'post_boost_pots',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'The pot of a destroyed post ends with it, unrefunded. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'post_boost_impressions',
+    column: 'viewerOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "A viewer's row in the delivery ledger is about that person.",
+  },
+  {
+    table: 'post_boost_impressions',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'The ledger of a destroyed post. `ON DELETE CASCADE` on `posts.id`.',
   },
   {
     table: 'membership_billing_receipts',

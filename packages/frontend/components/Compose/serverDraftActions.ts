@@ -1,12 +1,11 @@
 import type { HydratedPost } from '@mention/shared-types';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
+import i18n from '@/lib/i18n';
 import { confirmDialog } from '@/utils/alerts';
 import { languageLabel } from '@/utils/postLanguages';
 
 const logger = createLogger('serverDraftActions');
-
-type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /**
  * The languages a server draft was ALSO written in, beside the one it is shown in.
@@ -34,31 +33,33 @@ export function otherDraftLanguages(post: HydratedPost): string[] {
 export async function confirmAndPublishDraft(params: {
   post: HydratedPost;
   onPublish: (postId: string) => Promise<void>;
-  t: Translate;
 }): Promise<boolean> {
-  const { post, onPublish, t } = params;
+  const { post, onPublish } = params;
   const confirmed = await confirmDialog({
-    title: t('compose.serverDrafts.publishTitle', { defaultValue: 'Publish draft' }),
-    message: t('compose.serverDrafts.publishConfirm', {
+    title: i18n.t('compose.serverDrafts.publishTitle', { defaultValue: 'Publish draft' }),
+    message: i18n.t('compose.serverDrafts.publishConfirm', {
       defaultValue:
         'This draft will be published now, and everyone who can see your posts will see it.',
     }),
-    okText: t('compose.serverDrafts.publish', { defaultValue: 'Publish' }),
-    cancelText: t('common.cancel'),
+    okText: i18n.t('compose.serverDrafts.publish', { defaultValue: 'Publish' }),
+    cancelText: i18n.t('common.cancel'),
   });
   if (!confirmed) return false;
 
   try {
     await onPublish(post.id);
-    toast(t('compose.serverDrafts.published', { defaultValue: 'Draft published' }), {
+    toast(i18n.t('compose.serverDrafts.published', { defaultValue: 'Draft published' }), {
       type: 'success',
     });
     return true;
   } catch (error) {
     logger.error('Error publishing a server draft', error);
-    toast(t('compose.serverDrafts.publishError', { defaultValue: 'Could not publish the draft' }), {
-      type: 'error',
-    });
+    toast(
+      i18n.t('compose.serverDrafts.publishError', { defaultValue: 'Could not publish the draft' }),
+      {
+        type: 'error',
+      },
+    );
     return false;
   }
 }
@@ -67,27 +68,26 @@ export async function confirmAndPublishDraft(params: {
 export async function confirmAndDeleteServerDraft(params: {
   post: HydratedPost;
   onDelete: (postId: string) => Promise<void>;
-  t: Translate;
 }): Promise<boolean> {
-  const { post, onDelete, t } = params;
+  const { post, onDelete } = params;
   const confirmed = await confirmDialog({
-    title: t('compose.deleteDraft'),
-    message: t('compose.serverDrafts.deleteConfirm', {
+    title: i18n.t('compose.deleteDraft'),
+    message: i18n.t('compose.serverDrafts.deleteConfirm', {
       defaultValue: 'This draft will be deleted from your account and never published.',
     }),
-    okText: t('common.delete'),
-    cancelText: t('common.cancel'),
+    okText: i18n.t('common.delete'),
+    cancelText: i18n.t('common.cancel'),
     destructive: true,
   });
   if (!confirmed) return false;
 
   try {
     await onDelete(post.id);
-    toast(t('compose.draftDeleted'), { type: 'success' });
+    toast(i18n.t('compose.draftDeleted'), { type: 'success' });
     return true;
   } catch (error) {
     logger.error('Error deleting a server draft', error);
-    toast(t('compose.deleteDraftError'), { type: 'error' });
+    toast(i18n.t('compose.deleteDraftError'), { type: 'error' });
     return false;
   }
 }

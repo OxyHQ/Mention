@@ -40,6 +40,11 @@ function pathKey(pathname: string): string {
   );
 }
 
+/** Whether two paths name the same route (decoded segments, trailing slash ignored). */
+export function samePath(a: string, b: string): boolean {
+  return pathKey(a) === pathKey(b);
+}
+
 export function matchesSEOPath(url: string, pathname: string): boolean {
   try {
     return pathKey(new URL(url).pathname) === pathKey(pathname);
@@ -102,6 +107,14 @@ export function readServerSEO(document: Document, pathname: string) {
     robots: meta('[name="robots"]') || 'noindex,nofollow',
     jsonLd,
   };
+}
+
+/** Whether the server document was served for exactly `pathname` (its own request path). */
+export function serverDocumentPathIs(
+  server: NonNullable<ReturnType<typeof readServerSEO>>,
+  pathname: string,
+): boolean {
+  return pathKey(server.documentPath) === pathKey(pathname);
 }
 
 export function matchesServerSEOPath(

@@ -22,7 +22,6 @@ const mockConnected = {
 };
 
 jest.mock('@oxy.so/services/ui/client', () => {
-  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     useAuth: () => ({
       user: { id: 'viewer-1' },
@@ -31,7 +30,7 @@ jest.mock('@oxy.so/services/ui/client', () => {
       canUsePrivateApi: true,
       isPrivateApiPending: false,
     }),
-    OxyAuthPrompt: ({ label }: { label?: string }) => <Text>{label}</Text>,
+    OxySignInButton: () => null,
   };
 });
 
@@ -66,7 +65,7 @@ jest.mock('@oxy.so/bloom/loading', () => {
 jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({ RiSparklingLine: () => null }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn(async () => true) }));
 
 const MENTION = {

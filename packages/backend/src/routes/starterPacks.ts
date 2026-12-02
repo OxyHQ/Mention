@@ -14,7 +14,12 @@ import { starterPackSearchPredicate } from '../utils/searchPredicates';
 import { resolveUserSummaries } from '../services/posts/PostHydrationService';
 import { resolveKnownUsers } from '../utils/knownUsers';
 import { invalidate as invalidateUserSummaries } from '../services/accounts/userSummaryCache';
-import type { AvatarIdentitySummary, PostUser } from '@mention/shared-types';
+import {
+  type AvatarIdentitySummary,
+  type PostUser,
+  STARTER_PACK_MAX_DESCRIPTION_LENGTH,
+  STARTER_PACK_MAX_NAME_LENGTH,
+} from '@mention/shared-types';
 import { avatarIdentitySummary } from '../utils/avatarIdentitySummary';
 import { logger } from '../utils/logger';
 import { queryString } from '../utils/queryParams';
@@ -29,16 +34,30 @@ import { endorsementSignalService } from '../services/feed/EndorsementSignalServ
  * `name === undefined`, so `name: null` wrote the four-character string
  * `"null"` over a real name.
  *
- * NO length cap is imposed: the columns are unbounded `text` and always have
- * been, and capping here would refuse rows that already exist.
+ * Both texts are length-capped here: the columns are unbounded `text`, and the
+ * search index folds them on every write. A row stored before the cap keeps its
+ * text until its owner edits that field.
  *
  * `memberOxyUserIds` stays `unknown` because `normalizeMemberIds` is already
  * total over any JSON value; it is named only because zod strips a key it was
  * not told about.
  */
+const NAME_TOO_LONG = `name must be ${STARTER_PACK_MAX_NAME_LENGTH} characters or less`;
+
+const packDescriptionSchema = z
+  .string('description must be a string')
+  .max(
+    STARTER_PACK_MAX_DESCRIPTION_LENGTH,
+    `description must be ${STARTER_PACK_MAX_DESCRIPTION_LENGTH} characters or less`,
+  )
+  .nullish();
+
 const createStarterPackSchema = z.object({
-  name: z.string('Name is required').min(1, 'Name is required'),
-  description: z.string('description must be a string').nullish(),
+  name: z
+    .string('Name is required')
+    .min(1, 'Name is required')
+    .max(STARTER_PACK_MAX_NAME_LENGTH, NAME_TOO_LONG),
+  description: packDescriptionSchema,
   memberOxyUserIds: z.unknown().optional(),
 });
 
@@ -47,8 +66,9 @@ const updateStarterPackSchema = z.object({
   name: z
     .string('name must be a non-empty string')
     .min(1, 'name must be a non-empty string')
+    .max(STARTER_PACK_MAX_NAME_LENGTH, NAME_TOO_LONG)
     .optional(),
-  description: z.string('description must be a string').nullish(),
+  description: packDescriptionSchema,
   memberOxyUserIds: z.unknown().optional(),
 });
 
@@ -532,11 +552,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     // Dropping it for searches was considered and measured, then rejected. The
     // `count(*)` used to be expensive for the same reason the page query was —
     // an `ILIKE '%…%'` with no index that could serve it — so the obvious move
-    // was to stop computing it. But `starter_packs_search_trgm_gin` fixes the
-    // CAUSE: on 120k rows the equivalent count went from 54ms (sequential scan)
-    // to 0.21ms for a selective term and 35ms for a pathologically unselective
-    // one, all from the index. Removing `total` would have been a contract
-    // change buying something the index already bought.
+    // was to stop computing it. But a trigram index
+    // (`starter_packs_search_fold_trgm_gin`) fixes the CAUSE: on 120k rows, with
+    // its unfolded predecessor, the equivalent count went from 54ms (sequential
+    // scan) to 0.21ms for a selective term and 35ms for a pathologically
+    // unselective one, all from the index. Removing `total` would have been a
+    // contract change buying something the index already bought.
     //
     // It also runs in the same `Promise.all` as the page, so it costs wall
     // clock only when it is slower than the page query itself.

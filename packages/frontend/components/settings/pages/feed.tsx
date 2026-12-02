@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
@@ -8,7 +9,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { Loading } from '@oxy.so/bloom/loading';
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { Switch } from '@oxy.so/bloom/switch';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
@@ -137,7 +138,8 @@ export default function FeedSettingsScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="discovery"
           label={t('settings.feed.signInRequired', {
             defaultValue: 'Sign in to customize your feed',
           })}

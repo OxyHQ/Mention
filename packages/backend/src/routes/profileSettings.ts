@@ -32,6 +32,7 @@ import {
   PublishAsAccessError,
 } from '../services/accounts/publishAsAccount';
 import { canViewProfileDesign } from '../utils/privacyHelpers';
+import { qualityExportRecords } from '../services/quality/store/exportRecords';
 import { sendErrorResponse, sendSuccessResponse, validateRequired } from '../utils/apiHelpers';
 import { getRequiredOxyUserId as getAuthenticatedUserId } from '@oxy.so/core/server';
 import type { TrackSummary, PodcastSummary } from '@syra.fm/sdk';
@@ -44,6 +45,8 @@ import { syraClient } from '../utils/syraPodcast';
 import { federateAsResolvedActor } from '../connectors/outboundFederation';
 import { operatedAccountSettingsRateLimiter } from '../middleware/security';
 import { logger } from '../utils/logger';
+import { removePersonFromTrends } from '../services/trending/trendPeopleRemoval';
+import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
 const router = Router();
 
@@ -494,6 +497,7 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
         'hideSaveCounts',
         'showSensitiveContent',
         'searchEngineIndexing',
+        'showInTrends',
       ] as const;
 
       privacyFields.forEach((field) => {
@@ -693,6 +697,13 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
       throw error;
     }
 
+    // Turning "Appear in trends" off takes effect now, not at the next batch: the
+    // person's rows and the cached responses that could name them go before this
+    // returns. Turning it on needs nothing: the next batch can include them.
+    if (update['privacy.showInTrends'] === false) {
+      await removePersonFromTrends(oxyUserId);
+    }
+
     // Profile banners are public-facing media: an anonymous <img> on a profile
     // page can't send a bearer token, so a private Oxy asset is denied and the
     // banner never renders. Promote the newly set banner asset to public using
@@ -712,6 +723,14 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
     // Oxy-owned actor fields (displayName / avatar / bio) have NO Mention-side write
     // to hook here — propagating those needs a separate Oxy→Mention signal or a
     // periodic actor re-broadcast (documented follow-up).
+    // A profile made private or followers-only hides every post page of this
+    // account; the edge must stop serving them now, not after `s-maxage`.
+    // The job re-reads the account before sweeping. Never throws.
+    const profileVisibility = update['privacy.profileVisibility'];
+    if (typeof profileVisibility === 'string' && profileVisibility !== 'public') {
+      await scheduleAuthorPostPagePurge(oxyUserId);
+    }
+
     if (bannerChanged) {
       federateAsResolvedActor(oxyUserId, 'actor update', (username) => ({
         kind: 'actor.update',
@@ -769,9 +788,9 @@ router.delete('/settings/behavior', async (req: AuthRequest, res: Response) => {
  * which spikes memory (and can OOM the task) for large accounts. Nothing is
  * truncated: every matching document is emitted.
  *
- * Line shape: `{"type":"meta"|"post"|"bookmark"|"like"|"settings","data":<doc>}`.
+ * Line shape: `{"type":"meta"|"post"|"bookmark"|"like"|"qualitySignal"|"accountQuality"|"settings","data":<doc>}`.
  * A single `meta` line comes first, then all posts, bookmarks, and likes, then
- * the settings document.
+ * the quality signals and the account's quality note, then the settings document.
  */
 router.post('/export', async (req: AuthRequest, res: Response) => {
   const oxyUserId = getAuthenticatedUserId(req);
@@ -853,6 +872,10 @@ router.post('/export', async (req: AuthRequest, res: Response) => {
       if (page.length < EXPORT_PAGE_SIZE) break;
       const last = page[page.length - 1];
       likeCursor = { createdAt: last.createdAt, id: last.id };
+    }
+
+    for await (const { type, data } of qualityExportRecords(oxyUserId, EXPORT_PAGE_SIZE)) {
+      writeLine(type, data);
     }
 
     const settings = await loadUserSettings(oxyUserId);

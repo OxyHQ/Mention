@@ -1,3 +1,4 @@
+import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy';
@@ -6,7 +7,7 @@ import { Suspense, useState } from 'react';
 import { PanelRouterProvider, PanelRouteSlot } from '@oxy.so/bloom/panel-routing';
 import { Screen } from '@oxy.so/bloom/screen';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
-import NotFoundScreen from '@/components/NotFoundScreen';
+import { NotFoundScreen } from '@/components/NotFoundScreen.bloom';
 import { deckRoutes, retryFailedDeckRoutes } from './deckRoutes';
 import { PanelErrorBoundary } from '@oxy.so/bloom/error-boundary';
 import { View } from 'react-native';
@@ -27,6 +28,7 @@ import {
 } from './deckSettings';
 export { DECK_SOURCES } from './deckSettings';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Column actions compose into the current screen header through Bloom. */
 export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
@@ -165,7 +167,7 @@ export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
           )}
           <View className="flex-row gap-3">
             <Button
-              className="flex-1"
+              style={{ flex: 1 }}
               appearance="outline"
               onPress={() => {
                 resetPanel(panelId);
@@ -177,7 +179,7 @@ export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
               {t('deck.reset')}
             </Button>
             <Button
-              className="flex-1"
+              style={{ flex: 1 }}
               disabled={!canRemove}
               appearance="subtle"
               onPress={() => {
@@ -211,12 +213,15 @@ function DeckColumnContent() {
   const { t } = useTranslation();
   const navigation = usePanelNavigation();
   return (
-    <PanelRouterProvider routes={deckRoutes} notFound={<NotFoundScreen />}>
+    <PanelRouterProvider routes={deckRoutes} notFound={toElement(NotFoundScreen())}>
       <PostEngagementProvider>
         <PanelErrorBoundary
           onError={reportBoundaryError}
           resetKey={navigation.entry.key}
-          emptyState={{ action: { label: t('common.retry'), onPress: retryFailedDeckRoutes } }}
+          emptyState={{
+            illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
+            action: { label: t('common.retry'), onPress: retryFailedDeckRoutes },
+          }}
         >
           <Suspense
             fallback={

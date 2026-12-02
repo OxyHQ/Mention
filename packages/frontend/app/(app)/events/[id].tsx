@@ -8,7 +8,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { EventEditor } from '@/components/Compose/EventEditor';
+import { LazyEventEditor } from '@/components/Compose/LazyEventEditor';
 import { eventsService } from '@/services/eventsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { EventState } from '@oxy.so/mention-contracts';
@@ -94,7 +94,16 @@ function EventDetail({ id, viewerId, signIn }: { id: string; viewerId?: string; 
   };
   return (
     <Screen header={<PageHeader title={text('title', 'Event')} />}>
-      <ScreenScrollView contentContainerClassName="p-4 gap-4 max-w-2xl w-full self-center">
+      <ScreenScrollView
+        contentView
+        contentContainerStyle={{
+          padding: 16,
+          gap: 16,
+          maxWidth: 672,
+          width: '100%',
+          alignSelf: 'center',
+        }}
+      >
         {query.isPending && (
           <Text className="text-muted-foreground">{text('loading', 'Loading event…')}</Text>
         )}
@@ -244,8 +253,8 @@ function EventDetail({ id, viewerId, signIn }: { id: string; viewerId?: string; 
             )}
             {editing && (
               <>
-                <EventEditor
-                  visible
+                <LazyEventEditor
+                  visible={true}
                   name={editing.name}
                   date={editing.date}
                   location={editing.location ?? ''}

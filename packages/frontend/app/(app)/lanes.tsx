@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useState } from 'react';
@@ -16,7 +17,7 @@ import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
 import { RiGitMergeLine } from '@oxy.so/bloom/icons/RiGitMergeLine';
 import { RiInformationFill } from '@oxy.so/bloom/icons/RiInformationFill';
 import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import { createLogger } from '@oxy.so/core/logger';
 import type { Lane, LaneDisplayMode } from '@mention/shared-types';
@@ -25,16 +26,17 @@ import {
   MAX_LANES_PER_OWNER,
   MAX_LANE_NAME_LENGTH,
 } from '@mention/shared-types/lane';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { confirmDialog } from '@/utils/alerts';
-import { showActionMenu } from '@/components/common/ActionMenu';
+import { showActionMenu } from '@/components/common/ActionMenu.bloom';
 import type { ActionMenuAction } from '@/components/common/actionMenuGroups';
 import { getErrorMessage } from '@/utils/apiError';
 import { lanesService } from '@/services/lanesService';
 import { noteLaneListsChanged } from '@/stores/laneInvalidation';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { SEO } from '@/components/SEO';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const lanesLogger = createLogger('Lanes');
 
@@ -266,7 +268,8 @@ export default function LanesScreen() {
   if (!isAuthenticated) {
     return (
       <Screen header={header}>
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="discovery"
           label={t('lanes.signInRequired', { defaultValue: 'Sign in to manage your lanes' })}
           description={t('lanes.signInRequiredDesc', {
             defaultValue:
@@ -289,7 +292,11 @@ export default function LanesScreen() {
         })}
       />
       <Screen header={header}>
-        <ScreenScrollView contentContainerClassName="py-2" keyboardShouldPersistTaps="handled">
+        <ScreenScrollView
+          contentView
+          contentContainerStyle={{ paddingVertical: 8 }}
+          keyboardShouldPersistTaps="handled"
+        >
           <GroupedSection>
             <View className="px-4 py-3.5 flex-row items-center gap-3">
               <RiInformationFill size="md" fill={colors.primary} />
@@ -318,12 +325,7 @@ export default function LanesScreen() {
                 editable={!createMutation.isPending && !atCap}
               />
               {createMutation.isPending ? (
-                <Loading
-                  className="text-primary"
-                  variant="inline"
-                  size="sm"
-                  style={{ flex: undefined }}
-                />
+                <Loading variant="inline" size="sm" style={{ flex: undefined }} />
               ) : (
                 <TouchableOpacity
                   accessibilityRole="button"
@@ -359,23 +361,27 @@ export default function LanesScreen() {
               <ListSkeleton />
             ) : isError ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' })}
-                  error={{
+                {toElement(
+                  EmptyState({
                     title: t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' }),
-                    message: t('common.tryAgain', { defaultValue: 'Try again' }),
-                    onRetry: async () => {
-                      await refetch();
+                    error: {
+                      title: t('lanes.loadFailed', { defaultValue: 'Failed to load your lanes' }),
+                      message: t('common.tryAgain', { defaultValue: 'Try again' }),
+                      onRetry: async () => {
+                        await refetch();
+                      },
                     },
-                  }}
-                />
+                  }),
+                )}
               </View>
             ) : lanes.length === 0 ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('lanes.empty', { defaultValue: 'No lanes yet' })}
-                  sticker="lanes"
-                />
+                {toElement(
+                  EmptyState({
+                    title: t('lanes.empty', { defaultValue: 'No lanes yet' }),
+                    illustration: 'collections',
+                  }),
+                )}
               </View>
             ) : (
               lanes.map((lane) =>

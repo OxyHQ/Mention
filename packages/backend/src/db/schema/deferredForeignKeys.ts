@@ -72,7 +72,7 @@ import {
   postVariantAltTexts,
   postVariantMedia,
 } from './postContent';
-import { posts } from './posts';
+import { postEngagementRanks, posts } from './posts';
 import { membershipMedia } from './memberships';
 import { userBehaviorTopics, userSettings, userSettingsLabelActions } from './userProfile';
 
@@ -118,6 +118,7 @@ const OXY_ACCOUNT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   'oxy_account_id',
   'member_oxy_user_id',
   'payer_oxy_user_id',
+  'contributor_oxy_user_id',
   'voter_oxy_user_id',
   'reporter_oxy_user_id',
   // Oxy resolves the human behind a foreground application-role session.
@@ -177,6 +178,10 @@ const OXY_ACCOUNT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   // Who was shown a promoted post (`post_promotion_impressions`): the viewer
   // half of the impression ledger. An Oxy account id like every other name here.
   'viewer_oxy_user_id',
+  // Whom a quality signal is about, and the person who gave it
+  // (`quality_signals`).
+  'subject_oxy_user_id',
+  'actor_oxy_user_id',
 ]);
 
 /**
@@ -621,6 +626,15 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
     table: postgates,
     column: postgates.postId,
     reason: 'Same as `threadgates.post_id`.',
+  },
+  {
+    table: postEngagementRanks,
+    column: postEngagementRanks.postId,
+    reason:
+      'A projection of `posts` written by its triggers in the same transaction, ' +
+      'delete and truncate included. A constraint would take a FOR KEY SHARE lock ' +
+      'on the `posts` row for every row written here and run a cascade lookup for ' +
+      'every deleted post; the reader joins `posts` and ignores a row without one.',
   },
   {
     table: threadgateAllowRules,

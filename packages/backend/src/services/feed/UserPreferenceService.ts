@@ -93,6 +93,19 @@ export function readInteractionSurface(
  */
 const ACTIVE_HOURS_WINDOW = 168;
 
+/**
+ * The interactions the author relationship weight counts. Only these create a
+ * `preferredAuthors` entry: a view of a stranger is exposure, and an entry for it
+ * sat at weight 0 while reading as an author the viewer had chosen.
+ */
+const RELATIONSHIP_INTERACTIONS: ReadonlySet<string> = new Set([
+  'like',
+  'boost',
+  'comment',
+  'save',
+  'share',
+]);
+
 export class UserPreferenceService {
   // The accumulators (preferredAuthors weight/decay, top-N sort+slice, recency
   // factors, multiplicative skip-decay) are stateful and order-dependent, so the
@@ -358,6 +371,7 @@ export class UserPreferenceService {
     let authorPref = userBehavior.preferredAuthors.find((a) => a.authorId === authorId);
 
     if (!authorPref) {
+      if (!RELATIONSHIP_INTERACTIONS.has(interactionType)) return;
       authorPref = {
         authorId,
         interactionCount: 0,

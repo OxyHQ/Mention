@@ -29,6 +29,10 @@
     // affects how the type-checker is configured.
     "noEmit": false,
 
+    // `import { X } from './X.bloom'` reads the `X.d.bloom.ts` that `bloom-lang-dts` writes beside
+    // each `.bloom` module (`bun run typecheck` writes them first; they are git-ignored).
+    "allowArbitraryExtensions": true,
+
     // App-local path alias used throughout the frontend (`@/components/...`).
     "paths": {
       "@/*": ["./*"]

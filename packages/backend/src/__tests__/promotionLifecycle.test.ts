@@ -1,7 +1,6 @@
 /**
- * Counting what a promotion delivered, and what happens when it has delivered
- * it: against a real database, because every property here is a property of the
- * ledger's primary key and of one UPDATE.
+ * The upkeep of pots: an abandoned checkout is cancelled, a paid one is left alone, and the job
+ * does nothing while the feature is off.
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
@@ -9,34 +8,22 @@ import { eq, inArray } from 'drizzle-orm';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
 import { insertPostRecord } from '../db/posts/postRepository';
-import {
-  activatePromotion,
-  countPromotionImpressions,
-  createPendingPromotion,
-  pauseRunningPromotionForPost,
-  promotionTier,
-  recordPromotionImpression,
-} from '../db/promotions/promotionRepository';
+import { confirmContribution, createPendingContribution } from '../db/promotions/potRepository';
 import { posts } from '../db/schema/posts';
-import { postPromotions } from '../db/schema/promotions';
+import { postBoostContributions } from '../db/schema/promotions';
 import {
+  PENDING_PAYMENT_TTL_MS,
   PromotionLifecycleJob,
   settlePromotions,
 } from '../services/monetization/promotion/lifecycle';
-import { recordPromotionImpressions } from '../services/monetization/promotion/impressions';
 
 let db: Database;
 const created: string[] = [];
 const RUN = `${process.pid}-${Date.now()}`;
-const tier = promotionTier('day');
-if (!tier) throw new Error('the day tier must exist');
 const config = MtnConfig.promotion as { enabled: boolean };
-const HOUR = 3_600_000;
-let seq = 0;
 
-async function promoted(activeSince: Date | null, purchased?: number) {
-  seq += 1;
-  const author = `lifecycle-author-${RUN}-${seq}`;
+async function pendingContribution(ageMs: number) {
+  const author = `life-author-${RUN}-${created.length}`;
   const record = await insertPostRecord({
     oxyUserId: author,
     authorship: [{ oxyUserId: author, role: 'owner', status: 'accepted' }],
@@ -46,27 +33,25 @@ async function promoted(activeSince: Date | null, purchased?: number) {
     content: { variants: [{ source: 'author', text: 'lifecycle fixture' }] },
   });
   created.push(record.id);
-  const row = await createPendingPromotion({ postId: record.id, authorOxyUserId: author, tier });
-  if (!row) throw new Error('the fixture promotion must be created');
-  if (activeSince) {
-    await activatePromotion({
-      id: row.id,
-      paymentRef: `inv-${seq}`,
-      now: activeSince,
-      durationHours: 24,
-    });
-  }
-  if (purchased !== undefined) {
-    await db
-      .update(postPromotions)
-      .set({ purchasedImpressions: purchased })
-      .where(eq(postPromotions.id, row.id));
-  }
-  return { postId: record.id, id: row.id, author };
+  const contribution = await createPendingContribution({
+    postId: record.id,
+    contributorOxyUserId: 'someone',
+    amountFair: 1_000,
+  });
+  await db
+    .update(postBoostContributions)
+    .set({ createdAt: new Date(Date.now() - ageMs) })
+    .where(eq(postBoostContributions.id, contribution.id));
+  return contribution;
 }
 
 const statusOf = async (id: string) =>
-  (await db.select().from(postPromotions).where(eq(postPromotions.id, id)))[0];
+  (
+    await db
+      .select({ status: postBoostContributions.status })
+      .from(postBoostContributions)
+      .where(eq(postBoostContributions.id, id))
+  )[0]?.status;
 
 beforeAll(async () => {
   db = await connectPostgres();
@@ -85,103 +70,32 @@ afterAll(async () => {
   await closePostgres();
 });
 
-describe('promotion impressions', () => {
-  it('counts a viewer once a day, never the author, nothing outside the window, nothing when off', async () => {
-    const start = new Date(Date.now() - HOUR);
-    const { postId, id, author } = await promoted(start);
-    const at = new Date();
-
-    expect(
-      await recordPromotionImpressions([
-        { viewerOxyUserId: 'viewer-1', postId, at },
-        { viewerOxyUserId: 'viewer-1', postId, at }, // the same report twice
-        { viewerOxyUserId: 'viewer-2', postId, at },
-        { viewerOxyUserId: author, postId, at }, // an author looking at their own post
-        { viewerOxyUserId: 'viewer-3', postId, at: new Date(start.getTime() - HOUR) }, // before it began
-        { viewerOxyUserId: 'viewer-4', postId: 'a-post-with-no-promotion', at },
-      ]),
-    ).toBe(2);
-    expect(await countPromotionImpressions(id)).toBe(2);
-
-    config.enabled = false;
-    expect(await recordPromotionImpressions([{ viewerOxyUserId: 'viewer-9', postId, at }])).toBe(0);
-  });
-});
-
-describe('settling promotions', () => {
-  it('brings the delivered count up to the ledger and completes a promotion that delivered what was bought', async () => {
-    const full = await promoted(new Date(Date.now() - HOUR), 2);
-    const partial = await promoted(new Date(Date.now() - HOUR), 5);
-    const at = new Date();
-    for (const viewer of ['a', 'b']) {
-      await recordPromotionImpression({ promotionId: full.id, viewerOxyUserId: viewer, at });
-    }
-    await recordPromotionImpression({ promotionId: partial.id, viewerOxyUserId: 'a', at });
+describe('settling pots', () => {
+  it('cancels an abandoned checkout and leaves a fresh one and a paid one', async () => {
+    const stale = await pendingContribution(PENDING_PAYMENT_TTL_MS + 60_000);
+    const fresh = await pendingContribution(60_000);
+    const paid = await pendingContribution(PENDING_PAYMENT_TTL_MS + 60_000);
+    await confirmContribution({ id: paid.id, paymentRef: `inv-${RUN}-life` });
 
     const result = await settlePromotions(new Date());
 
-    expect(result.completed.find((row) => row.id === full.id)).toMatchObject({
-      undeliveredImpressions: 0,
-    });
-    expect(result.completed.map((row) => row.id)).not.toContain(partial.id);
-    expect((await statusOf(full.id)).status).toBe('completed');
-    const running = await statusOf(partial.id);
-    expect(running.status).toBe('active');
-    expect(running.deliveredImpressions).toBe(1);
+    expect(result.expired).toBeGreaterThanOrEqual(1);
+    expect(await statusOf(stale.id)).toBe('canceled');
+    expect(await statusOf(fresh.id)).toBe('pending_payment');
+    expect(await statusOf(paid.id)).toBe('paid');
   });
 
-  it('completes a promotion whose window closed, and reports what it left undelivered', async () => {
-    const lapsed = await promoted(new Date(Date.now() - 30 * HOUR), 10);
-    await recordPromotionImpression({
-      promotionId: lapsed.id,
-      viewerOxyUserId: 'a',
-      at: new Date(Date.now() - 25 * HOUR),
-    });
-
-    const result = await settlePromotions(new Date());
-
-    expect(result.completed.find((row) => row.id === lapsed.id)).toMatchObject({
-      postId: lapsed.postId,
-      undeliveredImpressions: 9,
-    });
+  it('is idempotent', async () => {
+    await pendingContribution(PENDING_PAYMENT_TTL_MS + 60_000);
+    await settlePromotions(new Date());
+    expect((await settlePromotions(new Date())).expired).toBe(0);
   });
 
-  it('cancels an abandoned checkout, leaves a fresh one, and is idempotent', async () => {
-    const abandoned = await promoted(null);
-    const fresh = await promoted(null);
-    await db
-      .update(postPromotions)
-      .set({ createdAt: new Date(Date.now() - 2 * HOUR) })
-      .where(eq(postPromotions.id, abandoned.id));
-
-    const first = await settlePromotions(new Date());
-    const second = await settlePromotions(new Date());
-
-    expect((await statusOf(abandoned.id)).status).toBe('canceled');
-    expect((await statusOf(fresh.id)).status).toBe('pending_payment');
-    expect(first.expired).toBeGreaterThanOrEqual(1);
-    expect(second.completed).toEqual([]);
-    expect(second.expired).toBe(0);
-  });
-
-  it('is a no-op for the job while the feature is off', async () => {
-    const job = new PromotionLifecycleJob();
+  it('does nothing while the feature is off', async () => {
+    const stale = await pendingContribution(PENDING_PAYMENT_TTL_MS + 60_000);
     config.enabled = false;
-    expect(await job.tick()).toBeNull();
-    config.enabled = true;
-    expect(await job.tick()).not.toBeNull();
-  });
-});
 
-describe('pausing a reported promotion', () => {
-  it('pauses a running promotion, and does nothing to one that is not running', async () => {
-    const running = await promoted(new Date(Date.now() - HOUR));
-    const pending = await promoted(null);
-
-    expect(await pauseRunningPromotionForPost(running.postId)).toBe(true);
-    expect((await statusOf(running.id)).status).toBe('paused');
-    expect(await pauseRunningPromotionForPost(running.postId)).toBe(false);
-    expect(await pauseRunningPromotionForPost(pending.postId)).toBe(false);
-    expect((await statusOf(pending.id)).status).toBe('pending_payment');
+    expect(await new PromotionLifecycleJob().tick()).toBeNull();
+    expect(await statusOf(stale.id)).toBe('pending_payment');
   });
 });

@@ -8,6 +8,7 @@ import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BloomProvider } from '@oxy.so/bloom/provider';
+import { BloomNativeWindTheme } from '@/components/BloomNativeWindTheme';
 import { AVATAR_RUNTIME_REVISION } from '@oxy.so/bloom-avatar-native/runtime-revision';
 import { expoRouterScrollAdapter } from '@oxy.so/bloom/scroll/expo-router';
 import { useBackWithFallback } from '@oxy.so/bloom/panel-routing/expo-router';
@@ -31,6 +32,7 @@ import { MediaFlightLayer } from '@oxy.so/bloom/media-flight';
 
 // Hooks
 import { useAppLanguage } from '@/hooks/useAppLanguage';
+import { useRouteThemeMode } from '@/components/navigation/useRouteThemeMode';
 
 // Services & Utils
 import { oxyServices } from '@/lib/oxyServices';
@@ -39,7 +41,11 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { AppInitializer } from '@/lib/appInitializer';
 import { logger } from '@oxy.so/core/logger';
 import { configureAppLogging } from '@/lib/logging';
-import { BLOOM_THEME_PERSIST_KEY, BLOOM_THEME_STORAGE } from '@/lib/themePersistence';
+import {
+  BLOOM_THEME_PERSIST_KEY,
+  BLOOM_THEME_STORAGE,
+  THEME_PREPAINT,
+} from '@/lib/themePersistence';
 import { registerSocketBfcacheRelease } from '@/lib/socketBfcache';
 import { initializeWebTelemetry } from '@/lib/webTelemetry';
 import { registerPendingDocuments } from '@/stores/pendingDocuments';
@@ -92,6 +98,7 @@ export default function RootLayout() {
   // Bloom's own strings and dates (pickers, chevrons, …) follow the app's
   // language, not the device's.
   const language = useAppLanguage();
+  const modeOverride = useRouteThemeMode();
 
   useEffect(() => initializeWebTelemetry(), []);
 
@@ -171,65 +178,74 @@ export default function RootLayout() {
         imageResolver={resolveImageSource}
         locale={language}
         defaultMode="system"
+        modeOverride={modeOverride}
         defaultColorPreset={APP_DEFAULT_COLOR_PRESET}
         persistKey={BLOOM_THEME_PERSIST_KEY}
         storage={BLOOM_THEME_STORAGE}
+        // The document painted this theme before any JavaScript ran
+        // (`scripts/web-theme-prepaint.mjs`); the provider adopts that paint.
+        prepaintTheme={THEME_PREPAINT}
         // WEB shows the custom splash while fonts load; NATIVE shows nothing here
         // because the held OS splash is already covering the screen.
         onFontsLoading={Platform.OS === 'web' ? <AppSplashScreen /> : null}
       >
-        <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
-          {appIsReady ? (
-            <>
-              {Platform.OS !== 'web' && (
-                <NotificationPermissionGate
-                  permission={notificationPermission}
-                  storage={AsyncStorage}
-                  // The key the pre-Bloom gate wrote, so people who already saw it are not asked again.
-                  storageKey={STORAGE_KEYS.NOTIFICATION_EDUCATION_SHOWN}
-                />
-              )}
-              <PortalProvider>
-                {/* Wraps the OUTLET too: the Settings modal is portalled into
+        {/* Bloom styles without NativeWind; Mention's own classes still read its
+            tokens. On native this publishes them (and each colour scope's) to
+            NativeWind. The web reads the CSS variables Bloom writes. */}
+        <BloomNativeWindTheme>
+          <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
+            {appIsReady ? (
+              <>
+                {Platform.OS !== 'web' && (
+                  <NotificationPermissionGate
+                    permission={notificationPermission}
+                    storage={AsyncStorage}
+                    // The key the pre-Bloom gate wrote, so people who already saw it are not asked again.
+                    storageKey={STORAGE_KEYS.NOTIFICATION_EDUCATION_SHOWN}
+                  />
+                )}
+                <PortalProvider>
+                  {/* Wraps the OUTLET too: the Settings modal is portalled into
                     the outlet, so its pages render there, not where the
                     modal is declared. With the outlet outside, every page that
                     reads the settings context crashed on native (#1126). */}
-                <MentionSettingsProvider>
-                  {/* The app's own screens, and ONLY them: while a modal Bloom
+                  <MentionSettingsProvider>
+                    {/* The app's own screens, and ONLY them: while a modal Bloom
                       surface (settings, a dialog, the media viewer) is open,
                       the boundary hides this subtree from TalkBack/VoiceOver
                       and makes it inert on web. The surfaces render at the
                       outlet below, so wrapping the outlet would hide them
                       too (#1126). */}
-                  {/* Alia's one sheet for the whole app, loaded on first use. It
+                    {/* Alia's one sheet for the whole app, loaded on first use. It
                       sits beside the inert boundary, not in it, and portals into
                       the outlet below. */}
-                  <MentionAskProvider askRef={aliaRef}>
-                    <OverlayInertBoundary>
-                      <AuthRouter />
-                    </OverlayInertBoundary>
-                  </MentionAskProvider>
-                  <PortalOutlet />
-                  {/* The shared media surface that carries a playing video across a
+                    <MentionAskProvider askRef={aliaRef}>
+                      <OverlayInertBoundary>
+                        <AuthRouter />
+                      </OverlayInertBoundary>
+                    </MentionAskProvider>
+                    <PortalOutlet />
+                    {/* The shared media surface that carries a playing video across a
                       route change. Renders null whenever nothing is in flight, so it
                       costs nothing here and never competes with the portal outlet
                       above it. It must sit at the ROOT: a flight outlives the screen
                       that started it, which is the entire point. */}
-                  <MediaFlightLayer />
-                  {/* Last, so it lays out in the same commit as the first screen. */}
-                  {Platform.OS !== 'web' && <NativeSplashRelease />}
-                </MentionSettingsProvider>
-              </PortalProvider>
-            </>
-          ) : Platform.OS === 'web' ? (
-            // WEB: the static splash covers initialization and unmounts the moment
-            // it completes; no animation stands between readiness and the route
-            // tree. Identity and cache ownership are gated below this point, by
-            // `AccountSwitchReset` and `AuthRouter`. NATIVE renders null here —
-            // the held OS splash is on top, so nothing underneath needs to paint.
-            <AppSplashScreen />
-          ) : null}
-        </AppProviders>
+                    <MediaFlightLayer />
+                    {/* Last, so it lays out in the same commit as the first screen. */}
+                    {Platform.OS !== 'web' && <NativeSplashRelease />}
+                  </MentionSettingsProvider>
+                </PortalProvider>
+              </>
+            ) : Platform.OS === 'web' ? (
+              // WEB: the static splash covers initialization and unmounts the moment
+              // it completes; no animation stands between readiness and the route
+              // tree. Identity and cache ownership are gated below this point, by
+              // `AccountSwitchReset` and `AuthRouter`. NATIVE renders null here —
+              // the held OS splash is on top, so nothing underneath needs to paint.
+              <AppSplashScreen />
+            ) : null}
+          </AppProviders>
+        </BloomNativeWindTheme>
       </BloomProvider>
     </>
   );

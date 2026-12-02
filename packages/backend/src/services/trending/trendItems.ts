@@ -128,7 +128,7 @@ export async function buildTrendItems(
 
   const items = ranked.map((trend): TrendItem => {
     const candidate = byTerm.get(trend.term);
-    const topicDoc = topicMap.get(trend.term.toLowerCase());
+    const topicDoc = topicMap.get(trend.term);
     const label = labels.get(trend.term) ?? fallbackTrendLabel(trend.term);
     const languages = candidate?.languages ?? [];
     const regions = candidate?.regions ?? [];
@@ -282,7 +282,7 @@ export function resolveTrendScope(
  * every trend simply starts now, which is what a first-ever batch genuinely
  * means.
  */
-async function loadTrendAppearances(
+export async function loadTrendAppearances(
   terms: readonly string[],
   calculatedAt: Date,
 ): Promise<Map<string, Date[]>> {

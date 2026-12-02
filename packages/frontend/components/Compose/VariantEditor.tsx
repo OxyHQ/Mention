@@ -33,7 +33,6 @@ interface VariantEditorProps {
   hasArticle: boolean;
   userAvatar: string | undefined;
   account?: AvatarProps['account'];
-  userVerified: boolean;
   isFocused: boolean;
   isPosting: boolean;
   isTranslating: boolean;
@@ -79,7 +78,6 @@ const VariantEditor = memo(function VariantEditor({
   hasArticle,
   userAvatar,
   account,
-  userVerified,
   isFocused,
   isPosting,
   isTranslating,
@@ -127,7 +125,6 @@ const VariantEditor = memo(function VariantEditor({
           source={userAvatar}
           size={AVATAR_SIZE}
           variant={MEDIA_VARIANT_AVATAR}
-          verified={userVerified}
           style={styles.avatar}
         />
         <View style={styles.column}>
@@ -161,9 +158,7 @@ const VariantEditor = memo(function VariantEditor({
             className="flex-row items-center gap-1.5 self-start px-3 py-1.5 rounded-full border mt-2"
             style={{ borderColor: theme.colors.border, opacity: canTranslate ? 1 : 0.5 }}
           >
-            {isTranslating ? (
-              <Loading className="text-primary" variant="inline" size="sm" style={loadingStyle} />
-            ) : null}
+            {isTranslating ? <Loading variant="inline" size="sm" style={loadingStyle} /> : null}
             <Text className="text-[13px] font-semibold" style={{ color: theme.colors.primary }}>
               {t('compose.languages.translate', { defaultValue: 'Translate with AI' })}
             </Text>

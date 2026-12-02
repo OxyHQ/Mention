@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { ConnectionsHeader } from '../ConnectionsHeader';
+import { ConnectionsHeader } from '../ConnectionsHeader.bloom';
 import type { ProfileData } from '@/hooks/useProfileData';
+import { toElement } from '@oxy.so/bloom-language';
 
 let mockPathname = '/@nate/followers';
 let mockProfile: {
@@ -15,9 +16,11 @@ let mockProfile: {
 const mockPush = jest.fn();
 
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: (props: object) => <header {...props} />,
 }));
 jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
   Tabs: () => null,
   TabsTrigger: () => null,
 }));
@@ -41,10 +44,12 @@ function render() {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ConnectionsHeader
-        username="nate"
-        profileData={mockProfile as unknown as ProfileData | null}
-      />,
+      toElement(
+        ConnectionsHeader({
+          username: 'nate',
+          profileData: mockProfile as unknown as ProfileData | null,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('Connections header did not render');

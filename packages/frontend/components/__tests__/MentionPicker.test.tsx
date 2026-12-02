@@ -16,7 +16,6 @@ const alice: MentionUser = {
   username: 'alice',
   displayName: 'Alice',
   avatar: 'file-alice',
-  verified: true,
 };
 const bob: MentionUser = { id: 'bob-id', username: 'bob' };
 
@@ -49,14 +48,14 @@ function render(props: Partial<React.ComponentProps<typeof MentionPicker>> = {})
 }
 
 describe('MentionPicker', () => {
-  it("is Bloom's people list, naming each account once and marking the verified", () => {
+  it("is Bloom's people list, naming each account once", () => {
     render();
 
     expect(mockListProps?.kind).toBe('mention');
     expect(mockListProps?.suggestions).toEqual([
-      { id: 'alice-id', label: 'Alice', handle: '@alice', avatar: 'file-alice', verified: true },
+      { id: 'alice-id', label: 'Alice', handle: '@alice', avatar: 'file-alice' },
       // No display name: the handle IS the name, not repeated beside itself.
-      { id: 'bob-id', label: '@bob', handle: undefined, avatar: undefined, verified: undefined },
+      { id: 'bob-id', label: '@bob', handle: undefined, avatar: undefined },
     ]);
     expect(mockListProps?.activeIndex).toBe(1);
     // A picker the author opened answers "nobody" rather than vanishing.

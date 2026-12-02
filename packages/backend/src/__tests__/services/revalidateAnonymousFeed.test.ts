@@ -97,6 +97,25 @@ describe('anonymous feed cache authorization boundary', () => {
     expect(JSON.stringify(result)).not.toContain('Formerly public');
     expect(result.nextCursor).toBe('ranking-cursor');
   });
+  it('withholds a post that embeds a sensitive post once it is re-hydrated', async () => {
+    const boost = cached('boost', '');
+    const plain = cached('plain', 'Body');
+    records.mockResolvedValue([row('boost', ''), row('plain', 'Body')]);
+    hydrate.mockResolvedValue([
+      { ...boost, repost: { originalPost: { metadata: { isSensitive: true } } } },
+      plain,
+    ]);
+    const result = await revalidateAnonymousFeed({
+      page: { items: [boost, plain], totalCount: 2, hasMore: false },
+      revisions: {
+        boost: postRevision(row('boost', 'before the original was flagged')),
+        plain: postRevision(row('plain', 'Body')),
+      },
+      unratedMaterialAllowed: true,
+    });
+    expect(result.items).toEqual([plain]);
+    expect(result.totalCount).toBe(1);
+  });
   it('does not return the cached payload when live authorization fails', async () => {
     records.mockResolvedValue([row('one', 'Cached body')]);
     authorize.mockRejectedValue(new Error('Policy service unavailable'));

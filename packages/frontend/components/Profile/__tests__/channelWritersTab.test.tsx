@@ -1,4 +1,5 @@
 import type React from 'react';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -148,6 +149,9 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  // The rest of the theme as Bloom has it: ProfileWriters.bloom's view reads Bloom's paint from it.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({
     colors: {
       primary: '#0000ff',
@@ -162,7 +166,8 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  // The stand-in's other names (the language reads `fontFamilyStyle`), with React Native's Text.
+  return { ...jest.requireActual('@oxy.so/bloom/typography'), Text };
 });
 
 jest.mock('@oxy.so/bloom/icons', () => ({ RiEditLine: () => null }));
@@ -219,7 +224,7 @@ jest.mock('@/utils/api', () => ({
 }));
 
 import { useChannelWriters } from '../hooks/useChannelWriters';
-import { ProfileWriters } from '../ProfileWriters';
+import { ProfileWriters } from '../ProfileWriters.bloom';
 import {
   buildProfileTabDescriptors,
   CHANNEL_ONLY_TAB_NAMES,
@@ -227,6 +232,7 @@ import {
   type ProfileTab,
 } from '../types';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language';
 
 // ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -294,7 +300,10 @@ function render(element: React.ReactElement, client: QueryClient): TestRenderer.
   let renderer: TestRenderer.ReactTestRenderer | null = null;
   act(() => {
     renderer = TestRenderer.create(
-      <QueryClientProvider client={client}>{element}</QueryClientProvider>,
+      // Under Bloom's theme provider: ProfileWriters.bloom paints its text from the theme.
+      <BloomThemeProvider fonts={false}>
+        <QueryClientProvider client={client}>{element}</QueryClientProvider>
+      </BloomThemeProvider>,
     );
   });
   const created = renderer as unknown as TestRenderer.ReactTestRenderer;
@@ -531,7 +540,7 @@ describe('the writers tab on screen', () => {
   it('says the list is empty rather than showing nothing', async () => {
     mockGet.mockResolvedValue(page({ writers: [] }));
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
 
     expect(renderedText(renderer)).toContain('No writers yet');
@@ -547,7 +556,7 @@ describe('the writers tab on screen', () => {
       }),
     );
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
 
     const text = renderedText(renderer);
@@ -572,7 +581,7 @@ describe('the writers tab on screen', () => {
       }),
     );
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
 
     expect(compactText(renderer)).toContain('Unknown user');
@@ -588,7 +597,7 @@ describe('the writers tab on screen', () => {
       }),
     );
     const client = newClient();
-    const renderer = render(<ProfileWriters channelOxyUserId={CHANNEL_ID} />, client);
+    const renderer = render(toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })), client);
     await settleUi(renderer);
     expect(renderedText(renderer)).toContain('Load more');
 
@@ -600,7 +609,7 @@ describe('the writers tab on screen', () => {
     );
     const lastPageClient = newClient();
     const lastPageRenderer = render(
-      <ProfileWriters channelOxyUserId={CHANNEL_ID} />,
+      toElement(ProfileWriters({ channelOxyUserId: CHANNEL_ID })),
       lastPageClient,
     );
     await settleUi(lastPageRenderer);

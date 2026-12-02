@@ -40,8 +40,6 @@ import { getOrLoadPostRecord } from '../services/posts/postDetailCache';
 import { loadNewestEligibleReplies } from '../services/posts/PostRecentReplierService';
 import type { PostRecord } from '../db/posts/postRecord';
 import { postHydrationService } from '../services/posts/PostHydrationService';
-import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
-import { cachedOxyAuthorVisibility } from '../services/accounts/oxyAuthorVisibilityCache';
 import { logger } from '../utils/logger';
 import {
   type OgData,
@@ -50,6 +48,8 @@ import {
   type ProfileSeoFacts,
   canonicalProfilePath,
   injectHeadHtml,
+  isFederatedProfile,
+  lcpPreloadHtml,
   mapHashtagOg,
   mapHomepageOg,
   mapPostOg,
@@ -59,16 +59,54 @@ import {
   buildShellBootstrapHtml,
   type ShellBootstrap,
 } from '../services/webshell/webShellRenderer';
-import { getShellCached } from '../services/webshell/webShellOgCache';
+import {
+  getShellCached,
+  hasShellCached,
+  postOgCacheKey,
+} from '../services/webshell/webShellOgCache';
+import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
+import {
+  type ProfileFrameSource,
+  type ProfilePalettes,
+  prerenderProfile,
+  profileFrameCss,
+  renderPrerenderProfile,
+} from '../services/webshell/prerenderProfile';
+import { loadProfileFrameBanner } from '../services/webshell/profileFrameDesign';
+import {
+  FRAME_GATE_SOURCES,
+  deprioritizeAppBoot,
+  firstPaintFontUrl,
+  frameGateHtml,
+  injectPrerender,
+  postPath,
+  prerenderPost,
+  prerenderStyle,
+  renderPrerenderPost,
+  shellRemovesFirstFrame,
+} from '../services/webshell/prerender';
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
-import { getServiceOxyClient } from '../utils/oxyHelpers';
-import { lookupOxyUsers } from '../utils/oxyUserLookup';
+import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
+import { isCrawlerSignal } from '../utils/crawlerRequest';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
-import { getShell } from '../services/webshell/webShellDocument';
+import { createUrlBuilders } from '@oxy.so/federation';
+import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
+import { lookupOxyUsers } from '../utils/oxyUserLookup';
+import { getWebShellProfileClient } from '../utils/oxyHelpers';
+import {
+  ProfileReadBudgetSpentError,
+  drawProfileRead,
+} from '../services/webshell/profileReadBudget';
+import {
+  authorizeInlineScripts,
+  getProfilePalettes,
+  getShell,
+  inlineScriptHashes,
+} from '../services/webshell/webShellDocument';
 import {
   SitemapNotReadyError,
   hashtagHasListablePosts,
@@ -77,9 +115,6 @@ import {
   sitemapIndex,
   sitemapShard,
 } from '../services/webshell/seoSitemap';
-
-/** Wall-clock budget for the per-request profile read (sent once, never retried). */
-const OG_FETCH_TIMEOUT_MS = 2500;
 
 /** Backend origin that serves the canonical ActivityPub actor. */
 const API_ORIGIN = config.web.apiOrigin;
@@ -123,45 +158,20 @@ function wantsActivityPub(accept: string | undefined): boolean {
   return value.includes('activity+json') || value.includes('ld+json');
 }
 
-/**
- * A profile from Oxy, or null when Oxy says no such handle exists. Any other
- * failure throws.
- *
- * The RAW payload rather than the mapped OG, because two callers read it: the OG
- * card, and the channel redirect below — which a BROWSER needs too, so it cannot
- * ride on the crawler-only OG path. One fetch, one cache entry, both answers.
- *
- * As Mention, not anonymously: the process `OxyServer` sends a session-less read
- * with its service token (`serviceIdentity: 'when-anonymous'`). Every web page
- * for a post or profile reads this, and anonymous calls share Oxy's per-IP
- * general limit (1000 per 15 minutes) across every Mention task behind the same
- * egress address: ~9,800 shell 503s a day ("Oxy profile lookup failed (429)",
- * production 2026-10-11/12). A first-party service token is limited per
- * application. Uncached in the SDK: `getShellCached` is this read's cache.
- */
-async function fetchProfile(handle: string): Promise<OxyProfileData | null> {
-  try {
-    return await getServiceOxyClient()
-      .withCallOptions({ deadline: OG_FETCH_TIMEOUT_MS, retry: false })
-      .users.byUsername(handle, { cache: false });
-  } catch (error) {
-    // A 400 is Oxy refusing the handle itself — shorter or longer than any
-    // username can be (`usernameParams`, `MIN/MAX_USERNAME_LENGTH`). It names no
-    // profile and never will, so it is a 404 page like any other unknown handle,
-    // cached negatively like one. Treating it as an outage made it a 503 that
-    // invited the crawler back: 19 of the 74 web-shell 503s on 2026-10-14.
-    const status = (error as { status?: unknown } | null)?.status;
-    if (status === 404 || status === 400) return null;
-    logger.debug('[webShell] Profile fetch failed', error);
-    throw error;
-  }
-}
-
 /** The cached profile for a handle, SWR-backed. Null when unknown or unreachable. */
 async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
-  const profile = await getShellCached(`profile:${handle}`, () => fetchProfile(handle), {
-    rethrow: true,
-  });
+  // A read Oxy is asked for draws on the page's budget (`profileReadBudget.ts`),
+  // which keeps a crawl from spending Mention's whole Oxy allowance, and waits in
+  // the page's own Oxy queue, not the one every other Oxy call of this process
+  // waits in. A spent budget is a failure like an outage: 503, nothing cached.
+  const profile = await getShellCached(
+    `profile:${handle}`,
+    async () => {
+      if (!(await drawProfileRead())) throw new ProfileReadBudgetSpentError();
+      return fetchProfile(handle, getWebShellProfileClient());
+    },
+    { rethrow: true },
+  );
   // Revalidate cached payloads too: transport lookups may return an Oxy person,
   // but only their canonical username or proven public aliases grant a URL.
   if (!profile?.username) return null;
@@ -183,64 +193,91 @@ async function cachedProfile(handle: string): Promise<OxyProfileData | null> {
  */
 async function profileSeoFacts(oxyUserId: string | undefined): Promise<ProfileSeoFacts> {
   if (!oxyUserId) return {};
-  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v1:${oxyUserId}`, async () => {
+  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v2:${oxyUserId}`, async () => {
     const { counts, remote } = await loadPublicProfileFacts(oxyUserId);
-    return { postsCount: counts.postsCount, ...(remote ? { remote } : {}) };
+    return {
+      postsCount: counts.postsCount,
+      repostsCount: counts.boostsCount,
+      repliesCount: counts.repliesCount,
+      ...(remote ? { remote } : {}),
+    };
   });
   return facts ?? {};
 }
 
 /**
- * Whether Oxy serves this author's public profile. Read through
- * {@link cachedOxyAuthorVisibility}: a public answer for a minute, a hidden one
- * for five, a failure never, and evicted the moment Oxy broadcasts a change to
- * the account — so a crawler's page views are not each an Oxy round trip.
+ * Where the Oxy CDN sends an image URL: `cloud.oxy.so/<id>?variant=…` answers
+ * a 302 to its content-addressed rendition. The frame's cover is a profile's
+ * LCP, and that hop cost ~0.75 s on Lighthouse's mobile profile (a fresh
+ * connection before the first byte of the image). Asked once and held with the
+ * card cache; anything but a same-host https redirect keeps the URL as given.
  */
-function isOxyAuthorPublic(oxyUserId: string): Promise<boolean> {
-  return cachedOxyAuthorVisibility(oxyUserId, () => askOxyIfAuthorPublic(oxyUserId));
+async function finalImageUrl(url: string): Promise<string> {
+  const resolved = await getShellCached(`image-final:v1:${url}`, async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    try {
+      const response = await fetch(url, {
+        method: 'HEAD',
+        redirect: 'manual',
+        signal: controller.signal,
+      });
+      const location = response.headers?.get?.('location');
+      if (response.status < 300 || response.status >= 400 || !location) return { url };
+      const next = new URL(location, url);
+      return next.protocol === 'https:' && next.host === new URL(url).host
+        ? { url: next.toString() }
+        : { url };
+    } catch {
+      return { url };
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+  return resolved?.url ?? url;
 }
 
 /**
- * Ask Oxy whether it serves this author's public profile: the profile read is
- * the availability answer.
- *
- * Only the author's HANDLE may come from a cache — the user summary hydration
- * keeps, which this page's card hydration reads for the same author a moment
- * later — and it is trusted only when the profile Oxy returns for it is this
- * very account. A handle that names no one or someone else now (a rename, a
- * merged account) falls back to asking Oxy who the account is, as every
- * request used to. A cached handle saves the serial `users/by-ids` round trip
- * on every crawled post page by an author seen in the last few minutes.
+ * A LOCAL public profile's first frame (`prerenderProfile.ts`), in its owner's
+ * colour, with its banner — or nothing when the frame could not match the app
+ * (a free colour seed, palettes unavailable) or the profile is a copy of
+ * another server's. Reached only for a profile the route already decided to
+ * publish (`policy.visible`). FAIL-OPEN to no frame: the frame is a first paint,
+ * never the page.
  */
-async function askOxyIfAuthorPublic(oxyUserId: string): Promise<boolean> {
-  const cachedHandle = (await mgetUserSummaries([oxyUserId])).get(oxyUserId)?.user?.username;
-  let asked: { handle: string; found: boolean } | undefined;
-  if (cachedHandle) {
-    const profile = await fetchProfile(cachedHandle);
-    if (profile?.id === oxyUserId) return true;
-    asked = { handle: cachedHandle, found: Boolean(profile) };
+async function profileFrame(
+  profile: OxyProfileData,
+  facts: ProfileSeoFacts,
+): Promise<FirstFrame | null> {
+  try {
+    if (!profile.id || profile.isFederated || profile.type === 'federated') return null;
+    if (profile.username?.includes('@')) return null;
+    const [banner, palettes] = await Promise.all([
+      loadProfileFrameBanner(profile.id),
+      getProfilePalettes(),
+    ]);
+    const page = prerenderProfile(
+      profile as ProfileFrameSource,
+      {
+        banner,
+        posts: facts.postsCount,
+        reposts: facts.repostsCount,
+        replies: facts.repliesCount,
+      },
+      palettes as ProfilePalettes | undefined,
+    );
+    if (!page) return null;
+    if (page.banner) page.banner = await finalImageUrl(page.banner);
+    const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
+    return {
+      html: renderPrerenderProfile(page, canonicalProfilePath(profile)),
+      css: profileFrameCss(palette),
+      imageFirst: Boolean(page.banner),
+    };
+  } catch (error) {
+    logger.warn('[webShell] Profile first frame failed', describeShellFailure(error));
+    return null;
   }
-  const [user] = (await lookupOxyUsers([oxyUserId], 'web_shell.profile')).found;
-  if (!user?.username) return false;
-  // That handle was already asked about in this request; its answer stands.
-  if (asked?.handle === user.username) return asked.found;
-  return Boolean(await fetchProfile(user.username));
-}
-
-/**
- * Whether a post's author may be shown to anyone — public on Mention AND on Oxy
- * — and whether search engines may index them. The Mention half is read fresh;
- * the Oxy half is {@link isOxyAuthorPublic}'s short, invalidated cache.
- * The two reads are independent, so they run together rather than one
- * round-trip after the other.
- */
-async function authorSeoPolicy(oxyUserId: string): Promise<MentionProfileSeoPolicy> {
-  if (!oxyUserId) return { visible: false, indexable: false };
-  const [onMention, onOxy] = await Promise.all([
-    mentionProfileSeoPolicy(oxyUserId),
-    isOxyAuthorPublic(oxyUserId),
-  ]);
-  return { visible: onMention.visible && onOxy, indexable: onMention.indexable && onOxy };
 }
 
 /** Reads an author's {@link authorSeoPolicy}. */
@@ -269,6 +306,20 @@ function requestAuthorPolicies(): AuthorPolicyReader {
  */
 function withoutIndexing(og: OgData): OgData {
   return og.robots === 'index,follow' ? { ...og, robots: 'noindex,follow' } : og;
+}
+
+/**
+ * A federated post's page: `noindex,follow`, with `rel=canonical` naming the
+ * post's page on its origin when the origin gave one (`federation.url`, the
+ * note's HTML `url`). `og:url` stays on Mention so a shared link opens here.
+ * Without an origin page the canonical stays this page: a canonical must name
+ * an HTML page that exists.
+ */
+function federatedCopy(og: OgData, originUrl: string | undefined): OgData {
+  const unindexed = withoutIndexing(og);
+  return originUrl && /^https:\/\/[^/\s]+\/\S*$/i.test(originUrl)
+    ? { ...unindexed, canonical: originUrl }
+    : unindexed;
 }
 
 /**
@@ -323,7 +374,13 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
     // nameless author here is a lookup that failed for this request — not a
     // card to cache for an hour as "Unknown user" with no profile to link.
     if (!getNormalizedUserHandle(hydrated.user)) throw new Error('post author did not resolve');
-    return mapPostOg(hydrated, String(post.id), safety, { isBoost: Boolean(post.boostOf) });
+    const og = mapPostOg(hydrated, String(post.id), safety, { isBoost: Boolean(post.boostOf) });
+    // A first frame only for a post anyone may read as it stands: never behind
+    // a warning, and never a boost (whose page shows someone else's post under
+    // the booster's name, which the frame would misattribute).
+    return safety.requiresWarning || post.boostOf
+      ? og
+      : { ...og, prerender: prerenderPost(hydrated) };
   } catch (error) {
     logger.debug('[webShell] Post OG fetch failed', error);
     throw error;
@@ -350,6 +407,22 @@ async function postComments(
   postId: string,
   policyFor: AuthorPolicyReader,
 ): Promise<Record<string, unknown>[]> {
+  return hydrateComments(postId, await selectComments(postId, policyFor));
+}
+
+/** A reply {@link selectComments} chose for a page's structured data. */
+type CommentRow = Awaited<ReturnType<typeof loadNewestEligibleReplies>>[number];
+
+/**
+ * The first half of {@link postComments}: the newest eligible replies whose
+ * authors are public and have not opted out of search engines. It reads rows and
+ * asks each reply author's policy; it builds nothing. Fail-open: a failure is
+ * logged and yields no replies.
+ */
+async function selectComments(
+  postId: string,
+  policyFor: AuthorPolicyReader,
+): Promise<CommentRow[]> {
   try {
     const rows = (await loadNewestEligibleReplies(postId, SEO_REPLY_LIMIT)).filter(
       (row) => !requiresContentWarning(row),
@@ -360,32 +433,92 @@ async function postComments(
     const policies = new Map(
       await Promise.all(authorIds.map(async (id) => [id, await policyFor(id)] as const)),
     );
-    const shown = rows.filter((row) => policies.get(String(row.oxyUserId))?.indexable);
-    if (!shown.length) return [];
+    return rows.filter((row) => policies.get(String(row.oxyUserId))?.indexable);
+  } catch (error) {
+    reportCommentsFailure(postId, error);
+    return [];
+  }
+}
 
+/** The second half of {@link postComments}: the chosen replies as `Comment`s. Fail-open. */
+async function hydrateComments(
+  postId: string,
+  shown: CommentRow[],
+): Promise<Record<string, unknown>[]> {
+  if (!shown.length) return [];
+  try {
     const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
     return hydrated.flatMap((reply) => {
       const comment = reply ? mapReplyComment(reply, String(reply.id)) : null;
       return comment ? [comment] : [];
     });
   } catch (error) {
-    logger.warn('[webShell] Post replies for structured data failed', {
-      postId,
-      ...describeShellFailure(error),
-    });
+    reportCommentsFailure(postId, error);
     return [];
   }
 }
 
-/** The card with its replies attached, when the page is one a search engine indexes. */
+function reportCommentsFailure(postId: string, error: unknown): void {
+  logger.warn('[webShell] Post replies for structured data failed', {
+    postId,
+    ...describeShellFailure(error),
+  });
+}
+
+/**
+ * The card with its replies attached, when the page is one a search engine indexes.
+ *
+ * `started` is the reply read the route began once every decision allowed the
+ * page ({@link startPageComments}); it is used only when the card asks for
+ * replies, and the replies are read now when it was not started.
+ */
 async function withComments(
   og: OgData,
   postId: string,
   policyFor: AuthorPolicyReader,
+  started?: Promise<Record<string, unknown>[]>,
 ): Promise<OgData> {
   if (og.robots !== 'index,follow' || !og.jsonLd || og.jsonLd.commentCount === 0) return og;
-  const comment = await postComments(postId, policyFor);
+  const comment = await (started ?? postComments(postId, policyFor));
   return comment.length ? { ...og, jsonLd: { ...og.jsonLd, comment } } : og;
+}
+
+/**
+ * Start reading a post page's replies beside its card instead of after it: on a
+ * cold page the replies were Oxy round trips of their own that waited for the
+ * visibility decision AND the card (`webShellPostPageOxyStages.integration.test.ts`).
+ *
+ * In two halves, so nothing is built before the page is allowed:
+ * - {@link selectComments} starts BESIDE the visibility decision. It reads reply
+ *   rows and asks each reply author's policy (the decisions {@link withComments}
+ *   always made); it builds nothing.
+ * - {@link hydrateComments} starts once every decision allowed the page and it
+ *   is indexable, beside the card.
+ *
+ * Only for a page that can carry replies: a local post, not a boost (its page is
+ * `noindex`), not behind a content warning (`noindex` too), whose row counts
+ * replies. The answer is used only when the card asks for replies, exactly as
+ * before, and dropped otherwise. Never rejects (both halves are fail-open).
+ */
+function startCommentSelection(
+  post: PostRecord,
+  policyFor: AuthorPolicyReader,
+): Promise<CommentRow[]> | undefined {
+  if (post.boostOf || post.federation?.activityId || post.federation?.actorUri) return undefined;
+  const replies = post.stats?.commentsCount;
+  if (typeof replies !== 'number' || replies <= 0) return undefined;
+  if (requiresContentWarning(post)) return undefined;
+  return selectComments(String(post.id), policyFor);
+}
+
+/** The second half of {@link startCommentSelection}, for an allowed, indexable page. */
+function startPageComments(
+  postId: string,
+  selected: Promise<CommentRow[]> | undefined,
+  verdict: { indexable: boolean },
+): Promise<Record<string, unknown>[]> | undefined {
+  if (!selected || !verdict.indexable) return undefined;
+  return selected.then((shown) => hydrateComments(postId, shown));
 }
 
 /**
@@ -442,6 +575,14 @@ const ENTITY_PREVIEW_CACHE = 'public, max-age=60, s-maxage=300, stale-while-reva
  */
 const HOMEPAGE_CACHE = 'no-cache';
 
+/** A first-frame layer (`prerender.ts`) and its own style, beyond the shared one. */
+interface FirstFrame {
+  html: string;
+  css?: string;
+  /** Let the frame's image go before the app's boot downloads (`deprioritizeAppBoot`). */
+  imageFirst?: boolean;
+}
+
 /** Serve the shell with head hints + optional OG injected, overriding the API no-store default. */
 async function serveShell(
   res: Response,
@@ -449,13 +590,27 @@ async function serveShell(
   status = 200,
   bootstrap?: ShellBootstrap,
   cacheControl: string = ENTITY_PREVIEW_CACHE,
+  layer: FirstFrame | null = null,
 ): Promise<void> {
   const shell = (await getShell()) ?? FALLBACK_SHELL;
+  // The first frame goes only on a page served as a success, in a release
+  // that removes it.
+  const frame = status === 200 && shellRemovesFirstFrame(shell) ? layer : null;
   res.status(status);
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', status === 200 ? cacheControl : 'no-store');
-  const head = bootstrap ? HEAD_HINTS + buildShellBootstrapHtml(bootstrap) : HEAD_HINTS;
-  res.send(renderShellWithOg(injectHeadHtml(shell, head), og));
+  const head =
+    HEAD_HINTS +
+    lcpPreloadHtml(og) +
+    (frame ? frameGateHtml() + prerenderStyle(firstPaintFontUrl(shell), frame.css) : '') +
+    (bootstrap ? buildShellBootstrapHtml(bootstrap) : '');
+  // The theme prepaint and the frame's gate are inline scripts; authorize exactly their bytes.
+  authorizeInlineScripts(res, [...inlineScriptHashes(shell), ...(frame ? FRAME_GATE_SOURCES : [])]);
+  const html = injectPrerender(
+    renderShellWithOg(injectHeadHtml(shell, head), og),
+    frame?.html ?? '',
+  );
+  res.send(frame?.imageFirst ? deprioritizeAppBoot(html) : html);
 }
 
 function noindexPage(url: string, title: string, description: string): OgData {
@@ -469,6 +624,48 @@ function noindexPage(url: string, title: string, description: string): OgData {
 }
 
 const router = Router();
+
+/**
+ * Click-tracking parameters: they name the link someone followed, never a
+ * different page. Every one of them makes the same page a new URL to a crawler
+ * (99.9% of `/p/*` origin hits were distinct URLs, runbook 74) and a new key to
+ * the edge cache.
+ */
+const TRACKING_PARAM =
+  /^(?:utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|yclid|twclid|ttclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|ref_src|ref_url)$/i;
+
+/**
+ * A page request carrying click-tracking parameters is sent once, permanently,
+ * to the same URL without them (every other parameter kept, in order). Apex
+ * page requests only: ActivityPub and API requests are never redirected.
+ */
+export function withoutTrackingParams(originalUrl: string): string | null {
+  const queryAt = originalUrl.indexOf('?');
+  if (queryAt < 0) return null;
+  const params = new URLSearchParams(originalUrl.slice(queryAt + 1));
+  const kept = [...params].filter(([key]) => !TRACKING_PARAM.test(key));
+  if (kept.length === [...params].length) return null;
+  const path = originalUrl.slice(0, queryAt);
+  return kept.length ? `${path}?${new URLSearchParams(kept).toString()}` : path;
+}
+
+router.use((req, res, next) => {
+  if (
+    (req.method !== 'GET' && req.method !== 'HEAD') ||
+    !isApexHost(req) ||
+    wantsActivityPub(req.headers.accept)
+  ) {
+    next();
+    return;
+  }
+  const clean = withoutTrackingParams(req.originalUrl);
+  if (!clean) {
+    next();
+    return;
+  }
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.redirect(301, clean);
+});
 
 // The single exported shell is also used by /explore and unknown paths. Keep
 // homepage canonical/indexing metadata here, never in that shared fallback.
@@ -487,9 +684,67 @@ router.get('/', async (req, res, next) => {
   await serveShell(res, mapHomepageOg(), 200, undefined, HOMEPAGE_CACHE);
 });
 
-const ROBOTS_TXT = `User-agent: *
-Content-Signal: search=yes,ai-train=no,use=reference
+/**
+ * The crawl rules. Every `Disallow` is an UNBOUNDED or signed-in URL space that
+ * holds nothing to index: search results (one URL per query), a post's lists of
+ * reposts, quotes, boosts and corrections, a profile's follower and following
+ * lists (each a crawl into thousands of federated profiles), and the signed-in
+ * tools. Each of these is already `noindex` (`appRoutePolicy`, the profile
+ * route); this stops crawlers spending their budget fetching them.
+ *
+ * Deliberately NOT disallowed: federated profiles (`/@*@*`), which are indexed
+ * unless their origin opted out, and federated posts, which are `noindex`: a
+ * crawler that may not fetch a page cannot see its `noindex` and keeps it
+ * indexed without content. No search engine has a group of its own; every one
+ * reads `*` (docs/seo.md). The SEO tools (`SEO_TOOL_AGENTS`) index nothing for
+ * anyone, so their group drops `/@*@*`.
+ *
+ * No `Content-Signal` line here: Cloudflare's managed robots.txt (on for
+ * mention.earth and mention.org) prepends the account's own signal
+ * (`search=yes,ai-train=no,use=reference`) with its AI-training block, and a
+ * second copy was a duplicate directive. The AI-training `Disallow`s below stay
+ * as the fallback for a deployment not behind that zone setting.
+ */
+const UNBOUNDED_PATHS = [
+  '/search',
+  '/p/*/reposts',
+  '/p/*/quotes',
+  '/p/*/boost',
+  '/p/*/corrections',
+  '/@*/followers',
+  '/@*/following',
+  '/@*/in-common',
+  '/@*/who-may-know',
+  '/@*/connections',
+  '/compose',
+  '/settings',
+  '/notifications',
+  '/saved',
+  '/deck',
+  '/insights',
+] as const;
+
+const disallow = (paths: readonly string[]) => paths.map((path) => `Disallow: ${path}`).join('\n');
+
+/**
+ * SEO tools that are not search engines. Each one rendering a federated
+ * profile (`/@*@*`) used to make Mention read that account from its server: on
+ * 2026-11-30 AhrefsBot moved from posts onto those profiles at 01:40 UTC and the
+ * profile syncs went from ~15 to ~350 per 20 minutes, doubling the load on the
+ * shared database. Those pages are already `noindex`, so nothing is lost. A
+ * crawler obeys only the most specific group naming it, so the group repeats
+ * every `*` rule. Search engines keep the `*` group and the stored pages.
+ */
+const SEO_TOOL_AGENTS = ['AhrefsBot', 'AhrefsSiteAudit'] as const;
+
+const seoToolGroup = (rules: string) =>
+  `${SEO_TOOL_AGENTS.map((agent) => `User-agent: ${agent}`).join('\n')}\n${rules}`;
+
+const robotsTxt = (seoToolRules: string) => `User-agent: *
 Allow: /
+${disallow(UNBOUNDED_PATHS)}
+
+${seoToolGroup(seoToolRules)}
 
 User-agent: Amazonbot
 Disallow: /
@@ -510,6 +765,24 @@ Disallow: /
 
 Sitemap: ${config.web.origin}/sitemap.xml
 `;
+
+const ROBOTS_TXT = robotsTxt(`Allow: /\n${disallow([...UNBOUNDED_PATHS, '/@*@*'])}`);
+
+/**
+ * The API hosts answer the app, not readers: nothing on them is a page. Search
+ * engines keep them, since rendering a page calls them; the SEO tools do not.
+ */
+const API_ROBOTS_TXT = robotsTxt('Disallow: /');
+
+const API_HOSTS: ReadonlySet<string> = new Set(
+  [config.web.apiOrigin, ...config.web.apiAliasOrigins].flatMap((origin) => {
+    try {
+      return [new URL(origin).hostname.toLowerCase()];
+    } catch {
+      return [];
+    }
+  }),
+);
 
 /**
  * Sitemaps are rebuilt every six hours (`scripts/buildSitemaps.ts`), so a crawler or a
@@ -538,9 +811,25 @@ function sitemapNotReady(res: Response): void {
   res.status(503).setHeader('Retry-After', '900').end();
 }
 
-router.get('/robots.txt', (_req, res) => {
+router.get('/robots.txt', (req, res) => {
   res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600, s-maxage=14400');
-  res.send(ROBOTS_TXT);
+  res.send(API_HOSTS.has(req.hostname.toLowerCase()) ? API_ROBOTS_TXT : ROBOTS_TXT);
+});
+
+/**
+ * The IndexNow key file, `/<key>.txt`: the key itself, which IndexNow fetches to
+ * check a submission names this host (`services/webshell/indexNow.ts`). The key
+ * is public by design. Only that one path answers; any other `.txt` falls
+ * through to the app's routes (a 404). Without a key nothing is served.
+ */
+router.get(/^\/[A-Za-z0-9-]{8,128}\.txt$/, (req, res, next) => {
+  const key = config.indexNow.key;
+  if (!key || req.path !== `/${key}.txt`) {
+    next();
+    return;
+  }
+  res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600');
+  res.send(key);
 });
 
 router.get('/sitemap.xml', async (_req, res) => {
@@ -555,20 +844,31 @@ router.get('/sitemap.xml', async (_req, res) => {
   }
 });
 
-// The former numeric shards must never fall through to the SPA shell: crawlers
-// can retain child sitemap URLs after the root index changes, and HTML at one of
-// those URLs is reported as a malformed sitemap. Gone is the truthful response;
-// the current root index is the only discovery entry point.
+/**
+ * A child sitemap that is gone: 410 with an empty `urlset`, cached a day.
+ *
+ * Crawlers keep child sitemap URLs after the root index changes (Googlebot and
+ * bingbot still asked for 64-bucket names like `posts-32-1.xml` daily in
+ * 2026-11, a 404 each). 410 says the URL is retired for good, so they drop it;
+ * a 404 reads as possibly temporary and is retried. Not a 301 to the index: a
+ * child sitemap URL that answers a sitemap INDEX nests one index in another,
+ * which the protocol does not allow and Search Console reports as an error, and
+ * the index is already where every crawler starts. HTML here (the SPA shell)
+ * would be reported as a malformed sitemap.
+ */
+function sitemapGone(res: Response): void {
+  res.status(410);
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
+  res.send(
+    '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
+  );
+}
+
+// The former numeric shards.
 router.get(
   namedRoutePattern(/^\/sitemaps\/(profiles|posts)-(\d+)\.xml$/, '/sitemaps/:kind-:page.xml'),
-  (_req, res) => {
-    res.status(410);
-    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400');
-    res.send(
-      '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>',
-    );
-  },
+  (_req, res) => sitemapGone(res),
 );
 
 router.get(
@@ -586,9 +886,12 @@ router.get(
     }
     try {
       // A cache read and nothing else: no request builds a sitemap (#1160).
+      // A shard the current catalog does not list is retired: an earlier
+      // build's bucket (the 64-bucket names) or page (the remote profiles'
+      // pages, no longer listed).
       const shard = await sitemapShard(kind, { bucket, page });
       if (shard.status === 'absent') {
-        res.status(404).setHeader('Cache-Control', 'public, max-age=3600').end();
+        sitemapGone(res);
         return;
       }
       sendXml(res, shard.xml, shard.builtAt);
@@ -653,7 +956,9 @@ router.get(
     let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
     try {
       if (profile) {
-        policy = await mentionProfileSeoPolicy(profile.id);
+        policy = await mentionProfileSeoPolicy(profile.id, {
+          federated: isFederatedProfile(profile),
+        });
         if (!policy.visible) profile = null;
       }
     } catch (error) {
@@ -692,13 +997,24 @@ router.get(
       return;
     }
 
-    const mapped = mapProfileOg(profile, await profileSeoFacts(profile.id));
-    // A sub-tab repeats the profile, so only the root is indexed.
+    const facts = await profileSeoFacts(profile.id);
+    const mapped = mapProfileOg(profile, facts);
+    // A sub-tab repeats the profile, so only the root is indexed. A federated
+    // profile's root is indexed like a local one, self-canonical, unless its
+    // origin keeps it out of search engines (`originAllowsIndexing`, inside
+    // `policy.indexable`): the same rule the profile sitemap lists it by.
     const og = mapped && (!isProfileRoot || !policy.indexable) ? withoutIndexing(mapped) : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
-    await serveShell(res, og, 200, { profile: { handle, data: profile } });
+    await serveShell(
+      res,
+      og,
+      200,
+      { profile: { handle, data: profile } },
+      ENTITY_PREVIEW_CACHE,
+      isProfileRoot ? await profileFrame(profile, facts) : null,
+    );
   },
 );
 
@@ -855,13 +1171,88 @@ async function postPageVisibility(
   return { visible: true, indexable: author.indexable && originalPolicy.indexable };
 }
 
-// Post: `/p/<id>` (optional trailing slash). No AP case.
+/**
+ * The same builders the ActivityPub connector mints every Note id with
+ * (`connectors/activitypub/constants.ts`), built from the same configuration.
+ */
+const federationUrls = createUrlBuilders(config.federation.domain, config.federation.actorDomain);
+
+/** The author's current handle: the user-summary cache, else Oxy. Null when unknown. */
+async function authorHandle(oxyUserId: string): Promise<string | null> {
+  const cached = (await mgetUserSummaries([oxyUserId])).get(oxyUserId)?.user?.username;
+  if (cached) return cached;
+  const [user] = (await lookupOxyUsers([oxyUserId], 'web_shell.post_activitypub')).found;
+  return user?.username ?? null;
+}
+
+/**
+ * The ActivityPub object a post page stands for, or null when there is none to
+ * give.
+ *
+ * - Mention's own post: its Note id, `https://<actor domain>/ap/users/<u>/posts/<id>`,
+ *   spelled by the same builder, from the same handle, as every Note Mention
+ *   federates (`federateNewPost` passes the owner's username as it is), so the object a
+ *   server fetches after the redirect carries exactly the id it was sent to.
+ *   Federation ids stay on mention.earth whichever web host was asked.
+ * - A copy of a remote post: the remote object it copies (its `id`, never ours).
+ * - A repost: the object it reposts.
+ *
+ * Exactly the posts the HTML page shows: anything the page answers "not found" or
+ * "unavailable" for is null here too, so the redirect discloses no author the page
+ * would not. The object route then applies the federation gates of its own
+ * (fediverse sharing, author eligibility) and answers 404 past them.
+ */
+async function postActivityPubObject(id: string): Promise<string | null> {
+  const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
+  if (post?.visibility !== 'public' || post.status !== 'published') return null;
+  const originalId = post.boostOf ? String(post.boostOf) : undefined;
+  const original = originalId
+    ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
+    : Promise.resolve(null);
+  const verdict = await postPageVisibility(post, original, requestAuthorPolicies());
+  if (!verdict.visible) return null;
+
+  const object = (await original) ?? post;
+  if (object.federation?.activityId || object.federation?.actorUri) {
+    const remote = object.federation.activityId;
+    return remote && /^https:\/\/[^/\s]+\/\S*$/i.test(remote) ? remote : null;
+  }
+  if (!object.oxyUserId) return null;
+  const handle = await authorHandle(String(object.oxyUserId));
+  if (!handle) return null;
+  return `${federationUrls.actor(handle)}/posts/${encodeURIComponent(String(object.id))}`;
+}
+
+// Post: `/p/<id>` (optional trailing slash).
+//
+// An ActivityPub `Accept` (Mastodon's search, any server dereferencing a pasted
+// link) is sent with a 302 to the post's object, the way `/@handle` sends it to
+// the actor; browsers and crawlers get the page. Neither answer may be served to
+// the other from a cache: both carry `Vary: Accept`, the redirect is `no-store`,
+// and the Cloudflare `/p/*` cache rule leaves ActivityPub requests out (runbook 72).
 router.get(
   namedRoutePattern(/^\/p\/([^/]+)\/?$/, '/p/:id'),
   webShellRateLimiter,
   async (req: Request, res: Response) => {
-    warmShell();
     const id = req.params[0];
+    res.setHeader('Vary', 'Accept');
+    if (wantsActivityPub(req.headers.accept)) {
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        const object = await postActivityPubObject(id);
+        if (object) res.redirect(302, object);
+        else res.status(404).json({ error: 'Not found' });
+      } catch (error) {
+        logger.warn('[webShell] Post ActivityPub resolution failed', {
+          path: req.path,
+          ...describeShellFailure(error),
+        });
+        res.setHeader('Retry-After', '60');
+        res.status(503).json({ error: 'Temporarily unavailable' });
+      }
+      return;
+    }
+    warmShell();
     try {
       // No id-shape guard: `posts.id` is `text`, so an arbitrary path segment
       // matches no row and yields `null`, while an ObjectId test would refuse to
@@ -888,6 +1279,18 @@ router.get(
         return;
       }
 
+      // A page whose card is not cached asks Oxy for everything below: it takes
+      // a token from the post pages' budget first (`postRenderBudget.ts`), so a
+      // crawl of distinct posts cannot spend Mention's Oxy allowance. A cached
+      // card's stale refresh takes its own, behind the response.
+      const coldRender = !(await hasShellCached(postOgCacheKey(id)));
+      const verifiedCrawler = isCrawlerSignal(
+        req.get(config.federation.crawlerSignalHeader) ?? undefined,
+      );
+      if (coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+        throw new PostRenderBudgetSpentError();
+      }
+
       // Every visibility decision is this request's own and current, and no
       // card is read from the cache or built before they all allow the page.
       const policyFor = requestAuthorPolicies();
@@ -895,20 +1298,32 @@ router.get(
       const original = originalId
         ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
         : Promise.resolve(null);
+      // Choosing the replies decides nothing about this page and builds nothing,
+      // so it runs beside the decisions rather than after them and the card.
+      const selectedComments = startCommentSelection(post, policyFor);
       const verdict = await postPageVisibility(post, original, policyFor);
       if (!verdict.visible) {
         await serveShell(res, unavailablePostPage(req.path, verdict.description));
         return;
       }
 
+      const pageComments = startPageComments(String(post.id), selectedComments, verdict);
       const safety = resolvePostOgSafety(post, await original);
       // Never serve a previously cached safe body after a sensitivity change.
       // A gated post is re-rendered from the current row on every request.
       const og = safety.requiresWarning
         ? await fetchPostOg(post, safety)
-        : await getShellCached(`post:semantic-v2:${id}`, () => fetchPostOg(post, safety), {
-            rethrow: true,
-          });
+        : await getShellCached(
+            postOgCacheKey(id),
+            async () => {
+              // The cold render took its token above; a refresh takes one here.
+              if (!coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+                throw new PostRenderBudgetSpentError();
+              }
+              return fetchPostOg(post, safety);
+            },
+            { rethrow: true },
+          );
       if (!og) {
         await serveShell(
           res,
@@ -921,11 +1336,34 @@ router.get(
         );
         return;
       }
+      // A federated post is a copy of a post on another server: it is served,
+      // but not indexed, and it names its origin's page as the canonical one.
+      // The same boundary as the sitemaps and nodeinfo: a row is another
+      // server's when it carries an activity id or an actor URI (a local
+      // post's own content warning also lives on the federation columns).
+      const frame = og.prerender
+        ? { html: renderPrerenderPost(og.prerender, postPath(String(post.id))) }
+        : null;
+      if (post.federation?.activityId || post.federation?.actorUri) {
+        await serveShell(
+          res,
+          federatedCopy(og, post.federation.url),
+          200,
+          undefined,
+          ENTITY_PREVIEW_CACHE,
+          frame,
+        );
+        return;
+      }
       await serveShell(
         res,
         verdict.indexable
-          ? await withComments(og, String(post.id), policyFor)
+          ? await withComments(og, String(post.id), policyFor, pageComments)
           : withoutIndexing(og),
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+        frame,
       );
     } catch (error) {
       logger.warn('[webShell] Post page resolution failed', {

@@ -1,0 +1,168 @@
+import { Dialog, useDialogControl } from "@oxy.so/bloom/dialog"
+
+private typealias ExplainerStep = Int
+
+/// The three facts a reader actually needs, in the order the questions arrive:
+/// what following one commits you to, why there is no reply box, and whose words
+/// these are. Deliberately not a feature list — every step names something the
+/// reader can observe on the page behind the dialog.
+private let STEP_KEYS: [{ title: String, body: String }] = [
+  { title: "channels.explainer.step1.title", body: "channels.explainer.step1.body" },
+  { title: "channels.explainer.step2.title", body: "channels.explainer.step2.body" },
+  { title: "channels.explainer.step3.title", body: "channels.explainer.step3.body" },
+]
+
+private var globalShowChannelInfo: (() -> Unit)? = none
+
+/// Open the channel explainer. Routed to the single `ChannelInfoDialogProvider`
+/// host in the providers tree rather than mounted beside the marker that asks for
+/// it, so the dialog outlives the header's own render and there is one instance
+/// however many markers a screen draws. No-ops if the host isn't mounted yet.
+public func showChannelInfo() { globalShowChannelInfo?.() }
+
+/// Single global host for the channel explainer. Mount once near the app root
+/// (see `AppProviders`).
+///
+/// BOOT-SAFETY (critical, and the reason this host looks emptier than it should):
+/// it is mounted eagerly at app boot — before the async i18n init effect in
+/// `RootLayout` has run — so it must NOT call any suspenseful hook. `useTranslation`
+/// is one: under react-i18next's default `useSuspense: true` it throws a promise
+/// while i18n is still initializing, which would discard the root render, so the
+/// init effect never commits, its promise never resolves, and the app deadlocks on
+/// a blank screen with no error at all. This host therefore owns ONLY the open
+/// flag and renders NOTHING until `showChannelInfo` is called — which also keeps
+/// the Dialog's reanimated bottom-sheet out of the boot path. Every translated or
+/// dialog-dependent piece lives in `ChannelInfoDialogContent`, mounted on demand,
+/// by which point i18n is long ready.
+public struct ChannelInfoDialogProvider: View {
+  @State private var isOpen = false
+
+  func handleClose() { isOpen = false }
+
+  var body: some View {
+    // Nothing requested → render nothing. Crucially this returns BEFORE any
+    // suspenseful hook exists in this component, keeping app boot safe.
+    Group { if isOpen { ChannelInfoDialogContent(onClose: handleClose) } }
+    .onAppear { globalShowChannelInfo = { isOpen = true } }
+    .onDisappear { globalShowChannelInfo = none }
+  }
+}
+
+/// The explainer's actual UI: Bloom's adaptive `Dialog` — a bottom sheet on narrow
+/// viewports, a centered card on desktop — stepping through the three cards.
+/// Mounted ONLY once a request exists, so `useTranslation` here is always safe.
+///
+/// It owns its own `control` and OPENS ITSELF on mount: the Dialog's imperative
+/// handle binds `control` during the commit's layout phase, before this passive
+/// mount effect runs, so `control.open()` always reaches a bound handle — no
+/// `setTimeout` and no dependency on how the request was triggered.
+private struct ChannelInfoDialogContent: View {
+  let onClose: () -> Unit
+  let control = useDialogControl()
+  @State private var step: ExplainerStep = 0
+
+  let isFirstStep = step == 0
+  let isLastStep = step == 2
+
+  func onPrimary() {
+    if isLastStep {
+      control.close()
+      return
+    }
+    // bloom: review: `as ExplainerStep` dropped: annotate where the value lands if tsc needs it
+    step = (step + 1)
+  }
+
+  func onSecondary() {
+    if isFirstStep {
+      control.close()
+      return
+    }
+    // bloom: review: `as ExplainerStep` dropped: annotate where the value lands if tsc needs it
+    step = (step - 1)
+  }
+
+  let dots = STEP_KEYS
+    .enumerated()
+    .map {
+      (index, keys) in
+      (VStack()
+        .frame(width: .sm, height: .sm)
+        .corner(.infinite)
+        .when(index == step, { v in v.background("primary") })
+        .when((index != step), { v in v.background("border") })
+        .id(keys.title))
+    }
+
+  var body: some View {
+    Dialog(
+      control: control,
+      onClose: onClose,
+      placement: { base: "bottom", md: "center" },
+      label: String(localized: "channels.explainer.title"),
+    ) {
+      VStack {
+        VStack { Icon(.megaphone).size("40").foregroundStyle(.primary) }
+        .frame(width: "80", height: "80")
+        .background("primary/10")
+        .corner(.infinite)
+        .align(.center)
+        .justify(.center)
+        RawText(String(localized: STEP_KEYS[step].title))
+        .foregroundStyle(.foreground)
+        .font(.xl)
+        .leading("28px")
+        .weight(.bold)
+        .textAlign(.center)
+        RawText(String(localized: STEP_KEYS[step].body))
+        .foregroundStyle(.muted)
+        .font("16")
+        .leading("24px")
+        .textAlign(.center)
+      }
+      .padding(.vertical, .lg)
+      .align(.center)
+      .spacing(.lg)
+      HStack { dots }.padding(.vertical, .lg).align(.center).justify(.center).spacing(.sm)
+      HStack(alignment: .center) {
+        // ONE ROW, and each button takes an equal half of it.
+        //
+        // Reading order is what puts the secondary first: left to right the pair
+        // says "leave" then "continue", and the primary keeps the end of the line
+        // a thumb reaches for. `flex-1` on both rather than letting each size to
+        // its own label, because the split must not move as the labels do, and
+        // they change on every card (Cancel to Back, Next to Got it) and in every
+        // language. Halves also mean the longest label anywhere is measured
+        // against a fixed box: the widest pairs are Spanish "Cancelar / Siguiente"
+        // and Italian "Indietro / Ho capito", both well past any English one, so
+        // English is the wrong string to eyeball this with.
+        Button(
+          Text(
+            isFirstStep ? String(localized: "channels.explainer.cancel") : String(
+              localized: "channels.explainer.back",
+            ),
+          ),
+        )
+        .style(.plain)
+        .tint(.neutral)
+        .size(.lg)
+        .onPress(onSecondary)
+        .grow()
+        Button(
+          Text(
+            isLastStep ? String(localized: "channels.explainer.done") : String(
+              localized: "channels.explainer.next",
+            ),
+          ),
+        )
+        .style(.solid)
+        .tint(.accent)
+        .size(.lg)
+        .onPress(onPrimary)
+        .grow()
+      }
+      .spacing(.md)
+    }
+    .task(id: control) { control.open() }
+  }
+}

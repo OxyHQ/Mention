@@ -103,7 +103,7 @@ export function useFollowedTopics(): FollowedTopicsResult {
 }
 
 /**
- * One topic's target id, registering the target the first time anyone asks.
+ * One topic's target id, which Oxy registers the first time anyone asks.
  *
  * `seededTargetId` short-circuits the request entirely for a topic the sweep
  * above already named — the id is right there on the record, so a chip the
@@ -111,8 +111,6 @@ export function useFollowedTopics(): FollowedTopicsResult {
  */
 export function useTopicFollowTarget(input: {
   slug: string | undefined;
-  displayName?: string;
-  icon?: string;
   seededTargetId?: string;
 }): { targetId: string | undefined; error: unknown } {
   const { user, oxyServices, canUsePrivateApi } = useAuth();
@@ -122,26 +120,13 @@ export function useTopicFollowTarget(input: {
     queryKey: viewerQueryKeys.followGraphTarget(user?.id, uri),
     queryFn: async () => {
       try {
-        const resolved = await oxyServices.follows.ensureTarget({
-          uri,
-          kind: OXY_TOPIC_KIND,
-          /*
-           * The display snapshot a follow list elsewhere in the ecosystem
-           * renders without one lookup per row. Only sent once a real name is
-           * known — writing the bare slug in as a name would put
-           * "climate_change" into every other application's rendering of this
-           * topic.
-           */
-          ...(input.displayName
-            ? {
-                metadata: {
-                  name: input.displayName,
-                  slug: input.slug,
-                  ...(input.icon ? { icon: input.icon } : {}),
-                },
-              }
-            : {}),
-        });
+        /*
+         * Oxy registers a topic's target itself, from the slug: the registry an
+         * APPLICATION speaks to (`follows.ensureTarget`) is not a call a person
+         * in an app can make, which is what used to leave every ordinary account
+         * with "Following topics isn't available for this account".
+         */
+        const resolved = await oxyServices.topics.followTarget(input.slug as string);
         return resolved.id;
       } catch (error) {
         logger.error('Failed to resolve a topic follow target', error, { uri });

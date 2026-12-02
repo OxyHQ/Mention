@@ -3,16 +3,21 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { useShallow } from 'zustand/react/shallow';
 import { Text } from '@oxy.so/bloom/typography';
-import { useTheme } from '@oxy.so/bloom/theme';
+import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from '@/lib/navigation/router';
-import { BaseWidget } from './BaseWidget';
+import { BaseWidget } from './BaseWidget.bloom';
 import { useTrendsStore } from '@/stores/trendsStore';
 import type { Trend } from '@/interfaces/Trend';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
 import { TrendItemRow, TrendItemRowSkeleton } from '@/components/trending/TrendItemRow';
+import { toElement } from '@oxy.so/bloom-language/core';
+
+const useTextStyles = createTokenStyles(() => ({
+  trendName: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
+}));
 
 const MAX_TRENDS_DISPLAYED = 5;
 /** Height of the small plain "Show more" button (Bloom `Button size="small"`). */
@@ -25,6 +30,7 @@ interface TrendsWidgetProps {
 }
 
 export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
+  const textStyles = useTextStyles();
   const { t } = useTranslation();
   const { trends, summary, hasFetched, error, hiddenTrendIds, startPolling, stopPolling } =
     useTrendsStore(
@@ -69,14 +75,8 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
     [navigateToTrend, visibleTrends],
   );
 
-  // A failed fetch is settled too: the widget has nothing to say, so it says
-  // nothing rather than turning the rail into an error report. Trends that are
-  // already on screen survive a later failure — they are stale, not wrong.
   const hasSettled = hasFetched || error !== null;
-
-  if (hasSettled && visibleTrends.length === 0) {
-    return null;
-  }
+  if (hasSettled && visibleTrends.length === 0) return null;
 
   // The placeholder has the loaded list's shape — the same five rows and the
   // "Show more" button below them — so the widgets under this one stay put
@@ -133,17 +133,11 @@ export function TrendsWidget({ variant = 'card', divider }: TrendsWidgetProps) {
   if (variant === 'inline') {
     return (
       <View className="px-4 pt-3 pb-2 border-b border-border">
-        <Text className="text-[15px] font-bold text-foreground mb-1">
-          {t('discovery.trending')}
-        </Text>
+        <Text style={textStyles.trendName}>{t('discovery.trending')}</Text>
         {content}
       </View>
     );
   }
 
-  return (
-    <BaseWidget title={t('discovery.trending')} divider={divider}>
-      {content}
-    </BaseWidget>
-  );
+  return toElement(BaseWidget({ children: content, title: t('discovery.trending'), divider }));
 }

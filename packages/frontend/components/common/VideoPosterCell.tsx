@@ -6,6 +6,8 @@ import { RiFilmLine } from '@oxy.so/bloom/icons/RiFilmLine';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { formatDuration } from '@/utils/formatDuration';
 import { useImageTransition } from '@/hooks/useImageTransition';
+import { PosterWithBackdrop } from './MediaBackdrop';
+import { SensitiveThumbnail } from './SensitiveMediaCover';
 
 interface VideoPosterCellProps {
   /**
@@ -13,7 +15,12 @@ interface VideoPosterCellProps {
    * `/media/poster` frame for federated videos. Undefined → icon placeholder.
    */
   posterUri?: string;
+  /** The post is warned: the poster is not requested and the tile says why. */
+  concealed?: boolean;
   size: number;
+  height?: number;
+  /** Stored width / height of THIS cell's video; read by landscape cells only. */
+  aspectRatio?: number;
   placeholderColor: string;
   /**
    * Play count for the post this cell's media belongs to.
@@ -81,15 +88,29 @@ const META_TEXT_SHADOW: Pick<
  * two grids cannot drift apart pixel-wise, and so its z-order against the media
  * grid's carousel chip is defined in one place.
  *
+ * A square or upright cell is always FILLED by the poster. A landscape cell
+ * shows the whole of a poster whose shape differs from its own, over a blurred
+ * copy of it: cropping would keep only a third of a vertical video.
+ *
  * The poster (especially the federated `/media/poster` frame) can 404 / fail to
  * load → falls back to the video-icon placeholder, never a broken image.
  */
 const VideoPosterCell = React.memo<VideoPosterCellProps>(
-  ({ posterUri, size, placeholderColor, views, durationSec, scrim }) => {
+  ({
+    posterUri,
+    concealed,
+    size,
+    height = size,
+    aspectRatio,
+    placeholderColor,
+    views,
+    durationSec,
+    scrim,
+  }) => {
     const imageFade = useImageTransition(150);
     const containerStyle = useMemo(
-      () => ({ width: size, height: size, overflow: 'hidden' as const }),
-      [size],
+      () => ({ width: size, height, overflow: 'hidden' as const }),
+      [size, height],
     );
     const [posterFailed, setPosterFailed] = useState(false);
     // A new poster has not failed yet. Reset during render rather than in an
@@ -116,7 +137,25 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
 
     return (
       <View className="bg-muted" style={containerStyle}>
-        {posterUri && !posterFailed ? (
+        {concealed ? (
+          <SensitiveThumbnail iconSize={placeholderIconSize} color={placeholderColor} />
+        ) : !posterUri || posterFailed ? (
+          <View className="w-full h-full items-center justify-center bg-muted">
+            <RiFilmLine
+              width={placeholderIconSize}
+              height={placeholderIconSize}
+              fill={placeholderColor}
+            />
+          </View>
+        ) : size > height ? (
+          <PosterWithBackdrop
+            uri={posterUri}
+            boxAspectRatio={size / height}
+            aspectRatio={aspectRatio}
+            transition={imageFade}
+            onError={handlePosterError}
+          />
+        ) : (
           <Image
             source={{ uri: posterUri }}
             style={{ width: '100%', height: '100%' }}
@@ -125,14 +164,6 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
             cachePolicy="memory-disk"
             onError={handlePosterError}
           />
-        ) : (
-          <View className="w-full h-full items-center justify-center bg-muted">
-            <RiFilmLine
-              width={placeholderIconSize}
-              height={placeholderIconSize}
-              fill={placeholderColor}
-            />
-          </View>
         )}
         {scrim && <View className="absolute inset-0" style={{ backgroundColor: SCRIM_BG }} />}
         {/*

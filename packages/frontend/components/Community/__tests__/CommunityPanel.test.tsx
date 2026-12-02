@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -15,7 +16,8 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
 }));
 import TestRenderer, { act } from 'react-test-renderer';
 
-import { CommunityPanel } from '../CommunityPanel';
+import { CommunityPanel } from '../CommunityPanel.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * What a community's page offers: posting in it, hosted here or remote; its
@@ -46,8 +48,14 @@ jest.mock('@/components/Profile/hooks/useOperatesAccount', () => ({
   useOperatesAccount: (params: { accountId: string | null | undefined; accountKind: string }) =>
     mockOperates(params),
 }));
-jest.mock('@oxy.so/bloom/avatar-group', () => ({ AvatarGroup: 'AvatarGroup' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/avatar-group', () => ({
+  ...jest.requireActual('@oxy.so/bloom/avatar-group'),
+  AvatarGroup: 'AvatarGroup',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'Button',
+}));
 jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: (user: { username?: string } | null) => user?.username ?? null,
 }));
@@ -63,7 +71,7 @@ describe('CommunityPanel', () => {
     let hosted!: TestRenderer.ReactTestRenderer;
     act(() => {
       hosted = TestRenderer.create(
-        <CommunityPanel communityId="forum-1" username="forum" hosted />,
+        toElement(CommunityPanel({ communityId: 'forum-1', username: 'forum', hosted: true })),
       );
     });
     expect(labels(hosted)).toEqual(['Post in this community', 'communities.settings.edit']);
@@ -82,11 +90,22 @@ describe('CommunityPanel', () => {
     let remote!: TestRenderer.ReactTestRenderer;
     act(() => {
       remote = TestRenderer.create(
-        <CommunityPanel communityId="lemmy-1" username="lemmy@lemmy.world" hosted={false} />,
+        toElement(
+          CommunityPanel({ communityId: 'lemmy-1', username: 'lemmy@lemmy.world', hosted: false }),
+        ),
       );
     });
     expect(labels(remote)).toEqual(['Post in this community']);
-    expect(mockModerators).toHaveBeenCalledWith(null);
-    expect(mockOperates).toHaveBeenLastCalledWith({ accountId: null, accountKind: 'community' });
+    // No community id: the hook takes `string | null | undefined`, and the `.bloom` panel passes
+    // Bloom's one absent value, `none` (`undefined`), where the TS passed `null`.
+    expect(mockModerators).toHaveBeenCalledTimes(1);
+    expect(mockModerators.mock.calls[0][0] ?? null).toBeNull();
+    const [operated] = mockOperates.mock.calls.at(-1) as [
+      { accountId?: string | null; accountKind: string },
+    ];
+    expect({ ...operated, accountId: operated.accountId ?? null }).toEqual({
+      accountId: null,
+      accountKind: 'community',
+    });
   });
 });

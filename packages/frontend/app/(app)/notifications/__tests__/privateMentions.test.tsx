@@ -1,6 +1,8 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { DataProvider, Store, withStore } from '@oxy.so/bloom-data';
+import { User } from '@oxy.so/services/ui/client';
 import type { PrivateMentionConversation } from '@mention/shared-types';
 
 /**
@@ -27,8 +29,8 @@ jest.mock('@/hooks/usePrivateMentionConversations', () => ({
 }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@oxy.so/services/ui/client', () => ({
-  OxyAuthPrompt: () => null,
-  queryKeys: { users: { detail: (id: string) => ['users', id] } },
+  ...require('@/test-support/oxyUsers').oxyUsers,
+  OxySignInButton: () => null,
   useAuth: () => ({
     user: { id: 'viewer' },
     isAuthResolved: true,
@@ -45,15 +47,31 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/EmptyState.bloom', () => {
+  // Mention's EmptyState is a .bloom view: a .bloom importer calls it, a TS one draws it. Either way
+  // the stand-in is an element of its own type (`findByType(EmptyState)`) drawing the host `EmptyState`.
+  const React = require('react');
+  function EmptyState(props: Record<string, unknown>): unknown {
+    return props.__drawn
+      ? React.createElement('EmptyState', props)
+      : React.createElement(EmptyState, { ...props, __drawn: true });
+  }
+  return { EmptyState };
+});
 jest.mock('@oxy.so/bloom/list', () => ({
+  ...jest.requireActual('@oxy.so/bloom/list'),
   ListItem: 'ListItem',
   List: 'List',
   VirtualList: ({
@@ -72,7 +90,7 @@ jest.mock('@oxy.so/bloom/list', () => ({
       : data.map((item) => <span key={keyExtractor(item)}>{renderItem({ item })}</span>),
 }));
 
-import PrivateMentionsScreen from '../private-mentions';
+import PrivateMentionsScreen from '../private-mentions.bloom';
 
 function conversation(
   rootId: string,
@@ -95,17 +113,19 @@ function conversation(
 
 function render() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  client.setQueryData(['users', 'u2'], {
-    id: 'u2',
-    username: 'luis',
-    name: { displayName: 'Luis' },
-  });
+  // The account's `User` holds one participant: the row names them from it.
+  const store = new Store();
+  withStore(store, () =>
+    User.put({ id: 'u2', username: 'luis', name: { displayName: 'Luis' } } as never),
+  );
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <QueryClientProvider client={client}>
-        <PrivateMentionsScreen />
-      </QueryClientProvider>,
+      <DataProvider store={store}>
+        <QueryClientProvider client={client}>
+          <PrivateMentionsScreen />
+        </QueryClientProvider>
+      </DataProvider>,
     );
   });
   return tree;
@@ -147,6 +167,27 @@ describe('private mentions screen', () => {
     expect(rows[0].props.conversation.preview).toEqual({ text: 'yo', sender: 'Ana' });
     expect(rows[1].props.conversation.name).toBe('Private mentions');
     expect(rows[1].props.conversation.preview.attachment.label).toBe('Media');
+  });
+
+  it('previews a mention as the name the post body draws, never its markup', () => {
+    // Private mentions always name someone, and the hydrated body stores each
+    // one as `[@Label](target)`. The preview is plain text, so it gets the label.
+    mockHook.conversations = [
+      conversation(
+        'root-5',
+        ['u1'],
+        { id: 'u1', username: 'ana', displayName: 'Ana' },
+        '[@Nate](nate) and [@@alice@example.social](https://example.social/@alice) see this',
+      ),
+    ];
+    const [row] = render().root.findAllByType('ListItem' as unknown as React.ElementType);
+
+    expect(row.props.conversation.preview).toEqual({
+      text: 'Nate and @alice@example.social see this',
+      sender: undefined,
+    });
+    expect(row.props.label).toContain('Nate and @alice@example.social see this');
+    expect(row.props.label).not.toContain('](');
   });
 
   it('keeps an empty or failed read inside the list', () => {

@@ -141,7 +141,7 @@ describe('FeedGeneratorFeed.fetch', () => {
     );
 
     expect(mocks.getFeed).toHaveBeenCalledWith(GEN_URI, { cursor: undefined, limit: 30 });
-    expect(mocks.importPostViews).toHaveBeenCalledWith(views, []);
+    expect(mocks.importPostViews).toHaveBeenCalledWith(views, 'custom_feed', []);
 
     // The generator's ranking (a, b, c), against real rows stored (b, c, a).
     expect(response.items.map((item) => item.id)).toEqual([postA.id, postB.id, postC.id]);

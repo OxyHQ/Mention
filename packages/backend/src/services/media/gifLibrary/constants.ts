@@ -52,6 +52,13 @@ export const GIF_IMPORT_CONCURRENCY = 3;
 /** How many local `$text`/trending hits are prepended ahead of the Klipy page. */
 export const GIF_LOCAL_HITS_LIMIT = 12;
 
+/**
+ * The longest text tokenized into search terms. Unicode normalization is
+ * quadratic in a run of combining marks, and `POST /gifs/use` takes a title
+ * from the client.
+ */
+export const GIF_NORMALIZE_MAX_LENGTH = 1_000;
+
 /** Cap on stored `searchTerms` per GIF (bounds unbounded growth from resurfacing). */
 export const GIF_SEARCH_TERM_MAX = 40;
 

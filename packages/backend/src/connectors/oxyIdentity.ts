@@ -6,13 +6,17 @@ import {
 } from '@oxy.so/contracts';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { oxyErrorDetails, oxyErrorStatus } from '../services/media/oxyFiles/oxyErrors';
+import { shareOxyResolve, type ResolveInput } from './oxyResolveShare';
 
-type ResolveInput =
-  | { handle: string }
-  | { actorUri: string; transportAcct?: string; protocol: ExternalIdentityProtocol };
+export { forgetOxyResolvesFor, setOxyResolveShareMsForTests } from './oxyResolveShare';
+
+/** Oxy's resolve answer, shared between callers (`oxyResolveShare.ts`). */
+function requestOxyResolve(input: ResolveInput): Promise<ResolveExternalIdentityResponse> {
+  return shareOxyResolve(input, askOxyResolve);
+}
 
 /** Oxy's resolve answer, checked against the contract and its own canonical user. */
-async function requestOxyResolve(input: ResolveInput): Promise<ResolveExternalIdentityResponse> {
+async function askOxyResolve(input: ResolveInput): Promise<ResolveExternalIdentityResponse> {
   const response = await getServiceOxyClient().serviceRequest<unknown>(
     'POST',
     '/federation/identities/resolve',

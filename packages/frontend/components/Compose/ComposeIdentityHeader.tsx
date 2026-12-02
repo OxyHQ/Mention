@@ -1,3 +1,4 @@
+import { trustScoreOf } from '@/utils/trustScore';
 import type React from 'react';
 import { memo, useMemo } from 'react';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -79,7 +80,7 @@ const ComposeIdentityHeader = memo(function ComposeIdentityHeader({
         username: identity.username,
         name: identity.name,
         avatar: identity.avatar,
-        verified: Boolean(identity.verified),
+        trustScore: trustScoreOf(identity),
         role: 'owner',
         status: 'accepted',
       },
@@ -104,7 +105,7 @@ const ComposeIdentityHeader = memo(function ComposeIdentityHeader({
       user={{
         displayName: identity?.name?.displayName ?? '',
         handle,
-        verified: Boolean(identity?.verified),
+        trustScore: trustScoreOf(identity),
       }}
       authors={authors}
       avatarSource={identity?.avatar}

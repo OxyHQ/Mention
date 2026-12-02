@@ -1,0 +1,19 @@
+import { type PlusOffer } from "@/lib/payments/plusCheckout"
+import { useDisplayPrice } from "@oxy.so/services/ui/client"
+
+/// Preference-only estimate. The approved offer and checkout remain in USD.
+public struct PlusDisplayEstimate: View {
+  let price: Foreign<"NonNullable<PlusOffer['price']>">
+  let { currency, formatUsd } = useDisplayPrice()
+
+  var body: some View {
+    if !(currency == "USD" || price.currency != "USD") {
+      Text(
+        String(
+          localized: "plus.payment.displayEstimate",
+          args: ["estimate": "\(formatUsd(price.amountMinorUnits))"],
+        ),
+      )
+    }
+  }
+}

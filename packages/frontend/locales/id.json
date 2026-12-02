@@ -714,7 +714,14 @@
       "loadError": "Daftar tidak dapat dimuat",
       "loadErrorMessage": "Periksa koneksi Anda dan coba lagi.",
       "noReposts": "Belum ada posting ulang",
-      "noLikes": "Belum ada suka"
+      "noLikes": "Belum ada suka",
+      "originPartial": "Jaringan ini tidak membagikan daftar lengkap, jadi mungkin ada orang yang tidak tampil.",
+      "originUnavailable": "Tidak dapat memuat orang dari jaringan lain.",
+      "originTruncated": "Hanya sebagian orang yang ditampilkan.",
+      "originNotShared": "Daftar tidak tersedia",
+      "openFailed": "Tidak dapat membuka profil ini",
+      "originNoneShown": "Tidak ada yang dapat ditampilkan",
+      "originFiltered": "Sebagian orang tidak ditampilkan kepada Anda."
     },
     "pinned": "Disematkan",
     "replyingTo": "Membalas",
@@ -752,7 +759,8 @@
       "label": "Job"
     },
     "inCommunity": "di !{{handle}}",
-    "sources": "Sumber"
+    "sources": "Sumber",
+    "imageWithoutAlt": "Gambar"
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -948,9 +956,6 @@
     "communityLabel": "Komunitas",
     "memorial": "Dalam kenangan",
     "locked": "Menyetujui pengikut",
-    "fields": {
-      "verified": "Terverifikasi"
-    },
     "activity": "Aktivitas",
     "followedBy": {
       "one": "Diikuti oleh {{name1}}",
@@ -1024,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Tidak ada organisasi yang cocok",
       "add": "Tambah pengalaman",
       "edit": "Edit pengalaman",
       "editRole": "Edit {{title}}",
@@ -1102,11 +1108,11 @@
       "details": "Detail akun",
       "connectedVia": "Terhubung melalui",
       "dateJoined": "Tanggal bergabung",
-      "since": "Sejak {{date}}",
       "usernameChanges": "Perubahan nama pengguna",
-      "verification": "Verifikasi",
-      "verifiedAccount": "Akun terverifikasi",
-      "website": "Situs web"
+      "website": "Situs web",
+      "trust": "Kepercayaan",
+      "trustScore": "Persentase kepercayaan",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Mungkin Kamu Kenal"
@@ -1207,6 +1213,8 @@
       "searchEnginesDesc": "Izinkan mesin pencari seperti Google menampilkan profil dan postinganmu di hasil pencariannya. Jika dimatikan, semuanya tetap publik di Mention.",
       "showLikes": "Tampilkan suka saya di profil",
       "showLikesDesc": "Tampilkan kiriman yang Anda sukai di tab Suka pada profil Anda. Suka Anda tetap terlihat di setiap kiriman.",
+      "showInTrends": "Muncul di tren",
+      "showInTrendsDesc": "Izinkan akun Anda muncul di tren saat banyak orang menyebutnya. Akun privat dan akun di bawah 18 tahun tidak pernah muncul.",
       "allowTags": "Izinkan tag",
       "allowTagsDesc": "Izinkan orang lain menandaimu di postingan",
       "allowMentions": "Izinkan sebutan",
@@ -1645,6 +1653,7 @@
     }
   },
   "sidebar": {
+    "watch": "Tonton",
     "home": "Beranda",
     "profile": "Profil",
     "explore": "Jelajahi",
@@ -1673,6 +1682,7 @@
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "Belum ada peserta",
     "title": "Ruang Live",
     "createRoom": "Buat Ruang",
     "signInRequired": "Masuk untuk bergabung ke ruang langsung",
@@ -2154,6 +2164,11 @@
       "threshold": "Ambang batas",
       "signInRequired": "Masuk untuk mengatur feed Untuk Kamu",
       "signInRequiredDesc": "Atur filter kualitas, interaksi, dan konten mana yang membentuk feed penemuanmu.",
+      "lessLikeThis": {
+        "title": "Postingan yang ingin Anda lihat lebih sedikit",
+        "unavailable": "Postingan ini sudah tidak tersedia",
+        "loadFailed": "Tidak dapat memuatnya"
+      },
       "categories": {
         "quality": "Kualitas",
         "engagement": "Interaksi",
@@ -2216,6 +2231,8 @@
     "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
   },
   "widgets": {
+    "emptyTrends": "Belum ada topik yang sedang tren",
+    "emptyRooms": "Belum ada ruang siaran langsung",
     "notifications": "Widget Notifikasi",
     "savedPosts": "Widget Postingan Tersimpan",
     "profileStats": "Widget Statistik Profil",
@@ -2391,6 +2408,12 @@
     "deletePost": "Hapus postingan",
     "deleteConfirmMessage": "Yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan.",
     "cancel": "Batal",
+    "lessLikeThis": "Tampilkan lebih sedikit yang seperti ini",
+    "lessLikeThisDone": "Dimengerti. Terima kasih sudah memberi tahu kami.",
+    "lessLikeThisUndo": "Urungkan",
+    "lessLikeThisUndone": "Diurungkan. Postingan kembali saat feed disegarkan.",
+    "lessLikeThisFailed": "Tidak dapat menyimpan. Coba lagi.",
+    "lessLikeThisUndoFailed": "Tidak dapat mengurungkan. Coba lagi.",
     "reportPost": "Laporkan postingan",
     "copyLink": "Salin tautan",
     "muteUser": "Bisukan @{{username}}",
@@ -2696,6 +2719,7 @@
     "moreCollectionProducts": "Muat lagi · {{title}}"
   },
   "memberships": {
+    "noReports": "Belum ada laporan",
     "benefitRead": "Baca konten anggota",
     "benefitDiscuss": "Ikut berdiskusi",
     "benefitVote": "Berikan suara dalam jajak pendapat",
@@ -2783,6 +2807,28 @@
     "empty": "Belum ada komunitas."
   },
   "videos": {
+    "browse": "Jelajahi video",
+    "browseAll": "Semua",
+    "clips": "Klip",
+    "openClips": "Buka klip",
+    "reel": "Video",
+    "upload": "Unggah video",
+    "uploadTitle": "Judul video",
+    "uploadDescription": "Deskripsi",
+    "chooseFile": "Pilih berkas video",
+    "replaceFile": "Ganti berkas video",
+    "publish": "Publikasikan video",
+    "noSuggestions": "Belum ada video horizontal untuk disarankan.",
+    "playbackPosition": "Posisi pemutaran",
+    "playbackSpeed": "Kecepatan pemutaran: {{rate}}×",
+    "backTenSeconds": "Mundur 10 detik",
+    "forwardTenSeconds": "Maju 10 detik",
+    "mute": "Bisukan",
+    "unmute": "Aktifkan suara",
+    "fullscreen": "Layar penuh",
+    "suggestions": "Video yang disarankan",
+    "viewCount_one": "{{formattedCount}} tayangan",
+    "viewCount_other": "{{formattedCount}} tayangan",
     "addThought": "Tambahkan pemikiran…",
     "unavailable": "Video tidak tersedia",
     "shared_a_post": "membagikan sebuah postingan",
@@ -2970,7 +3016,6 @@
     "external": {
       "follow": "Ikuti",
       "following": "Mengikuti",
-      "requested": "Diminta",
       "followFailed": "Tidak bisa mengikuti akun ini"
     },
     "error": {
@@ -3039,6 +3084,10 @@
       "daysAgo": "{{count}}h"
     },
     "peopleCount": "{{formatted}} orang",
+    "person": {
+      "kind": "Orang",
+      "mentionedBy": "Disebut oleh {{formatted}} orang"
+    },
     "postCount": "{{formatted}} postingan",
     "category": {
       "news": "Berita",
@@ -3510,6 +3559,7 @@
       "withOxy": "Masuk dengan Oxy"
     },
     "banner": {
+      "createAccount": "Buat akun",
       "signIn": "Masuk",
       "title": "Jangan lewatkan apa yang sedang terjadi",
       "subtitle": "Orang-orang di Mention yang pertama tahu."
@@ -3564,6 +3614,19 @@
     "empty": {
       "title": "Belum ada sebutan pribadi",
       "subtitle": "Postingan yang hanya bisa dilihat Anda dan orang yang disebut akan muncul di sini. Mulai dari editor dengan memilih \"Sebutan pribadi\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Lencana kepercayaan",
+      "thisAccount": "Akun ini telah memperoleh kepercayaan {{score}}%.",
+      "meaning": "Lencana ini menunjukkan reputasi yang diperoleh sebuah akun: karena didukung oleh orang tepercaya, karena merupakan orang nyata yang terverifikasi, dan karena membantu moderasi.",
+      "scale": "Lencana menampilkan persentase dari 1% hingga 100% yang diperoleh lewat reputasi. Semakin tinggi, semakin biru lencananya.",
+      "notForSale": "Tidak ada yang bisa membeli lencana ini atau diberi lencana ini. Lencana ini tidak dijual dan staf tidak dapat memberikannya. Lencana hanya mencerminkan reputasi yang diperoleh.",
+      "noBadge": "Tanpa lencana berarti belum ada reputasi. Itu bukan tanda reputasi buruk.",
+      "yourScore": "Untuk melihat persentasemu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Persentasenya naik seiring reputasi yang kamu peroleh.",
+      "earnTitle": "Yang menambah reputasi",
+      "done": "Mengerti"
     }
   }
 }

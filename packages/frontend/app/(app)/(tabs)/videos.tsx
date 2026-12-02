@@ -11,12 +11,13 @@ import {
   Pressable,
   FlatList,
   Platform,
+  useWindowDimensions,
   type TextStyle,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { toast } from '@oxy.so/bloom/toast';
 import Animated from 'react-native-reanimated';
-import { BloomColorScope, useTheme } from '@oxy.so/bloom/theme';
+import { useTheme } from '@oxy.so/bloom/theme';
 import {
   Screen,
   ScreenPager,
@@ -25,9 +26,14 @@ import {
   useScreen,
 } from '@oxy.so/bloom/screen';
 import { PageHeader } from '@oxy.so/bloom/page-header';
+import { Button } from '@oxy.so/bloom/button';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
-import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs';
+import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
+import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
+import { postContentWarning } from '@/utils/postWarning';
+import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs.bloom';
+import { usePublishVideoSuggestions } from '@/components/videos/videoContextRailState';
 import { RiHeartFill } from '@oxy.so/bloom/icons/RiHeartFill';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
@@ -37,8 +43,7 @@ import { FollowButton } from '@/components/FollowButton';
 import { useVideoPlayer, type VideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RiMusic2Line } from '@oxy.so/bloom/icons/RiMusic2Line';
-import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
-import { VERIFIED_BADGE_COLOR } from '@/styles/colors';
+import { TrustBadge } from '@oxy.so/bloom/trust-badge';
 import { useRouter, useLocalSearchParams, useIsFocused } from '@/lib/navigation/router';
 import { usePostsStore, usePostSelector } from '@/stores/postsStore';
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
@@ -49,20 +54,26 @@ import { SpinnerIcon } from '@oxy.so/bloom/loading';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { SEO } from '@/components/SEO';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostActions from '@/components/Post/PostActions';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { videoSourceFor } from '@/utils/videoSource';
 import type { HydratedPost } from '@mention/shared-types';
-import { readMediaDurationSec, readMediaPixelSize, type MediaPixelSize } from '@/utils/mediaTypes';
+import {
+  readMediaAspectRatio,
+  readMediaDurationSec,
+  readMediaPixelSize,
+  type MediaPixelSize,
+} from '@/utils/mediaTypes';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
+import { MediaBackdrop } from '@/components/common/MediaBackdrop';
+import { frameMedia, isWideWindow, type MediaRect } from '@/utils/mediaFit';
 import {
   useOpenPostEngagement,
   useVideoRepliesPanel,
 } from '@/components/Post/postEngagementContext';
-import type { ReplyDraft } from '@/components/Post/replyDraft';
 import { VideoViewabilityProvider } from '@oxy.so/bloom/video-playback';
 import { useVideoPipSession } from '@/hooks/useVideoPipSession';
 import { useReelImpressions } from '@/hooks/useReelImpressions';
@@ -95,6 +106,7 @@ import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // ── Tuning constants ─────────────────────────────────────────────
 // One-screen vertical pager: keep the live-player window tight so only the
@@ -165,6 +177,16 @@ function isSlideNear(
   return index <= activeIndex
     ? activeIndex - index <= RETAINED_BEHIND_RADIUS
     : index - activeIndex <= aheadRadius;
+}
+
+/**
+ * How far from the watched slide a blurred backdrop is mounted: enough to be
+ * there as a neighbour scrolls in, and no work for rows further off.
+ */
+const BACKDROP_RADIUS = 1;
+
+function isNearBackdrop(index: number, activeIndex: number, wideSlideWidth: number): boolean {
+  return wideSlideWidth > 0 && Math.abs(index - activeIndex) <= BACKDROP_RADIUS;
 }
 
 /**
@@ -255,7 +277,10 @@ interface MediaRef {
   height?: number;
 }
 
+type ReelContentFit = 'cover' | 'contain';
+
 interface VideoPost extends HydratedPost {
+  contentFit: ReelContentFit;
   mediaIndex: number;
   videoUrl: string;
   // The raw (non-HLS) original URL, always playable. `videoUrl` prefers the
@@ -265,6 +290,8 @@ interface VideoPost extends HydratedPost {
   posterUrl?: string;
   /** Persisted duration from content.media[] (seconds); seeds scrubber before player metadata loads. */
   durationSec?: number;
+  /** Persisted width / height from content.media[]; frames the slide on a wide window. */
+  aspectRatio?: number;
   /**
    * Persisted intrinsic pixel size from content.media[]. Gives the OS
    * Picture-in-Picture window its shape before the player reports a track — see
@@ -308,9 +335,17 @@ interface VideoItemProps {
   onMutedChange: (muted: boolean) => void;
   t: TFunction;
   windowHeight: number;
+  /**
+   * The slide's width on a wide window (`isWideWindow`), else 0. At 0 — a phone
+   * held upright — the slide keeps `item.contentFit` across its whole box.
+   */
+  wideSlideWidth: number;
+  /** Whether this slide may mount the blurred copy: the watched one and its two neighbours. */
+  nearBackdrop: boolean;
   // The signed-in viewer's id — hides the on-video follow button on the
   // author's own video.
   viewerId?: string;
+  clipPlaybackFeed?: VideoFeedTab;
   // PiP session plumbing, forwarded to the surface (see ActiveVideoSurfaceProps).
   ownsSession: boolean;
   sessionActive: boolean;
@@ -347,18 +382,28 @@ interface VideoItemProps {
  */
 const ReelPoster = memo<{
   posterUrl?: string;
+  contentFit: ReelContentFit;
+  /** The whole picture sits over the row's backdrop, which this must not cover. */
+  framed: boolean;
   posterFailed: boolean;
   onPosterError: () => void;
+  /** Reports the poster's own shape, for a video whose shape was never stored. */
+  onPosterShape: (aspectRatio: number) => void;
   theme: ReturnType<typeof useTheme>;
-}>(({ posterUrl, posterFailed, onPosterError, theme }) => (
-  <View style={styles.posterLayer} className="bg-muted" pointerEvents="none">
+}>(({ posterUrl, contentFit, framed, posterFailed, onPosterError, onPosterShape, theme }) => (
+  <View
+    style={styles.posterLayer}
+    className={framed ? undefined : contentFit === 'contain' ? 'bg-black' : 'bg-muted'}
+    pointerEvents="none"
+  >
     {posterUrl && !posterFailed ? (
       <Image
         source={{ uri: posterUrl }}
         style={styles.poster}
-        contentFit="cover"
+        contentFit={contentFit}
         cachePolicy="memory-disk"
         priority="high"
+        onLoad={(event) => onPosterShape(event.source.width / event.source.height)}
         onError={onPosterError}
       />
     ) : (
@@ -370,6 +415,9 @@ const ReelPoster = memo<{
 ReelPoster.displayName = 'ReelPoster';
 
 interface ActiveVideoSurfaceProps extends Omit<ReelChromeParams, 'player' | 'restartOnActivate'> {
+  contentFit: ReelContentFit;
+  /** Where the whole video sits on a wide window; absent, it takes the slide. */
+  mediaRect?: MediaRect;
   // How much of the surface's bottom edge the floating BottomBar covers. The
   // scrubber is the overlay's SIBLING, so it does not inherit the overlay's
   // own bottom padding and has to lift itself clear of the bar.
@@ -387,6 +435,7 @@ interface ActiveVideoSurfaceProps extends Omit<ReelChromeParams, 'player' | 'res
    */
   posterFailed: boolean;
   onPosterError: () => void;
+  onPosterShape: (aspectRatio: number) => void;
 }
 
 /**
@@ -433,10 +482,14 @@ const ReelSurface: React.FC<
   postId,
   videoUrl,
   fallbackVideoUrl,
+  contentFit,
+  mediaRect,
   posterUrl,
   posterFailed,
   onPosterError,
+  onPosterShape,
   initialDurationSec,
+  clipPlayback,
   intrinsicSize,
   isActive,
   onBufferAhead,
@@ -488,6 +541,7 @@ const ReelSurface: React.FC<
     fallbackVideoUrl,
     posterUrl,
     initialDurationSec,
+    clipPlayback,
     intrinsicSize,
     isActive,
     onBufferAhead,
@@ -583,8 +637,10 @@ const ReelSurface: React.FC<
       <MediaFlightHost
         id={flightId ?? reelHostId(postId)}
         content={flightContent}
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
+        // Sized to the video itself when framed: a native video view paints
+        // its own bars, which would cover the backdrop.
+        style={mediaRect ? [styles.mediaRect, mediaRect] : StyleSheet.absoluteFill}
+        contentFit={contentFit}
         renderVideo={renderReelVideo}
         pointerEvents="none"
       />
@@ -592,8 +648,11 @@ const ReelSurface: React.FC<
       {showPoster && (
         <ReelPoster
           posterUrl={posterUrl}
+          contentFit={contentFit}
+          framed={mediaRect !== undefined}
           posterFailed={posterFailed}
           onPosterError={onPosterError}
+          onPosterShape={onPosterShape}
           theme={theme}
         />
       )}
@@ -627,7 +686,7 @@ const ReelSurface: React.FC<
       {showBufferSpinner && (
         <View style={styles.bufferSpinner} pointerEvents="none">
           <View style={styles.bufferSpinnerInner}>
-            <SpinnerIcon size={32} className="text-white" />
+            <SpinnerIcon size={32} color="#ffffff" />
           </View>
         </View>
       )}
@@ -734,6 +793,9 @@ const ActiveVideoSurface = memo<ActiveVideoSurfaceProps & { flightId?: VideoPlay
 
 ActiveVideoSurface.displayName = 'ActiveVideoSurface';
 
+/** The key a slide's video is revealed under: the one the feed row uses. */
+const reelMediaKey = (post: VideoPost): string => post.mediaId ?? post.videoUrl;
+
 // ── Row ──────────────────────────────────────────────────────────
 // Always mounted while inside the FlatList window. The decoder-bearing
 // ActiveVideoSurface is mounted only when `isNear`; otherwise we render the
@@ -757,7 +819,10 @@ const VideoItem = memo<VideoItemProps>(
     onMutedChange,
     t,
     windowHeight,
+    wideSlideWidth,
+    nearBackdrop,
     viewerId,
+    clipPlaybackFeed,
     ownsSession,
     sessionActive,
     sessionSource,
@@ -777,11 +842,30 @@ const VideoItem = memo<VideoItemProps>(
     // "You Might Not Need an Effect" adjust-during-render form, same as the
     // source reset in `useReelChrome`.
     const [posterFailed, setPosterFailed] = useState(false);
+    // Stands in for a shape that was never stored. Learned once, like the
+    // failure above, and for the same poster.
+    const [posterShape, setPosterShape] = useState<number>();
     const [prevPosterUrl, setPrevPosterUrl] = useState(item.posterUrl);
     if (prevPosterUrl !== item.posterUrl) {
       setPrevPosterUrl(item.posterUrl);
       setPosterFailed(false);
+      setPosterShape(undefined);
     }
+    const handlePosterShape = useCallback(
+      (aspectRatio: number) => {
+        if (item.aspectRatio === undefined) setPosterShape(aspectRatio);
+      },
+      [item.aspectRatio],
+    );
+    // On a wide window a video far from the slide's shape is shown whole, with
+    // the blurred poster beside it; at width 0 `frameMedia` answers nothing and
+    // the slide is drawn as on a phone held upright.
+    const framing = frameMedia(item.aspectRatio ?? posterShape, {
+      width: wideSlideWidth,
+      height: windowHeight,
+    });
+    const contentFit = framing?.contentFit ?? item.contentFit;
+    const mediaRect = framing?.rect;
     // A load that failed once must not condemn the slide for the whole session.
     // `videoError` unmounts the surface and paints "Video unavailable", the row
     // stays mounted three slides behind the active one, and nothing cleared it —
@@ -815,7 +899,12 @@ const VideoItem = memo<VideoItemProps>(
       () => getNormalizedUserHandle(item.user) || t('common.unknown'),
       [item.user, t],
     );
-    const postText = useMemo(() => item.content?.text?.trim() || '', [item.content?.text]);
+    // A content warning stands for the author's words too, so the caption waits
+    // with the video.
+    const mediaKey = reelMediaKey(item);
+    const concealed = useMediaConcealed(item, mediaKey);
+    const captionWarned = concealed && postContentWarning(item).length > 0;
+    const postText = captionWarned ? '' : item.content?.text?.trim() || '';
 
     const handleProfilePress = useCallback(() => {
       // The author's VIDEOS tab: a reader who tapped a face in the reel came
@@ -842,57 +931,75 @@ const VideoItem = memo<VideoItemProps>(
         className="web:h-full"
         style={[styles.videoContainer, Platform.OS === 'web' ? null : { height: windowHeight }]}
       >
-        {canRenderPlayer ? (
-          <ActiveVideoSurface
-            key={item.mediaId ?? item.videoUrl}
-            flightId={item.mediaId ? videoPlayerKey(item.id, item.mediaId) : undefined}
-            postId={item.id}
-            videoUrl={item.videoUrl}
-            fallbackVideoUrl={item.fallbackVideoUrl}
-            posterUrl={item.posterUrl}
-            posterFailed={posterFailed}
-            onPosterError={handlePosterError}
-            initialDurationSec={item.durationSec}
-            intrinsicSize={item.intrinsicSize}
-            isActive={isActive}
-            onBufferAhead={onBufferAhead}
-            screenFocused={screenFocused}
-            bottomBarHeight={bottomBarHeight}
-            windowHeight={windowHeight}
-            muted={muted}
-            onMutedChange={onMutedChange}
-            onError={handleError}
-            t={t}
-            theme={theme}
-            isLiked={item.viewerState.isLiked}
-            onLikePost={handleDoubleTapLike}
-            ownsSession={ownsSession}
-            sessionActive={sessionActive}
-            sessionSource={sessionSource}
-            onSessionStart={onSessionStart}
-            onSessionEnd={onSessionEnd}
-            onRegisterTransportSeek={onRegisterTransportSeek}
-          />
-        ) : (
-          // Outside the live window (or errored): no decoder, just the
-          // poster — the SAME element the surface draws on the other side
-          // of the window, so crossing it changes nothing on screen.
-          <>
-            <ReelPoster
+        <ReelMediaGate post={item} mediaKey={mediaKey}>
+          {/* One element for both sides of the live-player window, so crossing it
+              never remounts the blur. */}
+          {mediaRect && nearBackdrop && item.posterUrl && !posterFailed ? (
+            <MediaBackdrop uri={item.posterUrl} />
+          ) : null}
+          {canRenderPlayer ? (
+            <ActiveVideoSurface
+              key={item.mediaId ?? item.videoUrl}
+              flightId={item.mediaId ? videoPlayerKey(item.id, item.mediaId) : undefined}
+              postId={item.id}
+              videoUrl={item.videoUrl}
+              fallbackVideoUrl={item.fallbackVideoUrl}
               posterUrl={item.posterUrl}
+              contentFit={contentFit}
+              mediaRect={mediaRect}
               posterFailed={posterFailed}
               onPosterError={handlePosterError}
+              onPosterShape={handlePosterShape}
+              initialDurationSec={item.durationSec}
+              clipPlayback={
+                viewerId && clipPlaybackFeed && item.user?.id !== viewerId
+                  ? { viewerId, feedDescriptor: clipPlaybackFeed }
+                  : undefined
+              }
+              intrinsicSize={item.intrinsicSize}
+              isActive={isActive}
+              onBufferAhead={onBufferAhead}
+              screenFocused={screenFocused}
+              bottomBarHeight={bottomBarHeight}
+              windowHeight={windowHeight}
+              muted={muted}
+              onMutedChange={onMutedChange}
+              onError={handleError}
+              t={t}
               theme={theme}
+              isLiked={item.viewerState.isLiked}
+              onLikePost={handleDoubleTapLike}
+              ownsSession={ownsSession}
+              sessionActive={sessionActive}
+              sessionSource={sessionSource}
+              onSessionStart={onSessionStart}
+              onSessionEnd={onSessionEnd}
+              onRegisterTransportSeek={onRegisterTransportSeek}
             />
-            {videoError && (
-              <View style={styles.posterLayer} pointerEvents="none">
-                <Text className="mt-2 text-xs text-muted-foreground">
-                  {t('videos.unavailable')}
-                </Text>
-              </View>
-            )}
-          </>
-        )}
+          ) : (
+            // Outside the live window (or errored): no decoder, just the
+            // poster — the SAME element the surface draws on the other side
+            // of the window, so crossing it changes nothing on screen.
+            <>
+              <ReelPoster
+                posterUrl={item.posterUrl}
+                contentFit={contentFit}
+                framed={mediaRect !== undefined}
+                posterFailed={posterFailed}
+                onPosterError={handlePosterError}
+                onPosterShape={handlePosterShape}
+                theme={theme}
+              />
+              {videoError && (
+                <View style={styles.posterLayer} pointerEvents="none">
+                  <Text className="mt-2 text-xs text-muted-foreground">
+                    {t('videos.unavailable')}
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
+        </ReelMediaGate>
 
         {/* `box-none`: the overlay container spans the bottom half of the
                 surface, but only its interactive leaves (author press, follow,
@@ -924,7 +1031,6 @@ const VideoItem = memo<VideoItemProps>(
                     source={item.user?.avatar ?? undefined}
                     size={32}
                     variant={MEDIA_VARIANT_AVATAR}
-                    verified={item.user?.verified || false}
                     style={styles.userAvatar}
                   />
                   <View style={styles.userNameContainer}>
@@ -932,14 +1038,13 @@ const VideoItem = memo<VideoItemProps>(
                       <Text style={styles.userFullName} numberOfLines={1}>
                         {userName}
                       </Text>
-                      {item.user?.verified && (
-                        <RiVerifiedBadgeFill
-                          width={14}
-                          height={14}
-                          fill={VERIFIED_BADGE_COLOR}
+                      {item.user?.trustScore ? (
+                        <TrustBadge
+                          score={item.user.trustScore}
+                          size="xs"
                           style={styles.verifiedIcon}
                         />
-                      )}
+                      ) : null}
                     </View>
                     <View style={styles.soundRow} pointerEvents="none">
                       <RiMusic2Line width={13} height={13} fill="#FFFFFF" />
@@ -989,7 +1094,11 @@ const VideoItem = memo<VideoItemProps>(
               isBoosted={item.viewerState.isReposted}
               isSaved={item.viewerState.isSaved}
               onLike={() => onLike(item.id, item.viewerState.isLiked)}
-              onReply={postAcceptsReplies(item) ? () => onComment(item.id) : undefined}
+              onReply={
+                postAcceptsReplies(item) || (item.engagement.replies ?? 0) > 0
+                  ? () => onComment(item.id)
+                  : undefined
+              }
               onRepost={() => onRepost(item.id, item.viewerState.isReposted)}
               onSave={() => onSave(item.id, item.viewerState.isSaved)}
               onShare={() => onShare(item)}
@@ -1030,12 +1139,16 @@ function VideoStatus({
       {isLoading ? (
         <VideoSkeleton />
       ) : (
-        <EmptyState
-          title={t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet')}
-          subtitle={t(hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description')}
-          sticker={hasLoadError ? 'loadError' : 'videosTab'}
-          action={{ label: t('common.retry'), onPress: onRetry }}
-        />
+        toElement(
+          EmptyState({
+            title: t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
+            subtitle: t(
+              hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description',
+            ),
+            illustration: hasLoadError ? 'unavailable' : 'media',
+            action: { label: t('common.retry'), onPress: onRetry },
+          }),
+        )
       )}
     </View>
   );
@@ -1049,7 +1162,7 @@ function VideoLoadingMore() {
       style={{ bottom: bottomInset + 24 }}
       pointerEvents="none"
     >
-      <SpinnerIcon size={24} className="text-white" />
+      <SpinnerIcon size={24} color="#ffffff" />
     </View>
   );
 }
@@ -1060,6 +1173,10 @@ export default function VideosScreen() {
   const interactions = usePostInteractions();
   const router = useRouter();
   const [WINDOW_HEIGHT, setViewportHeight] = useState(0);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const windowSize = useWindowDimensions();
+  // 0 keeps the full-screen reel of a phone held upright.
+  const wideSlideWidth = isWideWindow(windowSize) ? viewportWidth : 0;
   const pagerRef = useRef<ScreenPagerHandle>(null);
   const panelRouter = useOptionalPanelRouter();
   const inDeck = Boolean(panelRouter);
@@ -1081,12 +1198,6 @@ export default function VideosScreen() {
   const cachePosts = usePostsStore((s) => s.cachePosts);
   const openPostPanel = useOpenPostEngagement();
   const repliesPanel = useVideoRepliesPanel();
-  const publishedReplies = useRef<ReplyDraft | undefined>(undefined);
-  const closePublishedReplies = useCallback(() => {
-    if (publishedReplies.current) repliesPanel?.closeReplies(publishedReplies.current);
-    publishedReplies.current = undefined;
-  }, [repliesPanel?.closeReplies]);
-
   const flatListRef = useRef<FlatList<VideoPost>>(null);
   const globalMuted = useVideoMuteStore((state) => state.isMuted);
   const loadMutedState = useVideoMuteStore((state) => state.loadMutedState);
@@ -1161,6 +1272,15 @@ export default function VideosScreen() {
 
       const videoUrl = resolveVideoUrl(selected);
       if (!videoUrl) return null;
+      const aspectRatio = readMediaAspectRatio(selected);
+      const contentFit =
+        aspectRatio === undefined
+          ? selected.orientation === 'portrait' || selected.orientation === 'square'
+            ? 'cover'
+            : 'contain'
+          : aspectRatio > 1
+            ? 'contain'
+            : 'cover';
       const rawFallback = resolveFallbackVideoUrl(selected);
       const fallbackVideoUrl = rawFallback && rawFallback !== videoUrl ? rawFallback : undefined;
 
@@ -1169,6 +1289,8 @@ export default function VideosScreen() {
         mediaIndex: media.indexOf(selected),
         createdAt: post.metadata.createdAt,
         videoUrl,
+        contentFit,
+        aspectRatio,
         fallbackVideoUrl,
         posterUrl: resolvePosterUrl(selected),
         durationSec: readMediaDurationSec(selected),
@@ -1245,6 +1367,9 @@ export default function VideosScreen() {
   });
   const targetPostId = target?.postId;
   const targetMediaIndex = target?.mediaIndex;
+  // Slides still behind their warning: nothing of their video is fetched, played
+  // elsewhere or handed to the OS.
+  const concealedIds = useConcealedPostIds(posts, reelMediaKey);
 
   // Prefetch posters in a wider radius than the live-player window — see
   // `POSTER_PREFETCH_RADIUS` above.
@@ -1253,14 +1378,14 @@ export default function VideosScreen() {
     const end = Math.min(posts.length - 1, currentVisibleIndex + POSTER_PREFETCH_RADIUS);
     for (let i = start; i <= end; i++) {
       const posterUrl = posts[i]?.posterUrl;
-      if (posterUrl) {
+      if (posterUrl && !concealedIds.has(posts[i].id)) {
         Image.prefetch(posterUrl).catch(() => {
           // Prefetch is a pure optimization — a failure here is
           // identical to a cache miss, never surfaced to the viewer.
         });
       }
     }
-  }, [currentVisibleIndex, posts]);
+  }, [currentVisibleIndex, posts, concealedIds]);
   useEffect(() => {
     if (!isFocused || !targetPostId) return;
     const pending = pendingVideoTransition(targetPostId);
@@ -1295,7 +1420,11 @@ export default function VideosScreen() {
     armedIndexRef.current = index;
     setArmedIndex(index);
   }, []);
-  const activeRadius = armedIndex === currentVisibleIndex ? ACTIVE_WINDOW_RADIUS : 0;
+  // A covered slide builds no player, so it never reports a buffer and there is
+  // no playback for a neighbour to starve: the neighbours load at once.
+  const activeCovered = concealedIds.has(posts[currentVisibleIndex]?.id ?? '');
+  const activeRadius =
+    activeCovered || armedIndex === currentVisibleIndex ? ACTIVE_WINDOW_RADIUS : 0;
 
   // The reel plays edge to edge, under the app's bottom bar; its controls clear it.
 
@@ -1381,6 +1510,12 @@ export default function VideosScreen() {
     [goToIndex, setCurrentVisibleIndex],
   );
 
+  // "Next" inside the OS window never plays a video still behind its warning.
+  const canPlayInSession = useCallback(
+    (post: VideoPost) => !concealedIds.has(post.id),
+    [concealedIds],
+  );
+
   const {
     ownerId: pipOwnerId,
     playing: pipPlaying,
@@ -1390,6 +1525,7 @@ export default function VideosScreen() {
     goToPrevious: pipGoToPrevious,
   } = useVideoPipSession({
     items: posts,
+    canPlay: canPlayInSession,
     onEnded: handleSessionEnded,
     loadMore: handleLoadMore,
     hasMore,
@@ -1578,7 +1714,8 @@ export default function VideosScreen() {
     async (post: VideoPost) => {
       try {
         const postUrl = postPermalink(post.id);
-        const contentText = post?.content?.text || '';
+        // The caption of a video the reader has not opened is not passed on.
+        const contentText = concealedIds.has(post.id) ? '' : post?.content?.text || '';
         const user = post?.user;
         const name = user?.name?.displayName ?? t('common.someone');
         const handle = getNormalizedUserHandle(user) || '';
@@ -1599,7 +1736,7 @@ export default function VideosScreen() {
         toast(t('videos.share_failed'), { type: 'error' });
       }
     },
-    [t],
+    [t, concealedIds],
   );
 
   const handleMuteChange = useCallback((muted: boolean) => {
@@ -1611,7 +1748,13 @@ export default function VideosScreen() {
   }, [loadMutedState]);
 
   const activeVideoPost = posts[currentVisibleIndex];
+  usePublishVideoSuggestions(activeVideoPost?.id, Platform.OS === 'web' && isFocused && !inDeck);
+  // Replies a viewer opened stay with the video that is playing.
+  const followReplies = repliesPanel?.followReplies;
   const activeVideoPostId = activeVideoPost?.id;
+  useEffect(() => {
+    if (isFocused) followReplies?.(activeVideoPostId);
+  }, [followReplies, activeVideoPostId, isFocused]);
 
   // ── OS transport controls ───────────────────────────────────────
   // Media keys, the lock screen, and — the reason this is wired at all — the
@@ -1619,20 +1762,23 @@ export default function VideosScreen() {
   // window. They act on whatever is playing: the session's cursor while the OS
   // window is open, else the slide the pager is on.
   const nowPlaying = pipPlaying ?? activeVideoPost;
+  const nowPlayingConcealed = Boolean(nowPlaying && concealedIds.has(nowPlaying.id));
   const transportTrack = useMemo<MediaSessionTrack | null>(() => {
     if (!nowPlaying) return null;
     const displayName = nowPlaying.user?.name?.displayName ?? '';
     const handle = getNormalizedUserHandle(nowPlaying.user);
-    const caption = nowPlaying.content?.text?.trim() ?? '';
+    // The lock screen shows no more of a covered video than the slide does.
+    const warning = nowPlayingConcealed ? postContentWarning(nowPlaying) : '';
+    const caption = warning || (nowPlaying.content?.text?.trim() ?? '');
     return {
       // A caption-less reel is labelled by its author rather than by a
       // placeholder, and an unresolved author by the same string the sound
       // row already shows for one.
       title: caption || displayName || t('videos.original_audio'),
       artist: handle ? `@${handle}` : displayName,
-      artwork: nowPlaying.posterUrl,
+      artwork: nowPlayingConcealed ? undefined : nowPlaying.posterUrl,
     };
-  }, [nowPlaying, t]);
+  }, [nowPlaying, nowPlayingConcealed, t]);
 
   const handleTransportNext = useCallback(() => {
     // Inside a session the pager is frozen, so "next" moves the cursor and
@@ -1704,20 +1850,7 @@ export default function VideosScreen() {
     viewerId,
     canReportImpressions: canUsePrivateApi,
   });
-
-  // Publish only the active video, scoped to this route's shell host. Bloom decides
-  // whether its automatic inline replies fit; a floating sheet waits for a press.
-  useEffect(() => {
-    if (!isFocused) {
-      publishedReplies.current = undefined;
-      return;
-    }
-    if (!activeVideoPostId) {
-      closePublishedReplies();
-      return;
-    }
-    publishedReplies.current = repliesPanel?.publishReplies(activeVideoPostId);
-  }, [repliesPanel?.publishReplies, activeVideoPostId, isFocused, closePublishedReplies]);
+  const clipPlaybackFeed = canUsePrivateApi ? activeFeed : undefined;
 
   const renderVideoItem = useCallback(
     ({ item, index }: { item: VideoPost; index: number }) => (
@@ -1749,7 +1882,10 @@ export default function VideosScreen() {
         onMutedChange={handleMuteChange}
         t={t}
         windowHeight={WINDOW_HEIGHT}
+        wideSlideWidth={wideSlideWidth}
+        nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
         viewerId={viewerId}
+        clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
         ownsSession={item.id === pipOwnerId}
         sessionActive={pipOwnerId !== null}
         sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
@@ -1775,7 +1911,10 @@ export default function VideosScreen() {
       handleMuteChange,
       t,
       WINDOW_HEIGHT,
+      wideSlideWidth,
       viewerId,
+      targetPostId,
+      clipPlaybackFeed,
       pipOwnerId,
       sessionSource,
       startPipSession,
@@ -1803,131 +1942,139 @@ export default function VideosScreen() {
         robots="index,follow"
       />
       {/* The reel is a dark surface: its header and controls render dark over it. */}
-      <BloomColorScope mode={posts.length > 0 ? 'dark' : undefined} asChild>
-        <Screen
-          reselect={{
-            isAtTop: () => currentVisibleIndex === 0,
-            scrollToTop: scrollReelToTop,
-            refresh: handleRetry,
-          }}
-          scroll="auto"
-          headerPlacement="overlay"
-          contentClearance={0}
-          testID="videos-screen"
-          style={{ backgroundColor: posts.length === 0 ? theme.colors.background : '#000000' }}
-          header={
-            <PageHeader
-              testID="videos-header"
-              titleAlign="center"
-              presentation="floating"
-              scrim="always"
-              scrimColor="#000000"
-              scrimFalloff="linear"
-              tone="onImage"
-              onBack={inDeck ? undefined : null}
-              title={<VideoFeedTabs value={activeFeed} onValueChange={handleSelectFeed} />}
-            />
-          }
-        >
-          <View
-            className="w-full native:flex-1"
-            onLayout={
-              Platform.OS === 'web'
-                ? undefined
-                : (event) => setViewportHeight(event.nativeEvent.layout.height)
-            }
-          >
-            {/* The reel publishes its own viewability (the snapped slide) to the
-                    playback authority. A context provider renders no view, so the
-                    slides' layout is untouched. */}
-            {posts.length > 0 && (
-              <VideoViewabilityProvider viewableKeys={viewableVideoKeys}>
-                {Platform.OS === 'web' ? (
-                  <ScreenPager
-                    key={sessionId}
-                    ref={pagerRef}
-                    data={posts}
-                    keyExtractor={keyExtractor}
-                    renderRadius={WEB_RENDER_RADIUS}
-                    onIndexChange={setCurrentVisibleIndex}
-                    onEndReached={handleLoadMore}
-                    onEndReachedThreshold={2}
-                    renderItem={({ item, index, viewportHeight }) => (
-                      <VideoItem
-                        item={item}
-                        isActive={index === currentVisibleIndex}
-                        // See the native path: the session's owner keeps its player.
-                        isNear={isSlideNear(
-                          index,
-                          currentVisibleIndex,
-                          activeRadius,
-                          item.id === pipOwnerId,
-                          isFocused,
-                        )}
-                        onBufferAhead={handleBufferAhead}
-                        screenFocused={isFocused}
-                        theme={theme}
-                        onLike={handleLike}
-                        onComment={handleComment}
-                        onQuote={handleQuote}
-                        onRepost={handleRepost}
-                        onSave={handleSave}
-                        onShare={handleShare}
-                        onSendInAllo={interactions.sendInAllo}
-                        muted={globalMuted}
-                        onMutedChange={handleMuteChange}
-                        t={t}
-                        windowHeight={viewportHeight}
-                        viewerId={viewerId}
-                        ownsSession={item.id === pipOwnerId}
-                        sessionActive={pipOwnerId !== null}
-                        sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
-                        onSessionStart={startPipSession}
-                        onSessionEnd={endPipSession}
-                        onRegisterTransportSeek={registerTransportSeek}
-                      />
-                    )}
-                  />
-                ) : WINDOW_HEIGHT > 0 ? (
-                  <FlatList
-                    key={sessionId}
-                    ref={flatListRef}
-                    data={posts}
-                    renderItem={renderVideoItem}
-                    keyExtractor={keyExtractor}
-                    pagingEnabled
-                    snapToInterval={WINDOW_HEIGHT}
-                    snapToAlignment="start"
-                    decelerationRate="fast"
-                    onEndReached={handleLoadMore}
-                    onEndReachedThreshold={FLATLIST_CONFIG.END_REACHED_THRESHOLD}
-                    onViewableItemsChanged={handleViewableItemsChanged}
-                    viewabilityConfig={VIEWABILITY_CONFIG}
-                    showsVerticalScrollIndicator={false}
-                    removeClippedSubviews
-                    maxToRenderPerBatch={FLATLIST_CONFIG.MAX_TO_RENDER_PER_BATCH}
-                    windowSize={FLATLIST_CONFIG.WINDOW_SIZE}
-                    initialNumToRender={FLATLIST_CONFIG.INITIAL_NUM_TO_RENDER}
-                    style={styles.list}
-                    contentContainerStyle={styles.listContent}
-                    contentInsetAdjustmentBehavior="never"
-                    getItemLayout={getItemLayout}
-                  />
-                ) : null}
-              </VideoViewabilityProvider>
-            )}
-
-            {posts.length === 0 && (
-              <VideoStatus
-                isLoading={isLoading}
-                hasLoadError={hasLoadError}
-                onRetry={handleRetry}
+      <Screen
+        reselect={{
+          isAtTop: () => currentVisibleIndex === 0,
+          scrollToTop: scrollReelToTop,
+          refresh: handleRetry,
+        }}
+        scroll="auto"
+        headerPlacement="overlay"
+        contentClearance={0}
+        testID="videos-screen"
+        style={{ backgroundColor: posts.length === 0 ? theme.colors.background : '#000000' }}
+        header={
+          <PageHeader
+            testID="videos-header"
+            titleAlign="center"
+            presentation="floating"
+            scrim="always"
+            scrimColor="#000000"
+            scrimFalloff="linear"
+            tone="onImage"
+            onBack={inDeck ? undefined : null}
+            actions={
+              <Button
+                appearance="subtle"
+                tone="neutral"
+                iconOnly
+                leadingIcon={RiVideoLine}
+                accessibilityLabel={t('videos.upload', { defaultValue: 'Upload video' })}
+                onPress={() => router.push('/video-upload')}
               />
-            )}
-            {loadingMore && <VideoLoadingMore />}
-          </View>
-        </Screen>
-      </BloomColorScope>
+            }
+            title={toElement(VideoFeedTabs({ value: activeFeed, onValueChange: handleSelectFeed }))}
+          />
+        }
+      >
+        <View
+          className="w-full native:flex-1"
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            setViewportWidth(width);
+            // Web takes each page's height from Bloom's pager.
+            if (Platform.OS !== 'web') setViewportHeight(height);
+          }}
+        >
+          {/* The reel publishes its own viewability (the snapped slide) to the
+                  playback authority. A context provider renders no view, so the
+                  slides' layout is untouched. */}
+          {posts.length > 0 && (
+            <VideoViewabilityProvider viewableKeys={viewableVideoKeys}>
+              {Platform.OS === 'web' ? (
+                <ScreenPager
+                  key={sessionId}
+                  ref={pagerRef}
+                  data={posts}
+                  keyExtractor={keyExtractor}
+                  renderRadius={WEB_RENDER_RADIUS}
+                  onIndexChange={setCurrentVisibleIndex}
+                  onEndReached={handleLoadMore}
+                  onEndReachedThreshold={2}
+                  renderItem={({ item, index, viewportHeight }) => (
+                    <VideoItem
+                      item={item}
+                      isActive={index === currentVisibleIndex}
+                      // See the native path: the session's owner keeps its player.
+                      isNear={isSlideNear(
+                        index,
+                        currentVisibleIndex,
+                        activeRadius,
+                        item.id === pipOwnerId,
+                        isFocused,
+                      )}
+                      onBufferAhead={handleBufferAhead}
+                      screenFocused={isFocused}
+                      theme={theme}
+                      onLike={handleLike}
+                      onComment={handleComment}
+                      onQuote={handleQuote}
+                      onRepost={handleRepost}
+                      onSave={handleSave}
+                      onShare={handleShare}
+                      onSendInAllo={interactions.sendInAllo}
+                      muted={globalMuted}
+                      onMutedChange={handleMuteChange}
+                      t={t}
+                      windowHeight={viewportHeight}
+                      wideSlideWidth={wideSlideWidth}
+                      nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
+                      viewerId={viewerId}
+                      clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
+                      ownsSession={item.id === pipOwnerId}
+                      sessionActive={pipOwnerId !== null}
+                      sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
+                      onSessionStart={startPipSession}
+                      onSessionEnd={endPipSession}
+                      onRegisterTransportSeek={registerTransportSeek}
+                    />
+                  )}
+                />
+              ) : WINDOW_HEIGHT > 0 ? (
+                <FlatList
+                  key={sessionId}
+                  ref={flatListRef}
+                  data={posts}
+                  renderItem={renderVideoItem}
+                  keyExtractor={keyExtractor}
+                  pagingEnabled
+                  snapToInterval={WINDOW_HEIGHT}
+                  snapToAlignment="start"
+                  decelerationRate="fast"
+                  onEndReached={handleLoadMore}
+                  onEndReachedThreshold={FLATLIST_CONFIG.END_REACHED_THRESHOLD}
+                  onViewableItemsChanged={handleViewableItemsChanged}
+                  viewabilityConfig={VIEWABILITY_CONFIG}
+                  showsVerticalScrollIndicator={false}
+                  removeClippedSubviews
+                  maxToRenderPerBatch={FLATLIST_CONFIG.MAX_TO_RENDER_PER_BATCH}
+                  windowSize={FLATLIST_CONFIG.WINDOW_SIZE}
+                  initialNumToRender={FLATLIST_CONFIG.INITIAL_NUM_TO_RENDER}
+                  style={styles.list}
+                  contentContainerStyle={styles.listContent}
+                  contentInsetAdjustmentBehavior="never"
+                  getItemLayout={getItemLayout}
+                />
+              ) : null}
+            </VideoViewabilityProvider>
+          )}
+
+          {posts.length === 0 && (
+            <VideoStatus isLoading={isLoading} hasLoadError={hasLoadError} onRetry={handleRetry} />
+          )}
+          {loadingMore && <VideoLoadingMore />}
+        </View>
+      </Screen>
     </>
   );
 }
@@ -1984,6 +2131,9 @@ const styles = StyleSheet.create({
   poster: {
     width: '100%',
     height: '100%',
+  },
+  mediaRect: {
+    position: 'absolute',
   },
   tapLayer: {
     ...StyleSheet.absoluteFill,

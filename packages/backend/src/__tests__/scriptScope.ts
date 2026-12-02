@@ -38,11 +38,10 @@
  *
  *  - `normalizeFederatedText` is the limit case: its filter is the literal
  *    `const POST_SCAN_FILTER = undefined`, so it scans the entire `posts` table.
- *  - `backfillFederatedRepostCounts` reads like a sibling of the twelve and is
- *    NOT one: its select is
- *    `where(scope ? and(cursor, inArray(posts.id, scope)) : cursor)`, and its
- *    suite always passes `{ postIds: [...] }`. Bounded BY THE CALLER, which is
- *    the whole distinction.
+ *  - `repairPostCounters` reads like a sibling of the twelve and is NOT one:
+ *    its page select is narrowed by `inArray(posts.id, scope)`, and its suite
+ *    always passes `{ postIds: [...] }`. Bounded BY THE CALLER, which is the
+ *    whole distinction.
  *
  * A script that takes a scope but whose test does not pass one is `whole-table`.
  * The classification describes the CALL, not the capability.
@@ -77,6 +76,11 @@ export interface ScriptScopeDeclaration {
  */
 export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
   // ── Whole-table. Every one of these has a file in ISOLATED_DATABASE_FILES. ──
+  recomputeFederatedEngagement: {
+    scope: 'whole-table',
+    reason:
+      'Pages every federated post by primary key (`federation_activity_id is not null`) and rewrites its like counter from the `likes` rows.',
+  },
   migrateGifLibraryToApplicationFiles: {
     scope: 'whole-table',
     reason: "Every gifs row with storage = 'federation_cache', and every post naming its files.",
@@ -145,6 +149,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
       'federated post, including previously collapsed rows. It takes no scope, because a reconciliation that only fixed the ' +
       "caller's rows would reconcile nothing in production.",
   },
+  backfillPostEngagementRanks: {
+    scope: 'whole-table',
+    reason:
+      'Pages every post by primary key, copies each listed one into post_engagement_ranks, and in ' +
+      'verify mode repairs every row of that table that disagrees with its post.',
+  },
   backfillPostHashtags: {
     scope: 'whole-table',
     reason:
@@ -178,6 +188,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     reason:
       'Walks every rendition by primary key and rewrites post_created_at wherever it disagrees ' +
       'with the post, then builds an index concurrently.',
+  },
+  pruneFederatedRetention: {
+    scope: 'whole-table',
+    reason:
+      'Walks every public post older than its cutoff by (created_at, id) and deletes the ' +
+      'federated ones nothing here depends on; drains the table-wide follow-edge expiry.',
   },
   backfillPostLanguages: {
     scope: 'whole-table',
@@ -234,11 +250,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'and(..., inArray(posts.id, postIds)) when given, and the suite always passes postIds.',
   },
-  backfillFederatedRepostCounts: {
+  repairPostCounters: {
     scope: 'caller-scoped',
     reason:
-      'where(scope ? and(cursor, inArray(posts.id, scope)) : cursor), and the suite always ' +
-      'passes { postIds: [...] }. The counter-example that shows the class is not "backfills".',
+      'The page select is narrowed by inArray(posts.id, postIds) and every write names ids ' +
+      'from that page; the suite always passes { postIds: [...] }. The counter-example that ' +
+      'shows the class is not "corpus repairs".',
   },
   backfillRepostValues: {
     scope: 'caller-scoped',
@@ -275,9 +292,21 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'SELECT-only aggregate counts in a READ ONLY transaction; the suite asserts deltas.',
   },
+  reportFollowDivergence: {
+    scope: 'caller-scoped',
+    reason:
+      'Reads every outbound follow row and writes nothing; its suite asserts whole-table ' +
+      'counts, so it is also listed in ISOLATED_DATABASE_FILES.',
+  },
   evalFeedQuality: {
     scope: 'caller-scoped',
     reason: 'Reads feed_interactions since a cutoff and scores them; no writes.',
+  },
+  purgeGoneActorContent: {
+    scope: 'caller-scoped',
+    reason:
+      'The suite imports only `purgeOptionsFromEnv`, which reads env. The service it drives is ' +
+      'narrowed by inArray(federated_actors.uri, actorUris), and the suite always passes its own.',
   },
   cleanFederatedCustomEmoji: {
     scope: 'caller-scoped',
@@ -320,6 +349,22 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
   'lib/repairFetchFailureLog': {
     scope: 'caller-scoped',
     reason: "Appends to the caller's own failure log rows, keyed by the ids it was given.",
+  },
+  announceFederationHandles: {
+    scope: 'caller-scoped',
+    reason:
+      'Its suite injects every dependency (in-memory store, fake account pages and senders) and ' +
+      'touches no database. In production the driving select pages the local accounts with ' +
+      'accepted inbound ActivityPub follows (federated_follows) only for ' +
+      'FEDERATION_HANDLE_DOMAIN_ACCOUNTS=all, and it writes no row: the record is a Redis hash.',
+  },
+  moveFederationAccounts: {
+    scope: 'caller-scoped',
+    reason:
+      'Its suite injects every dependency (in-memory store, fake account pages, sender and ' +
+      'target check) and touches no database. In production the driving select pages the local ' +
+      'accounts with accepted inbound ActivityPub follows (federated_follows) only for ' +
+      'MOVE_ACCOUNTS=all, and it writes no row: the record is a Redis hash.',
   },
   // The repo-ROOT scripts/lib, not src/scripts: the import regex matches any
   // `../`-depth, so the root helper lands here under the same key shape.

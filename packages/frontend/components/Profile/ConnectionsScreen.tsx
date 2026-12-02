@@ -1,6 +1,6 @@
 import { Screen } from '@oxy.so/bloom/screen';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader';
+import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader.bloom';
 import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
 import {
   connectionTabFromPathname,
@@ -20,10 +20,9 @@ import { useTranslation } from 'react-i18next';
 import { View, TouchableOpacity, Platform } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
-import { useTheme } from '@oxy.so/bloom/theme';
-import { EmptyState } from '@/components/common/EmptyState';
-import type { EmptyStateStickerName } from '@/lib/stickers';
-import { cacheActors } from '@/lib/actorCache';
+import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { actorWriter } from '@/lib/actorCache';
 import { useAuth, type CacheableUser } from '@oxy.so/services/ui/client';
 import { Error as ErrorComponent } from '@/components/Error';
 import { ProfileUnavailable } from '@/components/Profile/ProfileUnavailable';
@@ -34,9 +33,16 @@ import { useRecommendations } from '@/hooks/useRecommendations';
 import type { ProfileData as RecommendedProfile } from '@/lib/recommendations';
 import { isAuthError } from '@/utils/authErrors';
 import { shareLink } from '@/utils/shareLink';
+import { webUrl } from '@/utils/webUrl';
 import { getErrorMessage } from '@/utils/apiError';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchProfileConnections } from '@/services/profileConnectionsService';
+import { toElement } from '@oxy.so/bloom-language/core';
+
+const useTextStyles = createTokenStyles((t) => ({
+  mutualTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
+  mutualSubtitle: { fontSize: 13, fontWeight: '500', color: t.mutedForeground },
+}));
 
 type TabType = ConnectionTab;
 
@@ -45,14 +51,6 @@ interface ConnectionsPage {
   users: ConnectionUser[];
   nextCursor?: string;
 }
-
-/** The catalogue sticker each tab shows when it has nobody to list. */
-const EMPTY_STICKER_BY_TAB: Record<TabType, EmptyStateStickerName> = {
-  followers: 'connectionsFollowers',
-  following: 'connectionsFollowing',
-  'who-may-know': 'connectionsRecommendations',
-  'in-common': 'connectionsInCommon',
-};
 
 /**
  * How long a fetched who-may-know page stays fresh before React Query refetches
@@ -186,6 +184,7 @@ function ConnectionsContent({
   profileNotFound,
   refreshProfile,
 }: ConnectionsContentProps) {
+  const textStyles = useTextStyles();
   const pathname = usePathname();
   const { oxyServices, user } = useAuth();
   const { t } = useTranslation();
@@ -218,18 +217,19 @@ function ConnectionsContent({
     queryFn: async ({ pageParam }): Promise<ConnectionsPage> => {
       if (!profileId) return { users: [] };
       const kind = listKind ?? 'followers';
+      const actors = actorWriter();
       try {
         if (isFederatedProfile) {
           const page = await fetchProfileConnections(profileId, kind, pageParam);
           // `PostUser` is an interface, so it is spread into a plain record to cache.
-          cacheActors(page.users.map((item): CacheableUser => ({ ...item })));
+          actors.cacheActors(page.users.map((item): CacheableUser => ({ ...item })));
           return { users: page.users, nextCursor: page.nextCursor };
         }
         const list =
           kind === 'following'
             ? (await oxyServices.follows.following(profileId)).following
             : (await oxyServices.follows.followers(profileId)).followers;
-        cacheActors(list);
+        actors.cacheActors(list);
         return { users: list };
       } catch (err) {
         // The lists are public; an auth error (no usable bearer yet on cold
@@ -308,10 +308,11 @@ function ConnectionsContent({
     queryFn: async () => {
       const targetId = profileId;
       if (!targetId) return [];
+      const actors = actorWriter();
       try {
         const result = await oxyServices.follows.mutuals(targetId, { limit: 50 });
         const list = result.mutuals;
-        cacheActors(list);
+        actors.cacheActors(list);
         return list;
       } catch (err) {
         // Mutuals require a viewer; on an auth error (no usable bearer yet on
@@ -332,7 +333,7 @@ function ConnectionsContent({
 
   const getInviteMessage = useCallback(() => {
     const userHandle = user?.username || '';
-    const appUrl = 'https://mention.earth';
+    const appUrl = webUrl('');
     const viewerName = user?.name.displayName ?? 'Someone';
 
     if (userHandle) {
@@ -357,7 +358,7 @@ function ConnectionsContent({
     await shareLink({
       title: t('settings.inviteContacts.inviteTitle', { defaultValue: 'Join me on Mention' }),
       message: inviteMessage,
-      url: 'https://mention.earth',
+      url: webUrl(''),
       copiedToast: t('widgetMenu.linkCopied'),
       errorToast: t('widgetMenu.shareFailed'),
     });
@@ -381,12 +382,12 @@ function ConnectionsContent({
           <RiGroupFill size="md" fill={theme.colors.card} />
         </View>
         <View className="flex-1">
-          <Text className="text-[15px] font-bold mb-0.5 text-foreground">
+          <Text style={textStyles.mutualTitle}>
             {t('settings.inviteContacts.inviteBannerTitle', {
               defaultValue: 'Invite friends from your contacts',
             })}
           </Text>
-          <Text className="text-[13px] font-medium text-muted-foreground">
+          <Text style={textStyles.mutualSubtitle}>
             {t('settings.inviteContacts.inviteBannerSubtitle', {
               defaultValue: 'Share Mention and grow your community.',
             })}
@@ -395,7 +396,7 @@ function ConnectionsContent({
         <RiArrowRightSLine size="md" fill={theme.colors.textSecondary} />
       </TouchableOpacity>
     ),
-    [handleInviteFriends, theme.colors.card, theme.colors.textSecondary, t],
+    [handleInviteFriends, theme.colors.card, theme.colors.textSecondary, t, textStyles],
   );
 
   const currentData = useMemo(() => {
@@ -523,13 +524,13 @@ function ConnectionsContent({
       return <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />;
     }
 
-    return (
-      <EmptyState
-        title={getEmptyMessage()}
-        subtitle={getEmptySubtitle() || undefined}
-        sticker={EMPTY_STICKER_BY_TAB[activeTab]}
-        containerStyle={{ paddingTop: 60 }}
-      />
+    return toElement(
+      EmptyState({
+        title: getEmptyMessage(),
+        subtitle: getEmptySubtitle() || undefined,
+        illustration: 'people',
+        containerStyle: { paddingTop: 60 },
+      }),
     );
   };
 
@@ -562,7 +563,7 @@ function ConnectionsContent({
       scroll="content"
       colorPreset={color?.colorPreset}
       seed={color?.seed}
-      header={<ConnectionsHeader username={username} profileData={profileData} />}
+      header={toElement(ConnectionsHeader({ username, profileData }))}
     >
       {list}
     </Screen>

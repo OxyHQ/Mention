@@ -1,6 +1,7 @@
 import type { User } from '@oxy.so/core';
-import { createDomainPolicy, createUrlBuilders } from '@oxy.so/federation';
+import { canonicalFederationHost, createDomainPolicy, createUrlBuilders } from '@oxy.so/federation';
 import { config } from '../../config';
+import { canonicalHost } from '../../utils/federation/canonicalHost';
 import { logger } from '../../utils/logger';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { getBlockedDomainPolicy, resolveFederationBlocks } from './federationBlockPolicy';
@@ -37,6 +38,19 @@ export const FEDERATION_BLOCKS = resolveFederationBlocks(
  * published there.
  */
 const FEDERATION_BLOCKED_DOMAINS = new Set(FEDERATION_BLOCKS.map((block) => block.domain));
+
+/**
+ * Whether a published moderation block covers the host of `url`. Unlike
+ * `isBlockedDomain`, our own domains and the Oxy apex are not blocks.
+ */
+export function isModerationBlockedUrl(url: string): boolean {
+  try {
+    const host = canonicalHost(new URL(url).hostname);
+    return FEDERATION_BLOCKED_DOMAINS.has(canonicalFederationHost(host));
+  } catch {
+    return false;
+  }
+}
 
 export const AP_CONTENT_TYPE = 'application/activity+json';
 
@@ -97,7 +111,9 @@ const domainPolicy = createDomainPolicy({
   identityApex: OXY_IDENTITY_APEX,
   blockedDomains: FEDERATION_BLOCKED_DOMAINS,
 });
-export const isBlockedDomain = domainPolicy.isBlockedDomain;
+/** Judged by the host `domain` reaches, however it is spelled (`canonicalHost`). */
+export const isBlockedDomain = (domain: string): boolean =>
+  domainPolicy.isBlockedDomain(canonicalHost(domain));
 export const extractLocalPostIdFromApUri = domainPolicy.extractLocalPostId;
 
 export const USER_AGENT = `Mention/${FEDERATION_DOMAIN} (ActivityPub)`;

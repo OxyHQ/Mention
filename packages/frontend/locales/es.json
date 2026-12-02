@@ -726,7 +726,14 @@
       "loadError": "No se pudo cargar la lista",
       "loadErrorMessage": "Comprueba tu conexión e inténtalo de nuevo.",
       "noReposts": "Aún no hay republicaciones",
-      "noLikes": "Aún no hay me gusta"
+      "noLikes": "Aún no hay me gusta",
+      "originPartial": "Esta red no comparte la lista completa, así que pueden faltar personas.",
+      "originUnavailable": "No se pudieron cargar las personas de otras redes.",
+      "originTruncated": "Solo se muestran algunas de las personas.",
+      "originNotShared": "Lista no disponible",
+      "openFailed": "No se pudo abrir este perfil",
+      "originNoneShown": "No hay nadie que mostrar",
+      "originFiltered": "Algunas personas no se te muestran."
     },
     "pinned": "Fijada",
     "replyingTo": "En respuesta a",
@@ -766,7 +773,8 @@
       "label": "Job"
     },
     "inCommunity": "en !{{handle}}",
-    "sources": "Fuentes"
+    "sources": "Fuentes",
+    "imageWithoutAlt": "Imagen"
   },
   "navigation": {
     "menu": "Menú de navegación",
@@ -965,9 +973,6 @@
     "communityLabel": "Comunidad",
     "memorial": "En memoria",
     "locked": "Aprueba seguidores",
-    "fields": {
-      "verified": "Verificado"
-    },
     "activity": "Actividad",
     "followedBy": {
       "one": "Seguido por {{name1}}",
@@ -1042,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "No hay organizaciones que coincidan",
       "add": "Añadir experiencia",
       "edit": "Editar experiencia",
       "editRole": "Editar {{title}}",
@@ -1122,11 +1128,11 @@
       "details": "Detalles de la cuenta",
       "connectedVia": "Conectado mediante",
       "dateJoined": "Fecha de registro",
-      "since": "Desde {{date}}",
       "usernameChanges": "Cambios de nombre de usuario",
-      "verification": "Verificación",
-      "verifiedAccount": "Cuenta verificada",
-      "website": "Sitio web"
+      "website": "Sitio web",
+      "trust": "Confianza",
+      "trustScore": "Porcentaje de confianza",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Quizás conozcas"
@@ -1227,6 +1233,8 @@
       "searchEnginesDesc": "Permite que buscadores como Google muestren tu perfil y tus publicaciones en sus resultados. Si lo desactivas, siguen siendo públicos en Mention.",
       "showLikes": "Mostrar mis likes en mi perfil",
       "showLikesDesc": "Muestra en una pestaña de tu perfil las publicaciones que te han gustado. Tu me gusta sigue apareciendo en cada publicación.",
+      "showInTrends": "Aparecer en tendencias",
+      "showInTrendsDesc": "Permite que tu cuenta aparezca en las tendencias cuando mucha gente la mencione. Las cuentas privadas y las de menores de 18 años nunca aparecen.",
       "allowTags": "Permitir etiquetas",
       "allowTagsDesc": "Permitir que otros te etiqueten en publicaciones",
       "allowMentions": "Permitir menciones",
@@ -1665,6 +1673,7 @@
     }
   },
   "sidebar": {
+    "watch": "Watch",
     "home": "Inicio",
     "profile": "Perfil",
     "explore": "Explorar",
@@ -1693,6 +1702,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Todavía no hay participantes",
     "title": "Salas en directo",
     "createRoom": "Crear sala",
     "signInRequired": "Inicia sesión para unirte a las salas en directo",
@@ -2177,6 +2187,11 @@
       "threshold": "Umbral",
       "signInRequired": "Inicia sesión para ajustar tu feed Para ti",
       "signInRequiredDesc": "Ajusta qué filtros de calidad, interacción y contenido dan forma a tu feed de descubrimiento.",
+      "lessLikeThis": {
+        "title": "Publicaciones de las que pediste ver menos",
+        "unavailable": "Esta publicación ya no está disponible",
+        "loadFailed": "No se pudieron cargar"
+      },
       "categories": {
         "quality": "Calidad",
         "engagement": "Interacción",
@@ -2239,6 +2254,8 @@
     "thankYou": "Gracias por ayudar a mantener segura nuestra comunidad."
   },
   "widgets": {
+    "emptyTrends": "Ahora mismo no hay temas en tendencia",
+    "emptyRooms": "Ahora mismo no hay salas en directo",
     "notifications": "Widget de notificaciones",
     "savedPosts": "Widget de publicaciones guardadas",
     "profileStats": "Widget de estadísticas de perfil",
@@ -2417,6 +2434,12 @@
     "deletePost": "Eliminar publicación",
     "deleteConfirmMessage": "¿Estás seguro de que quieres eliminar esta publicación? Esta acción no se puede deshacer.",
     "cancel": "Cancelar",
+    "lessLikeThis": "Mostrar menos como esto",
+    "lessLikeThisDone": "Entendido. Gracias por decírnoslo.",
+    "lessLikeThisUndo": "Deshacer",
+    "lessLikeThisUndone": "Deshecho. La publicación vuelve al actualizar el feed.",
+    "lessLikeThisFailed": "No se pudo guardar. Inténtalo de nuevo.",
+    "lessLikeThisUndoFailed": "No se pudo deshacer. Inténtalo de nuevo.",
     "reportPost": "Reportar publicación",
     "copyLink": "Copiar enlace",
     "muteUser": "Silenciar a @{{username}}",
@@ -2722,6 +2745,7 @@
     "moreCollectionProducts": "Cargar más · {{title}}"
   },
   "memberships": {
+    "noReports": "Todavía no hay denuncias",
     "benefitRead": "Leer contenido para miembros",
     "benefitDiscuss": "Participar en conversaciones",
     "benefitVote": "Votar en encuestas",
@@ -2809,6 +2833,12 @@
     "empty": "Aún no hay comunidades."
   },
   "videos": {
+    "browse": "Explorar vídeos",
+    "browseAll": "Todo",
+    "clips": "Clips",
+    "openClips": "Ver clips",
+    "reel": "Vídeo",
+    "viewCount_many": "{{formattedCount}} de visualizaciones",
     "addThought": "Añade un comentario…",
     "unavailable": "Video no disponible",
     "shared_a_post": "compartió una publicación",
@@ -2827,6 +2857,23 @@
     "original_audio": "Audio original",
     "previous": "Video anterior",
     "next": "Video siguiente",
+    "upload": "Subir vídeo",
+    "uploadTitle": "Título del vídeo",
+    "uploadDescription": "Descripción",
+    "chooseFile": "Elegir archivo de vídeo",
+    "replaceFile": "Cambiar archivo de vídeo",
+    "publish": "Publicar vídeo",
+    "noSuggestions": "Todavía no hay vídeos horizontales para sugerir.",
+    "playbackPosition": "Posición de reproducción",
+    "playbackSpeed": "Velocidad de reproducción: {{rate}}×",
+    "backTenSeconds": "Retroceder 10 segundos",
+    "forwardTenSeconds": "Avanzar 10 segundos",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "fullscreen": "Pantalla completa",
+    "viewCount_one": "{{formattedCount}} visualización",
+    "viewCount_other": "{{formattedCount}} visualizaciones",
+    "suggestions": "Vídeos sugeridos",
     "replies": "Respuestas",
     "addComment": "Añade un comentario...",
     "like": "Me gusta",
@@ -2997,7 +3044,6 @@
     "external": {
       "follow": "Seguir",
       "following": "Siguiendo",
-      "requested": "Solicitado",
       "followFailed": "No se pudo seguir esta cuenta"
     },
     "error": {
@@ -3066,6 +3112,10 @@
       "daysAgo": "hace {{count}} d"
     },
     "peopleCount": "{{formatted}} personas",
+    "person": {
+      "kind": "Persona",
+      "mentionedBy": "Mencionado por {{formatted}} personas"
+    },
     "postCount": "{{formatted}} publicaciones",
     "category": {
       "news": "Noticias",
@@ -3543,6 +3593,7 @@
       "withOxy": "Iniciar sesión con Oxy"
     },
     "banner": {
+      "createAccount": "Crear cuenta",
       "signIn": "Iniciar sesión",
       "title": "No te pierdas lo que está pasando",
       "subtitle": "Quienes están en Mention se enteran antes."
@@ -3597,6 +3648,19 @@
     "empty": {
       "title": "Aún no hay menciones privadas",
       "subtitle": "Aquí aparecerán las publicaciones que solo tú y las personas mencionadas podéis ver. Empieza una desde el editor eligiendo \"Mención privada\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Insignia de confianza",
+      "thisAccount": "Esta cuenta ha ganado un {{score}}% de confianza.",
+      "meaning": "La insignia muestra la reputación que una cuenta se ha ganado: por recibir el aval de personas de confianza, por ser una persona real verificada y por ayudar a moderar.",
+      "scale": "La insignia muestra un porcentaje del 1% al 100% que se gana con la reputación. Cuanto más alto, más azul es la insignia.",
+      "notForSale": "Nadie puede comprar esta insignia ni recibirla como regalo. No está a la venta y el personal no puede concederla. Solo refleja la reputación ganada.",
+      "noBadge": "Sin insignia significa que aún no hay reputación. No es señal de mala reputación.",
+      "yourScore": "Para ver tu propio porcentaje, mira la insignia junto a tu nombre en tu perfil o abre Confianza en Acerca de. Sube a medida que ganas reputación.",
+      "earnTitle": "Qué da reputación",
+      "done": "Entendido"
     }
   }
 }

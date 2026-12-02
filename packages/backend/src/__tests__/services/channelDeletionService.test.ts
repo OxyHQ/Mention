@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, like, sql } from 'drizzle-orm';
+import { eq, inArray, like, sql } from 'drizzle-orm';
 
 /**
  * `ChannelDeletionService` — destroying one channel's archive, against REAL ROWS.
@@ -70,8 +70,8 @@ import {
 } from '../../db/schema/memberships';
 import { posts } from '../../db/schema/posts';
 import { notifications, trending } from '../../db/schema/discovery';
-import { federatedFollows } from '../../db/schema/federation';
-import { likes, mutes } from '../../db/schema/engagement';
+import { federatedFollows, federationDeliveryQueue } from '../../db/schema/federation';
+import { bookmarks, likes, mutes } from '../../db/schema/engagement';
 import { accountListMembers, accountLists } from '../../db/schema/lists';
 import { reports } from '../../db/schema/moderation';
 import { mcpConnections } from '../../db/schema/mcp';
@@ -79,6 +79,7 @@ import { userSettings } from '../../db/schema/userProfile';
 import { deckWorkspaces } from '../../db/schema/deck';
 import { lanes } from '../../db/schema/channels';
 import { clearServiceScope, seedPost, serviceScope } from '../helpers/serviceFixtures';
+import { accountQuality, qualitySignals } from '../../db/schema/quality';
 import { CHANNEL_CASCADE } from '../../services/accounts/channelDeletion/channelCascadeManifest';
 import {
   deleteChannelContent,
@@ -114,6 +115,7 @@ afterEach(async () => {
   await db.delete(mutes).where(like(mutes.userId, `${SCOPE_PREFIX}%`));
   await db.delete(mutes).where(like(mutes.mutedId, `${SCOPE_PREFIX}%`));
   await db.delete(likes).where(like(likes.userId, `${SCOPE_PREFIX}%`));
+  await db.delete(bookmarks).where(like(bookmarks.userId, `${SCOPE_PREFIX}%`));
   await db.delete(accountLists).where(like(accountLists.ownerOxyUserId, `${SCOPE_PREFIX}%`));
   await db.delete(accountListMembers).where(like(accountListMembers.oxyUserId, `${SCOPE_PREFIX}%`));
   await db.delete(reports).where(like(reports.reporter, `${SCOPE_PREFIX}%`));
@@ -126,6 +128,9 @@ afterEach(async () => {
   await db.delete(lanes).where(like(lanes.ownerId, `${SCOPE_PREFIX}%`));
   await db.delete(federatedFollows).where(like(federatedFollows.localUserId, `${SCOPE_PREFIX}%`));
   await db.delete(trending).where(like(trending.name, `${SCOPE_PREFIX}%`));
+  await db
+    .delete(federationDeliveryQueue)
+    .where(like(federationDeliveryQueue.senderOxyUserId, `${SCOPE_PREFIX}%`));
   await clearServiceScope(scope);
 });
 
@@ -217,6 +222,37 @@ describe('ChannelDeletionService — what happens to real rows', () => {
 
     const repeated = await deleteChannelContent(CHANNEL, { dryRun: false });
     expect(repeated.steps['deck_workspaces.oxyUserId']).toBe(0);
+  });
+
+  it("removes the channel's quality note and the signals about it, and keeps other accounts'", async () => {
+    const db = getDb();
+    const note = { sample: 6, shortCaptionImages: 6, junk: 6, revision: 1, reviewedAt: new Date() };
+    await db.insert(accountQuality).values([
+      { oxyUserId: CHANNEL, ...note },
+      { oxyUserId: STRANGER, ...note },
+    ]);
+    await db.insert(qualitySignals).values([
+      { source: 'jury', sourceRef: CHANNEL, verdict: 'junk', subjectOxyUserId: CHANNEL },
+      { source: 'jury', sourceRef: STRANGER, verdict: 'junk', subjectOxyUserId: STRANGER },
+    ]);
+    const owners = [CHANNEL, STRANGER];
+    const notes = () =>
+      db
+        .select({ owner: accountQuality.oxyUserId })
+        .from(accountQuality)
+        .where(inArray(accountQuality.oxyUserId, owners));
+    const signals = () =>
+      db
+        .select({ owner: qualitySignals.subjectOxyUserId })
+        .from(qualitySignals)
+        .where(inArray(qualitySignals.subjectOxyUserId, owners));
+
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+
+    expect(await notes()).toEqual([{ owner: STRANGER }]);
+    expect(await signals()).toEqual([{ owner: STRANGER }]);
+    await db.delete(accountQuality).where(inArray(accountQuality.oxyUserId, owners));
+    await db.delete(qualitySignals).where(inArray(qualitySignals.subjectOxyUserId, owners));
   });
 
   it('removes a channel community and its children while retaining another community', async () => {
@@ -479,7 +515,7 @@ describe('ChannelDeletionService — what happens to real rows', () => {
 
   it('repairs the counter on a surviving post the channel had boosted', async () => {
     const strangersPost = await seedPost(scope, { oxyUserId: STRANGER });
-    await getDb().update(posts).set({ statsRepostsCount: 2 }).where(eq(posts.id, strangersPost.id));
+    await seedPost(scope, { oxyUserId: VIEWER, type: 'boost', boostOf: strangersPost.id });
     await seedChannelPost({ type: 'boost', boostOf: strangersPost.id });
 
     await deleteChannelContent(CHANNEL, { dryRun: false });
@@ -489,6 +525,29 @@ describe('ChannelDeletionService — what happens to real rows', () => {
       .from(posts)
       .where(eq(posts.id, strangersPost.id));
     expect(survivor.n).toBe(1);
+  });
+
+  it('takes a downvote and a bookmark off their own counters, once however often it runs', async () => {
+    const strangersPost = await seedPost(scope, { oxyUserId: STRANGER });
+    await getDb()
+      .update(posts)
+      .set({ statsLikesCount: 2, statsDownvotesCount: 2, statsSavesCount: 2 })
+      .where(eq(posts.id, strangersPost.id));
+    await getDb().insert(likes).values({ userId: CHANNEL, postId: strangersPost.id, value: -1 });
+    await getDb().insert(bookmarks).values({ userId: CHANNEL, postId: strangersPost.id });
+
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+
+    const [survivor] = await getDb()
+      .select({
+        likes: posts.statsLikesCount,
+        downvotes: posts.statsDownvotesCount,
+        saves: posts.statsSavesCount,
+      })
+      .from(posts)
+      .where(eq(posts.id, strangersPost.id));
+    expect(survivor).toEqual({ likes: 2, downvotes: 1, saves: 1 });
   });
 });
 
@@ -517,6 +576,27 @@ describe('ChannelDeletionService — the run contract', () => {
 
     expect(second.steps['posts.oxyUserId']).toBe(0);
     expect(second.preview.posts).toBe(0);
+  });
+
+  it('keeps the queued Deletes on a re-run, and drops what else is queued', async () => {
+    const queued = (type: string) => ({
+      activityJson: { id: `https://mention.test/activities/${type}`, type },
+      targetInbox: 'https://remote.example/inbox',
+      senderOxyUserId: CHANNEL,
+      nextAttemptAt: new Date(),
+    });
+    await getDb()
+      .insert(federationDeliveryQueue)
+      .values([queued('Create'), queued('Delete')]);
+
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+
+    const rows = await getDb()
+      .select({ activity: federationDeliveryQueue.activityJson })
+      .from(federationDeliveryQueue)
+      .where(eq(federationDeliveryQueue.senderOxyUserId, CHANNEL));
+    expect(rows.map((row) => (row.activity as { type: string }).type)).toEqual(['Delete']);
   });
 
   it('previews without touching anything', async () => {

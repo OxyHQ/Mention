@@ -194,3 +194,57 @@ describe('PiP session — what is playing', () => {
     expect(live().playing).toBeNull();
   });
 });
+
+describe('PiP session — items that may not play', () => {
+  const blocked = new Set(['b', 'c']);
+  const canPlay = (item: Item) => !blocked.has(item.id);
+  function Gated({ items, hasMore }: { items: readonly Item[]; hasMore: boolean }) {
+    session = useVideoPipSession({ items, onEnded, loadMore, hasMore, canPlay });
+    return null;
+  }
+  const mount = (hasMore = false) =>
+    act(() => {
+      TestRenderer.create(<Gated items={ITEMS} hasMore={hasMore} />);
+    });
+
+  beforeEach(() => {
+    blocked.clear();
+    blocked.add('b').add('c');
+  });
+
+  it('steps over them both ways', () => {
+    mount();
+    act(() => live().start('a'));
+    act(() => live().goToNext());
+    expect(live().playing).toEqual({ id: 'd' });
+
+    act(() => live().goToPrevious());
+    expect(live().playing).toEqual({ id: 'a' });
+  });
+
+  it('stays put when nothing further may play', () => {
+    blocked.add('d').add('e');
+    mount();
+    act(() => live().start('a'));
+    act(() => live().goToNext());
+
+    expect(live().playing).toEqual({ id: 'a' });
+  });
+
+  it('ends on the position in the whole list', () => {
+    mount();
+    act(() => live().start('a'));
+    act(() => live().goToNext());
+    act(() => live().end('a'));
+
+    expect(onEnded).toHaveBeenCalledWith(3);
+  });
+
+  it('pages on when few playable items are left ahead', () => {
+    mount(true);
+    act(() => live().start('a'));
+
+    // Four items follow, but only two of them may play.
+    expect(loadMore).toHaveBeenCalled();
+  });
+});

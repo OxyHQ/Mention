@@ -27,6 +27,7 @@ import PostLaneChip from '../Post/PostLaneChip';
 import PostCrosspostRow from '../Post/PostCrosspostRow';
 import PostCommunityRow from '../Post/PostCommunityRow';
 import ContentWarning from '../Post/ContentWarning';
+import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
@@ -41,6 +42,7 @@ import { usePostInteractions } from './postInteractions';
 import { showRepostMenu } from './showRepostMenu';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
+import { useColorTokens } from '@oxy.so/bloom/theme';
 import { usePostLanguage } from '@/hooks/usePostLanguage';
 import { usePostLanguagePicker } from '@/hooks/usePostLanguagePicker';
 import { presentSheet } from '@/utils/sheet';
@@ -69,6 +71,7 @@ import {
 } from '@/utils/postReplies';
 import { resolveReplyContextRow } from '@/utils/replyContextRow';
 import { openExternalLink } from '@/utils/openExternalLink';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Lazy load modals/sheets only when the user opens them.
 // The menu's rows pull in the whole action service graph (mute, report, lanes,
@@ -77,8 +80,32 @@ const PostMenuContent = lazy(() =>
   import('./PostMenuContent').then((m) => ({ default: m.PostMenuContent })),
 );
 const PostArticleModal = lazy(() => import('@/components/Post/PostArticleModal'));
-const EngagementList = lazy(() => import('@/components/Post/EngagementList'));
-const CollaboratorsList = lazy(() => import('@/components/Post/CollaboratorsList'));
+const EngagementList = lazy(() =>
+  import('@/components/Post/EngagementList.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.EngagementList> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.EngagementList>[number]>,
+    ) =>
+      toElement(
+        (m.EngagementList as (...args: unknown[]) => ReturnType<typeof m.EngagementList>)(props),
+      ),
+  })),
+);
+const CollaboratorsList = lazy(() =>
+  import('@/components/Post/CollaboratorsList.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.CollaboratorsList> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.CollaboratorsList>[number]>,
+    ) =>
+      toElement(
+        (m.CollaboratorsList as (...args: unknown[]) => ReturnType<typeof m.CollaboratorsList>)(
+          props,
+        ),
+      ),
+  })),
+);
 
 /** Stable identity for the "no link previews" case (see `documents` below). */
 const EMPTY_LINK_PREVIEWS: ClarityDocument[] = [];
@@ -189,6 +216,8 @@ const PostItemContent: React.FC<PostItemProps> = ({
 }) => {
   const { t } = useTranslation();
   const router = useRouter();
+  // The context rows' leading glyphs are drawn in the muted text colour.
+  const contextIconColor = useColorTokens().mutedForeground;
   // Every command this row can issue — engagement, share, the ⋯ menu, sources,
   // insights, community notes — from ONE app-lifetime controller. Nothing is
   // instantiated per row; each command resolves the post when pressed.
@@ -283,7 +312,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   // Content warning (federated `summary` / Mastodon CW) surfaced by the backend as
   // `metadata.spoilerText`. Rendered as a visible label above the body — media blur
   // is handled separately via `isSensitiveContent`; this never gates the body text.
-  const spoilerText = typeof metadata.spoilerText === 'string' ? metadata.spoilerText.trim() : '';
+  const spoilerText = postContentWarning(viewPost);
   // A content warning GATES the post: while closed, the body and every block
   // below the header (media, links, location, sources, the quoted post) stay
   // hidden behind the warning. Opening it is the reader's consent, so the
@@ -502,7 +531,6 @@ const PostItemContent: React.FC<PostItemProps> = ({
     showRepostMenu({
       isBoosted: isReposted,
       quotesDisabled: Boolean(metadata.quotesDisabled),
-      t,
       onRepost: () => {
         void interactions.toggleRepost(viewPost, feedDescriptor);
       },
@@ -518,7 +546,6 @@ const PostItemContent: React.FC<PostItemProps> = ({
     feedDescriptor,
     isReposted,
     metadata.quotesDisabled,
-    t,
     router,
   ]);
   const handleShare = useCallback(() => {
@@ -844,13 +871,8 @@ const PostItemContent: React.FC<PostItemProps> = ({
     contextRows.push(
       <ProfileHoverCard key="reposted" username={reposterHandle}>
         <View className="flex-row items-center" style={{ height: POST_CONTEXT_ROW_HEIGHT }}>
-          <View className="-ml-4 mr-[3px]">
-            <RiRepeat2Line
-              width={13}
-              height={13}
-              fill="currentColor"
-              className="text-muted-foreground"
-            />
+          <View style={styles.contextRowIcon}>
+            <RiRepeat2Line width={13} height={13} fill={contextIconColor} />
           </View>
           {reposterHref ? (
             // A link to the BOOSTER's profile. The click stops here:
@@ -918,21 +940,11 @@ const PostItemContent: React.FC<PostItemProps> = ({
             else openLikesList();
           }}
         >
-          <View className="-ml-4 mr-[3px]">
+          <View style={styles.contextRowIcon}>
             {isRepostSocialContext ? (
-              <RiRepeat2Line
-                width={13}
-                height={13}
-                fill="currentColor"
-                className="text-muted-foreground"
-              />
+              <RiRepeat2Line width={13} height={13} fill={contextIconColor} />
             ) : (
-              <RiHeartFill
-                width={13}
-                height={13}
-                fill="currentColor"
-                className="text-muted-foreground"
-              />
+              <RiHeartFill width={13} height={13} fill={contextIconColor} />
             )}
           </View>
           <Text
@@ -951,13 +963,8 @@ const PostItemContent: React.FC<PostItemProps> = ({
         className="flex-row items-center"
         style={{ height: POST_CONTEXT_ROW_HEIGHT }}
       >
-        <View className="-ml-4 mr-[3px]">
-          <RiPushpinLine
-            width={13}
-            height={13}
-            fill="currentColor"
-            className="text-muted-foreground"
-          />
+        <View style={styles.contextRowIcon}>
+          <RiPushpinLine width={13} height={13} fill={contextIconColor} />
         </View>
         <Text className="text-muted-foreground text-[13px] font-semibold" numberOfLines={1}>
           {t('post.pinned', { defaultValue: 'Pinned' })}
@@ -991,13 +998,8 @@ const PostItemContent: React.FC<PostItemProps> = ({
     // a context-free reply read as an ordinary top-level post.
     const replyRow = (
       <View className="flex-row items-center" style={{ height: POST_CONTEXT_ROW_HEIGHT }}>
-        <View className="-ml-4 mr-[3px]">
-          <RiCornerDownRightLine
-            width={13}
-            height={13}
-            fill="currentColor"
-            className="text-muted-foreground"
-          />
+        <View style={styles.contextRowIcon}>
+          <RiCornerDownRightLine width={13} height={13} fill={contextIconColor} />
         </View>
         <Text className="text-muted-foreground text-[13px] font-semibold" numberOfLines={1}>
           {replyContextRow.label
@@ -1180,7 +1182,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             user={{
               displayName: author.name?.displayName,
               handle: authorHandle || '',
-              verified: author.verified,
+              trustScore: author.trustScore,
               isFederated: author.isFederated,
               kind: author.kind,
               character: author.character,
@@ -1366,6 +1368,10 @@ const PostItemContent: React.FC<PostItemProps> = ({
 };
 
 const styles = StyleSheet.create({
+  contextRowIcon: {
+    marginLeft: -16,
+    marginRight: 3,
+  },
   postContainer: {
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
@@ -1446,6 +1452,7 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.user?.kind === next?.user?.kind &&
     prev?.user?.character === next?.user?.character &&
     prev?.user?.color === next?.user?.color &&
+    prev?.user?.trustScore === next?.user?.trustScore &&
     // Hydration and access changes can add/remove an embedded post without
     // editing the quoting parent. Never retain a missing or revoked quote.
     prev?.quotedPost === next?.quotedPost &&

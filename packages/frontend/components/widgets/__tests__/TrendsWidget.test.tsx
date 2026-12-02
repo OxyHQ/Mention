@@ -14,17 +14,78 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('@/utils/api', () => ({ api: { get: jest.fn() } }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { textSecondary: '#777' } }),
 }));
-jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: 'skeleton-box' }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'text' }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'button' }));
+jest.mock('@oxy.so/bloom/skeleton', () => ({
+  ...jest.requireActual('@oxy.so/bloom/skeleton'),
+  Box: 'skeleton-box',
+}));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'text',
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'button',
+}));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/hooks/useTrendNavigation', () => ({
   useTrendNavigation: () => ({ navigateToTrend: mockNavigateToTrend }),
 }));
 jest.mock('@/hooks/useTrendItemMenu', () => ({ useTrendItemMenu: () => jest.fn() }));
-jest.mock('../BaseWidget', () => ({ BaseWidget: 'widget' }));
+jest.mock('../BaseWidget.bloom', () => {
+  // `BaseWidget`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ BaseWidget: 'widget' }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, BaseWidget: asView(mod.BaseWidget) };
+});
 jest.mock('@/components/trending/TrendItemRow', () => ({
   TrendItemRow: 'trend-row',
   TrendItemRowSkeleton: 'trend-skeleton',
@@ -33,6 +94,7 @@ jest.mock('@/components/trending/TrendItemRow', () => ({
 const trendResponse = (summary: string) => ({
   data: { trending: [{ name: 'fixture', type: 'hashtag', score: 1, volume: 2 }], summary },
 });
+const emptyTrendResponse = () => ({ data: { trending: [], summary: '' } });
 let renderer: ReactTestRenderer | undefined;
 let commits: number;
 
@@ -121,6 +183,15 @@ it('retains loading, changes and hidden trends while skipping an unchanged refre
   expect(JSON.stringify(screen().toJSON())).toContain('Updated summary');
   expect(api.get).toHaveBeenCalledTimes(3);
   act(() => useTrendsStore.getState().hideTrend('hashtag:fixture'));
+  expect(screen().toJSON()).toBeNull();
+});
+
+it('renders nothing after a successful fetch with no visible trends', async () => {
+  jest.mocked(api.get).mockResolvedValueOnce(emptyTrendResponse());
+  mount();
+  await act(async () => {
+    await Promise.resolve();
+  });
   expect(screen().toJSON()).toBeNull();
 });
 

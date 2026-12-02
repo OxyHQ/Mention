@@ -39,14 +39,21 @@ import {
   ACCOUNT_EVENTS_FEED,
   AccountEventReconciliationJob,
   RECONCILIATION_INTERVAL_MS,
+  ACCOUNT_ERASURE_STUCK_METRIC,
+  measureStuckErasures,
   pullAccountEvents,
   reconcileAccountEvents,
   retryUnfinishedErasures,
 } from '../../services/accounts/accountErasure/AccountEventReconciliationJob';
 import {
+  countStuckAccountErasures,
+  findAccountErasure,
   readAccountEventCursor,
   recordAccountErasureRequest,
 } from '../../db/accountErasures/accountErasureRepository';
+import { ERASURE_MAX_ATTEMPTS } from '../../services/accounts/accountErasure/erasureRetry';
+import { scheduleAccountErasure } from '../../services/accounts/accountErasure/accountEventIntake';
+import { metrics } from '../../utils/metrics';
 
 const PREFIX = 'oxy-account-event-reconciliation-';
 
@@ -249,6 +256,86 @@ describe('retryUnfinishedErasures and the username scrub', () => {
       (call) => (call[0] as { eventId: string }).eventId === `${PREFIX}stale-failed`,
     );
     expect(failedCall?.[1]).toBe(2);
+  });
+
+  it("waits out a failed row's backoff, and never retries one at the ceiling", async () => {
+    const old = new Date(Date.now() - 60 * 60 * 1000);
+    const later = new Date(Date.now() + 60 * 60 * 1000);
+    await seedRow(`${PREFIX}backing-off`, {
+      status: 'failed',
+      attempts: 3,
+      leaseUntil: later,
+      updatedAt: old,
+    });
+    await seedRow(`${PREFIX}backed-off`, { status: 'failed', attempts: 3, leaseUntil: old });
+    await seedRow(`${PREFIX}ceiling`, {
+      status: 'failed',
+      attempts: ERASURE_MAX_ATTEMPTS,
+      leaseUntil: null,
+      updatedAt: old,
+    });
+    await seedRow(`${PREFIX}ceiling-crashed`, {
+      status: 'running',
+      attempts: ERASURE_MAX_ATTEMPTS,
+      leaseUntil: old,
+    });
+
+    await retryUnfinishedErasures();
+
+    const scheduled = enqueueAccountErasure.mock.calls.map(
+      (call) => (call[0] as { eventId: string }).eventId,
+    );
+    expect(scheduled).toContain(`${PREFIX}backed-off`);
+    expect(scheduled).not.toContain(`${PREFIX}backing-off`);
+    expect(scheduled).not.toContain(`${PREFIX}ceiling`);
+    expect(scheduled).not.toContain(`${PREFIX}ceiling-crashed`);
+  });
+
+  it('schedules nothing for a redelivered event whose row is backing off or at the ceiling', async () => {
+    const later = new Date(Date.now() + 60 * 60 * 1000);
+    await seedRow(`${PREFIX}redelivered-backoff`, {
+      status: 'failed',
+      attempts: 2,
+      leaseUntil: later,
+    });
+    await seedRow(`${PREFIX}redelivered-ceiling`, {
+      status: 'failed',
+      attempts: ERASURE_MAX_ATTEMPTS,
+    });
+    for (const eventId of [`${PREFIX}redelivered-backoff`, `${PREFIX}redelivered-ceiling`]) {
+      const row = await findAccountErasure(eventId);
+      if (row) await scheduleAccountErasure(row);
+    }
+    expect(enqueueAccountErasure).not.toHaveBeenCalled();
+    expect(processAccountErasure).not.toHaveBeenCalled();
+  });
+
+  it('counts the erasures waiting for an operator, and publishes them', async () => {
+    // A ceiling no other test file reaches, so rows the shared database holds
+    // from elsewhere cannot move this count.
+    const ceiling = 1_000_000;
+    const old = new Date(Date.now() - 60 * 60 * 1000);
+    const later = new Date(Date.now() + 60 * 60 * 1000);
+    await seedRow(`${PREFIX}stuck-failed`, { status: 'failed', attempts: ceiling });
+    await seedRow(`${PREFIX}stuck-crashed`, {
+      status: 'running',
+      attempts: ceiling,
+      leaseUntil: old,
+    });
+    // An operator's run in progress, a row below the ceiling, a finished one: not stuck.
+    await seedRow(`${PREFIX}operator-running`, {
+      status: 'running',
+      attempts: ceiling + 1,
+      leaseUntil: later,
+    });
+    await seedRow(`${PREFIX}below`, { status: 'failed', attempts: ceiling - 1 });
+    await seedRow(`${PREFIX}finished`, { status: 'completed', attempts: ceiling });
+
+    expect(await countStuckAccountErasures(ceiling)).toBe(2);
+
+    const stuck = await measureStuckErasures();
+    expect(stuck).toBeGreaterThanOrEqual(2);
+    expect(metrics.getGauge(ACCOUNT_ERASURE_STUCK_METRIC)).toBe(stuck);
   });
 
   it('runs a stale row in-process when there is no queue', async () => {

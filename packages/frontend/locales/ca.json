@@ -726,7 +726,14 @@
       "loadError": "No s'ha pogut carregar la llista",
       "loadErrorMessage": "Comprova la connexió i torna-ho a provar.",
       "noReposts": "Encara no hi ha republicacions",
-      "noLikes": "Encara no hi ha m'agrada"
+      "noLikes": "Encara no hi ha m'agrada",
+      "originPartial": "Aquesta xarxa no comparteix la llista completa, així que hi poden faltar persones.",
+      "originUnavailable": "No s'han pogut carregar les persones d'altres xarxes.",
+      "originTruncated": "Només es mostren algunes de les persones.",
+      "originNotShared": "Llista no disponible",
+      "openFailed": "No s'ha pogut obrir aquest perfil",
+      "originNoneShown": "No hi ha ningú per mostrar",
+      "originFiltered": "Algunes persones no se't mostren."
     },
     "pinned": "Fixada",
     "replyingTo": "En resposta a",
@@ -766,7 +773,8 @@
       "label": "Job"
     },
     "inCommunity": "a !{{handle}}",
-    "sources": "Fonts"
+    "sources": "Fonts",
+    "imageWithoutAlt": "Imatge"
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -965,9 +973,6 @@
     "communityLabel": "Comunitat",
     "memorial": "In memoriam",
     "locked": "Aprova seguidors",
-    "fields": {
-      "verified": "Verificat"
-    },
     "activity": "Activitat",
     "followedBy": {
       "one": "Seguit per {{name1}}",
@@ -1042,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "No hi ha cap organització que coincideixi",
       "add": "Afegeix experiència",
       "edit": "Edita l’experiència",
       "editRole": "Edita {{title}}",
@@ -1122,11 +1128,11 @@
       "details": "Detalls del compte",
       "connectedVia": "Connectat mitjançant",
       "dateJoined": "Data d'incorporació",
-      "since": "Des del {{date}}",
       "usernameChanges": "Canvis de nom d'usuari",
-      "verification": "Verificació",
-      "verifiedAccount": "Compte verificat",
-      "website": "Lloc web"
+      "website": "Lloc web",
+      "trust": "Confiança",
+      "trustScore": "Percentatge de confiança",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Qui potser coneixes"
@@ -1227,6 +1233,8 @@
       "searchEnginesDesc": "Permet que cercadors com Google mostrin el teu perfil i les teves publicacions als seus resultats. Si ho desactives, continuen sent públics a Mention.",
       "showLikes": "Mostra els meus m'agrada al perfil",
       "showLikesDesc": "Mostra en una pestanya del teu perfil les publicacions que t'han agradat. El teu m'agrada continua apareixent a cada publicació.",
+      "showInTrends": "Apareix a les tendències",
+      "showInTrendsDesc": "Permet que el teu compte aparegui a les tendències quan molta gent el mencioni. Els comptes privats i els de menors de 18 anys no hi apareixen mai.",
       "allowTags": "Permet les etiquetes",
       "allowTagsDesc": "Deixa que altra gent t'etiqueti a les publicacions",
       "allowMentions": "Permet les mencions",
@@ -1665,6 +1673,7 @@
     }
   },
   "sidebar": {
+    "watch": "Mira vídeos",
     "home": "Inici",
     "profile": "Perfil",
     "explore": "Explora",
@@ -1693,6 +1702,7 @@
     "cookies": "Galetes"
   },
   "agora": {
+    "noParticipants": "Encara no hi ha participants",
     "title": "Sales en directe",
     "createRoom": "Crea una sala",
     "signInRequired": "Inicia la sessió per unir-te a les sales en directe",
@@ -2177,6 +2187,11 @@
       "threshold": "Llindar",
       "signInRequired": "Inicia la sessió per ajustar el teu flux Per a tu",
       "signInRequiredDesc": "Ajusta quins filtres de qualitat, interacció i contingut donen forma al teu flux de descoberta.",
+      "lessLikeThis": {
+        "title": "Publicacions de les quals has demanat veure'n menys",
+        "unavailable": "Aquesta publicació ja no està disponible",
+        "loadFailed": "No s'han pogut carregar"
+      },
       "categories": {
         "quality": "Qualitat",
         "engagement": "Interacció",
@@ -2239,6 +2254,8 @@
     "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura."
   },
   "widgets": {
+    "emptyTrends": "Ara no hi ha temes en tendència",
+    "emptyRooms": "Ara no hi ha sales en directe",
     "notifications": "Widget de notificacions",
     "savedPosts": "Widget de publicacions desades",
     "profileStats": "Widget d'estadístiques del perfil",
@@ -2417,6 +2434,12 @@
     "deletePost": "Suprimeix la publicació",
     "deleteConfirmMessage": "Segur que vols suprimir aquesta publicació? Aquesta acció no es pot desfer.",
     "cancel": "Cancel·la",
+    "lessLikeThis": "Mostra'n menys com aquesta",
+    "lessLikeThisDone": "Entesos. Gràcies per dir-nos-ho.",
+    "lessLikeThisUndo": "Desfés",
+    "lessLikeThisUndone": "Desfet. La publicació torna en actualitzar el canal.",
+    "lessLikeThisFailed": "No s'ha pogut desar. Torna-ho a provar.",
+    "lessLikeThisUndoFailed": "No s'ha pogut desfer. Torna-ho a provar.",
     "reportPost": "Denuncia la publicació",
     "copyLink": "Copia l'enllaç",
     "muteUser": "Silencia @{{username}}",
@@ -2722,6 +2745,7 @@
     "moreCollectionProducts": "Carregar-ne més · {{title}}"
   },
   "memberships": {
+    "noReports": "Encara no hi ha denúncies",
     "benefitRead": "Llegir contingut per a membres",
     "benefitDiscuss": "Participar en converses",
     "benefitVote": "Votar en enquestes",
@@ -2809,6 +2833,29 @@
     "empty": "Encara no hi ha comunitats."
   },
   "videos": {
+    "browse": "Explora vídeos",
+    "browseAll": "Tot",
+    "clips": "Clips",
+    "openClips": "Obre els clips",
+    "reel": "Vídeo",
+    "upload": "Puja un vídeo",
+    "uploadTitle": "Títol del vídeo",
+    "uploadDescription": "Descripció",
+    "chooseFile": "Tria un fitxer de vídeo",
+    "replaceFile": "Canvia el fitxer de vídeo",
+    "publish": "Publica el vídeo",
+    "noSuggestions": "Encara no hi ha vídeos horitzontals per suggerir.",
+    "playbackPosition": "Posició de reproducció",
+    "playbackSpeed": "Velocitat de reproducció: {{rate}}×",
+    "backTenSeconds": "Retrocedeix 10 segons",
+    "forwardTenSeconds": "Avança 10 segons",
+    "mute": "Silencia",
+    "unmute": "Activa el so",
+    "fullscreen": "Pantalla completa",
+    "suggestions": "Vídeos suggerits",
+    "viewCount_one": "{{formattedCount}} visualització",
+    "viewCount_other": "{{formattedCount}} visualitzacions",
+    "viewCount_many": "{{formattedCount}} de visualitzacions",
     "addThought": "Afegeix una idea…",
     "unavailable": "Vídeo no disponible",
     "shared_a_post": "ha compartit una publicació",
@@ -2997,7 +3044,6 @@
     "external": {
       "follow": "Segueix",
       "following": "Seguint",
-      "requested": "Sol·licitat",
       "followFailed": "No s'ha pogut seguir aquest compte"
     },
     "error": {
@@ -3066,6 +3112,10 @@
       "daysAgo": "{{count}} d"
     },
     "peopleCount": "{{formatted}} persones",
+    "person": {
+      "kind": "Persona",
+      "mentionedBy": "Mencionat per {{formatted}} persones"
+    },
     "postCount": "{{formatted}} publicacions",
     "category": {
       "news": "Notícies",
@@ -3543,6 +3593,7 @@
       "withOxy": "Inicia la sessió amb Oxy"
     },
     "banner": {
+      "createAccount": "Crea un compte",
       "signIn": "Inicia la sessió",
       "title": "No et perdis el que està passant",
       "subtitle": "La gent de Mention és la primera a assabentar-se'n."
@@ -3597,6 +3648,19 @@
     "empty": {
       "title": "Encara no hi ha mencions privades",
       "subtitle": "Aquí apareixeran les publicacions que només tu i les persones mencionades podeu veure. Comença'n una des de l'editor triant \"Menció privada\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Insígnia de confiança",
+      "thisAccount": "Aquest compte ha guanyat un {{score}}% de confiança.",
+      "meaning": "La insígnia mostra la reputació que un compte s'ha guanyat: pel suport de persones de confiança, per ser una persona real verificada i per ajudar a moderar.",
+      "scale": "La insígnia mostra un percentatge d'1% a 100% guanyat amb la reputació. Com més alt, més blava és la insígnia.",
+      "notForSale": "Ningú pot comprar aquesta insígnia ni rebre-la com a regal. No està a la venda i el personal no la pot concedir. Només reflecteix la reputació guanyada.",
+      "noBadge": "Sense insígnia vol dir que encara no hi ha reputació. No és senyal de mala reputació.",
+      "yourScore": "Per veure el teu percentatge, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes reputació.",
+      "earnTitle": "Què dona reputació",
+      "done": "Entesos"
     }
   }
 }

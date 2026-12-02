@@ -188,30 +188,39 @@ export async function backfillRepostValues(
       done += ids.length;
       if (opts.dryRun) continue;
 
-      if (target.dropWhenNewExists) {
-        await withDeadlockRetry(() =>
+      // The app writes the new value too (release 2), so a row can gain its 'repost' twin at any
+      // moment: the rename skips rows whose twin exists and the old twins are dropped after it.
+      const dropOldTwins = () =>
+        withDeadlockRetry(() =>
           db.execute(sql`
-          delete from ${table} old
-          where old.${idColumn} in (${idList(ids)}) and old.${column} = ${target.from}
-            and exists (
-              select 1 from ${table} new
-              where new.${idColumn} = old.${idColumn} and new.${column} = ${target.to}
-            )
-        `),
+            delete from ${table} old
+            where old.${idColumn} in (${idList(ids)}) and old.${column} = ${target.from}
+              and exists (
+                select 1 from ${table} new
+                where new.${idColumn} = old.${idColumn} and new.${column} = ${target.to}
+              )
+          `),
         );
-      }
+      const twinGuard = target.dropWhenNewExists
+        ? sql`and not exists (
+                select 1 from ${table} new
+                where new.${idColumn} = ${table}.${idColumn} and new.${column} = ${target.to}
+              )`
+        : sql``;
       // Lock the rows in key order first: two writers that take the same rows in different orders
       // deadlock, and the app writes these rows (counters, edits) while the backfill runs.
       await withDeadlockRetry(() =>
         db.execute(sql`
           update ${table} set ${column} = ${target.to}
-          where ${idColumn} in (
+          where ${column} = ${target.from} and ${idColumn} in (
             select ${idColumn} from ${table}
             where ${idColumn} in (${idList(ids)}) and ${column} = ${target.from}
+              ${twinGuard}
             order by ${idColumn} for update
           )
         `),
       );
+      if (target.dropWhenNewExists) await dropOldTwins();
     }
     result[target.table] = done;
     logger.info('[backfillRepostValues] table done', {
@@ -237,14 +246,29 @@ function argValue(name: string): string | undefined {
   return arg?.slice(name.length + 3);
 }
 
+/** `--name=N` as a whole number >= `min`, or `fallback` when absent; anything else is an error, not a default. */
+function wholeNumberArg(name: string, fallback: number, min: number): number {
+  const raw = argValue(name);
+  if (raw === undefined) return fallback;
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value < min) {
+    throw new Error(`--${name}=${raw} must be a whole number of at least ${min}`);
+  }
+  return value;
+}
+
 async function main(): Promise<void> {
   const dryRun = process.argv.includes('--dry-run');
   try {
     assertAdminMutationAllowed({ scriptName: 'backfillRepostValues', dryRun });
+    // `--pause-ms` and `--batch-size` slow a run down when the database has little headroom
+    // (smaller batches, longer rests); the defaults are the pace of an idle night.
+    const pauseMs = wholeNumberArg('pause-ms', DEFAULT_PAUSE_MS, 0);
+    const batchSize = wholeNumberArg('batch-size', DEFAULT_BATCH_SIZE, 1);
     // Built before connecting, so a malformed BACKFILL_* value fails before any work.
     const throttle = createBackfillThrottle({
       script: 'backfillRepostValues',
-      pauseMs: DEFAULT_PAUSE_MS,
+      pauseMs,
       dryRun,
     });
     const table = argValue('table');
@@ -256,6 +280,7 @@ async function main(): Promise<void> {
       dryRun,
       shard: shardFromArgs(),
       throttle,
+      batchSize,
       ...(table ? { only: [table] } : {}),
       after: argValue('after'),
     });

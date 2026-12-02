@@ -18,11 +18,14 @@ import {
 } from '@mention/shared-types';
 import type { CrosspostProvenance, LaneSummary } from '@mention/shared-types';
 import { networkLabel, type CrosspostVariantRow } from '../PostEquivalenceService';
+import { isFirmlySensitivePost } from '../../../mtn/feed/feedSafety';
 import type { PostImportHydration } from '../../../db/imports/postImportRepository';
 import { disclosesWriters } from '../../accounts/channelWriterDisclosure';
 import { resolveMediaItems } from '../../../utils/mediaResolver';
 import { readPersistedMediaFields } from '../../media/MediaMetadataService';
 import { DEFAULT_PRIVACY } from '../../engagement/engagementCountPrivacy';
+import type { OriginEngagement } from '../../engagement/displayedEngagement';
+import { composeShownCounts } from '../../engagement/shownEngagement';
 import {
   getHeaderAuthorshipEntries,
   getViewerEntry,
@@ -92,6 +95,8 @@ export async function buildPostSummary(params: {
   importMap: Map<string, PostImportHydration>;
   /** Channel accounts in this page whose `signPosts` is on — see {@link buildSigningChannelIds}. */
   signingChannelIds: Set<string>;
+  /** Origin totals of the page's imported posts, while they are shown. */
+  originMap?: ReadonlyMap<string, OriginEngagement>;
 }): Promise<HydratedPostSummary | null> {
   const {
     post,
@@ -111,6 +116,7 @@ export async function buildPostSummary(params: {
     crosspostMap,
     importMap,
     signingChannelIds,
+    originMap,
   } = params;
 
   const postId = resolveId(post);
@@ -224,6 +230,7 @@ export async function buildPostSummary(params: {
     authorPrivacy,
     replierAvatars,
     quoteCountMap ? (quoteCountMap.get(postId) ?? 0) : undefined,
+    originMap?.get(postId),
   );
 
   // Only include essential metadata for feed performance
@@ -265,7 +272,10 @@ export async function buildPostSummary(params: {
     // boolean the feed is the main consumer of. The edit HISTORY is not
     // exposed anywhere — only the fact.
     isEdited: Boolean(post.isEdited),
-    isSensitive: Boolean(post.metadata?.isSensitive),
+    // Not the author's flag alone: the origin's, the classifier's and an explicit
+    // adult hashtag count too, so the server's per-viewer gate and every client
+    // cover judge one signal.
+    isSensitive: isFirmlySensitivePost(post),
     // Content-warning label from the federated source (Mastodon `summary`), or
     // the one an IMPORTED post carried on its platform (a native post has no CW
     // text of its own, so the import ledger keeps it). The frontend renders it
@@ -745,13 +755,28 @@ function buildEngagement(
   post: RawPost,
   authorPrivacy: typeof DEFAULT_PRIVACY,
   recentReplierAvatars?: string[],
-  quotesCount?: number,
+  storedQuotesCount?: number,
+  origin?: OriginEngagement,
 ): PostEngagementSummary {
   const stats = post?.stats || {};
-  const likesCount = typeof stats.likesCount === 'number' ? stats.likesCount : 0;
   const downvotesCount = typeof stats.downvotesCount === 'number' ? stats.downvotesCount : 0;
-  const repostsCount = typeof stats.boostsCount === 'number' ? stats.boostsCount : 0;
-  const repliesCount = typeof stats.commentsCount === 'number' ? stats.commentsCount : 0;
+  // Composed with the origin's totals where there are any, hidden afterwards.
+  const {
+    likes: likesCount,
+    reposts: repostsCount,
+    replies: repliesCount,
+    quotes: quotesCount,
+  } = composeShownCounts(
+    {
+      likes: typeof stats.likesCount === 'number' ? stats.likesCount : 0,
+      reposts: typeof stats.boostsCount === 'number' ? stats.boostsCount : 0,
+      federatedReposts:
+        typeof stats.federatedBoostsCount === 'number' ? stats.federatedBoostsCount : undefined,
+      replies: typeof stats.commentsCount === 'number' ? stats.commentsCount : 0,
+      quotes: storedQuotesCount,
+    },
+    origin,
+  );
   const savesCount = typeof stats.savesCount === 'number' ? stats.savesCount : 0;
 
   const viewsCount = typeof stats.viewsCount === 'number' ? stats.viewsCount : 0;
@@ -838,6 +863,6 @@ function buildContext(post: RawPost) {
 
   return {
     parentThreadId: post.threadId ? String(post.threadId) : undefined,
-    isThreadParent: !post.parentPostId && Boolean(post.threadId),
+    isThreadParent: !post.isReply && !post.parentPostId && Boolean(post.threadId),
   };
 }

@@ -22,8 +22,11 @@ import { bridgyActorUriForDid } from '../shared/bridgyActor';
  *
  * An account not known here is skipped, never minted: this reads lists of
  * strangers, and an Oxy account per stranger is exactly what must not happen.
- * Each list is read for a bounded number of pages; the post's own counters keep
- * the origin's totals.
+ * Each list is read for a bounded number of pages. The post's own counters count
+ * only what is stored here, never the origin's totals: those belong in
+ * `post_origin_engagement` (`../originEngagement`), which this import writes only
+ * through the quoted posts it imports. A like stored here is marked as mirrored
+ * (`likes.provenance = 'origin'`).
  */
 
 /** Pages of each list read per import (the AppView's maximum page is 100). */
@@ -154,5 +157,5 @@ export async function importAtprotoEngagement(postId: string, postUri: string): 
     });
   }
   const knownQuotes = quotes.filter((view) => known.has(quoteAuthor(view)));
-  if (knownQuotes.length > 0) await importPostViews(knownQuotes);
+  if (knownQuotes.length > 0) await importPostViews(knownQuotes, 'quote_dependency');
 }

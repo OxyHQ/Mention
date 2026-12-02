@@ -59,6 +59,26 @@ const httpOrigin = httpUrl
 
 const optionalHttpOrigin = z.preprocess(emptyAsUndefined, httpOrigin.optional());
 
+/** The value that turns a defaulted origin list off; blank still means "use the default". */
+const NO_ORIGINS = 'none';
+
+/**
+ * A comma-separated list of origins. Absent or blank takes `fallback`, `none`
+ * is the empty list, and every entry must be a bare origin (`httpOrigin`).
+ */
+const commaSeparatedOrigins = (fallback: readonly string[]) =>
+  z.preprocess((value) => {
+    if (value === undefined || value === null) return [...fallback];
+    if (Array.isArray(value)) return value;
+    const text = String(value).trim();
+    if (text.length === 0) return [...fallback];
+    if (text.toLowerCase() === NO_ORIGINS) return [];
+    return text
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  }, z.array(httpOrigin));
+
 const redisUrl = z
   .string()
   .trim()
@@ -86,6 +106,47 @@ const domain = z
 
 const optionalDomain = z.preprocess(emptyAsUndefined, domain.optional());
 
+/** A Cloudflare zone id: 32 lowercase hex characters. An id, not a secret. */
+const cloudflareZoneId = z
+  .string()
+  .trim()
+  .regex(/^[0-9a-f]{32}$/, 'must be a 32-character hex Cloudflare zone id');
+
+/** `host=zoneId` pairs, comma-separated; absent or blank is `undefined` (the default applies). */
+/**
+ * The API hosts `/media/*` is served on and their Cloudflare zones: mention.earth
+ * and mention.org (oxy-infra runbooks 72 and 73). Ids, not secrets.
+ */
+const DEFAULT_MEDIA_PURGE_ZONES: ReadonlyArray<{ host: string; zoneId: string }> = [
+  { host: 'api.mention.earth', zoneId: '6c2a616f72102ee543329c87fa3b5e08' },
+  { host: 'api.mention.org', zoneId: 'ddc06f6e288850f424a6c06d24fbd605' },
+];
+
+const purgeZones = z.preprocess(
+  (value) => {
+    if (value === undefined || value === null) return undefined;
+    const text = String(value).trim();
+    if (text.length === 0) return undefined;
+    return text
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+      .map((entry) => {
+        const separator = entry.indexOf('=');
+        return separator === -1
+          ? { host: entry, zoneId: '' }
+          : { host: entry.slice(0, separator), zoneId: entry.slice(separator + 1) };
+      });
+  },
+  z
+    .array(z.strictObject({ host: domain, zoneId: cloudflareZoneId }))
+    .refine(
+      (zones) => new Set(zones.map((zone) => zone.host)).size === zones.length,
+      'names a host twice',
+    )
+    .optional(),
+);
+
 const host = z
   .string()
   .trim()
@@ -110,6 +171,75 @@ const commaSeparatedDomains = (fallback: readonly string[] = []) =>
       .map((entry) => entry.trim())
       .filter(Boolean);
   }, z.array(domain));
+
+/** The value of `FEDERATION_HANDLE_DOMAIN_ACCOUNTS` that switches every local account. */
+export const ALL_HANDLE_DOMAIN_ACCOUNTS = 'all';
+
+/** The most rows, and the most Follows, one follow sync override may name. */
+export const FOLLOW_SYNC_OVERRIDE_CEILING = 20_000;
+
+/** One held tick the follow sync's breaker may let through, and how much of it. */
+export interface FollowSyncOverride {
+  /** The instant the held feed cursor names, as the breaker's log gives it. */
+  heldAtMs: number;
+  maxRemovals: number;
+  maxFollows: number;
+}
+
+/** `FEDERATION_FOLLOW_SYNC_OVERRIDE`: `<held cursor ms>-<removals>-<follows>`. */
+const followSyncOverride = z.preprocess(
+  emptyAsUndefined,
+  z
+    .string()
+    .regex(/^[0-9]{13}-[0-9]{1,5}-[0-9]{1,5}$/, 'must be <cursor ms>-<removals>-<follows>')
+    .transform((value): FollowSyncOverride => {
+      const [heldAtMs, maxRemovals, maxFollows] = value.split('-').map(Number);
+      return { heldAtMs, maxRemovals, maxFollows };
+    })
+    .refine(
+      ({ maxRemovals, maxFollows }) =>
+        Math.max(maxRemovals, maxFollows) <= FOLLOW_SYNC_OVERRIDE_CEILING,
+      `may name at most ${FOLLOW_SYNC_OVERRIDE_CEILING}`,
+    )
+    .optional(),
+);
+
+/** A local username as a rollout list names it: lowercase, no `@`, no separators. */
+const handleRolloutUsername = z
+  .string()
+  .regex(/^[a-z0-9_][a-z0-9_.-]{0,63}$/, 'must be a local username (no @, spaces or commas)');
+
+/**
+ * `FEDERATION_HANDLE_DOMAIN_ACCOUNTS`: the local accounts whose fediverse handle is
+ * on `FEDERATION_HANDLE_DOMAIN`. Absent or blank is nobody, `all` is everyone,
+ * anything else a comma-separated list of usernames (case-insensitive). `all`
+ * beside names is refused rather than guessed at.
+ */
+const handleDomainAccounts = z.preprocess(
+  (value) => {
+    if (value === undefined || value === null) return [];
+    if (Array.isArray(value)) return value;
+    const text = String(value).trim().toLowerCase();
+    if (text === ALL_HANDLE_DOMAIN_ACCOUNTS) return ALL_HANDLE_DOMAIN_ACCOUNTS;
+    return [
+      ...new Set(
+        text
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean),
+      ),
+    ];
+  },
+  z.union([
+    z.literal(ALL_HANDLE_DOMAIN_ACCOUNTS),
+    z
+      .array(handleRolloutUsername)
+      .refine(
+        (names) => !names.includes(ALL_HANDLE_DOMAIN_ACCOUNTS),
+        '`all` switches everyone and cannot be listed beside usernames',
+      ),
+  ]),
+);
 
 const feedToggle = z.preprocess(
   emptyAsUndefined,
@@ -291,10 +421,19 @@ const environmentSchema = z
      * Where BullMQ keeps its jobs, when that is not the cache. The cache Redis
      * evicts keys carrying a TTL under memory pressure (`volatile-lru`), and
      * BullMQ's job locks carry one: an evicted lock reads as a stalled job,
-     * which runs twice. In production this names a `noeviction` instance.
+     * which runs twice. It is meant to name a `noeviction` instance.
      * Unset, the queues use the cache connection above (local development).
      */
     QUEUE_REDIS_URL: optionalRedisUrl,
+    /**
+     * What a queue's capacity does (`queue/capacity`): `off` nothing is checked,
+     * `shadow` what would be refused is measured and every job is still added,
+     * `enforce` a full queue refuses.
+     */
+    QUEUE_ADMISSION_MODE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
 
     CACHE_USER_TTL: integerFromEnv(300, { minimum: 1 }),
     CACHE_POST_TTL: integerFromEnv(120, { minimum: 1 }),
@@ -318,10 +457,21 @@ const environmentSchema = z
       httpOrigin.default('https://mention.earth'),
     ),
     MENTION_WEB_ORIGIN: z.preprocess(emptyAsUndefined, httpOrigin.default('https://mention.earth')),
+    // More web origins served by THIS service, answered exactly like
+    // MENTION_WEB_ORIGIN: the same apex web plane, CORS and well-known documents.
+    // They are aliases, never canonical: canonical links, OG URLs, sitemaps and
+    // every ActivityPub id stay on MENTION_WEB_ORIGIN / FEDERATION_DOMAIN. Their
+    // hosts are also accepted as the domain of a WebFinger `acct:`, which resolves
+    // to the same local actor. `none` turns them off; a managed deployment has none
+    // unless it names some (`parseRuntimeEnvironment`). docs/mention-org-domain-move.md
+    MENTION_WEB_ALIAS_ORIGINS: commaSeparatedOrigins(['https://mention.org']),
     MENTION_API_ORIGIN: z.preprocess(
       emptyAsUndefined,
       httpOrigin.default('https://api.mention.earth'),
     ),
+    // The API's alias origins (served by this same service: any host that is not
+    // a web origin is the API). Only the CSP's `connect-src` reads them.
+    MENTION_API_ALIAS_ORIGINS: commaSeparatedOrigins(['https://api.mention.org']),
     // The static Expo export. A Cloudflare Worker on its own hostname, NOT the
     // apex: `mention.earth` is this backend, and asking it for the shell would
     // loop. It was `https://mention-frontend.pages.dev` until the shell moved off
@@ -345,6 +495,29 @@ const environmentSchema = z
 
     FEDERATION_DOMAIN: z.preprocess(emptyAsUndefined, domain.default('mention.earth')),
     ACTOR_DOMAIN: optionalDomain,
+    /**
+     * The domain of local accounts' fediverse handle (`acct:<user>@<this>`), when
+     * it is not FEDERATION_DOMAIN: Mastodon's LOCAL_DOMAIN/WEB_DOMAIN split. Actor
+     * and object ids stay on FEDERATION_DOMAIN / ACTOR_DOMAIN for good. Unset, it
+     * is FEDERATION_DOMAIN and nothing changes. It must be a host this service
+     * answers WebFinger on (FEDERATION_DOMAIN or a web host), or the handle could
+     * not be verified. Only the accounts in FEDERATION_HANDLE_DOMAIN_ACCOUNTS
+     * switch. `connectors/activitypub/federationHandleDomain.ts`,
+     * docs/mention-org-domain-move.md (Phase 3).
+     */
+    FEDERATION_HANDLE_DOMAIN: optionalDomain,
+    FEDERATION_HANDLE_DOMAIN_ACCOUNTS: handleDomainAccounts,
+    /**
+     * An ActivityPub `Move` between two identities of this instance
+     * (`connectors/activitypub/federationMove.ts`). On the NEW identity,
+     * `FEDERATION_ALSO_KNOWN_AS_DOMAIN` is the old domain every actor lists in
+     * `alsoKnownAs`. On the OLD identity, `FEDERATION_MOVED_TO_DOMAIN` is the new
+     * domain the accounts in `FEDERATION_MOVED_TO_ACCOUNTS` (usernames or `all`)
+     * publish as `movedTo`. All off by default.
+     */
+    FEDERATION_ALSO_KNOWN_AS_DOMAIN: optionalDomain,
+    FEDERATION_MOVED_TO_DOMAIN: optionalDomain,
+    FEDERATION_MOVED_TO_ACCOUNTS: handleDomainAccounts,
     OXY_IDENTITY_APEX: optionalDomain,
     FEDERATION_ENABLED: booleanFromEnv(true),
     FEDERATION_MAX_CONTENT_LENGTH: integerFromEnv(50_000, {
@@ -361,8 +534,182 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('enforce'),
     ),
+    /**
+     * Whether followed accounts whose posts arrive by push (Jetstream, the
+     * ActivityPub inbox) are polled less often: `off` polls everyone every 15
+     * minutes, `shadow` (default) does the same and logs what it would skip and
+     * what push missed, `enforce` backs off
+     * (`MtnConfig.federation.followedPollBackoff`).
+     */
+    FEDERATION_FOLLOWED_POLL_BACKOFF: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
+    /**
+     * What viewing a remote profile may spend: `off` the old behaviour (every
+     * view starts the full sync), `shadow` (default) the same, counting what
+     * `enforce` would skip, `enforce` gives signed-out views a fleet-wide budget
+     * and keeps the follow-graph crawl, starter packs, feeds and history for
+     * followed accounts and signed-in requests (`MtnConfig.federation.profileView`,
+     * `connectors/profileViewAdmission.ts`).
+     */
+    FEDERATION_PROFILE_VIEW_POLICY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
+    /**
+     * The request header the edge sets to `1` (or `true`) for a verified bot,
+     * e.g. a Cloudflare Transform Rule on `cf.client.bot`. A crawler's profile
+     * view serves what is stored and imports nothing, in every policy mode
+     * (`utils/crawlerRequest.ts`), so the header can only ever reduce work.
+     */
+    CRAWLER_SIGNAL_HEADER: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9-]+$/, 'CRAWLER_SIGNAL_HEADER must be a header name')
+        .default('x-verified-bot'),
+    ),
+    /**
+     * The minimum an inbound HTTP Signature must cover at the `/ap` inboxes:
+     * `off` applies none, `report` (default) gives the same verdicts as `off`
+     * and counts what falls short, `enforce` refuses it. `enforce` needs at
+     * least 72 hours of `report` data first (docs/federation-behaviors.md).
+     * `connectors/activitypub/inboundSignaturePolicy.ts`.
+     */
+    FEDERATION_SIGNATURE_POLICY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'report', 'enforce']).default('report'),
+    ),
+    /**
+     * Which screen judges the content of those accounts' notes: `off` the text
+     * screen alone, `shadow` (default) the text screen while the quality judge
+     * (`services/quality/judge.ts`) is measured beside it, `enforce` the judge.
+     * Nothing is dropped either way unless discovery admission is `enforce`.
+     */
+    FEDERATION_IMPORT_QUALITY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
+    /**
+     * The admission of every import road by who asked for it: `off` asks
+     * nothing, `shadow` (default) counts what would be dropped or left as a
+     * link, `enforce` holds what nobody asked for to a probation cap and the
+     * quality judge, and creates no account for a mention inside it
+     * (`connectors/shared/admissionPolicy.ts`).
+     */
+    FEDERATION_IMPORT_ADMISSION: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
+    /**
+     * The totals an imported post has on its own network
+     * (`post_origin_engagement`, `connectors/originEngagement/`): `off` does
+     * nothing, `shadow` (default) counts what an import carried and which reads a
+     * view would cost, writing no row and sending no request, `enforce` stores
+     * what imports carry and re-reads viewed posts within fleet-wide budgets.
+     */
+    FEDERATION_ORIGIN_TOTALS: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
+    /**
+     * Whether the counts shown for an imported post (post DTOs, the vote
+     * response, the live post room) include those totals
+     * (`services/engagement/shownEngagement.ts`). `off` (default) shows
+     * Mention's own counters; turn it `on` once totals are being stored. Changes
+     * no ordering and no stored counter either way.
+     */
+    FEDERATION_ORIGIN_TOTALS_DISPLAY: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'on']).default('off'),
+    ),
+    /**
+     * The people who liked or reposted an imported post, read from its own network
+     * when somebody opens the list (`connectors/originEngagement/people.ts`):
+     * `off` (default) nothing, `shadow` counts which reads a list would cost and
+     * sends no request, `enforce` reads them, within fleet-wide budgets.
+     */
+    FEDERATION_ORIGIN_PEOPLE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Deletions and edits that read observes at the origin
+     * (`connectors/originEngagement/postCheck.ts`). Needs
+     * `FEDERATION_ORIGIN_PEOPLE=enforce`: `off` (default) checks nothing,
+     * `shadow` checks the post and counts what it would remove or rewrite,
+     * `enforce` applies it.
+     */
+    FEDERATION_ORIGIN_CHANGES: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Whether Oxy's follow changes reach the other networks
+     * (`services/federation/followSync/`, Oxy ADR 0069): `off` (default) reads
+     * nothing, `shadow` reads the follow feed and counts what it would send,
+     * writing no follow row and sending nothing, `enforce` sends Follow and
+     * Undo(Follow) and removes rows.
+     */
+    FEDERATION_FOLLOW_SYNC: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Lets ONE tick the follow sync's breaker holds through, named by the held
+     * cursor and bounded (`services/federation/followSync/budget.ts`). Inert once
+     * that cursor has moved.
+     */
+    FEDERATION_FOLLOW_SYNC_OVERRIDE: followSyncOverride,
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
+    /**
+     * Whether an inbound `Announce` or `Update` nobody here asked for still costs
+     * a resolution or an import: `off` asks nothing, `shadow` (default) counts
+     * what would be dropped, `enforce` drops it
+     * (`connectors/activitypub/inboundGate.ts`).
+     */
+    FEDERATION_INBOUND_GATE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
+    /**
+     * The quality judge's memory (`services/quality/store/`): `off` (default)
+     * writes and reads nothing, `shadow` writes the rejected posts and the account
+     * notes while every decision is still made as before, `enforce` also answers
+     * the judge's need for an account's history from a fresh note.
+     */
+    QUALITY_STORE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
+    QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
+    /**
+     * Whether recommendations, ranking, search and import consult what the judge
+     * and outside signals hold (`services/quality/consume/`): `off` (default)
+     * reads nothing, `shadow` reads and counts what would change, `enforce`
+     * applies it. Rows exist only while `QUALITY_STORE` or another writer made
+     * them.
+     */
+    QUALITY_SIGNALS: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * "Show less like this" (`services/quality/store/viewerSignals.ts`): `off`
+     * (default) offers nothing and reads nothing, `shadow` is not offered by the
+     * app but keeps the taps sent and counts what they would change, `enforce`
+     * offers it and applies it to that reader's recommendations. It never changes
+     * anybody else's.
+     */
+    QUALITY_FEEDBACK: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -372,6 +719,36 @@ const environmentSchema = z
      * default.
      */
     FEDERATION_MEDIA_CACHE_WRITE_ENABLED: booleanFromEnv(true),
+    /**
+     * The eviction job alone (`services/media/mediaCache/evictionJob.ts`), ON by
+     * default: `false` stops it deleting idle cache files from Oxy while the rest
+     * of the cache keeps working. Its pace is the three values below. Oxy allows
+     * 240 cache deletes a minute per application; the default spends half of it,
+     * leaving the rest to the GIF library move and the worker's own cleanups.
+     */
+    FEDERATION_MEDIA_CACHE_EVICTION_ENABLED: booleanFromEnv(true),
+    /** Idle entries one eviction run selects (one indexed read) and evicts at most. */
+    FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE: integerFromEnv(500, { minimum: 1, maximum: 5_000 }),
+    /** How often the eviction job runs; a run also stops at 80 % of this. */
+    FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS: integerFromEnv(10 * 60_000, {
+      minimum: 60_000,
+      maximum: 86_400_000,
+    }),
+    /** The eviction job's delete pace; never above Oxy's 240 a minute. */
+    FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE: integerFromEnv(120, {
+      minimum: 1,
+      maximum: 240,
+    }),
+    /**
+     * The media of a post nobody asked for: `off` copies every remote file into
+     * Oxy at import, `shadow` (default) does the same and counts what `enforce`
+     * would leave at the origin, `enforce` leaves it there, served through the
+     * media proxy and never copied (`connectors/shared/originMedia.ts`).
+     */
+    FEDERATION_UNREQUESTED_MEDIA: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
+    ),
 
     MENTION_MCP_PUBLIC_URL: z.preprocess(
       emptyAsUndefined,
@@ -423,6 +800,77 @@ const environmentSchema = z
             )
             .min(1),
         ),
+    ),
+
+    /**
+     * Purge a post's public page (`/p/<id>`) from Cloudflare's edge cache when
+     * it stops being public or changes (`services/webshell/postPageEdgePurge.ts`).
+     * ON by default in production, OFF elsewhere, and INERT without the token:
+     * the edge then keeps a page for the origin's `s-maxage` (5 minutes), the
+     * behaviour before this existed. The token is scoped to Zone > Cache Purge on
+     * mention.earth only (oxy-infra runbook 73).
+     */
+    /**
+     * The IndexNow key (`services/webshell/indexNow.ts`): public by design, served
+     * at `<web origin>/<key>.txt` so IndexNow can check the submissions are ours.
+     * Unset (local, CI) means IndexNow is off. Production reads it from SSM
+     * (`/oxy/mention/INDEXNOW_KEY`); 8 to 128 of `[A-Za-z0-9-]`, IndexNow's rule.
+     */
+    INDEXNOW_KEY: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{8,128}$/, 'INDEXNOW_KEY must be 8-128 characters of [A-Za-z0-9-]')
+        .optional(),
+    ),
+    EDGE_CACHE_PURGE_ENABLED: booleanFromEnv(process.env.NODE_ENV === 'production'),
+    CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
+    /** The mention.earth zone (oxy-infra runbook 72). An id, not a secret. */
+    CLOUDFLARE_ZONE_ID: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[0-9a-f]{32}$/, 'CLOUDFLARE_ZONE_ID must be a 32-character hex zone id')
+        .default('6c2a616f72102ee543329c87fa3b5e08'),
+    ),
+    /**
+     * One Cloudflare zone per web host for the post-page purge, as comma-separated
+     * `host=zoneId` pairs (`mention.earth=<id>,mention.org=<id>`). Every web host
+     * (`MENTION_WEB_ORIGIN` and `MENTION_WEB_ALIAS_ORIGINS`) is purged in its own
+     * zone; a host without one is skipped and logged once. Absent or blank, it is
+     * today's single zone: the canonical web host in `CLOUDFLARE_ZONE_ID`.
+     * docs/mention-org-domain-move.md
+     */
+    CLOUDFLARE_PURGE_ZONES: purgeZones,
+    /**
+     * The zones the federated-media proxy (`/media/proxy`, `/media/poster`) is
+     * cached in, as `host=zoneId` pairs for the API hosts. A media purge is by
+     * cache tag, which is zone-wide, so every zone listed here is purged; the host
+     * only says which API host the zone serves. Absent or blank: both API hosts,
+     * api.mention.earth (mention.earth zone) and api.mention.org (mention.org
+     * zone), which the purge token covers (oxy-infra runbook 73).
+     * `services/media/mediaEdgePurge.ts`
+     */
+    CLOUDFLARE_MEDIA_PURGE_ZONES: purgeZones,
+    /**
+     * The zones on Cloudflare's Free plan, as comma-separated zone ids. Free
+     * allows 5 tag, prefix or host purges a minute per account, so calls to these
+     * zones share one budget across the fleet
+     * (`services/webshell/freePlanPurgeBudget.ts`). Absent or blank:
+     * mention.earth, Free since 2026-11-28 (oxy-infra runbook 74).
+     */
+    CLOUDFLARE_FREE_PLAN_ZONES: z.preprocess(
+      (value) => {
+        if (value === undefined || value === null) return undefined;
+        const ids = String(value)
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean);
+        return ids.length > 0 ? ids : undefined;
+      },
+      z.array(cloudflareZoneId).default(['6c2a616f72102ee543329c87fa3b5e08']),
     ),
 
     /**
@@ -496,6 +944,12 @@ const environmentSchema = z
     MERCARIA_API_URL: optionalHttpOrigin,
     MERCARIA_WEB_URL: optionalHttpOrigin,
     POST_CLASSIFICATION_ENABLED: booleanFromEnv(false),
+    // An account many people are mentioning may appear in the trends, unless it is a
+    // minor or private (Oxy decides) or the person switched it off. The off switch.
+    TREND_PEOPLE_ENABLED: booleanFromEnv(true),
+    // Reports which topics a published post carries to Oxy's shared topic
+    // catalogue (ADR 0060), which learns relations from it. The off switch.
+    TOPIC_OBSERVATIONS_ENABLED: booleanFromEnv(true),
 
     DISCOVERY_GATE_ROLLOUT: z.preprocess(
       emptyAsUndefined,
@@ -575,6 +1029,20 @@ const environmentSchema = z
           'Oxy service keys are retired here; configure an infrastructure workload role instead',
       });
     }
+    const handleDomain = environment.FEDERATION_HANDLE_DOMAIN;
+    if (handleDomain && handleDomain !== environment.FEDERATION_DOMAIN) {
+      const servedHosts = webHostsOf(
+        environment.MENTION_WEB_ORIGIN,
+        aliasOriginsOf(environment.MENTION_WEB_ALIAS_ORIGINS, environment.MENTION_WEB_ORIGIN),
+      );
+      if (!servedHosts.includes(handleDomain)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['FEDERATION_HANDLE_DOMAIN'],
+          message: `must be FEDERATION_DOMAIN or a web host this service answers WebFinger on (${servedHosts.join(', ')})`,
+        });
+      }
+    }
     const hasFirebaseCredential = Boolean(environment.FIREBASE_SERVICE_ACCOUNT_BASE64);
     const hasFirebaseProject = Boolean(environment.FIREBASE_PROJECT_ID);
     if (hasFirebaseCredential !== hasFirebaseProject) {
@@ -590,8 +1058,27 @@ export type RuntimeEnvironment = z.output<typeof environmentSchema>;
 type EnvironmentSource = Readonly<Record<string, string | undefined>>;
 
 /** Parse an explicit source; exported so configuration validation is unit-testable. */
+/** The alias lists whose public-instance defaults a managed deployment never inherits. */
+const ALIAS_ORIGIN_KEYS = ['MENTION_WEB_ALIAS_ORIGINS', 'MENTION_API_ALIAS_ORIGINS'] as const;
+
+/**
+ * A managed deployment answers on its own origin only: the public instance's
+ * `mention.org` aliases are not its hosts, so absent or blank means `none` there.
+ * A value the operator names is still honoured.
+ */
+function withoutPublicAliasDefaults(source: EnvironmentSource): EnvironmentSource {
+  if (!readManagedDeployment(source)) return source;
+  const resolved: Record<string, string | undefined> = { ...source };
+  for (const key of ALIAS_ORIGIN_KEYS) {
+    if (!resolved[key]?.trim()) resolved[key] = NO_ORIGINS;
+  }
+  return resolved;
+}
+
 export function parseRuntimeEnvironment(source: EnvironmentSource): RuntimeEnvironment {
-  const parsed = environmentSchema.safeParse(withManagedDeploymentEnvironment(source));
+  const parsed = environmentSchema.safeParse(
+    withManagedDeploymentEnvironment(withoutPublicAliasDefaults(source)),
+  );
   if (!parsed.success) {
     throw new Error(`Invalid Mention runtime configuration:\n${z.prettifyError(parsed.error)}`);
   }
@@ -612,6 +1099,52 @@ export function parseRuntimeEnvironment(source: EnvironmentSource): RuntimeEnvir
 }
 
 const environment = parseRuntimeEnvironment(process.env);
+
+/** Bare lowercase hostname of an origin the schema has already validated. */
+function originHost(origin: string): string {
+  return new URL(origin).hostname.toLowerCase();
+}
+
+/** The alias origins, without the canonical origin itself and without repeats. */
+function aliasOriginsOf(aliases: readonly string[], canonical: string): string[] {
+  return [...new Set(aliases)].filter((origin) => origin !== canonical);
+}
+
+/**
+ * Every host of the web app: the canonical origin's first, then each alias's, as
+ * bare lowercase hostnames, once each. Exported for tests; read `config.web.hosts`.
+ */
+export function webHostsOf(canonical: string, aliases: readonly string[]): string[] {
+  return [...new Set([canonical, ...aliases].map(originHost))];
+}
+
+/**
+ * The `acct:` domains WebFinger answers for besides the federation domain:
+ * EVERY web host, the canonical one included. Built from the alias origins
+ * alone, mention.org dropped out the moment it became canonical (its alias is
+ * mention.earth, which is the federation domain) and `acct:u@mention.org`
+ * started answering 404 (2026-11-28, after #2116).
+ */
+export function webfingerAliasDomainsOf(
+  webOrigin: string,
+  aliasOrigins: readonly string[],
+  federationDomain: string,
+  handleDomain?: string,
+): string[] {
+  const own = federationDomain.trim().toLowerCase();
+  // The handle domain (`FEDERATION_HANDLE_DOMAIN`, Phase 3) must answer for the
+  // handle it hands out. The config already requires it to be a web host, so
+  // this only keeps the guarantee local; unset, the list is unchanged.
+  const handle = handleDomain?.trim().toLowerCase();
+  return [...new Set([...webHostsOf(webOrigin, aliasOrigins), ...(handle ? [handle] : [])])].filter(
+    (host) => host !== own,
+  );
+}
+
+const webAliasOrigins = aliasOriginsOf(
+  environment.MENTION_WEB_ALIAS_ORIGINS,
+  environment.MENTION_WEB_ORIGIN,
+);
 
 export interface RedisConnectionConfig {
   url?: string;
@@ -708,6 +1241,7 @@ const dynamicFeedFlagsSchema = z.object({
   FOR_YOU_DISCOVERY_GATE: feedModuleSelection(discoveryGateModuleIds),
   FOR_YOU_PHASE2B_SIGNALS: feedModuleSelection(phase2bSignalIds),
   FOR_YOU_DISCOVERY_LANGUAGE: feedToggle,
+  FEED_ENGAGEMENT_RANKS: feedToggle,
 });
 
 function parseDynamicFeedFlags(source: EnvironmentSource = process.env) {
@@ -739,6 +1273,20 @@ export function isDiscoveryLanguageFilterEnabled(): boolean | undefined {
   return parseDynamicFeedFlags().FOR_YOU_DISCOVERY_LANGUAGE;
 }
 
+/**
+ * Whether the popular scans may read `post_engagement_ranks` (the banded read in
+ * `db/posts/engagementRankScan.ts`) instead of ordering `posts` through
+ * `posts_engagement_rank_idx`. Only the lanes in `ENGAGEMENT_RANK_TABLE_LANES`
+ * do; ask `readsEngagementRankTable(lane)`, not this, in a reader. Off until `scripts/backfillPostEngagementRanks.ts`
+ * has copied and verified the table; read at call time, so
+ * `FEED_ENGAGEMENT_RANKS=off` goes back to the expression index without a
+ * redeploy for as long as that index exists. Both modes return the same rows in
+ * the same order (`popularEngagementBands.test.ts`).
+ */
+export function isEngagementRankTableReadEnabled(): boolean {
+  return parseDynamicFeedFlags().FEED_ENGAGEMENT_RANKS ?? false;
+}
+
 export function getGifMediaProxySecret(): string | undefined {
   return environment.GIF_MEDIA_PROXY_SECRET;
 }
@@ -749,6 +1297,15 @@ export function getGifMediaProxySecret(): string | undefined {
  */
 export function getMetaGraphAccessToken(): string | undefined {
   return environment.META_GRAPH_ACCESS_TOKEN;
+}
+
+/**
+ * The Cloudflare token that may purge mention.earth's cache and nothing else.
+ * A function, not a `config` field, so the secret is never part of an object
+ * someone might log or serialize.
+ */
+export function getCloudflarePurgeToken(): string | undefined {
+  return environment.CLOUDFLARE_PURGE_TOKEN;
 }
 
 export function getKlipyAppKey(): string {
@@ -847,34 +1404,116 @@ export const config = {
   },
   federationDomain: environment.FEDERATION_DOMAIN,
   publicApiUrl: environment.MENTION_PUBLIC_API_URL ?? 'http://localhost:4110',
+  queues: {
+    admissionMode: environment.QUEUE_ADMISSION_MODE,
+  },
   redis: {
     configured: redisConfigFrom(environment).explicitlyConfigured,
   },
   federation: {
     domain: environment.FEDERATION_DOMAIN,
     actorDomain: environment.ACTOR_DOMAIN ?? environment.FEDERATION_DOMAIN,
+    /**
+     * Extra `acct:` domains WebFinger answers for: every web host other than the
+     * federation domain ({@link webfingerAliasDomainsOf}). They
+     * resolve to the SAME local actor; the JRD `subject`, the actor id and every
+     * link stay on `domain` (`connectors/activitypub/webfingerAliasDomains.ts`).
+     */
+    webfingerAliasDomains: webfingerAliasDomainsOf(
+      environment.MENTION_WEB_ORIGIN,
+      webAliasOrigins,
+      environment.FEDERATION_DOMAIN,
+      environment.FEDERATION_HANDLE_DOMAIN,
+    ),
+    /**
+     * The domain of a switched account's fediverse handle
+     * (`FEDERATION_HANDLE_DOMAIN`, default `domain`), and which accounts switch
+     * (`FEDERATION_HANDLE_DOMAIN_ACCOUNTS`: usernames or `all`; empty is nobody).
+     * Read through `connectors/activitypub/federationHandleDomain.ts`.
+     */
+    handleDomain: environment.FEDERATION_HANDLE_DOMAIN ?? environment.FEDERATION_DOMAIN,
+    handleDomainAccounts: environment.FEDERATION_HANDLE_DOMAIN_ACCOUNTS,
+    alsoKnownAsDomain: environment.FEDERATION_ALSO_KNOWN_AS_DOMAIN,
+    movedToDomain: environment.FEDERATION_MOVED_TO_DOMAIN,
+    movedToAccounts: environment.FEDERATION_MOVED_TO_ACCOUNTS,
     oxyIdentityApex: environment.OXY_IDENTITY_APEX,
     enabled: environment.FEDERATION_ENABLED,
     maxContentLength: environment.FEDERATION_MAX_CONTENT_LENGTH,
     discoveryAdmission: environment.FEDERATION_DISCOVERY_ADMISSION,
+    importQuality: environment.FEDERATION_IMPORT_QUALITY,
+    importAdmission: environment.FEDERATION_IMPORT_ADMISSION,
+    followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
+    profileViewPolicy: environment.FEDERATION_PROFILE_VIEW_POLICY,
+    crawlerSignalHeader: environment.CRAWLER_SIGNAL_HEADER,
+    signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
+    originTotals: environment.FEDERATION_ORIGIN_TOTALS,
+    originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,
+    originPeople: environment.FEDERATION_ORIGIN_PEOPLE,
+    originChanges: environment.FEDERATION_ORIGIN_CHANGES,
+    followSync: environment.FEDERATION_FOLLOW_SYNC,
+    followSyncOverride: environment.FEDERATION_FOLLOW_SYNC_OVERRIDE,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
+    inboundGate: environment.FEDERATION_INBOUND_GATE,
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,
     crosspostRecheckBatchSize: environment.CROSSPOST_RECHECK_BATCH_SIZE,
     mediaCacheWriteEnabled: environment.FEDERATION_MEDIA_CACHE_WRITE_ENABLED,
+    mediaCacheEviction: {
+      enabled: environment.FEDERATION_MEDIA_CACHE_EVICTION_ENABLED,
+      batchSize: environment.FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE,
+      intervalMs: environment.FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS,
+      deletesPerMinute: environment.FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE,
+    },
+    unrequestedMedia: environment.FEDERATION_UNREQUESTED_MEDIA,
   },
   mcp: {
     resourceUrl: environment.MENTION_MCP_PUBLIC_URL,
   },
   web: {
     origin: environment.MENTION_WEB_ORIGIN,
+    /** More origins of this same web app (`MENTION_WEB_ALIAS_ORIGINS`); never canonical. */
+    aliasOrigins: webAliasOrigins,
+    /**
+     * Every host of this web app, canonical first, then the aliases (bare lowercase
+     * hostnames, once each). A link on any of them is one of OUR pages.
+     */
+    hosts: webHostsOf(environment.MENTION_WEB_ORIGIN, webAliasOrigins),
     shellOrigin: environment.WEB_SHELL_ORIGIN,
     shellAccessKey: environment.MENTION_SHELL_ACCESS_KEY,
     apiOrigin: environment.MENTION_API_ORIGIN,
+    /** More origins of this same API (`MENTION_API_ALIAS_ORIGINS`), for the CSP. */
+    apiAliasOrigins: aliasOriginsOf(
+      environment.MENTION_API_ALIAS_ORIGINS,
+      environment.MENTION_API_ORIGIN,
+    ),
     oxyMediaCdnOrigin: environment.OXY_MEDIA_CDN_ORIGIN,
   },
   federatedMediaDeletion: {
     enabled: environment.FEDERATED_MEDIA_DELETE_ENABLED,
+  },
+  indexNow: {
+    /** Public by design (served as `/<key>.txt`); absent turns IndexNow off. */
+    key: environment.INDEXNOW_KEY,
+  },
+  edgePurge: {
+    /**
+     * The EFFECTIVE gate: the flag AND the token. The token itself is read
+     * through {@link getCloudflarePurgeToken}, never placed on this object.
+     */
+    enabled: environment.EDGE_CACHE_PURGE_ENABLED && Boolean(environment.CLOUDFLARE_PURGE_TOKEN),
+    /**
+     * The zone each web host is purged in (`CLOUDFLARE_PURGE_ZONES`). Default:
+     * the canonical web host in `CLOUDFLARE_ZONE_ID`, the single zone purged
+     * before there were alias hosts.
+     */
+    zones: (environment.CLOUDFLARE_PURGE_ZONES ?? [
+      { host: originHost(environment.MENTION_WEB_ORIGIN), zoneId: environment.CLOUDFLARE_ZONE_ID },
+    ]) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** The zones `/media/*` is cached in (`CLOUDFLARE_MEDIA_PURGE_ZONES`). */
+    mediaZones: (environment.CLOUDFLARE_MEDIA_PURGE_ZONES ??
+      DEFAULT_MEDIA_PURGE_ZONES) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** Zones on the Free plan, whose purges share one fleet-wide budget (`CLOUDFLARE_FREE_PLAN_ZONES`). */
+    freePlanZoneIds: environment.CLOUDFLARE_FREE_PLAN_ZONES as readonly string[],
   },
   instagramGraph: {
     /**
@@ -888,6 +1527,15 @@ export const config = {
     businessAccountId: environment.META_IG_BUSINESS_ACCOUNT_ID,
     apiVersion: environment.META_GRAPH_API_VERSION,
     followBackfillLimit: environment.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT,
+  },
+  quality: {
+    /** See `QUALITY_STORE` above. */
+    store: environment.QUALITY_STORE,
+    accountReview: environment.QUALITY_ACCOUNT_REVIEW,
+    /** See `QUALITY_SIGNALS` above. */
+    signals: environment.QUALITY_SIGNALS,
+    /** See `QUALITY_FEEDBACK` above. */
+    feedback: environment.QUALITY_FEEDBACK,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,
@@ -1004,6 +1652,12 @@ export const config = {
   },
   classification: {
     enabled: environment.POST_CLASSIFICATION_ENABLED,
+  },
+  trendPeople: {
+    enabled: environment.TREND_PEOPLE_ENABLED,
+  },
+  topicObservations: {
+    enabled: environment.TOPIC_OBSERVATIONS_ENABLED,
   },
   crowdSource: {
     baseUrl: environment.CROWDSOURCE_BASE_URL,

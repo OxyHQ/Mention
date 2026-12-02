@@ -1,4 +1,5 @@
 import { shareLink } from '@/utils/shareLink';
+import { webUrl } from '@/utils/webUrl';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -6,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 
 import { useCachedUserSnapshot } from '@/hooks/useCachedUser';
-import { useTheme } from '@oxy.so/bloom/theme';
+import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { Text } from '@oxy.so/bloom/typography';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
@@ -17,15 +18,22 @@ import {
   type ProfileCardData,
 } from '@/components/ProfileCard';
 import { Error as ErrorDisplay } from '@/components/Error';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import {
   useInfiniteNewestUsers,
   useInfiniteRecommendations,
   type UseInfiniteRecommendationsResult,
 } from '@/hooks/useRecommendations';
 import type { ProfileData } from '@/lib/recommendations';
+import { trustScoreOf } from '@/utils/trustScore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
-const APP_URL = 'https://mention.earth';
+const useTextStyles = createTokenStyles((t) => ({
+  inviteTitle: { lineHeight: 24 },
+  inviteSubtitle: { lineHeight: 24, color: t.mutedForeground },
+}));
+
+const APP_URL = webUrl('');
 
 /** Placeholder rows painted while the first page of recommendations loads. */
 const SKELETON_ROW_COUNT = 8;
@@ -88,6 +96,7 @@ function ProfileDiscoveryList({
   listHeaderComponent,
   showInviteBanner = true,
 }: ProfileDiscoveryListProps) {
+  const textStyles = useTextStyles();
   const { user } = useAuth();
   const { t } = useTranslation();
   const theme = useTheme();
@@ -169,10 +178,10 @@ function ProfileDiscoveryList({
               <RiGroupFill width={18} fill={theme.colors.card} />
             </View>
             <View style={styles.inviteContent}>
-              <Text className="leading-6 text-foreground" style={styles.inviteTitle}>
+              <Text style={[textStyles.inviteTitle, styles.inviteTitle]}>
                 {t('settings.inviteContacts.inviteBannerTitle')}
               </Text>
-              <Text className="leading-6 text-muted-foreground" style={styles.inviteSubtitle}>
+              <Text style={[textStyles.inviteSubtitle, styles.inviteSubtitle]}>
                 {t('settings.inviteContacts.inviteBannerSubtitle')}
               </Text>
             </View>
@@ -188,6 +197,7 @@ function ProfileDiscoveryList({
       theme.colors.card,
       theme.colors.textSecondary,
       t,
+      textStyles,
     ],
   );
 
@@ -223,7 +233,7 @@ function ProfileDiscoveryList({
         keyExtractor={(item: ProfileData) => item.id || item.username || ''}
         ListHeaderComponent={listHeader}
         ListFooterComponent={renderFooter}
-        ListEmptyComponent={<EmptyState title={emptyTitle} sticker="connectionsRecommendations" />}
+        ListEmptyComponent={toElement(EmptyState({ title: emptyTitle, illustration: 'people' }))}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         removeClippedSubviews={false}
@@ -263,11 +273,9 @@ const FollowRow = React.memo(function FollowRow({
     name: item.name,
     avatar: item.avatar || cachedUser?.avatar,
     color: item.color ?? cachedUser?.color,
-    verified: item.verified,
+    trustScore: trustScoreOf(item),
     description: item.bio,
     isFederated: item.isFederated,
-    isAgent: item.isAgent,
-    isAutomated: item.isAutomated,
     instance: item.instance,
     federation: item.federation,
   };

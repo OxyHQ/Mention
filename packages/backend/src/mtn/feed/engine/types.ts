@@ -52,6 +52,15 @@ export type CandidatePost = PostRecord & {
   _discovery?: boolean;
   /** Candidate currently supplied only by public followed-actor activity. */
   _socialOnly?: boolean;
+  /**
+   * A SHELL's primary body, read by the recommendation screen and compared by page
+   * variety (`mtn/feed/recommendation`). An assembled candidate carries its own.
+   */
+  _recommendationText?: string;
+  /** Rank multiplier the recommendation screen gave a stranger's post, below 1. */
+  _qualityWeight?: number;
+  /** Relevance to the currently opened Watch video, available only in its suggestions. */
+  _watchRelatedness?: number;
   /** Rank multiplier of the post's paid promotion (`services/monetization/promotion/pacing`); the `promotion` signal reads it. */
   promotionBoost?: number;
   /**
@@ -138,6 +147,8 @@ export interface FeedEngineContext extends FeedContext {
   videoFilters?: {
     orientation?: 'portrait' | 'landscape' | 'square' | 'all';
     minDurationSec?: number;
+    /** Readable Watch anchor; the contextual shelf does not paginate. */
+    relatedTo?: string;
   };
   /**
    * DISCOVERY-GATE A/B bucket for this viewer (Phase 7). Resolved by the feed
@@ -192,6 +203,13 @@ export interface SourceModule {
    * additionally gated when the definition enables discovery filters.
    */
   trusted?: boolean;
+  /**
+   * A trusted lane that also offers authors the viewer never chose (affinity adds
+   * authors who merely post about what the viewer reads). It skips the discovery
+   * gate, but its candidates still answer to the recommendation screen unless the
+   * viewer chose their author.
+   */
+  recommendsUnchosen?: boolean;
   gather(
     ctx: FeedEngineContext,
     params: Record<string, unknown>,
@@ -325,6 +343,14 @@ export interface FeedExecution {
    * degradation path only reorders its fixed score window to avoid cursor loss.
    */
   maxDiscoveryShare?: number;
+  /**
+   * This surface recommends posts the reader did not choose: strangers' posts are
+   * screened (`mtn/feed/recommendation`), and anonymous and popular-fallback pages
+   * are varied. `variedForEveryone` varies every page, for a surface that is
+   * discovery through and through. Switched off as a whole by
+   * `MtnConfig.feed.recommendationQuality.enabled`.
+   */
+  recommendation?: { variedForEveryone?: boolean };
 }
 
 /** The two execution modes a feed definition can run in. */

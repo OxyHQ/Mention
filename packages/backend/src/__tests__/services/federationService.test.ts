@@ -386,6 +386,14 @@ beforeEach(async () => {
     serviceRequest: mocks.serviceRequest,
     getUserById: vi.fn(async (id: string) => ({ id, username: 'someone' })),
     getUsersByIds: vi.fn(async () => []),
+    // A Delete asks who owns the post: these suites' authors are remote.
+    users: {
+      lookupMany: vi.fn(async (ids: string[]) => ({
+        found: ids.map((id) => ({ id, type: 'federated' })),
+        missing: [],
+        failed: [],
+      })),
+    },
   });
 });
 

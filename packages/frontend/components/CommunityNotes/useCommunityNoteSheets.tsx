@@ -9,29 +9,62 @@ import type {
 } from '@mention/shared-types';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { presentSheet } from '@/utils/sheet';
+import { webUrl } from '@/utils/webUrl';
 import type { CommunityNoteDraft } from './WriteNoteSheet';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Loaded when a sheet first opens, never with the post row: every feed row
 // mounts this hook, and none of them should pay for the forms (the same reason
 // `PostItem` lazy-loads its own sheets).
 const WritingTipsSheet = lazy(() =>
-  import('./WritingTipsSheet').then((m) => ({ default: m.WritingTipsSheet })),
+  import('./WritingTipsSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.WritingTipsSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.WritingTipsSheet>[number]>,
+    ) =>
+      toElement(
+        (m.WritingTipsSheet as (...args: unknown[]) => ReturnType<typeof m.WritingTipsSheet>)(
+          props,
+        ),
+      ),
+  })),
 );
 const WriteNoteSheet = lazy(() =>
   import('./WriteNoteSheet').then((m) => ({ default: m.WriteNoteSheet })),
 );
 const NoteSubmittedSheet = lazy(() =>
-  import('./NoteSubmittedSheet').then((m) => ({ default: m.NoteSubmittedSheet })),
+  import('./NoteSubmittedSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.NoteSubmittedSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.NoteSubmittedSheet>[number]>,
+    ) =>
+      toElement(
+        (m.NoteSubmittedSheet as (...args: unknown[]) => ReturnType<typeof m.NoteSubmittedSheet>)(
+          props,
+        ),
+      ),
+  })),
 );
 const RateNoteSheet = lazy(() =>
-  import('./RateNoteSheet').then((m) => ({ default: m.RateNoteSheet })),
+  import('./RateNoteSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.RateNoteSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.RateNoteSheet>[number]>,
+    ) =>
+      toElement(
+        (m.RateNoteSheet as (...args: unknown[]) => ReturnType<typeof m.RateNoteSheet>)(props),
+      ),
+  })),
 );
 const AboutNoteSheet = lazy(() =>
   import('./AboutNoteSheet').then((m) => ({ default: m.AboutNoteSheet })),
 );
 
 /** Where "Learn more" goes: the public explainer for how notes work. */
-export const COMMUNITY_NOTES_HELP_URL = 'https://mention.earth/help/community-notes';
+export const COMMUNITY_NOTES_HELP_URL = webUrl('/help/community-notes');
 /** The notes hub: rate notes, your ratings, your notes. */
 export const COMMUNITY_NOTES_ROUTE = '/community-notes';
 

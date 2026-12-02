@@ -7,6 +7,7 @@ import {
 } from '../shared/upstreamPostKey';
 import { findRecordedTransportCopies } from '../../db/posts/postTransportCopyRepository';
 import { logger } from '../../utils/logger';
+import { metrics } from '../../utils/metrics';
 import type { FederatedActorRecord } from '../../db/federation/actorRecord';
 import {
   findActorsByUris,
@@ -37,12 +38,26 @@ import {
   storeNoteExtras,
   storeNotePost,
 } from './apNotePost';
+import { isOversizedApNote } from './apPostContent';
 import { isBridgeFlattenedRetweet } from './flattenedRetweet';
-import { isWorthImporting } from './importAdmission';
+import { qualityPostOfNote, screenProbationNotes } from './importAdmission';
+import type { StoredHistories } from '../../services/quality/consume/importHistory';
 import { config } from '../../config';
 import { resolveAnnouncedActivity } from './apRelay';
+import { extractMentionIds } from '@mention/shared-types/mentions';
 import { normalizeMentionIds } from '../../utils/textProcessing';
 import { createFederatedRepost } from '../shared/federatedRepost';
+import {
+  admitImports,
+  countImportAdmission,
+  findUnrequestedAuthors,
+  isImportAdmissionEnforced,
+  loadImportHistories,
+  type ImportOrigin,
+  PROBATION_POST_LIMIT,
+  type UnrequestedImport,
+} from '../shared/admissionPolicy';
+import { holdsHostedMedia, releaseOriginMedia } from '../shared/originMedia';
 import { enrichIngestedPosts } from '../../services/posts/postEnrichment';
 import { applyDetectedPrimaryTag } from '../../services/posts/postVariants';
 import { assertSafePublicUrl } from '@oxy.so/core/server';
@@ -82,6 +97,12 @@ import { recordRecentReplierForPost } from '../../services/posts/PostRecentRepli
 import { mastodonPublicStatusUris } from './mastodonPublicStatuses';
 import { isOutboxMarkedUnavailable } from './outboxSyncCooldown';
 import { transportHandoff } from './transportHandoff';
+import {
+  type CapturedPost,
+  captureOriginTotals,
+  type OriginCapture,
+} from '../originEngagement/capture';
+import { activityPubCounts } from '../originEngagement/counts';
 import {
   bridgeStatusUri,
   fetchXTimelinePage,
@@ -204,6 +225,8 @@ interface OutboxPagingOptions {
   maxPages: number;
   startPageUrl?: string;
   startItemOffset: number;
+  readBackTo?: Date;
+  maxTimelinePages?: number;
 }
 
 /** Where one sync's paging stopped. */
@@ -227,6 +250,8 @@ interface BuiltOutboxNote {
   post: NotePost;
   activityId: string;
   record: PostRecordInput;
+  /** Set when nobody asked for this note: what it needs is not asked for either. */
+  unrequested?: UnrequestedImport;
 }
 
 /** A note no mention was resolved for (`applyMentionPlaceholders` is then a no-op). */
@@ -301,6 +326,11 @@ export interface OutboxSyncResult {
   existingCount?: number;
   importedBoostCount?: number;
   /**
+   * When each note or boost this run stored for the first time was published —
+   * what the followed sync reads to tell whether push had missed it.
+   */
+  importedPublishedAt?: Date[];
+  /**
    * Existing posts whose bare-text @mentions were re-resolved and rewritten from
    * the in-hand outbox notes this run (organic self-heal of pre-mention-fix
    * imports). Zero on every page that carries no such posts.
@@ -321,14 +351,63 @@ export interface OutboxSyncResult {
 export interface OutboxSyncOptions {
   importReason?: FederationImportReason;
   /**
-   * Judge each note on its content before it is stored (an account no local user
-   * follows, see `importAdmission.ts`). Only the discovery backfill sets it.
+   * A profile view by somebody who is not signed in: for an account nobody here
+   * follows, the admission policy treats it as a sync nobody asked for.
+   */
+  anonymousViewer?: boolean;
+  /**
+   * The discovery screen: judge each note on its content before it is stored (an
+   * account no local user follows, see `importAdmission.ts`). Only the discovery
+   * backfill sets it.
    */
   filterContent?: boolean;
   limit?: number;
   maxPages?: number;
   startPageUrl?: string;
   startItemOffset?: number;
+  /**
+   * Stop paging once the oldest candidate collected was published before this:
+   * a followed read after a wait covers the whole wait, up to `limit`.
+   */
+  readBackTo?: Date;
+  /** The pages of a bridged X timeline a read from the top takes at most. */
+  maxTimelinePages?: number;
+}
+
+/** What a profile view asks of a sync ({@link OutboxSyncService.syncProfileOutbox}). */
+export type ProfileOutboxOptions = Pick<
+  OutboxSyncOptions,
+  'anonymousViewer' | 'maxTimelinePages'
+> & {
+  limit: number;
+  importReason: FederationImportReason;
+};
+
+/** Why a sync happens, as the admission policy reads it. */
+function importOrigin(
+  importReason: FederationImportReason,
+  anonymousViewer?: boolean,
+): ImportOrigin {
+  return anonymousViewer ? 'anonymous_profile' : importReason;
+}
+
+/** How a dependency import is admitted (`../shared/admissionPolicy`). */
+interface DependencyAdmission {
+  /** Set when nobody asked for the post that needs this one. */
+  unrequested?: UnrequestedImport;
+  /**
+   * Set when the note is one of the synced account's own posts (a public status),
+   * not the context of another: it is admitted like an outbox note.
+   */
+  own?: {
+    authorUri: string;
+    origin: ImportOrigin;
+    unrequested: ReadonlySet<string>;
+    /** Read once for the whole walk (`loadImportHistories`). */
+    storedHistories: StoredHistories;
+    alreadyRead: number;
+    onDropped: () => void;
+  };
 }
 
 /** The actor fields an outbox sync reads. */
@@ -461,7 +540,7 @@ export class OutboxSyncService {
    */
   async syncProfileOutbox(
     actor: OutboxSyncActor & Pick<FederatedActorRecord, 'id' | 'outboxBackfill'>,
-    options: { limit: number; importReason: FederationImportReason },
+    options: ProfileOutboxOptions,
   ): Promise<OutboxSyncResult> {
     if (isOutboxMarkedUnavailable(actor)) {
       const synced = await this.syncPublicStatuses(actor, options);
@@ -507,20 +586,54 @@ export class OutboxSyncService {
    */
   async syncPublicStatuses(
     actor: Pick<FederatedActorRecord, 'uri' | 'acct'> & { username?: string },
-    options: { limit: number; importReason: FederationImportReason },
+    options: ProfileOutboxOptions,
   ): Promise<number> {
     let synced = 0;
     let consecutiveFailures = 0;
+    let read = 0;
     try {
-      for await (const statusUri of mastodonPublicStatusUris(actor)) {
-        if (await this.ensureFederatedNote(statusUri, options.importReason)) {
+      const origin = importOrigin(options.importReason, options.anonymousViewer);
+      const nobodyAsked = await findUnrequestedAuthors(origin, [actor.uri]);
+      const unrequested: UnrequestedImport | undefined = nobodyAsked.has(actor.uri)
+        ? { road: 'activitypub_outbox', origin }
+        : undefined;
+      const listed: OriginCapture[] = [];
+      // One read for the walk, not one per status.
+      const storedHistories = await loadImportHistories(origin, nobodyAsked);
+      for await (const statusUri of mastodonPublicStatusUris(actor, {
+        onTotals: (objectUri, counts) => listed.push({ objectUri, counts }),
+      })) {
+        let dropped = false;
+        const own = {
+          authorUri: actor.uri,
+          origin,
+          unrequested: nobodyAsked,
+          storedHistories,
+          alreadyRead: read++,
+          onDropped: () => {
+            dropped = true;
+          },
+        };
+        const postId = await this.ensureFederatedNote(statusUri, options.importReason, 0, {
+          unrequested,
+          own,
+        });
+        if (postId) {
           synced++;
           consecutiveFailures = 0;
           if (synced >= options.limit) break;
-        } else if (++consecutiveFailures >= PUBLIC_STATUSES_MAX_CONSECUTIVE_FAILURES) {
+        } else if (
+          // A status the policy refused did import: it is not a failing server.
+          !dropped &&
+          ++consecutiveFailures >= PUBLIC_STATUSES_MAX_CONSECUTIVE_FAILURES
+        ) {
           break;
         }
+        // Past its probation, every further status would be fetched to be refused.
+        if (isImportAdmissionEnforced() && unrequested && read >= PROBATION_POST_LIMIT) break;
       }
+      // The listing carries totals, reply totals included, for what is now held.
+      captureOriginTotals('activitypub', listed);
     } catch (err) {
       logger.warn('[FedSync] public statuses import failed', { error: String(err) });
     }
@@ -573,6 +686,8 @@ export class OutboxSyncService {
             maxPages: Math.max(1, limitOrOptions.maxPages ?? 10),
             startPageUrl: limitOrOptions.startPageUrl,
             startItemOffset: limitOrOptions.startItemOffset ?? 0,
+            readBackTo: limitOrOptions.readBackTo,
+            maxTimelinePages: limitOrOptions.maxTimelinePages,
           };
     const importReason =
       typeof limitOrOptions === 'number'
@@ -580,6 +695,10 @@ export class OutboxSyncService {
         : (limitOrOptions.importReason ?? 'unknown_outbox');
     const filterContent =
       typeof limitOrOptions !== 'number' && limitOrOptions.filterContent === true;
+    const origin = importOrigin(
+      importReason,
+      typeof limitOrOptions !== 'number' && limitOrOptions.anonymousViewer,
+    );
 
     try {
       // An X account's bird.makeup outbox is always empty: its timeline is read
@@ -591,7 +710,10 @@ export class OutboxSyncService {
       if (collected.kind === 'failed') return collected.result;
 
       const { candidates, paging } = collected;
+      // The totals an X timeline listed, taken once its new tweets are stored.
+      const captureTimelineTotals = () => captureOriginTotals('x', collected.originTotals ?? []);
       if (candidates.length === 0) {
+        captureTimelineTotals();
         logger.debug('[FedSync] no candidate notes found');
         const nonEmptyButNotInspectable =
           !options.startPageUrl &&
@@ -616,12 +738,12 @@ export class OutboxSyncService {
         };
       }
 
-      const imported = await this.importOutboxCandidates(
-        actor,
-        candidates,
+      const imported = await this.importOutboxCandidates(actor, candidates, {
         importReason,
+        origin,
         filterContent,
-      );
+      });
+      captureTimelineTotals();
       // A run that met an author Oxy has not linked yet is not done: it is not
       // stamped, so the next sync — which starts again from the cursor the last
       // COMPLETE run left — retries the note instead of paging past it.
@@ -638,6 +760,7 @@ export class OutboxSyncService {
         newPostCount: imported.newPostCount,
         existingCount: imported.existingCount,
         importedBoostCount: imported.importedBoostCount,
+        importedPublishedAt: imported.importedPublishedAt,
         healedMentionCount: imported.healedMentionCount,
         pendingAuthorCount: imported.pendingAuthorCount,
         pagesFetched: paging.pagesFetched,
@@ -651,30 +774,87 @@ export class OutboxSyncService {
   }
 
   /**
-   * The notes of an account on probation that are worth storing (see
-   * {@link isWorthImporting}). Like the flattened-retweet drop above, a dropped
-   * note still counts as inspected, so the cursor moves on. In `shadow` mode
-   * nothing is dropped; the count is logged so the effect can be measured first.
+   * The notes of a page that are worth storing. Like the drops its caller makes,
+   * a dropped note still counts as inspected, so the cursor moves on.
+   *
+   * The discovery backfill of an unfollowed account is screened by
+   * {@link screenDiscoveryNotes} and only counted by the admission policy; every
+   * other sync is admitted by it (`../shared/admissionPolicy`).
    */
   private admitNotes(
     actor: OutboxSyncActor,
     notes: Extract<OutboxCandidate, { kind: 'note' }>[],
-    filterContent: boolean,
+    sync: {
+      origin: ImportOrigin;
+      filterContent: boolean;
+      unrequested: ReadonlySet<string>;
+      storedHistories: StoredHistories;
+    },
+    stored: ReadonlyMap<string, unknown>,
+  ): Extract<OutboxCandidate, { kind: 'note' }>[] {
+    if (sync.filterContent) {
+      const screened = this.screenDiscoveryNotes(actor, notes, stored, sync.storedHistories);
+      const kept = new Set(screened);
+      for (const note of notes) {
+        if (stored.has(note.activityId)) continue;
+        const decision = kept.has(note) ? 'admit' : 'drop';
+        countImportAdmission('activitypub_outbox', sync.origin, 'discovery_screen', decision);
+      }
+      return screened;
+    }
+    // A relayed member's note answers to the account whose outbox is read.
+    return admitImports(
+      notes.map((candidate) => ({
+        candidate,
+        authorUri: candidate.authorUri,
+        stored: stored.has(candidate.activityId),
+        isReply: extractInReplyToUri(candidate.note.inReplyTo) !== undefined,
+        read: () => qualityPostOfNote(candidate, actor),
+      })),
+      {
+        road: 'activitypub_outbox',
+        origin: sync.origin,
+        unrequested: sync.unrequested.has(actor.uri)
+          ? new Set(notes.map((note) => note.authorUri))
+          : sync.unrequested,
+        storedHistories: sync.storedHistories,
+      },
+    ).map(({ candidate }) => candidate);
+  }
+
+  /**
+   * The notes of an account on probation that the discovery screen keeps (see
+   * {@link screenProbationNotes}). With discovery admission in `shadow` nothing
+   * is dropped; the count is logged so the effect can be measured first. The
+   * quality metric counts only notes not already `stored`, so a page read again
+   * is not measured twice.
+   */
+  private screenDiscoveryNotes(
+    actor: OutboxSyncActor,
+    notes: Extract<OutboxCandidate, { kind: 'note' }>[],
+    stored: ReadonlyMap<string, unknown>,
+    storedHistories: StoredHistories,
   ): Extract<OutboxCandidate, { kind: 'note' }>[] {
     const mode = config.federation.discoveryAdmission;
-    if (!filterContent || mode === 'off' || notes.length === 0) return notes;
+    if (mode === 'off' || notes.length === 0) return notes;
 
-    let domain: string | undefined;
-    try {
-      domain = new URL(actor.uri).hostname;
-    } catch {
-      domain = undefined;
+    const judgeMode = config.federation.importQuality;
+    const { admitted, judgements } = screenProbationNotes(
+      notes,
+      actor,
+      judgeMode,
+      (note) => !stored.has(note.activityId),
+      storedHistories,
+    );
+    for (const { reason, textScreen } of judgements) {
+      metrics.incrementCounter('federation_import_quality_total', 1, {
+        mode: judgeMode,
+        reason,
+        text_screen: textScreen,
+      });
     }
-    const admitted = notes.filter((c) => isWorthImporting(c.note, { type: actor.type, domain }));
     const dropped = notes.length - admitted.length;
     if (dropped > 0) {
-      // A log line, not a counter: Mention's Prometheus counters are not scraped,
-      // and the shadow rollout is measured in Logs Insights.
       logger.info('[FedSync] discovery admission', {
         decision: 'junk-note',
         mode,
@@ -707,6 +887,8 @@ export class OutboxSyncService {
         /** The collection exposed inline items or a page to inspect. */
         inspectable: boolean;
         remoteTotalItems?: number;
+        /** Only an X timeline reports totals apart from its candidates. */
+        originTotals?: undefined;
       }
   > {
     const res = await signedFetch(outboxUrl, AP_CONTENT_TYPE);
@@ -850,8 +1032,18 @@ export class OutboxSyncService {
       }
     }
 
+    const readFarEnough = (): boolean => {
+      const oldest = candidates.at(-1);
+      if (!options.readBackTo || !oldest) return false;
+      const published = parseApPublished(
+        oldest.kind === 'note' ? oldest.note.published : oldest.activity.published,
+      );
+      return published !== undefined && published < options.readBackTo;
+    };
+
     while (
       paging.nextCursor &&
+      !readFarEnough() &&
       candidates.length < options.limit &&
       !paging.reachedEnd &&
       !paging.paginationFailed &&
@@ -912,10 +1104,14 @@ export class OutboxSyncService {
         paging: OutboxPagingState;
         inspectable: boolean;
         remoteTotalItems?: number;
+        /** What the timeline reported for its tweets and the ones it retweets. */
+        originTotals: Array<OriginCapture & { post: CapturedPost }>;
       }
   > {
     const fromTop = !(options.startPageUrl && isXTimelinePageUrl(options.startPageUrl, handle));
-    const maxPages = fromTop ? X_TIMELINE_MAX_PAGES : options.maxPages;
+    const maxPages = fromTop
+      ? (options.maxTimelinePages ?? X_TIMELINE_MAX_PAGES)
+      : options.maxPages;
     const handoff = actor.networkAcct
       ? (await transportHandoff(actor.networkAcct, 'x'))?.at
       : undefined;
@@ -927,6 +1123,7 @@ export class OutboxSyncService {
       pausedMidPage: false,
     };
     const candidates: OutboxCandidate[] = [];
+    const originTotals: Array<OriginCapture & { post: CapturedPost }> = [];
     let ceiling: Date | undefined = fromTop ? new Date() : undefined;
     let pageUrl: string | undefined = fromTop ? xTimelinePageUrl(handle) : options.startPageUrl;
 
@@ -963,6 +1160,14 @@ export class OutboxSyncService {
       let lastOwnAt: Date | undefined;
       for (const entry of page.entries) {
         const uri = objectUri(entry);
+        if (entry.totals) {
+          // A retweet's numbers are the original's.
+          originTotals.push({
+            objectUri: bridgeStatusUri(entry.kind === 'post' ? handle : entry.author, entry.id),
+            counts: entry.totals,
+            post: entry.kind !== 'post' ? 'unknown' : held.has(uri) ? 'stored' : 'new',
+          });
+        }
         if (entry.kind === 'post') {
           const writtenAt = mirrorPostTime(uri);
           lastOwnAt = writtenAt ?? lastOwnAt;
@@ -992,12 +1197,16 @@ export class OutboxSyncService {
       }
       // The page reached the handoff: everything older is mastox's or already here.
       if (fromTop && handoff && lastOwnAt && lastOwnAt < handoff) break;
-      if (fromTop && held.size === page.entries.length) break;
+      // A read after a wait goes on past the previous one (`readBackTo`): a post
+      // push missed can sit under a page of newer ones it delivered.
+      const pastBoundary =
+        !options.readBackTo || (ceiling !== undefined && ceiling < options.readBackTo);
+      if (fromTop && held.size === page.entries.length && pastBoundary) break;
       if (!fromTop && candidates.length >= options.limit) break;
       pageUrl = page.next;
     }
 
-    return { kind: 'collected', candidates, paging, inspectable: true };
+    return { kind: 'collected', candidates, paging, inspectable: true, originTotals };
   }
 
   /**
@@ -1009,34 +1218,71 @@ export class OutboxSyncService {
   private async importOutboxCandidates(
     actor: OutboxSyncActor,
     candidates: OutboxCandidate[],
-    importReason: FederationImportReason,
-    filterContent = false,
+    sync: {
+      importReason: FederationImportReason;
+      origin: ImportOrigin;
+      filterContent: boolean;
+    },
   ): Promise<{
     newPostCount: number;
     existingCount: number;
     importedBoostCount: number;
+    importedPublishedAt: Date[];
     healedMentionCount: number;
     pendingAuthorCount: number;
   }> {
-    // A retweet a reviewed bridge flattened into a Note under the retweeter's
-    // byline is no candidate at all: it is decided on the bridge's own text
-    // before the page's mentions are resolved. It still counts as inspected
-    // (`candidates`), so the backfill cursor moves on.
-    const noteCandidates = this.admitNotes(
-      actor,
-      candidates.filter(
-        (c): c is Extract<OutboxCandidate, { kind: 'note' }> =>
-          c.kind === 'note' && !isBridgeFlattenedRetweet(c.note, c.authorUri),
-      ),
-      filterContent,
-    );
     const announceCandidates = candidates.filter(
       (c): c is Extract<OutboxCandidate, { kind: 'announce' }> => c.kind === 'announce',
     );
 
+    const { importReason, origin } = sync;
     // One query for the whole page. The stored records also carry what the
     // mention self-heal compares against, so it needs no read of its own.
     const existing = await this.findExistingCandidates(candidates, importReason);
+    // A signed-in person opened this profile: what is held of it is asked for now.
+    if (origin === 'requested_profile') {
+      await releaseOriginMedia([...existing.values()].map((post) => post.id));
+    }
+    // Whether anybody asked for this account's posts, asked once for the page.
+    const nobodyAsked = await findUnrequestedAuthors(origin, [actor.uri]);
+    const unrequested: UnrequestedImport | undefined = nobodyAsked.has(actor.uri)
+      ? { road: 'activitypub_outbox', origin }
+      : undefined;
+    // An oversized note, and a retweet a reviewed bridge flattened into a Note
+    // under the retweeter's byline, are no candidates at all: both are decided
+    // before the page's text is read or its mentions resolved. They still count
+    // as inspected (`candidates`), so the backfill cursor moves on.
+    const offeredNotes = candidates.filter(
+      (c): c is Extract<OutboxCandidate, { kind: 'note' }> =>
+        c.kind === 'note' &&
+        !isOversizedApNote(c.note) &&
+        !isBridgeFlattenedRetweet(c.note, c.authorUri),
+    );
+    // The notes already held on these authors, when the page is one to judge.
+    const storedHistories = await loadImportHistories(
+      origin,
+      sync.filterContent || nobodyAsked.has(actor.uri)
+        ? offeredNotes.map((note) => note.authorUri)
+        : [],
+    );
+    const noteCandidates = this.admitNotes(
+      actor,
+      offeredNotes,
+      { origin, filterContent: sync.filterContent, unrequested: nobodyAsked, storedHistories },
+      existing,
+    );
+    // What a note already held says about its totals; a new one's are taken
+    // once it is stored (`storeNoteExtras`).
+    captureOriginTotals(
+      'activitypub',
+      noteCandidates
+        .filter((c) => existing.has(c.activityId))
+        .map((c) => ({
+          objectUri: c.activityId,
+          counts: activityPubCounts(c.note),
+          post: 'stored' as const,
+        })),
+    );
     const newNotes = noteCandidates.filter((c) => !existing.has(c.activityId));
     const newAnnounces = announceCandidates.filter((a) => !existing.has(a.activityId));
     const healCandidates = this.mentionHealCandidates(noteCandidates, existing);
@@ -1064,6 +1310,7 @@ export class OutboxSyncService {
       {
         concurrency: OUTBOX_ACTOR_RESOLVE_CONCURRENCY,
         perActorTimeoutMs: OUTBOX_ACTOR_RESOLVE_TIMEOUT_MS,
+        unrequested,
       },
     );
 
@@ -1075,16 +1322,30 @@ export class OutboxSyncService {
       actorResolutionCount: authors.size,
     });
 
-    const { built, pendingAuthorCount } = await this.buildOutboxNotes(
-      newNotes,
-      authors,
-      mentionsByNote,
-      importReason,
-    );
-    await this.insertOutboxNotes(built, importReason);
+    // The page's owner may be a stranger while a note on it is by somebody
+    // followed here (a community relays its members): what that note needs, its
+    // reply ancestors and the post it quotes, is asked for.
+    const strangers = unrequested
+      ? await findUnrequestedAuthors(
+          origin,
+          [...newNotes, ...copyNotes].map((c) => c.authorUri),
+        )
+      : undefined;
+    const unrequestedOf = (authorUri: string): UnrequestedImport | undefined =>
+      strangers?.has(authorUri) ? unrequested : undefined;
+
+    const build = { authors, mentionsByNote, importReason, unrequestedOf };
+    const { built, pendingAuthorCount } = await this.buildOutboxNotes(newNotes, build);
+    const importedPublishedAt = await this.insertOutboxNotes(built, importReason);
     await this.linkOutboxReplies(built);
     const healedMentionCount = await this.healExistingMentions(healCandidates, mentionsByNote);
-    const copies = await this.buildOutboxNotes(copyNotes, authors, mentionsByNote, importReason);
+    const copies = await this.buildOutboxNotes(copyNotes, {
+      ...build,
+      // A copy never trades a post's hosted files for origin URLs.
+      hostsMedia: copyNotes.some((c) =>
+        holdsHostedMedia(existing.get(c.activityId)?.content.media),
+      ),
+    });
     for (const copy of copies.built) {
       const stored = existing.get(copy.activityId);
       if (stored) await absorbNoteCopy(stored.id, copy.post);
@@ -1106,10 +1367,15 @@ export class OutboxSyncService {
             announce.announcedUri,
             reposterOxyUserId,
             importReason,
+            unrequested,
           ),
         ),
       );
       importedRepostCount += results.filter(Boolean).length;
+      for (const [index, imported] of results.entries()) {
+        const published = imported ? parseApPublished(batch[index].activity.published) : undefined;
+        if (published) importedPublishedAt.push(published);
+      }
     }
 
     logger.debug('[FedSync] completed outbox sync', {
@@ -1123,6 +1389,7 @@ export class OutboxSyncService {
       newPostCount: built.length,
       existingCount: existing.size,
       importedBoostCount: importedRepostCount,
+      importedPublishedAt,
       healedMentionCount,
       pendingAuthorCount,
     };
@@ -1240,9 +1507,20 @@ export class OutboxSyncService {
   /** Build each new note's row; a note whose author is pending is counted, not built. */
   private async buildOutboxNotes(
     notes: Extract<OutboxCandidate, { kind: 'note' }>[],
-    authors: Map<string, NoteAuthor | 'pending'>,
-    mentionsByNote: Map<Record<string, unknown>, ResolvedInboundMentions>,
-    importReason: FederationImportReason,
+    {
+      authors,
+      mentionsByNote,
+      importReason,
+      unrequestedOf,
+      hostsMedia,
+    }: {
+      authors: Map<string, NoteAuthor | 'pending'>;
+      mentionsByNote: Map<Record<string, unknown>, ResolvedInboundMentions>;
+      importReason: FederationImportReason;
+      unrequestedOf: (authorUri: string) => UnrequestedImport | undefined;
+      /** These notes' media is copied even when nobody asked for them. */
+      hostsMedia?: boolean;
+    },
   ): Promise<{ built: BuiltOutboxNote[]; pendingAuthorCount: number }> {
     const built: BuiltOutboxNote[] = [];
     let pendingAuthorCount = 0;
@@ -1259,6 +1537,7 @@ export class OutboxSyncService {
         logger.info('[FedSync] skipped outbox note whose author could not be fetched');
         continue;
       }
+      const unrequested = unrequestedOf(authorUri);
       const post = await buildPostFromNote({
         note,
         activity,
@@ -1269,14 +1548,17 @@ export class OutboxSyncService {
         relayedBy,
         mentions: mentionsByNote.get(note) ?? NO_MENTIONS,
         audienceRefreshes,
-        importQuoted: (uri) => this.ensureQuotedNote(uri),
+        // Only the media reads it here: the mentions are resolved already.
+        unrequested: hostsMedia ? undefined : unrequested,
+        importQuoted: (uri) => this.ensureQuotedNote(uri, unrequested),
       });
       if (post.skip) {
         logSkippedNote('outbox', post);
         continue;
       }
       // A pre-assigned id, so the post-insert passes address each row directly.
-      built.push({ post, activityId, record: await notePostRecord(post, uuidv7()) });
+      const record = await notePostRecord(post, uuidv7());
+      built.push({ post, activityId, record, unrequested });
     }
     return { built, pendingAuthorCount };
   }
@@ -1290,12 +1572,14 @@ export class OutboxSyncService {
    * its own post; a unique violation is the expected outcome of a concurrent
    * import and is counted, not logged as a failure. The batch form rather than
    * `insertPostRecord` per row, which took the whole connection pool (#1158).
+   *
+   * @returns when each inserted note was published.
    */
   private async insertOutboxNotes(
     built: BuiltOutboxNote[],
     importReason: FederationImportReason,
-  ): Promise<void> {
-    if (built.length === 0) return;
+  ): Promise<Date[]> {
+    if (built.length === 0) return [];
     const records = built.map((b) => b.record);
     const results = await insertPostRecords(records);
 
@@ -1346,6 +1630,7 @@ export class OutboxSyncService {
       const note = byId.get(post.id);
       if (note) await storeNoteExtras(post.id, note);
     }
+    return inserted.flatMap((post) => byId.get(post.id)?.params.createdAt ?? []);
   }
 
   /**
@@ -1356,10 +1641,10 @@ export class OutboxSyncService {
    * shares one `threadId` whatever the insert order.
    */
   private async linkOutboxReplies(built: BuiltOutboxNote[]): Promise<void> {
-    for (const { post, activityId } of built) {
+    for (const { post, activityId, unrequested } of built) {
       if (!post.inReplyToUri) continue;
       try {
-        const link = await this.resolveThreadLink(post.inReplyToUri, 0, true);
+        const link = await this.resolveThreadLink(post.inReplyToUri, 0, true, unrequested);
         if (!link) continue;
         // `is_reply` was stamped at insert from `federation.inReplyTo`; this
         // pass only attaches the links.
@@ -1453,6 +1738,14 @@ export class OutboxSyncService {
         hasSourceMentionLink(variant.text),
     );
     if (!addsIdentity && !repairsSourceLink) return false;
+    // A heal only adds. A mention the stored body renders and this read did not
+    // resolve (it timed out, or nobody asked for the post and the account is not
+    // held under this spelling) is never traded back for a link.
+    const rendered = new Set(variants.flatMap((variant) => extractMentionIds(variant.text)));
+    const losesMention = (stored.content.variants ?? []).some((variant) =>
+      extractMentionIds(variant.text ?? '').some((id) => !rendered.has(id)),
+    );
+    if (losesMention) return false;
     // Re-derived from the note, the primary carries the origin's declared tag
     // again; keep the language the post was classified under.
     const reconciled = applyDetectedPrimaryTag(
@@ -1635,6 +1928,7 @@ export class OutboxSyncService {
     announcedUri: string,
     reposterOxyUserId: string | null,
     importReason: FederationImportReason = 'inbox_announce',
+    unrequested?: UnrequestedImport,
   ): Promise<boolean> {
     const announceId = typeof announceActivity.id === 'string' ? announceActivity.id : undefined;
     if (!announceId) return false;
@@ -1663,7 +1957,7 @@ export class OutboxSyncService {
     // lets remote actors boost OUR posts (announcedUri = our AP note URI).
     const originalPostId =
       (await resolvePostIdFromObjectUri(announcedUri)) ??
-      (await this.ensureFederatedNote(announcedUri, 'repost_dependency'));
+      (await this.ensureFederatedNote(announcedUri, 'repost_dependency', 0, { unrequested }));
     if (!originalPostId) {
       logger.info('[FedSync] skipped boost whose object could not be resolved');
       return false;
@@ -1749,6 +2043,7 @@ export class OutboxSyncService {
     inReplyToUri: string,
     depth: number,
     allowBackfill: boolean,
+    unrequested?: UnrequestedImport,
   ): Promise<{ parentPostId: string; threadId: string } | null> {
     // 1. Parent already present locally (a local post OR an imported federated post)?
     let parentPostId = await resolvePostIdFromObjectUri(inReplyToUri);
@@ -1762,7 +2057,9 @@ export class OutboxSyncService {
         });
         return null;
       }
-      parentPostId = await this.ensureFederatedNote(inReplyToUri, 'reply_dependency', depth + 1);
+      parentPostId = await this.ensureFederatedNote(inReplyToUri, 'reply_dependency', depth + 1, {
+        unrequested,
+      });
       if (!parentPostId) return null;
     }
 
@@ -1787,6 +2084,7 @@ export class OutboxSyncService {
         parentInReplyToUri,
         depth + 1,
         allowBackfill,
+        unrequested,
       );
       if (ancestorLink) {
         return { parentPostId: parent.id, threadId: ancestorLink.threadId };
@@ -1814,8 +2112,11 @@ export class OutboxSyncService {
    * than a second import path that could drift from it. Fail-soft: any failure
    * returns null and the quoting post is stored unlinked, exactly as today.
    */
-  async ensureQuotedNote(objectUri: string): Promise<string | null> {
-    return this.ensureFederatedNote(objectUri, 'quote_dependency');
+  async ensureQuotedNote(
+    objectUri: string,
+    unrequested?: UnrequestedImport,
+  ): Promise<string | null> {
+    return this.ensureFederatedNote(objectUri, 'quote_dependency', 0, { unrequested });
   }
 
   /**
@@ -1835,7 +2136,9 @@ export class OutboxSyncService {
     objectUri: string,
     importReason: FederationImportReason,
     depth = 0,
+    admission: DependencyAdmission = {},
   ): Promise<string | null> {
+    const { unrequested, own } = admission;
     // Already stored? (Its own activity id, or the same Instagram post from the Graph API.)
     const [existing] = await getDb()
       .select({ id: posts.id })
@@ -1876,6 +2179,37 @@ export class OutboxSyncService {
       logger.info('[FedSync] skipped boosted object without an attributable author');
       return null;
     }
+    if (!own) {
+      countImportAdmission(
+        'activitypub_dependency',
+        importReason,
+        unrequested ? 'context' : 'requested',
+      );
+    } else if (
+      // An oversized note is refused unread, by the builder below.
+      !isOversizedApNote(note) &&
+      admitImports(
+        [
+          {
+            authorUri: own.authorUri,
+            stored: false,
+            isReply: extractInReplyToUri(note.inReplyTo) !== undefined,
+            read: () => qualityPostOfNote({ note, authorUri }, { uri: own.authorUri }),
+          },
+        ],
+        {
+          road: 'activitypub_outbox',
+          origin: own.origin,
+          unrequested: own.unrequested,
+          alreadyRead: own.alreadyRead,
+          storedHistories: own.storedHistories,
+        },
+      ).length === 0
+    ) {
+      own.onDropped();
+      return null;
+    }
+
     const authorActor = await actorService.getOrFetchActor(authorUri);
     if (!authorActor?.oxyUserId) {
       logger.info('[FedSync] skipped boosted object whose author is unresolved');
@@ -1889,11 +2223,12 @@ export class OutboxSyncService {
       author: { ...authorActor, uri: authorUri, oxyUserId: authorActor.oxyUserId },
       importReason,
       ingestPath: 'dependency',
+      unrequested,
       // Imported through THIS function, so a quote chain shares the ancestor
       // walk's depth budget and a quote cycle (A quotes B quotes A) terminates.
       importQuoted: (uri) =>
         depth < MAX_ANCESTOR_DEPTH
-          ? this.ensureFederatedNote(uri, 'quote_dependency', depth + 1)
+          ? this.ensureFederatedNote(uri, 'quote_dependency', depth + 1, { unrequested })
           : Promise.resolve(null),
     });
     if (post.skip) {
@@ -1904,7 +2239,7 @@ export class OutboxSyncService {
     // A note that is itself a reply is linked into its thread, resolving its own
     // parent chain up to the root within the same depth budget.
     const threadLink = post.inReplyToUri
-      ? await this.resolveThreadLink(post.inReplyToUri, depth, true)
+      ? await this.resolveThreadLink(post.inReplyToUri, depth, true, unrequested)
       : null;
 
     try {

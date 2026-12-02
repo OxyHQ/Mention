@@ -1,7 +1,12 @@
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
-import { postPromotionImpressions, postPromotions } from '../../../db/schema/promotions';
+import {
+  postBoostContributions,
+  postBoostImpressions,
+  postPromotionImpressions,
+  postPromotions,
+} from '../../../db/schema/promotions';
 import {
   membershipCommunities,
   communityMemberships,
@@ -19,7 +24,8 @@ import { deckWorkspaces } from '../../../db/schema/deck';
  * within a phase the executor runs steps in that order.
  */
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import type { DeletionTargets } from './channelDeletionTargets';
 import { getDb } from '../../../db/postgres';
 import { qualified } from '@oxy.so/db';
 import {
@@ -30,6 +36,7 @@ import {
 } from '../../../db/schema/postContent';
 import { articles } from '../../../db/schema/articles';
 import { authorPostCounts } from '../../../db/schema/posts';
+import { accountQuality, qualitySignals } from '../../../db/schema/quality';
 import { polls, pollVotes } from '../../../db/schema/polls';
 import { postgates, threadgates } from '../../../db/schema/gates';
 import {
@@ -89,6 +96,13 @@ import {
 } from './channelCascadeBinding';
 import { countOrDelete, countRows, deleteBatchPosts } from './channelCascadeQueries';
 import { postKeysOf } from './channelDeletionTargets';
+import {
+  removeAccountBookmarks,
+  removeAccountLikes,
+} from '../../engagement/accountRelationshipRemoval';
+
+/** Likes or bookmarks removed per statement. */
+const ENGAGEMENT_BATCH_SIZE = 1_000;
 
 /**
  * The ONE place a manifest step's Postgres shape is written down: which table,
@@ -103,6 +117,12 @@ import { postKeysOf } from './channelDeletionTargets';
  * whose action is `'retain'` has none either — a binding for one would be a query
  * nobody may run.
  */
+/** The channel's queued deliveries, the `Delete`s among them spared. */
+function undrainedActivities(targets: DeletionTargets): SQL {
+  return sql`${federationDeliveryQueue.senderOxyUserId} = ${targets.channelOxyUserId}
+    and coalesce(${federationDeliveryQueue.activityJson} ->> 'type', '') <> 'Delete'`;
+}
+
 export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
   'account_storefronts.oxyAccountId|channel-account': {
     phase: 'account',
@@ -237,7 +257,8 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
   'federation_delivery_queue.senderOxyUserId|channel-account': {
     phase: 'federation-drain',
     table: federationDeliveryQueue,
-    where: accountEq(federationDeliveryQueue.senderOxyUserId),
+    // A re-run must not cancel the Deletes an earlier attempt queued.
+    where: undrainedActivities,
   },
   'federated_follows.localUserId|channel-account': {
     phase: 'account',
@@ -323,6 +344,21 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
           .where(where)
           .returning({ id: userSettings.id })
       ).length,
+  },
+  'account_quality.oxyUserId|channel-account': {
+    phase: 'account',
+    table: accountQuality,
+    where: accountEq(accountQuality.oxyUserId),
+  },
+  'quality_signals.subjectOxyUserId|channel-account': {
+    phase: 'account',
+    table: qualitySignals,
+    where: accountEq(qualitySignals.subjectOxyUserId),
+  },
+  'quality_signals.actorOxyUserId|channel-account': {
+    phase: 'account',
+    table: qualitySignals,
+    where: accountEq(qualitySignals.actorOxyUserId),
   },
   'author_post_counts.oxyUserId|channel-account': {
     phase: 'account',
@@ -413,15 +449,18 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     table: muteWords,
     where: accountEq(muteWords.userId),
   },
+  // The row and the counter it is counted on, in one statement.
   'likes.userId|channel-account': {
     phase: 'account',
     table: likes,
     where: accountEq(likes.userId),
+    update: (targets) => removeAccountLikes(targets.channelOxyUserId, ENGAGEMENT_BATCH_SIZE),
   },
   'bookmarks.userId|channel-account': {
     phase: 'account',
     table: bookmarks,
     where: accountEq(bookmarks.userId),
+    update: (targets) => removeAccountBookmarks(targets.channelOxyUserId, ENGAGEMENT_BATCH_SIZE),
   },
   'bookmark_folders.userId|channel-account': {
     phase: 'account',
@@ -540,6 +579,16 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: postPromotionImpressions,
     where: accountEq(postPromotionImpressions.viewerOxyUserId),
+  },
+  'post_boost_contributions.contributorOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostContributions,
+    where: accountEq(postBoostContributions.contributorOxyUserId),
+  },
+  'post_boost_impressions.viewerOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostImpressions,
+    where: accountEq(postBoostImpressions.viewerOxyUserId),
   },
   'membership_communities.ownerOxyUserId|channel-account': {
     phase: 'account',

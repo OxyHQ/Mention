@@ -601,6 +601,19 @@ function capturePanelMotion(page: Page, readingText: string) {
   );
 }
 
+/**
+ * Parks the pointer in the page's left gutter, which no panel ever occupies. A click on the Deck
+ * toggle leaves the pointer where the toggle was, and the panels then move under it: whatever
+ * lands there is hovered, and an author name or avatar opens its profile card over the content
+ * these flows measure. With Bloom 23.11.1's 36px floating controls on a desktop (Bloom #1097) the
+ * Deck toggle's spot falls just past the post panel's back button, on the first reply's avatar.
+ * The flows test panel motion, not where a resting pointer lands.
+ */
+async function parkPointer(page: Page) {
+  const height = page.viewportSize()?.height ?? 900;
+  await page.mouse.move(4, Math.round(height / 2));
+}
+
 async function openReadingPosition(page: Page) {
   const replies = replyRows();
   await page.route('**/feed/replies/**', (route) =>
@@ -629,6 +642,7 @@ test('repeated normal and Deck changes keep readable content and the full viewpo
   for (let round = 0; round < 4; round += 1) {
     const recording = capturePanelMotion(page, readingText);
     await trigger.click();
+    await parkPointer(page);
     const frames = await recording;
     await test.info().attach(`mode-transition-${round}`, {
       body: JSON.stringify(frames),
@@ -844,6 +858,7 @@ test('opening a split progressively shares the viewport without collapsing the r
     if (mode === 'normal') {
       await expect(screen.locator('[data-bloom-screen-viewport="document"]')).toHaveCount(1);
       await page.getByRole('button', { name: 'Deck mode', exact: true }).click();
+      await parkPointer(page);
       await expect
         .poll(
           async () => (await page.getByTestId('mention-shell-panels-main').boundingBox())?.width,

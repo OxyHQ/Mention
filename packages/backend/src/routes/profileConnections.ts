@@ -3,6 +3,7 @@ import { Router, type Response } from 'express';
 import { getErrorStatus } from '@oxy.so/core';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { isAccountErased } from '../services/accounts/accountErasure/erasedAccounts';
+import { profileViewerOf } from '../connectors/profileViewAdmission';
 import { loadProfileConnections } from '../services/federation/remoteConnections';
 import { createScopedOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
@@ -33,6 +34,7 @@ router.get('/:userId/:kind', async (req: AuthRequest, res: Response) => {
       profileUserId: userId,
       kind,
       viewerId: req.user?.id,
+      crawler: profileViewerOf(req).crawler,
       oxyClient: createScopedOxyClient(req),
       cursor: queryString(req.query.cursor),
       limit,

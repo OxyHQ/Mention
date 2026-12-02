@@ -14,7 +14,6 @@ import type { IncomingMessage } from 'node:http';
 import {
   findDueMediaCacheEntries,
   incrementMediaCacheFailCount,
-  markMediaCacheCached,
   markMediaCacheFailed,
   scheduleMediaCacheRetry,
 } from '../../../db/federation/mediaCacheRepository';
@@ -29,6 +28,7 @@ import {
   isWebSafeImageType,
   sniffImageMime,
 } from './imageSniff';
+import { CachedFileGoneError, recordCachedMedia, releaseCacheFiles } from './cacheFileGuard';
 import { contentTypeFamily } from './mediaTypes';
 import {
   MEDIA_CACHE_POSTER_PREFIX_BYTES,
@@ -44,7 +44,6 @@ import {
 } from './policy';
 import {
   MediaStoreUnavailableError,
-  deleteCachedMedia,
   isMediaCacheEnabled,
   uploadCachedMedia,
   uploadFederatedMedia,
@@ -302,7 +301,8 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
       posterFileId = await extractAndUploadPoster(filePath, dir, uploadCachedMedia);
     }
 
-    await markMediaCacheCached(remoteUrl, {
+    // Under the files' locks, and only if Oxy still has them (`cacheFileGuard.ts`).
+    await recordCachedMedia(remoteUrl, {
       oxyFileId: media.oxyFileId,
       posterFileId,
       contentType,
@@ -323,6 +323,14 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
       // and no warn line is emitted — the store logs the pause once per window.
       logger.debug('[MediaCache] Entry deferred; media-write budget spent', { remoteUrl });
       budgetSpent = true;
+    } else if (error instanceof CachedFileGoneError) {
+      // Oxy handed back an existing file (content-hash dedupe) that an eviction
+      // deleted before this entry could record it. Nothing is wrong with the
+      // URL: back off, and the next attempt uploads a new file.
+      logger.info('[MediaCache] Upload deduplicated onto a file evicted meanwhile; retrying', {
+        remoteUrl,
+      });
+      await applyFailureBackoff(remoteUrl);
     } else {
       logger.warn('[MediaCache] Worker entry failed', {
         reason: error instanceof Error ? error.message : 'unknown',
@@ -330,9 +338,13 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
       await applyFailureBackoff(remoteUrl);
     }
 
-    // Clean up an orphaned media upload if a later step threw.
+    // Clean up an orphaned media upload if a later step threw — unless another
+    // record holds the same file: Oxy keeps one cache row per content hash, so
+    // this upload may have been handed an id another entry (or a GIF) already
+    // shows. A cleanup that fails, or is skipped, leaves at worst an orphan
+    // nothing holds, which Oxy's retention collects (`mediaCacheHolders.ts`).
     if (uploadedMediaFileId) {
-      await deleteCachedMedia(uploadedMediaFileId).catch((cleanupError: unknown) => {
+      await releaseUnheldUpload(uploadedMediaFileId, remoteUrl).catch((cleanupError: unknown) => {
         logger.warn('[MediaCache] Failed to clean up orphaned media upload', {
           oxyFileId: uploadedMediaFileId,
           reason: cleanupError instanceof Error ? cleanupError.message : 'unknown',
@@ -348,6 +360,16 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
   }
 
   return budgetSpent ? 'budget-spent' : 'done';
+}
+
+/**
+ * Delete an upload this entry will not record, if no other record holds its
+ * file — under the file's lock (`releaseCacheFiles`), like every cache delete.
+ */
+async function releaseUnheldUpload(oxyFileId: string, remoteUrl: string): Promise<void> {
+  const release = await releaseCacheFiles([oxyFileId], { excludeRemoteUrls: [remoteUrl] });
+  if (release.outcome === 'failed') throw release.reason;
+  if (release.outcome === 'budget-spent') throw new Error('media-write budget spent');
 }
 
 /**

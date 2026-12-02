@@ -270,6 +270,17 @@ describe('wire format parity', () => {
     expect(found.map((entry) => entry.id)).toContain(labeler.id);
   });
 
+  it('ignores accents in the name and the description, both ways', async () => {
+    const run = randomUUID();
+    const accented = await makeLabeler({ name: `Moderación ${run}` });
+    const plain = await makeLabeler({ description: `moderacion ${run}` });
+
+    for (const search of [`moderacion ${run}`, `MODERACIÓN ${run}`]) {
+      const found = await LabelService.getLabelers({ search });
+      expect(found.map((entry) => entry.id).sort()).toEqual([accented.id, plain.id].sort());
+    }
+  });
+
   it('treats a LIKE wildcard in the search term as a literal', async () => {
     /**
      * The legacy-store version escaped REGEX metacharacters; `%` and `_` are the ones

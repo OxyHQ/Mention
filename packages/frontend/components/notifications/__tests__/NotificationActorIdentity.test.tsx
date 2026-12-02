@@ -36,11 +36,12 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
   useAvatarRendererCapabilities: () => ({ sharedLiveRendering: false }),
 }));
 
+// The real `User` the row reads, and a write that stores nothing: the row is
+// given no held copy of anybody (see above), even by the edit itself.
 jest.mock('@oxy.so/services/ui/client', () => ({
+  ...require('@/test-support/oxyUsers').oxyUsers,
+  storeUsers: jest.fn(),
   useAuth: () => ({ user: { id: 'viewer-1' } }),
-  queryKeys: { users: { detail: (id: string) => ['users', id] } },
-  upsertCachedUser: jest.fn(),
-  upsertCachedUsers: jest.fn(),
 }));
 jest.mock('@/services/feedService', () => ({ feedService: {} }));
 jest.mock('@/stores/postsStore', () => ({
@@ -96,10 +97,60 @@ jest.mock('@/components/common/LinkifiedText', () => {
   return { LinkifiedText: ({ text }: { text?: string }) => <RNText>{text}</RNText> };
 });
 jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
-jest.mock('@/components/Compose/CollabAcceptSheet', () => ({
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock('@/components/Compose/CollabAcceptSheet.bloom', () => {
+  // `CollabAcceptSheet`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({
+    __esModule: true,
+    CollabAcceptSheet: () => null,
+  }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, CollabAcceptSheet: asView(mod.CollabAcceptSheet) };
+});
 jest.mock('../notificationDescriptors', () => ({
   getDescriptor: () => ({
     icon: () => null,
@@ -109,7 +160,7 @@ jest.mock('../notificationDescriptors', () => ({
 }));
 jest.mock('@/lib/utils', () => ({ cn: (...args: unknown[]) => args.filter(Boolean).join(' ') }));
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn(), presentCancelableSheet: jest.fn() }));
-jest.mock('@/components/common/ActionMenu', () => ({
+jest.mock('@/components/common/ActionMenu.bloom', () => ({
   showActionMenu: jest.fn(),
   showCancelableActionMenu: jest.fn(),
 }));
@@ -128,6 +179,9 @@ import { NotificationItem } from '../NotificationItem';
 import { useUserById } from '@/hooks/useCachedUser';
 import { noteIdentityChanged } from '@/lib/actorCache';
 import { resetIdentityUpdates } from '@/stores/identityUpdates';
+import { openAccountStore, signOutForTests } from '@/test-support/accountScope';
+import { User } from '@oxy.so/services/ui/client';
+import { type Store, withStore } from '@oxy.so/bloom-data';
 
 const PRIMARY_ID = 'actor-primary';
 const SECONDARY_ID = 'actor-secondary';
@@ -167,6 +221,16 @@ function groupedLike(): GroupedNotification {
 
 let mounted: TestRenderer.ReactTestRenderer | null = null;
 let queryClient: QueryClient | null = null;
+let store: Store;
+
+/** Whether the account's `User` holds anybody: these must run with it empty. */
+function heldUsers(): string[] {
+  return withStore(store, () => User.ids());
+}
+
+beforeEach(() => {
+  store = openAccountStore();
+});
 
 function renderRow(item: GroupedNotification = groupedLike()) {
   queryClient = new QueryClient({
@@ -206,6 +270,7 @@ afterEach(() => {
   queryClient?.clear();
   queryClient = null;
   resetIdentityUpdates();
+  signOutForTests();
   jest.clearAllMocks();
 });
 
@@ -231,6 +296,8 @@ describe('a grouped notification follows every actor it names', () => {
     expect(avatars).not.toEqual(expect.arrayContaining(['secondary-before']));
     // and the primary is untouched
     expect(avatars).toEqual(expect.arrayContaining(['primary-before']));
+    // The overlay carried it: nobody is held in the account's `User`.
+    expect(heldUsers()).toEqual([]);
   });
 
   it('repaints the primary actor too', () => {
@@ -243,6 +310,7 @@ describe('a grouped notification follows every actor it names', () => {
     const avatars = stripAvatars(renderer);
     expect(avatars).toEqual(expect.arrayContaining(['primary-after']));
     expect(avatars).not.toEqual(expect.arrayContaining(['primary-before']));
+    expect(heldUsers()).toEqual([]);
   });
 
   it('leaves a row alone when somebody else is edited', () => {

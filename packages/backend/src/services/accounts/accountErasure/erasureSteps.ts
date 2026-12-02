@@ -1,6 +1,11 @@
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
-import { postPromotionImpressions, postPromotions } from '../../../db/schema/promotions';
+import {
+  postBoostContributions,
+  postBoostImpressions,
+  postPromotionImpressions,
+  postPromotions,
+} from '../../../db/schema/promotions';
 import {
   membershipCommunities,
   communityMemberships,
@@ -29,11 +34,23 @@ import { eventAttendance } from '../../../db/schema/events';
  *
  * Each step has two halves: `count` (the dry run, strictly read-only) and
  * `apply` (the live write). Both return a row count.
+ *
+ * BACKGROUND BUDGET. An erasure is background work, but the queue worker runs in
+ * the serving process, whose pool cancels any statement after 15 s
+ * (`config.postgres.statementTimeoutMs`). A step whose statement legitimately
+ * reads more than a request ever does (one that sweeps a large table for the
+ * account) was cancelled there on every attempt. The write statements here run
+ * one per transaction under {@link ERASURE_STATEMENT_TIMEOUT_MS}
+ * (`withStatementTimeout`), the budget the other leader jobs use. One statement
+ * per transaction on purpose: the batched deletes never become one long
+ * transaction holding every row it touched.
  */
 
 import { and, count, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
-import { getDb } from '../../../db/postgres';
+import { config } from '../../../config';
+import { getDb, type Transaction } from '../../../db/postgres';
+import { withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { articles } from '../../../db/schema/articles';
 import { blocklistProposals } from '../../../db/schema/blocklist';
 import { laneMutes, lanes } from '../../../db/schema/channels';
@@ -96,8 +113,13 @@ import {
   postRecipients,
 } from '../../../db/schema/postContent';
 import { authorPostCounts, posts } from '../../../db/schema/posts';
+import { accountQuality, qualitySignals } from '../../../db/schema/quality';
 import { userBehaviorAuthors, userBehaviors, userSettings } from '../../../db/schema/userProfile';
 import { recomputeRecentRepliers } from '../../posts/PostRecentReplierService';
+import {
+  removeAccountBookmarks,
+  removeAccountLikes,
+} from '../../engagement/accountRelationshipRemoval';
 import { ERASED_ACCOUNT_SENTINEL, type ErasurePhase } from './erasureMap';
 import { ERASURE_DELETE_BATCH } from './erasureLimits';
 
@@ -116,6 +138,14 @@ export interface ErasureStep {
   readonly apply: (ctx: ErasureContext) => Promise<number>;
 }
 
+/** Per-statement cap for the erasure's writes. See the module comment. */
+export const ERASURE_STATEMENT_TIMEOUT_MS = config.postgres.backgroundStatementTimeoutMs;
+
+/** One erasure statement, in its own transaction, under the background budget. */
+function bounded<T>(work: (db: Transaction) => Promise<T>): Promise<T> {
+  return withStatementTimeout(ERASURE_STATEMENT_TIMEOUT_MS, work);
+}
+
 async function countRows(table: PgTable, where: SQL): Promise<number> {
   const [row] = await getDb().select({ n: count() }).from(table).where(where);
   return row.n;
@@ -127,14 +157,14 @@ async function countRows(table: PgTable, where: SQL): Promise<number> {
  * rows match. Converges: it loops until a batch comes back short.
  */
 export async function deleteInBatches(table: PgTable, pk: PgColumn, where: SQL): Promise<number> {
-  const db = getDb();
   let total = 0;
   for (;;) {
-    const batch = db.select({ pk }).from(table).where(where).limit(ERASURE_DELETE_BATCH);
-    const removed = await db
-      .delete(table)
-      .where(inArray(pk, batch))
-      .returning({ one: sql<number>`1` });
+    const removed = await bounded((db) =>
+      db
+        .delete(table)
+        .where(inArray(pk, db.select({ pk }).from(table).where(where).limit(ERASURE_DELETE_BATCH)))
+        .returning({ one: sql<number>`1` }),
+    );
     total += removed.length;
     if (removed.length < ERASURE_DELETE_BATCH) return total;
   }
@@ -176,11 +206,13 @@ function pullFromArray(table: PgTable, column: PgColumn, pk: PgColumn): ErasureS
     phase: 'account',
     count: (ctx) => countRows(table, where(ctx)),
     apply: async (ctx) => {
-      const changed = await getDb()
-        .update(table)
-        .set({ [columnKey(table, column)]: sql`array_remove(${column}, ${ctx.oxyUserId})` })
-        .where(where(ctx))
-        .returning({ pk });
+      const changed = await bounded((db) =>
+        db
+          .update(table)
+          .set({ [columnKey(table, column)]: sql`array_remove(${column}, ${ctx.oxyUserId})` })
+          .where(where(ctx))
+          .returning({ pk }),
+      );
       return changed.length;
     },
   };
@@ -200,11 +232,13 @@ function replaceAccount(
     phase: 'account',
     count: (ctx) => countRows(table, where(ctx)),
     apply: async (ctx) => {
-      const changed = await getDb()
-        .update(table)
-        .set({ [columnKey(table, column)]: value })
-        .where(where(ctx))
-        .returning({ pk });
+      const changed = await bounded((db) =>
+        db
+          .update(table)
+          .set({ [columnKey(table, column)]: value })
+          .where(where(ctx))
+          .returning({ pk }),
+      );
       return changed.length;
     },
   };
@@ -223,65 +257,6 @@ function columnKey(table: PgTable, column: PgColumn): string {
 }
 
 /**
- * Delete a batch of the account's likes and take them off the counters of the
- * posts they were counted on, in ONE statement. A data-modifying CTE commits the
- * delete and the decrement together, so a crash cannot leave a like deleted and
- * still counted, or a retry decrement twice. `greatest(0, …)` matches the live
- * unlike path, so a counter that already lags cannot go negative.
- */
-async function eraseLikesBatch(oxyUserId: string): Promise<number> {
-  const [row] = await getDb().execute<{ removed: number }>(sql`
-    with gone as (
-      delete from ${likes}
-      where id in (select id from ${likes} where user_id = ${oxyUserId} limit ${ERASURE_DELETE_BATCH})
-      returning post_id, value
-    ), agg as (
-      select post_id,
-             count(*) filter (where value = 1)::int as up,
-             count(*) filter (where value = -1)::int as down
-      from gone group by post_id
-    ), repaired as (
-      update ${posts}
-      set stats_likes_count = greatest(0, ${posts}.stats_likes_count - agg.up),
-          stats_downvotes_count = greatest(0, ${posts}.stats_downvotes_count - agg.down)
-      from agg where ${posts}.id = agg.post_id
-      returning 1
-    )
-    select (select count(*) from gone)::int as removed
-  `);
-  return Number(row?.removed ?? 0);
-}
-
-/** The same shape for saves: `bookmarks` → `posts.stats_saves_count`. */
-async function eraseBookmarksBatch(oxyUserId: string): Promise<number> {
-  const [row] = await getDb().execute<{ removed: number }>(sql`
-    with gone as (
-      delete from ${bookmarks}
-      where id in (select id from ${bookmarks} where user_id = ${oxyUserId} limit ${ERASURE_DELETE_BATCH})
-      returning post_id
-    ), agg as (
-      select post_id, count(*)::int as saves from gone group by post_id
-    ), repaired as (
-      update ${posts}
-      set stats_saves_count = greatest(0, ${posts}.stats_saves_count - agg.saves)
-      from agg where ${posts}.id = agg.post_id
-      returning 1
-    )
-    select (select count(*) from gone)::int as removed
-  `);
-  return Number(row?.removed ?? 0);
-}
-
-async function untilShort(batch: () => Promise<number>): Promise<number> {
-  let total = 0;
-  for (;;) {
-    const removed = await batch();
-    total += removed;
-    if (removed < ERASURE_DELETE_BATCH) return total;
-  }
-}
-
-/**
  * Remove the account from other people's reply-avatar strips and recompute each
  * strip from the surviving replies, so the next replier takes the slot.
  */
@@ -289,11 +264,13 @@ async function eraseRecentRepliers(oxyUserId: string): Promise<number> {
   const db = getDb();
   let total = 0;
   for (;;) {
-    const rows = await db
-      .select({ id: postRecentRepliers.id, postId: postRecentRepliers.postId })
-      .from(postRecentRepliers)
-      .where(eq(postRecentRepliers.oxyUserId, oxyUserId))
-      .limit(ERASURE_DELETE_BATCH);
+    const rows = await bounded((tx) =>
+      tx
+        .select({ id: postRecentRepliers.id, postId: postRecentRepliers.postId })
+        .from(postRecentRepliers)
+        .where(eq(postRecentRepliers.oxyUserId, oxyUserId))
+        .limit(ERASURE_DELETE_BATCH),
+    );
     if (rows.length === 0) return total;
     const postIds = [...new Set(rows.map((row) => row.postId))];
     await db.transaction(async (tx) => {
@@ -410,6 +387,24 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     postAuthorships.id,
     accountIs(postAuthorships.oxyUserId),
   ),
+  'account_quality.oxyUserId': deleteRows(
+    'account',
+    accountQuality,
+    accountQuality.oxyUserId,
+    accountIs(accountQuality.oxyUserId),
+  ),
+  'quality_signals.subjectOxyUserId': deleteRows(
+    'account',
+    qualitySignals,
+    qualitySignals.id,
+    accountIs(qualitySignals.subjectOxyUserId),
+  ),
+  'quality_signals.actorOxyUserId': deleteRows(
+    'account',
+    qualitySignals,
+    qualitySignals.id,
+    accountIs(qualitySignals.actorOxyUserId),
+  ),
   'author_post_counts.oxyUserId': deleteRows(
     'account',
     authorPostCounts,
@@ -492,12 +487,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   'likes.userId': {
     phase: 'engagement',
     count: (ctx) => countRows(likes, eq(likes.userId, ctx.oxyUserId)),
-    apply: (ctx) => untilShort(() => eraseLikesBatch(ctx.oxyUserId)),
+    apply: (ctx) => removeAccountLikes(ctx.oxyUserId, ERASURE_DELETE_BATCH),
   },
   'bookmarks.userId': {
     phase: 'engagement',
     count: (ctx) => countRows(bookmarks, eq(bookmarks.userId, ctx.oxyUserId)),
-    apply: (ctx) => untilShort(() => eraseBookmarksBatch(ctx.oxyUserId)),
+    apply: (ctx) => removeAccountBookmarks(ctx.oxyUserId, ERASURE_DELETE_BATCH),
   },
   'poll_votes.userId': deleteRows(
     'engagement',
@@ -547,6 +542,18 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     postPromotionImpressions,
     postPromotionImpressions.promotionId,
     accountIs(postPromotionImpressions.viewerOxyUserId),
+  ),
+  'post_boost_contributions.contributorOxyUserId': deleteRows(
+    'account',
+    postBoostContributions,
+    postBoostContributions.id,
+    accountIs(postBoostContributions.contributorOxyUserId),
+  ),
+  'post_boost_impressions.viewerOxyUserId': deleteRows(
+    'account',
+    postBoostImpressions,
+    postBoostImpressions.postId,
+    accountIs(postBoostImpressions.viewerOxyUserId),
   ),
   'membership_communities.ownerOxyUserId': deleteRows(
     'account',
@@ -795,6 +802,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   ),
   'lanes.ownerId': deleteRows('account', lanes, lanes.id, accountIs(lanes.ownerId)),
   'trending.actorIds': pullFromArray(trending, trending.actorIds, trending.id),
+  'trending.name': deleteRows(
+    'account',
+    trending,
+    trending.id,
+    (ctx) => and(eq(trending.type, 'person'), eq(trending.name, ctx.oxyUserId)) as SQL,
+  ),
   'engagement_outbox.payloadActorOxyUserId': deleteRows(
     'account',
     engagementOutbox,

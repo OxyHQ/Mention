@@ -3,9 +3,9 @@
  *
  * The committed half is `PostDeletionCascade.deletePostSubtree` (one transaction
  * that captures, sweeps references, removes replies and claims the row). This is
- * the whole operation around it: that transaction, then the best-effort steps a
- * committed deletion owes — the replier projection, the surviving counters, the
- * federated `Delete(Tombstone)` and the residue check.
+ * the whole operation around it: that transaction (which also moves the counters
+ * on surviving posts), then the best-effort steps a committed deletion owes — the
+ * replier projection, the federated `Delete(Tombstone)` and the residue check.
  *
  * It lived inline in `DELETE /posts/:id` until a second caller needed exactly the
  * same behaviour: undoing a content import (`services/posts/PostImportService.ts`) must
@@ -31,7 +31,6 @@ import {
   allDeletionTargets,
   deletePostSubtree,
   recordDeletionSideEffectFailure,
-  repairSurvivingCounters,
   reportResidue,
   type DeletedPostSubtree,
   type PostDeletionTargets,
@@ -69,11 +68,6 @@ export async function deleteAuthoredPost(
     });
   } catch (error) {
     recordDeletionSideEffectFailure('recent_replier_projection', error);
-  }
-  try {
-    await repairSurvivingCounters(deletedTargets, deletion.removedIds);
-  } catch (error) {
-    recordDeletionSideEffectFailure('surviving_counters', error);
   }
 
   // Outbound federation: broadcast a Delete(Tombstone) so remote followers'

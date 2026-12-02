@@ -24,15 +24,14 @@ describe('toMentionUsers', () => {
           username: 'alice',
           name: { displayName: 'Alice' },
           avatar: 'av',
-          verified: true,
         },
         { _id: 'b', handle: 'bob', profilePicture: 'pic' },
         { id: 'c' },
         { username: 'nobody' },
       ]),
     ).toEqual([
-      { id: 'a', username: 'alice', displayName: 'Alice', avatar: 'av', verified: true },
-      { id: 'b', username: 'bob', displayName: undefined, avatar: 'pic', verified: false },
+      { id: 'a', username: 'alice', displayName: 'Alice', avatar: 'av' },
+      { id: 'b', username: 'bob', displayName: undefined, avatar: 'pic' },
     ]);
     expect(toMentionUsers(undefined)).toEqual([]);
   });

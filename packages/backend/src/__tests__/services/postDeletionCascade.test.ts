@@ -49,6 +49,7 @@ import type { OxyAuthRequest } from '@oxy.so/core/server';
 
 const mocks = vi.hoisted(() => ({
   deletePendingDeliveries: vi.fn(),
+  enqueueMediaDeletions: vi.fn(),
   repairRecentRepliers: vi.fn(),
   /** Who Oxy currently says is a member of the channel. Empty unless a case says otherwise. */
   listAccountMembers: vi.fn(async () => [] as unknown[]),
@@ -109,6 +110,13 @@ vi.mock('../../db/federation/deliveryQueueRepository', async (importOriginal) =>
   return { ...actual, deletePendingDeliveriesReferencingObjects: mocks.deletePendingDeliveries };
 });
 
+vi.mock('../../db/federation/mediaDeletionRepository', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../db/federation/mediaDeletionRepository')>();
+  mocks.enqueueMediaDeletions.mockImplementation(actual.enqueueFederatedMediaDeletionsForPosts);
+  return { ...actual, enqueueFederatedMediaDeletionsForPosts: mocks.enqueueMediaDeletions };
+});
+
 vi.mock('../../services/posts/PostRecentReplierService', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../../services/posts/PostRecentReplierService')>();
@@ -121,6 +129,7 @@ import { notifications } from '../../db/schema/discovery';
 import { feedInteractions } from '../../db/schema/feeds';
 import { postgates } from '../../db/schema/gates';
 import { reports } from '../../db/schema/moderation';
+import { deleteScheduledContinuations } from '../../db/posts/postRepository';
 import { posts } from '../../db/schema/posts';
 import { clearPostScope, postScope, readPostRow, seedPost } from '../helpers/postFixtures';
 import {
@@ -598,6 +607,101 @@ describe('the reference legs', () => {
   });
 });
 
+describe('cancelling a scheduled thread', () => {
+  const later = new Date(Date.now() + 86_400_000);
+
+  /** A composed thread still in the queue: each post replies to the one before. */
+  async function seedScheduledThread(length: number, owner = AUTHOR): Promise<string[]> {
+    const ids: string[] = [];
+    for (let index = 0; index < length; index += 1) {
+      const post = await seedPost(scope, {
+        oxyUserId: owner,
+        status: 'scheduled',
+        scheduledFor: later,
+        ...(index ? { parentPostId: ids[index - 1], threadId: ids[0] } : {}),
+      });
+      ids.push(post.id);
+    }
+    return ids;
+  }
+
+  const remaining = async (ids: string[]) =>
+    (await db.select({ id: posts.id }).from(posts).where(inArray(posts.id, ids))).length;
+
+  it.each([2, 5, 12, 30])('takes all %i posts of the thread', async (length) => {
+    const ids = await seedScheduledThread(length);
+
+    expect((await runDelete(ids[0], AUTHOR)).statusCode).toBe(200);
+    expect(await remaining(ids)).toBe(0);
+  });
+
+  it('takes a channel’s whole thread when its writer cancels it', async () => {
+    // The rows belong to the channel and the caller is its writer.
+    mocks.accountKinds.set(CHANNEL, 'channel');
+    mocks.listAccountMembers.mockResolvedValue([{ memberUserId: WRITER, status: 'active' }]);
+    const ids = await seedScheduledThread(5, CHANNEL);
+
+    expect((await runDelete(ids[0], WRITER)).statusCode).toBe(200);
+    expect(await remaining(ids)).toBe(0);
+  });
+
+  it('keeps the posts before the cancelled one, counting only what stays', async () => {
+    const ids = await seedScheduledThread(6);
+
+    expect((await runDelete(ids[2], AUTHOR)).statusCode).toBe(200);
+
+    expect(await remaining(ids.slice(0, 2))).toBe(2);
+    expect(await remaining(ids.slice(2))).toBe(0);
+    const [parent] = await db
+      .select({ comments: posts.statsCommentsCount })
+      .from(posts)
+      .where(eq(posts.id, ids[1]));
+    expect(parent.comments).toBe(0);
+  });
+
+  it('answers an error and orphans nothing when the thread cannot be cancelled', async () => {
+    // A continuation left behind its parent would publish on its own.
+    const ids = await seedScheduledThread(5);
+    mocks.deletePendingDeliveries.mockRejectedValueOnce(new Error('queue unavailable'));
+    const orphans = async () => {
+      const rows = await db
+        .select({ id: posts.id, parentPostId: posts.parentPostId })
+        .from(posts)
+        .where(inArray(posts.id, ids));
+      return rows.filter((row) => row.id !== ids[0] && row.parentPostId === null);
+    };
+
+    // The post's own delete fails after the deeper continuations went.
+    expect((await runDelete(ids[0], AUTHOR)).statusCode).toBe(500);
+    expect(await remaining(ids)).toBe(2);
+    expect(await orphans()).toEqual([]);
+
+    expect((await runDelete(ids[0], AUTHOR)).statusCode).toBe(200);
+    expect(await remaining(ids)).toBe(0);
+  });
+
+  it('deletes nothing when cancelling the continuations itself fails', async () => {
+    const ids = await seedScheduledThread(5);
+    mocks.enqueueMediaDeletions.mockRejectedValueOnce(new Error('database unavailable'));
+
+    expect((await runDelete(ids[0], AUTHOR)).statusCode).toBe(500);
+    expect(await remaining(ids)).toBe(5);
+  });
+
+  it('takes only what is still scheduled and the same author’s', async () => {
+    const [root] = await seedScheduledThread(1);
+    const published = await seedPost(scope, { oxyUserId: AUTHOR });
+    const foreign = await seedPost(scope, {
+      oxyUserId: STRANGER,
+      status: 'scheduled',
+      scheduledFor: later,
+    });
+
+    expect(await deleteScheduledContinuations(root, [published.id, foreign.id], AUTHOR)).toBe(0);
+    expect(await remaining([published.id, foreign.id])).toBe(2);
+  });
+});
+
 describe('best-effort work after the commit', () => {
   it('swallows a failed projection repair but COUNTS it', async () => {
     // The post is gone and the user is about to be told so — a projection that
@@ -614,9 +718,10 @@ describe('best-effort work after the commit', () => {
     expect(sideEffectFailureSteps(incrementCounter)).toEqual(['recent_replier_projection']);
   });
 
-  it('repairs the surviving parent’s reply counter, guarded so it cannot go negative', async () => {
+  it('takes exactly one off the surviving parent’s reply counter', async () => {
+    // Two replies, so a second decrement for the one deleted would show as 0.
     const parent = await seedPost(scope, { oxyUserId: STRANGER });
-    await db.update(posts).set({ statsCommentsCount: 1 }).where(eq(posts.id, parent.id));
+    await seedPost(scope, { oxyUserId: STRANGER, parentPostId: parent.id });
     const reply = await seedPost(scope, { oxyUserId: AUTHOR, parentPostId: parent.id });
 
     await runDelete(reply.id, AUTHOR);
@@ -625,14 +730,14 @@ describe('best-effort work after the commit', () => {
       .select({ count: posts.statsCommentsCount })
       .from(posts)
       .where(eq(posts.id, parent.id));
-    expect(row.count).toBe(0);
+    expect(row.count).toBe(1);
   });
 
   it('never drives an already-zero counter below zero', async () => {
-    // The guard is `> 0`, the same one the unboost path and the administrative
-    // purge use. A counter already behind is repairable; a negative one renders.
+    // A counter already behind is repairable; a negative one renders.
     const parent = await seedPost(scope, { oxyUserId: STRANGER });
     const reply = await seedPost(scope, { oxyUserId: AUTHOR, parentPostId: parent.id });
+    await db.update(posts).set({ statsCommentsCount: 0 }).where(eq(posts.id, parent.id));
 
     await runDelete(reply.id, AUTHOR);
 

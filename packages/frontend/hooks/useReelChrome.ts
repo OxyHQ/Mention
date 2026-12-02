@@ -14,6 +14,10 @@ import { createLogger } from '@oxy.so/core/logger';
 import type { MediaPixelSize } from '@/utils/mediaTypes';
 import { useVideoPlayback, useVideoPlaybackControl } from '@oxy.so/bloom/video-playback';
 import { usePipAspectRatio } from '@/hooks/usePipAspectRatio';
+import {
+  useVideoPlaybackMetrics,
+  type VideoPlaybackFeedDescriptor,
+} from '@/hooks/useVideoPlaybackMetrics';
 
 /**
  * EVERYTHING A REEL SURFACE DOES AROUND ITS PLAYER.
@@ -138,6 +142,7 @@ export interface ReelChromeParams {
   posterUrl?: string;
   /** Persisted duration from the post DTO; used until the player reports duration. */
   initialDurationSec?: number;
+  clipPlayback?: { viewerId: string; feedDescriptor: VideoPlaybackFeedDescriptor };
   /**
    * Persisted intrinsic size from the post DTO; gives the OS Picture-in-Picture
    * window its shape until the player reports a video track.
@@ -194,6 +199,7 @@ export function useReelChrome({
   fallbackVideoUrl,
   posterUrl,
   initialDurationSec,
+  clipPlayback,
   intrinsicSize,
   isActive,
   onBufferAhead,
@@ -212,6 +218,19 @@ export function useReelChrome({
   onSessionEnd,
   onRegisterTransportSeek,
 }: ReelChromeParams) {
+  const interruptClipPlayback = useVideoPlaybackMetrics({
+    player,
+    surface: 'clips',
+    postId,
+    viewerId: clipPlayback?.viewerId,
+    feedDescriptor: clipPlayback?.feedDescriptor,
+    isActive,
+    screenFocused,
+    sessionActive,
+    ownsSession,
+    initialDurationSec,
+  });
+
   // Live re-buffer flag: distinct from `hasRendered` so a mid-playback stall
   // shows only a small spinner over the already-rendered frame, never the poster.
   const [isBuffering, setIsBuffering] = useState(false);
@@ -499,9 +518,10 @@ export function useReelChrome({
   useEffect(() => {
     if (!isWatched) return;
     return onRegisterTransportSeek((seconds: number) => {
+      interruptClipPlayback();
       player.seekBy(seconds);
     });
-  }, [isWatched, player, onRegisterTransportSeek]);
+  }, [isWatched, player, onRegisterTransportSeek, interruptClipPlayback]);
 
   // Every activation begins at the start — but the rewind happens on the way
   // OUT, not on the way in.
@@ -648,9 +668,10 @@ export function useReelChrome({
       if (width <= 0 || total <= 0) return;
       const ratio = Math.min(1, Math.max(0, locationX / width));
       progress.set(ratio);
+      interruptClipPlayback();
       player.currentTime = ratio * total;
     },
-    [duration, player, progress],
+    [duration, player, progress, interruptClipPlayback],
   );
 
   const panResponder: ReelScrubResponder = useMemo(

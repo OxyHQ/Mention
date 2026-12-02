@@ -107,4 +107,25 @@ describe('backfillRepostValues', () => {
     );
     expect([...initial].every((r) => r.initial_reason === 'repost_dependency')).toBe(true);
   });
+
+  it('renames only the old reason of a post that holds several', async () => {
+    const mixed = await newPost('text');
+    await db.execute(
+      sql`insert into federation_post_imports (post_id, initial_reason) values (${mixed}, 'followed_outbox')`,
+    );
+    await db.execute(
+      sql`insert into federation_post_import_reasons (post_id, reason) values (${mixed}, 'boost_dependency'), (${mixed}, 'followed_outbox')`,
+    );
+
+    await backfillRepostValues({
+      only: ['federation_post_import_reasons'],
+      ids: [mixed],
+      pauseMs: 0,
+    });
+
+    const reasons = await db.execute<{ reason: string }>(
+      sql`select reason from federation_post_import_reasons where post_id = ${mixed} order by reason`,
+    );
+    expect([...reasons].map((r) => r.reason)).toEqual(['followed_outbox', 'repost_dependency']);
+  });
 });

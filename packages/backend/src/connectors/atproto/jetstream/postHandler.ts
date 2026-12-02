@@ -7,6 +7,8 @@
  *    import an author-feed read uses. An account nobody follows is still read
  *    when someone opens it (profile-view sync); a create costs an AppView call
  *    and media mirroring, so it is not spent on every account that ever posted.
+ *    With the poll backoff enforced, a create that could not be stored puts its
+ *    account back in the next periodic read ({@link requestAtprotoCatchUp}).
  *  - **Deletes** apply to every stored post, whoever wrote it: a reply-context
  *    post, a quoted one, a viewed profile's. A delete costs one indexed lookup,
  *    and it is the only way Mention learns that a Bluesky post is gone.
@@ -15,7 +17,8 @@
  */
 
 import { inArray } from 'drizzle-orm';
-import { distinctRemoteActorUris } from '../../../db/federation/followRepository';
+import { config } from '../../../config';
+import { requestAtprotoCatchUp } from '../../../db/federation/actorRepository';
 import { getDb } from '../../../db/postgres';
 import { posts } from '../../../db/schema/posts';
 import {
@@ -23,29 +26,26 @@ import {
   releaseTransportCopy,
 } from '../../../db/posts/postTransportCopyRepository';
 import { deleteFederatedPostSubtree } from '../../../services/federation/FederatedPostDeletionService';
+import { isAccountHere } from '../../../services/federation/remoteAccountClassifier';
+import { mapWithConcurrency } from '../../../utils/concurrency';
 import { logger } from '../../../utils/logger';
 import { POST_COLLECTION } from '../constants';
 import { importPostsByUri } from '../post.mapper';
 import type { JetstreamCollectionHandler } from './JetstreamConsumer';
 import type { JetstreamCommit } from './protocol';
+import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './followedAccounts';
+import type { RecentDeletions } from './recentDeletions';
 
-/** How long the followed-account set is reused before it is read again. */
-const FOLLOWED_DIDS_TTL_MS = 60_000;
-
-/** The DIDs of every Bluesky account a local account follows. */
-function followedAtprotoDids(): Promise<string[]> {
-  return distinctRemoteActorUris({
-    direction: 'outbound',
-    statuses: ['accepted'],
-    network: 'atproto',
-  });
-}
+/** Ownership questions one batch of deletes has in flight at once. */
+const OWNERSHIP_READS_AT_ONCE = 8;
 
 /**
  * Delete the stored posts these record deletes name, through the same cascade
  * an ActivityPub `Delete` runs (`deleteFederatedPostSubtree`). A post is only
  * deleted when it was stored under the deleting repository's DID, which the
- * AT-URI's authority already guarantees — the check keeps it explicit.
+ * AT-URI's authority already guarantees — the check keeps it explicit — and, as
+ * for a `Delete`, never when a person here owns it now (`isAccountHere`). Where
+ * Oxy cannot say who owns one, this throws and the batch is delivered again.
  *
  * Collection-agnostic: a repost (stored as a boost under its own AT-URI) is
  * deleted the same way, so a repost handler can call it as it is.
@@ -58,16 +58,42 @@ export async function deleteStoredAtprotoRecords(
   const didByUri = new Map(commits.map((commit) => [commit.uri, commit.did]));
   if (didByUri.size === 0) return 0;
   const stored = await getDb()
-    .select({ id: posts.id, uri: posts.federationActivityId, actorUri: posts.federationActorUri })
+    .select({
+      id: posts.id,
+      uri: posts.federationActivityId,
+      actorUri: posts.federationActorUri,
+      oxyUserId: posts.oxyUserId,
+    })
     .from(posts)
     .where(inArray(posts.federationActivityId, [...didByUri.keys()]));
 
-  let deleted = 0;
-  for (const post of stored) {
+  const named = stored.flatMap((post) => {
     const did = post.uri ? didByUri.get(post.uri) : undefined;
-    if (!did || !post.uri || post.actorUri !== did) continue;
+    return did && post.uri && post.actorUri === did ? [{ ...post, uri: post.uri, did }] : [];
+  });
+  // Asked once an owner, and several at a time: the stream waits for this batch,
+  // so a slow Oxy must not cost it one timeout after another.
+  const ownerIds = [...new Set(named.flatMap((post) => (post.oxyUserId ? [post.oxyUserId] : [])))];
+  const answers = await mapWithConcurrency(ownerIds, OWNERSHIP_READS_AT_ONCE, (oxyUserId) =>
+    isAccountHere(oxyUserId, { stampedBySigner: true }),
+  );
+  const owners = new Map(ownerIds.map((oxyUserId, index) => [oxyUserId, answers[index]]));
+  /** Throws where Oxy could not say, so the batch is delivered again. */
+  const ownedHere = (oxyUserId: string): boolean => {
+    const answer = owners.get(oxyUserId);
+    if (answer?.status === 'rejected') throw answer.reason;
+    return answer?.value === true;
+  };
+
+  let deleted = 0;
+  for (const post of named) {
+    const { did } = post;
     // A post another transport (Bridgy Fed) still asserts keeps; only this copy goes.
     if (await releaseTransportCopy(post.id, post.uri)) continue;
+    if (post.oxyUserId && ownedHere(post.oxyUserId)) {
+      logger.info('[jetstream] kept a post a person here owns despite a record delete');
+      continue;
+    }
     if ((await deleteFederatedPostSubtree(post.id, did)) === 'deleted') deleted += 1;
   }
   // The native copy merged into a post Bridgy Fed stored first.
@@ -79,38 +105,37 @@ export async function deleteStoredAtprotoRecords(
 }
 
 export interface PostHandlerOptions {
-  /** Where the followed accounts come from (the follow table by default). */
-  followedDids?: () => Promise<readonly string[]>;
+  /** The followed accounts (the follow table by default). */
+  followed?: FollowedBlueskyAccounts;
+  /** Where this handler notes the deletes, for imports other handlers start. */
+  deletions?: RecentDeletions;
 }
 
 /** The `app.bsky.feed.post` handler. */
 export function createPostJetstreamHandler(
   options: PostHandlerOptions = {},
 ): JetstreamCollectionHandler {
-  const loadFollowed = options.followedDids ?? followedAtprotoDids;
-  let followed: ReadonlySet<string> = new Set();
-  let followedAt = 0;
-
-  async function followedSet(): Promise<ReadonlySet<string>> {
-    if (Date.now() - followedAt >= FOLLOWED_DIDS_TTL_MS) {
-      followed = new Set(await loadFollowed());
-      followedAt = Date.now();
-    }
-    return followed;
-  }
+  const followed = options.followed ?? createFollowedBlueskyAccounts();
 
   return {
     collection: POST_COLLECTION,
     async handle(commits) {
       const deletes = commits.filter((commit) => commit.operation === 'delete');
       const creates = commits.filter((commit) => commit.operation === 'create');
+      options.deletions?.note(deletes.map((commit) => commit.uri));
 
       if (creates.length > 0) {
-        const tracked = await followedSet();
+        const tracked = await followed();
         const wanted = creates.filter((commit) => tracked.has(commit.did));
         if (wanted.length > 0) {
-          const created = await importPostsByUri(wanted.map((commit) => commit.uri));
+          const { created, missed } = await importPostsByUri(wanted.map((commit) => commit.uri));
           logger.debug('[jetstream] imported posts', { seen: wanted.length, created });
+          if (missed.length > 0 && config.federation.followedPollBackoff === 'enforce') {
+            const unstored = new Set(missed);
+            await requestAtprotoCatchUp(
+              wanted.filter((commit) => unstored.has(commit.uri)).map((commit) => commit.did),
+            );
+          }
         }
       }
       // After the creates: a post made and deleted inside one batch ends deleted.

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -13,6 +14,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { listsService } from '@/services/listsService';
 import { createLogger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('AddToListSheet');
 
@@ -162,17 +164,17 @@ export function AddToListSheet({ targetUserId, targetLabel, onClose }: AddToList
           </TouchableOpacity>
         </View>
       ) : rows.length === 0 ? (
-        <View className="items-center justify-center py-8 gap-3">
-          <RiListUnordered width={40} height={40} fill={theme.colors.textSecondary} />
-          <Text className="text-muted-foreground text-sm text-center">
-            {t('lists.addTo.empty', { defaultValue: 'You have no lists yet' })}
-          </Text>
-          <TouchableOpacity onPress={goCreate} className="bg-primary rounded-full px-5 py-2.5">
-            <Text className="text-primary-foreground text-sm font-semibold">
-              {t('lists.createList', { defaultValue: 'Create list' })}
-            </Text>
-          </TouchableOpacity>
-        </View>
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'collections',
+            title: t('lists.addTo.empty', { defaultValue: 'You have no lists yet' }),
+            action: {
+              label: t('lists.createList', { defaultValue: 'Create list' }),
+              onPress: goCreate,
+            },
+          }),
+        )
       ) : (
         <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
           {rows.map((row) => (
@@ -200,7 +202,7 @@ export function AddToListSheet({ targetUserId, targetLabel, onClose }: AddToList
                 </Text>
               </TouchableOpacity>
               {row.pending ? (
-                <SpinnerIcon size={18} className="text-primary" />
+                <SpinnerIcon size={18} color={theme.colors.primary} />
               ) : (
                 <Checkbox
                   size="lg"

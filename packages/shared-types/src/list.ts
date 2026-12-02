@@ -2,6 +2,16 @@
  * List-related types for Mention social network
  */
 
+/**
+ * Text limits of account lists and starter packs, in UTF-16 code units: the
+ * custom-feed and labeler limits. Search folds these columns, so they must stay
+ * bounded on every write path.
+ */
+export const ACCOUNT_LIST_MAX_TITLE_LENGTH = 100;
+export const ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH = 500;
+export const STARTER_PACK_MAX_NAME_LENGTH = 100;
+export const STARTER_PACK_MAX_DESCRIPTION_LENGTH = 500;
+
 export enum ListVisibility {
   PUBLIC = 'public',
   PRIVATE = 'private',

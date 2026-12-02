@@ -36,6 +36,11 @@ export const ANON_JOIN_DEADLINE_MS = 3_000;
 /** The two response shapes the main feed produces; both are plain JSON. */
 type CacheableFeedResponse = FeedResponse | SlicedFeedResponse;
 
+interface CachedAnonFeed {
+  freshness: 'fresh' | 'stale';
+  page: CacheableFeedResponse;
+}
+
 /**
  * What is stored: the page plus the record revisions it was hydrated from, so a
  * read can re-authorize it without re-hydrating it (see `revalidateAnonymousFeed`).
@@ -115,8 +120,12 @@ interface StoredAnonFeed {
 }
 
 class AnonFeedCache {
-  /** v3: entries are {@link StoredAnonFeed} (entry + build time), kept past their freshness. */
-  private readonly KEY_PREFIX = 'anonfeed:v3:';
+  /**
+   * v4: pages are gated on the effective sensitivity of every post they render,
+   * so a page built before that gate is never served. Entries are
+   * {@link StoredAnonFeed} (entry + build time), kept past their freshness.
+   */
+  private readonly KEY_PREFIX = 'anonfeed:v4:';
 
   /**
    * Build a collision-free cache key. Distinct filters/sort/cursor/limit/languages
@@ -144,25 +153,31 @@ class AnonFeedCache {
   }
 
   /**
-   * Read a FRESH cached anon page, re-authorized for this read, or `null` on
-   * miss / any Redis failure. A page built before the last stale mark
-   * (`markAnonymousFeedsStale`) is not fresh, however young. A failed authorization rejects: no cached page is served
-   * without current decisions.
+   * Read the page and stale mark in one Redis snapshot. Classify the page from
+   * those values and re-authorize it once. A failed authorization rejects.
+   * A cache miss or Redis read failure returns `null`.
    */
   async read(
     key: string,
     requestLanguages?: RequestLanguages,
     freshMs: number = ANON_FRESH_MS,
-  ): Promise<CacheableFeedResponse | null> {
-    // The page and the stale mark (`anonFeedStaleMarker`) in one round trip.
+  ): Promise<CachedAnonFeed | null> {
     const [stored, staleBefore] = (await cache.getMany<unknown>([
       key,
       ANON_FEED_STALE_MARKER_KEY,
     ])) as [StoredAnonFeed | undefined, unknown];
-    if (!stored?.entry?.page || stored.degraded) return null;
-    if (Date.now() - stored.cachedAt >= freshMs) return null;
-    if (typeof staleBefore === 'number' && stored.cachedAt <= staleBefore) return null;
-    return revalidateAnonymousFeed(stored.entry, requestLanguages);
+    if (!stored?.entry?.page) return null;
+    const stale =
+      stored.degraded ||
+      Date.now() - stored.cachedAt >= freshMs ||
+      (typeof staleBefore === 'number' && stored.cachedAt <= staleBefore);
+    if (stale) {
+      return { freshness: 'stale', page: await this.revalidateStale(stored, requestLanguages) };
+    }
+    return {
+      freshness: 'fresh',
+      page: await revalidateAnonymousFeed(stored.entry, requestLanguages),
+    };
   }
 
   /**
@@ -175,15 +190,28 @@ class AnonFeedCache {
    * or is about to, and the next page would answer 410 (the app reloads page
    * one once per cursor, gets the same stale page and cursor, and stops). The
    * reader gets the posts, and the rebuilt page brings a live cursor.
+   * `withoutContinuation` drops it whatever the age, for a page whose session the
+   * current rules refuse.
    */
   async readStale(
     key: string,
     requestLanguages?: RequestLanguages,
+    options: { withoutContinuation?: boolean } = {},
   ): Promise<CacheableFeedResponse | null> {
     const stored = await cache.get<StoredAnonFeed>(key);
     if (!stored?.entry?.page) return null;
+    return this.revalidateStale(stored, requestLanguages, options.withoutContinuation);
+  }
+
+  private async revalidateStale(
+    stored: StoredAnonFeed,
+    requestLanguages: RequestLanguages | undefined,
+    withoutContinuation = false,
+  ): Promise<CacheableFeedResponse> {
     const page = await revalidateAnonymousFeed(stored.entry, requestLanguages);
-    if (Date.now() - stored.cachedAt < ANON_CONTINUATION_LIFETIME_MS) return page;
+    const continues =
+      !withoutContinuation && Date.now() - stored.cachedAt < ANON_CONTINUATION_LIFETIME_MS;
+    if (continues) return page;
     const { nextCursor: _expired, ...rest } = page;
     return { ...rest, hasMore: false };
   }

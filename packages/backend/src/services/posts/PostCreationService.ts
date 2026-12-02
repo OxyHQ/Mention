@@ -58,9 +58,15 @@ import { mediaMetadataService } from '../media/MediaMetadataService';
 import { enrichIngestedPosts } from './postEnrichment';
 import { authorVariants, declaredBaseLanguages, toStoredContent } from './postVariants';
 import { recordRecentReplierForPost } from './PostRecentReplierService';
-import { parentHasPublished } from '../scheduling/scheduledChain';
+import {
+  findStrandedScheduledAnchor,
+  parentHasPublished,
+  parkStrandedScheduledChain,
+} from '../scheduling/scheduledChain';
 import { assertLaneAssignable } from '../../utils/laneAssignment';
 import { resolveNativePostCommunity } from '../communities/communityPosting';
+import { config } from '../../config';
+import { topicObservationReporter } from '../topics/TopicObservationReporter';
 import {
   assertAnswersOperatedAccount,
   assertContinuesOwnThread,
@@ -502,6 +508,7 @@ class PostCreationService {
             boostOf: params.boostOf,
             visibility: params.visibility ?? PostVisibility.PUBLIC,
             hasTitle: typeof params.content.title === 'string' && params.content.title.length > 0,
+            hasVideo: params.content.media?.some((item) => item.type === 'video'),
           });
 
     let content = params.content;
@@ -750,9 +757,14 @@ class PostCreationService {
    * `services/scheduling/scheduledChain.ts`: `scheduled -> published` is one-way, so the
    * reading can only err toward waiting.
    *
+   * **A scheduled reply that can never go out on schedule is never published**:
+   * its parent (or a scheduled ancestor's) is gone, or it hangs off a draft. It
+   * moves to its author's drafts instead, with what continues it (each to its
+   * own author's), and only publishing the draft sends it.
+   *
    * Returns `null` when the post was not claimable — gone, not this owner's,
-   * already published, or still behind its parent — leaving the caller to tell
-   * those apart if it needs to.
+   * already published, still behind its parent, or just moved to drafts — leaving
+   * the caller to tell those apart if it needs to.
    */
   async claimAndPublishScheduledPost(params: {
     postId: string;
@@ -760,12 +772,26 @@ class PostCreationService {
     from?: ClaimablePostStatus;
   }): Promise<PostRecord | null> {
     const [pending] = await getDb()
-      .select({ parentPostId: posts.parentPostId })
+      .select({
+        parentPostId: posts.parentPostId,
+        status: posts.status,
+        oxyUserId: posts.oxyUserId,
+      })
       .from(posts)
       .where(eq(posts.id, params.postId))
       .limit(1);
     if (!pending) {
       return null;
+    }
+    if ((params.from ?? 'scheduled') === 'scheduled' && pending.status === 'scheduled') {
+      const stranded = await findStrandedScheduledAnchor(params.postId);
+      if (stranded) {
+        // Only the sweep, or the post's own claim, moves it.
+        if (!params.ownerId || params.ownerId === pending.oxyUserId) {
+          await parkStrandedScheduledChain(stranded);
+        }
+        return null;
+      }
     }
     if (!(await parentHasPublished(pending))) {
       return null;
@@ -914,6 +940,16 @@ class PostCreationService {
     const isPublished = post.status === 'published';
 
     const shouldEmitGlobally = post.visibility === PostVisibility.PUBLIC && isPublished;
+
+    // A public, published post tells the shared topic catalogue which topics it
+    // carries. In memory only (a buffer flushed by a timer), so it costs the author
+    // nothing. When the AI stage is on it reports the post itself, with its refs.
+    if (shouldEmitGlobally && !config.classification.enabled) {
+      topicObservationReporter.recordPost({
+        topics: post.postClassification?.topics,
+        trendTerms: post.postClassification?.trendTerms,
+      });
+    }
     if (!ctx.skipSocketEmit && shouldEmitGlobally) {
       // DETACHED from the request on purpose. Building this broadcast costs a
       // full `hydratePosts` — its own statements plus the Oxy author batch, which

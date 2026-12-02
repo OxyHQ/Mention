@@ -10,6 +10,7 @@ import { logger } from '../utils/logger';
 import {
   activityPubConnector,
   isOutboxMarkedUnavailable,
+  isPermanentlyUnavailableOutboxReason,
 } from './activitypub/ActivityPubConnector';
 import {
   findActorByUri,
@@ -35,9 +36,11 @@ import {
 import { resolveOxyIdentity } from './oxyIdentity';
 import { isAbsoluteHttpUrl } from './shared/url';
 import { connectorRegistry } from './index';
+import { federatedProfileSync } from './federatedProfileSync';
+import { profileViewerOf } from './profileViewAdmission';
+import { readAtprotoAccountOnView } from './atproto/viewRead';
 import {
-  backfillFollowedTransport,
-  followTransport,
+  ensureTransportFollow,
   resolveTargetConnector,
   syncOtherTransports,
 } from './transportFollows';
@@ -45,6 +48,7 @@ import { stripAtprotoHandlePrefix } from '@mention/shared-types/handle';
 import { classifyQuery } from './resolve';
 import { DeliveryAuthorizationDeniedError } from '@oxy.so/federation/node';
 import { postHydrationService } from '../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
@@ -65,6 +69,7 @@ import {
 import { invalidateWebfingerCache } from './activitypub/webfingerCache';
 import { enqueueSharingCleanup } from '../queue/producers';
 import { runSharingCleanup } from './activitypub/sharingCleanup.service';
+import { judgeSessionUnfollow } from '../services/federation/followSync/legacyGuard';
 
 /**
  * Cross-network connector API (mounted at `/federation`, URL kept stable for the
@@ -229,9 +234,9 @@ async function resolveActorProfilesByUri(
 }
 
 // --- Routes ---
-// Note: Local profile search/lookup is handled by OxyHQServices
-// (/profiles/search, /profiles/resolve). These routes handle cross-network
-// federation operations (resolve, follows, posts).
+// A profile by handle, federated ones included, is `GET /profile/by-handle`
+// (`routes/profileByHandle.routes.ts`), which asks Oxy server-to-server. These
+// routes handle cross-network federation operations (resolve, follows, posts).
 
 /**
  * GET /federation/blocked-domains
@@ -457,6 +462,7 @@ function respondFollowFailure(
 /**
  * POST /federation/follow
  * Follow a remote actor (ActivityPub or atproto), dispatched by protocol.
+ * Repeating a follow that stands sends nothing (`ensureTransportFollow`).
  */
 router.post('/follow', async (req: AuthRequest, res: Response) => {
   if (await handleLocalFollow(req, res, 'follow')) return;
@@ -487,25 +493,26 @@ router.post('/follow', async (req: AuthRequest, res: Response) => {
     if (!user?.username) return res.status(404).json({ error: 'User not found' });
 
     const follower = { oxyUserId: userId, username: user.username };
-    await followTransport(follower, parsed.data.actorUri, connector);
+    const followed = await ensureTransportFollow(follower, parsed.data.actorUri, {
+      connector,
+      resendStalePending: true,
+    });
 
-    // Read back the actor the connector persisted so the response carries the
-    // CANONICAL id the system stores — atproto resolves a handle → DID before
-    // writing the follow record, so look up by `uri` (AP actor URI / atproto DID)
-    // OR `acct` (the handle a client may have followed by) and return the stored
-    // `uri`, the same id `GET /federation/following` returns. Falls back to the
-    // raw input when no row was persisted (e.g. a transient resolution failure
-    // stored the follow under the raw input).
+    // The response carries the CANONICAL id the system stores — atproto resolves a
+    // handle → DID before writing the follow record — the same id
+    // `GET /federation/following` returns. It is the raw input when no actor was
+    // persisted (e.g. a transient resolution failure stored the follow under it).
     // `pending` reflects whether the target manually approves followers (an
-    // ActivityPub locked account); atproto actors never do, so this is false.
-    const actor = await findActorByUriOrAcct(parsed.data.actorUri);
-    const canonicalActorUri = actor?.uri ?? parsed.data.actorUri;
-    const pending = actor?.manuallyApprovesFollowers === true;
+    // ActivityPub locked account; atproto actors never do) and has not already
+    // accepted this follow.
+    const canonicalActorUri = followed.actorUri;
+    const actor = await findActorByUri(canonicalActorUri);
+    const accepted = !followed.sent && followed.status === 'accepted';
+    const pending = !accepted && actor?.manuallyApprovesFollowers === true;
 
-    backfillFollowedTransport(connector, canonicalActorUri);
     // The person's other transports follow in the background; the answer is
     // about the actor the caller named.
-    void syncOtherTransports(follower, canonicalActorUri, 'follow');
+    void syncOtherTransports(follower, canonicalActorUri, 'follow', { resendStalePending: true });
 
     return res.json({ success: true, pending, actorUri: canonicalActorUri });
   } catch (err) {
@@ -516,6 +523,9 @@ router.post('/follow', async (req: AuthRequest, res: Response) => {
 /**
  * POST /federation/unfollow
  * Unfollow a remote actor (ActivityPub or atproto), dispatched by protocol.
+ * While the follow sync enforces, a session unfollow of an account Oxy still
+ * follows, or one that cannot be judged yet, sends nothing
+ * (`judgeSessionUnfollow`).
  */
 router.post('/unfollow', async (req: AuthRequest, res: Response) => {
   if (await handleLocalFollow(req, res, 'unfollow')) return;
@@ -536,6 +546,15 @@ router.post('/unfollow', async (req: AuthRequest, res: Response) => {
   try {
     const connector = await resolveTargetConnector(parsed.data.actorUri);
     if (!connector) return res.status(404).json({ error: 'Unsupported or unknown actor' });
+
+    // The app's own unfollow overtaking its Oxy write: the follow feed applies it.
+    const verdict = await judgeSessionUnfollow(req, userId, parsed.data.actorUri);
+    if (verdict === 'ignore') {
+      return res.json({ success: true, actorUri: parsed.data.actorUri });
+    }
+    if (verdict === 'unavailable') {
+      return res.status(503).json({ error: 'Could not unfollow right now; try again' });
+    }
 
     const user = await getServiceOxyClient().users.get(userId);
     if (!user?.username) return res.status(404).json({ error: 'User not found' });
@@ -748,7 +767,9 @@ export function buildActorPostsScopeSql(actor: { uri: string; oxyUserId?: string
 /**
  * GET /federation/actor/posts?uri=...&cursor=...
  * Get posts from a federated actor stored locally (any network). The empty-state
- * background sync dispatches by the actor's protocol.
+ * background sync dispatches by the actor's protocol, behind the profile view
+ * cooldown and policy (`federatedProfileSync.readForActorPosts`); `syncing` is
+ * only reported for a sync that is starting or running, and a crawler starts none.
  */
 router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
   if (!requireAnyConnector(res)) return;
@@ -774,16 +795,21 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
     // If no local posts and no cursor (first page), trigger an async backfill
     // dispatched by the actor's network.
     if (posts.length === 0 && !parsed.data.cursor) {
+      const viewer = profileViewerOf(req);
       // An Instagram identity — a kilogram bridge actor, whose outbox is always an
       // empty collection, or an `instagram-graph` actor — reads its posts from
       // the Graph API instead. `syncing` only while a first sync has never
       // finished, so the empty profile does not flicker on every cooldown.
       if (instagramGraphConnector.enabled && instagramGraphConnector.isInstagramIdentity(actor)) {
-        instagramGraphConnector.syncOnProfileView(actor);
+        const gate = await federatedProfileSync.readForActorPosts(actor, viewer, async () => {
+          instagramGraphConnector.syncOnProfileView(actor);
+          return false;
+        });
         return res.json({
           posts: [],
           hasMore: false,
-          syncing: instagramGraphConnector.isProfileSyncPending(actor),
+          // The Graph sync is queued, so it can outlast the claim on it.
+          syncing: gate !== 'refused' && instagramGraphConnector.isProfileSyncPending(actor),
         });
       }
 
@@ -791,10 +817,19 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
         if (actor.uri) {
           const connector = connectorRegistry.connectorFor(actor.uri);
           if (connector) {
-            connector.fetchPosts(actor.uri, { limit }).catch((err) => {
-              logger.warn('Background atproto author-feed sync failed:', err);
+            const gate = await federatedProfileSync.readForActorPosts(actor, viewer, async () => {
+              // Stamps the attempt itself.
+              await readAtprotoAccountOnView(actor, connector, {
+                limit,
+                anonymousViewer: !viewer.signedIn,
+              });
+              return false;
             });
-            return res.json({ posts: [], hasMore: false, syncing: true });
+            return res.json({
+              posts: [],
+              hasMore: false,
+              syncing: gate === 'started' || gate === 'running',
+            });
           }
         }
         return res.json({ posts: [], hasMore: false });
@@ -805,15 +840,22 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
       // account's public statuses are still tried. It reports no `syncing`
       // then, because nothing promises the empty feed will fill.
       if (actor.outboxUrl) {
-        activityPubConnector
-          .syncProfileOutbox(actor, { limit, importReason: 'requested_profile' })
-          .catch((err) => {
-            logger.warn('Background outbox sync failed:', err);
-          });
+        const gate = await federatedProfileSync.readForActorPosts(actor, viewer, async () => {
+          const result = await activityPubConnector.syncProfileOutbox(
+            actor,
+            await federatedProfileSync.viewOutboxOptions(actor.uri, viewer),
+          );
+          // A permanently unavailable outbox cleared the stamp; it stays clear.
+          return result.shouldStampCooldown && !isPermanentlyUnavailableOutboxReason(result.reason);
+        });
         if (isOutboxMarkedUnavailable(actor)) {
           return res.json({ posts: [], hasMore: false, syncing: false, syncUnavailable: true });
         }
-        return res.json({ posts: [], hasMore: false, syncing: true });
+        return res.json({
+          posts: [],
+          hasMore: false,
+          syncing: gate === 'started' || gate === 'running',
+        });
       }
     }
 
@@ -830,7 +872,12 @@ router.get('/actor/posts', async (req: AuthRequest, res: Response) => {
       includeLinkMetadata: false,
     });
 
-    return res.json({ posts: hydrated, hasMore, nextCursor, syncing: false });
+    return res.json({
+      posts: await withholdSensitivePosts(hydrated, { viewerId: req.user?.id }),
+      hasMore,
+      nextCursor,
+      syncing: false,
+    });
   } catch (err) {
     logger.error('Federation actor posts error:', err);
     return res.status(500).json({ error: 'Failed to fetch posts' });

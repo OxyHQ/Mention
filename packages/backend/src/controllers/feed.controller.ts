@@ -18,7 +18,6 @@ import {
 import { mentionTextsFromContent } from '@mention/shared-types/mentions';
 import { posts as postsTable } from '../db/schema/posts';
 import {
-  bumpPostCounters,
   readPostCounters,
   CHRONO_DESC,
   deletePostRecord,
@@ -39,6 +38,7 @@ import {
 } from '../services/feed/UserPreferenceService';
 import { affinityEventService } from '../services/feed/AffinityEventService';
 import { postHydrationService } from '../services/posts/PostHydrationService';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { loadUserSettings } from '../db/userProfile/userSettingsRepository';
@@ -82,6 +82,7 @@ import { recordRecentReplierForPost } from '../services/posts/PostRecentReplierS
 import { postCreationService } from '../services/posts/PostCreationService';
 import { trackBackgroundWork } from '../runtime/backgroundWork';
 import { UserPrivacyManager } from '../mtn/UserPrivacyManager';
+import { purgePostPages } from '../services/webshell/postPageEdgePurge';
 
 /**
  * The one message both "already boosted" answers use.
@@ -170,6 +171,7 @@ class FeedController {
     options: {
       safetyRequester?: SafetyRequester;
       includeQuoteCounts?: boolean;
+      originTotalsPriority?: boolean;
       operatedAccountReader?: OperatedAccountReader;
       // Threaded by a caller that already resolved these (e.g. `getFeedItemById`
       // via `resolveViewerPrivacyAndGraph`) so hydration skips its own unthreaded
@@ -200,6 +202,7 @@ class FeedController {
         includeFullArticleBody: false, // Don't include article bodies in feed
         includeFullMetadata: false, // Skip some metadata fields for performance
         includeQuoteCounts: options.includeQuoteCounts === true,
+        originTotalsPriority: options.originTotalsPriority === true,
         operatedAccountReader: options.operatedAccountReader,
         viewerPrivacy: options.viewerPrivacy,
         viewerGraph: options.viewerGraph,
@@ -633,6 +636,7 @@ class FeedController {
         event: POST_ENGAGEMENT_EVENTS.REPLIED,
         postId,
         ...(updatedParent?.oxyUserId ? { authorOxyUserId: updatedParent.oxyUserId } : {}),
+        imported: updatedParent?.imported,
         counts: { replies: updatedParent?.commentsCount },
         actorId: currentUserId,
       });
@@ -801,8 +805,8 @@ class FeedController {
           .catch(() => undefined);
       }
 
-      // Update original post boost count and get the updated count
-      const updatedStats = await bumpPostCounters(originalPostId, { boosts: 1 });
+      // The insert counted the boost; read the number the broadcast carries.
+      const updatedStats = await readPostCounters(originalPostId);
 
       // Record interaction for user preference learning
       try {
@@ -832,6 +836,7 @@ class FeedController {
         event: POST_ENGAGEMENT_EVENTS.REPOSTED,
         postId: originalPostId,
         ...(updatedStats?.oxyUserId ? { authorOxyUserId: updatedStats.oxyUserId } : {}),
+        imported: updatedStats?.imported,
         counts: { boosts: updatedStats?.boostsCount },
         actorId: currentUserId,
       });
@@ -882,6 +887,8 @@ class FeedController {
       if (!repost) {
         return res.status(404).json({ error: 'Boost not found' });
       }
+      // The boost's own page (`/p/<boost id>`) leaves the edge. Never throws.
+      await purgePostPages([repost.id], 'delete');
 
       // Outbound federation: retract the boost with an Undo(Announce). The boost
       // row is already deleted, but the returned doc still carries what we need
@@ -895,16 +902,15 @@ class FeedController {
         );
       }
 
-      // Update original post boost count and get the updated count
-      const updatedStats = repost.boostOf
-        ? await bumpPostCounters(repost.boostOf, { boosts: -1 })
-        : null;
+      // The delete took the boost off; read the number the broadcast carries.
+      const updatedStats = repost.boostOf ? await readPostCounters(repost.boostOf) : null;
 
       const repostOriginalId = repost.boostOf ?? '';
       emitPostEngagement({
         event: POST_ENGAGEMENT_EVENTS.UNREPOSTED,
         postId: repostOriginalId,
         ...(updatedStats?.oxyUserId ? { authorOxyUserId: updatedStats.oxyUserId } : {}),
+        imported: updatedStats?.imported,
         counts: { boosts: updatedStats?.boostsCount },
         actorId: currentUserId,
       });
@@ -1173,6 +1179,9 @@ class FeedController {
         publicReferencesOnly: true,
         includeLinkMetadata: true,
       });
+      // Not gated per viewer: the reader opened this post and asked for its
+      // quotes, as its replies, and the app covers what is warned. The quote
+      // count on the post then matches the list.
       const items = hydrated.filter((post) => post?.id && post.user?.id);
       const anchor = hasMore ? slicedPosts[slicedPosts.length - 1] : undefined;
       const nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
@@ -1281,6 +1290,7 @@ class FeedController {
         {
           safetyRequester: safetyRequesterFor(req),
           includeQuoteCounts: true,
+          originTotalsPriority: true,
           operatedAccountReader: callerOxyUser(req),
           viewerPrivacy: viewerContext?.viewerPrivacy,
           viewerGraph: viewerContext?.viewerGraph,
@@ -1370,7 +1380,10 @@ class FeedController {
         maxDepth: 1,
         includeLinkMetadata: true,
       });
-      return res.json({ item: hydrated || null });
+      const [shown] = await withholdSensitivePosts(hydrated ? [hydrated] : [], {
+        viewerId: currentUserId,
+      });
+      return res.json({ item: shown ?? null });
     } catch (error) {
       logger.error('Error fetching pinned post', error);
       res.status(500).json({ error: 'Failed to fetch pinned post' });

@@ -1,5 +1,6 @@
-// Types only: the contracts are Zod schemas, and zod's one way into the app is
-// `lib/notificationValidation`. The API validates every command it receives.
+// Types only: the contracts are Zod schemas, and zod is not in the app's
+// JavaScript (see `lib/notificationValidation`). The API validates every command
+// it receives.
 import type { EventAttendees, EventEdit, EventState } from '@oxy.so/mention-contracts';
 import type { z } from 'zod';
 import { authenticatedClient, publicClient } from '@/utils/api';

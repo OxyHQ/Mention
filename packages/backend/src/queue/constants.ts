@@ -41,8 +41,6 @@ export const FEDERATION_SHARING_CLEANUP_QUEUE = 'federation-sharing-cleanup';
 export const INSTAGRAM_GRAPH_SYNC_QUEUE = 'instagram-graph-sync';
 /** Two at a time: each run spends Graph budget and uploads media. */
 export const INSTAGRAM_GRAPH_SYNC_WORKER_CONCURRENCY = 2;
-export const INSTAGRAM_GRAPH_SYNC_REMOVE_ON_COMPLETE_COUNT = 200;
-export const INSTAGRAM_GRAPH_SYNC_REMOVE_ON_FAIL_COUNT = 500;
 /**
  * The BullMQ job lock must outlive a whole run (`SYNC_DEADLINE_MS` plus the
  * post in flight when it passes), or a stalled-job check would hand the same
@@ -64,6 +62,19 @@ export const SUBSCRIBER_NOTIFICATION_QUEUE = 'subscriber-notifications';
  */
 export const ACCOUNT_ERASURE_QUEUE = 'account-erasure';
 
+/**
+ * Purge Mention's public post pages (`/p/<id>`) from Cloudflare's edge cache
+ * after a post stops being public or changes, and sweep an author's pages when
+ * the author is hidden (`services/webshell/postPageEdgePurge.ts`).
+ */
+export const POST_PAGE_EDGE_PURGE_QUEUE = 'post-page-edge-purge';
+
+/**
+ * One follow pair that did not converge to Oxy's follow graph
+ * (`services/federation/followSync/`). Retried from the pair's state read then.
+ */
+export const FEDERATION_FOLLOW_SYNC_QUEUE = 'federation-follow-sync';
+
 // --- Inbox worker tunables --------------------------------------------------
 
 /**
@@ -76,14 +87,45 @@ export const INBOX_JOB_ATTEMPTS = 5;
 /** Base delay for the inbox exponential backoff (ms). */
 export const INBOX_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
 
+/**
+ * The waits between attempts of an inbound removal whose owner Oxy could not be
+ * asked about, about three days in all: its origin will not send it again, and an
+ * outage can outlast the ordinary budget (`queue/inboxRemoval`).
+ */
+export const INBOX_REMOVAL_BACKOFF_INTERVALS_MS: readonly number[] = [
+  10 * MS_PER_SECOND,
+  30 * MS_PER_SECOND,
+  2 * MS_PER_MINUTE,
+  5 * MS_PER_MINUTE,
+  15 * MS_PER_MINUTE,
+  30 * MS_PER_MINUTE,
+  1 * MS_PER_HOUR,
+  2 * MS_PER_HOUR,
+  4 * MS_PER_HOUR,
+  8 * MS_PER_HOUR,
+  12 * MS_PER_HOUR,
+  24 * MS_PER_HOUR,
+  24 * MS_PER_HOUR,
+];
+
+/** The waits for a removal that failed on a connection or a timeout: under four hours. */
+export const INBOX_REMOVAL_TRANSIENT_INTERVALS_MS: readonly number[] = [
+  30 * MS_PER_SECOND,
+  2 * MS_PER_MINUTE,
+  10 * MS_PER_MINUTE,
+  30 * MS_PER_MINUTE,
+  1 * MS_PER_HOUR,
+  2 * MS_PER_HOUR,
+];
+
+/** Removals that may be waiting on those schedules at once. */
+export const INBOX_REMOVAL_MAX_DELAYED = 2_000;
+
+/** The most data a removal job may carry and still wait on them. */
+export const INBOX_REMOVAL_MAX_DATA_BYTES = 4_096;
+
 /** Concurrency for the inbox worker (per process). */
 export const INBOX_WORKER_CONCURRENCY = 8;
-
-/** Completed inbox jobs retained for observability before automatic removal. */
-export const INBOX_REMOVE_ON_COMPLETE_COUNT = 1000;
-
-/** Failed inbox jobs retained for debugging before automatic removal. */
-export const INBOX_REMOVE_ON_FAIL_COUNT = 5000;
 
 // --- Delivery worker tunables -----------------------------------------------
 
@@ -123,14 +165,28 @@ export const DELIVERY_BACKOFF_STRATEGY = 'federation-delivery';
 /** Concurrency for the delivery worker (per process). */
 export const DELIVERY_WORKER_CONCURRENCY = 8;
 
-/** Completed delivery jobs retained before automatic removal. */
-export const DELIVERY_REMOVE_ON_COMPLETE_COUNT = 1000;
-
-/** Failed delivery jobs retained before automatic removal. */
-export const DELIVERY_REMOVE_ON_FAIL_COUNT = 5000;
-
-/** Max `FederationDeliveryQueue` rows drained per page during startup migration. */
+/** Max `FederationDeliveryQueue` rows drained per page. */
 export const DELIVERY_DRAIN_PAGE_SIZE = 500;
+
+/**
+ * Under `QUEUE_ADMISSION_MODE=enforce`, how often the leader hands
+ * `federation_delivery_queue` rows to the queue: the deliveries a full queue
+ * turned away wait there.
+ */
+export const DELIVERY_DRAIN_INTERVAL_MS = MS_PER_MINUTE;
+
+/** How far back that periodic drain reads, which bounds its query. */
+export const DELIVERY_DRAIN_WINDOW_MS = 14 * 24 * MS_PER_HOUR;
+
+/**
+ * Room above the delivery queue's ceiling and byte budget that only the table
+ * drain may use, so jobs waiting out a retry cannot by themselves stop it.
+ */
+export const DELIVERY_DRAIN_RESERVE_JOBS = 2_000;
+export const DELIVERY_DRAIN_RESERVE_BUDGET_FACTOR = 1.25;
+
+/** How long after the queue last refused a delivery the overflow may end. */
+export const DELIVERY_OVERFLOW_SETTLE_MS = MS_PER_MINUTE;
 
 // --- Periodic job tunables --------------------------------------------------
 
@@ -240,12 +296,6 @@ export const OXY_FILE_REFERENCE_SYNC_INTERVAL_MS = 30 * MS_PER_SECOND;
 /** Concurrency for the periodic worker. MUST be 1 so a repeatable job never overlaps itself. */
 export const PERIODIC_WORKER_CONCURRENCY = 1;
 
-/** Completed periodic jobs retained before automatic removal. */
-export const PERIODIC_REMOVE_ON_COMPLETE_COUNT = 100;
-
-/** Failed periodic jobs retained before automatic removal. */
-export const PERIODIC_REMOVE_ON_FAIL_COUNT = 500;
-
 // --- Sharing-cleanup worker tunables -----------------------------------------
 
 /**
@@ -266,11 +316,31 @@ export const SHARING_CLEANUP_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
 /** Concurrency for the sharing-cleanup worker (per process). */
 export const SHARING_CLEANUP_WORKER_CONCURRENCY = 4;
 
-/** Completed sharing-cleanup jobs retained for observability before automatic removal. */
-export const SHARING_CLEANUP_REMOVE_ON_COMPLETE_COUNT = 500;
+// --- Follow-sync retry worker tunables ---------------------------------------
 
-/** Failed sharing-cleanup jobs retained for debugging before automatic removal. */
-export const SHARING_CLEANUP_REMOVE_ON_FAIL_COUNT = 2000;
+/**
+ * About a week of attempts: exponential from 30 s, then every 6 h. A pair that
+ * outlasts them is logged, stays among the failed jobs and is counted by the
+ * divergence report; a new change of the pair starts it again. Waits for the
+ * sync's budget, a Follow still being sent or Oxy's rate limit spend none.
+ */
+export const FOLLOW_SYNC_JOB_ATTEMPTS = 40;
+export const FOLLOW_SYNC_BACKOFF_BASE_MS = 30 * MS_PER_SECOND;
+export const FOLLOW_SYNC_BACKOFF_MAX_MS = 6 * 60 * 60 * MS_PER_SECOND;
+/** The name of the capped exponential backoff the worker supplies. */
+export const FOLLOW_SYNC_BACKOFF_STRATEGY = 'follow-sync';
+/** The wait before the first retry: the tick that failed has only just run. */
+export const FOLLOW_SYNC_FIRST_DELAY_MS = 10 * MS_PER_SECOND;
+/** The wait after Oxy's rate limit refused a retry, unless it named a longer one. */
+export const FOLLOW_SYNC_THROTTLED_WAIT_MS = 60 * MS_PER_SECOND;
+export const FOLLOW_SYNC_WORKER_CONCURRENCY = 2;
+/**
+ * Retries a minute across the fleet (BullMQ's limiter is per queue). One asks Oxy
+ * about six times, so this is a fifth of the 600 a minute Oxy allows the
+ * application, which the leader's feed reads share.
+ */
+export const FOLLOW_SYNC_RATE_MAX = 20;
+export const FOLLOW_SYNC_RATE_DURATION_MS = 60 * MS_PER_SECOND;
 
 // --- Media-metadata enrich worker tunables -----------------------------------
 
@@ -283,24 +353,16 @@ export const MEDIA_METADATA_ENRICH_BACKOFF_BASE_MS = 30 * MS_PER_SECOND;
 /** Concurrency for the media-metadata enrich worker (per process). */
 export const MEDIA_METADATA_ENRICH_WORKER_CONCURRENCY = 4;
 
-/** Completed media-metadata enrich jobs retained before automatic removal. */
-export const MEDIA_METADATA_ENRICH_REMOVE_ON_COMPLETE_COUNT = 500;
-
-/** Failed media-metadata enrich jobs retained before automatic removal. */
-export const MEDIA_METADATA_ENRICH_REMOVE_ON_FAIL_COUNT = 2000;
-
 // --- Account-erasure worker tunables ----------------------------------------
 
 /**
- * Attempts per enqueue. An erasure is a long, idempotent walk; a failure is
- * usually a transient database or Oxy error, so a few spaced retries converge.
- * When they are exhausted the ledger row is `failed` and the reconciliation sweep
- * enqueues a fresh job (a new job id per attempt generation).
+ * ONE attempt per job: the ledger owns the retries. A failed attempt records its
+ * backoff in `account_erasures` and the reconciliation sweep enqueues the next
+ * attempt (a new job id per attempt generation) once it has passed, until the
+ * retry ceiling (`services/accounts/accountErasure/erasureRetry.ts`). BullMQ's own
+ * retries ran five attempts per generation on top of that, with no ceiling.
  */
-export const ACCOUNT_ERASURE_JOB_ATTEMPTS = 5;
-
-/** Base delay for the account-erasure exponential backoff (ms). */
-export const ACCOUNT_ERASURE_BACKOFF_BASE_MS = MS_PER_MINUTE;
+export const ACCOUNT_ERASURE_JOB_ATTEMPTS = 1;
 
 /**
  * One erasure at a time per process. Each walks a whole account; running several
@@ -308,16 +370,163 @@ export const ACCOUNT_ERASURE_BACKOFF_BASE_MS = MS_PER_MINUTE;
  */
 export const ACCOUNT_ERASURE_WORKER_CONCURRENCY = 1;
 
-/** Completed account-erasure jobs retained before automatic removal. */
-export const ACCOUNT_ERASURE_REMOVE_ON_COMPLETE_COUNT = 500;
-
-/** Failed account-erasure jobs retained before automatic removal. */
-export const ACCOUNT_ERASURE_REMOVE_ON_FAIL_COUNT = 2000;
-
 // --- Subscriber-notification worker tunables ---------------------------------
 
 export const SUBSCRIBER_NOTIFICATION_JOB_ATTEMPTS = 6;
 export const SUBSCRIBER_NOTIFICATION_BACKOFF_BASE_MS = 15 * MS_PER_SECOND;
 export const SUBSCRIBER_NOTIFICATION_WORKER_CONCURRENCY = 2;
-export const SUBSCRIBER_NOTIFICATION_REMOVE_ON_COMPLETE_COUNT = 500;
-export const SUBSCRIBER_NOTIFICATION_REMOVE_ON_FAIL_COUNT = 2000;
+
+// --- Post-page edge purge worker tunables ------------------------------------
+
+/**
+ * 1 initial + 7 retries, exponential from 5 s: 5, 10, 20, 40, 80, 160, 320 s,
+ * about ten minutes in all. Past that the page has long expired from the edge
+ * on its own (`s-maxage=300`), so a later retry would purge nothing.
+ */
+export const POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS = 8;
+export const POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
+
+/**
+ * A purge waits this long after the commit that caused it, and the worker
+ * evicts the origin's own caches again first: a read that loaded the old row
+ * just before the commit may have re-cached it, and the edge refills from the
+ * origin the moment a page is purged.
+ */
+export const POST_PAGE_EDGE_PURGE_DELAY_MS = 2 * MS_PER_SECOND;
+
+/**
+ * An author check waits for every task to apply the Oxy invalidation that
+ * caused it (each evicts its own SDK response cache), so the visibility it
+ * re-asks is the new one.
+ */
+export const POST_PAGE_EDGE_PURGE_AUTHOR_DELAY_MS = 5 * MS_PER_SECOND;
+
+/**
+ * At most 2 Cloudflare calls a second across the fleet (BullMQ's limiter is
+ * per queue, not per worker): 600 per 5 minutes, half of Cloudflare's
+ * 1,200-per-5-minutes API budget, which other automation shares. Each call
+ * purges up to 30 URLs, so a sweep moves 30 posts a second.
+ */
+export const POST_PAGE_EDGE_PURGE_RATE_MAX = 2;
+export const POST_PAGE_EDGE_PURGE_RATE_DURATION_MS = MS_PER_SECOND;
+export const POST_PAGE_EDGE_PURGE_WORKER_CONCURRENCY = 2;
+
+/** BullMQ priorities (1 is first): a person's own action never waits behind a sweep. */
+export const POST_PAGE_EDGE_PURGE_PRIORITY_ACTION = 1;
+export const POST_PAGE_EDGE_PURGE_PRIORITY_AUTHOR = 2;
+export const POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP = 5;
+
+/**
+ * Pacing of federated-media tag purges in one zone (`services/media/mediaEdgePurge.ts`).
+ * Tag purges have their own Cloudflare budget, and on Free (mention.earth since
+ * 2026-11-28, oxy-infra runbook 74) it is 5 calls a minute per account with a
+ * bucket of 25, shared by every Free zone of the account. So one request's first
+ * {@link MEDIA_EDGE_PURGE_BURST} calls per zone go at once, and each later one
+ * {@link MEDIA_EDGE_PURGE_SPACING_MS} after the one before it: inside the Free
+ * rate, and leaving most of the bucket to everything else. A 429 is retried
+ * with the queue's backoff anyway.
+ */
+export const MEDIA_EDGE_PURGE_BURST = 10;
+
+/**
+ * Attempts of a media purge job: 1 initial + 14 retries, exponential from 5 s,
+ * about 23 hours in all. A media answer stays at the edge for a day (a poster a
+ * week), not a post page's five minutes, so a purge is worth retrying for as
+ * long as the entry can still be served. Waits for the Free-plan budget
+ * (`freePlanPurgeBudget.ts`) spend no attempt.
+ */
+export const MEDIA_EDGE_PURGE_JOB_ATTEMPTS = 15;
+export const MEDIA_EDGE_PURGE_SPACING_MS = 12 * MS_PER_SECOND;
+
+// --- Queue memory bounds ------------------------------------------------------
+
+const SECONDS_PER_DAY = 24 * 60 * 60;
+const MIB = 1024 * 1024;
+
+/** Finished jobs a queue keeps: at most `count`, and none older than `age` seconds. */
+export interface KeptJobs {
+  count: number;
+  age?: number;
+}
+
+const keep = (count: number, days: number): KeptJobs => ({ count, age: days * SECONDS_PER_DAY });
+
+/**
+ * Finished-job retention per queue. BullMQ applies the limits when another job
+ * of the queue finishes, so the count is the bound on memory. A finished job
+ * keeps its id from being added again, so the counts of completed jobs are what
+ * they were and the ages generous; subscriber notifications, which rely on that
+ * to announce a post once, have no age.
+ */
+export const QUEUE_RETENTION: Readonly<Record<string, { completed: KeptJobs; failed: KeptJobs }>> =
+  {
+    [FEDERATION_INBOX_QUEUE]: { completed: keep(1_000, 30), failed: keep(1_000, 14) },
+    [FEDERATION_DELIVERY_QUEUE]: { completed: keep(1_000, 30), failed: keep(5_000, 14) },
+    [FEDERATION_PERIODIC_QUEUE]: { completed: keep(100, 30), failed: keep(500, 14) },
+    [FEDERATION_SHARING_CLEANUP_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [INSTAGRAM_GRAPH_SYNC_QUEUE]: { completed: keep(200, 30), failed: keep(500, 14) },
+    [MEDIA_METADATA_ENRICH_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [SUBSCRIBER_NOTIFICATION_QUEUE]: { completed: { count: 500 }, failed: keep(2_000, 14) },
+    [ACCOUNT_ERASURE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 30) },
+    [POST_PAGE_EDGE_PURGE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [FEDERATION_FOLLOW_SYNC_QUEUE]: { completed: keep(500, 30), failed: keep(5_000, 30) },
+  };
+
+/** Stack traces a job keeps, and the longest failure text it stores. */
+export const JOB_STACK_TRACE_LIMIT = 1;
+export const JOB_ERROR_MESSAGE_MAX_CHARS = 300;
+export const JOB_ERROR_STACK_MAX_CHARS = 1_000;
+
+/** Entries a queue's event stream keeps; nothing here reads it back. */
+export const QUEUE_EVENTS_MAX_LENGTH = 1_000;
+
+/** What a queue may hold at once, when capacity is enforced (`queue/capacity`). */
+export interface QueueCapacity {
+  /** Jobs not yet finished: waiting, delayed, prioritized, paused and active. */
+  maxPending: number;
+  /** For queues whose job data varies in size. */
+  payload?: {
+    /** Data up to this size is bounded by the job counts alone. */
+    smallBytes: number;
+    /** What all larger job data may add up to. */
+    budgetBytes: number;
+    /** The largest data one job may carry. */
+    maxBytes: number;
+  };
+}
+
+/** The periodic queue is absent: each of its schedules holds one waiting job. */
+export const QUEUE_CAPACITY: Readonly<Record<string, QueueCapacity>> = {
+  [FEDERATION_INBOX_QUEUE]: {
+    maxPending: 8_000,
+    payload: { smallBytes: 8_000, budgetBytes: 32 * MIB, maxBytes: 2 * MIB },
+  },
+  [FEDERATION_DELIVERY_QUEUE]: {
+    maxPending: 8_000,
+    payload: { smallBytes: 8_000, budgetBytes: 32 * MIB, maxBytes: 2 * MIB },
+  },
+  [FEDERATION_SHARING_CLEANUP_QUEUE]: { maxPending: 1_000 },
+  [INSTAGRAM_GRAPH_SYNC_QUEUE]: { maxPending: 1_000 },
+  [MEDIA_METADATA_ENRICH_QUEUE]: { maxPending: 20_000 },
+  [SUBSCRIBER_NOTIFICATION_QUEUE]: { maxPending: 5_000 },
+  [ACCOUNT_ERASURE_QUEUE]: { maxPending: 2_000 },
+  [POST_PAGE_EDGE_PURGE_QUEUE]: { maxPending: 20_000 },
+  // Held to in every admission mode (`queue/producers`).
+  [FEDERATION_FOLLOW_SYNC_QUEUE]: { maxPending: 10_000 },
+};
+
+/**
+ * A reservation of payload budget whose job is not there yet is kept this long,
+ * and the budget is recounted at most this often.
+ */
+export const PAYLOAD_RESERVATION_GRACE_MS = MS_PER_MINUTE;
+export const PAYLOAD_RECOUNT_INTERVAL_MS = 5 * MS_PER_SECOND;
+
+/** What an origin is told to wait before delivering again to a full inbox. */
+export const INBOX_RETRY_AFTER_SECONDS = 5 * SECONDS_PER_MINUTE;
+
+/** How often the worker fleet publishes the shared queues' sizes. */
+export const QUEUE_METRICS_INTERVAL_MS = MS_PER_MINUTE;
+
+/** The most jobs of one queue whose data sizes a report reads. */
+export const QUEUE_METRICS_SCAN_LIMIT = 20_000;

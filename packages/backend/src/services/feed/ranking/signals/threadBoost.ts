@@ -13,7 +13,8 @@ import type { RankingSignal } from './types';
  * especially since they'll be displayed as grouped slices.
  */
 export function threadBoost(post: RankablePost): number {
-  const hasThread = post.threadId && !post.parentPostId;
+  // A reply whose parent is gone keeps its threadId and is not a root.
+  const hasThread = post.threadId && !post.isReply && !post.parentPostId;
   const hasReplies = (post.stats?.commentsCount || 0) > 0;
 
   if (hasThread && hasReplies) {

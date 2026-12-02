@@ -56,12 +56,22 @@ post is classified and ranked once it exists.
   restamps a draft's `created_at` to the publish moment; a scheduled post keeps
   its own. A draft is edited in place (`PUT /posts/:id`, exempt from the
   30-minute window like a scheduled post) and is never part of a thread.
+- **A scheduled reply never goes out detached.** When the post it answers is
+  deleted while it waits (by its network, an account erasure or any removal that
+  keeps replies), or it is scheduled behind a draft, the claim refuses it and
+  moves it, with the scheduled posts that continue it, to drafts, each its own
+  author's (`services/scheduling/scheduledChain.ts`). Only publishing the draft
+  sends it, the earlier one first.
+- **Deleting a post never deletes a draft reply to it.** The single-post delete
+  takes direct replies, drafts excepted: only their author asks for those.
 - **Erasing an ACCOUNT is not a loop over `deletePost`.** When Oxy reports an
   account deleted, `services/accounts/accountErasure/erasePosts.ts` walks the account's
   posts in batches and reuses `cascadePostReferences`, but it KEEPS other
   people's replies (`parent_post_id` → NULL, `is_reply` stays true) where the
-  single-post delete removes direct replies: erasing a person must not destroy
-  what others wrote. Counters on surviving posts are decremented in the batch's
+  single-post delete removes direct replies (a deletion that arrives from the
+  post's own network keeps the replies written here, see
+  [federation behaviors](./federation-behaviors.md#a-post-deleted-at-its-origin)):
+  erasing a person must not destroy what others wrote. Counters on surviving posts are decremented in the batch's
   own transaction. The whole disposition, table by table, is
   `docs/account-erasure.md`.
 - **An engagement event's side effects are independent.** The engagement

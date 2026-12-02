@@ -30,6 +30,7 @@ vi.mock('../services/posts/PostHydrationService', () => ({
 }));
 
 import { FeedRankingService } from '../services/feed/FeedRankingService';
+import { buildBehaviorSets } from '../services/feed/ranking/signalContext';
 import { BASELINE_CLASSIFIER_VERSION } from '../services/moderation/BaselineContentClassifier';
 
 /**
@@ -68,6 +69,71 @@ async function scoreWith(
   const engagementScoreCache = new Map<string, number>([[String(post.id), 1]]);
   return service.calculatePostScore(post, undefined, { ...context, engagementScoreCache });
 }
+
+describe('weighted topic affinity for recommendations', () => {
+  const enabledSignals = new Set(['weightedTopicAffinity']);
+  const userBehavior = {
+    preferredTopics: [
+      { topic: 'basketball', topicId: 'topic-basketball', weight: 1 },
+      { topic: 'cooking', weight: 0.5 },
+      { topic: 'gardening', weight: 0.05 },
+    ],
+  };
+
+  async function personalization(overrides: Record<string, unknown>, weighted = true) {
+    const post = makePost(overrides);
+    const signals = weighted ? enabledSignals : undefined;
+    await scoreWith(post, {
+      userBehavior,
+      enabledSignals: signals,
+      behaviorSets: buildBehaviorSets(userBehavior, signals),
+    });
+    return Number(post._rankPersonalization);
+  }
+
+  it('distinguishes sustained classified-topic interests and keeps weak or unknown topics neutral', async () => {
+    const strong = await personalization({ postClassification: { topics: ['basketball'] } });
+    const moderate = await personalization({ postClassification: { topics: ['cooking'] } });
+    const weak = await personalization({ postClassification: { topics: ['gardening'] } });
+    const unknown = await personalization({ postClassification: { topics: ['photography'] } });
+    expect(strong).toBe(MtnConfig.ranking.personalization.topicMatch);
+    expect(moderate).toBeGreaterThan(1);
+    expect(moderate).toBeLessThan(strong);
+    expect(weak).toBe(1);
+    expect(unknown).toBe(1);
+  });
+
+  it('uses the strongest match only, including a normalized hashtag or a registry ID', async () => {
+    const tagOnly = await personalization({ hashtags: ['＃ＢＡＳＫＥＴＢＡＬＬ'] });
+    const topicRef = { name: 'basket', topicId: 'topic-basketball' };
+    const refOnly = await personalization({ postClassification: { topicRefs: [topicRef] } });
+    const combined = await personalization({
+      hashtags: ['#basketball', 'BASKETBALL', 'cooking'],
+      postClassification: { topicRefs: [topicRef, { name: 'cooking' }] },
+    });
+    expect(tagOnly).toBe(MtnConfig.ranking.personalization.topicMatch);
+    expect(refOnly).toBe(tagOnly);
+    expect(combined).toBe(refOnly);
+  });
+
+  it('preserves the former formula for callers that do not enable weighted affinity', async () => {
+    const legacy = await personalization({ postClassification: { topics: ['basketball'] } }, false);
+    expect(legacy).toBe(1);
+  });
+
+  it('moves a legacy classified post up when ranked with the viewer affinities', async () => {
+    const unrelated = makePost({ id: 'unrelated', postClassification: { topics: ['science'] } });
+    const related = makePost({ id: 'related', postClassification: { topics: ['basketball'] } });
+    const ranked = await service.rankPosts([unrelated, related], 'reader', {
+      authorFollowerCounts: new Map(),
+      authoritativeSignals: true,
+      enabledSignals: new Set([...enabledSignals, 'personalization']),
+      followingIds: [],
+      userBehavior,
+    });
+    expect(ranked.map((post) => post.id)).toEqual(['related', 'unrelated']);
+  });
+});
 
 describe('FeedRankingService.calculateAuthorityScore', () => {
   it('is neutral (1.0) when the follower count is unknown', () => {

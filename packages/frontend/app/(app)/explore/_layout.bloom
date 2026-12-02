@@ -1,0 +1,63 @@
+import { SEO } from "@/components/SEO"
+import { useRouter, Slot, usePathname } from "@/lib/navigation/router"
+
+// Explore is a routed top-tab cluster: each tab is its own URL under `/explore`
+// (deep-linkable, reload-safe, shareable). This layout owns the shared chrome —
+// the Explore title, the horizontal tab bar (real navigation, not local state),
+// the auto-hiding sticky header insets, and the search FAB — and renders the
+// active child route via `<Slot/>`. The active tab is DERIVED from the current
+// pathname, so a direct hit on `/explore/trending` lands with that tab selected.
+//
+// Not Bloom's `RouterTabs`: it prefetches every other tab's route on mount and
+// on each switch, which here would build the screens nobody opened.
+/// Every tab, once: its id, its label key and its route.
+private let TABS = [
+  { id: "all", label: "explore.tabs.all", href: "/explore" },
+  { id: "media", label: "explore.tabs.media", href: "/explore/media" },
+  { id: "trending", label: "discovery.trending", href: "/explore/trending" },
+  { id: "people", label: "discovery.whoToFollow", href: "/explore/who-to-follow" },
+  { id: "starter-packs", label: "explore.tabs.starterPacks", href: "/explore/starter-packs" },
+]
+
+public struct ExploreLayout: Screen {
+  let router = useRouter()
+  func pushTab(_ id: String) {
+    let tab = TABS.first { candidate in candidate.id == id }
+    if let tab = tab { router.push(tab.href) }
+  }
+  let pathname = usePathname()
+
+  // A page under a tab (`/explore/who-to-follow/new`) keeps that tab selected.
+  let activeTab = TABS.first { tab in tab.href == pathname }?.id ??
+    TABS.first { tab in tab.href != "/explore" && pathname.hasPrefix("\(tab.href)/") }?.id ?? "all"
+
+  var body: some View {
+    Group {
+      SEO(
+        title: String(localized: "seo.explore.title"),
+        description: String(localized: "seo.explore.description"),
+        robots: "index,follow",
+      )
+      Tabs(Binding(get: activeTab, set: pushTab)) {
+        for tab in TABS { TabItem(tab.id, String(localized: tab.label)) }
+      }
+      .pressOpenTab(.reselect)
+      .style(.underline)
+      Slot()
+    }
+    .screenScroll(.auto)
+    .header(
+      Header(String(localized: "explore.title"))
+        .presentation(.floating)
+        .toolbar(
+          Button(Icon(.search))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { router.push("/search") }
+            .label(String(localized: "common.search")),
+        )
+        .inPage(),
+    )
+  }
+}

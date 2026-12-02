@@ -229,9 +229,9 @@ describe('parentHasPublished', () => {
   });
 
   /**
-   * The invariant is "no continuation before its parent"; with no parent there
-   * is nothing to precede. A scheduled reply whose parent was deleted after it
-   * was scheduled must still go out rather than wedge in the queue forever.
+   * The invariant here is "no continuation before its parent"; with no parent
+   * there is nothing to precede. Whether a reply that lost its parent may go out
+   * is the claim's question, and it says no (`detachedScheduledReply.test.ts`).
    */
   it('passes when the parent has been deleted', async () => {
     expect(await parentHasPublished({ parentPostId: '019fffff-ffff-7fff-bfff-ffffffffffff' })).toBe(

@@ -1,19 +1,17 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { memo, useMemo, useState } from 'react';
-import { ScrollView, Text } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '@oxy.so/bloom/dialog';
 import { Item } from '@oxy.so/bloom/item';
 import { Search } from '@oxy.so/bloom/search';
+import { foldSearchText } from '@/utils/foldSearchText';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface CodePickerOption<Code extends string> {
   code: Code;
   /** The localized name, when the platform has one (see `utils/jobVocabulary.ts`). */
   name?: string;
-}
-
-/** Case- and accent-insensitive, so `espana` finds `España`. */
-function fold(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 interface CodePickerDialogProps<Code extends string> {
@@ -44,12 +42,12 @@ function CodePickerDialogInner<Code extends string>({
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
-    const needle = fold(query.trim());
+    const needle = foldSearchText(query.trim());
     if (!needle) return options;
     return options.filter(
       (option) =>
-        fold(option.code).startsWith(needle) ||
-        (option.name ? fold(option.name).includes(needle) : false),
+        foldSearchText(option.code).startsWith(needle) ||
+        (option.name ? foldSearchText(option.name).includes(needle) : false),
     );
   }, [options, query]);
 
@@ -70,24 +68,26 @@ function CodePickerDialogInner<Code extends string>({
         onClearText={() => setQuery('')}
       />
       <ScrollView style={{ maxHeight: 360, marginTop: 8 }} keyboardShouldPersistTaps="handled">
-        {filtered.length === 0 ? (
-          <Text className="text-center text-sm text-muted-foreground py-6">
-            {t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
-          </Text>
-        ) : (
-          filtered.map((option) => (
-            <Item
-              key={option.code}
-              onPress={() => {
-                setQuery('');
-                onSelect(option.code);
-              }}
-              title={option.name ?? option.code}
-              subtitle={option.name ? option.code : undefined}
-              selected={option.code === selected}
-            />
-          ))
-        )}
+        {filtered.length === 0
+          ? toElement(
+              EmptyState({
+                compact: true,
+                illustration: 'search',
+                title: t('jobs.create.noMatches', { defaultValue: 'Nothing matches' }),
+              }),
+            )
+          : filtered.map((option) => (
+              <Item
+                key={option.code}
+                onPress={() => {
+                  setQuery('');
+                  onSelect(option.code);
+                }}
+                title={option.name ?? option.code}
+                subtitle={option.name ? option.code : undefined}
+                selected={option.code === selected}
+              />
+            ))}
       </ScrollView>
     </Dialog>
   );

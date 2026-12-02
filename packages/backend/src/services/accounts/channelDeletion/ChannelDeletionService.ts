@@ -16,9 +16,10 @@
  * `channelDeletionTargets.ts` (what the run is pointed at, and the boost closure
  * a batch captures), `channelCascadeBinding.ts` + `channelStepBindings.ts` (how
  * a manifest step becomes a statement), `channelCascadeQueries.ts` (count-or-
- * delete), `channelCascadeRun.ts` (the schedule and the four disjoint accounts),
- * `channelDeletionFederation.ts` (Tombstones and the actor Delete) and
- * `channelCounterRepair.ts` (counters on posts that survive).
+ * delete), `channelCascadeRun.ts` (the schedule and the four disjoint accounts)
+ * and `channelDeletionFederation.ts` (Tombstones and the actor Delete). Counters
+ * on posts that survive move with the rows that carried them
+ * (`db/posts/postCounters`, `engagement/accountRelationshipRemoval`).
  *
  * IT REFUSES ANYTHING THAT IS NOT A CHANNEL
  *
@@ -116,7 +117,6 @@ import { buildSchedule, CascadeRun, runPhase, type Schedule } from './channelCas
 import { stepKey } from './channelCascadeBinding';
 import { broadcastBatchTombstones, resolveChannelUsername } from './channelDeletionFederation';
 import { broadcastActorDelete } from '../accountErasure/erasureFederation';
-import { readLikedPostIds, repairSurvivingCounters } from './channelCounterRepair';
 import {
   deletionTargetsOf,
   readPostBatch,
@@ -348,13 +348,7 @@ export async function deleteChannelContent(
     !dryRun && targets.federatedFollowers > 0
       ? await resolveChannelUsername(channelOxyUserId)
       : null;
-  const repostedOriginals = await destroyChannelPosts(
-    channelOxyUserId,
-    schedule,
-    dryRun,
-    username,
-    run,
-  );
+  await destroyChannelPosts(channelOxyUserId, schedule, dryRun, username, run);
 
   // 4. Tell the fediverse the actor itself is gone. Nothing delivery reads has
   //    been deleted yet — the `federated_follows` rows it resolves inboxes from go
@@ -367,28 +361,12 @@ export async function deleteChannelContent(
     await broadcastActorDelete(channelOxyUserId, username);
   }
 
-  // 5. Which posts the channel liked, read while its `likes` rows still exist —
-  //    the account phase below deletes them, and a repair that looked afterwards
-  //    would find nothing and leave every one of those counters an increment too
-  //    high with no error anywhere.
-  const likedPostIds = await readLikedPostIds(channelOxyUserId);
-
-  // 6. Lane rows, then the account-keyed rows. Within the lane phase the mutes are
+  // 5. Lane rows, then the account-keyed rows. Within the lane phase the mutes are
   //    swept by publisher and viewer BEFORE the lanes they hang off, so a mute is
   //    never left to `lane_mutes.lane_id`'s cascade alone — that constraint covers
   //    the lane key, and the two account-keyed columns carry no constraint at all.
   await runPhase('lanes', schedule, targets, dryRun, run);
   await runPhase('account', schedule, targets, dryRun, run);
-
-  // 7. Counters on posts that SURVIVE but lost an engagement record. Deliberately
-  //    not part of `steps`: no manifest entry describes a counter, and inventing a
-  //    key would break the set equality that binds this file to the manifest.
-  const counters = await repairSurvivingCounters(repostedOriginals, likedPostIds, dryRun);
-  logger.info(`${LOG_PREFIX} repaired counters on surviving posts`, {
-    dryRun,
-    boostCounters: counters.boostCounters,
-    likeCounters: counters.likeCounters,
-  });
 
   if (run.failures.length > 0) {
     throw new Error(
@@ -404,10 +382,6 @@ export async function deleteChannelContent(
 /**
  * Walk the channel's posts in keyset batches, destroying each one completely
  * before reading the next.
- *
- * Returns the ids of SURVIVING posts that lost a boost to this run — a channel
- * post that boosted somebody else's post, collected per batch because that is the
- * only moment its `repost_of` is still readable.
  */
 async function destroyChannelPosts(
   channelOxyUserId: string,
@@ -415,8 +389,7 @@ async function destroyChannelPosts(
   dryRun: boolean,
   username: string | null,
   run: CascadeRun,
-): Promise<string[]> {
-  const repostedOriginals: string[] = [];
+): Promise<void> {
   let after: string | null = null;
 
   // Open every batch-scoped step's account at zero BEFORE the loop, so a channel
@@ -434,11 +407,6 @@ async function destroyChannelPosts(
     const batch: PostBatch | null = await readPostBatch(channelOxyUserId, after);
     if (!batch) break;
     after = batch.lastId;
-
-    const removedIds = new Set(batch.rows.map((row) => row.id));
-    for (const post of batch.channelPosts) {
-      if (post.boostOf && !removedIds.has(post.boostOf)) repostedOriginals.push(post.boostOf);
-    }
 
     // Prove the deletion cannot strand a reference nobody cleans. Read-only, and
     // deliberately BEFORE the Tombstones rather than after: a refusal here is
@@ -510,6 +478,4 @@ async function destroyChannelPosts(
       }
     }
   }
-
-  return repostedOriginals;
 }

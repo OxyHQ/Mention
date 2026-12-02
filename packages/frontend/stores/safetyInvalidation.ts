@@ -17,11 +17,9 @@ import { createFeedRuleSignal } from './feedRuleSignal';
  * author list is. Two of the four transitions need content the client was NEVER
  * SENT: unmuting a word and turning sensitive content on both have to ask the
  * server for what it previously withheld, so a filter cannot serve them at all.
- * And the flags the client does hold are not the whole rule — hydration emits
- * `metadata.isSensitive` alone, while the server's verdict is that OR the
- * classifier's OR the federating instance's OR an NSFW hashtag — so a local
- * predicate would hide some sensitive posts and leave others up, which is worse
- * than a filter that does not exist.
+ * And a local predicate is not the whole rule: hydration's `metadata.isSensitive`
+ * is the server's effective verdict, but whether it withholds a post also depends
+ * on who wrote it and what it embeds, which the server decides.
  *
  * Mention holds gated content in TWO kinds of read cache, which answer a change
  * differently (the same seam `engagementInvalidation` documents):

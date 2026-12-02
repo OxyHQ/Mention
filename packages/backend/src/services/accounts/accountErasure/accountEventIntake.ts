@@ -19,6 +19,7 @@ import {
 import type { AccountErasureSource } from '../../../db/schema/accountErasures';
 import type { OxyAccountEvent } from './oxyAccountEvents';
 import { processAccountErasure } from './AccountErasureService';
+import { isBelowRetryCeiling } from './erasureRetry';
 
 const LOG_PREFIX = '[AccountErasure]';
 
@@ -29,12 +30,24 @@ export interface IntakeResult {
 }
 
 /**
+ * Whether the automatic paths may run this row now. Not one that is done, at the
+ * retry ceiling (it waits for an operator), or held: a live run's lease or a
+ * failed attempt's backoff, after which the sweep schedules it.
+ */
+function isSchedulable(row: AccountErasureRow, now = Date.now()): boolean {
+  if (row.status === 'completed') return false;
+  if (!isBelowRetryCeiling(row.attempts)) return false;
+  return !row.leaseUntil || row.leaseUntil.getTime() <= now;
+}
+
+/**
  * Schedule the erasure recorded under `row`. With no queue (no Redis: local dev,
  * tests, a degraded boot) it runs in the background of this process instead;
- * the lease still makes that single-flight.
+ * the lease still makes that single-flight. A redelivered event for a row that
+ * is held or at the ceiling schedules nothing: the sweep owns its next attempt.
  */
 export async function scheduleAccountErasure(row: AccountErasureRow): Promise<void> {
-  if (row.status === 'completed') return;
+  if (!isSchedulable(row)) return;
   try {
     if (await enqueueAccountErasure({ eventId: row.eventId }, row.attempts)) return;
   } catch (error) {

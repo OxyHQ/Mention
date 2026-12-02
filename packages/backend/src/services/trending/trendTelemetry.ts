@@ -55,6 +55,7 @@ const TREND_TYPES: Record<TrendEventType, true> = {
   hashtag: true,
   topic: true,
   entity: true,
+  person: true,
   unclassified: true,
 };
 

@@ -10,6 +10,14 @@
  * `account_erasures` (event id `operator:<oxy user id>`, so a re-run resumes the
  * same row instead of starting another), then `processAccountErasure`.
  *
+ * RESUMING A STUCK ERASURE. It is also how an erasure that reached the retry
+ * ceiling (`services/accounts/accountErasure/erasureRetry.ts`, the
+ * `account_erasure_stuck` alarm) is resumed once its cause is fixed. When the
+ * account already has unfinished rows in `account_erasures` (an Oxy event the
+ * queue gave up on, or an earlier operator run), a live run resumes THOSE, now,
+ * past their backoff and their ceiling, instead of recording a new one. Same
+ * inputs: the account id, and the handle if the row lacks it.
+ *
  * SAFETY
  *  - Dry run by default: prints what WOULD be erased, per category, and writes
  *    nothing. Always run it first.
@@ -33,7 +41,11 @@
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { connectPostgres } from '../db/postgres';
-import { recordAccountErasureRequest } from '../db/accountErasures/accountErasureRepository';
+import {
+  findUnfinishedAccountErasures,
+  recordAccountErasureRequest,
+  setAccountErasureUsername,
+} from '../db/accountErasures/accountErasureRepository';
 import {
   previewAccountErasure,
   processAccountErasure,
@@ -84,6 +96,24 @@ export async function runOperatorErasure(options: EraseOptions): Promise<Record<
     return { dryRun: true, oxyState: state, federated: options.username !== null, preview };
   }
 
+  const eventIds = await eventsToRun(options, state);
+  const runs: Array<Record<string, unknown>> = [];
+  for (const eventId of eventIds) {
+    if (options.username) await setAccountErasureUsername(eventId, options.username);
+    runs.push({ eventId, ...(await processAccountErasure(eventId, { operator: true })) });
+  }
+  return { dryRun: false, oxyState: state, ...runs[0], ...(runs.length > 1 ? { runs } : {}) };
+}
+
+/**
+ * The ledger rows a live run runs: every unfinished erasure of the account (to
+ * resume one the automatic retries gave up on), else the operator's own row,
+ * recorded now (a re-run finds the same one).
+ */
+async function eventsToRun(options: EraseOptions, state: OxyAccountState): Promise<string[]> {
+  const unfinished = await findUnfinishedAccountErasures(options.oxyUserId);
+  if (unfinished.length > 0) return unfinished.map((row) => row.eventId);
+
   const eventId = `operator:${options.oxyUserId}`;
   await recordAccountErasureRequest({
     eventId,
@@ -94,8 +124,7 @@ export async function runOperatorErasure(options: EraseOptions): Promise<Record<
     retained: state === 'archived',
     username: options.username,
   });
-  const outcome = await processAccountErasure(eventId);
-  return { dryRun: false, oxyState: state, eventId, ...outcome };
+  return [eventId];
 }
 
 async function main(): Promise<void> {

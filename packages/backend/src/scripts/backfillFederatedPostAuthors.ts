@@ -112,7 +112,11 @@ import { assertSafePublicUrl } from '@oxy.so/core/server';
 import { buildAuthorship } from '../utils/postAuthorship';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
-import { DeletionPreflightError, assertPostsSafeToDelete } from './lib/adminDeletionPreflight';
+import {
+  DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
+  assertPostsSafeToDelete,
+} from './lib/adminDeletionPreflight';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 /**
@@ -311,14 +315,19 @@ async function processOrphan(orphan: OrphanRow): Promise<keyof Omit<Counters, 's
     // actor URI to resolve here (a gone object yields none), so the post is dead.
     if (!DELETE_GONE) return 'gone';
     if (!APPLY) return 'deleteCandidates';
-    await assertPostsSafeToDelete(`backfillFederatedPostAuthors:${orphan.id}`, [
-      {
-        id: orphan.id,
-        uris: [orphan.federation?.activityId, orphan.federation?.url].filter(
-          (value): value is string => typeof value === 'string' && value.length > 0,
-        ),
-      },
-    ]);
+    await assertPostsSafeToDelete(
+      `backfillFederatedPostAuthors:${orphan.id}`,
+      [
+        {
+          id: orphan.id,
+          uris: [orphan.federation?.activityId, orphan.federation?.url].filter(
+            (value): value is string => typeof value === 'string' && value.length > 0,
+          ),
+        },
+      ],
+      // What only describes this post cascades with it.
+      { removedByCascade: POST_DESCRIPTION_REFERENCES },
+    );
     await deletePostRecord(orphan.id, undefined);
     return 'deleted';
   }

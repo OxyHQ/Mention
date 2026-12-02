@@ -1,4 +1,4 @@
-import { and, eq, sql, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { postMatchesFederatedObjectSql } from '../shared/upstreamPostKey';
 import { logger } from '../../utils/logger';
 import { getDb } from '../../db/postgres';
@@ -275,7 +275,8 @@ function getSignedFetch(): SignedFetch {
 
 /**
  * Sign a GET request using the instance actor key pair (managed by Oxy) and
- * perform it under the SSRF-safe contract.
+ * perform it under the SSRF-safe contract. `once` sends exactly one request: for
+ * a caller that budgets its requests.
  *
  * The signing + per-hop re-signing redirect policy lives in `@oxy.so/federation`
  * (`createSignedFetch`); Mention supplies the private-key custody (`signViaOxy`,
@@ -292,12 +293,15 @@ function getSignedFetch(): SignedFetch {
 export function signedFetch(
   url: string,
   accept: string,
-  init: SignedFetchInit = {},
+  init: SignedFetchInit & { once?: boolean } = {},
 ): Promise<Response> {
-  return withActivityPubDeadline(
-    (signal) => getSignedFetch()(url, accept, { ...init, signal }),
-    init.signal,
-  );
+  const { once, ...request } = init;
+  return withActivityPubDeadline(async (signal) => {
+    // The engine repeats an instance-signed request unsigned on a 5xx, and never
+    // one whose key was named.
+    const keyId = once ? await getInstanceKeyId() : request.keyId;
+    return getSignedFetch()(url, accept, { ...request, ...(keyId ? { keyId } : {}), signal });
+  }, init.signal);
 }
 
 /**
@@ -1032,4 +1036,19 @@ export async function resolvePostIdFromNoteUrl(noteUrl: string): Promise<string 
  */
 export function activityIdUnderActor(actorUri: string): SQL {
   return sql`starts_with(${posts.federationActivityId}, ${`${actorUri}/`})`;
+}
+
+/**
+ * "A post of this actor stored with NO actor URI" (a legacy import): its activity
+ * id lives under the actor's own path. Undefined for an actor at a host's root,
+ * whose path would claim every post on that host.
+ *
+ * `starts_with` drives no index on `posts`: use it only to narrow rows another
+ * predicate selects by index (the object id, or the author).
+ */
+export function actorlessPostOfActorSql(actorUri: string): SQL | undefined {
+  if (!URL.canParse(actorUri) || new URL(actorUri).pathname.replace(/\/+$/, '') === '') {
+    return undefined;
+  }
+  return and(isNull(posts.federationActorUri), activityIdUnderActor(actorUri));
 }

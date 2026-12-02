@@ -13,12 +13,17 @@ import {
   accountListMembers,
   accountLists,
 } from '../db/schema/lists';
+import {
+  ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH,
+  ACCOUNT_LIST_MAX_TITLE_LENGTH,
+} from '@mention/shared-types';
 import { accountListSearchPredicate } from '../utils/searchPredicates';
 import { posts } from '../db/schema/posts';
 import { findPostRecords } from '../db/posts/postRepository';
 import { chronoCursorSql, chronoOrderBy } from '../mtn/feed/CursorBuilder';
 import { encodeChronoCursor } from '../utils/chronoCursor';
 import { feedController } from '../controllers/feed.controller';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { endorsementSignalService } from '../services/feed/EndorsementSignalService';
 import { canViewList } from '../services/accounts/listAccess';
 import { logger } from '../utils/logger';
@@ -64,9 +69,9 @@ const MAX_LIST_PAGE_SIZE = 100;
  * four-character string `"null"` over a real title, and `title: ''` wrote an
  * empty one the POST refuses.
  *
- * NO length cap is imposed. The columns are unbounded `text` and always have
- * been; capping them here would refuse rows that already exist, which is a
- * different decision from refusing a value that was never a title.
+ * Both texts are length-capped here: the columns are unbounded `text`, and the
+ * search index folds them on every write. A row stored before the cap keeps its
+ * text until its owner edits that field.
  *
  * `isPublic` is a real `z.boolean()`, not `z.unknown()` plus `!!isPublic` at the
  * write site: truthiness is total over any JSON value, which is exactly the
@@ -80,9 +85,22 @@ const MAX_LIST_PAGE_SIZE = 100;
  * over any JSON value and, unlike a boolean, there is no truthy/falsy value it
  * could silently misread the same way.
  */
+const TITLE_TOO_LONG = `title must be ${ACCOUNT_LIST_MAX_TITLE_LENGTH} characters or less`;
+
+const listDescriptionSchema = z
+  .string('description must be a string')
+  .max(
+    ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH,
+    `description must be ${ACCOUNT_LIST_MAX_DESCRIPTION_LENGTH} characters or less`,
+  )
+  .nullish();
+
 const createListSchema = z.object({
-  title: z.string('Title is required').min(1, 'Title is required'),
-  description: z.string('description must be a string').nullish(),
+  title: z
+    .string('Title is required')
+    .min(1, 'Title is required')
+    .max(ACCOUNT_LIST_MAX_TITLE_LENGTH, TITLE_TOO_LONG),
+  description: listDescriptionSchema,
   isPublic: z.boolean('isPublic must be a boolean').optional(),
   memberOxyUserIds: z.unknown().optional(),
 });
@@ -92,8 +110,9 @@ const updateListSchema = z.object({
   title: z
     .string('title must be a non-empty string')
     .min(1, 'title must be a non-empty string')
+    .max(ACCOUNT_LIST_MAX_TITLE_LENGTH, TITLE_TOO_LONG)
     .optional(),
-  description: z.string('description must be a string').nullish(),
+  description: listDescriptionSchema,
   isPublic: z.boolean('isPublic must be a boolean').optional(),
   memberOxyUserIds: z.unknown().optional(),
 });
@@ -399,11 +418,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     //
     // Dropping it for searches was considered and measured, then rejected. The
     // count used to be expensive for the same reason the page query was: an
-    // `ILIKE '%…%'` with no index that could serve it. But
-    // `account_lists_search_trgm_gin` fixes the CAUSE — measured on 120k rows,
-    // the same count went from 54ms (sequential scan) to 0.21ms for a selective
-    // term — so removing `total` would have been a contract change buying
-    // something the index already bought.
+    // `ILIKE '%…%'` with no index that could serve it. But a trigram index
+    // (`account_lists_search_fold_trgm_gin`) fixes the CAUSE — measured on 120k
+    // rows with its unfolded predecessor, the same count went from 54ms
+    // (sequential scan) to 0.21ms for a selective term — so removing `total`
+    // would have been a contract change buying something the index already
+    // bought.
     //
     // It now shares a round trip with the page, so it adds wall clock only if
     // it is slower than the page query itself. Serially, its cost was added to
@@ -576,16 +596,18 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
 
     if (respondToFailure(res, outcome)) return;
 
-    if (replacesMembers) {
-      syncListMembershipChange(
-        outcome.list.id,
-        outcome.list.ownerOxyUserId,
-        outcome.previousMemberIds,
-        outcome.memberIds,
-      );
-    } else {
-      syncListEndorsements(outcome.list.id);
-    }
+    // Only a public list endorses its members, so the endorsed set after the edit
+    // is the member list when public and empty when private. The set BEFORE it is
+    // every previous member, even on a list that was already private: until
+    // #2157 a private list endorsed like a public one, and those edges are still
+    // in Oxy. A replaced member is retracted either way (a remove for an edge
+    // that never existed is a no-op), exactly as `DELETE /:id/members` does.
+    syncListMembershipChange(
+      outcome.list.id,
+      outcome.list.ownerOxyUserId,
+      outcome.previousMemberIds,
+      outcome.list.isPublic ? outcome.memberIds : [],
+    );
     res.json(serializeList(outcome.list, outcome.memberIds));
   } catch (error) {
     logger.error('[Lists] Failed to update list', {
@@ -620,7 +642,12 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
       const members = await loadMembersByList(tx, [existing.id]);
       await tx.delete(accountLists).where(eq(accountLists.id, existing.id));
       const memberIds = members.get(existing.id) ?? [];
-      return { kind: 'ok', list: existing, previousMemberIds: memberIds, memberIds };
+      return {
+        kind: 'ok',
+        list: existing,
+        previousMemberIds: memberIds,
+        memberIds,
+      };
     });
 
     if (respondToFailure(res, outcome)) return;
@@ -680,7 +707,12 @@ router.post('/:id/members', async (req: AuthRequest, res: Response) => {
           })),
         );
       }
-      return { kind: 'ok', list: existing, previousMemberIds, memberIds };
+      return {
+        kind: 'ok',
+        list: existing,
+        previousMemberIds,
+        memberIds,
+      };
     });
 
     if (respondToFailure(res, outcome)) return;
@@ -733,7 +765,12 @@ router.delete('/:id/members', async (req: AuthRequest, res: Response) => {
             ),
           );
       }
-      return { kind: 'ok', list: existing, previousMemberIds, memberIds };
+      return {
+        kind: 'ok',
+        list: existing,
+        previousMemberIds,
+        memberIds,
+      };
     });
 
     if (respondToFailure(res, outcome)) return;
@@ -804,11 +841,17 @@ router.get('/:id/timeline', ...timelineRateLimiters, async (req: AuthRequest, re
     const toReturn = hasMore ? docs.slice(0, limit) : docs;
     const anchor = hasMore ? toReturn[limit - 1] : undefined;
     const nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
-    const transformed = await feedController.transformPostsWithProfiles(
-      toReturn,
-      userId,
-      createScopedOxyClient(req),
-      { safetyRequester: safetyRequesterFor(req), rethrow: true },
+    const transformed = await withholdSensitivePosts(
+      await feedController.transformPostsWithProfiles(
+        toReturn,
+        userId,
+        createScopedOxyClient(req),
+        {
+          safetyRequester: safetyRequesterFor(req),
+          rethrow: true,
+        },
+      ),
+      { viewerId: userId },
     );
     // Date lives on the hydrated post's `metadata` (HydratedPost has no top-level
     // `date`); the previous `p.date` read was always undefined under the loose cast.

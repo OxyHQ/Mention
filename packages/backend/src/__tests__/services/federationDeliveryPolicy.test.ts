@@ -161,4 +161,81 @@ describe('persisted-resource federation authorization', () => {
     );
     expect(mocks.mayFederate).not.toHaveBeenCalled();
   });
+
+  // Written out here, not read from the module under test: these are the values
+  // the two published engine versions put in a queued activity.
+  const terms33 = {
+    alsoKnownAs: { '@id': 'as:alsoKnownAs', '@type': '@id' },
+    sensitive: 'as:sensitive',
+    toot: 'http://joinmastodon.org/ns#',
+    votersCount: 'toot:votersCount',
+    misskey: 'https://misskey-hub.net/ns#',
+    fedibird: 'http://fedibird.com/ns#',
+    quote: { '@id': 'https://w3id.org/fep/044f#quote', '@type': '@id' },
+    quoteUri: { '@id': 'fedibird:quoteUri', '@type': '@id' },
+    quoteUrl: { '@id': 'as:quoteUrl', '@type': '@id' },
+    _misskey_quote: { '@id': 'misskey:_misskey_quote', '@type': '@id' },
+    Link: 'as:Link',
+  };
+  const published = (terms: Record<string, unknown>) => [
+    'https://www.w3.org/ns/activitystreams',
+    'https://w3id.org/security/v1',
+    terms,
+  ];
+  const context33 = published(terms33);
+  // The queue holds the value as built, so the key order is part of it.
+  const { alsoKnownAs, ...laterTerms33 } = terms33;
+  const context34 = published({
+    alsoKnownAs,
+    movedTo: { '@id': 'as:movedTo', '@type': '@id' },
+    ...laterTerms33,
+  });
+  const queuedUndo = (context: unknown) => ({
+    '@context': context,
+    id: `${actor}/follows/1/undo`,
+    type: 'Undo',
+    actor,
+    object: { id: `${actor}/follows/1`, type: 'Follow', actor, object: note },
+  });
+
+  it.each([
+    ['3.3.0', context33],
+    ['3.4.0', context34],
+  ])('delivers a queued activity built with the %s context', async (_version, context) => {
+    mocks.mayFederate.mockResolvedValue(false);
+    expect(await authorize(queuedUndo(context))).toBe(true);
+  });
+
+  it('refuses a context the engine does not emit', async () => {
+    mocks.mayFederate.mockResolvedValue(false);
+    const [as, security] = context34;
+    for (const context of [
+      published({ ...terms33, extra: 'as:extra' }),
+      published({ ...terms33, sensitive: 'as:other' }),
+      [security, as, terms33],
+    ]) {
+      expect(await authorize(queuedUndo(context))).toBe(false);
+    }
+  });
+
+  // A dependency bump that changes the context must list the new value, and keep
+  // the old one while queued activities built with it remain.
+  it('lists the context of the installed engine', () => {
+    expect([context33, context34]).toContainEqual(AP_CONTEXT);
+  });
+
+  // The upgrade to the 3.4.0 engine: what the 3.3.0 release left queued is no
+  // longer the installed context, and is delivered all the same.
+  it('delivers what the 3.3.0 release queued, on the 3.4.0 engine', async () => {
+    expect(AP_CONTEXT).toEqual(context34);
+    const follow = { id: `${actor}/follows/1`, type: 'Follow', actor, object: note };
+    const envelope = { '@context': context33, actor };
+    for (const activity of [
+      queuedUndo(context33),
+      { ...envelope, id: `${note}/delete`, type: 'Delete', object: note },
+      { ...envelope, id: `${actor}/accepts/1`, type: 'Accept', object: follow },
+    ]) {
+      expect(await authorize(activity)).toBe(true);
+    }
+  });
 });

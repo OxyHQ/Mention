@@ -601,6 +601,17 @@ describe('createApp', () => {
     expect(response.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
   });
 
+  it('keeps window.opener for its own popups so the Oxy bridge can answer (oxy#2368)', async () => {
+    // `same-origin` (helmet's default) severed the bridge popup's opener, so
+    // sign-in never reached the browser's shared Oxy device.
+    const { createApp } = await import('../app');
+    const response = await request(createApp(createDependencies()))
+      .get('/plus')
+      .set('Host', 'mention.earth')
+      .expect(200);
+    expect(response.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+  });
+
   it('allows Peable checkout and hosted card fields on the actual apex document', async () => {
     const { createApp } = await import('../app');
     const response = await request(createApp(createDependencies()))
@@ -630,6 +641,60 @@ describe('createApp', () => {
       expect(sources(directive)).not.toContain('https:');
       expect(sources(directive)).not.toContain('https://*.stripe.com');
     }
+  });
+
+  it('lets a page reach the alias API origin and its socket beside the API origin', async () => {
+    const { createApp } = await import('../app');
+    const connectSources = async (deps: CreateAppDependencies) => {
+      const response = await request(createApp(deps))
+        .get('/plus')
+        .set('Host', 'mention.earth')
+        .expect(200);
+      return String(response.headers['content-security-policy'])
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith('connect-src '))
+        ?.split(/\s+/)
+        .slice(1);
+    };
+
+    // One policy for every host: the header is not chosen by the request's Host.
+    const deps = createDependencies();
+    deps.apiAliasOrigins = ['https://api.mention.org'];
+    const withAlias = await connectSources(deps);
+    for (const origin of [
+      'https://api.mention.earth',
+      'wss://api.mention.earth',
+      'https://api.mention.org',
+      'wss://api.mention.org',
+    ]) {
+      expect(withAlias).toContain(origin);
+    }
+
+    // No aliases: exactly the API origin and its socket, as before.
+    const without = await connectSources(createDependencies());
+    expect(without).toContain('https://api.mention.earth');
+    expect(without).toContain('wss://api.mention.earth');
+    expect(
+      without?.some((source) => {
+        try {
+          const { hostname } = new URL(source);
+          return hostname === 'mention.org' || hostname.endsWith('.mention.org');
+        } catch {
+          return false;
+        }
+      }),
+    ).toBe(false);
+  });
+
+  it('serves the production config with the mention.org API alias', async () => {
+    const { config } = await import('../config');
+    expect(config.web.apiAliasOrigins).toEqual(['https://api.mention.org']);
+    expect(config.web.aliasOrigins).toEqual(['https://mention.org']);
+    expect(config.federation.webfingerAliasDomains).toEqual(['mention.org']);
+    // The canonical identity is untouched.
+    expect(config.web.origin).toBe('https://mention.earth');
+    expect(config.federation.domain).toBe('mention.earth');
   });
 
   it('allows the embedded Alia client to reach only its exact API origin', async () => {

@@ -17,7 +17,7 @@
  * `<> true` should be visible where the query is.
  */
 
-import { and, asc, count, eq, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, lte, or, sql, type SQL } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { federationDeliveryQueue } from '../schema/federation';
@@ -130,10 +130,15 @@ export async function findDueDeliveries(
   return rows.map(assemble);
 }
 
-/** Pending deliveries not yet handed to BullMQ, oldest first — the startup drain. */
+/**
+ * Pending deliveries not yet handed to BullMQ, oldest first — the drain. `since`
+ * leaves out older rows, which bounds what the periodic drain reads: the index's
+ * second column is `next_attempt_at`.
+ */
 export async function findUnmigratedDeliveries(
   limit: number,
   db: DatabaseOrTransaction = getDb(),
+  since?: Date,
 ): Promise<FederationDeliveryRecord[]> {
   const rows = await db
     .select()
@@ -142,6 +147,7 @@ export async function findUnmigratedDeliveries(
       and(
         eq(federationDeliveryQueue.status, 'pending'),
         sql`${federationDeliveryQueue.migratedToBullmq} is not true`,
+        since ? gte(federationDeliveryQueue.nextAttemptAt, since) : undefined,
       ),
     )
     .orderBy(asc(federationDeliveryQueue.nextAttemptAt))
@@ -159,6 +165,18 @@ export async function markDeliveriesMigrated(
     .update(federationDeliveryQueue)
     .set({ migratedToBullmq: true, updatedAt: new Date() })
     .where(inArray(federationDeliveryQueue.id, [...ids]));
+}
+
+/**
+ * Remove rows the queue now holds. The enforced drain's alternative to marking
+ * them, so the rows it reads do not accumulate.
+ */
+export async function deleteMigratedDeliveries(
+  ids: readonly string[],
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  if (ids.length === 0) return;
+  await db.delete(federationDeliveryQueue).where(inArray(federationDeliveryQueue.id, [...ids]));
 }
 
 /**

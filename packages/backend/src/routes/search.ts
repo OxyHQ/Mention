@@ -8,6 +8,7 @@ import { QUERY_CANCELED, sqlStateOf } from '@oxy.so/db';
 import { posts } from '../db/schema/posts';
 import { postAuthorships, postMedia, postMentions } from '../db/schema/postContent';
 import { findPostSearchPage } from '../services/search/postSearch';
+import { orderSearchPage } from '../services/quality/consume/search';
 import { collectReadable } from '../services/webshell/readablePage';
 import { logger } from '../utils/logger';
 import { postHydrationService } from '../services/posts/PostHydrationService';
@@ -20,7 +21,7 @@ import { PostVisibility } from '@mention/shared-types';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../utils/chronoCursor';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl } from '../connectors/shared/url';
-import { discoverySafeSql } from '../mtn/feed/feedSafety';
+import { discoverySafeSql, showsSensitivePost, viewersPostSql } from '../mtn/feed/feedSafety';
 import { notCollapsedCrosspostSql } from '../utils/feedQueryBuilder';
 import {
   loadMuteWords,
@@ -296,7 +297,11 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // viewer's page is filled with results they can actually see. Same clause the
       // ranked/discovery feeds use — `mtn/feed/feedSafety` is the one definition of
       // "sensitive", never re-implemented here.
-      if (!showSensitiveContent) conditions.push(discoverySafeSql());
+      // Their own posts are never among what is excluded.
+      if (!showSensitiveContent) {
+        const safe = discoverySafeSql();
+        conditions.push(currentUserId ? sql`(${safe} or ${viewersPostSql(currentUserId)})` : safe);
+      }
 
       // --- Operator-based filters ---
 
@@ -497,6 +502,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         // thing on both surfaces.
         return hydrated.filter(
           (post) =>
+            // The query above reads each row's own flags; a quote's or a boost's
+            // embedded post is only known once hydrated.
+            (showSensitiveContent || !showsSensitivePost(post, { viewerId: currentUserId })) &&
             !isMutedSubject(
               compiledMuteWords,
               {
@@ -517,7 +525,14 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       const hasMoreResults = entries.length > limitNum;
       const page = entries.slice(0, limitNum);
       const anchor = hasMoreResults ? page[page.length - 1]?.row : undefined;
-      results.posts = page.map((entry) => entry.item);
+      // After the cursor is chosen: this only reorders the page, never trims it.
+      results.posts = [
+        ...(await orderSearchPage(
+          page.map((entry) => entry.item),
+          operators,
+          { id: currentUserId, oxyClient: scopedOxyClient },
+        )),
+      ];
       results.hasMore = hasMoreResults;
       results.nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
     }

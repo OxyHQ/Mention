@@ -1,4 +1,8 @@
 import { EXPLORE_RANKING_VERSION } from '../feed/CursorBuilder';
+import {
+  previousRecommendationCacheNamespace,
+  recommendationCacheNamespace,
+} from '../feed/recommendation/policy';
 import { eligibleActivitySubscriptionAuthors } from '../../services/notifications/activitySubscriptionInterest';
 import { ApiError, respondWithApiError } from '../../utils/error';
 import { canSeeUnratedMaterial } from '../../services/moderation/contentAccessBatcher';
@@ -14,7 +18,6 @@ import type { Response } from 'express';
 import { isValidFeedDescriptor, MtnConfig, parseFeedDescriptor } from '@mention/shared-types';
 import type {
   FeedDescriptor,
-  FeedPostSlice,
   FeedPostViewCounts,
   HydratedPost,
   SlicedFeedResponse,
@@ -30,7 +33,11 @@ import { forYouUsesSocialProof } from '../feed/definitions/presets';
 import { feedEngine } from '../feed/engine/FeedEngine';
 import type { FeedEngineContext } from '../feed/engine/types';
 import { loadViewerFeedContext, resolveViewerBaseLanguages } from '../feed/feedContext';
-import { languageLadder, requestLanguageCandidates } from '../../utils/viewerLanguage';
+import {
+  languageLadder,
+  requestLanguageCandidates,
+  type RequestLanguages,
+} from '../../utils/viewerLanguage';
 import { resolveDiscoveryGateBucket } from '../feed/discoveryGateExperiment';
 import { FeedGeneratorFeed } from '../feed/feeds/FeedGeneratorFeed';
 import type { FeedAPI } from '../feed/FeedAPI';
@@ -46,6 +53,7 @@ import { UserPrivacyManager } from '../UserPrivacyManager';
 import { trackFeedInteractions } from '../feed/FeedInteractionTracker';
 import { parseFeedInteractionBatch } from '../feed/interactionTelemetry';
 import { federatedProfileSync } from '../../connectors/federatedProfileSync';
+import { type ProfileViewer, profileViewerOf } from '../../connectors/profileViewAdmission';
 import { ownerHasProfileAffectingLane } from '../../services/feed/laneVisibility';
 import { logger } from '../../utils/logger';
 import { recordFeedFailure } from '../feed/feedMetrics';
@@ -64,7 +72,9 @@ import {
   type HydrationRevisions,
 } from '../../services/posts/hydrationRevisions';
 import { loadMuteWords } from '../../services/moderation/safety/viewerSafety';
-import { assignThreadState } from '../../services/posts/ThreadSlicingService';
+import { canRequestReadPost } from '../../services/posts/access/postReadAccess';
+import { dropSliceItems } from '../feed/sliceItems';
+import { showsSensitivePost } from '../feed/feedSafety';
 
 /**
  * Re-derive the flat `items` mirror from `slices`.
@@ -83,20 +93,6 @@ function syncFlattenedItemsWithSlices(
 }
 
 /**
- * Which item in a slice is the post the feed actually SELECTED, as opposed to
- * the context stitched around it.
- *
- * - `replyContext` slices are `[parent, reply]` (or `[reply]`) — the reply is the
- *   candidate, the parent was only prepended to give it context.
- * - Every other shape anchors on `items[0]`: a single-post slice is its own
- *   subject, and a `selfThread` is `[root, …continuations]`, all by the same
- *   author, so anchor and continuations stand or fall together anyway.
- */
-function sliceSubjectIndex(slice: FeedPostSlice): number {
-  return slice.reason?.type === 'replyContext' ? slice.items.length - 1 : 0;
-}
-
-/**
  * Drop every post by an author the viewer blocked or muted, from BOTH
  * representations of the response.
  *
@@ -105,10 +101,8 @@ function sliceSubjectIndex(slice: FeedPostSlice): number {
  * which one the feed produced — NOT on doing both and then re-flattening, which
  * emptied every flat feed and simultaneously undid the item-level pass.
  *
- * Within a slice the judgement differs by role:
- * - the SUBJECT post is excluded → the whole slice goes. It is the only reason
- *   the slice was in the page; serving its leftover context alone would inject a
- *   post the feed never selected, rendered as if it were a top-level item.
+ * Within a slice the judgement differs by role ({@link dropSliceItems}):
+ * - the SUBJECT post is excluded → the whole slice goes.
  * - a CONTEXT post is excluded (a `replyContext` parent by a muted author, the
  *   only mixed-author shape we build) → drop just that item and keep the reply.
  *   Blocking or muting someone means "hide their posts", not "hide everyone who
@@ -132,25 +126,7 @@ function excludeAuthorsFromResponse(
     return;
   }
 
-  const kept: FeedPostSlice[] = [];
-  for (const slice of response.slices) {
-    const items = slice.items ?? [];
-    const subject = items[sliceSubjectIndex(slice)];
-    if (!subject || isExcluded(subject.post)) continue;
-
-    const survivors = items.filter((item) => !isExcluded(item.post));
-    if (survivors.length === items.length) {
-      kept.push(slice);
-      continue;
-    }
-    kept.push({
-      ...slice,
-      _sliceKey: survivors.map((item) => item.post.id).join('+'),
-      items: assignThreadState(survivors),
-    });
-  }
-
-  response.slices = kept;
+  response.slices = dropSliceItems(response.slices, isExcluded);
   syncFlattenedItemsWithSlices(response);
 }
 
@@ -277,6 +253,30 @@ function resolveLegacyFeed(descriptor: FeedDescriptor): FeedAPI | null {
 const ANON_FEED_CACHE_NAMESPACE = 'mtn:quote-v2';
 
 /**
+ * A first page kept under the previous recommendation rules, without its
+ * continuation: that cursor's session is bound to those rules and would answer
+ * 410. Fail-soft, since a live build is the ordinary answer.
+ */
+async function readPreviousRulesPage(key: string, requestLanguages: RequestLanguages) {
+  try {
+    return await anonFeedCache.readStale(key, requestLanguages, { withoutContinuation: true });
+  } catch (error) {
+    logger.warn('[MtnFeedController] Previous anonymous page unreadable', error);
+    return null;
+  }
+}
+
+/** The author whose profile's FIRST page this request is, or undefined for any other page. */
+function firstAuthorPageOf(
+  descriptor: FeedDescriptor,
+  cursor: string | undefined,
+): string | undefined {
+  if (cursor) return undefined;
+  const { source, params } = parseFeedDescriptor(descriptor);
+  return source === 'author' ? params[0] || undefined : undefined;
+}
+
+/**
  * An author feed served EMPTY on its FIRST page is how a federated profile gets
  * discovered: nobody has imported that actor's posts yet. Hand the author to the
  * federation layer, which syncs their outbox in the background and tells us
@@ -301,21 +301,19 @@ const ANON_FEED_CACHE_NAMESPACE = 'mtn:quote-v2';
 async function resolveAuthorFeedPending(
   descriptor: FeedDescriptor,
   cursor: string | undefined,
-  response: SlicedFeedResponse,
+  foundPosts: number,
+  viewer: ProfileViewer,
 ): Promise<boolean> {
-  if (cursor) return false;
-  const { source, params } = parseFeedDescriptor(descriptor);
-  if (source !== 'author') return false;
-  const authorId = params[0];
+  const authorId = firstAuthorPageOf(descriptor, cursor);
   if (!authorId) return false;
-  if (response.items.length > 0) {
+  if (foundPosts > 0) {
     // A profile that already has posts is refreshed in the background, so an
     // account nobody follows does not stay frozen at its first import.
-    federatedProfileSync.refreshOnProfileView(authorId);
+    federatedProfileSync.refreshOnProfileView(authorId, viewer);
     return false;
   }
   if (await ownerHasProfileAffectingLane(authorId)) return false;
-  return federatedProfileSync.syncOnProfileView(authorId);
+  return federatedProfileSync.syncOnProfileView(authorId, viewer);
 }
 
 function parseVideoFeedFilters(
@@ -381,7 +379,22 @@ class MtnFeedController {
         ),
         MtnConfig.feed.maxLimit,
       );
-      const videoFilters = parseVideoFeedFilters(descriptor, req.query);
+      const requestedVideoFilters = parseVideoFeedFilters(descriptor, req.query);
+      const relatedTo = queryString(req.query.relatedTo)?.trim();
+      if (
+        req.query.relatedTo !== undefined &&
+        (!relatedTo ||
+          relatedTo.length > 128 ||
+          descriptor !== 'videos' ||
+          req.query.cursor !== undefined ||
+          (requestedVideoFilters?.orientation && requestedVideoFilters.orientation !== 'landscape'))
+      ) {
+        reply(400, { success: false, error: 'Invalid related video request' });
+        return;
+      }
+      const videoFilters: FeedEngineContext['videoFilters'] = relatedTo
+        ? { ...requestedVideoFilters, orientation: 'landscape', relatedTo }
+        : requestedVideoFilters;
 
       const currentUserId = req.user?.id;
 
@@ -403,36 +416,51 @@ class MtnFeedController {
       // namespaced so it never collides with the legacy controller's
       // differently-shaped cache. Fail-soft: a miss/error falls straight through to
       // a live build. Authenticated feeds are personalized and must never be cached.
-      const anonCacheKey = !currentUserId
-        ? anonFeedCache.buildKey({
-            // Keep cached pages from bypassing the Explore score-version
-            // cutover or Media's new primary-ranked anonymous first page.
-            namespace:
-              descriptor === 'explore'
-                ? `${ANON_FEED_CACHE_NAMESPACE}:explore-v${EXPLORE_RANKING_VERSION}`
-                : descriptor === 'media'
-                  ? `${ANON_FEED_CACHE_NAMESPACE}:media-v2`
-                  : ANON_FEED_CACHE_NAMESPACE,
-            type: descriptor,
-            limit,
-            cursor,
-            languages: resolveViewerBaseLanguages([], requestLanguageTags),
-            ...(videoFilters ? { filters: videoFilters as Record<string, unknown> } : {}),
-          })
-        : undefined;
+      // The part of the keyspace that predates the recommendation rules' own
+      // suffix: keep cached pages from bypassing the Explore score-version cutover
+      // or Media's new primary-ranked anonymous first page.
+      const anonNamespace =
+        descriptor === 'explore'
+          ? `${ANON_FEED_CACHE_NAMESPACE}:explore-v${EXPLORE_RANKING_VERSION}`
+          : descriptor === 'media'
+            ? `${ANON_FEED_CACHE_NAMESPACE}:media-v2`
+            : ANON_FEED_CACHE_NAMESPACE;
+      const anonKeyIn = (namespace: string): string =>
+        anonFeedCache.buildKey({
+          namespace,
+          type: descriptor,
+          limit,
+          cursor,
+          languages: resolveViewerBaseLanguages([], requestLanguageTags),
+          ...(videoFilters ? { filters: videoFilters as Record<string, unknown> } : {}),
+        });
+      // Contextual pages depend on the anchor's current read permissions and
+      // classification. Leave anonymous shared caching to the catalog pages.
+      const anonCacheKey =
+        !currentUserId && !relatedTo
+          ? anonKeyIn(recommendationCacheNamespace(descriptor, anonNamespace))
+          : undefined;
       if (anonCacheKey) {
         const cached = await anonFeedCache.read(
           anonCacheKey,
           requestLanguages,
           anonFreshMsFor(descriptor),
         );
-        if (cached) {
-          res.json({ success: true, data: cached });
+        if (cached?.freshness === 'fresh') {
+          res.json({ success: true, data: cached.page });
           return;
         }
         // Past freshness but still kept: answer with it NOW and let one request
         // rebuild it. Nobody waits for a build, and nobody builds a second copy.
-        const stale = await anonFeedCache.readStale(anonCacheKey, requestLanguages);
+        let stale = cached?.page ?? null;
+        // Just after a rule change nothing is kept under the current rules yet:
+        // the previous first page stands in while this request builds one.
+        const previousNamespace = cursor
+          ? undefined
+          : previousRecommendationCacheNamespace(descriptor, anonNamespace);
+        if (!stale && previousNamespace) {
+          stale = await readPreviousRulesPage(anonKeyIn(previousNamespace), requestLanguages);
+        }
         if (stale) {
           res.json({ success: true, data: stale });
           servedStale = true;
@@ -469,6 +497,18 @@ class MtnFeedController {
       // blocks it throws, because a feed served without them could show a
       // blocked author.
       const feedSource = parseFeedDescriptor(descriptor).source;
+      const requestedSort = queryString(req.query.sort);
+      if (
+        feedSource === 'following' &&
+        requestedSort !== undefined &&
+        requestedSort !== 'chronological' &&
+        requestedSort !== 'relevance'
+      ) {
+        reply(400, { success: false, error: 'Invalid Following sort' });
+        return;
+      }
+      // Protected accounts land on chronological Following instead of ranked Home.
+      const { feedProfile } = protectionsFor(ageBandOf(req.user));
       const requestOxyClient = createScopedOxyClient(req);
       // Viewer-private endpoints (blocks/restrictions) must use ONLY the
       // authenticated request client. Graph reads retain the existing singleton
@@ -492,11 +532,6 @@ class MtnFeedController {
       // never rejects (soft-fails to `[]`), so leaving it un-awaited on a blank page
       // cannot surface an unhandled rejection.
       const muteWordsPromise = loadMuteWords(currentUserId);
-      // The seen set the engine excludes on ranked feeds, started here for the
-      // same reason. Never rejects (Redis failures fall back to memory).
-      const seenPostIdsPrefetch = currentUserId
-        ? feedSeenPostsService.getSeenPostIds(currentUserId)
-        : undefined;
 
       // The viewer's accepted OUTBOUND federated follows, read ONCE and handed to
       // both consumers as the same pending read: the feed context merges it into
@@ -521,19 +556,38 @@ class MtnFeedController {
           })
         : undefined;
 
-      const [privacyState, context, mutualIds, fofIds] = await Promise.all([
+      const contextRead = loadViewerFeedContext(
+        currentUserId,
+        feedOxyClient,
+        acceptedOutboundFollowUris,
+        requestLanguageTags,
+        { activitySubscriptions: feedSource === 'for_you' },
+      );
+      const definitionRead = (async () => {
+        const storedSort =
+          feedSource === 'following' && requestedSort === undefined
+            ? (await contextRead).feedSettings?.following?.sort
+            : undefined;
+        const followingSort: 'relevance' | 'chronological' =
+          (requestedSort ?? storedSort) === 'relevance' ? 'relevance' : 'chronological';
+        const resolveContext = { currentUserId, followingSort, feedProfile };
+        const definition = await resolveDefinition(descriptor, resolveContext);
+        // Only definitions that consume the seen set prefetch it. The hot ranked
+        // presets resolve without waiting for the viewer context.
+        const seenPostIdsPrefetch =
+          currentUserId && !relatedTo && definition?.execution?.seenPosts
+            ? feedSeenPostsService.getSeenPostIds(currentUserId)
+            : undefined;
+        return { definition, resolveContext, seenPostIdsPrefetch };
+      })();
+
+      const [privacyState, context, mutualIds, fofIds, resolved] = await Promise.all([
         currentUserId
           ? UserPrivacyManager.loadPrivacyState(currentUserId, {
               oxyClient: requestOxyClient,
             })
           : Promise.resolve(null),
-        loadViewerFeedContext(
-          currentUserId,
-          feedOxyClient,
-          acceptedOutboundFollowUris,
-          requestLanguageTags,
-          { activitySubscriptions: feedSource === 'for_you' },
-        ),
+        contextRead,
         // The Mutuals feed cannot be built without its set (503); For You only
         // widens its social proof with it, so a failed read there just omits it.
         needsMutuals && currentUserId
@@ -550,7 +604,9 @@ class MtnFeedController {
               throw graphUnavailable(error);
             })
           : Promise.resolve<string[] | null>(null),
+        definitionRead,
       ]);
+      const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
@@ -594,30 +650,8 @@ class MtnFeedController {
         }
       }
 
-      // Resolve the descriptor to a composable feed DEFINITION and run it through
-      // the engine. Custom feeds resolve via the viewer context (owner/visibility
-      // checked); `feedgen|uri` (external stub) is the only remaining legacy path.
-      const requestedSort = queryString(req.query.sort);
       if (
-        feedSource === 'following' &&
-        requestedSort !== undefined &&
-        requestedSort !== 'chronological' &&
-        requestedSort !== 'relevance'
-      ) {
-        reply(400, { success: false, error: 'Invalid Following sort' });
-        return;
-      }
-      const storedSort = context.feedSettings?.following?.sort;
-      const followingSort: 'relevance' | 'chronological' =
-        (requestedSort ?? storedSort) === 'relevance' ? 'relevance' : 'chronological';
-      // A minor's feed profile (oxy ADR 0068): nothing ranked by engagement.
-      // The band is on the user Oxy returned for this session; an account of
-      // unknown age has none and gets the standard profile.
-      const { feedProfile } = protectionsFor(ageBandOf(req.user));
-      const resolveContext = { ...context, followingSort, feedProfile };
-      const definition = await resolveDefinition(descriptor, resolveContext);
-      if (
-        definition === null &&
+        resolvedDefinition === null &&
         feedProfile === 'protected' &&
         (await isWithheldFromProtectedProfile(descriptor, resolveContext))
       ) {
@@ -629,9 +663,29 @@ class MtnFeedController {
         return;
       }
 
+      if (relatedTo && !(await canRequestReadPost(req, relatedTo))) {
+        reply(404, { success: false, error: 'Post not found' });
+        return;
+      }
+      const definition =
+        relatedTo && resolvedDefinition
+          ? {
+              ...resolvedDefinition,
+              execution: {
+                ...resolvedDefinition.execution,
+                anonymousRankedFirst: true,
+                popularFallback: undefined,
+                seenPosts: false,
+                sessionPagination: false,
+                threadGrouping: false,
+              },
+            }
+          : resolvedDefinition;
+
       if (context.socialGraphUnavailable && GRAPH_FEED_SOURCES.has(feedSource)) {
         throw graphUnavailable('following list unreadable');
       }
+      // The external generator stub is the only descriptor outside the engine.
       const feedApi = definition ? null : resolveLegacyFeed(descriptor);
       const runFeed = definition
         ? () => feedEngine.run(definition, context, { cursor, limit })
@@ -654,10 +708,32 @@ class MtnFeedController {
       } else {
         response = await runFeed();
       }
+      if (relatedTo) {
+        response.hasMore = false;
+        delete response.nextCursor;
+      }
+      // What the sources found, before this viewer's own rules narrow the page:
+      // a page those rules empty is not an author nobody has imported yet.
+      const foundPosts = response.items.length;
 
       // Filter out posts from blocked/muted users
       if (privacyState && privacyState.excludedUserIds.size > 0) {
         excludeAuthorsFromResponse(response, privacyState.excludedUserIds);
+      }
+
+      // The viewer's own sensitive-content opt-in, already resolved this request
+      // by `loadViewerFeedContext` (`context.showSensitiveContent`, read from
+      // `userSettings.privacy.showSensitiveContent`). `undefined` for any
+      // viewer/request path that never loaded it, and `!undefined` is `true`, so
+      // a missing preference fails CLOSED (sensitive content hidden).
+      const hideSensitive = !context.showSensitiveContent;
+      // A flat page (saved, likes, feedgen, the popular fallback) has no slices
+      // for the tuners to see, so its gate is applied to the items themselves.
+      if (hideSensitive && response.slices.length === 0) {
+        response.items = response.items.filter(
+          (post) => !showsSensitivePost(post, { viewerId: currentUserId }),
+        );
+        response.totalCount = response.items.length;
       }
 
       // Apply tuner pipeline
@@ -673,14 +749,7 @@ class MtnFeedController {
             muteWords,
             hideBoosts: false,
             hideReplies: false,
-            // The viewer's own sensitive-content opt-in, already resolved this
-            // request by `loadViewerFeedContext` (`context.showSensitiveContent`,
-            // read from `userSettings.privacy.showSensitiveContent`) — reused here
-            // rather than fetched again. `showSensitiveContent` is `undefined` for
-            // any viewer/request path that never loaded it, and `!undefined` is
-            // `true`, so a missing preference fails CLOSED (sensitive content
-            // hidden) rather than defaulting open.
-            hideSensitive: !context.showSensitiveContent,
+            hideSensitive,
           },
         });
         syncFlattenedItemsWithSlices(response);
@@ -690,10 +759,15 @@ class MtnFeedController {
       // imported yet — hand it to the federation layer (background sync) and
       // report `pending` so the client polls rather than showing an empty
       // profile. No-op for every other descriptor and for pages that have items.
-      const pending = await resolveAuthorFeedPending(descriptor, cursor, response);
+      const viewer = profileViewerOf(req);
+      const pending = await resolveAuthorFeedPending(descriptor, cursor, foundPosts, viewer);
       if (pending) {
         response.pending = true;
       }
+      // A crawler's view of an empty profile imports nothing, so its page is not
+      // kept for people: the next signed-out reader builds one and starts the import.
+      const crawlerEmptyProfile =
+        viewer.crawler && foundPosts === 0 && firstAuthorPageOf(descriptor, cursor) !== undefined;
 
       // Plan this page's recommendation-card placements. Pure, synchronous, and
       // I/O-free (it reads the already-truncated slices and the follow count the
@@ -739,7 +813,7 @@ class MtnFeedController {
       // resort, unless a clean one is already kept. While Oxy was unwell most
       // builds came out like this, nothing was ever kept, and every anonymous
       // reader waited for a build of their own.
-      if (anonCacheKey && !response.pending) {
+      if (anonCacheKey && !response.pending && !crawlerEmptyProfile) {
         const entry: AnonFeedEntry = {
           page: response,
           revisions: hydrationRevisions?.revisions ?? {},
@@ -837,7 +911,7 @@ class MtnFeedController {
       const viewCounts: FeedPostViewCounts = {};
       counts.forEach((count, index) => {
         const entry = parsed.interactions[index];
-        if (!entry || count === null) return;
+        if (entry?.event !== 'impression' || count === null) return;
         viewCounts[entry.postUri] = count;
       });
 

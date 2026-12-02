@@ -22,6 +22,7 @@ import { siteStructuredData } from '@mention/shared-types/seo';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { resolveMediaRef } from '../../utils/mediaResolver';
 import { config } from '../../config';
+import type { PrerenderPost } from './prerender';
 
 /** Normalized OG payload injected into a shell for one profile / post URL. */
 export interface OgData {
@@ -34,6 +35,12 @@ export interface OgData {
   imageType?: string;
   imageAlt?: string;
   url: string;
+  /**
+   * The `rel=canonical` target when it is not {@link url}: a federated post's
+   * page on its origin server, the page this one copies. `og:url` stays
+   * {@link url}, because a shared link must still open on Mention.
+   */
+  canonical?: string;
   /** OpenGraph object type (`profile` | `article`). */
   type: string;
   /**
@@ -50,6 +57,20 @@ export interface OgData {
   robots?: 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
   /** JSON-LD entity represented by the public profile or post. */
   jsonLd?: Record<string, unknown>;
+  /**
+   * The page's largest contentful paint image, at the EXACT URL the app's media
+   * card requests (`thumbUrl`, else `url`): preloaded at high priority, and the
+   * card loads it eagerly (`frontend/lib/lcpImage.ts`).
+   */
+  lcpImage?: string;
+  /** A public, ungated post's first frame (`prerender.ts`), shown before the app runs. */
+  prerender?: PrerenderPost;
+}
+
+/** The `<link rel=preload>` for a page's LCP image, or nothing. */
+export function lcpPreloadHtml(og: OgData | null): string {
+  if (!og?.lcpImage || !/^https?:\/\//i.test(og.lcpImage)) return '';
+  return `<link rel="preload" as="image" href="${escapeHtml(og.lcpImage)}" fetchpriority="high" data-mention-lcp>`;
 }
 
 /** Canonical web origin used for `og:url` (the apex the SPA is served from). */
@@ -71,11 +92,11 @@ export function mapHomepageOg(): OgData {
       logoUrl: config.deployment?.branding.logoUrl,
     }),
     image: `${WEB_ORIGIN}/og-image.jpg`,
-    imageWidth: 1280,
-    imageHeight: 720,
+    imageWidth: 1200,
+    imageHeight: 630,
     imageType: 'image/jpeg',
     imageAlt:
-      'Illustration of friends and a dog gathered around the Mention logo under a blue sky.',
+      'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
   };
 }
 
@@ -138,6 +159,22 @@ export function canonicalProfilePath(
   return profileRouteFamily(profile) === 'channel'
     ? `/c/${handlePathSegment(username)}`
     : `/@${handlePathSegment(username)}`;
+}
+
+/**
+ * Whether a profile is a copy of an account on another server (a fediverse,
+ * Bluesky or bridged account Mention minted when it resolved the actor). Its
+ * page is indexed only when its origin allows it (`originAllowsIndexing`).
+ */
+export function isFederatedProfile(
+  profile: Pick<OxyProfileData, 'username' | 'isFederated' | 'type'>,
+): boolean {
+  return (
+    Boolean(profile.isFederated) ||
+    profile.type === 'federated' ||
+    // A remote account's handle carries its origin's domain (`user@host`).
+    Boolean(profile.username?.includes('@'))
+  );
 }
 
 /**
@@ -216,7 +253,7 @@ export function buildOgMetaHtml(og: OgData): string {
     `<meta name="twitter:description" content="${description}">` +
     `<meta name="description" content="${description}">` +
     `<meta name="robots" content="${robots}">` +
-    `<link rel="canonical" href="${url}">`;
+    `<link rel="canonical" href="${og.canonical ? escapeHtml(og.canonical) : url}">`;
 
   if (og.image) {
     const image = escapeHtml(og.image);
@@ -340,7 +377,39 @@ export function renderShellWithOg(shell: string, og: OgData | null): string {
  */
 export interface ProfileSeoFacts {
   postsCount?: number;
+  /** The reposts and replies counts the profile's header shows (its first frame). */
+  repostsCount?: number;
+  repliesCount?: number;
   remote?: RemoteProfileStats;
+}
+
+/** One step of a page's breadcrumb trail. */
+interface Crumb {
+  name: string;
+  url: string;
+}
+
+/**
+ * A schema.org `BreadcrumbList` from the site's root to this page — the trail
+ * Google shows above a result in place of the bare URL. It rides on the page's
+ * own entity (`WebPage.breadcrumb`, or a post's `mainEntityOfPage`), so the one
+ * JSON-LD document the app adopts after it loads keeps it.
+ */
+export function breadcrumbList(crumbs: readonly Crumb[]): Record<string, unknown> {
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((crumb, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: crumb.name,
+      item: crumb.url,
+    })),
+  };
+}
+
+/** The site's root, the first crumb of every trail. */
+function homeCrumb(): Crumb {
+  return { name: config.deployment?.branding.name ?? 'Mention', url: `${WEB_ORIGIN}/` };
 }
 
 /** A schema.org `InteractionCounter` for one action type, or nothing when the count is unknown. */
@@ -433,6 +502,7 @@ export function mapProfileOg(
       '@context': 'https://schema.org',
       '@type': 'ProfilePage',
       url,
+      breadcrumb: breadcrumbList([homeCrumb(), { name, url }]),
       ...(createdAt ? { dateCreated: createdAt } : {}),
       ...(data.updatedAt ? { dateModified: data.updatedAt } : {}),
       mainEntity: {
@@ -470,6 +540,7 @@ export function mapHashtagOg(tag: string, hasListablePosts: boolean): OgData {
       '@type': 'CollectionPage',
       name: `#${tag}`,
       url,
+      breadcrumb: breadcrumbList([homeCrumb(), { name: `#${tag}`, url }]),
       isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
     },
   };
@@ -540,8 +611,10 @@ export function mapPostOg(
 
   // A boost has an intentionally empty body — its renderable text and media
   // live on the boosted original (embedded at maxDepth:1), so a boost's card
-  // describes that.
-  const original = post.originalPost?.content;
+  // describes that. A quote's card never borrows from the post it quotes: those
+  // are another author's words and media, which the quote's own safety verdict
+  // says nothing about.
+  const original = post.quotedPost ? undefined : post.originalPost?.content;
   const bodyText = cardText(post.content?.text?.trim() || original?.text);
   const media = (post.content?.media?.length ? post.content.media : original?.media) ?? [];
 
@@ -553,6 +626,14 @@ export function mapPostOg(
   const avatarImage = ogImageForAvatar(user.avatar);
   const image = mediaImage || documentImage || avatarImage || undefined;
   const imageIsMedia = Boolean(mediaImage) && image === mediaImage;
+  // What the media card renders first: an image's thumb (a GIF animates only at
+  // its original), never a video's file.
+  const lcpImage =
+    first?.type === 'image'
+      ? first.thumbUrl || first.url
+      : first?.type === 'gif'
+        ? first.url || first.fullUrl || first.thumbUrl
+        : undefined;
 
   const authorHandle = handle ? `@${handle}` : author;
   const createdAt = post.metadata?.createdAt;
@@ -610,6 +691,7 @@ export function mapPostOg(
     url,
     type: 'article',
     lang,
+    ...(lcpImage ? { lcpImage } : {}),
     // A boost repeats someone else's post: the original is the page to index,
     // and this one still passes its links on.
     robots: shape.isBoost ? 'noindex,follow' : 'index,follow',
@@ -618,6 +700,7 @@ export function mapPostOg(
       '@type': 'SocialMediaPosting',
       url,
       identifier: id,
+      ...postPage(url, author, handle, user, snippet),
       ...(bodyText ? { text: bodyText } : {}),
       ...(createdAt ? { datePublished: createdAt } : {}),
       ...(updatedAt ? { dateModified: updatedAt } : {}),
@@ -627,6 +710,39 @@ export function mapPostOg(
       author: authorJsonLd(user, author, handle, avatarImage),
       ...(interactionStatistic.length ? { interactionStatistic } : {}),
       ...(typeof replies === 'number' && replies >= 0 ? { commentCount: replies } : {}),
+    },
+  };
+}
+
+/**
+ * The page a post is the main entity of, with its trail: the site, the
+ * author's profile, the post. Without an author handle there is no profile to
+ * link, so the trail is the site and the post.
+ */
+function postPage(
+  url: string,
+  author: string,
+  handle: string | null,
+  user: HydratedPost['user'],
+  snippet: string,
+): Record<string, unknown> {
+  const profile = handle
+    ? [
+        {
+          name: author,
+          url: `${WEB_ORIGIN}${canonicalProfilePath({
+            username: handle,
+            kind: user.kind,
+            isFederated: user.isFederated,
+          })}`,
+        },
+      ]
+    : [];
+  return {
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': url,
+      breadcrumb: breadcrumbList([homeCrumb(), ...profile, { name: snippet || 'Post', url }]),
     },
   };
 }

@@ -12,13 +12,13 @@ The code is `packages/backend/src/db/oxyFiles/` and
 
 ## Who owns what
 
-| Files                                                                 | Owner in Oxy                         | Lifecycle                                                                                          |
-| --------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| A person's post media, banner, resume (uploaded or imported for them) | the person's account                 | never deleted behind their back; _not in use_ when no app references it                            |
-| Media re-hosted from a federated post                                 | the federated actor's Oxy account    | Mention deletes it explicitly when the post is deleted at its source (`federated_media_deletions`) |
-| The GIF library (`gifs.storage = 'application'`)                      | the Mention application              | collected by Oxy 24 h after its last reference, purged after 30 days in trash                      |
-| Report evidence copies (`moderation_report_evidence_files`)           | the Mention application (`unlisted`) | same; CrowdSource references them as its `case` too                                                |
-| The federated media cache (`federated_media_cache`)                   | Oxy's platform cache namespace       | evicted by Mention's eviction job; never referenced                                                |
+| Files                                                                 | Owner in Oxy                         | Lifecycle                                                                                                     |
+| --------------------------------------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| A person's post media, banner, resume (uploaded or imported for them) | the person's account                 | never deleted behind their back; _not in use_ when no app references it                                       |
+| Media re-hosted from a federated post                                 | the federated actor's Oxy account    | Mention deletes it explicitly when the post is deleted at its source (`federated_media_deletions`)            |
+| The GIF library (`gifs.storage = 'application'`)                      | the Mention application              | collected by Oxy 24 h after its last reference, purged after 30 days in trash                                 |
+| Report evidence copies (`moderation_report_evidence_files`)           | the Mention application (`unlisted`) | same; CrowdSource references them as its `case` too                                                           |
+| The federated media cache (`federated_media_cache`)                   | Oxy's platform cache namespace       | evicted by Mention's eviction job; never referenced; Oxy removes only the files Mention does not hold (below) |
 
 ## Entity types
 
@@ -111,6 +111,36 @@ Withholding (`oxy_file_states.withheld`, copied onto `post_media.withheld` and
 and its reference, so `file.unblocked` / `file.restored` still reach Mention.
 DTOs (`resolveMediaItems`), ActivityPub attachments and the Videos
 lane drop withheld items.
+
+### The cache holders query
+
+The federated media cache's files (`__federation_media_cache__`) carry no
+references, so Oxy cannot see who uses them. Its retention removes one only when
+Mention says it does not hold it: a synchronous `oxy-event-type:
+files.holders_query` to the same endpoint, signed like a file event, with 1 to
+2,000 `fileIds` in the `__federation_media_cache__` namespace, answered 200
+`{"held": [...]}` (`services/media/oxyFiles/fileHoldersQuery.ts`). Anything else
+(non-2xx, malformed, over 5 s) makes Oxy keep every id. Oxy has no TTL of its
+own: cache idleness is Mention's (`last_accessed_at` and the eviction job).
+
+"Held" is `db/federation/mediaCacheHolders.ts`: a `federated_media_cache` row
+that is not `evicted` (its `oxy_file_id` or `poster_file_id`), plus every entity
+type above (`filesInUse`). Oxy keeps one cache file per content hash, so two
+entries (or an entry and a GIF) can share one; every cache delete therefore goes
+through `services/media/mediaCache/cacheFileGuard.ts`. The deleter (eviction,
+the worker's cleanup, the blocked-domain purge) runs one transaction per entry:
+the per-file advisory lock (`federated-media:<id>`, the lock the post insert and
+the banner write already take), the holders lookup minus its own rows, the Oxy
+delete while the lock is held, its own row change, commit. The recorder takes
+the same lock, checks that Oxy still has the file (`metadataByIds`), and only
+then marks the entry `cached`. So no record can start holding a file between the
+lookup and its delete, and an evicted entry always releases its file: deleted,
+or left with the other record that holds it. A row left `evicted` while its file
+survives is an orphan nothing holds, which Oxy collects.
+
+The eviction job's pace is configured (`FEDERATION_MEDIA_CACHE_EVICTION_*` in
+`config/index.ts`: 500 entries a run, every 10 minutes, 120 deletes a minute,
+off switch `FEDERATION_MEDIA_CACHE_EVICTION_ENABLED`).
 
 ## The GIF library
 

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -15,6 +16,7 @@ import { jobsService, getJobErrorMessage } from '@/services/jobsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { jobLocationInputFrom, useJobForm } from '@/components/Jobs/jobForm';
 import { LazyJobFormFields } from '@/components/sharedRouteScreens';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Edit an existing Mention job listing. Same fields as `jobs/create.tsx`
@@ -129,12 +131,13 @@ export default function EditJobScreen() {
     return (
       <Screen header={header}>
         <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Text className="text-muted-foreground text-base text-center">
-            {t('jobs.edit.loadFailed', { defaultValue: 'Could not load this job' })}
-          </Text>
-          <Button appearance="subtle" tone="neutral" size="sm" onPress={() => jobQuery.refetch()}>
-            {t('common.tryAgain', { defaultValue: 'Try again' })}
-          </Button>
+          {toElement(
+            EmptyState({
+              illustration: 'unavailable',
+              title: t('jobs.edit.loadFailed', { defaultValue: 'Could not load this job' }),
+              action: { label: t('common.retry'), onPress: () => void jobQuery.refetch() },
+            }),
+          )}
         </View>
       </Screen>
     );
@@ -143,7 +146,8 @@ export default function EditJobScreen() {
   return (
     <Screen header={header}>
       <ScreenScrollView
-        contentContainerClassName="px-4 pb-16 pt-2"
+        contentView
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 64, paddingTop: 8 }}
         keyboardShouldPersistTaps="handled"
       >
         {metrics ? (

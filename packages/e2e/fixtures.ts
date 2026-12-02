@@ -4,7 +4,7 @@
  * The `candidate` fixture does two things every flow needs:
  *
  *  1. Serves the candidate deployment's bytes AT the production origin. The
- *     browser's document URL stays `https://mention.earth`, so the page is
+ *     browser's document URL stays `APP_ORIGIN` (`https://mention.org`), so the page is
  *     subject to the real CORS contract, the real CSP and the real per-origin
  *     storage — while the HTML, the Expo chunks and every other same-origin
  *     asset come from the immutable Pages deployment under test. See
@@ -18,6 +18,7 @@
 import { test as base, expect } from '@playwright/test';
 import { APP_ORIGIN, CANDIDATE_ORIGIN } from './environment';
 import { closeContractPages, installContractApi } from './contractApi';
+import { closePages } from './syntheticSession';
 import { withTransientTransportRetry } from './transientNetwork';
 
 /**
@@ -52,7 +53,7 @@ export const test = base.extend<{ candidate: CandidateBuild }>({
     const scriptErrors: string[] = [];
 
     // Matching on the parsed origin rather than a glob keeps this exact: only
-    // the app's own origin is rerouted. Calls to api.mention.earth and the media
+    // the app's own origin is rerouted. Calls to the API (`API_ORIGIN`) and the media
     // CDN go to the real network untouched, which is the entire point.
     await context.route(
       (url) => url.origin === APP_ORIGIN,
@@ -123,7 +124,16 @@ export const test = base.extend<{ candidate: CandidateBuild }>({
     // context — which surfaces as a spurious "Response has been disposed"
     // failure on an otherwise green test. Draining the routes first is the
     // supported way to close that race rather than letting it flake.
-    await closeContractPages(context);
+    //
+    // Every page is closed BEFORE the routes go, in every test. A page left
+    // running after `unrouteAll` sends whatever it does next (a refetch, a
+    // request still waiting for its handler, a page route's `fallback()`, a
+    // navigation) to the real network: to the real `https://mention.org`, and to
+    // the production API with a synthetic fixture's bearer, which production
+    // Mention then validates against production Oxy: ~1,550 failed
+    // `validate-header/<fixture>` Oxy calls a day, the sampled ones arriving
+    // within 0.2 s before a synthetic-session test finished (2026-11-30).
+    await closePages(context);
     await context.unrouteAll({ behavior: 'ignoreErrors' });
 
     // Vacuity floor. Every way the routing above can silently stop working — a

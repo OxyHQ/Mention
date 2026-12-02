@@ -13,6 +13,7 @@
  */
 
 import { handleKey, stripHandlePrefix } from '@mention/shared-types/handle';
+import { foldSearchText } from './foldSearchText';
 
 /** Operators whose value is a Mention user — the ones `me` is meaningful for. */
 const USER_OPERATOR_PREFIXES = ['from', 'to'] as const;
@@ -180,12 +181,12 @@ export function filterRecentSearches(
   query: string,
   limit: number,
 ): string[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return searchHistory.slice(0, limit);
+  const typed = query.trim().toLowerCase();
+  if (!typed) return searchHistory.slice(0, limit);
+  // Matched ignoring accents, but only the query itself is "the query": `Díaz`
+  // is still worth offering to someone typing `diaz`.
+  const needle = foldSearchText(typed);
   return searchHistory
-    .filter((entry) => {
-      const candidate = entry.toLowerCase();
-      return candidate !== needle && candidate.includes(needle);
-    })
+    .filter((entry) => entry.toLowerCase() !== typed && foldSearchText(entry).includes(needle))
     .slice(0, limit);
 }

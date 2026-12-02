@@ -1057,6 +1057,12 @@ export interface PostUser {
   avatar?: string | null;
   verified?: boolean;
   /**
+   * The account's reputation percentage (0..100), derived by Oxy from reputation
+   * alone. 0 draws no badge, 1..100 draw Bloom's `TrustBadge`. Absent when Oxy did
+   * not send a valid score; read it as "unknown", never as 0 or as bad standing.
+   */
+  trustScore?: number;
+  /**
    * What the account IS — `personal`, `organization`, `project`, `bot`,
    * `channel`. Oxy's user DTO already carries it (verified live: a profile read
    * returns `kind: 'personal'`), and this interface is the canonical Oxy `User`

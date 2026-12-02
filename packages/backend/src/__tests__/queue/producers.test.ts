@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   getDeliveryQueue: vi.fn(),
   erasureAdd: vi.fn(),
   getAccountErasureQueue: vi.fn(),
+  inboxGetJob: vi.fn(),
+  inboxRemove: vi.fn(),
+  deliveryGetJob: vi.fn(),
 }));
 
 vi.mock('../../queue/queues', () => ({
@@ -27,7 +30,6 @@ import {
   INBOX_JOB_ATTEMPTS,
   INBOX_BACKOFF_BASE_MS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
-  ACCOUNT_ERASURE_BACKOFF_BASE_MS,
 } from '../../queue/constants';
 
 /** Mirror the producer's jobId hash (sha256 hex, first 40 chars). */
@@ -49,8 +51,16 @@ function expectValidBullmqJobId(jobId: unknown): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.getInboxQueue.mockReturnValue({ add: mocks.inboxAdd });
-  mocks.getDeliveryQueue.mockReturnValue({ add: mocks.deliveryAdd });
+  mocks.getInboxQueue.mockReturnValue({
+    add: mocks.inboxAdd,
+    getJob: mocks.inboxGetJob,
+  });
+  mocks.inboxGetJob.mockResolvedValue(undefined);
+  mocks.getDeliveryQueue.mockReturnValue({
+    add: mocks.deliveryAdd,
+    getJob: mocks.deliveryGetJob,
+  });
+  mocks.deliveryGetJob.mockResolvedValue(undefined);
   mocks.inboxAdd.mockResolvedValue(undefined);
   mocks.deliveryAdd.mockResolvedValue(undefined);
   mocks.getAccountErasureQueue.mockReturnValue({ add: mocks.erasureAdd });
@@ -109,6 +119,108 @@ describe('enqueueInboxActivity', () => {
     expect(firstJobId).toBe(bobJobId);
     expect(secondJobId).toBe(malloryJobId);
     expect(firstJobId).not.toBe(secondJobId);
+  });
+
+  const removal = (id: string, extra: Record<string, unknown> = {}) => ({
+    activity: { id, type: 'Delete', object: 'https://remote/users/bob/statuses/1', ...extra },
+    verifiedActorUri: 'https://remote/users/bob',
+  });
+
+  it('replaces a job that gave up, so a redelivery is not ignored', async () => {
+    mocks.inboxGetJob.mockResolvedValue({ isFailed: async () => true, remove: mocks.inboxRemove });
+
+    await enqueueInboxActivity(removal('https://remote/a/failed'));
+
+    expect(mocks.inboxGetJob).toHaveBeenCalledWith(
+      `inbox-${shortHash('https://remote/users/bob|https://remote/a/failed')}`,
+    );
+    expect(mocks.inboxRemove.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.inboxAdd.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('leaves a job that has not failed alone', async () => {
+    mocks.inboxGetJob.mockResolvedValue({ isFailed: async () => false, remove: mocks.inboxRemove });
+
+    await enqueueInboxActivity(removal('https://remote/a/2'));
+
+    expect(mocks.inboxRemove).not.toHaveBeenCalled();
+  });
+
+  const huge = 'x'.repeat(500_000);
+
+  it('stores a Delete reduced to what it needs, keeping one stack trace', async () => {
+    await enqueueInboxActivity(
+      removal('https://remote/a/3', {
+        type: ['Delete', 'Extra'],
+        summary: huge,
+        signature: { signatureValue: huge },
+        to: [huge],
+        object: { id: 'https://remote/users/bob/statuses/1', type: 'Tombstone', content: huge },
+      }),
+    );
+
+    const [, data, options] = mocks.inboxAdd.mock.calls[0];
+    expect(data).toEqual({
+      activity: {
+        id: 'https://remote/a/3',
+        type: 'Delete',
+        actor: 'https://remote/users/bob',
+        object: { id: 'https://remote/users/bob/statuses/1', type: 'Tombstone' },
+      },
+      verifiedActorUri: 'https://remote/users/bob',
+    });
+    expect(options).toMatchObject({ attempts: INBOX_JOB_ATTEMPTS, stackTraceLimit: 1 });
+  });
+
+  it('stores a relayed Delete reduced the same way', async () => {
+    await enqueueInboxActivity(
+      removal('https://remote/a/4', {
+        type: 'Announce',
+        summary: huge,
+        object: {
+          id: 'https://other/activities/1',
+          type: 'Delete',
+          actor: 'https://other/u/alice',
+          summary: huge,
+          object: 'https://other/post/1',
+        },
+      }),
+    );
+
+    expect(mocks.inboxAdd.mock.calls[0][1].activity).toEqual({
+      id: 'https://remote/a/4',
+      type: 'Announce',
+      actor: 'https://remote/users/bob',
+      object: {
+        id: 'https://other/activities/1',
+        type: 'Delete',
+        actor: 'https://other/u/alice',
+        object: 'https://other/post/1',
+      },
+    });
+  });
+
+  const unstorable: Array<[string, Record<string, unknown>]> = [
+    ['an id that cannot be stored', { object: 'https://remote/\u0000' }],
+    ['an oversized id', { object: `https://remote/${'x'.repeat(3_000)}` }],
+    ['no object id', { object: { type: 'Tombstone' } }],
+  ];
+  for (const [what, shape] of unstorable) {
+    it(`queues nothing for a Delete naming ${what}`, async () => {
+      await expect(enqueueInboxActivity(removal('https://remote/a/5', shape))).resolves.toBe(true);
+
+      expect(mocks.inboxAdd).not.toHaveBeenCalled();
+    });
+  }
+
+  it('stores everything else as it arrived', async () => {
+    const activity = { id: 'https://remote/a/6', type: 'Create', object: { content: 'hi' } };
+
+    await enqueueInboxActivity({ activity, verifiedActorUri: 'https://remote/users/bob' });
+
+    expect(mocks.inboxAdd.mock.calls[0][1].activity).toBe(activity);
+    expect(mocks.inboxAdd.mock.calls[0][2]).not.toHaveProperty('stackTraceLimit');
   });
 
   it('falls back (returns false) when the activity has no stable id to dedupe on', async () => {
@@ -181,6 +293,31 @@ describe('enqueueDelivery', () => {
     expectValidBullmqJobId(firstJobId);
   });
 
+  it.each([
+    ['completed', true, false, 1],
+    ['failed', false, true, 1],
+    ['still waiting', false, false, 0],
+  ])('a Follow sent again over a %s job', async (_state, completed, failed, removals) => {
+    const remove = vi.fn();
+    mocks.deliveryGetJob.mockResolvedValue({
+      isCompleted: async () => completed,
+      isFailed: async () => failed,
+      remove,
+    });
+    const activityJson = { id: 'https://local/users/a/follows/1', type: 'Follow' };
+
+    await expect(
+      enqueueDelivery({
+        activityJson,
+        targetInbox: 'https://remote/inbox',
+        senderOxyUserId: 'oxy_alice',
+      }),
+    ).resolves.toBe(true);
+
+    expect(remove).toHaveBeenCalledTimes(removals);
+    expect(mocks.deliveryAdd).toHaveBeenCalledTimes(1);
+  });
+
   it('omits the jobId (every enqueue is distinct) when the activity has no id', async () => {
     const ok = await enqueueDelivery({
       activityJson: { type: 'Create' },
@@ -196,7 +333,7 @@ describe('enqueueDelivery', () => {
 });
 
 describe('enqueueAccountErasure', () => {
-  it('keys the job on the event id AND the attempt generation, with retries', async () => {
+  it('keys the job on the event id AND the attempt generation, one attempt, not kept once done', async () => {
     await expect(enqueueAccountErasure({ eventId: 'evt:1' }, 0)).resolves.toBe(true);
     await enqueueAccountErasure({ eventId: 'evt:1' }, 0);
     await enqueueAccountErasure({ eventId: 'evt:1' }, 2);
@@ -206,9 +343,11 @@ describe('enqueueAccountErasure', () => {
     expect(first[1]).toEqual({ eventId: 'evt:1' });
     expect(first[2]).toMatchObject({
       jobId: `accounterasure-${shortHash('evt:1|0')}`,
-      attempts: ACCOUNT_ERASURE_JOB_ATTEMPTS,
-      backoff: { type: 'exponential', delay: ACCOUNT_ERASURE_BACKOFF_BASE_MS },
+      attempts: 1,
+      removeOnComplete: true,
     });
+    expect(ACCOUNT_ERASURE_JOB_ATTEMPTS).toBe(1);
+    expect(first[2].backoff).toBeUndefined();
     expectValidBullmqJobId(first[2].jobId);
     // A redelivery of a pending event dedupes; a retry after a failure does not.
     expect(redelivered[2].jobId).toBe(first[2].jobId);

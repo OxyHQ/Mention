@@ -13,9 +13,10 @@ import { useRouter, useFocusEffect } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { SEO } from '@/components/SEO';
 import { ListCard as ListCardComponent, type ListCardData } from '@/components/ListCard';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const FOLLOWED_LIST_PAGE_SIZE = 50;
 
@@ -104,16 +105,18 @@ function ListsScreen() {
   // Directory body — identical on both platforms; only the scroll host differs.
   const content =
     !hasOwned && !hasFollowed ? (
-      <EmptyState
-        title={t('lists.empty.title')}
-        subtitle={t('lists.empty.subtitle')}
-        sticker="lists"
-        action={{
-          label: t('lists.createList'),
-          onPress: () => router.push('/lists/create'),
-        }}
-        containerStyle={{ paddingVertical: 36, paddingHorizontal: 20 }}
-      />
+      toElement(
+        EmptyState({
+          title: t('lists.empty.title'),
+          subtitle: t('lists.empty.subtitle'),
+          illustration: 'collections',
+          action: {
+            label: t('lists.createList'),
+            onPress: () => router.push('/lists/create'),
+          },
+          containerStyle: { paddingVertical: 36, paddingHorizontal: 20 },
+        }),
+      )
     ) : (
       <View className="px-1 pb-4">
         {hasOwned ? (
@@ -169,15 +172,23 @@ function ListsScreen() {
           />
         }
       >
-        <SignInRequired
-          label={t('lists.signInRequired', { defaultValue: 'Sign in to use lists' })}
-          description={t('lists.signInRequiredDesc', {
-            defaultValue:
-              'Lists group the accounts you want to read together. The ones you create or follow appear here.',
-          })}
-        >
-          <ScreenScrollView contentContainerClassName="px-3 pt-2.5">{content}</ScreenScrollView>
-        </SignInRequired>
+        {toElement(
+          SignInRequired({
+            children: Embed(
+              <ScreenScrollView
+                contentView
+                contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10 }}
+              >
+                {content}
+              </ScreenScrollView>,
+            ),
+            label: t('lists.signInRequired', { defaultValue: 'Sign in to use lists' }),
+            description: t('lists.signInRequiredDesc', {
+              defaultValue:
+                'Lists group the accounts you want to read together. The ones you create or follow appear here.',
+            }),
+          }),
+        )}
       </Screen>
     </>
   );

@@ -1,19 +1,20 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import type { useRouter } from '@/lib/navigation/router';
 import type { QueryClient } from '@tanstack/react-query';
-import type { TFunction } from 'i18next';
 import type { ActionMenuAction } from '@/components/common/actionMenuGroups';
 import { createLogger } from '@oxy.so/core/logger';
 import type { useTheme } from '@oxy.so/bloom/theme';
 import { usePostsStore } from '@/stores/postsStore';
 import { feedService } from '@/services/feedService';
+import i18n from '@/lib/i18n';
 import { confirmDialog } from '@/utils/alerts';
 import { Platform } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { toast } from '@oxy.so/bloom/toast';
 import { presentSheet } from '@/utils/sheet';
 import { getNormalizedUserHandle } from '@oxy.so/core';
-import type { HydratedPost } from '@mention/shared-types';
+import { PostVisibility } from '@mention/shared-types/post';
+import type { HydratedPost, RecommendationFeedSource } from '@mention/shared-types';
 import type { FeedItem } from '@/db';
 import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
 import { RiBarChartBoxLine } from '@oxy.so/bloom/icons/RiBarChartBoxLine';
@@ -29,6 +30,7 @@ import { RiMicOffLine } from '@oxy.so/bloom/icons/RiMicOffLine';
 import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiSpamLine } from '@oxy.so/bloom/icons/RiSpamLine';
+import { RiThumbDownLine } from '@oxy.so/bloom/icons/RiThumbDownLine';
 import { RiUnpinLine } from '@oxy.so/bloom/icons/RiUnpinLine';
 import { RiCloseCircleLine } from '@oxy.so/bloom/icons/RiCloseCircleLine';
 import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
@@ -36,6 +38,7 @@ import { muteService } from '@/services/muteService';
 import { lanesService } from '@/services/lanesService';
 import { noteLaneListsChanged } from '@/stores/laneInvalidation';
 import { reportService } from '@/services/reportService';
+import { lessLikeThisService } from '@/services/lessLikeThisService';
 import { communityService } from '@/services/communityService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { invalidateProfileCounts } from '@/stores/profileCountsInvalidation';
@@ -69,10 +72,13 @@ const AddToListSheet = lazy(() =>
 
 const logger = createLogger('postMenuActions');
 
-/** App-lifetime services the menu needs, bound once by `PostInteractionsBinder`. */
+/**
+ * App-lifetime services the menu needs, bound once by `PostInteractionsBinder`. The menu's words
+ * come from the app's i18n (`@/lib/i18n`) when it is built and when an action runs, so it needs
+ * no `t`.
+ */
 export interface PostMenuDeps {
   theme: ReturnType<typeof useTheme>;
-  t: TFunction;
   viewerId: string | undefined;
   /**
    * `useAuth().canUsePrivateApi`. Save, lists, mute and report are writes on
@@ -107,6 +113,11 @@ export interface PostMenuParams {
    * server re-checks every action (`assertCanModerateCommunity`).
    */
   moderatesCommunity: boolean;
+  /**
+   * The recommendation feed this menu was opened on, when "show less like this"
+   * is offered there. Absent anywhere the reader chose what they see.
+   */
+  recommendationFeed?: RecommendationFeedSource;
   onSave: () => Promise<void>;
   onOpenArticle: () => void;
   onInsights: () => void;
@@ -145,13 +156,15 @@ export function buildPostMenuActions(
     isSaved,
     hasArticle,
     moderatesCommunity,
+    recommendationFeed,
     onSave,
     onOpenArticle,
     onInsights,
   }: PostMenuParams,
-  { theme, t, viewerId, canUsePrivateApi, router, back, queryClient }: PostMenuDeps,
+  { theme, viewerId, canUsePrivateApi, router, back, queryClient }: PostMenuDeps,
 ): PostMenuActions {
-  const { removePostEverywhere, reinsertPost, updatePostEverywhere } = usePostsStore.getState();
+  const { removePostEverywhere, removePostLocally, reinsertPost, updatePostEverywhere } =
+    usePostsStore.getState();
   {
     const postId = viewPost?.id;
     const postUrl = postPermalink(postId);
@@ -159,10 +172,10 @@ export function buildPostMenuActions(
 
     const handleDelete = async () => {
       const confirmed = await confirmDialog({
-        title: t('postActions.deletePost'),
-        message: t('postActions.deleteConfirmMessage'),
-        okText: t('postActions.delete'),
-        cancelText: t('postActions.cancel'),
+        title: i18n.t('postActions.deletePost'),
+        message: i18n.t('postActions.deleteConfirmMessage'),
+        okText: i18n.t('postActions.delete'),
+        cancelText: i18n.t('postActions.cancel'),
         destructive: true,
       });
       if (!confirmed || !postId) return;
@@ -195,7 +208,7 @@ export function buildPostMenuActions(
         // Roll back: the post still exists server-side, so re-insert it and
         // surface the error instead of leaving the UI inconsistent.
         reinsertPost(snapshot);
-        toast(t('postActions.failedToDeletePost'), { type: 'error' });
+        toast(i18n.t('postActions.failedToDeletePost'), { type: 'error' });
       }
     };
 
@@ -203,7 +216,7 @@ export function buildPostMenuActions(
       ? [
           {
             icon: <RiBarChartBoxLine width={20} height={20} fill={theme.colors.textSecondary} />,
-            label: t('postActions.insights'),
+            label: i18n.t('postActions.insights'),
             onPress: onInsights,
           },
         ]
@@ -217,13 +230,13 @@ export function buildPostMenuActions(
     } else if (!isSaved) {
       saveActionGroup.push({
         icon: <RiBookmarkLine width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('postActions.save'),
+        label: i18n.t('postActions.save'),
         onPress: onSave,
       });
     } else {
       saveActionGroup.push({
         icon: <RiBookmarkFill width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('postActions.unsave'),
+        label: i18n.t('postActions.unsave'),
         onPress: onSave,
       });
     }
@@ -246,7 +259,7 @@ export function buildPostMenuActions(
       if (isChannelPost || withinEditWindow) {
         saveActionGroup.push({
           icon: <RiEditBoxLine width={20} height={20} fill={theme.colors.textSecondary} />,
-          label: t('postActions.edit'),
+          label: i18n.t('postActions.edit'),
           onPress: () => router.push(`/compose?editPostId=${postId}`),
         });
       }
@@ -259,11 +272,15 @@ export function buildPostMenuActions(
         ) : (
           <RiPushpinLine width={20} height={20} fill={theme.colors.textSecondary} />
         ),
-        label: isPinned ? t('postActions.unpinFromProfile') : t('postActions.pinToProfile'),
+        label: isPinned
+          ? i18n.t('postActions.unpinFromProfile')
+          : i18n.t('postActions.pinToProfile'),
         onPress: async () => {
           if (!(await savePostSettings(postId, { isPinned: !isPinned }))) {
             toast(
-              isPinned ? t('postActions.failedToUnpinPost') : t('postActions.failedToPinPost'),
+              isPinned
+                ? i18n.t('postActions.failedToUnpinPost')
+                : i18n.t('postActions.failedToPinPost'),
               { type: 'error' },
             );
             return;
@@ -290,7 +307,7 @@ export function buildPostMenuActions(
     if (isOwner && !isReplyOrRepost) {
       saveActionGroup.push({
         icon: <RiNodeTree width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('lanes.postActions.moveToLane'),
+        label: i18n.t('lanes.postActions.moveToLane'),
         submenu: <PostLaneSubmenu post={viewPost} />,
       });
     }
@@ -300,11 +317,11 @@ export function buildPostMenuActions(
       saveActionGroup.push({
         icon: <RiEyeOffLine width={20} height={20} fill={theme.colors.textSecondary} />,
         label: isHidden
-          ? t('postActions.showEngagementCounts')
-          : t('postActions.hideEngagementCounts'),
+          ? i18n.t('postActions.showEngagementCounts')
+          : i18n.t('postActions.hideEngagementCounts'),
         onPress: async () => {
           if (!(await savePostSettings(postId, { hideEngagementCounts: !isHidden }))) {
-            toast(t('postActions.failedToUpdateEngagement'), { type: 'error' });
+            toast(i18n.t('postActions.failedToUpdateEngagement'), { type: 'error' });
           }
         },
       });
@@ -313,7 +330,7 @@ export function buildPostMenuActions(
     if (isOwner) {
       saveActionGroup.push({
         icon: <RiChat3Line width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('postActions.replyOptions'),
+        label: i18n.t('postActions.replyOptions'),
         submenu: <PostReplySettingsSubmenu post={viewPost} />,
       });
     }
@@ -322,16 +339,18 @@ export function buildPostMenuActions(
       ? [
           {
             icon: <RiCloseCircleLine width={20} height={20} fill={theme.colors.error} />,
-            label: t('collab.stopSharing', { defaultValue: 'Stop sharing' }),
+            label: i18n.t('collab.stopSharing', { defaultValue: 'Stop sharing' }),
             onPress: async () => {
               const confirmed = await confirmDialog({
-                title: t('collab.stopSharingTitle', { defaultValue: 'Stop sharing this post?' }),
-                message: t('collab.stopSharingMessage', {
+                title: i18n.t('collab.stopSharingTitle', {
+                  defaultValue: 'Stop sharing this post?',
+                }),
+                message: i18n.t('collab.stopSharingMessage', {
                   defaultValue:
                     'This post will be removed from your profile. Other collaborators can still see it.',
                 }),
-                okText: t('collab.stopSharing', { defaultValue: 'Stop sharing' }),
-                cancelText: t('postActions.cancel'),
+                okText: i18n.t('collab.stopSharing', { defaultValue: 'Stop sharing' }),
+                cancelText: i18n.t('postActions.cancel'),
                 destructive: true,
               });
               if (!confirmed || !postId) return;
@@ -343,14 +362,19 @@ export function buildPostMenuActions(
                   removePostEverywhere(postId);
                 }
                 toast(
-                  t('collab.stopSharingSuccess', { defaultValue: 'You stopped sharing this post' }),
+                  i18n.t('collab.stopSharingSuccess', {
+                    defaultValue: 'You stopped sharing this post',
+                  }),
                   { type: 'success' },
                 );
               } catch (e) {
                 logger.error('Stop sharing failed', e);
-                toast(t('collab.stopSharingFailed', { defaultValue: 'Failed to stop sharing' }), {
-                  type: 'error',
-                });
+                toast(
+                  i18n.t('collab.stopSharingFailed', { defaultValue: 'Failed to stop sharing' }),
+                  {
+                    type: 'error',
+                  },
+                );
               }
             },
             color: theme.colors.error,
@@ -362,7 +386,7 @@ export function buildPostMenuActions(
       ? [
           {
             icon: <RiDeleteBinLine width={20} height={20} fill={theme.colors.error} />,
-            label: t('postActions.delete'),
+            label: i18n.t('postActions.delete'),
             onPress: handleDelete,
             color: theme.colors.error,
           },
@@ -373,7 +397,7 @@ export function buildPostMenuActions(
       ? [
           {
             icon: <RiFileList2Line width={20} height={20} fill={theme.colors.textSecondary} />,
-            label: t('post.viewArticle', { defaultValue: 'View article' }),
+            label: i18n.t('post.viewArticle', { defaultValue: 'View article' }),
             onPress: () => {
               onOpenArticle();
             },
@@ -387,7 +411,7 @@ export function buildPostMenuActions(
         ? [
             {
               icon: <RiLinksLine width={20} height={20} fill={theme.colors.textSecondary} />,
-              label: t('post.sources'),
+              label: i18n.t('post.sources'),
               submenu: <PostSourcesSubmenu sources={sources} />,
             },
           ]
@@ -399,15 +423,15 @@ export function buildPostMenuActions(
         getNormalizedUserHandle(viewPost?.user) || viewPost?.user?.name?.displayName || 'this user';
 
       if (!userId) {
-        toast(t('postActions.unableToMuteUser'), { type: 'error' });
+        toast(i18n.t('postActions.unableToMuteUser'), { type: 'error' });
         return;
       }
 
       const confirmed = await confirmDialog({
-        title: t('postActions.muteUser', { username }),
-        message: t('postActions.muteConfirmMessage', { username }),
-        okText: t('postActions.mute'),
-        cancelText: t('postActions.cancel'),
+        title: i18n.t('postActions.muteUser', { username }),
+        message: i18n.t('postActions.muteConfirmMessage', { username }),
+        okText: i18n.t('postActions.mute'),
+        cancelText: i18n.t('postActions.cancel'),
         destructive: false,
       });
 
@@ -415,9 +439,9 @@ export function buildPostMenuActions(
 
       const success = await muteService.muteUser(userId, viewerId);
       if (success) {
-        toast(t('postActions.userMuted', { username }), { type: 'success' });
+        toast(i18n.t('postActions.userMuted', { username }), { type: 'success' });
       } else {
-        toast(t('postActions.failedToMuteUser'), { type: 'error' });
+        toast(i18n.t('postActions.failedToMuteUser'), { type: 'error' });
       }
     };
 
@@ -431,15 +455,15 @@ export function buildPostMenuActions(
               onSubmit={async (categories, details) => {
                 const success = await reportService.reportPost(postId, categories, details);
                 if (success) {
-                  toast(t('postActions.thankYouReport'), { type: 'success' });
+                  toast(i18n.t('postActions.thankYouReport'), { type: 'success' });
                 } else {
-                  toast(t('postActions.failedToSubmitReport'), { type: 'error' });
+                  toast(i18n.t('postActions.failedToSubmitReport'), { type: 'error' });
                 }
               }}
             />
           </Suspense>
         ),
-        { label: t('postActions.reportPost') },
+        { label: i18n.t('postActions.reportPost') },
       );
     };
 
@@ -456,19 +480,19 @@ export function buildPostMenuActions(
       if (!postLane) return;
 
       const confirmed = await confirmDialog({
-        title: t('lanes.postActions.muteLane', {
+        title: i18n.t('lanes.postActions.muteLane', {
           lane: postLane.name,
           username,
           defaultValue: 'Mute «{{lane}}» from @{{username}}',
         }),
-        message: t('lanes.postActions.muteLaneConfirm', {
+        message: i18n.t('lanes.postActions.muteLaneConfirm', {
           lane: postLane.name,
           username,
           defaultValue:
             'Posts on «{{lane}}» stop appearing in your feeds. You keep following @{{username}}, and everything else they post still reaches you.',
         }),
-        okText: t('postActions.mute'),
-        cancelText: t('postActions.cancel'),
+        okText: i18n.t('postActions.mute'),
+        cancelText: i18n.t('postActions.cancel'),
         destructive: false,
       });
       if (!confirmed) return;
@@ -479,7 +503,7 @@ export function buildPostMenuActions(
         // held feed reads all have to be revalidated.
         noteLaneListsChanged('mute');
         toast(
-          t('lanes.postActions.laneMuted', {
+          i18n.t('lanes.postActions.laneMuted', {
             lane: postLane.name,
             defaultValue: '«{{lane}}» muted',
           }),
@@ -487,13 +511,62 @@ export function buildPostMenuActions(
         );
       } catch (e) {
         logger.error('Failed to mute lane', e);
-        toast(t('lanes.postActions.muteLaneFailed', { defaultValue: 'Failed to mute this lane' }), {
-          type: 'error',
-        });
+        toast(
+          i18n.t('lanes.postActions.muteLaneFailed', { defaultValue: 'Failed to mute this lane' }),
+          {
+            type: 'error',
+          },
+        );
       }
     };
 
+    // Kept by the server first, so a post only leaves the feed once it will stay
+    // out. It leaves that one feed: a profile or Following still shows it.
+    // The list in Settings is read again after a tap and after its undo.
+    const listChanged = () =>
+      void queryClient.invalidateQueries({
+        queryKey: viewerQueryKeys.lessLikeThisList(viewerId),
+      });
+    const handleLessLikeThis = async (feed: RecommendationFeedSource) => {
+      if (!(await lessLikeThisService.say(postId, viewerId))) {
+        toast(i18n.t('postActions.lessLikeThisFailed'), { type: 'error' });
+        return;
+      }
+      removePostLocally(postId, feed);
+      listChanged();
+      toast(i18n.t('postActions.lessLikeThisDone'), {
+        type: 'success',
+        action: {
+          label: i18n.t('postActions.lessLikeThisUndo'),
+          onClick: () => {
+            void lessLikeThisService.takeBack(postId, viewerId).then((undone) => {
+              if (undone) listChanged();
+              toast(
+                i18n.t(
+                  undone ? 'postActions.lessLikeThisUndone' : 'postActions.lessLikeThisUndoFailed',
+                ),
+                { type: undone ? 'success' : 'error' },
+              );
+            });
+          },
+        },
+      });
+    };
+
     const muteReportAction: ActionMenuAction[] = [];
+
+    if (
+      recommendationFeed &&
+      !isOwner &&
+      canUsePrivateApi &&
+      viewPost?.metadata?.visibility === PostVisibility.PUBLIC
+    ) {
+      muteReportAction.push({
+        icon: <RiThumbDownLine width={20} height={20} fill={theme.colors.textSecondary} />,
+        label: i18n.t('postActions.lessLikeThis'),
+        onPress: () => handleLessLikeThis(recommendationFeed),
+      });
+    }
 
     if (!isOwner && canUsePrivateApi) {
       const username =
@@ -501,7 +574,7 @@ export function buildPostMenuActions(
       if (postLane) {
         muteReportAction.push({
           icon: <RiMicOffLine width={20} height={20} fill={theme.colors.textSecondary} />,
-          label: t('lanes.postActions.muteLane', {
+          label: i18n.t('lanes.postActions.muteLane', {
             lane: postLane.name,
             username,
             defaultValue: 'Mute «{{lane}}» from @{{username}}',
@@ -511,13 +584,13 @@ export function buildPostMenuActions(
       }
       muteReportAction.push({
         icon: <RiMicOffLine width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('postActions.muteUser', { username }),
+        label: i18n.t('postActions.muteUser', { username }),
         onPress: handleMuteUser,
       });
 
       muteReportAction.push({
         icon: <RiSpamLine width={20} height={20} fill={theme.colors.error} />,
-        label: t('postActions.reportPost'),
+        label: i18n.t('postActions.reportPost'),
         onPress: handleReportPost,
         color: theme.colors.error,
       });
@@ -529,7 +602,7 @@ export function buildPostMenuActions(
       const authorHandle = getNormalizedUserHandle(viewPost?.user) || '';
       addToListAction.push({
         icon: <RiListUnordered width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('lists.addTo.menuItem', { defaultValue: 'Add/remove from lists' }),
+        label: i18n.t('lists.addTo.menuItem', { defaultValue: 'Add/remove from lists' }),
         onPress: () => {
           void presentSheet((surface) => (
             <Suspense fallback={null}>
@@ -555,21 +628,21 @@ export function buildPostMenuActions(
       const authorHandle = getNormalizedUserHandle(viewPost?.user) || '';
       communityModerationAction.push({
         icon: <RiEyeOffLine width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('communities.postActions.remove', {
+        label: i18n.t('communities.postActions.remove', {
           community: communityHandle,
           defaultValue: 'Remove from !{{community}}',
         }),
         onPress: async () => {
           const confirmed = await confirmDialog({
-            title: t('communities.postActions.removeTitle', {
+            title: i18n.t('communities.postActions.removeTitle', {
               defaultValue: 'Remove this post from the community?',
             }),
-            message: t('communities.postActions.removeMessage', {
+            message: i18n.t('communities.postActions.removeMessage', {
               defaultValue:
                 'It stays on its author’s profile, but leaves the community and its members’ feeds, here and on the fediverse.',
             }),
-            okText: t('communities.postActions.removeConfirm', { defaultValue: 'Remove' }),
-            cancelText: t('postActions.cancel'),
+            okText: i18n.t('communities.postActions.removeConfirm', { defaultValue: 'Remove' }),
+            cancelText: i18n.t('postActions.cancel'),
             destructive: true,
           });
           if (!confirmed) return;
@@ -577,7 +650,9 @@ export function buildPostMenuActions(
             await communityService.removePost(community.id, postId);
             updatePostEverywhere(postId, (prev) => ({ ...prev, community: undefined }));
             toast(
-              t('communities.postActions.removed', { defaultValue: 'Removed from the community' }),
+              i18n.t('communities.postActions.removed', {
+                defaultValue: 'Removed from the community',
+              }),
               {
                 type: 'success',
               },
@@ -585,7 +660,7 @@ export function buildPostMenuActions(
           } catch (e) {
             logger.error('Failed to remove a post from its community', e);
             toast(
-              t('communities.postActions.removeFailed', {
+              i18n.t('communities.postActions.removeFailed', {
                 defaultValue: 'Could not remove the post',
               }),
               { type: 'error' },
@@ -597,7 +672,7 @@ export function buildPostMenuActions(
       if (authorId && authorId !== viewerId) {
         communityModerationAction.push({
           icon: <RiSpamLine width={20} height={20} fill={theme.colors.error} />,
-          label: t('communities.postActions.ban', {
+          label: i18n.t('communities.postActions.ban', {
             username: authorHandle,
             community: communityHandle,
             defaultValue: 'Ban @{{username}} from !{{community}}',
@@ -605,16 +680,16 @@ export function buildPostMenuActions(
           color: theme.colors.error,
           onPress: async () => {
             const confirmed = await confirmDialog({
-              title: t('communities.postActions.banTitle', {
+              title: i18n.t('communities.postActions.banTitle', {
                 username: authorHandle,
                 defaultValue: 'Ban @{{username}}?',
               }),
-              message: t('communities.postActions.banMessage', {
+              message: i18n.t('communities.postActions.banMessage', {
                 defaultValue:
                   'They can no longer post or reply in this community. What they already posted stays until you remove it.',
               }),
-              okText: t('communities.postActions.banConfirm', { defaultValue: 'Ban' }),
-              cancelText: t('postActions.cancel'),
+              okText: i18n.t('communities.postActions.banConfirm', { defaultValue: 'Ban' }),
+              cancelText: i18n.t('postActions.cancel'),
               destructive: true,
             });
             if (!confirmed) return;
@@ -624,7 +699,9 @@ export function buildPostMenuActions(
                 queryKey: viewerQueryKeys.communityBans(viewerId, community.id),
               });
               toast(
-                t('communities.postActions.banned', { defaultValue: 'Banned from the community' }),
+                i18n.t('communities.postActions.banned', {
+                  defaultValue: 'Banned from the community',
+                }),
                 {
                   type: 'success',
                 },
@@ -632,7 +709,7 @@ export function buildPostMenuActions(
             } catch (e) {
               logger.error('Failed to ban a member from a community', e);
               toast(
-                t('communities.postActions.banFailed', { defaultValue: 'Could not ban them' }),
+                i18n.t('communities.postActions.banFailed', { defaultValue: 'Could not ban them' }),
                 {
                   type: 'error',
                 },
@@ -646,7 +723,7 @@ export function buildPostMenuActions(
     const copyLinkAction = [
       {
         icon: <RiLinkM width={20} height={20} fill={theme.colors.textSecondary} />,
-        label: t('postActions.copyLink'),
+        label: i18n.t('postActions.copyLink'),
         onPress: async () => {
           try {
             if (Platform.OS === 'web') {

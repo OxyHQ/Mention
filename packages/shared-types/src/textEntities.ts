@@ -336,6 +336,67 @@ function cachedTextEntityPattern(options: ScanTextEntitiesOptions): RegExp {
   return pattern;
 }
 
+/** Where `pattern` (global) next matches at or after `from`, for non-decreasing `from`. */
+function forwardIndex(text: string, pattern: RegExp): (from: number) => number {
+  let found: number | undefined;
+  return (from) => {
+    if (found === undefined || (found !== -1 && found < from)) {
+      pattern.lastIndex = from;
+      found = pattern.exec(text)?.index ?? -1;
+    }
+    return found;
+  };
+}
+
+const DISPLAY_OPENER = '[@';
+const PLACEHOLDER_OPENER = '[mention:';
+
+/**
+ * `text` with the bracket of every markup opener that can never close replaced by
+ * `{`, so the pattern does not try it.
+ *
+ * Both markup forms read forward to the character that closes them. Deciding
+ * each opener here, from positions that only move forward, keeps a scan linear
+ * in the length of the body whatever the body holds.
+ *
+ * The matches are unchanged. To every other alternative, and inside both markup
+ * forms, `{` is what `[` is: no word, handle or tag character, ordinary in a URL
+ * and in a label. It is one code unit too, so every position holds.
+ */
+function disarmUnclosedMarkup(text: string): string {
+  let bracket = text.indexOf('[');
+  if (bracket === -1) return text;
+
+  const labelEnd = forwardIndex(text, /\]/g);
+  const targetEnd = forwardIndex(text, /\)/g);
+  const idEnd = forwardIndex(text, /[\]\s]/g);
+  /** `[@label](target)`, as `MENTION_DISPLAY_SOURCE` reads it. */
+  const displayCloses = (at: number): boolean => {
+    const label = at + DISPLAY_OPENER.length;
+    const close = labelEnd(label);
+    if (close <= label || text[close + 1] !== '(') return false;
+    return targetEnd(close + 2) > close + 2;
+  };
+  /** `[mention:id]`, as `MENTION_PLACEHOLDER_SOURCE` reads it. */
+  const placeholderCloses = (at: number): boolean => {
+    const id = at + PLACEHOLDER_OPENER.length;
+    const close = idEnd(id);
+    return close > id && text[close] === ']';
+  };
+
+  let result = '';
+  let copied = 0;
+  for (; bracket !== -1; bracket = text.indexOf('[', bracket + 1)) {
+    const dead =
+      (text.startsWith(DISPLAY_OPENER, bracket) && !displayCloses(bracket)) ||
+      (text.startsWith(PLACEHOLDER_OPENER, bracket) && !placeholderCloses(bracket));
+    if (!dead) continue;
+    result += `${text.slice(copied, bracket)}{`;
+    copied = bracket + 1;
+  }
+  return copied === 0 ? text : result + text.slice(copied);
+}
+
 export function scanTextEntities(
   text: string,
   options: ScanTextEntitiesOptions = {},
@@ -346,7 +407,7 @@ export function scanTextEntities(
   const wanted = options.kinds ? new Set(options.kinds) : null;
   const entities: TextEntity[] = [];
 
-  for (const match of text.matchAll(pattern)) {
+  for (const match of disarmUnclosedMarkup(text).matchAll(pattern)) {
     const groups = match.groups ?? {};
     const matchStart = match.index ?? 0;
 
@@ -354,7 +415,8 @@ export function scanTextEntities(
     // so `start` points at the `#` or `$` itself.
     const boundary = groups.boundary ?? '';
     const start = matchStart + boundary.length;
-    const raw = boundary ? match[0].slice(boundary.length) : match[0];
+    // Read off the text as written, not off the disarmed copy that was matched.
+    const raw = text.slice(start, matchStart + match[0].length);
 
     const entity = classify(groups, raw, start);
     if (entity && (!wanted || wanted.has(entity.kind))) entities.push(entity);
@@ -363,7 +425,10 @@ export function scanTextEntities(
   return entities;
 }
 
-/** Turn one match's named groups into a {@link TextEntity}. */
+/**
+ * Turn one match's named groups into a {@link TextEntity}. A group that may hold
+ * a `[` is read back out of `raw` by its length (see `disarmUnclosedMarkup`).
+ */
 function classify(
   groups: Record<string, string | undefined>,
   raw: string,
@@ -372,20 +437,22 @@ function classify(
   const end = start + raw.length;
 
   if (groups.mdTarget !== undefined) {
+    const labelStart = DISPLAY_OPENER.length;
     return {
       kind: 'mentionDisplay',
       raw,
       start,
       end,
-      value: groups.mdTarget,
-      label: groups.mdLabel ?? '',
+      value: raw.slice(-1 - groups.mdTarget.length, -1),
+      label: raw.slice(labelStart, labelStart + (groups.mdLabel ?? '').length),
     };
   }
   if (groups.mentionId !== undefined) {
-    return { kind: 'mentionPlaceholder', raw, start, end, value: groups.mentionId };
+    const value = raw.slice(PLACEHOLDER_OPENER.length, -1);
+    return { kind: 'mentionPlaceholder', raw, start, end, value };
   }
   if (groups.url !== undefined) {
-    return { kind: 'url', raw, start, end, value: groups.url };
+    return { kind: 'url', raw, start, end, value: raw };
   }
   if (groups.fedLocal !== undefined && groups.fedDomain !== undefined) {
     // A domain cannot end in `.` or `-` either, and prose puts a full stop right

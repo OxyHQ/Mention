@@ -1,16 +1,15 @@
 /**
  * The notification contract validators (`types/validation`), loaded on first use.
  *
- * They are built on zod, whose full entry (every schema class and all ~50 error
- * locales) is ~520 KB of JavaScript to evaluate. The only startup reader was the
- * realtime socket bridge, which mounts on every page but validates nothing until
- * the first event arrives, so the module stays out of the startup path. This is
- * its one `import()`: a second one would make Metro share it between chunks.
+ * The only startup reader is the realtime socket bridge, which mounts on every
+ * page but validates nothing until the first event arrives, so the module stays
+ * out of the startup path. This is its one `import()`: a second one would make
+ * Metro share it between chunks. The `deferredSources` entry in
+ * `bundle-budgets.json` fails the build if it reaches the startup JavaScript.
  *
- * It is also zod's only way into the app (`@syra.fm/sdk` checks its responses
- * without zod since 0.17), which is what keeps zod out of `__common`; the
- * `deferredSources` entry in `bundle-budgets.json` fails the build if zod
- * reaches the startup JavaScript again.
+ * The validators were built on zod until it cost ~460 KB of the Android bundle
+ * (Metro does not split `import()` on native). They are on `lib/shapeCheck` now,
+ * with zod's semantics, and zod is in the app as types only.
  */
 export type NotificationValidation = typeof import('@/types/validation');
 

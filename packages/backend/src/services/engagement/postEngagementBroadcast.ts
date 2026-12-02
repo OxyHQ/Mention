@@ -12,6 +12,8 @@ import {
   type EngagementCounts,
 } from './engagementCountPrivacy';
 import { logger } from '../../utils/logger';
+import { readPostCounters } from '../../db/posts/postRepository';
+import { composeShownCounts, loadShownOrigins } from './shownEngagement';
 
 /**
  * The counters a single engagement write moved. Only the ones that actually
@@ -27,6 +29,11 @@ export interface BroadcastPostEngagementInput {
   /** Oxy id of that post's author; whose privacy settings decide what may be sent. */
   authorOxyUserId?: string;
   counts: PostEngagementCounts;
+  /**
+   * Whether the post came from another network, when the caller knows: only such
+   * a post has origin totals, so `false` costs no read of them.
+   */
+  imported?: boolean;
   /**
    * Whoever acted. Supply it for a PUBLIC action so the actor's own client can
    * discard the echo of the optimistic update it already applied. Omit it for a
@@ -70,6 +77,28 @@ function buildPayload(
 }
 
 /**
+ * The counts a post's room is sent, composed with the origin's totals before the
+ * author's hiding applies. The same numbers answer every reader.
+ */
+async function shownCounts({
+  postId,
+  counts,
+  imported,
+}: BroadcastPostEngagementInput): Promise<PostEngagementCounts> {
+  const { likes, boosts, replies } = counts;
+  if (imported === false) return counts;
+  if (likes === undefined && boosts === undefined && replies === undefined) return counts;
+  const origin = (await loadShownOrigins([postId])).get(postId);
+  if (!origin) return counts;
+  const stored = boosts === undefined ? null : await readPostCounters(postId).catch(() => null);
+  const shown = composeShownCounts(
+    { likes, reposts: boosts, federatedReposts: stored?.federatedBoostsCount, replies },
+    origin,
+  );
+  return { ...counts, likes: shown.likes, boosts: shown.reposts, replies: shown.replies };
+}
+
+/**
  * The event name clients shipped before the rename still listen for, emitted
  * beside the current one. Removed together with the other deprecated aliases.
  */
@@ -90,7 +119,11 @@ export async function broadcastPostEngagement(input: BroadcastPostEngagementInpu
   const io = getRuntimeSocketServer();
   if (!io || !input.postId) return;
 
-  const payload = buildPayload(input, await loadEngagementCountPrivacy(input.authorOxyUserId));
+  const [privacy, counts] = await Promise.all([
+    loadEngagementCountPrivacy(input.authorOxyUserId),
+    shownCounts(input),
+  ]);
+  const payload = buildPayload({ ...input, counts }, privacy);
   if (!payload) return;
 
   const room = io.to(postEngagementRoom(input.postId));

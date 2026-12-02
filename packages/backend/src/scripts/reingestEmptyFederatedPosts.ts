@@ -53,7 +53,11 @@ import { buildFederatedNoteContent } from '../connectors/activitypub/apPostConte
 import { signedFetch } from '../connectors/activitypub/helpers';
 import { AP_CONTENT_TYPE } from '../connectors/activitypub/constants';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
-import { DeletionPreflightError, assertPostsSafeToDelete } from './lib/adminDeletionPreflight';
+import {
+  DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
+  assertPostsSafeToDelete,
+} from './lib/adminDeletionPreflight';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { typeIsNotRepost } from '../utils/repostType';
 
@@ -169,14 +173,19 @@ async function reingestEmptyFederatedPosts(): Promise<void> {
 
   const deleteIfUnreferenced = async (post: EmptyFederatedPostRow): Promise<boolean> => {
     try {
-      await assertPostsSafeToDelete(`reingestEmptyFederatedPosts:${post.id}`, [
-        {
-          id: post.id,
-          uris: [post.federation?.activityId, post.federation?.url].filter(
-            (value): value is string => typeof value === 'string' && value.length > 0,
-          ),
-        },
-      ]);
+      await assertPostsSafeToDelete(
+        `reingestEmptyFederatedPosts:${post.id}`,
+        [
+          {
+            id: post.id,
+            uris: [post.federation?.activityId, post.federation?.url].filter(
+              (value): value is string => typeof value === 'string' && value.length > 0,
+            ),
+          },
+        ],
+        // What only describes this post cascades with it.
+        { removedByCascade: POST_DESCRIPTION_REFERENCES },
+      );
     } catch (error) {
       if (!(error instanceof DeletionPreflightError)) throw error;
       counts.blockedDelete += 1;

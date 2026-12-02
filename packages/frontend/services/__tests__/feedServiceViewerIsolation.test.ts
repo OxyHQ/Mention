@@ -2,12 +2,14 @@ import type { HydratedPost } from '@mention/shared-types';
 import { PostVisibility } from '@mention/shared-types/post';
 
 const mockAuthenticatedGet = jest.fn();
+const mockAuthenticatedPost = jest.fn();
 const mockPublicGet = jest.fn();
 const mockGetAccessToken = jest.fn();
 
 jest.mock('@/utils/api', () => ({
   authenticatedClient: {
     get: (...args: unknown[]) => mockAuthenticatedGet(...args),
+    post: (...args: unknown[]) => mockAuthenticatedPost(...args),
   },
   publicClient: {
     get: (...args: unknown[]) => mockPublicGet(...args),
@@ -110,6 +112,34 @@ describe('feedService viewer request isolation', () => {
     );
   });
 
+  it('preserves established interactions when an older API rejects a playback summary', async () => {
+    const impression = {
+      event: 'impression',
+      feedDescriptor: 'videos',
+      postUri: 'post-a',
+    } as const;
+    const playback = {
+      event: 'video_playback',
+      surface: 'clips',
+      feedDescriptor: 'videos',
+      playedMs: 500,
+      activeMs: 500,
+      swipedAway: true,
+    } as const;
+    mockGetAccessToken.mockReturnValue('token-a');
+    mockAuthenticatedPost
+      .mockRejectedValueOnce({ status: 400 })
+      .mockResolvedValueOnce({ data: { viewCounts: { 'post-a': 3 } } });
+
+    await expect(feedService.sendFeedInteractions([impression, playback])).resolves.toEqual({
+      'post-a': 3,
+    });
+    expect(mockAuthenticatedPost.mock.calls).toEqual([
+      ['/feed/mtn/interactions', { interactions: [impression, playback] }],
+      ['/feed/mtn/interactions', { interactions: [impression] }],
+    ]);
+  });
+
   it('does not let B inherit A pending personalized feed promise', async () => {
     const pendingA = deferred<{ data: unknown }>();
     const responseA = {
@@ -166,6 +196,44 @@ describe('feedService viewer request isolation', () => {
     expect(mockAuthenticatedGet.mock.calls[2][1].params).not.toHaveProperty('sort');
     pending.resolve({ data: { items: [], hasMore: false } });
     await Promise.all([chronological, relevance, direct]);
+  });
+
+  it('isolates video suggestions by current post while sharing identical requests', async () => {
+    const pending = deferred<{ data: unknown }>();
+    mockGetAccessToken.mockReturnValue('token');
+    setFeedViewerRequestScope('video-list-viewer');
+    mockAuthenticatedGet.mockReturnValue(pending.promise);
+
+    const options = { limit: 16, orientation: 'landscape' } as const;
+    const feed = feedService.getMtnFeed('videos', options);
+    const first = feedService.getMtnFeed('videos', { ...options, relatedTo: 'video-1' });
+    const second = feedService.getMtnFeed('videos', { ...options, relatedTo: 'video-2' });
+    const repeated = feedService.getMtnFeed('videos', { ...options, relatedTo: 'video-1' });
+    expect(mockAuthenticatedGet).toHaveBeenCalledTimes(3);
+    expect(mockAuthenticatedGet.mock.calls.map(([, request]) => request.params)).toEqual([
+      { descriptor: 'videos', ...options },
+      { descriptor: 'videos', ...options, relatedTo: 'video-1' },
+      { descriptor: 'videos', ...options, relatedTo: 'video-2' },
+    ]);
+
+    pending.resolve({ data: { items: [], hasMore: false } });
+    await Promise.all([feed, first, second, repeated]);
+  });
+
+  it('keeps landscape catalog requests separate from the default video feed', async () => {
+    const pending = deferred<{ data: unknown }>();
+    mockGetAccessToken.mockReturnValue('token');
+    setFeedViewerRequestScope('video-list-viewer');
+    mockAuthenticatedGet.mockReturnValue(pending.promise);
+
+    const clips = feedService.getMtnFeed('videos', { limit: 16 });
+    const catalog = feedService.getMtnFeed('videos', { limit: 16, orientation: 'landscape' });
+    expect(mockAuthenticatedGet.mock.calls.map(([, request]) => request.params)).toEqual([
+      { descriptor: 'videos', limit: 16 },
+      { descriptor: 'videos', limit: 16, orientation: 'landscape' },
+    ]);
+    pending.resolve({ data: { items: [], hasMore: false } });
+    await Promise.all([clips, catalog]);
   });
 
   it('keeps concurrent page sizes separate while sharing identical reads', async () => {

@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { StorefrontSettings } from '@/components/Commerce/StorefrontSettings';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { type ReactNode, useCallback, useMemo } from 'react';
@@ -6,16 +7,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView, useScreenBack } from '@oxy.so/bloom/screen';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { AccountSettings, type AccountSettingsProps } from '@oxy.so/services/screens';
 import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { noteIdentityChanged } from '@/lib/actorCache';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { ChannelBylineSettings } from './ChannelBylineSettings';
-import { CommunityModerationSettings } from './CommunityModerationSettings';
+import { CommunityModerationSettings } from './CommunityModerationSettings.bloom';
 import { useOperatedAccountArchive } from './useOperatedAccountArchive';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** The member-operated account kinds (`isMemberOperatedKind`) Mention manages. */
 export type OperatedAccountKind = 'channel' | 'community';
@@ -98,11 +100,17 @@ export function OperatedAccountSettingsScreen({
 
   let body: ReactNode;
   if (!isAuthenticated) {
-    body = <OxyAuthPrompt label={copy.signInRequired} description={copy.signInRequiredDesc} />;
+    body = (
+      <SignInEmptyState
+        illustration="people"
+        label={copy.signInRequired}
+        description={copy.signInRequiredDesc}
+      />
+    );
   } else if (!readsReady || accountsPending) {
     body = <FormSkeleton />;
   } else if (!node) {
-    body = <EmptyState title={copy.operatorOnly} sticker="operatorOnly" />;
+    body = toElement(EmptyState({ title: copy.operatorOnly, illustration: 'privacy' }));
   } else {
     body = <OperatedAccountSettings accountId={node.accountId} kind={kind} />;
   }
@@ -130,16 +138,14 @@ function OperatedAccountSettings({
   accountId: string;
   kind: OperatedAccountKind;
 }) {
-  const { user } = useAuth();
-  const viewerId = user?.id;
   const archive = useOperatedAccountArchive(kind);
 
   // The SDK's user cache already holds the write; `noteIdentityChanged` reaches
   // Mention's own copies — the identity overlay every post row reads, and the
   // operated-accounts list — which the SDK cannot see.
   const handleUpdated = useCallback<NonNullable<AccountSettingsProps['onUpdated']>>(
-    (account, { cleared }) => noteIdentityChanged(account, viewerId, { cleared }),
-    [viewerId],
+    (account, { cleared }) => noteIdentityChanged(account, { cleared }),
+    [],
   );
 
   return (
@@ -153,7 +159,7 @@ function OperatedAccountSettings({
           {kind === 'channel' ? (
             <ChannelBylineSettings accountId={accountId} />
           ) : (
-            <CommunityModerationSettings accountId={accountId} />
+            toElement(CommunityModerationSettings({ accountId }))
           )}
         </>
       }

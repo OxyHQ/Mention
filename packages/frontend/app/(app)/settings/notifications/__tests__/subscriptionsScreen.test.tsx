@@ -6,9 +6,11 @@ import enMessages from '@/locales/en.json';
 import ActivitySubscriptionsScreen from '@/components/settings/pages/notifications/subscriptions';
 import { useSubscription } from '@/components/Profile/hooks/useSubscription';
 import { waitUntil } from '@/test-support/waitUntil';
+import { signInAs, signOutForTests } from '@/test-support/accountScope';
 const mockRankingChanged = jest.fn();
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -29,10 +31,12 @@ jest.mock('@/stores/feedRankingInvalidation', () => ({
 }));
 // The inline error state consumes the enclosing frame's insets; this renderer has none.
 jest.mock('@oxy.so/bloom/layout', () => ({
+  ...jest.requireActual('@oxy.so/bloom/layout'),
   useContentSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/settings-modal'),
   SettingsSection: require('react-native').View,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
@@ -98,6 +102,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   router: { push: jest.fn() },
   useRouter: () => ({ push: jest.fn() }),
   usePathname: () => '/settings/notifications/subscriptions',
@@ -108,25 +113,42 @@ jest.mock('expo-router', () => ({
 
 jest.mock('@/context/MentionSettingsContext', () => ({ useSettingsBack: () => jest.fn() }));
 
-const mockAuthListeners = new Set<() => void>();
+/** Account-scope subscriptions still open: each removal must release its own. */
+const mockAuthListeners = new Set<object>();
 const mockAuth = {
   user: { id: 'viewer-1' },
   canUsePrivateApi: true,
   isPrivateApiPending: false,
 };
 
+/** The rendered viewer (`useAuth`) and the signed-in account, moved together. */
+function setViewer(id: string) {
+  mockAuth.user = { id };
+  signInAs(id);
+}
+
+// The real account scope, with its subscriptions counted.
+jest.mock('@/lib/accountScope', () => {
+  const actual = jest.requireActual('@/lib/accountScope');
+  return {
+    ...actual,
+    subscribeAccount: (listener: () => void) => {
+      const subscription = {};
+      mockAuthListeners.add(subscription);
+      const unsubscribe = actual.subscribeAccount(listener);
+      return () => {
+        mockAuthListeners.delete(subscription);
+        unsubscribe();
+      };
+    },
+  };
+});
+
 jest.mock('@oxy.so/services/ui/client', () => {
   const { Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     useAuth: () => mockAuth,
-    useAuthStore: {
-      getState: () => mockAuth,
-      subscribe: (listener: () => void) => {
-        mockAuthListeners.add(listener);
-        return () => mockAuthListeners.delete(listener);
-      },
-    },
-    OxyAuthPrompt: ({ label }: { label?: string }) => <Text>{label}</Text>,
+    OxySignInButton: () => null,
     FollowButton: () => <View testID="follow-button" />,
   };
 });
@@ -155,7 +177,10 @@ jest.mock('@oxy.so/core', () => ({
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <View testID="avatar" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <View testID="avatar" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/skeleton', () => {
@@ -163,10 +188,20 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
   const Box = ({ children }: { children?: React.ReactNode }) => (
     <View testID="skeleton">{children}</View>
   );
-  return { Row: Box, Col: Box, Text: Box, Circle: Box, Pill: Box, Box };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/skeleton'),
+    Row: Box,
+    Col: Box,
+    Text: Box,
+    Circle: Box,
+    Pill: Box,
+    Box,
+  };
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({
     colors: {
       primary: '#0000ff',
@@ -182,6 +217,7 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
     SpinnerIcon: () => <View testID="spinner" />,
     Loading: () => <View testID="spinner" />,
   };
@@ -189,10 +225,16 @@ jest.mock('@oxy.so/bloom/loading', () => {
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { Text, TouchableOpacity } =
@@ -214,10 +256,17 @@ jest.mock('@oxy.so/bloom/button', () => {
       {children ? <Text>{children}</Text> : null}
     </TouchableOpacity>
   );
-  return { Button, ButtonText: Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button,
+    ButtonText: Text,
+  };
 });
 
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 
 const mockList = jest.fn<Promise<PostSubscriptionListResponse>, [string?, number?]>();
 const mockUnsubscribe = jest.fn();
@@ -333,7 +382,7 @@ async function renderScreen(client: QueryClient) {
 
 describe('activity subscriptions screen', () => {
   beforeEach(() => {
-    mockAuth.user = { id: 'viewer-1' };
+    setViewer('viewer-1');
     mockAuthListeners.clear();
     mockList.mockReset();
     mockUnsubscribe.mockReset().mockResolvedValue({ subscribed: false });
@@ -353,6 +402,7 @@ describe('activity subscriptions screen', () => {
       client.unmount();
     });
     clients.length = 0;
+    signOutForTests();
   });
 
   it('shows the empty state, not a spinner, when the viewer has no subscriptions', async () => {
@@ -488,7 +538,7 @@ describe('activity subscriptions screen', () => {
     expect(client.isMutating()).toBe(1);
     expect(mockUnsubscribe).not.toHaveBeenCalled();
     // Change the authoritative store even before React re-renders the screen.
-    mockAuth.user = { id: 'viewer-2' };
+    setViewer('viewer-2');
     await act(async () => {
       release();
     });
@@ -522,8 +572,8 @@ describe('activity subscriptions screen', () => {
     expect(requestSignal?.aborted).toBe(false);
     expect(mockAuthListeners.size).toBe(1);
     await act(async () => {
-      mockAuth.user = { id: 'viewer-2' };
-      for (const listener of mockAuthListeners) listener();
+      // The runtime's switch: the scope tells its subscribers synchronously.
+      setViewer('viewer-2');
     });
     await settle(client);
     expect(requestSignal?.aborted).toBe(true);

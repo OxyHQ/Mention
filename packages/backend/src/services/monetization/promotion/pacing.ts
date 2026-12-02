@@ -1,66 +1,73 @@
 /**
- * How hard a promotion is pushed right now, from where it stands against its
- * schedule. Pure: the lifecycle job and the feed source both read it, and a test
- * can hold every case.
+ * How hard a boosted post is pushed right now, from what its pot has spent today
+ * against what it may spend today. Pure: the lifecycle job and the feed source
+ * both read it, and a test can hold every case.
  *
- * The schedule is linear: a promotion should have delivered
- * `purchased * (elapsed / window)` views by now. Behind it, the post is lifted
- * in the ranking up to a ceiling; on pace, not at all; well ahead of it, the
- * promotion sits out until the schedule catches up. That is the whole of
- * "spend it over the window".
+ * A pot is meant to last `drainDays`, so the day's budget is a share of what the
+ * pot held when the day began. The schedule within the day is linear: by now the
+ * post should have spent `budget * (elapsed share of the UTC day)`. Behind it,
+ * the post is lifted in the ranking up to a ceiling; on pace, not at all; well
+ * ahead of it, the post sits out until the schedule catches up.
  */
 
 import type { MtnConfig } from '@mention/shared-types';
 
 type PromotionConfig = typeof MtnConfig.promotion;
 
-/** The part of a promotion row pacing reads. */
-export interface PromotionProgress {
-  purchasedImpressions: number;
-  deliveredImpressions: number;
-  startsAt: Date;
-  endsAt: Date;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** What pacing reads of a pot. */
+export interface PotProgress {
+  /** Minor units of FAIR still in the pot. */
+  remainingFair: number;
+  /** Minor units of FAIR spent since the start of the UTC day. */
+  spentTodayFair: number;
 }
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
-/** The views a promotion should have delivered by `now`, floored so a new one is not "on pace" at zero. */
-export function scheduledImpressions(
-  progress: PromotionProgress,
-  now: Date,
-  config: Pick<PromotionConfig, 'pacingFloorShare'>,
+/** What the post may spend today: what the pot held at the start of the day, over `drainDays`. */
+export function dailyBudgetFair(
+  progress: PotProgress,
+  config: Pick<PromotionConfig, 'drainDays'>,
 ): number {
-  const window = progress.endsAt.getTime() - progress.startsAt.getTime();
-  const elapsed = window > 0 ? clamp01((now.getTime() - progress.startsAt.getTime()) / window) : 1;
-  return Math.max(
-    progress.purchasedImpressions * elapsed,
-    progress.purchasedImpressions * config.pacingFloorShare,
-  );
+  return (progress.remainingFair + progress.spentTodayFair) / config.drainDays;
+}
+
+/** The spend the post should have reached by `now`, floored so the start of the day is not "on pace" at zero. */
+export function scheduledSpendFair(
+  progress: PotProgress,
+  now: Date,
+  config: Pick<PromotionConfig, 'drainDays' | 'pacingFloorShare'>,
+): number {
+  const budget = dailyBudgetFair(progress, config);
+  const elapsed = clamp01((now.getTime() % DAY_MS) / DAY_MS);
+  return Math.max(budget * elapsed, budget * config.pacingFloorShare);
 }
 
 /**
  * The rank multiplier: `1` when on pace or ahead, rising to `maxMultiplier` when
- * nothing has been delivered against a schedule that expects something.
+ * nothing has been spent against a schedule that expects something.
  */
 export function promotionMultiplier(
-  progress: PromotionProgress,
+  progress: PotProgress,
   now: Date,
-  config: Pick<PromotionConfig, 'pacingFloorShare' | 'maxMultiplier'>,
+  config: Pick<PromotionConfig, 'drainDays' | 'pacingFloorShare' | 'maxMultiplier'>,
 ): number {
-  const scheduled = scheduledImpressions(progress, now, config);
-  const pace = scheduled > 0 ? progress.deliveredImpressions / scheduled : 1;
+  const scheduled = scheduledSpendFair(progress, now, config);
+  const pace = scheduled > 0 ? progress.spentTodayFair / scheduled : 1;
   return 1 + (config.maxMultiplier - 1) * clamp01(1 - pace);
 }
 
-/** Whether the promotion has delivered so far past its schedule that it should sit out. */
+/** Whether the post has spent so far past its schedule that it should sit out. */
 export function isAheadOfSchedule(
-  progress: PromotionProgress,
+  progress: PotProgress,
   now: Date,
-  config: Pick<PromotionConfig, 'pacingFloorShare' | 'aheadSlackShare'>,
+  config: Pick<PromotionConfig, 'drainDays' | 'pacingFloorShare' | 'aheadSlackShare'>,
 ): boolean {
-  const scheduled = scheduledImpressions(progress, now, config);
+  const scheduled = scheduledSpendFair(progress, now, config);
   return (
-    progress.deliveredImpressions >=
-    scheduled + progress.purchasedImpressions * config.aheadSlackShare
+    progress.spentTodayFair >=
+    scheduled + dailyBudgetFair(progress, config) * config.aheadSlackShare
   );
 }

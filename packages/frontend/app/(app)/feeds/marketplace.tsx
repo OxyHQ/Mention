@@ -24,12 +24,13 @@ import { useTranslation } from 'react-i18next';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { Rating } from '@oxy.so/bloom/rating';
 import { Search } from '@oxy.so/bloom/search';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { cn } from '@/lib/utils';
 import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard';
 import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
 import type { CustomFeedListResponse } from '@mention/shared-types';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PAGE_LIMIT = 20;
 
@@ -391,20 +392,18 @@ function FeedMarketplaceScreen() {
 
   const ListEmpty = useMemo(() => {
     if (loading) return undefined;
-    return (
-      <EmptyState
-        title={t('marketplace.emptyTitle', { defaultValue: 'No feeds found' })}
-        subtitle={
-          debouncedSearch
-            ? t('marketplace.emptySearchSubtitle', {
-                defaultValue: 'Try a different search term or category',
-              })
-            : t('marketplace.emptySubtitle', {
-                defaultValue: 'Be the first to create a feed in this category',
-              })
-        }
-        sticker="feedStore"
-      />
+    return toElement(
+      EmptyState({
+        title: t('marketplace.emptyTitle', { defaultValue: 'No feeds found' }),
+        subtitle: debouncedSearch
+          ? t('marketplace.emptySearchSubtitle', {
+              defaultValue: 'Try a different search term or category',
+            })
+          : t('marketplace.emptySubtitle', {
+              defaultValue: 'Be the first to create a feed in this category',
+            }),
+        illustration: 'discover',
+      }),
     );
   }, [loading, debouncedSearch, theme, t]);
 
@@ -440,7 +439,10 @@ function FeedMarketplaceScreen() {
       }
     >
       {loading && feeds.length === 0 ? (
-        <ScreenScrollView contentContainerClassName="px-4 pt-4 gap-3">
+        <ScreenScrollView
+          contentView
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}
+        >
           {Array.from({ length: 4 }).map((_, i) => (
             <FeedCardSkeleton key={i} />
           ))}
@@ -451,7 +453,8 @@ function FeedMarketplaceScreen() {
         // category-pills ScrollView inside ListHeader stays — a horizontal
         // scroller does not conflict with the document scroll.
         <ScreenScrollView
-          contentContainerClassName="pb-8"
+          contentView
+          contentContainerStyle={{ paddingBottom: 32 }}
           onEndReached={handleLoadMore}
           keyboardShouldPersistTaps="handled"
         >

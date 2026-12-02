@@ -17,7 +17,9 @@
  * reads `source_network`), which is what says they are meant to be there.
  */
 
+import { STARTER_PACK_MAX_NAME_LENGTH } from '@mention/shared-types';
 import { eq, isNotNull } from 'drizzle-orm';
+import { truncateText } from '../../utils/truncateText';
 import { getDb } from '../postgres';
 import { starterPackMembers, starterPacks } from '../schema/lists';
 
@@ -44,15 +46,19 @@ export interface MirroredStarterPack {
  * The three `source_*` columns are written together because
  * `starter_packs_source_complete_check` requires all-or-nothing.
  *
+ * The name is remote data, so an over-long one is truncated to the owner-facing
+ * limit rather than refused.
+ *
  * @returns The pack's id.
  */
 export async function upsertMirroredStarterPack(pack: MirroredStarterPack): Promise<string> {
+  const name = truncateText(pack.name, STARTER_PACK_MAX_NAME_LENGTH);
   return getDb().transaction(async (tx) => {
     const [row] = await tx
       .insert(starterPacks)
       .values({
         ownerOxyUserId: pack.ownerOxyUserId,
-        name: pack.name,
+        name,
         sourceNetwork: pack.sourceNetwork,
         sourceUri: pack.sourceUri,
         sourceSyncedAt: new Date(),
@@ -62,7 +68,7 @@ export async function upsertMirroredStarterPack(pack: MirroredStarterPack): Prom
         targetWhere: isNotNull(starterPacks.sourceUri),
         set: {
           ownerOxyUserId: pack.ownerOxyUserId,
-          name: pack.name,
+          name,
           sourceSyncedAt: new Date(),
           updatedAt: new Date(),
         },

@@ -63,3 +63,88 @@ export async function mapWithConcurrency<T, R>(
   await Promise.all(pool);
   return results;
 }
+
+/**
+ * {@link mapWithConcurrency}, with one more rule: two items whose `keyOf` is the
+ * same never run at the same time. Items with one key run one after another, in
+ * input order; items with different keys share the `concurrency` slots. An item
+ * whose key is null or undefined has no key and runs on its own.
+ *
+ * WHY
+ *   A post's insert upserts its author's `author_post_counts` row in a trigger,
+ *   and that row stays locked until the post's transaction commits. Two writes by
+ *   one author at once therefore wait for each other inside Postgres
+ *   (`Lock:transactionid`), each holding a pool connection while it waits. Writing
+ *   them one after another stores the same rows in the same time, without the
+ *   wait or the idle connections.
+ *
+ * Settled like `Promise.allSettled` and index-aligned with `items`, exactly as
+ * {@link mapWithConcurrency}: one item that throws is that item's
+ * `{ status: 'rejected' }` slot, and the items after it with the same key still run.
+ */
+export async function mapWithConcurrencyByKey<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  keyOf: (item: T) => string | null | undefined,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array<PromiseSettledResult<R>>(items.length);
+  // One lane per key, in the order each key first appears.
+  const lanes: number[][] = [];
+  const laneByKey = new Map<string, number[]>();
+  items.forEach((item, index) => {
+    const key = keyOf(item);
+    if (key == null) {
+      lanes.push([index]);
+      return;
+    }
+    let lane = laneByKey.get(key);
+    if (!lane) {
+      lane = [];
+      laneByKey.set(key, lane);
+      lanes.push(lane);
+    }
+    lane.push(index);
+  });
+
+  await mapWithConcurrency(lanes, concurrency, async (lane) => {
+    for (const index of lane) {
+      try {
+        results[index] = { status: 'fulfilled', value: await worker(items[index], index) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  });
+  return results;
+}
+
+/**
+ * Run `task` only after every earlier `task` given the same `key` in this
+ * process has settled. Different keys do not wait for each other. A task that
+ * throws still lets the next one run. A key with nothing queued holds no memory.
+ *
+ * For writes that would otherwise wait on each other's row lock inside Postgres
+ * (see {@link mapWithConcurrencyByKey}). The task must not itself wait for the
+ * same key, or it waits forever.
+ */
+export function createKeyedSerializer(): <R>(key: string, task: () => Promise<R>) => Promise<R> {
+  const tails = new Map<string, Promise<void>>();
+  return async <R>(key: string, task: () => Promise<R>): Promise<R> => {
+    const previous = tails.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const done = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // `previous` never rejects: every tail is a `done` promise, resolved in `finally`.
+    const tail = previous.then(() => done);
+    tails.set(key, tail);
+    await previous;
+    try {
+      return await task();
+    } finally {
+      release();
+      if (tails.get(key) === tail) tails.delete(key);
+    }
+  };
+}

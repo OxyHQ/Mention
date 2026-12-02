@@ -23,19 +23,29 @@ import {
 } from '../../services/engagement/PostEngagementCommandService';
 import type { EngagementPostSnapshot } from '../../services/engagement/PostEngagementCommandService';
 import { canRequestReadPost } from '../../services/posts/access/postReadAccess';
+import { composeShownCounts, loadShownOrigins } from '../../services/engagement/shownEngagement';
 import {
   loadEngagementCountPrivacy,
   visibleEngagementCounts,
 } from '../../services/engagement/engagementCountPrivacy';
 
 /**
- * The vote counters a response may carry: `null` for counters the author hides,
- * the same answer the post DTO and the realtime broadcast give.
+ * The vote counters a response may carry: composed with the origin's totals and
+ * `null` for counters the author hides, the same answer the post DTO and the
+ * realtime broadcast give.
  */
-async function visibleVoteCounts(post: EngagementPostSnapshot) {
+async function visibleVoteCounts(postId: string, post: EngagementPostSnapshot) {
+  const [privacy, origins] = await Promise.all([
+    loadEngagementCountPrivacy(post.oxyUserId),
+    // Only an imported post has origin totals.
+    loadShownOrigins(post.federationActivityId ? [postId] : []),
+  ]);
   const counts = visibleEngagementCounts(
-    { likes: post.statsLikesCount, downvotes: post.statsDownvotesCount },
-    await loadEngagementCountPrivacy(post.oxyUserId),
+    composeShownCounts(
+      { likes: post.statsLikesCount, downvotes: post.statsDownvotesCount },
+      origins.get(postId),
+    ),
+    privacy,
   );
   return { likesCount: counts.likes ?? null, downvotesCount: counts.downvotes ?? null };
 }
@@ -97,6 +107,7 @@ export const likePost = async (req: AuthRequest, res: Response) => {
         event: value === 1 ? POST_ENGAGEMENT_EVENTS.LIKED : POST_ENGAGEMENT_EVENTS.UNLIKED,
         postId,
         ...(result.post.oxyUserId ? { authorOxyUserId: result.post.oxyUserId } : {}),
+        imported: Boolean(result.post.federationActivityId),
         counts: {
           likes: result.post.statsLikesCount,
           downvotes: result.post.statsDownvotesCount,
@@ -113,7 +124,7 @@ export const likePost = async (req: AuthRequest, res: Response) => {
             : 'Post downvoted successfully'
           : 'Vote switched successfully'
         : 'Vote unchanged',
-      ...(await visibleVoteCounts(result.post)),
+      ...(await visibleVoteCounts(postId, result.post)),
       liked: value === 1,
       downvoted: value === -1,
     });
@@ -143,6 +154,7 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
         event: POST_ENGAGEMENT_EVENTS.UNLIKED,
         postId,
         ...(result.post.oxyUserId ? { authorOxyUserId: result.post.oxyUserId } : {}),
+        imported: Boolean(result.post.federationActivityId),
         counts: {
           likes: result.post.statsLikesCount,
           downvotes: result.post.statsDownvotesCount,
@@ -153,7 +165,7 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
 
     res.json({
       message: result.changed ? 'Vote removed successfully' : 'No vote to remove',
-      ...(await visibleVoteCounts(result.post)),
+      ...(await visibleVoteCounts(postId, result.post)),
       liked: false,
       downvoted: false,
     });

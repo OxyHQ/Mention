@@ -1,0 +1,141 @@
+import { EmptyState } from "@/components/common/EmptyState"
+import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
+import { type EmptyStateIllustration } from "@/lib/emptyStateIllustrations"
+import { type FeedFailureKind } from "@/utils/feedRetry"
+import { type FeedType } from "@mention/shared-types"
+
+// What kind of failure `error` was. Only `offline` changes what the reader
+// is told — retrying is futile until the connection is back, and they are
+// the one who can fix it. Everything else reads as a passing hiccup.
+// True while a federated profile feed is still populating in the background
+// (auto-refetching). Shows a loading state instead of the empty placeholder.
+// A `replies` feed that is one thread's replies, not a profile's Replies tab.
+
+/// Feed empty state component
+/// Handles loading, error, and empty states
+public struct FeedEmptyState: View {
+  let isLoading: Bool
+  let error: String?
+  var errorKind: FeedFailureKind? = none
+  let hasItems: Bool
+  let type: FeedType
+  var onRetry: (() -> Promise<Unit>)? = none
+  var pending: Bool? = none
+  var isThread: Bool? = none
+
+  var body: some View {
+    if isLoading || pending == true {
+      VStack {
+        FeedSkeleton()
+        if pending == true {
+          RawText(String(localized: "feed.loadingPosts", defaultValue: "Loading posts…"))
+          .foregroundStyle(.muted)
+          .font("14")
+          .leading("20px")
+        }
+      }
+      .frame(width: .full)
+      .spacing(.md)
+    } else {
+      let hasError = (error != none && !error.isEmpty)
+      let hasNoItems = !hasItems
+      // A feed that failed with nothing to show. By the time this renders the
+      // read has already been retried and given up (`utils/feedRetry`), and
+      // `isLoading` covered every attempt above — so a transient backend blip
+      // never gets this far while a retry is still pending.
+      //
+      // Deliberately quiet: the title and the Try again button, with no
+      // alarm-red icon disc, because "the server had a moment" is not the
+      // reader's problem to solve. An OFFLINE device is the exception — that
+      // one they can act on, so it shows the connection illustration and says so.
+      if hasError && hasNoItems {
+        let isOffline = errorKind == "offline"
+        EmptyState(
+          error: {
+            title: String(localized: "feed.empty.title"),
+            message: isOffline ? String(
+              localized: "common.errors.offline",
+              defaultValue: "No connection. Check your network and try again.",
+            ) : String(localized: "feed.empty.message"),
+            onRetry: onRetry,
+          },
+          illustration: isOffline ? "offline" : none,
+        )
+      } else {
+        let copy = emptyCopyKeys(type, { isThread: isThread })
+        EmptyState(
+          title: String(localized: copy.title),
+          subtitle: String(localized: copy.subtitle),
+          illustration: feedEmptyIllustration(type),
+        )
+      }
+    }
+  }
+}
+
+/// Artwork for empty feeds, profile tabs and threads.
+public func feedEmptyIllustration(_ type: FeedType) -> EmptyStateIllustration {
+  switch type {
+  case "media", "videos":
+    return "media"
+  case "replies", "mentions", "likes":
+    return "conversation"
+  case "explore":
+    return "discover"
+  case "saved":
+    return "collections"
+  case _:
+    return "feed"
+  }
+}
+
+/// What an empty feed says, as ONE title and subtitle pair per kind of feed.
+///
+/// The title used to be "No posts yet" for every feed and only the subtitle
+/// varied, so a thread with no replies read "No posts yet" over "No replies yet.
+/// Be the first to reply!" — two headlines contradicting each other, in English
+/// only (OxyHQ/Mention#1140). Each pair is written together now, and translated.
+/// A thread's replies and a profile's Replies tab are both `replies` feeds, and
+/// only the thread can invite a reply.
+///
+/// The pair is catalogue keys, which the view localizes: the words are chosen
+/// here and drawn in the language the view is drawn in.
+public func emptyCopyKeys(
+  _ type: FeedType,
+  _ arg1: { isThread: Bool? } = {},
+) -> { title: String, subtitle: String } {
+  let { isThread } = arg1
+  switch type {
+  case "posts":
+    return { title: "feed.emptyState.posts.title", subtitle: "feed.emptyState.posts.subtitle" }
+  case "media":
+    return { title: "feed.emptyState.media.title", subtitle: "feed.emptyState.media.subtitle" }
+  case "replies":
+    return isThread == true ? {
+      title: "feed.emptyState.thread.title",
+      subtitle: "feed.emptyState.thread.subtitle",
+    } : { title: "feed.emptyState.replies.title", subtitle: "feed.emptyState.replies.subtitle" }
+  case "reposts":
+    return { title: "feed.emptyState.reposts.title", subtitle: "feed.emptyState.reposts.subtitle" }
+  case "mentions":
+    return {
+      title: "feed.emptyState.mentions.title",
+      subtitle: "feed.emptyState.mentions.subtitle",
+    }
+  case "likes":
+    return { title: "feed.emptyState.likes.title", subtitle: "feed.emptyState.likes.subtitle" }
+  case "explore":
+    return { title: "feed.emptyState.explore.title", subtitle: "feed.emptyState.explore.subtitle" }
+  case "for_you":
+    return { title: "feed.emptyState.forYou.title", subtitle: "feed.emptyState.forYou.subtitle" }
+  case "custom":
+    return { title: "feed.emptyState.custom.title", subtitle: "feed.emptyState.custom.subtitle" }
+  case "saved":
+    return { title: "feed.emptyState.saved.title", subtitle: "feed.emptyState.saved.subtitle" }
+  case _:
+    return {
+      title: "feed.emptyState.following.title",
+      subtitle: "feed.emptyState.following.subtitle",
+    }
+  }
+}

@@ -2,9 +2,9 @@
  * Live post-engagement counts, executed end to end rather than asserted about.
  *
  * A real Socket.IO server, two real client connections over a real port, the
- * real `socketService` wiring and the real `postsStore`. The only double is
- * `@/db`, which stands in for SQLite — so every assertion here lands on the
- * post the app would render, not on a spy handed to the code under test.
+ * real `socketService` wiring and the real `postsStore`. SQLite is stubbed and
+ * the reconnection clock is pinned so the assertions run against the live
+ * transport and the posts the app would render.
  *
  * The server side plays the part the backend plays: it keys its room with the
  * SAME `postEngagementRoom` helper the backend uses and sends the SAME
@@ -45,12 +45,29 @@ jest.mock('@/services/feedService', () => ({
     getPostById: jest.fn(),
   },
 }));
+// The feed binds its actor writer (`lib/actorCache`) to the account before
+// each read: the SDK's real `User` and `storeUsers`, without loading the whole
+// SDK entry.
+jest.mock('@oxy.so/services/ui/client', () => ({
+  ...require('@/test-support/oxyUsers').oxyUsers,
+}));
 jest.mock('@/lib/precacheActorsFromPosts', () => ({
   precacheActorsFromPosts: jest.fn(),
 }));
 jest.mock('@/stores/liveRoomsStore', () => ({
   useLiveRoomsStore: { getState: () => ({ refreshObservedLiveRooms: jest.fn() }) },
 }));
+
+// The production first retry can take up to 7.5s. Pin the configured base so
+// the real transport's retry always fits the suite's polling and freeze windows.
+jest.mock('@/lib/socketReconnect', () => {
+  const reconnect =
+    jest.requireActual<typeof import('@/lib/socketReconnect')>('@/lib/socketReconnect');
+  return {
+    ...reconnect,
+    socketReconnectOptions: () => reconnect.socketReconnectOptions(() => 0),
+  };
+});
 
 const mockPosts = new Map<string, FeedItem>();
 

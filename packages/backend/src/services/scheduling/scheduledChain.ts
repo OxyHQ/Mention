@@ -1,6 +1,7 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
+import { invalidate as invalidatePostDetailCache } from '../posts/postDetailCache';
 
 /**
  * Scheduled posts that depend on one another — the ordering rules for a thread
@@ -30,6 +31,13 @@ import { posts } from '../../db/schema/posts';
  * a parent that publishes a microsecond later — the child simply waits for the
  * next sweep — but it can never read "published" for a parent that is not, since
  * the only writer that could produce that reading has already committed.
+ *
+ * A parent can also be DELETED while its reply waits, which leaves a reply with
+ * no parent ({@link isDetachedReply}). Publishing that on schedule would put an
+ * answer on screen as if it stood alone, so it never happens: the claim of a
+ * scheduled post refuses it in its own `WHERE`, and it moves to drafts with
+ * whatever continues it, as does anything scheduled behind a draft
+ * ({@link parkStrandedScheduledChain}).
  */
 
 /**
@@ -100,6 +108,7 @@ interface ChainNode {
   status: string;
   oxyUserId: string | null;
   parentPostId: string | null;
+  isReply: boolean;
 }
 
 const CHAIN_COLUMNS = {
@@ -107,6 +116,7 @@ const CHAIN_COLUMNS = {
   status: posts.status,
   oxyUserId: posts.oxyUserId,
   parentPostId: posts.parentPostId,
+  isReply: posts.isReply,
 } as const;
 
 /** One chain node by id, or null when the post is gone. */
@@ -202,13 +212,69 @@ export async function loadScheduledChain(
 }
 
 /**
+ * A reply whose parent is gone: `is_reply` is stored, and `parent_post_id` is
+ * `ON DELETE SET NULL`.
+ */
+export function isDetachedReply(post: { isReply: boolean; parentPostId?: string | null }): boolean {
+  return post.isReply && !post.parentPostId;
+}
+
+/**
+ * The topmost scheduled post of a chain that can never publish on schedule, found
+ * from one of its posts: a reply that lost its parent, or one whose parent is a
+ * draft (nothing publishes a draft but its author). Null when the chain can still
+ * go out.
+ */
+export async function findStrandedScheduledAnchor(postId: string): Promise<string | null> {
+  let node = await loadChainNode(postId);
+  const climbed = new Set<string>();
+  while (node && node.status === 'scheduled' && !climbed.has(node.id)) {
+    if (isDetachedReply(node)) return node.id;
+    if (!node.parentPostId) return null;
+    climbed.add(node.id);
+    const parent = await loadChainNode(node.parentPostId);
+    if (parent?.status === 'draft') return node.id;
+    node = parent;
+  }
+  return null;
+}
+
+/**
+ * Move the stranded post `anchorId`, and every scheduled post that continues it,
+ * to drafts — each stays its own author's, whoever that is. They leave the queue
+ * (so the sweep does not read them forever) and go out only if their author
+ * publishes the draft. Returns how many moved.
+ */
+export async function parkStrandedScheduledChain(anchorId: string): Promise<number> {
+  const ids = [anchorId];
+  const seen = new Set(ids);
+  for (let index = 0; index < ids.length; index += 1) {
+    const children = await getDb()
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.parentPostId, ids[index]), eq(posts.status, 'scheduled')));
+    for (const child of children) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      ids.push(child.id);
+    }
+  }
+  const parked = await getDb()
+    .update(posts)
+    .set({ status: 'draft', scheduledFor: null })
+    .where(and(inArray(posts.id, ids), eq(posts.status, 'scheduled')))
+    .returning({ id: posts.id });
+  await Promise.all(parked.map((post) => invalidatePostDetailCache(post.id)));
+  return parked.length;
+}
+
+/**
  * Whether `post` may publish yet: true unless its parent exists and has not
  * published.
  *
- * A MISSING parent passes. The invariant is "no continuation before its parent",
- * which is vacuous when there is no parent to precede — and a scheduled reply
- * whose parent was deleted between scheduling and publish must still go out
- * rather than wedge in the queue forever.
+ * A MISSING parent passes: the invariant here is only "no continuation before its
+ * parent". Whether a reply that has LOST its parent may go out is
+ * {@link isDetachedReply}'s question, which the claim asks first.
  */
 export async function parentHasPublished(post: { parentPostId?: string | null }): Promise<boolean> {
   if (!post.parentPostId) return true;

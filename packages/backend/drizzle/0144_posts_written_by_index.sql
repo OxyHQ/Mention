@@ -1,0 +1,21 @@
+-- oxy:deploy-phase=pre
+-- Account erasure's posts.writtenByOxyUserId step re-attributes the posts an
+-- account wrote on someone else's behalf:
+--   update posts set written_by_oxy_user_id = $1, updated_at = $2
+--   where written_by_oxy_user_id = $3 and (oxy_user_id is null or oxy_user_id <> $4)
+-- No index led with written_by_oxy_user_id, so every run was a sequential scan of
+-- posts: on production (PlanetScale, 2026-11-29) ~14 s and ~1.1M blocks a run,
+-- often past the statement timeout, so one erasure retried ~60 times an hour for
+-- hours, each retry another full scan.
+--
+-- Partial: nearly every row is NULL (pg_stats null_frac 1.0), so the index holds
+-- only the posts written on someone's behalf.
+--
+-- posts is a hot table, so this was built CONCURRENTLY out of band first, under
+-- the same name and definition, and this statement passes over it:
+--
+--   CREATE INDEX CONCURRENTLY IF NOT EXISTS "posts_written_by_oxy_user_id_idx" ON "posts" USING btree ("written_by_oxy_user_id") WHERE "posts"."written_by_oxy_user_id" IS NOT NULL;
+--
+-- A failed CONCURRENTLY build leaves an INVALID index that IF NOT EXISTS skips;
+-- check pg_index.indisvalid before deploying.
+CREATE INDEX IF NOT EXISTS "posts_written_by_oxy_user_id_idx" ON "posts" USING btree ("written_by_oxy_user_id") WHERE "posts"."written_by_oxy_user_id" is not null;

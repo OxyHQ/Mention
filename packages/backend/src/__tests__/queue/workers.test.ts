@@ -8,6 +8,11 @@ const mocks = vi.hoisted(() => ({
   getUserById: vi.fn(),
   findErasedAccountUsernames: vi.fn(),
   processAccountErasure: vi.fn(),
+  recordInboxDelivery: vi.fn(),
+}));
+
+vi.mock('../../connectors/activitypub/followedPollSchedule', () => ({
+  recordInboxDelivery: mocks.recordInboxDelivery,
 }));
 
 // The erasure ledger is the delivery worker's fallback for a sender Oxy no longer
@@ -72,11 +77,18 @@ describe('processInboxJob', () => {
     expect(mocks.processInboxActivity).toHaveBeenCalledWith(activity, 'https://remote/users/bob');
   });
 
+  it('notes a processed activity as inbox delivery from its signer', async () => {
+    await processInboxJob(inboxJob({ id: 'y', type: 'Create' }, 'https://remote/users/bob'));
+
+    expect(mocks.recordInboxDelivery).toHaveBeenCalledWith('Create', 'https://remote/users/bob');
+  });
+
   it('propagates handler errors so BullMQ can retry', async () => {
     mocks.processInboxActivity.mockRejectedValueOnce(new Error('handler boom'));
     await expect(
       processInboxJob(inboxJob({ id: 'x', type: 'Create' }, 'https://remote/users/bob')),
     ).rejects.toThrow('handler boom');
+    expect(mocks.recordInboxDelivery).not.toHaveBeenCalled();
   });
 });
 
@@ -177,8 +189,19 @@ describe('processAccountErasureJob', () => {
     expect(mocks.processAccountErasure).toHaveBeenCalledWith('evt-1');
   });
 
-  it('throws a retriable error while another task holds the lease', async () => {
-    mocks.processAccountErasure.mockResolvedValueOnce({ outcome: 'busy' });
+  it('completes quietly when the row could not be claimed: the ledger says what happens next', async () => {
+    for (const result of [
+      { outcome: 'busy' },
+      { outcome: 'deferred', retryAt: new Date() },
+      { outcome: 'needs-operator', attempts: 10 },
+    ]) {
+      mocks.processAccountErasure.mockResolvedValueOnce(result);
+      await expect(processAccountErasureJob(job)).resolves.toBeUndefined();
+    }
+  });
+
+  it('lets a failed attempt fail the job, which the queue does not retry', async () => {
+    mocks.processAccountErasure.mockRejectedValueOnce(new Error('erasure step x failed: 57014'));
     const error = await processAccountErasureJob(job).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(UnrecoverableError);

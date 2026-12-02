@@ -6,6 +6,7 @@ import { logger } from '../../utils/logger';
 import { findActorByUri } from '../../db/federation/actorRepository';
 import {
   isProfileLikeHref,
+  lookupExistingActorByProfileHref,
   resolveHrefIdentity,
   resolveProfileLinkIdentity,
   type MentionActorResolution,
@@ -19,6 +20,7 @@ import { PostVisibility } from '@mention/shared-types';
 import { ownProfileUrlHandle } from '@mention/shared-types/profileUrls';
 import { apAddressees, mapApVisibility, runWithTimeout } from './helpers';
 import { OWN_DOMAINS } from './ownDomain';
+import { resolveMentionAccount, type UnrequestedImport } from '../shared/admissionPolicy';
 
 /**
  * INBOUND @mention ingestion for federated ActivityPub Notes.
@@ -184,6 +186,20 @@ const fetchOrCreateRemoteActorOxyId: RemoteMentionResolver = async (href) => {
 };
 
 /**
+ * The remote resolver of an ingest. A post somebody asked for finds or creates
+ * the mentioned account; one nobody asked for (`unrequested`) answers to the
+ * admission policy, which under `enforce` only finds one already held.
+ */
+function ingestMentionResolver(unrequested: UnrequestedImport | undefined): RemoteMentionResolver {
+  return (href) =>
+    resolveMentionAccount(
+      unrequested,
+      () => lookupHeldRemoteActorOxyId(href),
+      () => fetchOrCreateRemoteActorOxyId(href),
+    );
+}
+
+/**
  * Repair-path remote resolver: resolve the remote actor against ALREADY-STORED
  * `federated_actors` rows ONLY (keyed by its URI, exactly as `getOrFetchActor` keys
  * its own lookup). NEVER performs a network fetch and NEVER creates a row — an
@@ -196,6 +212,14 @@ const lookupExistingRemoteActorOxyId: RemoteMentionResolver = async (href) => {
   const actor = await findActorByUri(href);
   return actor?.oxyUserId ?? null;
 };
+
+/**
+ * Whether an account a tag names is already held, under any spelling of it: the
+ * actor URI, or a profile URL of it (`/@user`). What a post nobody asked for
+ * resolves a mention against, so an account held here stays a mention.
+ */
+const lookupHeldRemoteActorOxyId: RemoteMentionResolver = async (href) =>
+  (await lookupExistingRemoteActorOxyId(href)) ?? (await lookupExistingActorByProfileHref(href));
 
 /**
  * The distinct profile-shaped anchor hrefs of a note's HTML bodies that no
@@ -403,16 +427,19 @@ async function buildResolvedInboundMentions(
  * bare text. A Note with no `Mention` tags still goes through the lookup-only
  * profile-link pass ({@link addContentProfileMentions}).
  *
- * This is the LIVE inbox path: an unknown remote actor is fetched-and-synced (a
- * `federated_actors` row is created) so a first-seen mention still links. For the
+ * This is the LIVE ingest path: an unknown remote actor is fetched-and-synced (a
+ * `federated_actors` row is created) so a first-seen mention still links, unless
+ * the post is one nobody asked for ({@link ingestMentionResolver}). For the
  * one-shot repair use {@link resolveInboundMentionsExisting}, which never fetches
  * or creates an actor.
  */
 export async function resolveInboundMentions(
   object: Record<string, unknown>,
+  unrequested?: UnrequestedImport,
 ): Promise<ResolvedInboundMentions> {
+  const resolveRemote = ingestMentionResolver(unrequested);
   return buildResolvedInboundMentions(object, (tag) =>
-    resolveHrefIdentity(tag.href, fetchOrCreateRemoteActorOxyId),
+    resolveHrefIdentity(tag.href, resolveRemote),
   );
 }
 
@@ -444,6 +471,8 @@ export interface BatchMentionResolveOptions {
    * "unresolved" (its anchor stays bare text) rather than stalling the batch.
    */
   perActorTimeoutMs: number;
+  /** Set when nobody asked for these notes ({@link ingestMentionResolver}). */
+  unrequested?: UnrequestedImport;
 }
 
 /**
@@ -460,7 +489,8 @@ export interface BatchMentionResolveOptions {
  * `null` and its anchor stays bare text instead of stalling or aborting the page.
  *
  * Like {@link resolveInboundMentions} (and unlike the repair path), a first-seen
- * mentioned actor IS fetched-and-created so its mention links. The per-note
+ * mentioned actor IS fetched-and-created so its mention links, unless the notes
+ * are ones nobody asked for. The per-note
  * placeholder/id assembly then runs against the shared resolution map with no
  * further TAG I/O, reusing the identical anchor-matching logic as the single-note
  * paths via {@link buildResolvedInboundMentions} — including its profile-link
@@ -487,18 +517,18 @@ export async function resolveInboundMentionsForNotes(
   //    thrown error leaves the href unresolved — never aborts the batch.
   const resolutions = new Map<string, MentionActorResolution>();
   const hrefs = [...distinctHrefs];
+  const resolveRemote = ingestMentionResolver(options.unrequested);
   const concurrency = Math.max(1, options.concurrency);
   for (let i = 0; i < hrefs.length; i += concurrency) {
     const batch = hrefs.slice(i, i + concurrency);
     const resolved = await Promise.all(
       batch.map((href) =>
-        runWithTimeout(
-          resolveHrefIdentity(href, fetchOrCreateRemoteActorOxyId),
-          options.perActorTimeoutMs,
-        ).catch((err) => {
-          logger.warn('[Federation] failed to resolve outbox mention', { error: err });
-          return null;
-        }),
+        runWithTimeout(resolveHrefIdentity(href, resolveRemote), options.perActorTimeoutMs).catch(
+          (err) => {
+            logger.warn('[Federation] failed to resolve outbox mention', { error: err });
+            return null;
+          },
+        ),
       ),
     );
     for (let j = 0; j < batch.length; j++) {

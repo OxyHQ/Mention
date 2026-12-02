@@ -46,7 +46,14 @@ import {
   markNegativelyCached,
 } from '../services/media/mediaCache/negativeCache';
 import { classifyUpstreamStatus } from './mediaProxyStatus';
+import { config } from '../config';
+import { isRefusedMediaHost } from '../connectors/shared/blockedMediaHost';
+import { isServedFromOriginOnly } from '../connectors/shared/originMedia';
+import { metrics } from '../utils/metrics';
+import { MEDIA_PROXY_UNCACHED } from '../utils/mediaResolver';
 import { verifyGifMediaRequest } from '../services/media/gifLibrary/gifMediaProxy';
+import { MEDIA_CACHE_TAG_HEADER, mediaResponseTags } from '../services/media/mediaEdgeTags';
+import { scheduleRefusedMediaEdgePurge } from '../services/media/mediaEdgePurge';
 
 const router = express.Router();
 
@@ -78,6 +85,13 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 /** Max proxy requests per IP per window. Media-heavy feeds need a high budget. */
 const RATE_LIMIT_MAX = 240;
 /**
+ * The same budget while media nobody asked for is left at its origin
+ * (`FEDERATION_UNREQUESTED_MEDIA=enforce`): those images and videos, which the
+ * CDN would otherwise serve, all come through here, ranged reads included, and
+ * several readers can share one address.
+ */
+const ORIGIN_MEDIA_RATE_LIMIT_MAX = 600;
+/**
  * Max SIGNED playlist-component requests (HLS segments and variant playlists)
  * per IP per window. These are requests only the proxy's own rewritten
  * playlists can produce, so the playlist that led to them already paid for
@@ -107,7 +121,7 @@ const MAX_REQUEST_DURATION_MS = 60_000;
 const MAX_CONTENT_BYTES = 256 * 1024 * 1024; // 256 MiB
 
 /** Browser/CDN cache directive for successfully proxied media. */
-const MEDIA_CACHE_CONTROL = 'public, max-age=86400, immutable';
+export const MEDIA_CACHE_CONTROL = 'public, max-age=86400, immutable';
 
 /**
  * The sized renders a caller may ask for via `?variant=`, and the ONLY values
@@ -142,6 +156,13 @@ const MEDIA_UNSIZED_VARIANT_CACHE_CONTROL = 'public, max-age=300';
  * the segment urls follow whichever of our hosts served the playlist.
  */
 const MEDIA_PROXY_PATH = '/media/proxy';
+
+/**
+ * Marks a component of a playlist that is served from its origin only, so it is
+ * not queued for a copy either (the component's own URL names no post). Forging
+ * it only stops a copy being queued.
+ */
+const HLS_ORIGIN_ONLY_PARAM = 'origin';
 
 /**
  * Hard cap on a buffered HLS playlist. Far below {@link MAX_CONTENT_BYTES}
@@ -193,7 +214,7 @@ const POSTER_MAX_FETCH_BYTES = 24 * 1024 * 1024; // 24 MiB
 const POSTER_MAX_REQUEST_DURATION_MS = 20_000;
 
 /** Strong cache directive for a successfully extracted poster frame. */
-const POSTER_CACHE_CONTROL = 'public, max-age=604800, immutable';
+export const POSTER_CACHE_CONTROL = 'public, max-age=604800, immutable';
 
 /** Content type of the extracted poster frame. */
 const POSTER_CONTENT_TYPE = 'image/jpeg';
@@ -257,7 +278,8 @@ const mediaProxyStore = new RedisStore({
 const mediaProxyRateLimiter = rateLimit({
   store: mediaProxyStore,
   windowMs: RATE_LIMIT_WINDOW_MS,
-  max: RATE_LIMIT_MAX,
+  max: () =>
+    config.federation.unrequestedMedia === 'enforce' ? ORIGIN_MEDIA_RATE_LIMIT_MAX : RATE_LIMIT_MAX,
   // This route is unauthenticated, so key strictly by IP. hashedIpKey
   // normalizes the IPv6 subnet before HMAC-hashing so a single client cannot
   // evade the limit by rotating within its prefix, and no raw IP hits Redis.
@@ -442,6 +464,45 @@ function setPublicMediaCors(res: Response): void {
 }
 
 /**
+ * Tag the response for Cloudflare (`services/media/mediaEdgeTags.ts`): by the
+ * remote URL asked for and its host, plus the host a redirect ended on. A purge
+ * names these tags, so it reaches every spelling, variant and API host of this
+ * URL the edge may have cached. Set on every answer; Cloudflare strips it.
+ */
+function tagMediaResponse(res: Response, requestedUrl: string, finalUrl?: string): void {
+  res.setHeader(MEDIA_CACHE_TAG_HEADER, mediaResponseTags(requestedUrl, finalUrl).join(','));
+}
+
+/**
+ * The media headers a successful answer sets BEFORE its first byte. An error
+ * sent after them must take them back: a 502 that kept `public, max-age=86400,
+ * immutable` (and the media's `Content-Type` and `Content-Length`) would be a
+ * cacheable error, pinned at Cloudflare's edge for a day under the media's URL.
+ */
+const MEDIA_SUCCESS_HEADERS = [
+  'Content-Type',
+  'Content-Length',
+  'Content-Range',
+  'Content-Disposition',
+  'Accept-Ranges',
+  'ETag',
+  'Last-Modified',
+  'Access-Control-Allow-Origin',
+  'Cross-Origin-Resource-Policy',
+] as const;
+
+/**
+ * Answer an error that may follow a success's headers (an upstream that fails
+ * before its first byte, the request deadline): never cacheable, and none of
+ * the media's own headers.
+ */
+function sendUncacheableError(res: Response, status: number, body: { error: string }): void {
+  for (const header of MEDIA_SUCCESS_HEADERS) res.removeHeader(header);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(status).json(body);
+}
+
+/**
  * Read at most `maxBytes` from an upstream response into a single Buffer. Once
  * the cap is hit the upstream socket is destroyed (we have enough of the prefix)
  * — this is intentional for the poster path, where a keyframe lives near the
@@ -536,6 +597,14 @@ function readWholeBody(response: IncomingMessage, maxBytes: number): Promise<Buf
   });
 }
 
+/** What a playlist's own request says about each component it names. */
+interface ComponentMarks {
+  /** Served from its origin only ({@link HLS_ORIGIN_ONLY_PARAM}). */
+  originOnly: boolean;
+  /** Asked for with `MEDIA_PROXY_UNCACHED`: nothing of it is queued either. */
+  uncached: boolean;
+}
+
 /**
  * Build the url a client should fetch in place of one URI found in a playlist:
  * this proxy, plus a signature marking the target as a component of a playlist
@@ -543,10 +612,12 @@ function readWholeBody(response: IncomingMessage, maxBytes: number): Promise<Buf
  * `application/octet-stream` segments object stores serve, without relaxing the
  * content-type policy for any other caller.
  */
-function buildSignedProxyUrl(absoluteUrl: string): string {
+function buildSignedProxyUrl(absoluteUrl: string, marks: ComponentMarks): string {
   const params = new URLSearchParams({ url: absoluteUrl });
   const signature = signHlsComponentUrl(absoluteUrl);
   if (signature) params.set(HLS_SIGNATURE_PARAM, signature);
+  if (marks.originOnly) params.set(HLS_ORIGIN_ONLY_PARAM, '1');
+  if (marks.uncached) params.set(MEDIA_PROXY_UNCACHED.param, MEDIA_PROXY_UNCACHED.value);
   return `${MEDIA_PROXY_PATH}?${params.toString()}`;
 }
 
@@ -565,6 +636,7 @@ async function serveRewrittenHlsManifest(
   upstream: SafeFetchResult,
   deadline: RequestDeadline,
   res: Response,
+  marks: ComponentMarks,
 ): Promise<void> {
   let source = upstream;
 
@@ -626,7 +698,9 @@ async function serveRewrittenHlsManifest(
 
   // Relative URIs resolve against the url the playlist was actually fetched
   // from, so the base must be the post-redirect `finalUrl`, not the requested one.
-  const rewritten = rewriteHlsManifest(manifest, source.finalUrl, buildSignedProxyUrl);
+  const rewritten = rewriteHlsManifest(manifest, source.finalUrl, (component) =>
+    buildSignedProxyUrl(component, marks),
+  );
 
   res.setHeader(
     'Content-Type',
@@ -676,15 +750,30 @@ function cdnVariantFor(
     : undefined;
 }
 
+/** What the cache front did with a proxy request. */
+interface CacheFront {
+  /** The response was sent: a redirect to the cached Oxy object. */
+  served: boolean;
+  /** The media is served from its origin only: no copy was queued. */
+  originOnly: boolean;
+}
+
+const NOT_SERVED: CacheFront = { served: false, originOnly: false };
+
 /**
  * Consult the federated-media cache for a proxy request.
  *
- * Returns `true` when the request was fully handled by redirecting to the cached
+ * `served` means the request was fully handled by redirecting to the cached
  * Oxy object (our CDN then serves the bytes, at `variant` size when one was
- * asked for and the object is an image). Returns `false` when the caller should
- * fall through to the existing remote-stream behaviour; in that case this
- * function has already recorded activity (bumping `lastAccessedAt` and enqueuing
- * a cache job when appropriate) WITHOUT blocking the response.
+ * asked for and the object is an image). Otherwise the caller falls through to
+ * the existing remote-stream behaviour; in that case this function has already
+ * recorded activity (bumping `lastAccessedAt` and enqueuing a cache job when
+ * appropriate) WITHOUT blocking the response.
+ *
+ * With `FEDERATION_UNREQUESTED_MEDIA=enforce`, media left at its origin
+ * (`isServedFromOriginOnly`, or a component of such a playlist) is never queued.
+ * An `uncached` request (`MEDIA_PROXY_UNCACHED`) is served from a copy that
+ * exists and otherwise writes nothing.
  *
  * Never throws: any cache-layer failure degrades to the remote-stream fallback,
  * preserving the proxy's current behaviour as the safety net.
@@ -692,8 +781,10 @@ function cdnVariantFor(
 async function tryServeFromCache(
   remoteUrl: string,
   variant: string | undefined,
+  originComponent: boolean,
+  uncached: boolean,
   res: Response,
-): Promise<boolean> {
+): Promise<CacheFront> {
   try {
     const row = await lookupCacheRow(remoteUrl);
     const decision = decideProxyServe(row);
@@ -708,10 +799,21 @@ async function tryServeFromCache(
       setPublicMediaCors(res);
       res.setHeader('Cache-Control', mediaCacheControl(res, MEDIA_CACHE_CONTROL));
       res.redirect(HTTP_STATUS.FOUND, oxyUrl);
-      return true;
+      return { served: true, originOnly: false };
     }
 
+    if (uncached) return { served: false, originOnly: true };
+
     if (decision.action === 'stream-and-enqueue') {
+      if (
+        config.federation.unrequestedMedia === 'enforce' &&
+        (originComponent || (await isServedFromOriginOnly(remoteUrl)))
+      ) {
+        metrics.incrementCounter('media_proxy_origin_only_total', 1, {
+          component: String(originComponent),
+        });
+        return { served: false, originOnly: true };
+      }
       void recordAccessAndMaybeEnqueue(remoteUrl).catch((error: unknown) => {
         logger.debug('[MediaProxy] Cache enqueue failed', {
           reason: error instanceof Error ? error.message : 'unknown',
@@ -721,7 +823,7 @@ async function tryServeFromCache(
       // stream-only (pending/failed): keep the entry warm, no enqueue.
       void bumpAccess(remoteUrl);
     }
-    return false;
+    return NOT_SERVED;
   } catch (error) {
     // Cache layer unavailable (the row lookup failed) — fall back to streaming
     // from the remote upstream, which is the existing behaviour.
@@ -734,8 +836,30 @@ async function tryServeFromCache(
     logger.warn('[MediaProxy] Cache front failed; streaming from remote', {
       reason: error instanceof Error ? error.message : 'unknown',
     });
-    return false;
+    return NOT_SERVED;
   }
+}
+
+/**
+ * Answer 403 for media on a host federation policy blocks, under
+ * `FEDERATION_UNREQUESTED_MEDIA=enforce`: media left at its origin exists only
+ * through these routes, so a block has to stop them too. `url` is the one
+ * checked (the requested URL, or where its redirect led). The refusal is
+ * `no-store`, but Cloudflare may still hold an answer from before the block, so
+ * the host is purged from the edge too (once a day per host).
+ */
+function refuseBlockedHost(
+  requestedUrl: string,
+  url: string,
+  endpoint: 'proxy' | 'poster',
+  res: Response,
+): boolean {
+  if (!isRefusedMediaHost(url)) return false;
+  metrics.incrementCounter('media_proxy_blocked_host_total', 1, { endpoint });
+  scheduleRefusedMediaEdgePurge(requestedUrl, url);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
+  return true;
 }
 
 /**
@@ -831,6 +955,8 @@ router.get(
       res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
       return;
     }
+    tagMediaResponse(res, rawUrl);
+    if (refuseBlockedHost(rawUrl, rawUrl, 'proxy', res)) return;
 
     // --- Activity-based cache front (only when the cache is enabled) ---
     // When the federated media cache is disabled it is COMPLETELY INERT: we touch
@@ -856,14 +982,22 @@ router.get(
     // of the cache entry used by a full request for the resized image.
     if (requestedVariant) res.vary('Range');
 
+    const originComponent =
+      req.query[HLS_ORIGIN_ONLY_PARAM] === '1' &&
+      isSignedHlsComponent(rawUrl, req.query[HLS_SIGNATURE_PARAM]);
+    const uncached = req.query[MEDIA_PROXY_UNCACHED.param] === MEDIA_PROXY_UNCACHED.value;
+    let originOnly = uncached;
     if (isMediaCacheEnabled()) {
       // Byte offsets refer to the original, never an image rendition.
-      const cacheServed = await tryServeFromCache(
+      const front = await tryServeFromCache(
         rawUrl,
         hasRange ? undefined : requestedVariant,
+        originComponent,
+        uncached,
         res,
       );
-      if (cacheServed) return;
+      if (front.served) return;
+      originOnly ||= front.originOnly;
     }
 
     // --- Negative cache short-circuit ---
@@ -894,7 +1028,7 @@ router.get(
         maxMs: MAX_REQUEST_DURATION_MS,
       });
       if (canRespond) {
-        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream media timed out' });
+        sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream media timed out' });
       }
     });
 
@@ -928,6 +1062,11 @@ router.get(
     // Expose the live response to the deadline timer so it can be torn down even
     // while streaming (the signal only aborts the request object, not the body).
     deadline.setActiveResponse(response);
+    if (refuseBlockedHost(rawUrl, upstream.finalUrl, 'proxy', res)) {
+      response.destroy();
+      return;
+    }
+    tagMediaResponse(res, rawUrl, upstream.finalUrl);
     const upstreamStatus = response.statusCode ?? HTTP_STATUS.BAD_GATEWAY;
     const statusClass = classifyUpstreamStatus(upstreamStatus);
 
@@ -981,7 +1120,7 @@ router.get(
     // it. See `utils/hlsManifest.ts` for why a playlist can never be passed
     // through verbatim.
     if (isHlsManifestType(family)) {
-      await serveRewrittenHlsManifest(rawUrl, upstream, deadline, res);
+      await serveRewrittenHlsManifest(rawUrl, upstream, deadline, res, { originOnly, uncached });
       return;
     }
 
@@ -1023,7 +1162,8 @@ router.get(
       'Cache-Control',
       mediaCacheControl(
         res,
-        requestedVariant ? MEDIA_UNSIZED_VARIANT_CACHE_CONTROL : MEDIA_CACHE_CONTROL,
+        // Media served from its origin only gets no sized render to wait for.
+        requestedVariant && !originOnly ? MEDIA_UNSIZED_VARIANT_CACHE_CONTROL : MEDIA_CACHE_CONTROL,
       ),
     );
     setPublicMediaCors(res);
@@ -1060,7 +1200,7 @@ router.get(
     response.on('error', (error: Error) => {
       logger.warn('[MediaProxy] Upstream stream error', { reason: error.message });
       if (!res.headersSent) {
-        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream media unavailable' });
+        sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream media unavailable' });
       } else {
         res.destroy();
       }
@@ -1102,6 +1242,9 @@ router.get(
       res.status(HTTP_STATUS.BAD_REQUEST).json({ error: 'Missing required "url" query parameter' });
       return;
     }
+
+    tagMediaResponse(res, rawUrl);
+    if (refuseBlockedHost(rawUrl, rawUrl, 'poster', res)) return;
 
     // --- Cached poster front (only when the cache is enabled) ---
     // When the cache is disabled this is COMPLETELY INERT — no FederatedMediaCache
@@ -1146,6 +1289,11 @@ router.get(
 
     const { response } = upstream;
     deadline.setActiveResponse(response);
+    if (refuseBlockedHost(rawUrl, upstream.finalUrl, 'poster', res)) {
+      response.destroy();
+      return;
+    }
+    tagMediaResponse(res, rawUrl, upstream.finalUrl);
     const upstreamStatus = response.statusCode ?? HTTP_STATUS.BAD_GATEWAY;
 
     // Only a 200 with a full body lets us extract a leading frame.
@@ -1261,7 +1409,7 @@ router.get('/gif', gifMediaRateLimiter, async (req: Request, res: Response): Pro
       maxMs: MAX_REQUEST_DURATION_MS,
     });
     if (canRespond) {
-      res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream GIF timed out' });
+      sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream GIF timed out' });
     }
   });
 
@@ -1365,7 +1513,7 @@ router.get('/gif', gifMediaRateLimiter, async (req: Request, res: Response): Pro
   response.on('error', (error: Error) => {
     logger.warn('[GifMediaProxy] Upstream stream error', { reason: error.message });
     if (!res.headersSent) {
-      res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Upstream GIF unavailable' });
+      sendUncacheableError(res, HTTP_STATUS.BAD_GATEWAY, { error: 'Upstream GIF unavailable' });
     } else {
       res.destroy();
     }

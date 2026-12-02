@@ -156,12 +156,296 @@ media/poll. It does not impose a language-biased minimum prose length: brief
 text such as “Sí” or “猫” survives and the spam, trusted-quality, engagement,
 freshness and personalization branches make the remaining decision.
 
+**Do not move the rollout to `enforce` as it stands.** The Stage-A baseline
+scores a post with no caption at quality 0 (base, minus the tiny-text, no-letter
+and no-real-text penalties), and `lowEffortGate` rejects a trusted quality at or
+below 0.2 even when the post carries media. Enforcing it would remove captionless
+drawings, comics and photos from discovery. The rules below do not read that
+score.
+
+## Recommendation quality
+
+Rules for what Mention puts in front of a reader who did not choose it
+(`mtn/feed/recommendation/`, thresholds in `MtnConfig.feed.recommendationQuality`).
+They are always on, independent of `DISCOVERY_GATE_ROLLOUT`, and read only the
+shape of a post or of an account's recent posts: never its subject or viewpoint.
+
+**One judge.** What counts as junk is decided in one place,
+`packages/backend/src/services/quality/judge.ts` (`judgePost`): a pure verdict over a post's shape and
+what is known about its account. A rule fires only on evidence the caller
+supplies, so each consumer applies the rules it can support. Recommendation
+supplies shapes and image histories, which gives it the three rules below. The
+[federated import](./federation-behaviors.md#which-accounts-the-discovery-backfill-copies-importadmissionts)
+also supplies a spam score and whether a post carries anything besides its body,
+which adds `confident_spam` and `no_content`.
+
+**Where.** Definitions with `execution.recommendation`: For You (its discovery
+lanes, the signed-out page and the never-blank fallback), Explore, Videos, Media,
+Trending and Popular with Friends. Following, profiles, lists, saved, hashtag,
+topic, trend and custom feeds and search are untouched.
+
+**Who is exempt.** For a signed-in reader: their own posts, followed authors and
+communities, subscribed-list members, bell subscriptions, accepted co-authors
+among those, authors with a real learned relationship
+(`candidateSources.minAffinityAuthorWeight`), and anything a following, list or
+bell lane offered. The affinity lane also admits authors by topic and hashtag
+interest, so it is screened (`SourceModule.recommendsUnchosen`).
+
+| Rule (`reason`)    | Rejects                                                                                                                                                                                                                                                             | Measured on owner labels                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `image_farm`       | An image (no video or GIF; no poll, article, event, room or podcast) with at most 40 letters of its own, from an account where at least 60% of its last 30 original posts (read among its last 60 public posts) have that shape, and at least 6 originals are known | 36 bad, 1 follow-only, 4 good                |
+| `hashtag_stuffing` | At least 3 hashtags and `hashtags x 3 >=` words of prose                                                                                                                                                                                                            | 1 bad, 0 good                                |
+| `broken_body`      | A body holding `javascript:void(0)`                                                                                                                                                                                                                                 | Seen in production, none in the labelled set |
+
+The labels are 520 owner judgements of posts and videos (116 bad, 42 follow-only,
+362 good). Together the rules catch 37 of the bad (32%) at 4 of the good (1.1%).
+"Own letters" excludes links, hashtags and mentions, and includes a link post's
+headline. Both length rules abstain on text in Han, kana, Hangul, Bopomofo, Thai,
+Lao, Khmer or Myanmar script: their thresholds were never measured there, a whole
+sentence can run well under forty letters, and a Korean word is often two. A
+picture with no such caption, or a body that is only hashtags, is still judged. The image shape alone is not a rule: it also catches 4% of the good, so
+the account's history decides, which is what keeps an artist who also writes.
+Short text posts and short-captioned videos are deliberately not filtered (the
+owner approves most of them), and there are no keyword lists. The hashtag rule has
+little evidence behind it, and an art post captioned mostly with tags meets it.
+
+**Cost and failure.** A screen is two primary-key reads over the candidates that
+arrive as shells (assembled candidates need none), plus, for authors of
+short-captioned images only, history statements of 25 authors (at most 100 a
+request), each author bounded by `posts_owner_chrono_idx` and each statement by a
+2 s timeout. Histories are cached for an hour (ten minutes below the minimum
+sample) in Redis with a one-minute
+in-process copy; concurrent pages share a read, and a task whose read failed
+leaves the database alone for 30 s. It fails open: unreadable evidence, or
+evidence not ready within `screenDeadlineMs`, keeps the candidate.
+
+**Backfill and cursors.** Rejection happens before a candidate takes a pool slot
+or a page position. The popular fallback overfetches and reads up to
+`maxScanWindows` (two) windows, and its cursor continues after the last row
+consumed; ranked sessions keep their two source windows per request. When a
+further window fails and something is already collected, these surfaces serve it
+with a cursor that offers the failed window again.
+
+**An unreadable follow list.** If Oxy cannot answer who a signed-in reader
+follows, the screen and the variety abstain for that request, so followed authors
+are never judged as strangers.
+
+**Page variety** applies to signed-out pages, popular-fallback pages, and every
+page of Explore and Trending
+(`packages/backend/src/mtn/feed/recommendation/pageVariety.ts`):
+
+- near-identical text from different authors appears once per page (identical
+  text of 25 letters or more, or 60% shared five-word shingles);
+- one author holds at most `ranking.diversity.maxPerAuthorPerPage` **posts**, so
+  a three-post thread counts three (the ranked session's cap counts thread slices,
+  which admits nine posts of one account, and the popular fallback had no cap);
+- one trending story (`storyIndex` over `trendTerms`) holds at most 3, and one
+  primary topic at most a quarter of the page.
+
+A post over a cap is deferred and fills the page only if it would otherwise be
+short. A ranked session keeps it pending and drops a collapsed copy; the popular
+fallback and the stateless ranked page have nowhere to defer to, so a deferred
+post can be skipped for that scroll.
+
+**Switching off.** `recommendationQuality.enabled: false` removes the screen and
+the variety; `pageVariety.enabled: false` removes the variety alone. Both need a
+deploy. Bump `revision` when a rule changes membership: it separates the
+anonymous-cache namespace, and ranked sessions bind to the whole block, so older
+continuations answer the typed 410. Explore's first page from the previous
+namespace stands in, without its continuation, until one is built under the
+current rules.
+
+**Metrics:** `feed_recommendation_rejected_total{reason,descriptor}`,
+`feed_recommendation_held_total{reason,descriptor}` and
+`feed_recommendation_screen_unavailable_total{reason,descriptor}`.
+
+### What the judge keeps (`QUALITY_STORE`)
+
+`packages/backend/src/services/quality/store/`, tables in
+`packages/backend/src/db/schema/quality.ts`.
+
+| Value           | Written                          | Read to decide                                      |
+| --------------- | -------------------------------- | --------------------------------------------------- |
+| `off` (default) | nothing                          | nothing                                             |
+| `shadow`        | rejected posts and account notes | nothing: every page is the same as with `off`       |
+| `enforce`       | the same                         | a fresh account note answers for the author's posts |
+
+- **`post_quality`** holds only verdicts that differ from the default: a post the
+  screen rejects gets a row, and loses it when it passes the same rule again. A
+  row of an older `revision` says nothing.
+- **`account_quality`** holds counts from an account's recent original posts
+  (`sample`, `short_caption_images`, `junk`), written when the screen needs the
+  account's history. An account below the minimum sample has no row, so a new
+  account is judged by the post. Native and fediverse accounts alike. A note is
+  replaced when it is seven days old (or the rules changed), or by the review,
+  and not before, in `shadow` as in `enforce`. One nobody recomputes for 30 days
+  expires.
+- **Review.** On the scheduler leader, between 02:00 and 06:00 UTC, the notes
+  with `junk > 0` and older than five days are read again, ten accounts a minute
+  at most. A slow or failed batch rests it, up to 30 minutes.
+  `QUALITY_ACCOUNT_REVIEW=false` stops it.
+- **`quality_signals`** holds revocable outside judgements (`jury`, `viewer`).
+  [Jury decisions](./moderation-crowdsource.md#jury-decisions-as-quality-signals)
+  write the first; [show less like this](#show-less-like-this-quality_feedback)
+  the second.
+- Who reads them: [consulting the evidence](#consulting-the-evidence-quality_signals).
+
+Writes wait 30 s in memory, are compared with what is held, and are dropped
+rather than queued past a per-task hourly budget of rows written
+(`packages/backend/src/services/quality/store/limits.ts`: 2,000 post rows, 1,000
+notes). Under `enforce` a note may be up to seven days old, where `off` rereads an
+account's posts hourly. Notes that cannot be read are skipped for a while and the
+posts read instead.
+
+**Before `enforce`:** `quality_account_note_drift_total{farm_changed}` measures
+what it would change. In `shadow`, every reading of an account's posts that finds
+a note `enforce` would still trust (current rules, under seven days old) counts
+whether that note would have judged the account differently, so the `true` share
+estimates how often `enforce` would judge an account differently. Read at least seven
+days of `shadow`: a young note agrees almost by construction. It counts readings
+of posts (about one an hour per account the screen asks about), not posts served,
+leaves out the review's own reads, and sees nothing for a note whose write was
+dropped. Also read `quality_store_writes_total`, `quality_store_dropped_total`,
+`quality_account_history_total{source}` and `quality_account_review_total`.
+
+**Switching on and off** means setting the repository variable `QUALITY_STORE`
+and redeploying the backend configuration. Deleting the variable and redeploying
+returns it to `off` ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
+
+**Reverting the code.** Keep migrations `0160` to `0162` of the quality store
+(their journal entries, snapshots and tables) and the schema that declares them
+(`db/schema/quality.ts`) in any revert, or the schema and migration parity check
+asks for the tables to be dropped. Without this code nothing erases
+`account_quality` or `quality_signals` when an account is deleted, and nothing
+expires the notes, so empty both after the revert is deployed:
+`truncate table account_quality, quality_signals;`. `post_quality` names no
+account and its rows still go with their posts.
+
 **Search is Postgres full-text.**
 `postContentVariants.searchVector` is a generated `tsvector` column,
 `to_tsvector('english', coalesce(body, ''))`, queried with
 `websearch_to_tsquery('english', ...)` in `routes/search.ts`. It is
 unconditionally English — there is no per-document `language_override`
 mechanism to get wrong.
+
+### Consulting the evidence (`QUALITY_SIGNALS`)
+
+`packages/backend/src/services/quality/standing.ts` reads the stored rows into
+one answer for every consumer; `services/quality/consume/` fetches them.
+
+| Value           | Read                     | Applied                                           |
+| --------------- | ------------------------ | ------------------------------------------------- |
+| `off` (default) | nothing                  | nothing                                           |
+| `shadow`        | the evidence of each use | nothing: `quality_signals_effect_total` counts it |
+| `enforce`       | the same                 | the table below                                   |
+
+**Precedence.** A standing jury ruling beats a model's verdict (`vision` rows of
+`post_quality`), which beats the rules', in both directions: a model's `keep`
+overrules them. A stored verdict older than seven days, or of another revision,
+says nothing.
+
+| Consumer        | Under `enforce`                                                                                                                                                                                                                                                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Recommendations | A stranger's post a jury or a model holds as junk, or a repost of a ruled post, is left out; one a model cleared passes. A ruled post is also left out of a stranger's thread context and of what a ranked session still holds. When an account's history cannot be read in time, a stored rules verdict answers for its picture.                                   |
+| Ranking         | A stranger's post ranks lower by its account: linearly once more than half of its posts other than short-captioned pictures are junk, down to 0.6 when all of those are; times 0.5 for an account a jury ruled against whole or on two posts. Never removed for it. An account without a note or a ruling weighs 1.                                                 |
+| Search          | Nothing is removed. On a plain word search, posts held as junk move below the rest of the same page. `from:`, `to:`, a quoted phrase, the reader's own posts, followed authors and communities, subscribed lists' members and belled accounts are left in order; so is the page when any of those cannot be read.                                                   |
+| Import          | Only the discovery backfill, and only for accounts nobody here follows or has asked to follow. When a read is too small to show an account's image history, its stored note answers. A profile somebody opened and a custom feed read for its viewer are never judged by a note. A ruling against an account drops none of its posts: each is judged by what it is. |
+
+**Pictures never weigh an account.** A drawing or a photo with few words,
+whatever script its caption is in, is judged by itself. The ranking weight reads
+the junk among the account's _other_ posts only, and says nothing below six of
+them. It is derived from the note's counts (`junk - short_caption_images` over
+`sample - short_caption_images`), which is exact for an image farm and otherwise
+an under-count.
+
+**What is never touched.** Everything the screen exempts stays exempt
+(`mtn/feed/recommendation/viewerChoice.ts`): a note or a signal never hides or
+lowers what a reader chose. Following, profiles, lists, saved, direct links,
+threads and notifications consult nothing.
+
+**Where ranking weighs.** Ranked pages and ranked sessions, whose order the
+engine decides. The popular fallback and a pre-scored page served without a
+session keep their order: their cursor is the score.
+
+**Expected effect on the labelled set.** None of the three rules changes, and
+the screen leaves out at least what it left out before: stored evidence only adds
+rejections, except a model's `keep`, and no model writes one yet. The weights are
+not measured against the labels and move order, not membership: read `shadow`
+(`effect="weigh"`) and sample what they would lower before `enforce`.
+
+**Cost and failure.** One transaction per screened page with two primary-key
+lookups (`post_quality` by the page's posts, `account_quality` by their
+authors); jury rulings are read whole, at most 5,000, once a minute per task, so
+an appeal is felt within a minute; a search adds the same lookup of its page; an
+import read adds one join of `federated_actors.uri` to `account_quality`. Every
+statement has a 500 ms timeout. A failed read leaves the decision as it is with
+the switch `off`, is counted in `quality_evidence_unavailable_total{consumer}`,
+and rests that task's reads, longer each time in a row.
+
+**Switching.** As `QUALITY_STORE`: set the repository variable `QUALITY_SIGNALS`
+and redeploy the backend configuration. There is little to consult unless
+`QUALITY_STORE` has been writing.
+
+### Show less like this (`QUALITY_FEEDBACK`)
+
+The app offers it in a post's menu on the recommendation feeds
+(`RECOMMENDATION_FEED_SOURCES`), for another account's public post. It keeps one
+`viewer` signal per reader and post
+(`packages/backend/src/services/quality/store/viewerSignals.ts`); a repost's
+signal is about the post it carries.
+
+| Value           | The app                                | The reader's recommendations                     |
+| --------------- | -------------------------------------- | ------------------------------------------------ |
+| `off` (default) | does not offer it                      | nothing is read; listing and undo still answer   |
+| `shadow`        | does not offer it; the API still keeps | unchanged; kept taps counted (`source="viewer"`) |
+| `enforce`       | offers it                              | changed as below                                 |
+
+`shadow` measures what the taps already kept would change (and whatever another
+client sends). The app is told to offer the button only under `enforce`: one that
+says "got it" and changes nothing is not offered.
+
+**Undo.** The toast offers it at once. Settings, For You lists every post the
+reader still has a standing tap on (`GET /posts/less-like-this/mine`), each with
+an undo, including one that is gone or no longer readable.
+
+Under `enforce`, in
+`packages/backend/src/mtn/feed/recommendation/viewerPreference.ts`:
+
+- the post, and a repost of it, leave that reader's recommendation feeds, their
+  thread context included;
+- its author ranks lower for them (weight 0.5, then 0.25 from a second post of
+  theirs), and a primary topic (0.7) once they said it about three posts of it;
+  neither removes anything;
+- an account they follow, subscribe to or list, and their communities, are never
+  weighed. A relationship the app only learned from their activity is;
+- taps older than 90 days say nothing; the newest 200 are read.
+
+Nothing is written into the learned behaviour: the preference is derived from the
+standing signals on every page, so an undo restores it exactly. A ranked session
+weighs the posts it already holds from its next page. The popular fallback, which
+pages on its own cursor, moves a lowered post to the end of the page it was read
+on, so none is skipped.
+
+**Brigading.** A viewer signal changes the feeds of the person who gave it and of
+nobody else: no consumer reads another person's, the jury rulings read excludes
+them, and they reach no account note, so any number of taps costs an author
+nothing with anyone else. `quality_viewer_signal_total{op="say",people}` measures
+how many people stand behind one post. A shared rule would need that evidence, a
+threshold, and defences against new and coordinated accounts; there is none.
+
+**Cost.** One read per recommendation request of a signed-in reader: their signals
+off `quality_signals_actor_idx`, joined to `posts` by primary key, 500 ms
+timeout, fail-open. A failed read rests that reader's preference for a minute;
+five different readers failing, with none answering in between, rest the task's
+reads with backoff.
+Writes are limited to 30 a minute per account.
+
+**Retention.** A `viewer` signal untouched for 90 days says nothing and is swept
+by the expiry job (`sweepExpiredViewerSignals`, `packages/backend/src/db/expiry.ts`),
+in bounded batches; it walks the table, and rests a day once drained. Jury rulings
+are not swept.
+
+These weights are first values, not measured against any label.
 
 ## Read-Surface Safety Gating
 
@@ -180,6 +464,27 @@ them. Three modules, no fourth copy of any predicate:
   WIDER gate (sensitive OR a federated CW) for surfaces that cannot render
   a warning at all — an unfurl, a plain-text notification preview; feeds
   keep the narrower `isSensitivePost` because their client shows a spoiler.
+  `showsSensitivePost` reads a HYDRATED post together with every post it
+  embeds, so a boost or quote of a sensitive post is withheld like the post
+  itself from a viewer who has not opted in. It never withholds the viewer's
+  own post, boost or quote. It judges hydration's `metadata.isSensitive`, which
+  is `isFirmlySensitivePost`: the same signal the app covers on.
+  Timelines outside `/feed/mtn` (custom feeds, hashtag, topic, list, public,
+  nearby and remote-actor posts, the pinned post) apply it through
+  `services/moderation/safety/sensitiveGate.ts`. Post detail, replies, thread
+  continuations, a post's quotes and saved posts (`/posts/saved`) are explicit
+  reads and rely on the app's cover.
+- **Discovery is stricter than covering.** `isSensitivePost` and its SQL form
+  count every tag on `NSFW_HASHTAGS`. `isFirmlySensitivePost` counts only
+  `EXPLICIT_ADULT_HASHTAGS`: tags with an everyday meaning (`cam`, `tits`,
+  `sex`, `escort`…) keep a post out of recommendations but neither cover it nor
+  withhold it, and neither does the classifier verdict those tags alone produce.
+- **A viewer's own posts.** Search and the engine's `safety` filter never drop
+  them. A recommendation source that excludes sensitive posts in its own query
+  (For You, Explore, videos, media, popular, the social and related sources)
+  still excludes the viewer's own, deliberately: those pages recommend what to
+  read next. So does a custom feed built on such a source, or one that composes
+  `excludeSensitive`.
 - **`noContentWarning`** (`engine/filters`) is a RECOMMENDATION rule rather
   than a safety one, which is why it is a separate filter module and NOT a
   widening of `isSensitivePost`: a CW says how to PRESENT a post, not that it
@@ -215,7 +520,14 @@ scores. Pre-scored sources retain their own score order.
 
 - Candidates (`mtn/feed/feeds/forYouCandidateSources.ts`): multi-source,
   bounded, parallel — following, affinity, topic/language/region match,
-  trending, global discovery (always SFW).
+  trending, global discovery (always SFW). A `preferredAuthors` entry admits its
+  author to affinity (and to the gate's interest bypass) only from
+  `minAffinityAuthorWeight`: a view creates no entry, and stored zero-weight
+  entries are ignored.
+- Follower counts: one rule for everyone. The author-authority and cold-start
+  signals read Oxy's follower count, for native and federated authors alike. A
+  federated account's origin total (`federated_actors.followers_count`) is shown
+  on its profile and never ranks it.
 - Signals (config in `packages/shared-types/src/mtn/config.ts`): author
   authority (bounded log-scale follower count), AI + deterministic
   quality/spam/toxicity (provenance-gated), engagement weights, diversity
@@ -242,6 +554,10 @@ scores. Pre-scored sources retain their own score order.
 - Surface-aware engagement: likes/saves/boosts from the Videos feed dampen
   author affinity but boost topic + post-type affinity. `Like.source` is
   persisted.
+- For You and Videos rank topic affinity by the strongest matching learned
+  topic or hashtag. Topic IDs and legacy names can both match. A match provides
+  a bounded lift, so repeated tags and duplicate classification evidence
+  cannot accumulate extra weight.
 - `userBehavior` context is loaded in `feed.controller` on every ForYou
   request — affinity and preferred-topic signals were dead without it.
 - Viewer languages: `loadViewerLanguages` (`utils/viewerLanguage.ts`) reads
@@ -278,6 +594,47 @@ translates on its own, and an edit drops them.
 The language filter describes the post text, not speech or text embedded inside
 video frames. Mention does not transcribe audio or OCR video as part of feed
 selection.
+
+### Watch and Clips
+
+The Watch shelf uses the open post's classified topics, hashtags, and author
+to retrieve and rank related landscape videos inside a bounded recent media
+window. General landscape videos can fill the page when related inventory is
+sparse or the contextual query times out. The feed applies the viewer's
+language and recommendation eligibility and checks permission to read the
+anchor before retrieving suggestions. Contextual ranking uses public,
+published anchor metadata. A shelf request returns one page.
+
+Watch and Clips report foreground playback summaries separately from viewport
+dwell. Watch measures playback while its detail page is focused. Clips measures
+clips shown in its feeds. A summary includes active time and first-pass progress
+through the media. Use reported exposures as the denominator for qualified
+plays, completion, and early swipes in Clips. Compare the rates within each
+duration band. Playback summaries update aggregate telemetry only.
+
+### The Videos lanes with a reader language
+
+The language predicate is two array overlaps with their own GIN indexes, and
+Postgres may drive a video lane from them: every post in the reader's languages
+is read before the page, so the cost grows with the language, not the page. On
+2026-11-29 the anonymous Videos feed (`popularVideos`) answered `en` in 1.8 s,
+`de` in 11.6 s and `es` with `503 FEED_SOURCE_UNAVAILABLE` at the 15 s statement
+timeout. `engine/sources/videoLanguageWindow.ts` bounds both lanes:
+
+- The bounded form takes the newest 5,000 qualifying videos from
+  `post_media_video_chrono_idx` (after the seen set), probes those posts by id
+  and applies the language there. Its cost does not depend on the language.
+- `videos` (chronological) runs the bounded form first: a full page from it is
+  the page the unbounded statement returns. An underfilled window (a rarely
+  posted language) runs the unbounded statement under a 4 s budget and keeps the
+  short page if that runs out.
+- `popularVideos` (engagement order) runs the unbounded statement first under the
+  same budget, so a language that finishes keeps the all-time order. One that
+  does not is ranked **within the window**, and that process goes straight to the
+  window for those languages and media filters for 10 minutes. Its pagination
+  ends with the window.
+
+A reader with no language predicate takes neither path.
 
 MCP feed tools accept an optional explicit `lang` tag. Their delegated Oxy client
 does not expose the owner-profile language read: without a warm viewer-language

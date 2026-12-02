@@ -714,7 +714,14 @@
       "loadError": "リストを読み込めませんでした",
       "loadErrorMessage": "接続を確認してもう一度お試しください。",
       "noReposts": "まだリポストはありません",
-      "noLikes": "まだいいねはありません"
+      "noLikes": "まだいいねはありません",
+      "originPartial": "このネットワークはリスト全体を公開していないため、表示されていない人がいる可能性があります。",
+      "originUnavailable": "他のネットワークのユーザーを読み込めませんでした。",
+      "originTruncated": "一部のユーザーのみ表示しています。",
+      "originNotShared": "リストは利用できません",
+      "openFailed": "このプロフィールを開けませんでした",
+      "originNoneShown": "表示できるユーザーがいません",
+      "originFiltered": "一部のユーザーは表示されません。"
     },
     "pinned": "固定済み",
     "replyingTo": "返信先",
@@ -752,7 +759,8 @@
       "label": "Job"
     },
     "inCommunity": "!{{handle}} にて",
-    "sources": "出典"
+    "sources": "出典",
+    "imageWithoutAlt": "画像"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
@@ -948,9 +956,6 @@
     "communityLabel": "コミュニティ",
     "memorial": "追悼アカウント",
     "locked": "フォロワーを承認制",
-    "fields": {
-      "verified": "認証済み"
-    },
     "activity": "アクティビティ",
     "followedBy": {
       "one": "{{name1}}さんがフォローしています",
@@ -1024,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "一致する組織はありません",
       "add": "職歴を追加",
       "edit": "職歴を編集",
       "editRole": "{{title}}を編集",
@@ -1102,11 +1108,11 @@
       "details": "アカウントの詳細",
       "connectedVia": "接続元",
       "dateJoined": "登録日",
-      "since": "{{date}}から",
       "usernameChanges": "ユーザー名の変更",
-      "verification": "認証",
-      "verifiedAccount": "認証済みアカウント",
-      "website": "ウェブサイト"
+      "website": "ウェブサイト",
+      "trust": "信頼",
+      "trustScore": "信頼スコア",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "知り合いかも"
@@ -1207,6 +1213,8 @@
       "searchEnginesDesc": "Google などの検索エンジンが、あなたのプロフィールと投稿を検索結果に表示できるようにします。オフにしても、Mention 上では引き続き公開されます。",
       "showLikes": "プロフィールにいいねを表示する",
       "showLikesDesc": "いいねした投稿をプロフィールの「いいね」タブに表示します。各投稿でのいいねは引き続き表示されます。",
+      "showInTrends": "トレンドに表示",
+      "showInTrendsDesc": "多くの人があなたのアカウントに言及したとき、トレンドに表示されることを許可します。非公開アカウントと18歳未満のアカウントは表示されません。",
       "allowTags": "タグ付けを許可",
       "allowTagsDesc": "他の人が投稿であなたをタグ付けできるようにします",
       "allowMentions": "メンションを許可",
@@ -1645,6 +1653,7 @@
     }
   },
   "sidebar": {
+    "watch": "動画を見る",
     "home": "ホーム",
     "profile": "プロフィール",
     "explore": "見つける",
@@ -1673,6 +1682,7 @@
     "cookies": "クッキー"
   },
   "agora": {
+    "noParticipants": "参加者はまだいません",
     "title": "ライブルーム",
     "createRoom": "ルームを作成",
     "signInRequired": "ライブルームに参加するにはサインインしてください",
@@ -2154,6 +2164,11 @@
       "threshold": "しきい値",
       "signInRequired": "おすすめフィードを調整するにはログインしてください",
       "signInRequiredDesc": "発見フィードに適用する品質・反応・コンテンツのフィルターを調整できます。",
+      "lessLikeThis": {
+        "title": "表示を減らすよう指定した投稿",
+        "unavailable": "この投稿は表示できなくなりました",
+        "loadFailed": "読み込めませんでした"
+      },
       "categories": {
         "quality": "品質",
         "engagement": "反応",
@@ -2216,6 +2231,8 @@
     "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
   },
   "widgets": {
+    "emptyTrends": "現在トレンドのトピックはありません",
+    "emptyRooms": "現在ライブ配信中のルームはありません",
     "notifications": "通知ウィジェット",
     "savedPosts": "保存した投稿ウィジェット",
     "profileStats": "プロフィール統計ウィジェット",
@@ -2391,6 +2408,12 @@
     "deletePost": "投稿を削除",
     "deleteConfirmMessage": "この投稿を削除してもよろしいですか？この操作は取り消せません。",
     "cancel": "キャンセル",
+    "lessLikeThis": "このような投稿を減らす",
+    "lessLikeThisDone": "承知しました。ご意見ありがとうございます。",
+    "lessLikeThisUndo": "元に戻す",
+    "lessLikeThisUndone": "元に戻しました。フィードを更新すると投稿が再び表示されます。",
+    "lessLikeThisFailed": "保存できませんでした。もう一度お試しください。",
+    "lessLikeThisUndoFailed": "元に戻せませんでした。もう一度お試しください。",
     "reportPost": "投稿を報告",
     "copyLink": "リンクをコピー",
     "muteUser": "@{{username}}をミュート",
@@ -2696,6 +2719,7 @@
     "moreCollectionProducts": "さらに読み込む · {{title}}"
   },
   "memberships": {
+    "noReports": "報告はまだありません",
     "benefitRead": "メンバー向けコンテンツを読む",
     "benefitDiscuss": "ディスカッションに参加する",
     "benefitVote": "アンケートに投票する",
@@ -2783,6 +2807,28 @@
     "empty": "まだコミュニティはありません。"
   },
   "videos": {
+    "browse": "動画を探す",
+    "browseAll": "すべて",
+    "clips": "クリップ",
+    "openClips": "クリップを開く",
+    "reel": "動画",
+    "upload": "動画をアップロード",
+    "uploadTitle": "動画のタイトル",
+    "uploadDescription": "説明",
+    "chooseFile": "動画ファイルを選択",
+    "replaceFile": "動画ファイルを変更",
+    "publish": "動画を公開",
+    "noSuggestions": "おすすめできる横向きの動画はまだありません。",
+    "playbackPosition": "再生位置",
+    "playbackSpeed": "再生速度：{{rate}}×",
+    "backTenSeconds": "10秒戻る",
+    "forwardTenSeconds": "10秒進む",
+    "mute": "ミュート",
+    "unmute": "ミュート解除",
+    "fullscreen": "全画面",
+    "suggestions": "おすすめの動画",
+    "viewCount_one": "{{formattedCount}} 回視聴",
+    "viewCount_other": "{{formattedCount}} 回視聴",
     "addThought": "ひとことを追加…",
     "unavailable": "動画を再生できません",
     "shared_a_post": "が投稿を共有しました",
@@ -2970,7 +3016,6 @@
     "external": {
       "follow": "フォロー",
       "following": "フォロー中",
-      "requested": "リクエスト済み",
       "followFailed": "このアカウントをフォローできませんでした"
     },
     "error": {
@@ -3039,6 +3084,10 @@
       "daysAgo": "{{count}}日"
     },
     "peopleCount": "{{formatted}}人",
+    "person": {
+      "kind": "人物",
+      "mentionedBy": "{{formatted}}人が言及"
+    },
     "postCount": "{{formatted}}件の投稿",
     "category": {
       "news": "ニュース",
@@ -3510,6 +3559,7 @@
       "withOxy": "Oxyでログイン"
     },
     "banner": {
+      "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
       "subtitle": "Mentionのみんなが、いちばん早く知っています。"
@@ -3564,6 +3614,19 @@
     "empty": {
       "title": "非公開メンションはまだありません",
       "subtitle": "あなたとメンションされた人だけが見られる投稿がここに表示されます。作成画面で「非公開メンション」を選んで始めましょう。"
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "信頼バッジ",
+      "thisAccount": "このアカウントは信頼度{{score}}%を獲得しています。",
+      "meaning": "このバッジは、アカウントが得た評判を示します。信頼できる人からの推薦、実在の人物として確認されていること、モデレーションへの協力によって得られます。",
+      "scale": "バッジは、評判によって得られる1%から100%までのパーセンテージを表します。高いほど、バッジは青くなります。",
+      "notForSale": "このバッジは購入することも、贈られることもできません。販売されておらず、スタッフが付与することもできません。得られた評判だけを反映します。",
+      "noBadge": "バッジがないのは、まだ評判がないという意味です。評価が低いという意味ではありません。",
+      "yourScore": "自分の信頼スコアは、プロフィールの名前の横のバッジで確認するか、「プロフィール情報」の「信頼」を開いてください。評判を得るほど上がります。",
+      "earnTitle": "評判が得られること",
+      "done": "了解"
     }
   }
 }

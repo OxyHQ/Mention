@@ -15,6 +15,12 @@ import UserName from './UserName';
 import { getUserPlaceholderColor } from '@/utils/userPlaceholderColor';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { cn } from '@/lib/utils';
+import { createTokenStyles } from '@oxy.so/bloom/theme';
+
+const useTextStyles = createTokenStyles((t) => ({
+  handle: { fontSize: 14, lineHeight: 18, color: t.mutedForeground },
+  bio: { fontSize: 14, lineHeight: 20, color: t.mutedForeground },
+}));
 
 /**
  * The identity line is the shared {@link UserName} — display name plus the
@@ -61,7 +67,7 @@ export interface ProfileCardData {
   avatar?: string | null;
   /** The account's colour: the avatar placeholder tint, and the paint of a bot's `character`. */
   color?: string | null;
-  verified?: boolean;
+  trustScore?: number;
   description?: string;
   isFederated?: boolean;
   /**
@@ -71,8 +77,6 @@ export interface ProfileCardData {
    */
   kind?: AccountKind;
   character?: AvatarCharacter;
-  isAgent?: boolean;
-  isAutomated?: boolean;
   instance?: string;
   federation?: {
     domain?: string;
@@ -181,6 +185,7 @@ export function ProfileCard({
   showDivider = true,
   size = 'md',
 }: ProfileCardProps) {
+  const textStyles = useTextStyles();
   const { resolved, handle, nameLabel, press } = useResolvedProfileIdentity(profile, onPress);
 
   return (
@@ -195,7 +200,6 @@ export function ProfileCard({
               source={resolved.avatar || undefined}
               size={size === 'sm' ? 36 : 44}
               variant={MEDIA_VARIANT_AVATAR}
-              verified={resolved.verified}
               placeholderColor={getUserPlaceholderColor(resolved)}
             />
           </View>
@@ -208,20 +212,18 @@ export function ProfileCard({
             <UserName
               name={nameLabel}
               handle={handle || undefined}
-              verified={resolved.verified}
+              trustScore={resolved.trustScore}
               isFederated={resolved.isFederated}
               kind={resolved.kind}
-              isAgent={resolved.isAgent}
-              isAutomated={resolved.isAutomated}
               style={IDENTITY_STYLE}
             />
             {meta ? (
-              <Text className="text-sm leading-[18px] text-muted-foreground" numberOfLines={1}>
+              <Text style={textStyles.handle} numberOfLines={1}>
                 {meta}
               </Text>
             ) : null}
             {resolved.description ? (
-              <Text className="text-sm leading-5 text-muted-foreground" numberOfLines={2}>
+              <Text style={textStyles.bio} numberOfLines={2}>
                 {resolved.description}
               </Text>
             ) : null}

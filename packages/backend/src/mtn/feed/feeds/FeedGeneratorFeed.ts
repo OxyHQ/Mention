@@ -135,7 +135,7 @@ export class FeedGeneratorFeed implements FeedAPI {
     postViews: ReadonlyArray<AtprotoPostView>,
     replyContext: ReadonlyArray<AtprotoPostView> = [],
   ): Promise<OrderedPostDoc[]> {
-    const uris = await importPostViews(postViews, replyContext);
+    const uris = await importPostViews(postViews, 'custom_feed', replyContext);
     if (uris.length === 0) return [];
 
     // A post stored through Bridgy Fed first is the same post: matched by key.

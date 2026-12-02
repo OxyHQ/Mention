@@ -21,7 +21,10 @@ jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: ({ username, instance }: { username?: string; instance?: string }) =>
     username && !username.includes('@') && instance ? `${username}@${instance}` : username,
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: 'PageHeader',
+}));
 jest.mock('@/components/ZoomableAvatar', () => ({ ZoomableAvatar: 'ZoomableAvatar' }));
 jest.mock('@oxy.so/bloom/screen', () => ({
   ...jest.requireActual('@oxy.so/bloom/screen'),
@@ -29,21 +32,30 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   ScreenScrollView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => ({
+  ...jest.requireActual('@oxy.so/bloom/grouped-section'),
   GroupedSection: 'GroupedSection',
   GroupedSectionItem: 'GroupedSectionItem',
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
-jest.mock('expo-router', () => ({ Redirect: 'Redirect' }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'Loading',
+}));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  Redirect: 'Redirect',
+}));
 jest.mock('@/hooks/useAccountCategoryLabel', () => ({
   useAccountCategoryLabel: () => (id: string) => id,
 }));
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: 'UserName' }));
 jest.mock('@/components/settings/RowIcon', () => ({ RowIcon: 'RowIcon' }));
 jest.mock('@/components/Fediverse/FediverseInfoDialog', () => ({ showFediverseInfo: jest.fn() }));
+jest.mock('@/components/Trust/TrustInfoDialog', () => ({ showTrustInfo: jest.fn() }));
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
 jest.mock('@/components/Profile/ProfileUnavailable', () => ({
   ProfileUnavailable: 'ProfileUnavailable',
@@ -65,9 +77,10 @@ jest.mock('react-i18next', () =>
   jest.requireActual('@/test-support/catalog').catalogTranslationMock(),
 );
 
-import { AccountInfoScreen } from '../AccountInfoScreen';
+import { AccountInfoScreen } from '../AccountInfoScreen.bloom';
 import { RiFediverseLine } from '@oxy.so/bloom/icons/RiFediverseLine';
 import { catalogText } from '@/test-support/catalog';
+import { toElement } from '@oxy.so/bloom-language';
 
 function render(profile: Record<string, unknown>): ReactTestRenderer {
   mockProfile.current = {
@@ -79,7 +92,7 @@ function render(profile: Record<string, unknown>): ReactTestRenderer {
   };
   let renderer!: ReactTestRenderer;
   TestRenderer.act(() => {
-    renderer = TestRenderer.create(<AccountInfoScreen routedFamily="person" />);
+    renderer = TestRenderer.create(toElement(AccountInfoScreen({ routedFamily: 'person' })));
   });
   return renderer;
 }
@@ -163,7 +176,10 @@ describe('avatar gallery share link', () => {
     [{ username: undefined }, null],
   ])('passes the resolved profile permalink or disables sharing', (profile, expected) => {
     const renderer = render(profile);
-    expect(renderer.root.findByType('ZoomableAvatar' as never).props.shareUrl).toBe(expected);
+    // The `.bloom` screen hands `none` (undefined), which ZoomableAvatar defaults to `null` as the TS did.
+    expect(renderer.root.findByType('ZoomableAvatar' as never).props.shareUrl ?? null).toBe(
+      expected,
+    );
     TestRenderer.act(() => renderer.unmount());
   });
 });

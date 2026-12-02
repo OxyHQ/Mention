@@ -74,6 +74,12 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.appearanceForUser(viewerId, 'user-1'),
       viewerQueryKeys.muteWords(viewerId),
       viewerQueryKeys.feedPreferences(viewerId),
+      viewerQueryKeys.watchVideo(viewerId, 'post-1', 'en'),
+      viewerQueryKeys.watchVideo(viewerId, 'post-1'),
+      viewerQueryKeys.videoSuggestions(viewerId, 'post-1', 'es'),
+      viewerQueryKeys.watchCatalog(viewerId, 'en'),
+      viewerQueryKeys.watchClips(viewerId, 'en'),
+      viewerQueryKeys.videoSuggestions(viewerId, undefined),
       viewerQueryKeys.feedTuning(viewerId),
       viewerQueryKeys.labelers(viewerId, 'search'),
       viewerQueryKeys.postInsights(viewerId, 'post-1'),
@@ -460,4 +466,11 @@ it('isolates public checkout configuration by viewer, session and reviewed offer
   expect(viewerQueryKeys.checkoutConfiguration('a', 'session-a', 'month')).not.toEqual(
     viewerQueryKeys.checkoutConfiguration('b', 'session-a', 'year'),
   );
+});
+
+describe('publicQueryKeys.topicRelated', () => {
+  it('is per topic and public, never viewer-scoped', () => {
+    expect(publicQueryKeys.topicRelated('tech')).not.toEqual(publicQueryKeys.topicRelated('art'));
+    expect(publicQueryKeys.topicRelated('tech')[0]).toBe(publicQueryKeys.all()[0]);
+  });
 });

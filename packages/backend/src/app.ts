@@ -31,6 +31,11 @@ export interface AppMiddleware {
 
 export interface CreateAppDependencies {
   deployment?: PublicDeploymentInfo;
+  /**
+   * More origins of this same API (`api.mention.org`), added to the CSP's
+   * `connect-src` beside the API origin, each with its `wss:` socket.
+   */
+  apiAliasOrigins?: readonly string[];
   frontendUrl?: string;
   federationDomain: string;
   isAllowedOrigin(origin: string): boolean;
@@ -190,8 +195,10 @@ export function createApp(deps: CreateAppDependencies): express.Express {
         ...MENTION_CSP_EXTENSIONS,
         connectSrc: [
           ...MENTION_CSP_EXTENSIONS.connectSrc,
-          deps.deployment?.apiBaseUrl ?? 'https://api.mention.earth',
-          (deps.deployment?.apiBaseUrl ?? 'https://api.mention.earth').replace(/^https:/, 'wss:'),
+          ...[
+            deps.deployment?.apiBaseUrl ?? 'https://api.mention.earth',
+            ...(deps.apiAliasOrigins ?? []),
+          ].flatMap((origin) => [origin, origin.replace(/^https:/, 'wss:')]),
         ],
       }),
       helmet: {
@@ -214,6 +221,13 @@ export function createApp(deps: CreateAppDependencies): express.Express {
         // element-level policy so a future tightening here cannot silently break
         // playback again.
         referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+        // helmet's `same-origin` severs `window.opener` once the Oxy bridge popup
+        // reaches auth.oxy.so: the bridge got its code, had nobody to post it to
+        // and closed, so every web sign-in landed on a device of its own and the
+        // browser's one Oxy session never saw it (oxy#2368, measured on
+        // mention.org). Our own popups must answer us; a cross-origin opener of
+        // ours is still cut off. `@oxy.so/core` 7.56 makes this the default.
+        crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
       },
     }),
   );

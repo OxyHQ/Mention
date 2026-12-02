@@ -4,10 +4,11 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { CommunityNoteSummary, HydratedPostSummary } from '@mention/shared-types';
 import { presentSheet } from '@/utils/sheet';
 import { AboutNoteSheet } from '../AboutNoteSheet';
-import { CommunityNotesScreen } from '../CommunityNotesScreen';
-import { NoteSubmittedSheet } from '../NoteSubmittedSheet';
-import { WritingTipsSheet } from '../WritingTipsSheet';
+import { CommunityNotesScreen } from '../CommunityNotesScreen.bloom';
+import { NoteSubmittedSheet } from '../NoteSubmittedSheet.bloom';
+import { WritingTipsSheet } from '../WritingTipsSheet.bloom';
 import { useCommunityNoteSheets } from '../useCommunityNoteSheets';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The community-note flows around the forms: the explainer sheets, the hub,
@@ -22,10 +23,12 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#666' } }),
 }));
 jest.mock('@oxy.so/bloom/icons', () => new Proxy({}, { get: () => () => null }));
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: ({ accessory }: { accessory?: React.ReactNode }) => accessory ?? null,
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
@@ -42,11 +45,13 @@ jest.mock('@oxy.so/bloom/button', () => {
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
   const R = jest.requireActual<typeof import('react')>('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({ children, onPress }: { children?: React.ReactNode; onPress?: () => void }) =>
       R.createElement(RN.Pressable, { onPress }, R.createElement(RN.Text, null, children)),
   };
 });
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: mockPush }),
   useIsFocused: () => true,
 }));
@@ -56,6 +61,7 @@ jest.mock('@oxy.so/bloom/tabs', () => {
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
   const Context = R.createContext<(mockValue: string) => void>(() => {});
   return {
+    ...jest.requireActual('@oxy.so/bloom/tabs'),
     Tabs: ({
       children,
       onValueChange,
@@ -73,7 +79,7 @@ jest.mock('@oxy.so/bloom/tabs', () => {
     },
   };
 });
-jest.mock('@/components/common/EmptyState', () => {
+jest.mock('@/components/common/EmptyState.bloom', () => {
   const RN = jest.requireActual<typeof import('react-native')>('react-native');
   const R = jest.requireActual<typeof import('react')>('react');
   return { EmptyState: ({ title }: { title: string }) => R.createElement(RN.Text, null, title) };
@@ -121,7 +127,7 @@ describe('explainer sheets', () => {
     const onContinue = jest.fn();
     const onLearnMore = jest.fn();
     const tree = render(
-      <WritingTipsSheet onContinue={onContinue} onLearnMore={onLearnMore} onClose={() => {}} />,
+      toElement(WritingTipsSheet({ onContinue, onLearnMore, onClose: () => {} })),
     );
     expect(texts(tree)).toContain('Write a helpful community note');
     pressText(tree, 'Continue');
@@ -133,7 +139,7 @@ describe('explainer sheets', () => {
   it('submitted: done and manage notes', () => {
     const onDone = jest.fn();
     const onManageNotes = jest.fn();
-    const tree = render(<NoteSubmittedSheet onDone={onDone} onManageNotes={onManageNotes} />);
+    const tree = render(toElement(NoteSubmittedSheet({ onDone, onManageNotes })));
     pressText(tree, 'Done');
     pressText(tree, 'Manage notes');
     expect(onDone).toHaveBeenCalled();

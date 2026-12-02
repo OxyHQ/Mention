@@ -139,7 +139,8 @@ export function memAppendFeedItems(
   items: FeedItem[],
   meta: Partial<FeedMetaData>,
 ): FeedItem[] {
-  if (!feedKey || items.length === 0) return [];
+  // An EMPTY page still moves the feed on: its cursor and `hasMore` are written.
+  if (!feedKey) return [];
   memUpsertPosts(items);
 
   const existing = feedItems.get(feedKey) ?? [];

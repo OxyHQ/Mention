@@ -1,6 +1,9 @@
 /**
  * MANUAL convergence task for engagement-derived read models.
  *
+ * It never touches `post_origin_engagement`: those are another network's totals,
+ * which nothing here can derive.
+ *
  * It closes a migration window: it repairs what writers OTHER than today's
  * transactional ones left behind in `posts.stats_saves_count` and
  * `post_recent_repliers`. On an ordinary day there is no such window —

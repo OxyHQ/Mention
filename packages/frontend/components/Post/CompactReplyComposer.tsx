@@ -22,7 +22,8 @@ import { presentSheet } from '@/utils/sheet';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
 import { ScrollArea } from '@oxy.so/bloom/layout';
-import { useAuth, useAuthStore } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
+import { currentAccountId } from '@/lib/accountScope';
 import { useRouter, useFocusEffect, type Href } from '@/lib/navigation/router';
 import {
   createReplyComposerHandoff,
@@ -76,7 +77,7 @@ export function CompactReplyComposer({
   const mediaIds = useStore(replyDraft.store, (state) => state.mediaIds);
   const mediaRequests = useMemo(() => mediaIds.map((item) => ({ fileId: item.id })), [mediaIds]);
   const mediaUrl = usePrivateMediaUrls(mediaRequests);
-  const { openMediaPicker } = useMediaPicker({ showBottomSheet, t });
+  const { openMediaPicker } = useMediaPicker({ showBottomSheet });
   const submitting = useStore(replyDraft.store, (state) => state.pending !== null);
   const { capture } = usePublicationContinuation(replyDraft.isCurrent);
   const inputRef = useRef<TextInputInstance | null>(null);
@@ -189,7 +190,7 @@ export function CompactReplyComposer({
       onClaim: () => {
         if (
           transferringRef.current &&
-          useAuthStore.getState().user?.id === scope.viewerId &&
+          currentAccountId() === scope.viewerId &&
           oxyServices.http.getSessionEpoch() === scope.epoch
         ) {
           replyDraft.store.getState().clearIfUnchanged(current.revision);

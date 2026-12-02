@@ -166,4 +166,15 @@ describe('filterRecentSearches', () => {
   it('matches case-insensitively and honours the cap', () => {
     expect(filterRecentSearches(history, 'CAT', 1)).toEqual(['cats']);
   });
+
+  it('ignores accents in both directions', () => {
+    const accented = ['Facu Díaz', 'musica'];
+    expect(filterRecentSearches(accented, 'facu diaz fans', 5)).toEqual([]);
+    expect(filterRecentSearches(accented, 'diaz', 5)).toEqual(['Facu Díaz']);
+    expect(filterRecentSearches(accented, 'Músi', 5)).toEqual(['musica']);
+  });
+
+  it('still offers the accented spelling of exactly what is typed', () => {
+    expect(filterRecentSearches(['Díaz'], 'diaz', 5)).toEqual(['Díaz']);
+  });
 });

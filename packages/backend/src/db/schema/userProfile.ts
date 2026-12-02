@@ -279,6 +279,13 @@ export const userSettings = pgTable(
      * sitemap, without hiding anything from people.
      */
     privacySearchEngineIndexing: boolean().notNull().default(true),
+    /**
+     * Whether this account may be shown as a trending person because others
+     * mention it. Default true; false removes it from the trends, at once. It is
+     * the person's choice and only half of the rule: Oxy decides separately that
+     * a minor or a private account is never shown, whatever this says.
+     */
+    privacyShowInTrends: boolean().notNull().default(true),
     privacyHiddenWords: text().array(),
     /** Oxy account ids who see limited content. Read whole — no junction. */
     privacyRestrictedUsers: text().array(),

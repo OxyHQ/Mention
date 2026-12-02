@@ -8,6 +8,7 @@ import { AppProviders } from '../AppProviders';
 import { presentSheet } from '@/utils/sheet';
 import { useVideoPlayback } from '@oxy.so/bloom/video-playback';
 import { usePostInteractions, type PostInteractions } from '@/components/Feed/postInteractions';
+import { signOutForTests } from '@/test-support/accountScope';
 
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
@@ -40,11 +41,13 @@ import { usePostInteractions, type PostInteractions } from '@/components/Feed/po
 // NESTING this test is about — AppShellProviders and the surface host's place
 // in AppProviders — is the real one.
 jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
   initialWindowMetrics: null,
 }));
 
 jest.mock('react-native-gesture-handler', () => ({
+  ...jest.requireActual('react-native-gesture-handler'),
   GestureHandlerRootView: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -72,6 +75,7 @@ jest.mock('@/components/AppSplashScreen', () => ({
 // Reanimated's real entry pulls in the worklets native module, which has no host
 // here; a minimal stub.
 jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual('react-native-reanimated'),
   useSharedValue: (initial: number) => ({ value: initial }),
   useAnimatedReaction: () => {},
   // `TabPagerProvider` settles the bar's highlight onto whatever tab the route
@@ -80,6 +84,7 @@ jest.mock('react-native-reanimated', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   usePathname: () => '/',
   useIsFocused: () => true,
@@ -97,6 +102,17 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ user: undefined, isAuthResolved: true, canUsePrivateApi: false }),
   useOxy: () => ({ activeSessionId: null }),
 }));
+
+// `AccountScopeFollower` (OxyProvider's first child) follows the runtime's
+// subject; the real one is ESM-only source with no host here. Signed out, never
+// changing: the follower itself stays the real one, in its real position.
+jest.mock('@oxy.so/services/runtime', () => {
+  const runtime = {
+    getSnapshot: () => ({ account: null }),
+    subscribe: () => () => {},
+  };
+  return { useOxyRuntime: () => runtime };
+});
 
 jest.mock('react-i18next', () => ({
   I18nextProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -130,8 +146,61 @@ jest.mock('@/stores/postsStore', () => ({ usePostsStore: { getState: () => ({}) 
 jest.mock('@/components/Fediverse/FediverseInfoDialog', () => ({
   FediverseInfoDialogProvider: () => null,
 }));
-jest.mock('@/components/Channels/ChannelInfoDialog', () => ({
-  ChannelInfoDialogProvider: () => null,
+jest.mock('@/components/Channels/ChannelInfoDialog.bloom', () => {
+  // `ChannelInfoDialogProvider`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({
+    ChannelInfoDialogProvider: () => null,
+  }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, ChannelInfoDialogProvider: asView(mod.ChannelInfoDialogProvider) };
+});
+jest.mock('@/components/Trust/TrustInfoDialog', () => ({
+  TrustInfoDialogProvider: () => null,
 }));
 jest.mock('@/components/providers/LiveFeatureProviders', () => ({ LiveFeatureHost: () => null }));
 jest.mock('@/components/providers/LivePresencePoller', () => ({ LivePresencePoller: () => null }));
@@ -149,6 +218,7 @@ jest.mock('@/components/providers/CommunityNoteProvider', () => ({
 // from where the navigation is mounted — over a pass-through Bloom provider,
 // which Bloom's own tests cover.
 jest.mock('@oxy.so/bloom/tab-pager/expo-router', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tab-pager/expo-router'),
   TabPagerProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@/hooks/useUnreadCount', () => ({ useUnreadCount: () => 0 }));
@@ -164,6 +234,7 @@ jest.mock('@oxy.so/bloom/surfaces', () => {
   const listeners = new Set<() => void>();
   const surface = { dismiss: () => {}, present: () => Promise.resolve() };
   return {
+    ...jest.requireActual('@oxy.so/bloom/surfaces'),
     present: (render: (surface: unknown) => React.ReactNode) => {
       stack = [...stack, render];
       for (const listener of listeners) listener();
@@ -195,6 +266,7 @@ afterEach(() => {
     for (const renderer of mounted.splice(0)) renderer.unmount();
   });
   jest.requireMock<{ __reset: () => void }>('@oxy.so/bloom/surfaces').__reset();
+  signOutForTests();
 });
 
 const oxyServices = {} as OxyServices;

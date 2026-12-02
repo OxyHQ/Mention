@@ -8,7 +8,7 @@
 import { PostType, MtnConfig, isRepostType } from '@mention/shared-types';
 import type { ForYouFeedTuning, PostContent } from '@mention/shared-types';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
-import { hasFederatedContentWarning, isSensitivePost } from '../../feedSafety';
+import { hasFederatedContentWarning, isSensitivePost, isViewersStoredPost } from '../../feedSafety';
 import { isFallbackUserSummary } from '../../../../services/posts/PostHydrationService';
 import type { CachedUserSummary } from '../../../../services/accounts/userSummaryCache';
 import { detectLowEffort } from '../../../../services/moderation/contentClassification/lowEffort';
@@ -20,6 +20,7 @@ import {
 } from '../../../../services/moderation/contentClassification/spamQuality';
 import { authorVariants, resolveVariant } from '../../../../services/posts/postVariants';
 import { feedModuleRegistry, type FeedModuleRegistry } from '../FeedModuleRegistry';
+import { isAffinityRelationship } from '../../recommendation/viewerChoice';
 import type { CandidatePost, FeedEngineContext, FilterModule } from '../types';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
@@ -309,14 +310,17 @@ function authorAccountAgeMs(post: CandidatePost, ctx: FeedEngineContext): number
 }
 
 /**
- * `safety`: the single sensitive/NSFW gate (wraps {@link feedSafety}). Always
- * drops sensitive posts — no viewer opt-in bypass.
+ * `safety`: the single sensitive/NSFW gate (wraps {@link feedSafety}). Drops
+ * sensitive posts, except the viewer's own; where the definition honours the
+ * viewer's preference (`allowViewerPreference`), an opted-in viewer keeps them
+ * all. A source that excludes them in its own query is not affected.
  */
 export const safetyFilter: FilterModule = {
   id: 'safety',
   kind: 'filter',
   keep: (post, ctx, params) =>
     (params.allowViewerPreference === true && ctx.showSensitiveContent === true) ||
+    isViewersStoredPost(post, ctx.currentUserId) ||
     !isSensitivePost(post),
 };
 
@@ -1018,7 +1022,8 @@ function nativeEngagementCount(post: CandidatePost): number {
  * enough to bypass the native-engagement floor — via ANY of:
  *   - a classified TOPIC overlapping a `preferredTopics` entry above the weight
  *     floor,
- *   - the AUTHOR being one of the viewer's learned `preferredAuthors`, or
+ *   - the AUTHOR being one of the viewer's learned `preferredAuthors` with a
+ *     real relationship weight (a view alone is not one), or
  *   - FRESHNESS: the post is younger than the grace window (cold-start supply).
  * Pure; neutral (`false`) for an anonymous / behavior-less viewer.
  */
@@ -1044,7 +1049,7 @@ export function matchesViewerInterests(
   const authorId = post.oxyUserId;
   if (authorId) {
     const preferredAuthors = behavior?.preferredAuthors ?? [];
-    if (preferredAuthors.some((a) => a.authorId === authorId)) {
+    if (preferredAuthors.some((a) => a.authorId === authorId && isAffinityRelationship(a))) {
       return true;
     }
   }

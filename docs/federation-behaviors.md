@@ -25,6 +25,177 @@ to oxy-api or `@oxy.so/federation`, and Mention adapts once it ships.
 | FEP-1b12 communities hosted here, outbound          | Members' posts relayed as `Announce`; removals and bans | `communityRelay.ts`, `communityPosting.ts`                                     |
 | Private signing keys at rest                        | None stored in Mention (custody in oxy-api)             | migration 0061                                                                 |
 
+## Inbound signature policy (`FEDERATION_SIGNATURE_POLICY`)
+
+Beyond verifying, `@oxy.so/federation` can require a minimum an inbound HTTP
+Signature covers; the `signaturePolicy` module there lists the minimum and what
+each fediverse server signs. Mention applies it at both `/ap` inboxes
+(`connectors/activitypub/inboundSignaturePolicy.ts`):
+
+| Value              | Effect                                                               |
+| ------------------ | -------------------------------------------------------------------- |
+| `off`              | No minimum is applied or counted.                                    |
+| `report` (default) | Every verdict is the same as `off`; each signature is counted.       |
+| `enforce`          | A request short of the minimum is refused (401) before its key read. |
+
+The hosts a signature may name are the federation domain, the actor domain
+(every actor document advertises its inboxes there) and the host of
+`MENTION_API_ORIGIN`, which serves the same routes directly. No actor document
+points at a web or API alias host, so those are not listed; a delivery signed for
+one would show as `host-unexpected`.
+
+**Metrics** (CloudWatch EMF, `Mention/Backend`, log properties, so read them in
+Logs Insights):
+
+- `federation_signature_evaluation_total` by `mode`, `outcome`, `software`,
+  `compliant`: one count per evaluated request. The denominator.
+- `federation_signature_violation_total` by `mode`, `outcome`, `software`,
+  `sender_host`, `violation`: one count per violation, so a request lacking two
+  things counts twice.
+
+Only `outcome=accepted` is authenticated. A rejected evaluation is whatever the
+caller sent: its `sender_host` is `unauthenticated` and its `software` is only a
+claim. Each backend process names the first 64 software/host pairs it sees fall
+short; later ones are `other`.
+
+```
+filter ispresent(federation_signature_evaluation_total) and outcome = "accepted"
+| stats sum(federation_signature_evaluation_total) as requests by software, compliant
+```
+
+```
+filter ispresent(federation_signature_violation_total) and outcome = "accepted"
+| stats sum(federation_signature_violation_total) as violations by software, sender_host, violation
+| sort violations desc
+```
+
+**Before `enforce`:** at least 72 hours of `report` data, and every accepted
+violation accounted for. What `enforce` would newly refuse is the
+`outcome=accepted, compliant=false` share: it should be under 0.1 % of accepted
+requests, with no software and no server people here follow among them (check
+`software` rows one by one: a small server's whole traffic can hide in a low
+total) and no unexplained `other` host. A `host-unexpected` for a host of ours
+means the list above is wrong, not the sender.
+
+In `enforce`, refusals show as `outcome=rejected, compliant=false`, without a
+host. Switching is setting the repository variable `FEDERATION_SIGNATURE_POLICY`
+and redeploying the configuration; going back is deleting it (the default,
+`report`) the same way ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
+Every switch on this page is set that way.
+
+## Follows made in Oxy reach the other networks (`FEDERATION_FOLLOW_SYNC`)
+
+Oxy owns the follow edge; Mention owns the follow each remote network holds
+(`federated_follows`). Lists, suggestions, SDK screens and other Oxy apps write
+only the edge, so the leader reads Oxy's follow feed (Oxy
+[ADR 0069](https://github.com/OxyHQ/oxy/blob/main/docs/adr/0069-federation-follow-feed.md))
+every 5 s and converges each changed pair to what Oxy answers for it NOW
+(`services/federation/followSync/`). A change's verb is never applied, so a
+repeated, late or reordered change is harmless. Only the backend task's workload
+identity is answered; the job, its retry worker and the report all run there.
+
+| `FEDERATION_FOLLOW_SYNC` | What happens                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off` (default)          | Nothing is read. Cursors stay where they are.                                                                                                                                                                                                                                                                                                                                                                           |
+| `shadow`                 | Each change is decided once it is 60 s old. No follow row is written and nothing is sent. One `[FollowSync] tick` line per tick: pairs by decision (`already`, `would_follow`, `would_unfollow`, `skip:<reason>`), Follows, removals, changes by cause, oldest lag, feed and pair errors with the commonest reasons (`pairErrorReasons`), what the hour's budget would hold and whether the breaker would have tripped. |
+| `enforce`                | The decisions are applied, and a session `POST /federation/unfollow` of an account Oxy still follows sends nothing (the feed applies the real unfollow).                                                                                                                                                                                                                                                                |
+
+A tick Oxy throttles (429, or 503), and one holding a pair no retry would take,
+is followed by a pause that starts at 30 s, doubles up to 5 min (longer when Oxy
+names a longer one) and starts over after a good tick.
+
+What a pair is owed:
+
+- A federated follower: nothing.
+- A `deleted` target: an `Undo` of everything held for the follower and that Oxy
+  account id.
+- Not followed (`remote`, `moved` or `local`): an `Undo` of what is held for any
+  of the target's accounts or actors. The `Undo` is queued before the row goes.
+  With fediverse sharing off the row is deleted and nothing is sent. So is a
+  Bluesky or Instagram subscription, and a row with no Follow id. Otherwise a row
+  goes without an `Undo` only on a definitive answer: this instance blocks the
+  origin, the delivery policy refuses the `Undo`, or no inbox is known and the
+  actor is gone (410, or already tombstoned). An actor that cannot be read just
+  now, a host that does not answer and an inbox the safety check refuses keep the
+  row, which is retried. The rows of an erased follower, or one Oxy no longer
+  answers, are left.
+- Followed on a `moved` target: nothing, and never a Follow.
+- Followed on a `remote` target: a Follow of the primary actor and the other
+  transports of that account, unless one already stands (`ensureTransportFollow`).
+  Skipped when blocked, the follower is not a live local account or is erased,
+  sharing is off or federation is refused, the target is gone, there is no actor,
+  the domain is blocked or no connector owns it. A block leaves existing follows.
+  Oxy is asked about the follower only when something would be sent.
+
+A Follow is marked until it is seen into a delivery queue
+(`follow-sync:sending:<hash>`,
+`services/federation/followSync/sendMarkers.ts`). A `pending` row whose marked
+send stopped in between is not counted as followed: after 2 min the Follow is
+sent again, with the same activity id.
+
+Cursors are rows of `oxy_account_event_cursors`: `follow-changes:shadow` starts
+at the feed's head; the first `enforce` tick copies it into `follow-changes` if
+shadow wrote it within the last hour, else starts at the head, and records that
+point as the watermark W (`follow-changes:watermark`). The line
+`enforce starts at watermark W` says which (`from`, and `reason`:
+`shadow_cursor_stale` or `no_shadow_cursor`). Nothing older than W is applied;
+the report counts what was left. Each cursor persists the later of itself and the
+feed's `safeCursor`, which stays 60 s behind. The enforce cursor waits for a pair
+that neither converged nor is held by a retry job. Turning the switch back keeps
+the enforce cursor, so turning it on again catches up from current state.
+
+**Retries** (`federation-follow-sync`, consumed only while enforcing): at most 20
+a minute, 40 attempts over about a week (30 s doubling to 6 h). Waiting for the
+budget, for a Follow still being sent or for Oxy's rate limit spends no attempt.
+A new failure of a pair replaces its waiting job, so it gets every attempt. The
+queue holds at most 10,000 in every `QUEUE_ADMISSION_MODE`; past that the cursor
+waits. A job that used its last attempt is logged
+(`[FollowSync] a follow used its last retry`) and kept 30 days; a new change of
+the pair starts it again, and the report counts its row meanwhile.
+
+**The unfollow route**: while enforcing, each backend process reads at most 30
+follow states a minute for it and pauses when throttled. A session unfollow it
+cannot judge sends nothing then: the pair is queued as a retry, which applies
+what Oxy answers when it runs. With no queue to take it the route answers 503.
+
+**Circuit breaker**: removals and Follows are spent from one budget of 1,000
+removals and 2,000 Follows an hour (rolling), shared by the leader's ticks, their
+repeat rounds and the retries (`follow-changes:budget`). The same row or Follow
+counts once. A tick that asks for more than is left applies nothing, holds the
+cursor and latches: retries wait too, and the tick is judged again after 1 min,
+then 2, 4 and so on up to 1 h. Removals are weighed from Oxy's answers and the
+stored rows, so pairs that cannot be planned count, and a trip on removals asks
+Oxy about no follower. It opens by itself when the tick fits again (the hour
+moved on, or Oxy answers differently).
+
+When it trips, the error line `[FollowSync] circuit breaker` gives `removals`,
+`follows`, what the hour already holds, the held `cursorAt` and an `override`.
+First find out why Oxy asks for that much. To let that one held tick through:
+
+```bash
+gh variable set FEDERATION_FOLLOW_SYNC_OVERRIDE --repo OxyHQ/Mention --body '<override>'
+gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
+  -f reason="release a held follow sync tick"
+```
+
+The value is `<held cursor in ms>-<removals>-<follows>`, each count at most
+20,000; raise a count only as far as you accept. It applies only while that
+cursor is held and only within those counts, and what it admits does not use up
+the hour for what follows. Once the cursor has moved it does nothing; delete the
+variable at the next convenient deploy. If the new demand is larger than the
+value allows, the breaker trips again and logs a new one.
+
+**Divergence report** (`Report follow divergence` workflow,
+`scripts/reportFollowDivergence.ts`): read only. It compares every Oxy edge and
+every outbound row, whatever the feed answered, and counts A (a row with no
+edge: a missed unfollow, or a follow made through a connector or an old app,
+which cannot be told apart), B (an edge with no row) and C (a rejected row beside
+an edge) by network, status, age and side of W. With `since=watermark` it also
+counts what each pair changed since W is still owed. It spaces every question to
+Oxy, followers' included, and asks again when refused. A change that commits more
+than 60 s after it was written can be missed by the feed; this report is what
+finds it. Nothing is repaired automatically.
+
 ## A handle that changed hands
 
 `federated_actors.acct` and `(domain, username)` are unique. A remote account
@@ -43,6 +214,33 @@ re-fetches the stale holder and retries the upsert once:
 - **It still claims the handle, or is only unreachable** (404, timeout): the
   write is refused as before. Taking a handle a live actor holds would let one
   server hijack another's identity, which is what the constraints exist to stop.
+
+## Our own handles on a separate domain (`FEDERATION_HANDLE_DOMAIN`)
+
+Off by default. With `FEDERATION_HANDLE_DOMAIN=mention.org` and the account in
+`FEDERATION_HANDLE_DOMAIN_ACCOUNTS` (usernames, or `all`), a local account's handle
+is `@user@mention.org` while its actor id, inbox and keys stay
+`https://mention.earth/ap/users/user`: Mastodon's `LOCAL_DOMAIN`/`WEB_DOMAIN` split
+(docs/mention-org-domain-move.md, Phase 3). The one decision is
+`federationHandleDomain.ts`, a pure function of the username and the configuration.
+
+- **WebFinger** (`webfingerHandleDomain.ts`): for a switched account, on any host,
+  `acct:user@mention.org`, `acct:user@mention.earth` and the actor URL all answer
+  `subject: acct:user@mention.org`, aliases `[actor id, <web origin>/@user,
+  acct:user@mention.earth]`, the `self` link unchanged and the profile page on the
+  web origin. The engine still answers 404, 410 and 400; only its 200 answer for
+  exactly that account is rewritten, after the Redis JRD cache, which keeps the
+  engine's own answer. Everyone else answers as before.
+- **Actor**: FEP-2c59 `webfinger: "user@mention.org"`, read by Mastodon 4.6+ (on
+  fetch) and 4.7+ (on `Update`). `url` stays on mention.earth, because Mastodon
+  drops a `url` whose host is not the actor id's.
+- **Telling followers**: `scripts/announceFederationHandles.ts` sends one
+  `Update(Person)` per account whose handle changed since it was last announced
+  (a Redis hash), batched and paced against the delivery queue. The same run
+  after unsetting the variable announces the old handle again (rollback).
+- The config refuses a handle domain this service does not answer WebFinger on.
+  The frontend shows the handle from `EXPO_PUBLIC_FEDERATION_HANDLE_DOMAIN`, which a
+  build cannot vary per account, so it is set only once the backend is on `all`.
 
 ## A remote account that moved to another server
 
@@ -63,7 +261,77 @@ Mastodon announces an account deletion as `Delete { actor: X, object: X }`.
 `handleDelete` (`inbox.service.ts`) tombstones the actor at once through the same
 `tombstoneGoneActor` a `410` on its next fetch would reach: the row is suspended
 and Oxy archives the linked identity. Only the verified signer can name itself, so
-a `Delete` whose object is some other actor matches nothing.
+a `Delete` whose object is some other actor matches nothing. Its stored posts stay
+until the purge below removes them.
+
+## A post deleted at its origin
+
+A removal that comes from a post's own network (an inbound `Delete`, a Bluesky or
+Instagram deletion, the federated cleanup scripts) goes through
+`deleteFederatedPostSubtree`, and takes back only what came from there:
+
+- **Replies people here wrote stay.** A direct reply leaves with the post only
+  when it carries federation provenance and Oxy says its author is federated (or
+  it has no author). Any other one stays as a reply with no parent (`is_reply` keeps it out of the root
+  feeds, as after an account erasure). A reply whose author Oxy does not answer
+  for stays too. Boosts of the post still go with it.
+- **Legacy rows stored with no actor URI** are matched when their activity id is
+  under the signing actor's own path (`actorlessPostOfActorSql`; never for an
+  actor at a host's root). The object id selects the row through its index and the
+  path only filters it. A delivered transport copy does not make such a row the
+  signer's.
+- **A post a person here owns now stays as it is.** A Move or an identity
+  projection re-owns a source's posts; an inbound ActivityPub `Delete` or a
+  Jetstream record delete then removes nothing, and an inbound `Update` rewrites
+  nothing. Oxy is asked first who owns the
+  post (`isAccountHere`, 3 s), because the rows here miss a person with no
+  signing key and no follow edge yet: a listed non-federated account, or an
+  unlisted one with a signing key or follow edges of its own here, is a person
+  here.
+- **When Oxy cannot answer**, the post is removed only if the signer stamped it
+  and its account has no signing key and no follow edge here. Anything else is
+  kept and the activity fails, to be retried.
+- **A removal job** (a `Delete`, direct or relayed; `queue/inboxRemoval.ts`)
+  stores only the fields it needs, and waits longer than the ordinary five
+  attempts for two failures: an owner Oxy could not name (13 waits over about
+  three days) and a connection or timeout error (6 waits, under four hours).
+  Anything else keeps the ordinary budget. At most `INBOX_REMOVAL_MAX_DELAYED`
+  removals wait at once, each with at most `INBOX_REMOVAL_MAX_DATA_BYTES` of data;
+  `federation_inbound_removal_retry_total` counts the waits and the refusals. A
+  job that gives up stays `failed`, and a redelivery replaces it. With no queue
+  the same schedules run in memory (`queue/inboxInline.ts`) and a restart loses
+  them.
+- A `Delete` naming an id that could never be stored here is ignored.
+- Cached copies of the replies and continuations that stay are dropped.
+
+## Purging a deleted account's content
+
+`scripts/purgeGoneActorContent.ts`
+(`connectors/activitypub/goneActorContentPurge.ts`) removes the posts of ActivityPub
+actors that are tombstoned here and gone at their origin. Irreversible, and a dry
+run unless `DRY_RUN=false` with
+`CONFIRM_ADMIN_MUTATION=purgeGoneActorContent`. Nothing schedules it.
+
+An actor is purged only when all of these hold at purge time:
+
+- its row is `suspended`, has no `moved_to`, and has been untouched for
+  `PURGE_MIN_TOMBSTONE_DAYS` (default 7);
+- its origin answers the actor URI with `410 Gone` or a `Tombstone` naming it.
+  `404`, `401`/`403`, `5xx`, a redirect, a timeout or a blocked domain keep
+  everything;
+- its account is federated: Oxy lists it as such, or, for the account Oxy
+  archived (which no read lists), Oxy accepts the actor-gone report again. A dry
+  run cannot ask the second and counts those actors in `actorsAccountPending`.
+
+Of that actor's posts, one stays when anyone not provably federated authors or
+co-authors it, or another transport also delivered it. No reply is swept along:
+other people's replies stay with no parent. Not reached: legacy rows with neither
+an actor URI nor an author. `PURGE_ACTOR_URI` narrows a run to one actor (set but
+empty or not a URL, the run is refused); `PURGE_ACTOR_LIMIT` (100),
+`PURGE_POST_LIMIT` (5000) and `PURGE_BATCH_SIZE` (25) bound it, the backfill
+throttle paces it, and a live run resumes from its cursor. A dry run starts after
+that same cursor and writes nothing; it is not bounded by `PURGE_POST_LIMIT`, so
+its counts may span several live runs.
 
 ## A remote account's pinned post, live
 
@@ -162,6 +430,39 @@ Do not "fix" the third case by parsing the prefix into an author and fetching
 them — that reconstructs from prose a relationship the bridge already
 destroyed, and it is the fragility that was deliberately removed from the
 identity path.
+
+## An inbound boost or edit nobody here asked for
+
+`FEDERATION_INBOUND_GATE` (`off`, `shadow` (default) or `enforce`;
+`connectors/activitypub/inboundGate.ts`) decides, from rows already held and
+before anything is resolved, fetched or written, whether an inbound activity gets
+that work:
+
+- **A boost** (an `Announce` of an object): the booster is followed here, or the
+  boosted post is a local one: written here, or federated in and now belonging to
+  an account here (no remote actor row names its author, or the author holds a
+  signing key or a follow edge of a local account; decided from those rows, without
+  asking Oxy). A followed community that boosts by IRI is a followed booster, and a
+  follow of a Bluesky account covers its Bridgy Fed actor. A pending follow is not
+  a follow, as for a `Create`.
+- **A relayed `Create`** (below): the community is followed, or the embedded
+  copy's author is, or its object replies to or mentions a local user — the
+  `Create`'s own grounds, asked before the activity is verified at its origin.
+  An embedded copy that does not say who the post is for (no object, or neither
+  `to` nor `cc`) is not judged: the `Create`'s own gate decides on the verified
+  one. Relayed `Update`, `Delete`, `Like` and `Undo` are not asked: they only act on
+  what is already held.
+- **An `Update` of a post**: the post is looked up first and the sender resolved
+  only when it is held. An unheld one takes the `Create` path, whose gate comes
+  before the resolution.
+- **An `Update` of an actor**: the actor is already held.
+
+`shadow` counts every verdict in `federation_inbound_gate_total` (`activity`,
+`decision`, `reason`, `mode`) and changes nothing. In Logs Insights:
+`filter ispresent(federation_inbound_gate_total) and decision = "drop" | stats
+sum(federation_inbound_gate_total) by activity, reason, mode`.
+
+`Undo`, `Delete` and `Like` are not asked.
 
 ## A community relays its members (FEP-1b12)
 
@@ -416,6 +717,13 @@ URI (`connectors/oxyIdentity.ts`) and takes the user and `canonicalAcct` it
 returns. Mention keeps no merge, alias or equivalence logic of its own, so
 discovery order cannot change the answer (OxyHQ/oxy#1253).
 
+## Oversized objects
+
+A note is refused whole, before its text is read, when its `content`, any `contentMap`
+language, its `summary`, the `name` of a `Page`/`Article` or a link card's `name`/`summary`
+is longer than `FEDERATION_MAX_CONTENT_LENGTH` (`isOversizedApNote`). A new one is not
+stored, an `Update` carrying one leaves the post as it was, and the discovery screens drop it.
+
 ## Which accounts the discovery backfill copies (`importAdmission.ts`)
 
 The discovery backfill (`FederationJobScheduler.runRecentOutboxBackfillForActor`)
@@ -426,16 +734,507 @@ database that had run out of I/O credit. So:
 - **An account a local user follows** (accepted outbound `federated_follows`) is copied in
   full, as before.
 - **Any other account is on probation:** at most `PROBATION_POST_LIMIT` (20) posts, and each
-  note is judged on its **content**, not on follower counts: empty, emoji-only or link-only
-  notes (quality <= `discoveryGate.qualityRejectThreshold`) and confident spam
-  (>= `spamRejectThreshold`) are not stored. The thresholds are the For You discovery gate's own.
+  note is judged on its **content**, not on follower counts (see _Which screen judges_ below).
 - **An X account through a bridge that nobody follows** is not copied by discovery at all.
 - A reposted post still imports that one post and its author, never the author's other posts
-  (the `boost_dependency` road is not touched). Profile views still sync in full.
+  (the `boost_dependency` road is not touched). Profile views read their own page
+  (_What a profile view spends_ below).
+
+**Followed accounts have a share of each backfill run** (`findFollowedBackfillCandidates`, 10
+accounts a run on top of the general 10; newest follow first for its first run). The general walk
+orders every resolved account, so a followed one would wait behind all that never ran. The share
+takes unfinished walks, and **a follow reopens a walk that finished short**: an account skipped or
+capped here is marked `complete`, and one with fewer than 100 activities read before the follow
+was accepted is walked again from its newest post (the 10-minute lease is allowed for a walk
+already deciding how much to copy).
+
+The share never writes `pending` or `failed`, so no empty profile starts polling because of it: a
+reopened walk stays `complete`, with its saved cursor saying it is under way, and an unfinished
+one keeps its status until it ends. A build without the share leaves a `complete` row alone and
+resumes any other from its cursor. A Bluesky walk cut short on probation is started again from the
+newest page by `resumeFollowedAtprotoHistories` (import admission below).
 
 `FEDERATION_DISCOVERY_ADMISSION` is `off` (old behaviour), `shadow` (only logs
-`[FedSync] discovery admission` lines, measured in Logs Insights; Mention's Prometheus
-counters are not scraped) or `enforce` (default).
+`[FedSync] discovery admission` lines, measured in Logs Insights) or `enforce` (default).
+
+### Which screen judges a probation note
+
+`FEDERATION_IMPORT_QUALITY` chooses it. Notes are only ever dropped while discovery admission
+is `enforce`.
+
+| Value              | Decides           | Measured                             |
+| ------------------ | ----------------- | ------------------------------------ |
+| `off`              | the text screen   | nothing                              |
+| `shadow` (default) | the text screen   | the quality judge's answer beside it |
+| `enforce`          | the quality judge | the judge                            |
+
+- **The text screen** drops what scores as empty, emoji-only or link-only text (quality <=
+  `discoveryGate.qualityRejectThreshold`) and confident spam (>= `spamRejectThreshold`). It
+  reads nothing but the text, so it also drops every photo, drawing, comic or video posted
+  without a caption.
+- **The quality judge** (`packages/backend/src/services/quality/judge.ts`, [feed ranking](./feed-ranking.md#recommendation-quality))
+  drops a failed scrape (`broken_body`), more hashtags than prose (`hashtag_stuffing`), a
+  short-captioned image from an account that posts little else (`image_farm`), confident spam
+  (`confident_spam`) and a note with no media, nothing attached and no word (`no_content`). A
+  score a wordless picture or poll earned for its silence is not spam, and length alone never
+  rejects. It reads each note as it would be stored, and counts an author's image history from
+  their own non-reply notes in the same page; fewer than `imageFarm.minSample` rejects
+  nothing.
+
+**A stored account note** can answer a discovery backfill read too small to show an account's
+image history, under `QUALITY_SIGNALS`
+([feed ranking](./feed-ranking.md#consulting-the-evidence-quality_signals)). No other import
+reads one: a profile somebody opened is content they chose to see. For the same reason none is
+read for an account somebody here follows or has asked to follow, such as a followed member a
+community's page relays.
+
+**A note the judge cannot read** (its reading throws) is kept under `enforce`: unknown is
+never junk, and the importer still decides about it.
+
+**Measuring.** `federation_import_quality_total` (CloudWatch EMF, `Mention/Backend`) counts
+one per judged note that is not already stored, with `mode`, `reason` (the judge's first,
+`keep`, or `unreadable`) and `text_screen` (`keep`, `junk`, `not_run`). A note a screen drops
+is not stored, so it is counted again if its page is read again. In Logs Insights:
+
+```
+filter ispresent(federation_import_quality_total)
+| stats sum(federation_import_quality_total) by mode, reason, text_screen
+```
+
+**Rolling back** is `FEDERATION_IMPORT_QUALITY=shadow` (or `off`) and a restart. The text screen
+goes away once `enforce` is the settled behaviour.
+
+## What each import road admits, by who asked (`admissionPolicy.ts`)
+
+`connectors/shared/admissionPolicy.ts` is one policy over every road a remote post is
+written through, for ActivityPub and Bluesky. It is keyed on why the import happens: the
+`FederationImportReason` the ledger records, or one of two values only the policy reads
+(`custom_feed`, `anonymous_profile`; the ledger's CHECK constraint has no value for them).
+
+| Why                                                                 | Treated as               |
+| ------------------------------------------------------------------- | ------------------------ |
+| `followed_outbox`, `inbox_*` (follow, mention, community, boost)    | asked for: always passes |
+| `requested_profile` (a profile a signed-in person opened)           | asked for: always passes |
+| `reply_dependency`, `quote_dependency`, `repost_dependency`         | context: always passes   |
+| `discovery_backfill` (ActivityPub walk, unfollowed Bluesky history) | automatic: probation     |
+| `custom_feed` (a Bluesky feed generator, read for its viewer)       | automatic: probation     |
+| `anonymous_profile` (a profile read by somebody signed out)         | automatic: probation     |
+
+An automatic read of an account a local user follows (accepted outbound
+`federated_follows`, under either spelling of a bridged Bluesky account) passes like a
+requested one. **Probation**, for every other account:
+
+- **A cap:** at most `PROBATION_POST_LIMIT` (20) of its posts per read, counting posts
+  already held. A Bluesky history walk is one read: it reads one page of 20 and stops,
+  keeping its cursor to say it was cut short. A follow, direct or of the account's
+  Bridgy Fed actor, starts it again from the newest page
+  (`resumeFollowedAtprotoHistories`), so a post that page refused is met again.
+- **The quality judge** drops junk, with each author's image history counted from the same
+  read. A post it cannot read is kept. The ActivityPub discovery backfill is the exception:
+  its notes stay with the screen below (`FEDERATION_DISCOVERY_ADMISSION` and
+  `FEDERATION_IMPORT_QUALITY`) and are only counted here.
+- **No new account for a mention.** A mention inside such a post, or inside the context it
+  imports, names an account only when one is already held, under its actor URI or a profile
+  URL of it. Otherwise it stays a link to the source profile (`[@@handle](https://…)`). A
+  later requested read of an ActivityPub post resolves it; a Bluesky post keeps the link. A
+  mention a stored body already renders is never turned back into a link.
+
+A post already stored is never judged, dropped or counted. Context only a dropped post
+needed is not imported; a dropped post that something imported needs is kept as its context,
+with its own parent and quote. A reposted post is context: the repost and its original are
+written as before.
+
+**Where the signed-out signal comes from.** A profile view and `GET /federation/actor/posts`
+pass `anonymousViewer`. A caller that reads a profile for a viewer passes it the same way
+(`syncProfileOutbox`, or `fetchPosts` for Bluesky); without it a read counts as requested.
+
+**Not covered:** Instagram Graph imports (followed accounts and profile views only).
+
+`FEDERATION_IMPORT_ADMISSION` is `off`, `shadow` (default) or `enforce`. `shadow` stores
+and resolves exactly what `off` does, and counts. In CloudWatch (`Mention/Backend`):
+
+- `federation_import_admission_total`: one per new post offered, with `mode`, `road`
+  (`activitypub_inbox`, `activitypub_outbox`, `activitypub_dependency`, `atproto`),
+  `reason`, `decision` (`admit` or `drop`) and `rule` (`requested`, `followed`, `context`,
+  `passed`, `unreadable`, `probation_cap`, `discovery_screen`, or the judge's reason). A
+  dropped post is not stored, so it is counted again if it is read again.
+- `federation_import_mention_held_total`: mentions of accounts not held, in posts nobody
+  asked for (`mode`, `road`, `reason`).
+
+```
+filter ispresent(federation_import_admission_total)
+| stats sum(federation_import_admission_total) by mode, road, reason, decision, rule
+```
+
+**Rolling back** is `FEDERATION_IMPORT_ADMISSION=shadow` (or `off`) and a restart. A post
+dropped meanwhile is imported when a later read reaches it: the newest page of an account on
+its next read, older Bluesky history when the walk cut short is reopened by a follow or by
+opening the profile. A post that no read reaches again is not imported. Bluesky mentions
+kept as links stay links.
+
+## Media of posts nobody asked for (`originMedia.ts`)
+
+An import copies a remote post's images and videos into Oxy.
+`FEDERATION_UNREQUESTED_MEDIA` (`off`, `shadow` (default) or `enforce`;
+`connectors/shared/originMedia.ts`) lets the media of a post nobody asked for stay
+at its origin instead, served through `/media/proxy`.
+
+**Who asked** is the admission policy above, and nothing else: the road and reason
+of an `UnrequestedImport` (an automatic read of an account nobody here follows,
+and the context it imports). So `FEDERATION_IMPORT_ADMISSION=off` also means
+everything is copied. The author is checked once more per item, so an account
+followed here that is quoted or replied to by a stranger is copied. A pending
+follow counts here: somebody asked. What a followed member's note on an
+unfollowed community's page replies to or quotes is asked for too.
+
+Even then an item is copied, as before, when:
+
+| Rule                 | Item                                                                      |
+| -------------------- | ------------------------------------------------------------------------- |
+| `requested`          | somebody asked for the post (or it names no author)                       |
+| `followed`           | its author is followed here, or a follow is pending                       |
+| `follows_unreadable` | the follows could not be read                                             |
+| `expiring_url`       | a signed or time-limited URL, or a Meta, TikTok or Discord media host     |
+| `video_format`       | a video that is not `.mp4`, `.m4v`, `.mov` or `.m3u8`                     |
+| `video_geometry`     | a video with no declared width and height, which the Videos lanes require |
+
+`video_format` covers every Bluesky video, and Bridgy Fed's copies: a PDS
+`getBlob` answers a range request with the whole file, which iOS will not play.
+
+**Under `enforce`** the remaining items (`unrequested`) are neither downloaded nor
+queued. Each is stored under its remote URL with `remoteUrl` set and
+`cachedFromFederation: false`, keeping the declared width, height, orientation,
+duration and alt text. An edit of such a post leaves its media there too, until
+its author is followed.
+
+- **The proxy queues no copy** of a URL every holding post left at the origin,
+  while nobody here follows or has asked to follow their authors
+  (`post_media_media_id_idx`), nor of the segments of such a playlist (`origin=1`
+  on the rewritten URIs). Following the author lets the next view cache it, as any
+  remote media. So does a signed-in person opening the profile, for the posts that
+  read meets again (`releaseOriginMedia`).
+- **Request budgets.** `/media/proxy` takes 600 requests a minute from one address
+  instead of 240, since the CDN no longer serves these files. Posters stay at 60:
+  each one runs ffmpeg.
+- **Blocked hosts.** `/media/proxy` and `/media/poster` answer 403 for a host on
+  the published blocklist, redirects included. Matching is the blocklist's exact
+  host, so a blocked instance's separate file host needs its own entry.
+
+**What is given up** for those items, compared with a copy:
+
+- The file lasts as long as the origin serves it. A deletion, a closed server or a
+  moved account loses it. An item already gone at import is no longer detected and
+  dropped: the post shows a broken item.
+- No Oxy variants: a thumbnail is the full original. No Oxy HLS ladder: a video
+  plays as uploaded.
+- A video poster is extracted by `/media/poster` on each request that misses the
+  client's own cache, and never stored.
+- Each view fetches from the origin, from this API's addresses; nothing caches in
+  front of it. An origin that rate-limits those addresses shows broken media.
+- Oxy never holds the file, so Oxy's file takedown cannot reach it: removing the
+  post, or blocking the host, is what stops it. Report evidence declares it as
+  `not_rehosted`. Browsers may keep a proxied response for a day.
+- A video that declares no duration stays eligible for the Videos lanes however
+  short, since an unknown duration qualifies and Oxy never measures it.
+- Nothing copies these later on its own: a copy is queued only by a view after a
+  follow or a signed-in profile read, as above. A transport copy merged from a
+  second network may still be hosted.
+
+A domain purge needs nothing new: it removes the posts and any cache rows for
+their URLs, and there is no Oxy file to delete.
+
+**Measuring** (CloudWatch EMF, `Mention/Backend`):
+
+- `federation_media_hosting_total`: one per remote item an import offered,
+  with `mode`, `rule`, `media_type`, `road`, `reason` and `copied`.
+- `federation_media_hosting_bytes_total`: bytes copied, with the same labels
+  but `copied`. In `shadow`, `rule = "unrequested"` is what `enforce` would not
+  copy. It is an upper bound on storage saved (Oxy stores identical files once),
+  and it leaves out video posters and Oxy's own renditions. `enforce` downloads
+  nothing, so it counts items only.
+- `media_proxy_origin_only_total` and `media_proxy_blocked_host_total`
+  (`enforce`): proxy requests streamed without queueing, and refused (the latter
+  by `endpoint`, `proxy` or `poster`).
+
+```
+filter ispresent(federation_media_hosting_total)
+| stats sum(federation_media_hosting_total) by mode, rule, media_type, reason, copied
+```
+
+```
+filter ispresent(federation_media_hosting_bytes_total)
+| stats sum(federation_media_hosting_bytes_total) by mode, rule, media_type, reason
+```
+
+**Rolling back** is `FEDERATION_UNREQUESTED_MEDIA=shadow` (or `off`) and a
+restart: new imports are copied again and the proxy caches on view as before.
+Items stored meanwhile keep their remote URLs; no backfill copies them, and one
+whose origin has dropped it is gone.
+
+## What a profile view spends (`connectors/profileViewAdmission.ts`)
+
+Any request can open a profile, signed in or not, and a view is the only read an account nobody
+follows gets. `FEDERATION_PROFILE_VIEW_POLICY` is `off`, `shadow` (default) or `enforce`.
+Thresholds: `MtnConfig.federation.profileView`.
+
+| Work                           | `off` and `shadow`              | `enforce`                                                              |
+| ------------------------------ | ------------------------------- | ---------------------------------------------------------------------- |
+| Actor refresh, one post page   | every view past the cooldown    | signed in: the same. Signed out: while the budget lasts                |
+| Bridged X timeline             | up to 5 pages                   | one page for an account nobody follows                                 |
+| Follow-graph crawl             | every profile or list view      | a followed account, or a signed-in view of its followers/following     |
+| Bluesky starter packs, feeds   | every view past the cooldown    | a followed account, or a signed-in view                                |
+| Bluesky history, small account | the walk, once anyone opened it | a followed account only (the walk): opening a profile reads no history |
+
+- **Budget** (signed-out views only): 40 reads per 10 minutes across the fleet and 10 per server,
+  with all of Bluesky counting as one server. A local profile spends nothing. A refused view
+  serves what is stored and is not `pending`.
+- **One claim per account** in Redis: while a read runs, and for 15 minutes after it ends,
+  successful or not, no view starts another. Under `enforce`, `pending` is true only while a read
+  is starting or running (an Instagram sync is queued, so it keeps its own pending rule).
+- **Redis down:** signed-in views read as before (behind `last_outbox_sync_at`), signed-out ones
+  are refused.
+- **`GET /federation/actor/posts`** keeps the cooldown in every mode: the sync stamp, which its
+  sync now writes, and the claim. `syncing` is true only for a sync starting or running. The
+  signed-out budget applies under `enforce`.
+- **A known crawler** (`utils/crawlerRequest.ts`), in every mode: a signed-out request whose
+  User-Agent names a search, SEO, AI crawler or link unfurler, or that carries
+  `CRAWLER_SIGNAL_HEADER` (default `x-verified-bot`, set by a Cloudflare Transform Rule on
+  `cf.client.bot`) as `1` or `true`. It gets the stored profile and posts and starts none of the
+  work above, nor a Bluesky post's engagement import; it is never `pending` or `syncing`, and its
+  empty profile page is not kept in the anonymous feed cache. A spoofed match only costs its
+  sender freshness.
+- Unchanged: the inbox's crawl of an account that interacts with local content, the periodic
+  sweep and syncs of followed accounts, and the discovery backfill.
+
+**Measuring.** `federation_profile_view_total` (CloudWatch EMF) counts each question with `mode`,
+`work` (`posts`, `graph_profile`, `graph_connections`, `starter_feeds`, `history`), `viewer`
+(`signed_in`, `signed_out`, `crawler`) and `decision` (`run`, `running`, `cooling`, `over_global`,
+`over_host`, `unavailable`, `not_requested`, `crawler`). In `shadow` a refused view still reads and stamps the account, so refusals are
+counted once where `enforce` would count every later view of it.
+
+```
+filter ispresent(federation_profile_view_total)
+| stats sum(federation_profile_view_total) by mode, work, viewer, decision
+```
+
+**Rolling back** is `FEDERATION_PROFILE_VIEW_POLICY=shadow` (or `off`) and a restart; the Redis
+keys expire on their own.
+
+## An imported post's engagement totals (`connectors/originEngagement/`)
+
+What the post's own network reports is kept in `post_origin_engagement`, apart
+from `posts.stats_*`, which count only what Mention holds. Ranking, floors, search
+filters, popular ordering and insights read the stored counters and nothing here
+writes them.
+
+`FEDERATION_ORIGIN_TOTALS`: `off` does nothing; `shadow` (default) counts what an
+import carried and takes the view claims, writing no row and sending no request;
+`enforce` stores and re-reads.
+
+Two ways in:
+
+| Network                                 | Captured from payloads already fetched                                                                                               | Re-read for a viewed post                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Bluesky (native, or through Bridgy Fed) | every imported `PostView`, quoted ones included                                                                                      | `app.bsky.feed.getPosts`, 25 posts a request |
+| X (through bird.makeup)                 | the FxTwitter timeline page (a retweet carries the original's totals)                                                                | FxTwitter's status endpoint                  |
+| ActivityPub                             | the object in an inbox `Create` or `Update`, an outbox page, a fetched dependency; Mastodon's account API listing (reply totals too) | the object, signed, from its own server      |
+| Instagram                               | not stored: `source` has no value for it (needs a migration)                                                                         | not read                                     |
+| Other mirrors (mastox, kilogram)        | not stored: their numbers are the mirror's own                                                                                       | not read                                     |
+
+Only a public, published original has totals. Mastodon publishes likes and shares
+on an object and no reply total; Lemmy publishes none.
+
+Writing is deliberately sparse: a post gets a row once a total is above zero; a
+row is written when a total, its source or its miss count changes; import payloads
+rewrite one row at most every 6 h (24 h for a post older than a week) unless they
+fill a total nobody knew; `observed_at` never moves alone. A total a read does not
+carry is kept, and a post the origin no longer returns (Bluesky), or answers 404
+or 410 for (ActivityPub), only raises `miss_count`, to at most 3.
+
+Creating a row follows the locking in `db/posts/originEngagementRepository.ts`:
+legacy mirrored likes are marked first, then the post is locked and the likes made
+here counted. Only an unmarked upvote written before 2026-11-29 22:00 UTC (when
+every mirrored like started being marked) can be a mirrored one. Its account is
+counted as made here only if Oxy lists it as not federated or, unlisted (Oxy
+lists no archived or restricted account), it left a signing key or a local follow
+edge; every other one is marked `'origin'`. Oxy is asked before the transaction;
+no complete answer, no row yet.
+
+`included_likes` and `included_reposts` are the likes and reposts made here, by
+accounts that share to the fediverse, at least a minute before the read, that
+Mention actually sends the origin: all of them to an ActivityPub origin, and on a
+Bluesky post stored through Bridgy Fed those of accounts that follow the bridge's
+actor (`https://bsky.brid.gy/bsky.brid.gy`), whose interactions it carries over.
+A native Bluesky post and an X one are sent nothing.
+
+The view refresh is bounded fleet-wide in Redis, and fails closed without it.
+Redis evicts keys with a TTL under memory pressure, so each process also holds the
+same ceilings and host backoffs in memory (`localGuard.ts`, `hostHold.ts`): with the keys lost, a
+host is sent at most this budget once per process, and a process told to wait
+still waits. One budgeted read is one request (the AppView is asked once, a signed
+fetch is not repeated unsigned; an ActivityPub read also costs one Oxy signature).
+`shadow` and `enforce` claim under separate keys.
+
+| Bound                | Value                                                                               |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| Reads started        | 1,000 an hour (a post counts once per read)                                         |
+| Requests a minute    | Bluesky 6, FxTwitter 5, one ActivityPub server 4, all of them 20                    |
+| A post is read again | after 1 h under a day old, 6 h under a week, else a day                             |
+| Redis, worst case    | 25,000 claim keys, the list claims and the host backoffs, under 12 MB, all expiring |
+
+A 429 or 5xx rests that host for every task (for the `Retry-After` it named, 60 s
+to 6 h) and gives the claim back, as does a request with no answer. A 401, 403, 404, a redirect or a document that is not the
+post keeps that one post's claim and rests nothing. Metrics:
+`federation_origin_totals_total` (per post) and `federation_origin_request_total`.
+
+### Showing them (`FEDERATION_ORIGIN_TOTALS_DISPLAY`)
+
+`off` (default) shows Mention's own counters. `on`, once totals are being stored,
+composes them in one function (`services/engagement/shownEngagement.ts`) for post
+DTOs, the vote response and the live post room:
+`max(stored, origin - included + local)` for likes and reposts, the larger of the
+two for replies and quotes. Every reader gets the same number, a reader's own
+like or unlike moves it by exactly one, and the author's count hiding applies
+after composing. Ranking, floors, search filters, popular ordering, insights and
+`posts.stats_*` never see these totals. The likers list names the accounts
+Mention holds a like of, and then, under `FEDERATION_ORIGIN_PEOPLE`, the people
+the origin lists (below).
+
+## Who liked or reposted an imported post (`connectors/originEngagement/people.ts`)
+
+The lists show the people Mention holds first and then the people the post's own
+network lists. `FEDERATION_ORIGIN_PEOPLE`: `off` (default) does nothing; `shadow`
+takes, on a budget of its own, the claim the first page of an opened list would
+cost, and sends nothing;
+`enforce` marks such a list `origin: true`, and the app asks
+`GET /posts/:id/likes/origin` (or `/reposts/origin`) once it has shown its own
+rows.
+
+| Origin                                  | Who liked                                       | Who reposted                      |
+| --------------------------------------- | ----------------------------------------------- | --------------------------------- |
+| Bluesky (native, or through Bridgy Fed) | `app.bsky.feed.getLikes`, 30 a page             | `app.bsky.feed.getRepostedBy`     |
+| Mastodon, Hometown, Fedibird            | `/api/v1/statuses/:id/favourited_by`, 40 a page | `.../reblogged_by`                |
+| X (through bird.makeup)                 | not published                                   | FxTwitter `/2/status/:id/reposts` |
+| Any other ActivityPub server            | not read: its objects publish totals at most    | not read                          |
+| Instagram and other mirrors             | not read: the post has no origin here           | not read                          |
+
+A Mastodon-compatible server is asked only when its NodeInfo names that software,
+its robots.txt leaves `/api/v1/statuses/` open and it answers without
+credentials; a 401, 403 or 422 marks that list of that server unpublished for 6 h.
+Pleroma and Akkoma, GoToSocial and Pixelfed want credentials or use ids the API
+does not share with the object; Misskey and PeerTube publish lists that are not
+read yet. A list that is not published says so ("this list is incomplete"), and
+nothing is invented for it.
+
+**Who is shown** (`services/engagement/originPeople.ts`, per viewer): nobody on a
+blocked domain, none of our own users (their likes federate back and are in the
+local list), nobody the viewer blocked, muted or restricted, and nobody the local
+list already holds. Which Oxy account a listed person has, if any, is a
+read-only `POST /federation/identities/lookup` of their id and handle (one call a
+page, two for the largest); it creates nothing, and without its answer the page
+is not shown. A person Oxy holds is drawn like any
+account. Anybody else is the handle, name and picture the list gave; the account
+is created when a reader opens or follows them (`/federation/resolve`,
+`/federation/follow`). Bluesky accounts labelled `!hide` or `!takedown` are left
+out and adult-labelled pictures are not shown; protected X accounts are left out.
+
+A post or an author hiding its like counts hides the origin's likers, and one
+hiding share counts hides its reposters.
+
+**Cost.** Nothing is written to Postgres, and list pictures go through
+`/media/proxy?cache=none`, which queues no copy of them or of anything a playlist
+names.
+
+| Bound             | Value                                                                                                            |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Pages a list      | 5; a page cursor is signed with the post, the list and its number                                                |
+| Cached page       | 5 min, shared by every viewer, at most 40 KB; under 17 MB at the rate ceilings                                   |
+| Reads started     | 600 an hour fleet-wide (a page, a post check or a deletion confirmation), 60 of them for one person              |
+| Requests a minute | their own, beside the view refresh's: Bluesky 14, FxTwitter 3, one server 6, all of them 20                      |
+| One person        | also 30 origin list requests a minute                                                                            |
+| Backoff           | 429/503 for `Retry-After`, other 5xx 5 min, per host, obeyed by refreshes and lists; a Bluesky 500 rests nothing |
+
+A server's NodeInfo and robots.txt are read once a day, outside these counts; a
+server that will not say what it runs costs nothing and is left for an hour.
+Metric: `federation_origin_people_total`.
+
+### Deletions and edits that read sees (`postCheck.ts`)
+
+`FEDERATION_ORIGIN_CHANGES`: `off` (default), `shadow` (reads the post and counts
+`would_delete` / `would_edit`), `enforce`. Only under
+`FEDERATION_ORIGIN_PEOPLE=enforce`. When the first page of a list is asked, the
+post is read in the background, at most once an interval (1 h, 6 h, a day, by its
+age) and on the same budget.
+
+A post is removed only when its origin says it is gone **and** its author still
+answers from that server with a live actor document: ActivityPub `410` or a
+`Tombstone`, or a Mastodon `404` repeated by the public REST API to an anonymous
+request. A parked or broken domain says "gone" about its authors too, so it
+removes nothing; a deleted account is left to its `Delete` and the purge below.
+**Nothing is removed on Bluesky**: the AppView omits hidden and taken-down posts,
+and a PDS answers `RecordNotFound` for a reversibly taken-down record as for a
+deleted one, so a missing post is only counted (`unproven`); deletions arrive
+through Jetstream. X is never checked. The removal is the one above ("A post
+deleted at its origin"): local replies stay, and a post a person here owns stays.
+
+An ActivityPub object is applied as an edit when it is publicly addressed, its
+`updated` is later than the stored body, and it carries what the post holds (a
+body; `attachment`, poll options and `sensitive`/`summary` where the post has
+them) and some content of its own. It never removes the post. Nothing is relayed
+to a community's followers, since no activity arrived. Metric:
+`federation_origin_change_total`.
+
+## What the periodic jobs spend on followed accounts
+
+**Stale profiles** (`refreshStaleActors`, 50 a run every 6 h). Accounts local
+users follow come first, then remote followers and any other resolved account,
+each part longest-waiting first; suspended ones are left out. An ActivityPub account
+is re-fetched, a Bluesky one is read through the Bluesky connector. A failed
+attempt cannot stamp `last_fetched_at` (which says when the profile was READ), so
+it is kept in Redis (`services/federation/actorRefreshBackoff.ts`): the account waits 6 h, doubling
+per failure in a row up to 30 days. Without that, accounts that always fail
+filled every batch. Without Redis nothing is remembered.
+
+**A read with nothing new writes nothing.** The import-reason ledger is read
+before any post is locked (a `FOR KEY SHARE` lock is a write), an unchanged
+banner URL does not touch its mirror row, an unchanged Bluesky profile does not
+rewrite its actor row for `unchangedActorTouchMs` (12 h), and a Bluesky post
+already stored costs no profile read. `last_outbox_sync_at` is still stamped: it
+is what makes the account not due.
+
+**Poll backoff** (`FEDERATION_FOLLOWED_POLL_BACKOFF`: `off`, `shadow` (default)
+or `enforce`; thresholds in `MtnConfig.federation.followedPollBackoff`). Push
+already delivers followed accounts' posts; the periodic read is the net under it.
+`shadow` reads at the 15-minute cadence and logs what `enforce` would skip. The
+Bluesky half is in [bluesky-ingestion](./bluesky-ingestion.md). An ActivityPub
+account (`connectors/activitypub/followedPollSchedule.ts`) waits longer than 15 minutes only while all of
+these hold:
+
+- the inbox accepted a `Create` or `Announce` from anyone in the last 30 minutes;
+- one from its server in the last 6 hours;
+- one from the account itself in the last 7 days;
+- its last completed read found nothing push had missed.
+
+Each such read doubles the wait, up to 24 hours. A read that comes after a wait
+pages back to the previous read, up to 100 posts, so a missed post under newer
+delivered ones is found. A read that stores a post published since the previous
+one and more than 10 minutes ago counts it as missed: the account's wait and
+evidence are forgotten. A read that fails, even after storing some posts, keeps
+the previous completed read as the point to page back to (for up to 48 hours). A
+failed read, a missing Redis or any missing evidence means every tick.
+
+The remaining exposure: when push stops for ONE account while its server keeps
+delivering others (a follow dropped on their side), its next posts can wait out
+the current interval, at most 24 hours. A server that stops altogether is
+noticed within 6 hours, our own inbox within 30 minutes.
+
+Logs Insights: `[FedSync] followed poll backoff` (`followed`, `read`, `waiting`,
+`missed`) and `[atproto] synced followed accounts` (`streamHealthy`, `wouldWait`,
+`missed`). In `shadow`, `missed` against `waiting` or `wouldWait` is the share of
+waits that would have delayed a post. A `shadow` read comes every tick and stores a
+post before it is 10 minutes old, so no later read could count it: there every post
+the read got first counts, and `missed` is an upper bound (it includes posts that
+were still on their way).
 
 ## Federation Blocklist & Domain Purge
 
@@ -456,10 +1255,60 @@ counters are not scraped) or `enforce` (default).
   `confirm_write` must be the exact phrase in the workflow input, AND
   oxy-api separately requires `FEDERATION_DOMAIN_PURGE_ENABLED=true` on ITS
   OWN deployment (409 otherwise). `dry_run` defaults to `true` on both.
+- The purge also takes the removed media off Cloudflare's edge, on both API
+  hosts: one cache tag per blocked domain (it and its subdomains), plus a tag per
+  removed off-domain media URL, queued on the post-page purge queue and never
+  failing the run (`services/media/mediaEdgePurge.ts`; a dry run reports the
+  tags and calls it would queue). The proxy's blocked-host refusal purges that
+  host too. See "Federated media on Cloudflare's edge" in `AWS_DEPLOYMENT.md`.
 - Media-purge failures log the rejection REASON, not just a count —
   `purgeBlockedDomainContent`'s `Promise.allSettled` delete pass logs each
   failure's reason, and the `!isMediaCacheEnabled()` branch says so
   explicitly, since it is the one cause an operator can actually change.
+
+## What the queues hold
+
+The queues live in Redis memory (the numbers are in `queue/constants.ts`).
+
+Always on:
+
+- **Finished jobs** are kept up to a count and, except completed subscriber
+  notifications, an age, with one short stack trace and message. Event streams are
+  trimmed.
+- **Metrics**: `queue_pending_jobs`, `queue_delayed_jobs`, `queue_failed_jobs`,
+  `queue_pending_data_bytes`, `queue_pending_large_bytes`,
+  `queue_failed_data_bytes` and `queue_fill_percent_max`. One worker measures
+  these shared queues each minute, coordinated through the queue's Redis.
+
+`QUEUE_ADMISSION_MODE` decides what each queue's capacity does
+(`queue/capacity.ts`): a ceiling on its unfinished jobs, and for inbox and
+delivery data larger than the ordinary size a byte budget. A removal keeps room
+of its own in the inbox. The periodic queue needs none: a schedule holds one job.
+
+- **`shadow` (default)** adds every job and counts in
+  `queue_admission_refused_total{mode="shadow"}` what would be refused. It changes
+  no job's data and a failure to measure does not stop an add.
+- **`off`** neither measures nor refuses.
+- **`enforce`** refuses:
+  - **inbox**: `503` with `Retry-After`, so the activity is delivered again later;
+    nothing is processed outside the queue in its place
+    (`queue/inboxBackpressure.ts`). A redelivery of a job already held is
+    accepted. Data larger than any job may carry is answered `413`. A finished job
+    with large data keeps only what identifies it, so it cannot be re-run by hand.
+  - **delivery**: to `federation_delivery_queue`. While rows wait there, new
+    deliveries follow them (`queue/deliveryOverflow.ts`), and the scheduler leader
+    drains the table oldest first, into a reserve of its own above the bounds. A
+    pass ends at the first refusal. Drained rows are deleted. A finished delivery
+    with large data keeps only what identifies it.
+  - **others**: subscriber notifications and sharing cleanup run in the calling
+    process; an account erasure waits on its ledger for the sweep; an Instagram
+    sync waits for its next trigger; a page purge is reported as failed, and a
+    sweep with one is not marked as swept; a media metadata retry is not made.
+
+Before `enforce`, check in production that each ceiling and budget stays well
+above the peaks of the gauges, delayed jobs included, over at least the longest
+retry schedule, and that the shadow refusal counter stays at zero. Retries that
+alone fill the delivery queue and its reserve would hold the table until they end.
 
 ## An erased account still has Deletes to deliver
 

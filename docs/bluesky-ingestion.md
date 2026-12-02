@@ -44,7 +44,8 @@ An account nobody here follows gets no other refresh: Jetstream and the periodic
 sync read followed accounts only. Opening its profile therefore refreshes it
 whether or not its posts were imported before (`refreshOnProfileView` when the
 first page has posts, `syncOnProfileView` when it is empty), off the request path
-and at most once per cooldown.
+and at most once per cooldown. Who may start what, signed in or not, is the
+[profile view policy](./federation-behaviors.md#what-a-profile-view-spends-connectorsprofileviewadmissionts).
 
 ### Followed accounts are re-read in the background
 
@@ -61,7 +62,47 @@ longest-waiting first, `FOLLOWED_SYNC_CONCURRENCY` at a time.
   an account someone just opened is not fetched again, and a large follow list
   spreads over several ticks instead of arriving at once.
 - **A failed read is still stamped** (the profile-view rule). The account goes to
-  the back of the queue rather than being retried every tick.
+  the back of the queue rather than being retried every tick. With the poll
+  backoff enforced it is also remembered in Redis (`connectors/atproto/failedReads.ts`), so it is
+  read again after 15 minutes, with the wide page, instead of after 6 hours. A
+  read fails when the AppView cannot be read, and also when the account cannot be
+  resolved to a profile with an Oxy user. The read that answers a catch-up
+  (below) is repeated once the same way, since the AppView may not have had the
+  post yet.
+- **A read with nothing new writes only that stamp.** Posts already stored cost no
+  profile read, and an unchanged profile does not rewrite its actor row for 12
+  hours.
+
+#### While Jetstream delivers, read less often
+
+With `FEDERATION_FOLLOWED_POLL_BACKOFF=enforce`
+([federation-behaviors](./federation-behaviors.md)), an account is read every 6
+hours while both hold (a read after a wait asks for 100 items, one request):
+
+- **The stream is healthy**: the saved cursor is at most 5 minutes behind
+  (`connectors/atproto/jetstream/health.ts`). The cursor only moves past batches every handler
+  finished, so a stream that is off, down, stalled, replaying or failing reads as
+  unhealthy, and everyone is due after 15 minutes again.
+- **The stream delivers this account**: an accepted `atproto` follow older than
+  the account's last read. A new follow is read on the short cadence once.
+
+Nobody is backed off while the failed reads cannot be read from Redis. A profile
+view of a followed account that is owed a read after a wait asks for the wide
+page itself, and a failed or catch-up one joins the periodic retry
+(`connectors/atproto/viewRead.ts`).
+
+The stream does not cover two things the read did, so under `enforce`:
+
+- a followed account's **repost of a post not yet stored** imports the original in
+  the repost handler, unless the stream deleted that post in the last half hour
+  (the AppView can still serve it: `connectors/atproto/jetstream/recentDeletions.ts`);
+- a followed account's post or reposted original that **could not be stored** (the
+  AppView had not indexed it, or the import failed) moves its
+  `last_outbox_sync_at` far into the past, so the next tick reads the account. A
+  read already running does not overwrite that request.
+
+A profile edit or a changed pin of a followed account reaches Mention at the next
+read, up to 6 hours later.
 
 ### Full history: paginated author feed, not the repository CAR
 
@@ -69,11 +110,18 @@ longest-waiting first, `FOLLOWED_SYNC_CONCURRENCY` at a time.
 `syncRecentOutboxBackfills`. It pages `app.bsky.feed.getAuthorFeed`
 (`HISTORY_PAGE_SIZE` items a page), `HISTORY_PAGES_PER_RUN` pages per account per
 run, and stops at `HISTORY_MAX_PAGES` pages, the per-account cap, or at the end
-of the feed. Progress is in the `outbox_backfill_*` columns the ActivityPub walk
+of the feed. With `FEDERATION_IMPORT_ADMISSION=enforce`
+([federation-behaviors](./federation-behaviors.md)), the walk of an account nobody
+follows is one page of `PROBATION_POST_LIMIT` items; it is marked `complete` with its
+cursor kept, which says it was cut short. A follow (of the account, or of its
+Bridgy Fed actor) starts it again from the newest page, so what that page refused
+is met again; with admission switched back, so does a profile view. Progress is in the `outbox_backfill_*` columns the ActivityPub walk
 uses: the cursor holds the AppView's opaque cursor, and a lease stops two tasks
 from walking the same account. An account is a candidate when someone follows
 it, or when someone has opened it and its whole history is at most
-`HISTORY_CHEAP_POSTS` posts. A 400 (an account the AppView will never serve)
+`HISTORY_CHEAP_POSTS` posts. With `FEDERATION_PROFILE_VIEW_POLICY=enforce` the
+walk takes followed accounts only: opening a profile reads its newest page, and
+the history comes with a follow. A 400 (an account the AppView will never serve)
 marks it `unavailable`; any other failure leaves it `failed`, retried on a later
 run.
 
@@ -165,7 +213,8 @@ was handled:
   one and a replay faster, so one that does not has stalled.
 - **An outage longer than Jetstream's replay window** (36 h) starts at the oldest
   event it still has, with an `OutdatedCursor` notice in the log. The periodic
-  author-feed sync covers the gap.
+  author-feed sync covers the gap: it is back on its short cadence for as long as
+  the stream is behind.
 
 ### Likes, reposts and follows
 

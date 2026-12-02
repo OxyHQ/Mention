@@ -25,6 +25,7 @@ import {
 } from '../shared/upstreamPostKey';
 import { absorbTransportCopy, transportCopyFacts } from '../shared/transportCopies';
 import { findRecordedTransportCopies } from '../../db/posts/postTransportCopyRepository';
+import { releaseOriginMedia } from '../shared/originMedia';
 import { toStoredContent } from '../../services/posts/postVariants';
 import {
   linkPreviewKey,
@@ -39,6 +40,8 @@ import type {
   NormalizedExternalMedia,
   NormalizedExternalPost,
 } from '@oxy.so/federation';
+import { captureOriginTotals } from '../originEngagement/capture';
+import { blueskyViewCounts } from '../originEngagement/counts';
 import { xrpcGet } from './xrpcClient';
 import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
 import { pdsEndpointFromDidDocument, resolveDidDocument } from './identityResolver';
@@ -51,6 +54,19 @@ import {
 } from './constants';
 import { clampFutureDate } from '../../utils/ingestTimestamp';
 import { typeIsRepost } from '../../utils/repostType';
+import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
+import { normalizePostHashtags } from '../../utils/textProcessing';
+import type { QualityPost } from '../../services/quality/judge';
+import {
+  admitImports,
+  countImportAdmission,
+  findUnrequestedAuthors,
+  isImportAdmissionEnforced,
+  loadImportHistories,
+  type ImportOrigin,
+  resolveMentionAccount,
+  type UnrequestedImport,
+} from '../shared/admissionPolicy';
 
 /**
  * Maps Bluesky `app.bsky.feed.post` records (from `app.bsky.feed.getAuthorFeed`
@@ -132,6 +148,10 @@ interface AtprotoEmbedRecordView {
   embeds?: AtprotoEmbedView[];
   indexedAt?: string;
   record?: AtprotoEmbedRecordView;
+  likeCount?: number;
+  repostCount?: number;
+  replyCount?: number;
+  quoteCount?: number;
 }
 /** `app.bsky.embed.external#viewExternal` — a link card, or a GIF from the picker. */
 interface AtprotoExternalView {
@@ -166,6 +186,11 @@ export interface AtprotoPostView {
   /** Self-labels AND labels a labeler applied (Bluesky's moderation service by default). */
   labels?: AtprotoLabel[];
   indexedAt?: string;
+  /** The post's totals on Bluesky as of this view. */
+  likeCount?: number;
+  repostCount?: number;
+  replyCount?: number;
+  quoteCount?: number;
 }
 /** `#reasonRepost` on a repost, `#reasonPin` on the pinned post. */
 interface AtprotoFeedReason {
@@ -323,8 +348,10 @@ interface FacetReplacement {
  *     link to a profile we hold (its `uri` is in `mentionMap`) becomes that
  *     account's `[mention:<oxyUserId>]` instead.
  *   - `#mention`: replace the `@handle` display text with the internal
- *     `[mention:<oxyUserId>]` placeholder when the DID resolved (from `mentionMap`);
- *     when it did not, emit no op so the bare `@handle` text is left in place.
+ *     `[mention:<oxyUserId>]` placeholder when the DID resolved (from `mentionMap`).
+ *     A DID in `linkedMentions` (deliberately given no account) keeps its handle
+ *     as a link to the Bluesky profile; any other emits no op, so the bare
+ *     `@handle` text is left in place.
  *   - `#tag`: left untouched — the `#tag` text renders as-is and the normalized
  *     tag set comes from {@link extractHashtags}.
  * Pure.
@@ -332,8 +359,10 @@ interface FacetReplacement {
 function buildFacetReplacements(
   record: AtprotoPostRecord,
   mentionMap: ReadonlyMap<string, string>,
+  linkedMentions: ReadonlySet<string>,
 ): { ops: FacetReplacement[]; mentionIds: string[] } {
   const ops: FacetReplacement[] = [];
+  let bytes: Buffer | undefined;
   const mentionIds = new Set<string>();
   for (const facet of record.facets ?? []) {
     const byteStart = facet.index?.byteStart;
@@ -365,6 +394,10 @@ function buildFacetReplacements(
         if (oxyUserId) {
           ops.push({ byteStart, byteEnd, replacement: `[mention:${oxyUserId}]` });
           mentionIds.add(oxyUserId);
+        } else if (linkedMentions.has(feature.did)) {
+          bytes ??= Buffer.from(typeof record.text === 'string' ? record.text : '', 'utf8');
+          const link = mentionLink(bytes, byteStart, byteEnd, feature.did);
+          if (link) ops.push({ byteStart, byteEnd, replacement: link });
         }
         break;
       }
@@ -372,6 +405,31 @@ function buildFacetReplacements(
   }
   return { ops, mentionIds: [...mentionIds] };
 }
+
+/** A mention's display text is a handle: at most 253 characters and its `@`. */
+const MAX_MENTION_BYTES = 254;
+
+/**
+ * A mention kept as a link to its Bluesky profile, in the `[@label](url)` form an
+ * ActivityPub body keeps an unresolved mention in. Undefined, leaving the text as
+ * it is, unless the range is a handle and the DID is safe inside the target.
+ */
+function mentionLink(
+  text: Buffer,
+  byteStart: number,
+  byteEnd: number,
+  did: string,
+): string | undefined {
+  if (byteStart < 0 || byteEnd > text.length || byteEnd - byteStart > MAX_MENTION_BYTES) {
+    return undefined;
+  }
+  const label = text.subarray(byteStart, byteEnd).toString('utf8');
+  if (!/^@[^[\]()\s]+$/.test(label) || !LINKABLE_DID.test(did)) return undefined;
+  return `[@${label}](${BSKY_APP_ORIGIN}/profile/${did})`;
+}
+
+/** A DID in the characters the DID syntax allows, none of which can close a link. */
+const LINKABLE_DID = /^did:(?:plc|web):[A-Za-z0-9._:%-]+$/;
 
 /**
  * Apply byte-range replacements to `text`. atproto facet indices are UTF-8 BYTE
@@ -388,20 +446,19 @@ function applyFacetReplacements(text: string, ops: FacetReplacement[]): string {
     .filter((op) => op.byteStart >= 0 && op.byteStart < op.byteEnd && op.byteEnd <= buffer.length)
     .sort((a, b) => b.byteStart - a.byteStart);
 
-  let out = buffer;
+  // The pieces of the result, right to left, joined once: the facet list is
+  // author-controlled, so no splice may copy the whole body.
+  const pieces: Buffer[] = [];
   // The start of the nearest already-applied range to the right; a facet that
   // ends past it overlaps and is skipped (facets never legally overlap).
   let nextStart = buffer.length;
   for (const op of ordered) {
     if (op.byteEnd > nextStart) continue;
-    out = Buffer.concat([
-      out.subarray(0, op.byteStart),
-      Buffer.from(op.replacement, 'utf8'),
-      out.subarray(op.byteEnd),
-    ]);
+    pieces.push(buffer.subarray(op.byteEnd, nextStart), Buffer.from(op.replacement, 'utf8'));
     nextStart = op.byteStart;
   }
-  return out.toString('utf8');
+  pieces.push(buffer.subarray(0, nextStart));
+  return Buffer.concat(pieces.reverse()).toString('utf8');
 }
 
 /**
@@ -494,6 +551,10 @@ function quotedPostView(embed: AtprotoEmbedView | undefined): AtprotoPostView | 
     embed: view.embeds?.[0],
     labels: view.labels,
     indexedAt: view.indexedAt,
+    likeCount: view.likeCount,
+    repostCount: view.repostCount,
+    replyCount: view.replyCount,
+    quoteCount: view.quoteCount,
   };
 }
 
@@ -690,6 +751,7 @@ export function mapPostViewToNormalizedPost(
   expectedAuthorDid: string,
   mentionMap: ReadonlyMap<string, string> = new Map(),
   pdsEndpoint?: string,
+  linkedMentions: ReadonlySet<string> = new Set(),
 ): AtprotoNormalizedPost | null {
   if (!postView || typeof postView.uri !== 'string') return null;
   const parsed = parseAtUri(postView.uri);
@@ -716,7 +778,7 @@ export function mapPostViewToNormalizedPost(
   // before normalization shifts the bytes. `#link` display text becomes the full
   // URL; resolved `#mention`s become `[mention:<oxyUserId>]` placeholders.
   const rawText = typeof record.text === 'string' ? record.text : '';
-  const { ops, mentionIds } = buildFacetReplacements(record, mentionMap);
+  const { ops, mentionIds } = buildFacetReplacements(record, mentionMap, linkedMentions);
   // The post body is third-party text: the author's line breaks are meaningful and
   // survive, but the surrounding whitespace noise is normalized away.
   const text = normalizeMultilineText(applyFacetReplacements(rawText, ops));
@@ -753,40 +815,46 @@ export function mapPostViewToNormalizedPost(
 /**
  * Resolve a mentioned atproto DID to its Oxy user id. Prefers an already-synced
  * `federated_actors` row (no network round trip); otherwise resolves + mints the actor
- * through the shared atproto profile path (`fetchAndUpsertAtprotoProfile`). Returns
- * undefined (fail-soft) when the DID cannot be resolved to an Oxy user — the caller
- * then leaves the bare `@handle` display text rather than minting a broken link.
+ * through the shared atproto profile path (`fetchAndUpsertAtprotoProfile`), unless
+ * the post is one nobody asked for (`../shared/admissionPolicy`). Returns
+ * undefined (fail-soft) when the DID has no Oxy user to name — the caller
+ * then leaves the `@handle` display text rather than minting a broken link.
  */
 async function resolveAtprotoMentionOxyId(
   did: string,
-  allowIdentityMutation = true,
+  unrequested: UnrequestedImport | undefined,
 ): Promise<string | undefined> {
-  try {
-    const existing = await findActorByUri(did);
-    if (existing?.oxyUserId) return existing.oxyUserId;
-  } catch (err) {
-    logger.warn('[atproto] mention actor lookup failed', err);
-  }
-  if (!allowIdentityMutation) return undefined;
-  const actor = await fetchAndUpsertAtprotoProfile(did);
-  return actor?.oxyUserId ? String(actor.oxyUserId) : undefined;
+  const find = async (): Promise<string | undefined> => {
+    try {
+      return (await findActorByUri(did))?.oxyUserId ?? undefined;
+    } catch (err) {
+      logger.warn('[atproto] mention actor lookup failed', err);
+      return undefined;
+    }
+  };
+  const resolve = async (): Promise<string | undefined> => {
+    const existing = await find();
+    if (existing) return existing;
+    const actor = await fetchAndUpsertAtprotoProfile(did);
+    return actor?.oxyUserId ? String(actor.oxyUserId) : undefined;
+  };
+  return (await resolveMentionAccount(unrequested, find, resolve)) ?? undefined;
 }
 
 /**
- * Batch-resolve every mentioned DID in an author feed to its Oxy user id (deduped,
- * parallel, fail-soft). The returned map feeds the pure mapper so it can splice
+ * Batch-resolve every mentioned DID in a batch to its Oxy user id (deduped,
+ * parallel, fail-soft). Each DID carries whether nobody asked for the posts that
+ * mention it. The returned map feeds the pure mapper so it can splice
  * `[mention:<oxyUserId>]` placeholders in the same byte pass as `#link` facets.
  * Unresolvable DIDs are simply absent from the map.
  */
 async function resolveMentionDids(
-  dids: Set<string>,
-  allowIdentityMutation = true,
+  dids: ReadonlyMap<string, UnrequestedImport | undefined>,
 ): Promise<Map<string, string>> {
   const map = new Map<string, string>();
-  if (dids.size === 0) return map;
   await Promise.all(
-    [...dids].map(async (did) => {
-      const oxyUserId = await resolveAtprotoMentionOxyId(did, allowIdentityMutation);
+    [...dids].map(async ([did, unrequested]) => {
+      const oxyUserId = await resolveAtprotoMentionOxyId(did, unrequested);
       if (oxyUserId) map.set(did, oxyUserId);
     }),
   );
@@ -830,6 +898,7 @@ async function prepareNormalizedPost(
   post: AtprotoNormalizedPost,
   ownerOxyUserId: string,
   did: string,
+  unrequested?: UnrequestedImport,
 ) {
   const media: MediaItem[] = (post.media ?? []).map((item) => ({
     id: item.id,
@@ -851,6 +920,7 @@ async function prepareNormalizedPost(
   const materialized = await materializeFederatedMedia(media, attachments, ownerOxyUserId, {
     activityId: post.activityId,
     actorUri: did,
+    unrequested,
   });
   const links = await resolveThreadAndQuoteLinks(post);
   const content: PostContent = {
@@ -873,8 +943,9 @@ async function createPostFromNormalized(
   ownerOxyUserId: string,
   did: string,
   instanceDomain: string,
+  unrequested: UnrequestedImport | undefined,
 ): Promise<boolean> {
-  const { content, links } = await prepareNormalizedPost(post, ownerOxyUserId, did);
+  const { content, links } = await prepareNormalizedPost(post, ownerOxyUserId, did, unrequested);
 
   try {
     const created = await getPostCreator().create({
@@ -1015,80 +1086,282 @@ async function resolvePdsEndpoints(dids: readonly string[]): Promise<Map<string,
   return map;
 }
 
-/** One post view of a batch that mapped to a native post. */
-interface ImportedView {
-  uri: string;
-  post: AtprotoNormalizedPost;
-  /** False when it was already stored (or lost a dedup race, or creation failed). */
-  created: boolean;
+/**
+ * A post view as the quality judge reads it. Closing hashtag lines are off the
+ * body, as every write leaves them (`normalizePostHashtags`, the rule
+ * `toStoredContent` applies), while the spam score still counts every tag. A
+ * mention stays the handle the author typed: no account is resolved yet.
+ */
+function qualityPostOfView(view: AtprotoPostView, did: string): QualityPost {
+  const post = mapPostViewToNormalizedPost(view, did);
+  if (!post) throw new Error('unreadable post view');
+  const { content: body, hashtags } = normalizePostHashtags(post.text, post.hashtags);
+  // Without the author's PDS a video maps to its poster; it is still a video.
+  const video = embedsVideo(view);
+  const media = post.media ?? [];
+  return {
+    body,
+    structured: false,
+    hasImage: !video && media.some((item) => item.type === 'image'),
+    hasVideo: video || media.some((item) => item.type !== 'image'),
+    spamScore: computeDeterministicScores(body, hashtags.length, { isFederated: true }).spam,
+    // Any embed counts, including one this server cannot show.
+    hasOtherContent: view.embed !== undefined || view.record?.embed !== undefined,
+  };
 }
+
+/** The AT-URIs a post view needs beside it: what it replies to and quotes. */
+function referencedUris(view: AtprotoPostView): string[] {
+  const { parent, root } = view.record?.reply ?? {};
+  return [parent?.uri, root?.uri, quotedPostUri(view)].filter(
+    (uri): uri is string => typeof uri === 'string',
+  );
+}
+
+/**
+ * The refused posts of a batch that something it imports needs, each after the
+ * ones it needs itself. A refused post that is kept this way keeps its own
+ * parent and quote, as it did when it was one of the batch's own: `needed` grows
+ * by what each of them references.
+ */
+function neededRefusedPosts<T extends { uri: string; view: AtprotoPostView }>(
+  refused: readonly T[],
+  needed: Set<string>,
+): T[] {
+  const byUri = new Map(refused.map((candidate) => [candidate.uri, candidate]));
+  const kept: T[] = [];
+  const visited = new Set<string>();
+  const keep = (uri: string): void => {
+    const candidate = byUri.get(uri);
+    if (!candidate || visited.has(uri)) return;
+    visited.add(uri);
+    for (const referenced of referencedUris(candidate.view)) {
+      needed.add(referenced);
+      keep(referenced);
+    }
+    kept.push(candidate);
+  };
+  for (const uri of [...needed]) keep(uri);
+  return kept;
+}
+
+/**
+ * How the context of a batch (its reply ancestors, quoted posts and reposted
+ * originals) is admitted: it always passes, under its own reason, and answers to
+ * the posts that need it for its mentions.
+ */
+interface ContextAdmission {
+  originOf: (uri: string) => ImportOrigin;
+  unrequestedOf: (uri: string) => UnrequestedImport | undefined;
+}
+
+/**
+ * One post view of a batch: stored before this import (nothing was built for
+ * it), or mapped to a native post and offered to the creator.
+ */
+type ImportedView =
+  | { uri: string; created: false; post?: AtprotoNormalizedPost }
+  | { uri: string; created: true; post: AtprotoNormalizedPost };
 
 /**
  * Import a batch of hydrated `PostView`s as native `Post` rows, in input order —
  * the ONE path every atproto post takes, whether it is an author's own, a post
  * in a feed generator, a reposted original, or the context of one of those.
  *
+ * The batch's own posts are admitted by who asked for them (`origin`,
+ * `../shared/admissionPolicy`): one the policy drops is neither stored nor
+ * listed, and neither is the context only it needed.
+ *
  * `context` is the posts the batch replies to (a feed item's hydrated
- * `reply.root` / `reply.parent`); the posts the batch QUOTES are read off each
- * view's own embed. All of them are imported FIRST, so the batch's reply and
- * quote links resolve against real local rows — the equivalent of the
- * ActivityPub ancestor and quote imports (`ensureFederatedReplyLink`,
- * `ensureQuotedNote`). The recursion is one level deep: a context post's own
- * parent or quote links only if it is already stored.
+ * `reply.root` / `reply.parent`) and the originals it reposts (`reposted`); the
+ * posts the batch QUOTES are read off each view's own embed. All of them are
+ * imported FIRST, so the batch's reply and quote links resolve against real
+ * local rows — the equivalent of the ActivityPub ancestor and quote imports
+ * (`ensureFederatedReplyLink`, `ensureQuotedNote`). The recursion is one level
+ * deep: a context post's own parent or quote links only if it is already stored.
  *
  * Each post's author is resolved to its federated Oxy user (deduped, bounded);
  * `authors` seeds already-resolved ones. A post whose author cannot be resolved
  * is skipped (no orphan), each view is validated against its OWN author's DID,
  * and the AT-URI dedup (its activity id, or the same post stored through
  * Bridgy Fed under its upstream key; both backstopped by unique indexes) makes
- * a re-import a no-op. Best-effort + fail-soft; nothing throws.
+ * a re-import a no-op. The dedup comes first: a post already stored costs no
+ * profile read, no actor write and no mapping, which is what a poll of an
+ * account with nothing new is made of. Best-effort + fail-soft; nothing throws.
  */
 async function importPostViewBatch(
   postViews: ReadonlyArray<AtprotoPostView | undefined>,
   options: {
+    /** Why the batch is read. */
+    origin: ImportOrigin;
     authors?: ReadonlyMap<string, ResolvedAuthor>;
     context?: ReadonlyArray<AtprotoPostView | undefined>;
-    withContext?: boolean;
-  } = {},
+    /** The account whose feed is read, and the posts of `context` it reposts. */
+    reader?: { did: string; reposted: ReadonlySet<string> };
+    /** Posts of the same history walk read before this batch. */
+    alreadyRead?: number;
+    /** Set when this batch is the context of another: it imports no context of its own. */
+    asContext?: ContextAdmission;
+    /** Posts known to be deleted, which a lagging AppView may still show. */
+    isDeleted?: (uri: string) => boolean;
+  },
 ): Promise<ImportedView[]> {
   // Keep only real feed-post views that carry both an AT-URI and an author DID,
   // once each, in order.
-  const candidates: Array<{ uri: string; did: string; view: AtprotoPostView }> = [];
+  const offered = new Map<string, { uri: string; did: string; view: AtprotoPostView }>();
   for (const view of postViews) {
     const uri = typeof view?.uri === 'string' ? view.uri : '';
     const did = typeof view?.author?.did === 'string' ? view.author.did : '';
-    if (!uri || !did || candidates.some((candidate) => candidate.uri === uri)) continue;
+    if (!uri || !did || offered.has(uri)) continue;
     if (parseAtUri(uri)?.collection !== POST_COLLECTION) continue;
-    candidates.push({ uri, did, view: view as AtprotoPostView });
+    if (options.isDeleted?.(uri)) continue;
+    offered.set(uri, { uri, did, view: view as AtprotoPostView });
+  }
+  const seen = await findPostsByFederatedObjects([...offered.keys()]);
+  // A signed-in person asked for these: what is held of them is asked for now.
+  if (!options.asContext && options.origin === 'requested_profile') {
+    await releaseOriginMedia([...seen.values()].map((post) => post.id));
   }
 
-  if (options.withContext !== false) {
-    const own = new Set(candidates.map((candidate) => candidate.uri));
+  let candidates = [...offered.values()];
+  // Whether nobody asked for one of the batch's posts: what its mentions answer to.
+  let unrequestedOf: (candidate: { uri: string; did: string }) => UnrequestedImport | undefined;
+  const { asContext } = options;
+  if (asContext) {
+    unrequestedOf = ({ uri }) => asContext.unrequestedOf(uri);
+    for (const { uri } of candidates) {
+      if (seen.has(uri)) continue;
+      countImportAdmission(
+        'atproto',
+        asContext.originOf(uri),
+        asContext.unrequestedOf(uri) ? 'context' : 'requested',
+      );
+    }
+  } else {
+    const { origin, reader } = options;
+    const unrequested = await findUnrequestedAuthors(origin, [
+      ...candidates.map((candidate) => candidate.did),
+      ...(reader ? [reader.did] : []),
+    ]);
+    const nobodyAsked: UnrequestedImport | undefined =
+      unrequested.size > 0 ? { road: 'atproto', origin } : undefined;
+    unrequestedOf = ({ did }) => (unrequested.has(did) ? nobodyAsked : undefined);
+    const storedHistories = await loadImportHistories(origin, unrequested);
+    candidates = admitImports(
+      candidates.map((candidate) => ({
+        ...candidate,
+        authorUri: candidate.did,
+        stored: seen.has(candidate.uri),
+        isReply: candidate.view.record?.reply !== undefined,
+        read: () => qualityPostOfView(candidate.view, candidate.did),
+      })),
+      {
+        road: 'atproto',
+        origin,
+        unrequested,
+        alreadyRead: options.alreadyRead,
+        storedHistories,
+      },
+    ).slice();
+
+    const reposted = reader?.reposted ?? new Set<string>();
+    const needed = new Set([...reposted, ...candidates.flatMap((c) => referencedUris(c.view))]);
+    const admitted = new Set(candidates.map((candidate) => candidate.uri));
+    const refused = [...offered.values()].filter((candidate) => !admitted.has(candidate.uri));
+    const kept = neededRefusedPosts(refused, needed);
+    // Context only a refused post needed is not imported for it.
+    const orphaned = new Set(
+      refused
+        .flatMap((candidate) => referencedUris(candidate.view))
+        .filter((uri) => !needed.has(uri)),
+    );
+    const keptUris = new Set(kept.map((candidate) => candidate.uri));
     const context = [
-      ...(options.context ?? []),
-      ...candidates.map((candidate) => quotedPostView(candidate.view.embed)),
-    ].filter((view) => typeof view?.uri === 'string' && !own.has(view.uri));
+      // A kept post is taken from the list below, which orders it after what it needs.
+      ...(options.context ?? []).filter((view) => !keptUris.has(view?.uri ?? '')),
+      ...[...candidates, ...kept].map((candidate) => quotedPostView(candidate.view.embed)),
+      // A refused post another one needs is that post's context, which passes.
+      ...kept.map((candidate) => candidate.view),
+    ].filter((view) => {
+      const uri = view?.uri;
+      if (typeof uri !== 'string' || admitted.has(uri)) return false;
+      return offered.has(uri) ? needed.has(uri) : !orphaned.has(uri);
+    });
     if (context.length > 0) {
-      await importPostViewBatch(context, { authors: options.authors, withContext: false });
+      const quoted = new Set(
+        [...candidates, ...kept].map((candidate) => quotedPostUri(candidate.view)),
+      );
+      // What somebody asked for needs, for its mentions, is asked for too.
+      const asked = new Set([
+        ...(reader && !unrequested.has(reader.did) ? reposted : []),
+        ...candidates
+          .filter((candidate) => !unrequested.has(candidate.did))
+          .flatMap((candidate) => referencedUris(candidate.view)),
+      ]);
+      // Referrers first, so what an asked-for kept post needs is asked for too.
+      for (const candidate of [...kept].reverse()) {
+        if (!asked.has(candidate.uri)) continue;
+        for (const uri of referencedUris(candidate.view)) asked.add(uri);
+      }
+      await importPostViewBatch(context, {
+        origin,
+        authors: options.authors,
+        isDeleted: options.isDeleted,
+        asContext: {
+          originOf: (uri) =>
+            reposted.has(uri)
+              ? 'repost_dependency'
+              : quoted.has(uri)
+                ? 'quote_dependency'
+                : 'reply_dependency',
+          unrequestedOf: (uri) => (asked.has(uri) ? undefined : nobodyAsked),
+        },
+      });
     }
   }
   if (candidates.length === 0) return [];
+
+  // Posts Bridgy Fed delivered first (found by key) whose native copy is new.
+  const keyed = new Set(
+    candidates
+      .filter(({ uri }) => {
+        const stored = seen.get(uri);
+        return stored !== undefined && stored.activityId !== uri;
+      })
+      .map(({ uri }) => uri),
+  );
+  const merged = await findRecordedTransportCopies([...keyed]);
+  // The ones with something to write: not stored yet, or a copy not yet merged.
+  const pending = candidates.filter(
+    ({ uri }) => !seen.has(uri) || (keyed.has(uri) && !merged.has(uri)),
+  );
+  const alreadyStored = (uri: string): ImportedView => ({ uri, created: false });
+  if (pending.length === 0) {
+    const stored = candidates.map(({ uri }) => alreadyStored(uri));
+    captureViewTotals(offered, stored);
+    return stored;
+  }
 
   // Resolve each distinct author to its federated Oxy user (no orphan posts),
   // pre-resolve every mentioned DID across the batch, and find the PDS of each
   // author who posted a video — all bounded + fail-soft.
   const authorMap = new Map(options.authors);
-  const unresolved = [...new Set(candidates.map((c) => c.did))].filter((d) => !authorMap.has(d));
+  const unresolved = [...new Set(pending.map((c) => c.did))].filter((d) => !authorMap.has(d));
   for (const [did, author] of await resolveFeedAuthors(unresolved)) authorMap.set(did, author);
-  const mentionDids = new Set<string>();
-  for (const candidate of candidates) {
-    for (const mentionedDid of extractMentionDids(candidate.view.record))
-      mentionDids.add(mentionedDid);
+  // A DID one asked-for post mentions is resolved as for that post.
+  const mentionDids = new Map<string, UnrequestedImport | undefined>();
+  for (const candidate of pending) {
+    const unrequested = unrequestedOf(candidate);
+    for (const mentionedDid of extractMentionDids(candidate.view.record)) {
+      if (!unrequested || !mentionDids.has(mentionedDid)) {
+        mentionDids.set(mentionedDid, unrequested);
+      }
+    }
   }
   // One map, two kinds of key that cannot collide: a mentioned DID, and a
   // profile-link URI (`https://…`) that names an account we hold.
   const profileLinks = new Set<string>();
-  for (const candidate of candidates) {
+  for (const candidate of pending) {
     for (const uri of extractProfileLinkUris(candidate.view.record)) profileLinks.add(uri);
   }
   const [mentionMap, profileLinkMap] = await Promise.all([
@@ -1096,13 +1369,18 @@ async function importPostViewBatch(
     resolveProfileLinkUris(profileLinks),
   ]);
   for (const [uri, oxyUserId] of profileLinkMap) mentionMap.set(uri, oxyUserId);
+  // The mentions deliberately given no account, which stay links.
+  const linkedMentions = new Set(
+    isImportAdmissionEnforced()
+      ? [...mentionDids].filter(([did, held]) => held && !mentionMap.has(did)).map(([did]) => did)
+      : [],
+  );
   const pdsMap = await resolvePdsEndpoints([
-    ...new Set(candidates.filter((c) => embedsVideo(c.view)).map((c) => c.did)),
+    ...new Set(pending.filter((c) => embedsVideo(c.view)).map((c) => c.did)),
   ]);
 
-  const mapped: Array<{ uri: string; post: AtprotoNormalizedPost; did: string } & ResolvedAuthor> =
-    [];
-  for (const candidate of candidates) {
+  const mapped = new Map<string, { post: AtprotoNormalizedPost; did: string } & ResolvedAuthor>();
+  for (const candidate of pending) {
     const author = authorMap.get(candidate.did);
     if (!author) continue; // unresolved author → skip (no orphan)
     const normalized = mapPostViewToNormalizedPost(
@@ -1110,42 +1388,59 @@ async function importPostViewBatch(
       candidate.did,
       mentionMap,
       pdsMap.get(candidate.did),
+      unrequestedOf(candidate) ? linkedMentions : undefined,
     );
     if (!normalized) continue;
-    mapped.push({
-      uri: candidate.uri,
+    mapped.set(candidate.uri, {
       post: { ...normalized, authorOxyUserId: author.oxyUserId },
       did: candidate.did,
       ...author,
     });
   }
-  if (mapped.length === 0) return [];
-
-  const seen = await findPostsByFederatedObjects(mapped.map((entry) => entry.uri));
-  // Posts Bridgy Fed delivered first (found by key) whose native copy is new.
-  const keyed = mapped.filter((entry) => {
-    const stored = seen.get(entry.uri);
-    return stored !== undefined && stored.activityId !== entry.uri;
-  });
-  const merged = await findRecordedTransportCopies(keyed.map((entry) => entry.uri));
 
   const imported: ImportedView[] = [];
-  for (const entry of mapped) {
-    const stored = seen.get(entry.uri);
-    if (stored && keyed.includes(entry) && !merged.has(entry.uri)) {
-      await absorbNormalizedCopy(stored.id, entry.post, entry.oxyUserId, entry.did);
-    }
-    const created =
-      !stored &&
-      (await createPostFromNormalized(
+  for (const candidate of candidates) {
+    const { uri } = candidate;
+    const stored = seen.get(uri);
+    const entry = mapped.get(uri);
+    if (stored) {
+      if (entry && keyed.has(uri) && !merged.has(uri)) {
+        await absorbNormalizedCopy(stored.id, entry.post, entry.oxyUserId, entry.did);
+      }
+      imported.push(alreadyStored(uri));
+    } else if (entry) {
+      const created = await createPostFromNormalized(
         entry.post,
         entry.oxyUserId,
         entry.did,
         entry.instanceDomain,
-      ));
-    imported.push({ uri: entry.uri, post: entry.post, created });
+        unrequestedOf(candidate),
+      );
+      // A creation that failed (or lost the dedup race) is listed, not created.
+      imported.push({ uri, post: entry.post, created });
+    }
   }
+  captureViewTotals(offered, imported);
   return imported;
+}
+
+/**
+ * The totals the batch's own views carry (`../originEngagement/capture`): no
+ * request. A post that was not stored is not listed; one imported only as
+ * context is captured by its own batch.
+ */
+function captureViewTotals(
+  views: ReadonlyMap<string, { view: AtprotoPostView }>,
+  imported: readonly ImportedView[],
+): void {
+  captureOriginTotals(
+    'atproto',
+    imported.map(({ uri, created }) => ({
+      objectUri: uri,
+      counts: blueskyViewCounts(views.get(uri)?.view),
+      post: created ? 'new' : 'stored',
+    })),
+  );
 }
 
 /** A repost on an author's feed: its own AT-URI, the reposted post's, and when. */
@@ -1228,11 +1523,13 @@ export async function importAtprotoRepost(input: {
  * `Announce` is stored. Page one also mirrors which post is pinned.
  *
  * The actor MUST already carry a resolved `oxyUserId` (no orphan posts).
- * Throws `XrpcError` when the AppView cannot be read.
+ * `origin` says who asked for the read (a person, unless it says otherwise), and
+ * `alreadyRead` how many posts a history walk read before this page, both for the
+ * admission policy. Throws `XrpcError` when the AppView cannot be read.
  */
 export async function importAuthorFeed(
   actor: NormalizedExternalActor,
-  opts: { limit?: number; cursor?: string } = {},
+  opts: { limit?: number; cursor?: string; origin?: ImportOrigin; alreadyRead?: number } = {},
 ): Promise<{ posts: NormalizedExternalPost[]; cursor?: string }> {
   const did = actor.externalId;
   const ownerOxyUserId = actor.oxyUserId;
@@ -1282,8 +1579,11 @@ export async function importAuthorFeed(
   // matching the AP convention (the post's instance domain = the actor's host), not
   // the bare full handle.
   const imported = await importPostViewBatch(own, {
+    origin: opts.origin ?? 'requested_profile',
+    alreadyRead: opts.alreadyRead,
     authors: new Map([[did, { oxyUserId: ownerOxyUserId, instanceDomain: actor.instanceDomain }]]),
     context,
+    reader: { did, reposted: new Set(reposts.map((repost) => repost.subjectUri)) },
   });
   await importReposts(reposts, ownerOxyUserId, did);
 
@@ -1353,8 +1653,9 @@ export async function getFeed(
 }
 
 /**
- * Import a batch of hydrated `PostView`s (from a feed generator's {@link getFeed})
- * as native `Post` rows, and return the AT-URIs that map to a local post — in INPUT
+ * Import a batch of hydrated `PostView`s (a feed generator's {@link getFeed}, a
+ * post's quotes) as native `Post` rows, and return the AT-URIs that map to a local
+ * post — in INPUT
  * ORDER — so the caller can load + hydrate them preserving the generator's ranking.
  * `context` is the posts they reply to ({@link getFeed}'s `context`), imported
  * first so the reply links resolve.
@@ -1366,9 +1667,10 @@ export async function getFeed(
  */
 export async function importPostViews(
   postViews: ReadonlyArray<AtprotoPostView | undefined>,
+  origin: ImportOrigin,
   context: ReadonlyArray<AtprotoPostView | undefined> = [],
 ): Promise<string[]> {
-  const imported = await importPostViewBatch(postViews, { context });
+  const imported = await importPostViewBatch(postViews, { origin, context });
   return imported.map((entry) => entry.uri);
 }
 
@@ -1429,14 +1731,19 @@ async function storedAuthors(dids: readonly string[]): Promise<Map<string, Resol
  * makes an at-least-once stream cheap to replay. Throws `XrpcError` when the
  * AppView cannot be read, so the caller can retry instead of losing the posts.
  *
- * @returns how many posts were newly created.
+ * @returns how many posts were newly created, and the unstored URIs this call
+ *   did not store (the AppView has not indexed them yet, or the import failed).
  */
-export async function importPostsByUri(uris: readonly string[]): Promise<number> {
-  const missing = await unstoredUris([...new Set(uris)]);
-  if (missing.length === 0) return 0;
+export async function importPostsByUri(
+  uris: readonly string[],
+  options: { isDeleted?: (uri: string) => boolean; origin?: ImportOrigin } = {},
+): Promise<{ created: number; missed: string[] }> {
+  const wanted = [...new Set(uris)].filter((uri) => !options.isDeleted?.(uri));
+  const missing = await unstoredUris(wanted);
+  if (missing.length === 0) return { created: 0, missed: [] };
 
   const views = await getPostViews(missing);
-  if (views.length === 0) return 0;
+  if (views.length === 0) return { created: 0, missed: missing };
 
   const asked = new Set(missing);
   const replyContextUris = new Set<string>();
@@ -1451,8 +1758,14 @@ export async function importPostsByUri(uris: readonly string[]): Promise<number>
     typeof view.author?.did === 'string' ? [view.author.did] : [],
   );
   const imported = await importPostViewBatch(views, {
+    // The stream's creates, of accounts followed here, unless the caller says otherwise.
+    origin: options.origin ?? 'inbox_follow',
     authors: await storedAuthors([...new Set(authorDids)]),
     context,
+    isDeleted: options.isDeleted,
   });
-  return imported.filter((entry) => entry.created).length;
+  const created = new Set(imported.filter((entry) => entry.created).map((entry) => entry.uri));
+  const failed = missing.filter((uri) => !created.has(uri));
+  // A creation that reports nothing may have lost the race to another trigger.
+  return { created: created.size, missed: await unstoredUris(failed) };
 }

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { buildMenuGroups, type ActionMenuAction } from '@/components/common/actionMenuGroups';
@@ -128,7 +128,9 @@ describe('action menu wiring', () => {
   // Presented on Bloom's one surface stack (no app-local host to mount twice),
   // as a responsive Dialog: a centered card from md up, a sheet below.
   it('is a responsive surface, presented like every other sheet', () => {
-    const source = readFileSync(join(FRONTEND, 'components', 'common', 'ActionMenu.tsx'), 'utf8');
+    // Migrated to Bloom, the menu is read from its `.bloom` file.
+    const at = join(FRONTEND, 'components', 'common', 'ActionMenu');
+    const source = readFileSync(existsSync(`${at}.bloom`) ? `${at}.bloom` : `${at}.tsx`, 'utf8');
 
     expect(source).toMatch(/presentSheet\(/);
   });

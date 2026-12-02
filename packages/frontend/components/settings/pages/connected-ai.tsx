@@ -1,24 +1,24 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { confirmDialog } from '@/utils/alerts';
 import { MCP_RESOURCE_URL } from '@/config';
 import { getErrorMessage } from '@/utils/apiError';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { Button } from '@oxy.so/bloom/button';
-import { IconCircle } from '@oxy.so/bloom/icon-circle';
-import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { Loading } from '@oxy.so/bloom/loading';
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import type { ConnectedMcpClient } from '@oxy.so/core';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('ConnectedAiSettings');
 
@@ -117,7 +117,7 @@ export default function ConnectedAiScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('mcp.connections.signInRequired', {
             defaultValue: 'Sign in to manage connected apps',
           })}
@@ -135,33 +135,31 @@ export default function ConnectedAiScreen() {
         {isLoading ? (
           <ListSkeleton />
         ) : isError ? (
-          <EmptyState
-            sticker="offline"
-            error={{
-              title: t('mcp.connections.loadError', {
-                defaultValue: "Couldn't load connected apps",
-              }),
-              message: t('common.tryAgain', { defaultValue: 'Try again' }),
-              onRetry: async () => {
-                await refetch();
+          toElement(
+            EmptyState({
+              illustration: 'offline',
+              error: {
+                title: t('mcp.connections.loadError', {
+                  defaultValue: "Couldn't load connected apps",
+                }),
+                message: t('common.tryAgain', { defaultValue: 'Try again' }),
+                onRetry: async () => {
+                  await refetch();
+                },
               },
-            }}
-          />
+            }),
+          )
         ) : connections.length === 0 ? (
-          <View className="px-6 py-10 items-center gap-3">
-            <IconCircle icon={RiSparklingLine} />
-            <Text className="text-xl font-bold text-foreground text-center">
-              {t('mcp.connections.empty.title', {
-                defaultValue: 'No connected apps',
-              })}
-            </Text>
-            <Text className="text-[15px] text-muted-foreground text-center max-w-[340px]">
-              {t('mcp.connections.empty.description', {
+          toElement(
+            EmptyState({
+              illustration: 'privacy',
+              title: t('mcp.connections.empty.title', { defaultValue: 'No connected apps' }),
+              subtitle: t('mcp.connections.empty.description', {
                 defaultValue:
                   'AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.',
-              })}
-            </Text>
-          </View>
+              }),
+            }),
+          )
         ) : (
           <SettingsSection
             description={t('mcp.connections.footer', {
@@ -197,12 +195,7 @@ export default function ConnectedAiScreen() {
                     rightElement={
                       <>
                         {revoking ? (
-                          <Loading
-                            className="text-primary"
-                            variant="inline"
-                            size="sm"
-                            style={{ flex: undefined }}
-                          />
+                          <Loading variant="inline" size="sm" style={{ flex: undefined }} />
                         ) : (
                           <Button
                             appearance="subtle"

@@ -10,7 +10,8 @@ import type {
   PublishedFederationBlock,
 } from '@mention/shared-types';
 import { publicApi } from '@/utils/api';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Public moderation transparency: the instances Mention refuses to federate
@@ -153,11 +154,13 @@ export default function TransparencySettingsPage() {
           ))}
         </>
       ) : (
-        <EmptyState
-          title={t('transparency.list.empty')}
-          sticker="transparency"
-          containerStyle={{ paddingTop: 40 }}
-        />
+        toElement(
+          EmptyState({
+            title: t('transparency.list.empty'),
+            illustration: 'privacy',
+            containerStyle: { paddingTop: 40 },
+          }),
+        )
       )}
     </View>
   );

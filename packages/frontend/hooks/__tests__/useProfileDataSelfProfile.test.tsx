@@ -23,11 +23,31 @@ import type { User } from '@oxy.so/core';
 
 const mockSupervision = { ready: true, supervised: false, isError: false };
 jest.mock('@/hooks/useSupervisionState', () => ({ useSupervisionState: () => mockSupervision }));
+// A federated profile is read through Mention's backend (`GET /profile/by-handle`),
+// never from the browser against Oxy's discovery: the double answers as that
+// route does, `{ profile }`, from what the test scripts on `mockResolveProfile`.
+const mockBackendGet = jest.fn(
+  async (endpoint: string, config?: { params?: { handle?: string } }) => {
+    if (endpoint !== '/profile/by-handle') throw new Error(`unexpected ${endpoint}`);
+    return { data: { profile: (await mockResolveProfile(config?.params?.handle)) ?? null } };
+  },
+);
+jest.mock('@/utils/api', () => ({
+  authenticatedClient: {
+    get: (endpoint: string, config?: { params?: { handle?: string } }) =>
+      mockBackendGet(endpoint, config),
+  },
+}));
 
 const mockViewer: { current: User | null } = { current: null };
 const mockFetchProfile = jest.fn<Promise<User | null>, [string | null]>();
 const mockLoadAppearance = jest.fn();
 const mockResolveProfile = jest.fn();
+const mockByUsername = jest.fn();
+beforeEach(() => {
+  mockByUsername.mockReset();
+  mockByUsername.mockResolvedValue(null);
+});
 const mockPeople = jest.fn();
 const mockDocumentProfile = jest.fn<User | null, [string]>(() => null);
 
@@ -50,25 +70,46 @@ jest.mock('@oxy.so/services/ui/client', () => {
     useAuth: () => ({
       user: mockViewer.current,
       oxyServices: {
-        users: { resolveHandle: mockResolveProfile },
+        users: { byUsername: mockByUsername },
         safety: { people: mockPeople },
         assets: { renderUrl: (ref: string) => `https://cloud.oxy.so/${ref}` },
       },
     }),
-    queryKeys: { users: { byUsername } },
-    // The SDK hook's own options, verbatim — a 5-minute `staleTime`, a
-    // 30-minute `gcTime`, `refetchOnMount: true` and the viewer in the key. The
-    // point of running real react-query here rather than a stub is that
-    // `isPending` has to mean what it means in the app: this key holds nothing.
-    useUserByUsername: (username: string | null) =>
-      useQuery({
+    // The SDK read's own freshness, verbatim — a 5-minute staleness, a
+    // 30-minute retention, a re-read on mount and the viewer in the key — run on
+    // a real react-query and presented as the Services 15 `RecordView` the hook
+    // reads (`value`, `status`, `refresh`). The point of running a real cache
+    // here rather than a stub is that "nothing to show yet" has to mean what it
+    // means in the app: this key holds nothing.
+    useUserByUsername: (username: string | null) => {
+      const query = useQuery({
         queryKey: byUsername(username ?? '', mockViewer.current?.id ?? ''),
         queryFn: () => mockFetchProfile(username),
         enabled: Boolean(username),
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
         refetchOnMount: true,
-      }),
+      });
+      const fetching = query.fetchStatus === 'fetching';
+      return {
+        // The SDK's `username` index: an answer under another name is not found.
+        value:
+          query.data?.username?.toLowerCase() === username?.trim().toLowerCase()
+            ? query.data
+            : undefined,
+        status: query.status === 'pending' ? (fetching ? 'loading' : 'idle') : query.status,
+        fetchStatus: query.fetchStatus,
+        error: query.error,
+        failureCount: query.failureCount,
+        updatedAt: query.dataUpdatedAt,
+        origin: query.data === undefined ? undefined : 'network',
+        isLoading: query.isLoading,
+        isFetching: fetching,
+        refresh: async () => {
+          await query.refetch();
+        },
+      };
+    },
   };
 });
 
@@ -210,6 +251,20 @@ describe('useProfileData — the viewer’s own profile', () => {
     act(() => renderer.unmount());
   });
 
+  it('shows a profile Oxy answers under another username', async () => {
+    const merged = user('other-1', 'ada-lovelace', 'Ada');
+    mockFetchProfile.mockResolvedValue(merged);
+    mockByUsername.mockResolvedValue(merged);
+
+    const sink: Snapshot[] = [];
+    const renderer = mountProbe('ada', sink);
+    await settle();
+
+    expect(mockByUsername).toHaveBeenCalledWith('ada');
+    expect(sink.at(-1)).toEqual({ loading: false, displayName: 'Ada' });
+    act(() => renderer.unmount());
+  });
+
   it('refreshes identity and appearance together for profile pull-to-refresh', async () => {
     mockViewer.current = user('viewer-1', 'nate', 'Nate');
     mockFetchProfile
@@ -219,11 +274,13 @@ describe('useProfileData — the viewer’s own profile', () => {
       .mockResolvedValueOnce({
         oxyUserId: 'viewer-1',
         postsCount: 1,
+        reputationTotal: 10,
         profileHeaderImage: 'old-banner',
       })
       .mockResolvedValueOnce({
         oxyUserId: 'viewer-1',
         postsCount: 2,
+        reputationTotal: 40,
         profileHeaderImage: 'new-banner',
       });
 
@@ -231,6 +288,7 @@ describe('useProfileData — the viewer’s own profile', () => {
       bannerUrl?: string;
       displayName: string | null;
       postsCount?: number;
+      reputationTotal?: number;
     }[] = [];
     function RefreshProbe() {
       const result = useProfileData('nate');
@@ -238,6 +296,7 @@ describe('useProfileData — the viewer’s own profile', () => {
         bannerUrl: result.data?.design.bannerUrl,
         displayName: result.data?.design.displayName ?? null,
         postsCount: result.data?.postsCount,
+        reputationTotal: result.data?.reputationTotal,
       });
       return <RefreshTrigger onRefresh={result.refresh} />;
     }
@@ -264,6 +323,7 @@ describe('useProfileData — the viewer’s own profile', () => {
       bannerUrl: 'https://cloud.oxy.so/new-banner',
       displayName: 'Nate refreshed',
       postsCount: 2,
+      reputationTotal: 40,
     });
     act(() => renderer?.unmount());
   });
@@ -308,6 +368,7 @@ describe('useProfileData — Oxy-proven public aliases', () => {
       const renderer = mountProbe(handle, sink);
       await settle();
       expect(mockResolveProfile).toHaveBeenCalledWith(handle);
+      expect(mockBackendGet).toHaveBeenCalledWith('/profile/by-handle', { params: { handle } });
       expect(sink.at(-1)).toMatchObject({ loading: false, displayName });
       act(() => renderer.unmount());
     },
@@ -565,5 +626,53 @@ describe('supervised minimal profile identity', () => {
     expect(mockFetchProfile).not.toHaveBeenCalled();
     expect(mockLoadAppearance).not.toHaveBeenCalled();
     act(() => renderer.unmount());
+  });
+});
+
+describe('useProfileData — a federated profile on pull-to-refresh', () => {
+  it('asks the backend for a fresh read on refresh only, never on an ordinary open', async () => {
+    mockViewer.current = null;
+    const federated = {
+      ...user('fed-2', 'bob@mastodon.example', 'Bob'),
+      isFederated: true,
+      externalIdentities: [
+        {
+          canonicalAcct: 'bob@mastodon.example',
+          network: 'mastodon.example',
+          protocol: 'activitypub',
+          actorUri: 'https://mastodon.example/users/bob',
+          transportAcct: 'bob@mastodon.example',
+          sourceUserId: 'bob-source',
+        },
+      ],
+    };
+    mockResolveProfile.mockReset().mockResolvedValue(federated);
+    mockBackendGet.mockClear();
+    function FederatedRefreshProbe() {
+      const result = useProfileData('bob@mastodon.example');
+      return <RefreshTrigger onRefresh={result.refresh} />;
+    }
+    const client = new QueryClient();
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    act(() => {
+      renderer = TestRenderer.create(
+        <QueryClientProvider client={client}>
+          <FederatedRefreshProbe />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    expect(mockBackendGet).toHaveBeenCalledWith('/profile/by-handle', {
+      params: { handle: 'bob@mastodon.example' },
+    });
+
+    await act(async () => {
+      await renderer?.root.findByType(RefreshTrigger).props.onRefresh();
+    });
+    await settle();
+    expect(mockBackendGet).toHaveBeenLastCalledWith('/profile/by-handle', {
+      params: { handle: 'bob@mastodon.example', fresh: '1' },
+    });
+    act(() => renderer?.unmount());
   });
 });

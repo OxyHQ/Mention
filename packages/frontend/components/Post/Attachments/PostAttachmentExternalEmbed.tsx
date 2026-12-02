@@ -8,8 +8,9 @@ import { parseEmbedPlayerFromUrl, canEmbed } from '@/utils/embedPlayer';
 import { proxyExternalUrl } from '@/utils/mediaUrls';
 import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
 import { ExternalEmbedPlayer } from './ExternalEmbedPlayer';
-import { EmbedConsentDialog } from './EmbedConsentDialog';
+import { EmbedConsentDialog } from './EmbedConsentDialog.bloom';
 import PostAttachmentLink from './PostAttachmentLink';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface PostAttachmentExternalEmbedProps {
   url: string;
@@ -22,6 +23,8 @@ interface PostAttachmentExternalEmbedProps {
 }
 
 const GIF_ASPECT_RATIO = 16 / 9;
+
+const fullWidthStyle: ViewStyle = { width: '100%' };
 
 /**
  * Wraps a link attachment in an inline external media player when the URL maps
@@ -76,8 +79,7 @@ const PostAttachmentExternalEmbed: React.FC<PostAttachmentExternalEmbedProps> = 
         image={image}
         siteName={siteName}
         author={author}
-        className="w-full"
-        style={style}
+        style={{ ...fullWidthStyle, ...style }}
       />
     );
   }
@@ -103,7 +105,7 @@ const PostAttachmentExternalEmbed: React.FC<PostAttachmentExternalEmbedProps> = 
 
   return (
     <View style={style} className="w-full overflow-hidden rounded-2xl border border-border bg-card">
-      <EmbedConsentDialog control={consentControl} source={params.source} onAccept={onAccept} />
+      {toElement(EmbedConsentDialog({ control: consentControl, source: params.source, onAccept }))}
 
       <ExternalEmbedPlayer
         params={params}

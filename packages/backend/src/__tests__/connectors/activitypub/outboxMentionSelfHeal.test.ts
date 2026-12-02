@@ -315,4 +315,28 @@ describe('OutboxSyncService — @mention self-heal on re-sync', () => {
     const repeated = await runSync();
     expect(repeated.healedMentionCount).toBe(0);
   });
+
+  it('never trades a mention the stored body renders back for a link', async () => {
+    // @bob resolved when the post was stored; a second mention never did, so the
+    // post is a candidate again, and this read resolves neither.
+    const record = await seedPost(scope, {
+      oxyUserId: 'oxy_alice',
+      content: {
+        variants: [{ source: 'author', tag: 'en', text: `hi [mention:${BOB_OXY_ID}] and @carol` }],
+      },
+      mentions: [BOB_OXY_ID],
+      federation: { activityId: MENTION_NOTE_ID, actorUri: ACTOR_URI },
+    });
+    const note = createNoteMentioningBob();
+    const carol = 'https://mastodon.example/users/carol';
+    note.object.content += `<p><a href="https://mastodon.example/@carol">@carol</a></p>`;
+    note.object.tag.push({ type: 'Mention', href: carol, name: '@carol@mastodon.example' });
+    stubOutbox({ type: 'OrderedCollection', totalItems: 1, orderedItems: [note] });
+    mocks.getOrFetchActor.mockResolvedValue(null);
+
+    const result = await runSync();
+
+    expect(result.healedMentionCount).toBe(0);
+    expect((await storedState(record.id)).texts[0]).toContain(`[mention:${BOB_OXY_ID}]`);
+  });
 });

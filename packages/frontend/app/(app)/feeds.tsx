@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
@@ -38,8 +39,10 @@ import { useFeedPreferences } from '@/hooks/useFeedPreferences';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Search } from '@oxy.so/bloom/search';
 import { formatCompactNumber } from '@/utils/formatNumber';
+import { foldSearchText } from '@/utils/foldSearchText';
 import { logger } from '@oxy.so/core/logger';
 import { useAuth } from '@oxy.so/services/ui/client';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Live trends offered on this screen.
@@ -270,7 +273,8 @@ const FeedsScreen: React.FC = () => {
   const { isPinned, pin, unpin, canEdit } = useFeedPreferences();
   const [myFeeds, setMyFeeds] = useState<FeedItem[]>([]);
   const [publicFeeds, setPublicFeeds] = useState<FeedItem[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -281,6 +285,7 @@ const FeedsScreen: React.FC = () => {
 
     try {
       setLoading(true);
+      setLoadFailed(false);
       const [mine, pub] = await Promise.all([
         canUsePrivateApi
           ? customFeedsService.list({ mine: true })
@@ -297,6 +302,7 @@ const FeedsScreen: React.FC = () => {
         (pub.items || []).filter((feed: FeedItem) => !mineIds.has(String(feed._id || feed.id))),
       );
     } catch (e) {
+      setLoadFailed(true);
       logger.warn('Failed loading feeds', { error: e });
     } finally {
       setLoading(false);
@@ -334,18 +340,18 @@ const FeedsScreen: React.FC = () => {
   /*
    * Live trends, offered as feeds under the curated shelf.
    *
-   * Read from the store rather than fetched: every other trending surface
-   * already shares it, so this screen costs no request, inherits the reader's
-   * language ordering, and honours the trends they hid.
+   * Share the live trends subscription with the other surfaces so this screen
+   * inherits the reader's language ordering and honours the trends they hid.
    */
   const trends = useTrendsStore((state) => state.trends);
   const hiddenTrendIds = useTrendsStore((state) => state.hiddenTrendIds);
-  const fetchTrends = useTrendsStore((state) => state.fetchTrends);
-  const hasFetchedTrends = useTrendsStore((state) => state.hasFetched);
+  const startPolling = useTrendsStore((state) => state.startPolling);
+  const stopPolling = useTrendsStore((state) => state.stopPolling);
 
   useEffect(() => {
-    if (!hasFetchedTrends) void fetchTrends();
-  }, [fetchTrends, hasFetchedTrends]);
+    const subscriptionId = startPolling();
+    return () => stopPolling(subscriptionId);
+  }, [startPolling, stopPolling]);
 
   const trendFeeds = useMemo(
     () => trends.filter((trend) => !hiddenTrendIds.includes(trend.id)).slice(0, TREND_FEED_LIMIT),
@@ -417,12 +423,11 @@ const FeedsScreen: React.FC = () => {
 
   const filteredPublic = useMemo(() => {
     if (!searchQuery.trim()) return publicFeeds;
-    const q = searchQuery.toLowerCase();
+    const q = foldSearchText(searchQuery);
+    const matches = (text: string | undefined) =>
+      text !== undefined && foldSearchText(text).includes(q);
     return publicFeeds.filter(
-      (f) =>
-        f.title?.toLowerCase().includes(q) ||
-        f.description?.toLowerCase().includes(q) ||
-        f.owner?.username?.toLowerCase().includes(q),
+      (f) => matches(f.title) || matches(f.description) || matches(f.owner?.username),
     );
   }, [publicFeeds, searchQuery]);
 
@@ -483,8 +488,26 @@ const FeedsScreen: React.FC = () => {
         />
       </View>
 
-      {loading && !refreshing && publicFeeds.length === 0 ? (
+      {(loading || !isAuthResolved || isPrivateApiPending) && publicFeeds.length === 0 ? (
         <ListSkeleton />
+      ) : loadFailed && publicFeeds.length === 0 ? (
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'unavailable',
+            title: t('feed.empty.title'),
+            action: { label: t('common.retry'), onPress: loadFeeds },
+          }),
+        )
+      ) : filteredPublic.length === 0 ? (
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: searchQuery.trim() ? 'search' : 'discover',
+            title: t('marketplace.emptyTitle'),
+            subtitle: searchQuery.trim() ? t('marketplace.emptySearchSubtitle') : undefined,
+          }),
+        )
       ) : (
         filteredPublic.map((item) => (
           <FeedRow

@@ -21,9 +21,9 @@
  * would mean a remote server could accept a follow it was never asked about.
  */
 
-import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
-import { federatedFollows } from '../schema/federation';
+import { federatedActors, federatedFollows } from '../schema/federation';
 
 type FollowRow = typeof federatedFollows.$inferSelect;
 
@@ -92,6 +92,8 @@ export interface FollowFilter {
    */
   localUserIds?: readonly string[];
   remoteActorUri?: string;
+  /** SEVERAL remote actors at once; empty means "no actor can match". */
+  remoteActorUris?: readonly string[];
   direction?: FollowDirection;
   statuses?: readonly FollowStatus[];
   /** The protocol the edge was made over (`atproto` for a Bluesky follow). */
@@ -108,6 +110,10 @@ function followClauses(filter: FollowFilter): SQL[] | null {
   }
   if (filter.remoteActorUri !== undefined) {
     clauses.push(eq(federatedFollows.remoteActorUri, filter.remoteActorUri));
+  }
+  if (filter.remoteActorUris !== undefined) {
+    if (filter.remoteActorUris.length === 0) return null;
+    clauses.push(inArray(federatedFollows.remoteActorUri, [...filter.remoteActorUris]));
   }
   if (filter.direction !== undefined)
     clauses.push(eq(federatedFollows.direction, filter.direction));
@@ -199,6 +205,78 @@ export async function distinctRemoteActorUris(
     .from(federatedFollows)
     .where(clauses.length > 0 ? and(...clauses) : undefined);
   return rows.map((row) => row.remoteActorUri);
+}
+
+/**
+ * The edges an `Update(Person)` fan-out reaches: accepted ActivityPub follows of
+ * a local account by a remote actor. The same direction and status as the
+ * delivery service's follower read (`listAcceptedInboundFollowerActorUris`),
+ * narrowed to ActivityPub because only an ActivityPub follower has an inbox.
+ */
+export const REMOTE_FOLLOWER_EDGE: FollowFilter = {
+  direction: 'inbound',
+  statuses: ['accepted'],
+  network: 'activitypub',
+};
+
+/**
+ * One page of the local accounts with at least one remote ActivityPub follower,
+ * in `local_user_id` order after `after` (keyset paging; `''` starts). Served by
+ * `federated_follows_local_direction_status_idx`.
+ */
+export async function pageLocalUsersWithRemoteFollowers(
+  after: string,
+  limit: number,
+  db: DatabaseOrTransaction = getDb(),
+  edge: FollowFilter = REMOTE_FOLLOWER_EDGE,
+): Promise<string[]> {
+  // `null` means no row can match (an empty status list): answer that, never run unfiltered.
+  const clauses = followClauses(edge);
+  if (!clauses) return [];
+  const rows = await db
+    .selectDistinct({ localUserId: federatedFollows.localUserId })
+    .from(federatedFollows)
+    .where(and(gt(federatedFollows.localUserId, after), ...clauses))
+    .orderBy(asc(federatedFollows.localUserId))
+    .limit(limit);
+  return rows.map((row) => row.localUserId);
+}
+
+/**
+ * A local account's accepted remote ActivityPub followers, counted per server
+ * host (lowercased). Read-only; used to verify a handle change kept every follow.
+ */
+export async function remoteFollowerHostCounts(
+  localUserId: string,
+  db: DatabaseOrTransaction = getDb(),
+  edge: FollowFilter = REMOTE_FOLLOWER_EDGE,
+): Promise<Record<string, number>> {
+  // `null` means no row can match (an empty status list): answer that, never run unfiltered.
+  const clauses = followClauses({ ...edge, localUserId });
+  if (!clauses) return {};
+  const rows = await db
+    .select({ remoteActorUri: federatedFollows.remoteActorUri })
+    .from(federatedFollows)
+    .where(and(...clauses));
+  const counts: Record<string, number> = {};
+  for (const { remoteActorUri } of rows) {
+    let host = 'unparseable';
+    try {
+      host = new URL(remoteActorUri).hostname.toLowerCase();
+    } catch {
+      // Counted under one bucket rather than dropped, so the total stays exact.
+    }
+    counts[host] = (counts[host] ?? 0) + 1;
+  }
+  return counts;
+}
+
+/** Whether a local account has at least one remote ActivityPub follower. */
+export async function hasRemoteFollowers(
+  localUserId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<boolean> {
+  return existsFollow({ ...REMOTE_FOLLOWER_EDGE, localUserId }, db);
 }
 
 /** One edge identified by the unique triple, or `null`. */
@@ -406,6 +484,47 @@ export async function markOutboundRejected(
     .update(federatedFollows)
     .set({ status: 'rejected', updatedAt: new Date() })
     .where(oneRowMatching(and(...clauses)));
+}
+
+/**
+ * A local account's outbound follows that are of one Oxy follow target: recorded
+ * under one of `actorUris`, or under a stored actor linked to one of
+ * `oxyUserIds` (`services/federation/followSync/`).
+ */
+export async function findOutboundFollowsOfTarget(
+  localUserId: string,
+  target: { actorUris: readonly string[]; oxyUserIds: readonly string[] },
+  db: DatabaseOrTransaction = getDb(),
+): Promise<FederatedFollowRecord[]> {
+  const matches: SQL[] = [];
+  if (target.actorUris.length > 0) {
+    matches.push(inArray(federatedFollows.remoteActorUri, [...target.actorUris]));
+  }
+  if (target.oxyUserIds.length > 0) {
+    matches.push(
+      inArray(
+        federatedFollows.remoteActorUri,
+        db
+          .select({ uri: federatedActors.uri })
+          .from(federatedActors)
+          .where(inArray(federatedActors.oxyUserId, [...target.oxyUserIds])),
+      ),
+    );
+  }
+  // Nothing to match is no row, never an unfiltered read.
+  if (matches.length === 0) return [];
+  const rows = await db
+    .select()
+    .from(federatedFollows)
+    .where(
+      and(
+        eq(federatedFollows.localUserId, localUserId),
+        eq(federatedFollows.direction, 'outbound'),
+        or(...matches),
+      ),
+    )
+    .orderBy(asc(federatedFollows.id));
+  return rows.map(assemble);
 }
 
 /** Remove one edge by id. */

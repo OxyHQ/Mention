@@ -14,7 +14,7 @@
  * the migration report.
  */
 
-import { sql } from 'drizzle-orm';
+import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -42,6 +42,19 @@ import { accountLists } from './lists';
  * `trending.category` reads the single `TREND_CATEGORIES` constant on BOTH
  * sides and therefore cannot drift at all, with no gate required.
  */
+
+/**
+ * The folded text `GET /feeds?search=` searches — title, description and
+ * keywords. Shared verbatim between `custom_feeds_search_fold_trgm_gin` and the
+ * prefilter in `utils/searchPredicates.ts`.
+ */
+export function customFeedsSearchFoldSql(
+  title: SQLWrapper,
+  description: SQLWrapper,
+  keywords: SQLWrapper,
+): SQL {
+  return sql`custom_feeds_search_fold(${title}, ${description}, ${keywords})`;
+}
 
 /** `FeedDefinition.mode` — ranked or chronological. */
 export const FEED_MODES = ['ranked', 'chronological'] as const;
@@ -139,22 +152,29 @@ export const customFeeds = pgTable(
       .where(sql`${t.isPublic}`),
     /**
      * `GET /feeds?search=` matches `title`, `description` AND any element of
-     * `keywords` by substring, so it was a sequential scan of `custom_feeds`
-     * with a per-element `ILIKE` on top — on an endpoint the home tab also
-     * calls on mount.
+     * `keywords` by substring, so without this it is a sequential scan of
+     * `custom_feeds` with a per-element match on top — on an endpoint the home
+     * tab also calls on mount.
      *
-     * TRIGRAM over all three, through `custom_feeds_search_text` — a thin
-     * IMMUTABLE SQL wrapper the migration defines. The wrapper is NOT
-     * ceremony: `keywords` is `text[]` and folding it in needs
-     * `array_to_string`, which Postgres classifies STABLE, and a STABLE
-     * function cannot appear in an index expression. This is the same measured
-     * constraint `posts_hashtags_search_text` exists for (see
+     * TRIGRAM over all three, folded (`searchFold.ts`), through
+     * `custom_feeds_search_fold` — a thin IMMUTABLE SQL wrapper `drizzle/0143`
+     * defines. The wrapper is NOT ceremony: `keywords` is `text[]` and folding
+     * it in needs `array_to_string`, which Postgres classifies STABLE, and a
+     * STABLE function cannot appear in an index expression. This is the same
+     * measured constraint `posts_hashtags_search_text` exists for (see
      * `drizzle/0038_cold_songbird.sql`); `account_lists` and `starter_packs`
-     * index plain `text` columns and so need no function.
+     * index plain `text` columns and so need no wrapper.
      *
      * The query adds this as a coarse prefilter and keeps its own exact
      * clauses as the recheck, so concatenation can only over-admit.
      */
+    index('custom_feeds_search_fold_trgm_gin').using(
+      'gin',
+      sql`${customFeedsSearchFoldSql(t.title, t.description, t.keywords)} gin_trgm_ops`,
+    ),
+    // The accent-SENSITIVE index of `0040`. No query of this release reads it;
+    // it stays only because the previous image still does while this one rolls
+    // out. Drop it, and `custom_feeds_search_text`, in a later release.
     index('custom_feeds_search_trgm_gin').using(
       'gin',
       sql`custom_feeds_search_text(${t.title}, ${t.description}, ${t.keywords}) gin_trgm_ops`,

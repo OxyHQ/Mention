@@ -73,6 +73,47 @@ expect 'wrong-checkout-skip' '1 ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=skip
 expect 'short-sha' '1 ' "$(run DEPLOY_SHA="${first:0:12}" STALE_RELEASE=skip)"
 expect 'unknown-mode' '1 ' "$(run DEPLOY_SHA="$first" STALE_RELEASE=maybe)"
 
+# ── on-main and monotonic ──────────────────────────────────────────────────
+# main is now first <- second. A third commit off first, never on main.
+git_quiet -C "$work/checkout" fetch origin
+git_quiet -C "$work/checkout" checkout -q "$first"
+expect 'on-main-ancestor-is-current' '0 current=true ' "$(run DEPLOY_SHA="$first" STALE_RELEASE=on-main)"
+expect 'on-main-without-output-fails' '1' "$(run_without_output DEPLOY_SHA="$first" STALE_RELEASE=on-main)"
+git_quiet -C "$work/checkout" commit --allow-empty -m 'not on main'
+offmain="$(git -C "$work/checkout" rev-parse HEAD)"
+expect 'on-main-off-main-is-neutral' '0 current=false ' "$(run DEPLOY_SHA="$offmain" STALE_RELEASE=on-main)"
+expect 'monotonic-off-main-is-neutral' '0 current=false ' "$(run DEPLOY_SHA="$offmain" STALE_RELEASE=monotonic LIVE_SHA="$first")"
+# Main moves on again: first <- second <- third.
+git_quiet -C "$work/other" commit --allow-empty -m third
+git_quiet -C "$work/other" push origin HEAD:refs/heads/main
+third="$(git -C "$work/other" rev-parse HEAD)"
+git_quiet -C "$work/checkout" fetch origin
+git_quiet -C "$work/checkout" checkout -q "$second"
+# second, behind main's head, while first is live: forward, so current.
+expect 'monotonic-forward-behind-head' '0 current=true ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=monotonic LIVE_SHA="$first")"
+# second while third is live: backwards, so skipped.
+expect 'monotonic-never-backwards' '0 current=false ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=monotonic LIVE_SHA="$third")"
+# second while second is live: nothing to do.
+expect 'monotonic-already-live' '0 current=false ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=monotonic LIVE_SHA="$second")"
+# live off main (a hotfix never merged): not an ancestor, so skipped.
+expect 'monotonic-live-off-main' '0 current=false ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=monotonic LIVE_SHA="$offmain")"
+# No live commit: an error, not a guess.
+expect 'monotonic-without-live-fails' '1 ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=monotonic)"
+expect 'monotonic-short-live-fails' '1 ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=monotonic LIVE_SHA="${first:0:12}")"
+# The integrity check still holds.
+expect 'monotonic-wrong-checkout' '1 ' "$(run DEPLOY_SHA="$third" STALE_RELEASE=monotonic LIVE_SHA="$first")"
+# A shallow checkout (as the release jobs make) is deepened and answers the same.
+git_quiet clone --depth 1 "file://$work/origin.git" "$work/shallow"
+git_quiet -C "$work/shallow" fetch --depth 1 origin "$second"
+git_quiet -C "$work/shallow" checkout -q "$second"
+shallow_out="$work/shallow-output"
+: >"$shallow_out"
+(cd "$work/shallow" && env -i PATH="$PATH" HOME="$work" GITHUB_OUTPUT="$shallow_out" DEPLOY_SHA="$second" STALE_RELEASE=monotonic LIVE_SHA="$first" bash "$script") >/dev/null 2>&1 || true
+expect 'shallow-monotonic-forward' 'current=true ' "$(tr '\n' ' ' <"$shallow_out")"
+# The old modes are untouched: second is stale for skip and fail.
+expect 'skip-still-strict' '0 current=false ' "$(run DEPLOY_SHA="$second" STALE_RELEASE=skip)"
+expect 'fail-still-strict' '1 ' "$(run DEPLOY_SHA="$second")"
+
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures require-current-main case(s) failed" >&2
   exit 1

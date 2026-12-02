@@ -12,6 +12,10 @@ export interface InboxJobData {
   activity: Record<string, unknown>;
   /** The actor URI that was cryptographically verified against the signature. */
   verifiedActorUri: string;
+  /** Extra waits a removal has been given (`queue/inboxRemoval`). */
+  removalRetries?: number;
+  /** Set on a finished job whose data was let go (`queue/capacity`). */
+  stripped?: true;
 }
 
 /** Outbound signed delivery to a single remote inbox. */
@@ -22,6 +26,8 @@ export interface DeliveryJobData {
   targetInbox: string;
   /** Oxy user id of the local sender (used to resolve signing key + username). */
   senderOxyUserId: string;
+  /** Set on a finished job whose data was let go (`queue/capacity`). */
+  stripped?: true;
 }
 
 /** Discriminator for which periodic federation task a repeatable job runs. */
@@ -63,6 +69,15 @@ export interface InstagramGraphSyncJobData {
   trigger: 'profile_view' | 'follow';
 }
 
+/**
+ * Converge one follow pair that did not (`services/federation/followSync/`). Only
+ * the pair travels: what it is owed is read from Oxy when the job runs.
+ */
+export interface FollowSyncJobData {
+  followerId: string;
+  targetId: string;
+}
+
 /** Retry Oxy ffprobe/sharp metadata copy onto a post's content.media[]. */
 export interface MediaMetadataEnrichJobData {
   postId: string;
@@ -81,3 +96,30 @@ export interface SubscriberNotificationJobData {
   postId: string;
   authorId: string;
 }
+
+/** Why a post page is purged from the edge; a metric and log label only. */
+export type PostPagePurgeReason =
+  | 'delete'
+  | 'edit'
+  | 'moderation'
+  | 'author_hidden'
+  | 'author_erased';
+
+/**
+ * Why federated media is purged from the edge (`services/media/mediaEdgePurge.ts`);
+ * a metric and log label only. Each is a policy removal: a moderation restrict,
+ * a blocked domain (the content purge, or the proxy refusing a blocked host), an
+ * account erased.
+ */
+export type MediaEdgePurgeReason = 'media_moderation' | 'media_domain_block' | 'media_erasure';
+
+/**
+ * One edge-purge job: the pages of up to 30 posts (one prefix each), one author
+ * whose public pages are swept if Mention no longer shows the author
+ * (`services/webshell/authorPostPagePurge.ts`), or up to 100 federated-media
+ * cache tags in ONE zone, so that every job is at most one Cloudflare call.
+ */
+export type PostPageEdgePurgeJobData =
+  | { kind: 'posts'; postIds: string[]; reason: PostPagePurgeReason }
+  | { kind: 'author'; oxyUserId: string }
+  | { kind: 'media'; zoneId: string; tags: string[]; reason: MediaEdgePurgeReason };

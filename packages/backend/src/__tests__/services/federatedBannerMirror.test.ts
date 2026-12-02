@@ -123,6 +123,27 @@ describe('recording the advertised banner', () => {
     });
   });
 
+  it('neither writes nor locks the row for the same URL', async () => {
+    const input = {
+      oxyUserId: user(),
+      actorUri: 'https://a.example/users/u',
+      bannerUrl: 'https://a.example/same.png',
+    };
+    await recordFederatedBanner(input);
+    // A lock is a write: it stamps the tuple's xmax.
+    const version = async () => {
+      const [row] = await getDb()
+        .select({ xmin: sql<string>`xmin::text`, xmax: sql<string>`xmax::text` })
+        .from(federatedBannerMirrors)
+        .where(eq(federatedBannerMirrors.oxyUserId, input.oxyUserId));
+      return row;
+    };
+    const first = await version();
+
+    expect(await recordFederatedBanner(input)).toBe(false);
+    expect(await version()).toEqual(first);
+  });
+
   it('refuses a non-http banner URL', async () => {
     expect(
       await recordFederatedBanner({

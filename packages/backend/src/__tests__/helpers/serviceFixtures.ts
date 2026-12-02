@@ -27,7 +27,7 @@
  */
 
 import { PostType, PostVisibility } from '@mention/shared-types';
-import { like } from 'drizzle-orm';
+import { like, sql } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { deletePostRecord, insertPostRecord, loadPostRecord } from '../../db/posts/postRepository';
 import type { PostRecord, PostRecordInput } from '../../db/posts/postRecord';
@@ -80,6 +80,23 @@ export async function withDeadlockRetry<T>(operation: () => Promise<T>, attempts
       await new Promise((resolve) => setTimeout(resolve, 25 * attempt));
     }
   }
+}
+
+/**
+ * Until some backend of this database is waiting on a lock: how a case knows the
+ * write it started has reached the row the case holds. Only meaningful where the
+ * file's database is not shared with concurrent writers.
+ */
+export async function waitUntilBlocked(): Promise<void> {
+  for (let attempt = 0; attempt < 400; attempt += 1) {
+    const [row] = await getDb().execute<{ waiting: number }>(sql`
+      select count(*)::int as waiting from pg_stat_activity
+      where datname = current_database() and wait_event_type = 'Lock'
+    `);
+    if (Number(row?.waiting ?? 0) > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('nothing ever waited on a lock');
 }
 
 /** Derive a per-file fixture scope. Pass the suite's own name. */

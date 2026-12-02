@@ -40,20 +40,36 @@ import {
   desc,
   eq,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
+  like,
   lt,
   lte,
   ne,
+  notInArray,
   or,
   sql,
   type Column,
   type SQL,
+  max,
 } from 'drizzle-orm';
 import { qualified } from '@oxy.so/db';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
-import { federatedActorFields, federatedActors, federatedFollows } from '../schema/federation';
+import {
+  ATPROTO_CHEAP_HISTORY_POSTS,
+  atprotoCheapHistorySql,
+  atprotoHistoryDueSql,
+  federatedActorFields,
+  federatedActors,
+  federatedFollows,
+  knownBlueskyActorSql,
+} from '../schema/federation';
+import {
+  BRIDGY_BSKY_ACTOR_PREFIX,
+  didFromBridgyActorUri,
+} from '../../connectors/shared/bridgyActor';
 import type {
   FederatedActorField,
   FederatedActorRecord,
@@ -236,24 +252,25 @@ export interface KnownBlueskyAccountRow {
 /**
  * Every Bluesky account known here — linked to an Oxy user and not suspended —
  * stored natively (`protocol = 'atproto'`, uri = DID) or through Bridgy Fed
- * (`domain = bridgyDomain`, uri = `https://bsky.brid.gy/ap/<did>`). Two index
- * scans (`federated_actors_protocol_idx`, `federated_actors_domain_idx`), so the
+ * (`domain = bsky.brid.gy`, uri = `https://bsky.brid.gy/ap/<did>`), so the
  * Jetstream handlers can hold the set in memory instead of asking per event.
+ *
+ * Served by `federated_actors_known_bluesky_idx`, whose predicate is exactly
+ * {@link knownBlueskyActorSql} and whose keys are the two columns read: an
+ * index-only scan. It was a bitmap heap scan of the whole table — every one of
+ * its ~117k pages read every five minutes, and written back dirty, which pushed
+ * the rest of Mention's working set out of the buffer cache.
+ *
+ * The bridge host is the index's literal, so a caller can no longer pass
+ * another; {@link BRIDGY_FED_BSKY_DOMAIN} is the only bridge there is.
  */
 export async function findKnownBlueskyAccounts(
-  bridgyDomain: string,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<KnownBlueskyAccountRow[]> {
   const rows = await db
     .select({ uri: federatedActors.uri, oxyUserId: federatedActors.oxyUserId })
     .from(federatedActors)
-    .where(
-      and(
-        or(eq(federatedActors.protocol, 'atproto'), eq(federatedActors.domain, bridgyDomain)),
-        isNotNull(federatedActors.oxyUserId),
-        eq(federatedActors.suspended, false),
-      ),
-    );
+    .where(knownBlueskyActorSql(federatedActors));
   return rows.flatMap((row) => (row.oxyUserId ? [{ uri: row.uri, oxyUserId: row.oxyUserId }] : []));
 }
 
@@ -631,6 +648,69 @@ export interface ActorUpsertColumns {
 
 const REMOTE_COUNT_COLUMNS = ['followersCount', 'followingCount', 'postsCount'] as const;
 
+/** How {@link upsertActor} treats a refresh that changes nothing. */
+export interface ActorUpsertOptions {
+  /**
+   * Write nothing (the row, its links, `last_fetched_at`) when the stored row
+   * already says all of this and was fetched within this long. For a source that
+   * is polled; absent, every upsert writes.
+   */
+  skipUnchangedWithinMs?: number;
+}
+
+/** Column equality as the database would judge it: dates by instant, arrays by value. */
+function sameColumnValue(stored: unknown, next: unknown): boolean {
+  if (stored instanceof Date || next instanceof Date) {
+    return stored instanceof Date && next instanceof Date && stored.getTime() === next.getTime();
+  }
+  if (Array.isArray(stored) || Array.isArray(next)) {
+    return (
+      Array.isArray(stored) &&
+      Array.isArray(next) &&
+      stored.length === next.length &&
+      stored.every((item, index) => sameColumnValue(item, next[index]))
+    );
+  }
+  return stored === next;
+}
+
+/** The stored row when an upsert of `values` would change nothing but its fetch stamp. */
+async function findUnchangedActor(
+  values: ActorInsert & { uri: string; lastFetchedAt: Date },
+  keptColumns: readonly string[],
+  fields: readonly FederatedActorField[],
+  withinMs: number,
+  db: DatabaseOrTransaction,
+): Promise<ActorRow | undefined> {
+  const [row] = await db
+    .select()
+    .from(federatedActors)
+    .where(eq(federatedActors.uri, values.uri))
+    .limit(1);
+  const fetchedAt = row?.lastFetchedAt?.getTime();
+  if (!row || fetchedAt === undefined) return undefined;
+  if (values.lastFetchedAt.getTime() - fetchedAt >= withinMs) return undefined;
+  const changed = Object.entries(values).some(
+    ([column, value]) =>
+      column !== 'lastFetchedAt' &&
+      !keptColumns.includes(column) &&
+      !sameColumnValue(row[column as keyof ActorRow], value),
+  );
+  if (changed) return undefined;
+  const storedFields = await loadActorFields(row.id, db);
+  const sameFields =
+    storedFields.length === fields.length &&
+    fields.every((field, position) => {
+      const stored = storedFields[position];
+      return (
+        stored?.name === field.name &&
+        stored.value === field.value &&
+        stored.verifiedAt?.getTime() === field.verifiedAt?.getTime()
+      );
+    });
+  return sameFields ? row : undefined;
+}
+
 /**
  * Create-or-update the actor cache row keyed by `uri`, replacing its verified
  * links, and return the whole record.
@@ -654,6 +734,7 @@ export async function upsertActor(
   columns: ActorUpsertColumns,
   fields: readonly FederatedActorField[],
   db: DatabaseOrTransaction = getDb(),
+  options: ActorUpsertOptions = {},
 ): Promise<FederatedActorRecord | null> {
   // `null`, not `undefined`: drizzle SKIPS an `undefined` property in `set()`,
   // so an absent value would LEAVE the previous one in place. A remote that
@@ -700,6 +781,24 @@ export async function upsertActor(
   // one deliberate exception to the `null`-not-`undefined` rule above.
   const keepStoredCounts = REMOTE_COUNT_COLUMNS.filter((column) => columns[column] === undefined);
 
+  // A field that is a link is the account's profile link (Oxy holds it with the
+  // native links), and a pronoun field is its structured pronoun, so neither is
+  // kept again as a metadata row.
+  const metadataFields = fields.filter(
+    (field) => !isLinkField(field.value) && !isPronounField(field.name),
+  );
+
+  if (options.skipUnchangedWithinMs !== undefined) {
+    const unchanged = await findUnchangedActor(
+      values,
+      keepStoredCounts,
+      metadataFields,
+      options.skipUnchangedWithinMs,
+      db,
+    );
+    if (unchanged) return assembleActorRecord(unchanged);
+  }
+
   const write = async (tx: DatabaseOrTransaction): Promise<ActorRow | undefined> => {
     // `oxy_user_id` is deliberately NOT in either half: it is stamped by
     // `setActorOxyUserId` AFTER the identity bridge resolves, and a refresh that
@@ -718,12 +817,6 @@ export async function upsertActor(
       .returning();
     if (!row) return undefined;
 
-    // A field that is a link is the account's profile link (Oxy holds it with the
-    // native links), and a pronoun field is its structured pronoun, so neither is
-    // kept again as a metadata row.
-    const metadataFields = fields.filter(
-      (field) => !isLinkField(field.value) && !isPronounField(field.name),
-    );
     await tx.delete(federatedActorFields).where(eq(federatedActorFields.actorId, row.id));
     if (metadataFields.length > 0) {
       await tx.insert(federatedActorFields).values(
@@ -910,6 +1003,33 @@ export async function stampLastOutboxSyncAt(
     .update(federatedActors)
     .set({ lastOutboxSyncAt: at, updatedAt: new Date() })
     .where(eq(federatedActors.id, actorId));
+}
+
+/**
+ * Stamp a finished read of a Bluesky account that started when its stamp was
+ * `startedFrom`. A catch-up requested while it ran stays: the page it read may
+ * not have held that post.
+ */
+export async function stampAtprotoRead(
+  actorId: string,
+  startedFrom: Date | null | undefined,
+  at: Date = new Date(),
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  await db
+    .update(federatedActors)
+    .set({ lastOutboxSyncAt: at, updatedAt: new Date() })
+    .where(
+      and(
+        eq(federatedActors.id, actorId),
+        or(
+          isNull(federatedActors.lastOutboxSyncAt),
+          gte(federatedActors.lastOutboxSyncAt, CATCH_UP_CEILING),
+          // The request this read was made for is answered by it.
+          startedFrom ? eq(federatedActors.lastOutboxSyncAt, startedFrom) : undefined,
+        ),
+      ),
+    );
 }
 
 /**
@@ -1262,16 +1382,33 @@ export async function deleteActorsByUris(
   });
 }
 
-/** The two columns the stale-actor refresh needs to re-fetch a profile. */
+/** What the stale-actor refresh needs to re-fetch a profile. */
 export interface StaleActorRef {
   uri: string;
   acct: string;
+  protocol: FederatedActorRecord['protocol'];
+}
+
+export interface StaleActorRefreshOptions {
+  /** Remote accounts following a local one: eligible even without an Oxy account. */
+  followerUris?: readonly string[];
+  /** Accounts to leave out: their last refresh failed and their wait runs. */
+  excludeUris?: readonly string[];
+  /** Leave Bluesky accounts out: their connector is switched off. */
+  skipAtproto?: boolean;
 }
 
 /**
  * Actors whose cached profile is stale AND that someone can still see: either
  * followed (in either direction) or resolved to an Oxy account, which means a
- * Mention user can land on the profile.
+ * Mention user can land on the profile. A suspended actor is not one of them:
+ * its origin answered that it is gone or suspended, and an `Update` from it is
+ * what brings it back.
+ *
+ * The accounts local users follow are served first, longest-waiting first; then
+ * everyone else (remote followers included), never-fetched first. The second part
+ * is two statements so each is a bounded walk of
+ * `federated_actors_last_fetched_at_idx` rather than a sort of the table.
  *
  * `last_fetched_at IS NULL` is spelled out beside the `<` comparison because a
  * never-fetched actor is the MOST stale, and `NULL < threshold` is NULL — not
@@ -1281,45 +1418,63 @@ export async function findStaleActorsForRefresh(
   staleThreshold: Date,
   followedUris: readonly string[],
   limit: number,
+  options: StaleActorRefreshOptions = {},
   db: DatabaseOrTransaction = getDb(),
 ): Promise<StaleActorRef[]> {
-  const reachable: SQL[] = [isNotNull(federatedActors.oxyUserId)];
-  if (followedUris.length > 0) {
-    reachable.unshift(inArray(federatedActors.uri, [...followedUris]));
-  }
+  const picked: StaleActorRef[] = [];
+  const excluded = new Set(options.excludeUris ?? []);
+  /**
+   * `lt`, not a raw `sql` template, because the BIND is the whole problem. A raw
+   * template has no column behind its parameters, so drizzle has nothing to apply
+   * the column's encoder to and hands the `Date` straight to `postgres.js`, which
+   * wants a string and throws. This job failed on every tick for weeks that way.
+   */
+  const olderThanThreshold = lt(federatedActors.lastFetchedAt, staleThreshold);
+  const stale = or(olderThanThreshold, isNull(federatedActors.lastFetchedAt));
 
-  return db
-    .select({ uri: federatedActors.uri, acct: federatedActors.acct })
-    .from(federatedActors)
-    .where(
-      and(
-        or(
-          /**
-           * `lt`, not a raw `sql` template, because the BIND is the whole
-           * problem. A raw template has no column behind its parameters, so
-           * drizzle has nothing to apply the column's encoder to and hands the
-           * `Date` straight to `postgres.js`, which wants a string and throws
-           * `The "string" argument must be of type string ... Received an
-           * instance of Date`. The comparison never runs, so this job has failed
-           * on every tick since the Postgres port (2026-08-02) and no federated
-           * profile has been refreshed by it since.
-           *
-           * The sibling `sql<Date>` gate (`__tests__/db/bareSqlDate.test.ts`)
-           * covers the READ direction of the same trap — an annotation over a
-           * raw expression that never converts anything. This is the write
-           * direction, and the fix is the same shape: let the typed helper carry
-           * the column, so the encoder comes from what runs.
-           */
-          lt(federatedActors.lastFetchedAt, staleThreshold),
-          isNull(federatedActors.lastFetchedAt),
+  const take = async (where: SQL | undefined, order: SQL[]): Promise<void> => {
+    if (picked.length >= limit) return;
+    const taken = [...excluded, ...picked.map((actor) => actor.uri)];
+    const rows = await db
+      .select({
+        uri: federatedActors.uri,
+        acct: federatedActors.acct,
+        protocol: federatedActors.protocol,
+      })
+      .from(federatedActors)
+      .where(
+        and(
+          where,
+          eq(federatedActors.suspended, false),
+          // An `instagram-graph` actor has no ActivityPub document to refresh;
+          // its profile is Oxy's and its posts come from the Instagram connector.
+          ne(federatedActors.protocol, 'instagram-graph'),
+          options.skipAtproto ? ne(federatedActors.protocol, 'atproto') : undefined,
+          taken.length > 0 ? notInArray(federatedActors.uri, taken) : undefined,
         ),
-        or(...reachable),
-        // An `instagram-graph` actor has no ActivityPub document to refresh; its
-        // profile is Oxy's and its posts come from the Instagram connector.
-        ne(federatedActors.protocol, 'instagram-graph'),
-      ),
-    )
-    .limit(limit);
+      )
+      .orderBy(...order)
+      .limit(limit - picked.length);
+    picked.push(...rows);
+  };
+
+  if (followedUris.length > 0) {
+    await take(and(inArray(federatedActors.uri, [...followedUris]), stale), [
+      sql`${federatedActors.lastFetchedAt} asc nulls first`,
+      asc(federatedActors.id),
+    ]);
+  }
+  const followerUris = options.followerUris ?? [];
+  const reachable = or(
+    isNotNull(federatedActors.oxyUserId),
+    followerUris.length > 0 ? inArray(federatedActors.uri, [...followerUris]) : undefined,
+  );
+  await take(and(reachable, isNull(federatedActors.lastFetchedAt)), []);
+  await take(and(reachable, olderThanThreshold), [
+    asc(federatedActors.lastFetchedAt),
+    asc(federatedActors.id),
+  ]);
+  return picked;
 }
 
 /** The columns an outbox sync needs to fetch and attribute a remote actor's posts. */
@@ -1433,6 +1588,88 @@ export async function findOutboxBackfillCandidates(
   );
 }
 
+/** Followed actors looked up per statement by {@link findFollowedBackfillCandidates}. */
+const FOLLOWED_LOOKUP_CHUNK = 500;
+
+/**
+ * The followed actors whose history walk is owed, for the share of each run kept
+ * for them. The general walk ({@link findOutboxBackfillCandidates}) orders every
+ * resolved actor, so a followed one would wait behind all that never ran.
+ *
+ * Owed: an unfinished walk (never run, `pending` or `failed`), and a `complete`
+ * one that stopped short of `fullLimit` — an account on probation is copied in
+ * part or not at all (`importAdmission.ts`) — when the follow is newer than its
+ * end, or the walk a follow reopened is still under way (a saved cursor, or no
+ * end recorded), or the actor moved its outbox. "Newer" allows `raceMarginMs`
+ * for a walk that had decided how much to copy before the follow and finished
+ * after it. `unavailable` is never owed.
+ *
+ * Waiting longest for its first run since the follow comes first (newest follow
+ * first), then the rest, longest since their last run.
+ *
+ * Reads the follow edges, which are few, then those actors by their unique URI,
+ * {@link FOLLOWED_LOOKUP_CHUNK} at a time: a short list under the URI as the only
+ * predicate is read through `federated_actors_uri_key`, never by scanning the
+ * table, so the rest is decided here.
+ */
+export async function findFollowedBackfillCandidates(
+  now: Date,
+  options: { fullLimit: number; raceMarginMs: number; limit: number },
+  db: DatabaseOrTransaction = getDb(),
+): Promise<OutboxBackfillCandidate[]> {
+  const { fullLimit, raceMarginMs, limit } = options;
+  const follows = await db
+    .select({
+      uri: federatedFollows.remoteActorUri,
+      followedAt: max(federatedFollows.updatedAt),
+    })
+    .from(federatedFollows)
+    .where(and(eq(federatedFollows.direction, 'outbound'), eq(federatedFollows.status, 'accepted')))
+    .groupBy(federatedFollows.remoteActorUri);
+  if (follows.length === 0) return [];
+  const followedAt = new Map(follows.map((row) => [row.uri, row.followedAt?.getTime() ?? 0]));
+
+  const uris = [...followedAt.keys()];
+  const rows: ActorRow[] = [];
+  for (let start = 0; start < uris.length; start += FOLLOWED_LOOKUP_CHUNK) {
+    const chunk = uris.slice(start, start + FOLLOWED_LOOKUP_CHUNK);
+    rows.push(
+      ...(await db.select().from(federatedActors).where(inArray(federatedActors.uri, chunk))),
+    );
+  }
+
+  const owed = rows.flatMap((row) => {
+    const { outboxUrl } = row;
+    const since = followedAt.get(row.uri) ?? 0;
+    if (outboxUrl === null || row.oxyUserId === null) return [];
+    if (row.outboxBackfillLockedUntil && row.outboxBackfillLockedUntil > now) return [];
+    if (row.outboxBackfillStatus === 'unavailable') return [];
+    if (row.outboxBackfillStatus === 'complete' && row.outboxBackfillOutboxUrl === outboxUrl) {
+      if (row.outboxBackfillProcessedCount >= fullLimit) return [];
+      const underWay =
+        row.outboxBackfillCursorUrl !== null || row.outboxBackfillCompletedAt === null;
+      const endedAt = row.outboxBackfillCompletedAt?.getTime() ?? 0;
+      if (!underWay && since <= endedAt - raceMarginMs) return [];
+    }
+    const lastRun = row.outboxBackfillLastRunAt?.getTime() ?? 0;
+    return [{ row, outboxUrl, since, lastRun, waiting: lastRun < since }];
+  });
+  owed.sort(
+    (a, b) =>
+      Number(b.waiting) - Number(a.waiting) ||
+      (a.waiting ? b.since - a.since : a.lastRun - b.lastRun),
+  );
+
+  return owed.slice(0, limit).map(({ row, outboxUrl }) => ({
+    id: row.id,
+    uri: row.uri,
+    acct: row.acct,
+    outboxUrl,
+    oxyUserId: optional(row.oxyUserId),
+    outboxBackfill: assembleOutboxBackfill(row),
+  }));
+}
+
 /**
  * "Some local account follows this actor": an accepted outbound follow edge.
  * Correlated on `qualified()` columns — a bare reference would bind to the
@@ -1453,6 +1690,33 @@ export interface AtprotoSyncCandidate {
   uri: string;
 }
 
+/** A followed account that is due, with what the poll backoff asks about it. */
+export interface AtprotoFollowedSyncCandidate extends AtprotoSyncCandidate {
+  lastOutboxSyncAt: Date | null;
+  /** Jetstream has been delivering this account since before its last read. */
+  pushCovered: boolean;
+}
+
+/** The Jetstream followed set is re-read every minute (`jetstream/followedAccounts.ts`). */
+const FOLLOWED_SET_MARGIN = sql`interval '2 minutes'`;
+
+/**
+ * An accepted `atproto` follow of this actor that is older than its last read:
+ * the follow Jetstream tracks posts for, with a read after it began. Correlated
+ * on `qualified()` columns, like {@link followedLocallySql}.
+ */
+function pushCoveredSql(): SQL {
+  return sql`exists (
+    select 1 from ${federatedFollows}
+    where ${qualified(federatedFollows.remoteActorUri)} = ${qualified(federatedActors.uri)}
+      and ${qualified(federatedFollows.direction)} = 'outbound'
+      and ${qualified(federatedFollows.status)} = 'accepted'
+      and ${qualified(federatedFollows.network)} = 'atproto'
+      and ${qualified(federatedFollows.updatedAt)}
+        < ${qualified(federatedActors.lastOutboxSyncAt)} - ${FOLLOWED_SET_MARGIN}
+  )`;
+}
+
 /**
  * Followed atproto actors whose posts were last imported before `dueBefore`
  * (or never), the longest-waiting first.
@@ -1462,14 +1726,25 @@ export interface AtprotoSyncCandidate {
  * so an account someone just viewed is not fetched again by the periodic job.
  * `NULLS FIRST` because Postgres sorts NULL last: a never-synced account would
  * otherwise wait behind every synced one.
+ *
+ * `pushCoveredDueBefore` is the older bound an account Jetstream is delivering
+ * waits for instead; a newly followed one still answers to `dueBefore`, and so
+ * does one of `retryUris`, whose last read failed.
  */
 export async function findAtprotoFollowedSyncCandidates(
   dueBefore: Date,
   limit: number,
+  options: { pushCoveredDueBefore?: Date; retryUris?: readonly string[] } = {},
   db: DatabaseOrTransaction = getDb(),
-): Promise<AtprotoSyncCandidate[]> {
+): Promise<AtprotoFollowedSyncCandidate[]> {
+  const { pushCoveredDueBefore, retryUris = [] } = options;
   return db
-    .select({ id: federatedActors.id, uri: federatedActors.uri })
+    .select({
+      id: federatedActors.id,
+      uri: federatedActors.uri,
+      lastOutboxSyncAt: federatedActors.lastOutboxSyncAt,
+      pushCovered: sql<boolean>`${pushCoveredSql()}`,
+    })
     .from(federatedActors)
     .where(
       and(
@@ -1481,10 +1756,72 @@ export async function findAtprotoFollowedSyncCandidates(
           lt(federatedActors.lastOutboxSyncAt, dueBefore),
         ),
         followedLocallySql(),
+        pushCoveredDueBefore
+          ? or(
+              isNull(federatedActors.lastOutboxSyncAt),
+              lt(federatedActors.lastOutboxSyncAt, pushCoveredDueBefore),
+              sql`not ${pushCoveredSql()}`,
+              retryUris.length > 0 ? inArray(federatedActors.uri, [...retryUris]) : undefined,
+            )
+          : undefined,
       ),
     )
     .orderBy(sql`${federatedActors.lastOutboxSyncAt} asc nulls first`, asc(federatedActors.id))
     .limit(limit);
+}
+
+/**
+ * A catch-up request is written into `last_outbox_sync_at` as the moment it was
+ * made, this far in the past: due at once, unlike any other request, and told
+ * apart from a read by falling before {@link CATCH_UP_CEILING}.
+ */
+const CATCH_UP_SHIFT_MS = 50 * 365 * 24 * 60 * 60 * 1000;
+const CATCH_UP_CEILING = new Date('2000-01-01T00:00:00.000Z');
+
+/** Whether a read stamp is a catch-up request rather than the time of a read. */
+export function isAtprotoCatchUpStamp(stamp: Date | null | undefined): boolean {
+  return stamp != null && stamp < CATCH_UP_CEILING;
+}
+
+/**
+ * Put these Bluesky accounts back in the next periodic read: the live stream
+ * named a post of theirs that could not be stored. The stamp becomes "long ago",
+ * not "never", which a profile view reads as a first import still pending.
+ */
+export async function requestAtprotoCatchUp(
+  uris: readonly string[],
+  now: number = Date.now(),
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  if (uris.length === 0) return;
+  await db
+    .update(federatedActors)
+    .set({ lastOutboxSyncAt: new Date(now - CATCH_UP_SHIFT_MS), updatedAt: new Date() })
+    .where(
+      and(
+        inArray(federatedActors.uri, [...new Set(uris)]),
+        eq(federatedActors.protocol, 'atproto'),
+      ),
+    );
+}
+
+/**
+ * The Bluesky accounts followed through their Bridgy Fed actor: an accepted
+ * ActivityPub follow of `https://bsky.brid.gy/ap/<did>` follows the account, and
+ * {@link followedLocallySql}, which compares the stored URI, does not see it.
+ */
+async function findBridgeFollowedDids(db: DatabaseOrTransaction): Promise<string[]> {
+  const rows = await db
+    .selectDistinct({ uri: federatedFollows.remoteActorUri })
+    .from(federatedFollows)
+    .where(
+      and(
+        eq(federatedFollows.direction, 'outbound'),
+        eq(federatedFollows.status, 'accepted'),
+        like(federatedFollows.remoteActorUri, `${BRIDGY_BSKY_ACTOR_PREFIX}%`),
+      ),
+    );
+  return rows.flatMap((row) => didFromBridgyActorUri(row.uri) ?? []);
 }
 
 /** A Bluesky account whose post history the bounded backfill may advance. */
@@ -1494,56 +1831,178 @@ export interface AtprotoHistoryCandidate extends AtprotoSyncCandidate {
 
 /**
  * atproto actors whose post history is unfinished and unlocked: every followed
- * account, and an account someone has opened (its posts were synced once) whose
+ * account (directly, or through its Bridgy Fed actor), and an account someone has opened (its posts were synced once) whose
  * whole history is at most `cheapPostsCount` posts — a page or two, so reading
  * all of it on discovery costs about what the profile view already did.
  *
  * Only atproto rows: the ActivityPub walk ({@link findOutboxBackfillCandidates})
  * requires an `outbox_url`, which an atproto actor never has, so the two never
  * pick each other's actors.
+ *
+ * ## Why separate arms
+ *
+ * Written as one `followed OR cheap` filter, no index can serve it: the planner
+ * read every atproto row (~117k heap pages on production, 2026-11-28, 1.1 s and
+ * 104k blocks a call) to keep a few thousand and sort them. Each half has an
+ * index of its own — the followed accounts are the ~100 URIs local accounts
+ * follow, reached through `federated_actors_uri_key`; the cheap ones are
+ * `federated_actors_atproto_cheap_history_idx`, already in this order — so each
+ * arm takes its own first `limit` ids, and the outer read orders their union
+ * and cuts it to `limit` again, in the database, under its own collation.
+ *
+ * The result is the same set in the same order: `(last_run_at nulls first, id)`
+ * is a total order (`id` is unique), and the first `limit` rows of a union are
+ * among the first `limit` of one arm. An account in several arms is kept once.
+ * The accounts followed through Bridgy Fed are a third arm, only when there are
+ * any: a short list of URIs under the same unique index.
  */
 export async function findAtprotoHistoryBackfillCandidates(
   now: Date,
   cheapPostsCount: number,
   limit: number,
+  options: { followedOnly?: boolean } = {},
   db: DatabaseOrTransaction = getDb(),
 ): Promise<AtprotoHistoryCandidate[]> {
+  const unlocked = or(
+    isNull(federatedActors.outboxBackfillLockedUntil),
+    lte(federatedActors.outboxBackfillLockedUntil, now),
+  );
+  const order = [
+    sql`${federatedActors.outboxBackfillLastRunAt} asc nulls first`,
+    asc(federatedActors.id),
+  ];
+  const followed = and(atprotoHistoryDueSql(federatedActors), unlocked, followedLocallySql());
+  const bridgedDids = await findBridgeFollowedDids(db);
+  const bridged =
+    bridgedDids.length > 0
+      ? and(
+          atprotoHistoryDueSql(federatedActors),
+          unlocked,
+          inArray(federatedActors.uri, bridgedDids),
+        )
+      : undefined;
+  /** The first `limit` ids of each arm, as one filter. */
+  const firstOfEach = (arms: ReadonlyArray<SQL | undefined>): SQL => {
+    const selects = arms.flatMap((arm) =>
+      arm
+        ? [
+            sql`(${db
+              .select({ id: federatedActors.id })
+              .from(federatedActors)
+              .where(arm)
+              .orderBy(...order)
+              .limit(limit)})`,
+          ]
+        : [],
+    );
+    return sql`${federatedActors.id} in (${sql.join(selects, sql` union `)})`;
+  };
+  // The cheap arm's bound is the index's literal; any other bound keeps the
+  // single filter, which answers the same question without the index.
+  const where = options.followedOnly
+    ? bridged
+      ? firstOfEach([followed, bridged])
+      : followed
+    : cheapPostsCount === ATPROTO_CHEAP_HISTORY_POSTS
+      ? firstOfEach([and(atprotoCheapHistorySql(federatedActors), unlocked), followed, bridged])
+      : and(
+          atprotoHistoryDueSql(federatedActors),
+          unlocked,
+          or(
+            followedLocallySql(),
+            bridgedDids.length > 0 ? inArray(federatedActors.uri, bridgedDids) : undefined,
+            and(
+              isNotNull(federatedActors.lastOutboxSyncAt),
+              gt(federatedActors.postsCount, 0),
+              lte(federatedActors.postsCount, cheapPostsCount),
+            ),
+          ),
+        );
   const rows = await db
     .select()
     .from(federatedActors)
-    .where(
-      and(
-        eq(federatedActors.protocol, 'atproto'),
-        isNotNull(federatedActors.oxyUserId),
-        eq(federatedActors.suspended, false),
-        or(
-          isNull(federatedActors.outboxBackfillStatus),
-          inArray(federatedActors.outboxBackfillStatus, ['pending', 'failed']),
-        ),
-        or(
-          isNull(federatedActors.outboxBackfillLockedUntil),
-          lte(federatedActors.outboxBackfillLockedUntil, now),
-        ),
-        or(
-          followedLocallySql(),
-          and(
-            isNotNull(federatedActors.lastOutboxSyncAt),
-            gt(federatedActors.postsCount, 0),
-            lte(federatedActors.postsCount, cheapPostsCount),
-          ),
-        ),
-      ),
-    )
-    .orderBy(
-      sql`${federatedActors.outboxBackfillLastRunAt} asc nulls first`,
-      asc(federatedActors.id),
-    )
+    .where(where)
+    .orderBy(...order)
     .limit(limit);
   return rows.map((row) => ({
     id: row.id,
     uri: row.uri,
     outboxBackfill: assembleOutboxBackfill(row),
   }));
+}
+
+/**
+ * A walk stopped at its probation (`connectors/atproto/accountSync.ts`), which is
+ * the only thing that leaves a `complete` walk with a cursor saved, starts again
+ * from the newest page. Not from the cursor: what the probation page refused
+ * (junk, or a post past the cap, as beside a pinned one) is above it, and a post
+ * already stored costs nothing to meet again.
+ */
+const RESTARTED_ATPROTO_WALK = {
+  outboxBackfillStatus: 'pending',
+  outboxBackfillCompletedAt: null,
+  outboxBackfillCursorUrl: null,
+  outboxBackfillPageCount: 0,
+  outboxBackfillImportedCount: 0,
+} as const;
+
+/** The atproto walks {@link RESTARTED_ATPROTO_WALK} applies to. */
+function cutAtprotoWalkSql(): SQL | undefined {
+  return and(
+    eq(federatedActors.protocol, 'atproto'),
+    eq(federatedActors.outboxBackfillStatus, 'complete'),
+    isNotNull(federatedActors.outboxBackfillCursorUrl),
+  );
+}
+
+/**
+ * Reopen the history walk of every followed Bluesky account it was cut short for,
+ * however it is followed. The followed accounts are reached by their URIs, so
+ * this costs one index read per follow.
+ */
+export async function resumeFollowedAtprotoHistories(
+  db: DatabaseOrTransaction = getDb(),
+): Promise<number> {
+  const followed = db
+    .select({ uri: federatedFollows.remoteActorUri })
+    .from(federatedFollows)
+    .where(
+      and(
+        eq(federatedFollows.direction, 'outbound'),
+        eq(federatedFollows.status, 'accepted'),
+        eq(federatedFollows.network, 'atproto'),
+      ),
+    );
+  const bridgedDids = await findBridgeFollowedDids(db);
+  let resumed = 0;
+  // Two updates rather than one `OR`, so each reads its accounts by URI.
+  for (const accounts of [
+    inArray(federatedActors.uri, followed),
+    bridgedDids.length > 0 ? inArray(federatedActors.uri, bridgedDids) : undefined,
+  ]) {
+    if (!accounts) continue;
+    const rows = await db
+      .update(federatedActors)
+      .set(RESTARTED_ATPROTO_WALK)
+      .where(and(accounts, cutAtprotoWalkSql()))
+      .returning({ id: federatedActors.id });
+    resumed += rows.length;
+  }
+  return resumed;
+}
+
+/**
+ * Reopen one account's walk if it was cut short: for an account nobody follows,
+ * once import admission no longer holds it to a probation.
+ */
+export async function reopenCutAtprotoHistory(
+  actorId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  await db
+    .update(federatedActors)
+    .set(RESTARTED_ATPROTO_WALK)
+    .where(and(eq(federatedActors.id, actorId), cutAtprotoWalkSql()));
 }
 
 /**

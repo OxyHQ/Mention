@@ -1,6 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { closePostgres, connectPostgres } from '../../../db/postgres';
+import { eq, sql } from 'drizzle-orm';
+import { MtnConfig } from '@mention/shared-types';
+import { closePostgres, connectPostgres, getDb } from '../../../db/postgres';
+import { federatedActors } from '../../../db/schema/federation';
 import {
   clearFederationScope,
   federationScope,
@@ -90,6 +93,54 @@ beforeEach(async () => {
         avatar: PROFILE.avatar,
       }),
   );
+});
+
+describe('re-reading an unchanged profile', () => {
+  /** The row's version: a write or a lock changes it. */
+  const rowVersion = async () => {
+    const [row] = await getDb()
+      .select({ xmin: sql<string>`xmin::text`, xmax: sql<string>`xmax::text` })
+      .from(federatedActors)
+      .where(eq(federatedActors.uri, DID));
+    return row;
+  };
+
+  it('writes nothing while the row is recent and says the same thing', async () => {
+    mocks.getProfile.mockResolvedValue(PROFILE);
+    await fetchAndUpsertAtprotoProfile(DID);
+    const first = await rowVersion();
+
+    const again = await fetchAndUpsertAtprotoProfile(DID);
+
+    expect(again?.oxyUserId).toBe('oxy-alice');
+    expect(await rowVersion()).toEqual(first);
+  });
+
+  it('writes a changed profile at once', async () => {
+    mocks.getProfile.mockResolvedValue(PROFILE);
+    await fetchAndUpsertAtprotoProfile(DID);
+    const first = await rowVersion();
+
+    mocks.getProfile.mockResolvedValue({ ...PROFILE, followersCount: 13 });
+    await fetchAndUpsertAtprotoProfile(DID);
+
+    expect(await rowVersion()).not.toEqual(first);
+    expect((await readActor(DID))?.followersCount).toBe(13);
+  });
+
+  it('still advances the fetch stamp before the row reads as stale', async () => {
+    mocks.getProfile.mockResolvedValue(PROFILE);
+    await fetchAndUpsertAtprotoProfile(DID);
+    const old = new Date(Date.now() - MtnConfig.federation.unchangedActorTouchMs - 60_000);
+    await getDb()
+      .update(federatedActors)
+      .set({ lastFetchedAt: old })
+      .where(eq(federatedActors.uri, DID));
+
+    await fetchAndUpsertAtprotoProfile(DID);
+
+    expect((await readActor(DID))?.lastFetchedAt?.getTime()).toBeGreaterThan(old.getTime());
+  });
 });
 
 describe('mapProfileToNormalizedActor', () => {

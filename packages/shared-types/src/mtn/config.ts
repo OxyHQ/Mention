@@ -646,6 +646,169 @@ export const MtnConfig = {
       maxPreferredTopics: 20,
       /** Per-source query time budget (ms). */
       maxTimeMS: 4000,
+      /**
+       * The least learned author weight (0..1) that makes a `preferredAuthors`
+       * entry a RELATIONSHIP: it admits the author to the trusted affinity lane
+       * and exempts them from discovery-quality rules. Without a floor, an author
+       * the viewer had merely rested on (a view stores weight 0) became trusted.
+       * 0.005 is half of one like (weight 0.01): any like, boost, comment, save
+       * or share clears it, and a single video-surface like (0.0025) does not.
+       */
+      minAffinityAuthorWeight: 0.005,
+    },
+
+    /**
+     * RECOMMENDATION QUALITY: what Mention will not put in front of a reader who
+     * did not choose it, and how varied a page of strangers is.
+     *
+     * Applies to definitions marked `execution.recommendation` (For You discovery
+     * lanes and its popular fallback, Explore, Videos, Media, Trending, Popular
+     * with Friends). It never touches Following, profiles, lists, saved posts,
+     * hashtag/topic/trend destinations or search, and a signed-in reader's chosen
+     * authors are exempt. Independent of `discoveryGate` and its rollout: these
+     * rules are on whenever `enabled` is.
+     *
+     * `brokenBodyMarkers`, `hashtagStuffing` and the shape and history thresholds
+     * of `imageFarm` are the quality judge's (`services/quality/`), which the
+     * federated import reads too (`FEDERATION_IMPORT_QUALITY`); `enabled` does
+     * not switch them off there.
+     *
+     * Every rule reads the SHAPE of a post or of an account's recent posts, never
+     * its subject or viewpoint. Thresholds come from owner labels; see
+     * `docs/feed-ranking.md`.
+     */
+    recommendationQuality: {
+      /** Kill switch: `false` removes every rule below, and the page variety. */
+      enabled: true,
+      /**
+       * Bump when a rule changes which posts a page can hold: it separates the
+       * anonymous cache namespace so pages built under the old rules are not
+       * served under the new ones. (Ranked sessions bind to this whole block.)
+       */
+      revision: 1,
+      /** A body holding one of these is a scrape that failed, not a post. */
+      brokenBodyMarkers: ['javascript:void(0)'],
+      /**
+       * A post is hashtag-stuffed with at least `minHashtags` tags and
+       * `tags * hashtagWeight >= words of prose`.
+       */
+      hashtagStuffing: { minHashtags: 3, hashtagWeight: 3 },
+      /**
+       * Recycled text-card / meme farm images. A post is rejected only when BOTH
+       * hold: it is an image (no video or GIF) with at most `maxOwnLetters`
+       * letters of its own, AND at least `minShare` of its author's recent
+       * original posts have that same shape. The post's shape alone also catches
+       * good work, so it never rejects by itself; an author with fewer than
+       * `minSample` recent originals, or whose history cannot be read, passes.
+       */
+      imageFarm: {
+        maxOwnLetters: 40,
+        minShare: 0.6,
+        minSample: 6,
+        /** Recent original (not reply, not repost) posts judged per author. */
+        sampleSize: 30,
+        /** Recent public posts read per author to find those originals. */
+        historyScanLimit: 60,
+        /** Uncached authors one request may read history for; the rest pass. */
+        maxAuthorsPerRead: 100,
+        /**
+         * Authors per statement. Each batch is cached as it finishes, so a slow
+         * database still makes progress instead of repeating one oversized read.
+         */
+        authorsPerStatement: 25,
+        cacheTtlSeconds: 60 * 60,
+        /** A shorter life for an account still below `minSample`. */
+        shortSampleCacheTtlSeconds: 10 * 60,
+        queryTimeoutMs: 2000,
+        /** After a failed read a task leaves the database alone this long. */
+        restAfterFailureMs: 30 * 1000,
+      },
+      /** How long a page waits for the evidence before being served unscreened. */
+      screenDeadlineMs: 1500,
+      /** Popular fallback: rows read per window, as a multiple of the page. */
+      overfetchMultiplier: 2,
+      /**
+       * Candidate windows the popular fallback may read to fill one page. Two:
+       * a further one is another engagement-ordered scan of the shared database.
+       */
+      maxScanWindows: 2,
+      /**
+       * Variety on pages of strangers: anonymous pages, popular-fallback pages,
+       * Explore and Trending. Near-identical text from different authors appears
+       * once per page. The author (`ranking.diversity.maxPerAuthorPerPage`
+       * posts), story and topic caps defer a post and give way only when the page
+       * would otherwise be short.
+       */
+      pageVariety: {
+        enabled: true,
+        /** Posts of one trending story per page. */
+        maxPerStory: 3,
+        /** Share of a page one primary topic may take, never below `minPerTopic`. */
+        maxTopicShare: 0.25,
+        minPerTopic: 3,
+        nearDuplicate: {
+          /** Letters two identical short texts need before they count as copies. */
+          minExactLetters: 25,
+          shingleWords: 5,
+          /** Texts with fewer shingles are compared exactly. */
+          minShingles: 4,
+          /** Share of the shorter text's shingles found in the other. */
+          minOverlap: 0.6,
+        },
+      },
+    },
+
+    /**
+     * How stored judge notes and outside signals are weighed when
+     * `QUALITY_SIGNALS` asks (`services/quality/consume/`). A weight only moves a
+     * stranger's post down; it never removes it, and never touches an account the
+     * reader chose. Its own block: `recommendationQuality` binds ranked sessions.
+     */
+    qualitySignals: {
+      /** Bump when consulting changes which posts a page can hold. */
+      revision: 1,
+      /** A stored verdict older than this says nothing. */
+      storedVerdictMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
+      /** The revision of a model judge's rows that count (`post_quality.judge`). */
+      visionRevision: 1,
+      /**
+       * An account whose posts other than short-captioned pictures are more than
+       * `fromShare` junk has its posts rank lower, linearly down to
+       * `weightAtAllJunk` when all of those are junk. Pictures never count.
+       */
+      accountNote: { fromShare: 0.5, weightAtAllJunk: 0.6 },
+      /**
+       * An account a jury ruled against as a whole, or on at least `minPosts` of
+       * its posts, ranks lower. One ruled post alone only removes that post.
+       */
+      accountJury: { minPosts: 2, weight: 0.5 },
+      /**
+       * How long a jury ruling goes on speaking, from when it was recorded or
+       * last changed. A provisional one is waiting for a better answer, so it
+       * lapses soon. A final one lapses too: CrowdSource sets no deadline for an
+       * appeal, and an appeal revokes whenever it lands, so this bounds how long
+       * a ruling nobody looks at again keeps weighing.
+       */
+      juryLapse: {
+        provisionalMs: 14 * 24 * 60 * 60 * 1000,
+        finalMs: 180 * 24 * 60 * 60 * 1000,
+      },
+      /**
+       * What "show less like this" does to the reader's OWN recommendations
+       * (`QUALITY_FEEDBACK`). The post leaves them; its author, and a topic the
+       * reader said it about several times, rank lower. One tap ranks, never
+       * removes, anything but that post, and fades after `maxAgeMs`.
+       */
+      viewerPreference: {
+        /** The newest standing taps read per reader. */
+        maxSignals: 200,
+        maxAgeMs: 90 * 24 * 60 * 60 * 1000,
+        /** An author's weight after one tap, and after two or more. */
+        authorWeights: [0.5, 0.25],
+        /** Taps on posts of one primary topic before the topic ranks lower. */
+        topicRepeats: 3,
+        topicWeight: 0.7,
+      },
     },
 
     /**
@@ -1398,11 +1561,11 @@ export const MtnConfig = {
   },
 
   /**
-   * PROMOTION — the paid "Boost": a person buys views for their own post.
+   * PROMOTION — the paid "Boost": people pay to give a post more reach.
    *
-   * A purchase is a tier of impressions spent over a window, delivered through
-   * the ordinary ranked feed (docs/boost.md). Prices are NOT here: they come
-   * from the payment catalogue, and a client never sends one.
+   * Anyone can add to the pot of a post and delivery spends it, through the
+   * ordinary ranked feed (docs/boost.md). Prices are NOT here: they come from the
+   * payment catalogue, and a client never sends one.
    */
   promotion: {
     /**
@@ -1411,12 +1574,17 @@ export const MtnConfig = {
      * are approved.
      */
     enabled: false,
-    /** What can be bought. `impressions` are views spent over `durationHours` at most. */
-    tiers: [
-      { id: 'day', impressions: 2_000, durationHours: 24 },
-      { id: 'three-days', impressions: 7_000, durationHours: 72 },
-      { id: 'week', impressions: 20_000, durationHours: 168 },
-    ] as readonly MtnPromotionTier[],
+    /**
+     * The least one contribution to a post's pot may be, as a fiat amount: it is converted to FAIR
+     * (Oxy's base currency) at the rate of the moment, never stored as a fixed FAIR number.
+     */
+    minimumContribution: { currency: 'EUR', amount: 5 } as MtnPromotionMinimum,
+    /**
+     * A pot is meant to last at least this many days: each UTC day a post may spend about
+     * `(what is left + what it spent today) / drainDays`, so a large contribution is spread
+     * over days instead of being delivered in an afternoon.
+     */
+    drainDays: 3,
     /**
      * The most a promotion can multiply a post's rank score by, at the moment it
      * is furthest behind its schedule. A ceiling, not a target: a promoted post
@@ -1431,17 +1599,93 @@ export const MtnConfig = {
      */
     maxCandidates: 20,
     /**
-     * A promotion's schedule is `purchased * elapsed share of its window`. Below
-     * this share of the purchase the schedule is read as this much, so a
-     * promotion that has only just started is not "on pace" at zero.
+     * Within a UTC day a post's schedule is `daily budget * elapsed share of the
+     * day`. Below this share of the daily budget the schedule is read as this
+     * much, so a post at the start of the day is not "on pace" at zero.
      */
     pacingFloorShare: 0.05,
     /**
-     * A promotion this far ahead of its schedule (as a share of the purchase)
+     * A post this far ahead of its schedule (as a share of its daily budget)
      * leaves the candidate pool until the schedule catches up, which is what
-     * spreads the purchase over the window instead of spending it in an hour.
+     * spreads the day's budget over the day instead of spending it in an hour.
      */
     aheadSlackShare: 0.1,
+  },
+
+  // --- Federation upkeep: what the periodic jobs spend on remote accounts ---
+  federation: {
+    /** The stale-profile refresh (`refreshStaleActors`). */
+    actorRefresh: {
+      /** A failed refresh waits this long, doubling per failure in a row. */
+      failureBackoffBaseMs: 6 * 60 * 60 * 1000,
+      failureBackoffMaxMs: 30 * 24 * 60 * 60 * 1000,
+    },
+    /**
+     * What viewing a remote profile may start. Switched by
+     * `FEDERATION_PROFILE_VIEW_POLICY` (`off`, `shadow`, `enforce`); the cooldown
+     * of `GET /federation/actor/posts` applies in every mode.
+     */
+    profileView: {
+      /** One view-started read of an account per window, whether it worked or not. */
+      cooldownMs: 15 * 60 * 1000,
+      /** A read that never reported back stops counting as running after this. */
+      runningTtlMs: 5 * 60 * 1000,
+      /**
+       * Reads signed-out views may start per fixed window, across the fleet: in
+       * all, and against any one server (all of Bluesky counts as one).
+       */
+      signedOutBudget: {
+        windowMs: 10 * 60 * 1000,
+        global: 40,
+        perHost: 10,
+      },
+    },
+    /**
+     * A Bluesky profile re-read that says nothing new writes nothing while the
+     * stored row was fetched more recently than this. Plus the longest poll
+     * interval, it stays under the 24 h after which a profile reads as stale.
+     */
+    unchangedActorTouchMs: 12 * 60 * 60 * 1000,
+    /**
+     * Polling followed accounts less often where push already delivers their
+     * posts. Switched by `FEDERATION_FOLLOWED_POLL_BACKOFF` (`off`, `shadow`,
+     * `enforce`). Whatever cannot be established leaves an account on the
+     * 15-minute cadence.
+     */
+    followedPollBackoff: {
+      atproto: {
+        /** How often a followed account is read while Jetstream is healthy. */
+        healthyPollIntervalMs: 6 * 60 * 60 * 1000,
+        /** Jetstream is healthy while its saved cursor is at most this far behind. */
+        maxStreamLagMs: 5 * 60 * 1000,
+        /** The page a read after a long wait asks for: the most one request gives. */
+        pageSize: 100,
+        /** A post younger than this may still be on its way by the stream. */
+        missGraceMs: 10 * 60 * 1000,
+      },
+      activityPub: {
+        minPollIntervalMs: 15 * 60 * 1000,
+        /** Reached by doubling after each read that found nothing push missed. */
+        maxPollIntervalMs: 24 * 60 * 60 * 1000,
+        /** A tick this close to an account's due time reads it. */
+        dueSlackMs: 60 * 1000,
+        /**
+         * An account waits longer than the minimum only while all three hold: a
+         * post arrived by inbox from anyone, from its server, and from itself,
+         * each within these windows.
+         */
+        inboxWindowMs: 30 * 60 * 1000,
+        domainWindowMs: 6 * 60 * 60 * 1000,
+        actorWindowMs: 7 * 24 * 60 * 60 * 1000,
+        /** A post younger than this may still be on its way by inbox. */
+        missGraceMs: 10 * 60 * 1000,
+        /**
+         * The most posts a read after a wait takes, paging back to the previous
+         * read.
+         */
+        catchUpLimit: 100,
+      },
+    },
   },
 
   // --- Protocol constants ---
@@ -1470,10 +1714,9 @@ export interface MtnTrendNameFragmentConfig {
   ambiguityRatio: number;
 }
 
-export interface MtnPromotionTier {
-  id: string;
-  impressions: number;
-  durationHours: number;
+export interface MtnPromotionMinimum {
+  currency: string;
+  amount: number;
 }
 
 export interface MtnTrendSynchronyConfig {

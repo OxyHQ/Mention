@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback } from 'react';
 import { FlatList, Text, View } from 'react-native';
@@ -12,6 +13,7 @@ import { jobsService } from '@/services/jobsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { displayNameOrHandle } from '@/utils/displayName';
 import type { JobAttachmentData } from '@/hooks/useJobAttachmentManager';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const STATUS_TONE: Record<
   MentionJobStatus,
@@ -92,17 +94,25 @@ const JobPickerSheet = memo(function JobPickerSheet({
         {isLoading ? (
           <ListSkeleton />
         ) : isError ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {t('compose.job.loadError', { defaultValue: 'Could not load your jobs' })}
-          </Text>
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'unavailable',
+              title: t('compose.job.loadError', { defaultValue: 'Could not load your jobs' }),
+            }),
+          )
         ) : jobs.length === 0 ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10 px-4">
-            {t('compose.job.empty', {
-              defaultValue:
-                '{{employer}} has no job listings yet. Create one from your Jobs dashboard first.',
-              employer: employerName,
-            })}
-          </Text>
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'work',
+              title: t('compose.job.empty', {
+                defaultValue:
+                  '{{employer}} has no job listings yet. Create one from your Jobs dashboard first.',
+                employer: employerName,
+              }),
+            }),
+          )
         ) : (
           <FlatList
             data={jobs}

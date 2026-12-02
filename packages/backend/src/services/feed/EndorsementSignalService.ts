@@ -2,8 +2,9 @@
  * EndorsementSignalService — keeps Oxy's cross-app endorsement graph in sync
  * with Mention's curation membership (starter packs + account lists).
  *
- * Model: an owner who puts members into a starter pack or an account list is
- * ENDORSING those members. Mention reports this as desired-state edges
+ * Model: an owner who puts members into a starter pack or a PUBLIC account list
+ * is ENDORSING those members. A private list and a pack mirrored from another
+ * network endorse nobody. Mention reports this as desired-state edges
  * (`ownerId` endorses each `memberId`, scoped by the pack/list `_id`). Oxy owns
  * all reputation weighting — Mention sends the raw membership only.
  *
@@ -69,11 +70,21 @@ export class EndorsementSignalService {
       // endorsements; a stale read would therefore withdraw signal for live
       // packs rather than merely go stale.
       const [pack] = await getDb()
-        .select({ ownerOxyUserId: starterPacks.ownerOxyUserId })
+        .select({
+          ownerOxyUserId: starterPacks.ownerOxyUserId,
+          sourceNetwork: starterPacks.sourceNetwork,
+        })
         .from(starterPacks)
         .where(eq(starterPacks.id, sourceId))
         .limit(1);
       if (!pack) return null;
+      // A pack mirrored from another network is a stranger's curation, not an
+      // endorsement by this owner: the owner is a federated account that never
+      // chose to vouch inside Oxy. It exists, so it is NOT `null` (deleted, which
+      // retracts); it simply endorses nobody.
+      if (pack.sourceNetwork !== null) {
+        return { ownerId: pack.ownerOxyUserId, memberIds: [] };
+      }
       const packMembers = await getDb()
         .select({ oxyUserId: starterPackMembers.oxyUserId })
         .from(starterPackMembers)
@@ -92,11 +103,17 @@ export class EndorsementSignalService {
     // Members come from the child table, ordered by `position` so the edge set
     // is built in the list's own order rather than an arbitrary one.
     const [list] = await getDb()
-      .select({ ownerOxyUserId: accountLists.ownerOxyUserId })
+      .select({ ownerOxyUserId: accountLists.ownerOxyUserId, isPublic: accountLists.isPublic })
       .from(accountLists)
       .where(eq(accountLists.id, sourceId))
       .limit(1);
     if (!list) return null;
+    // A private list is the owner's own bookkeeping, not a public vouch: the
+    // members never agreed to be endorsed by it and nobody can see it. It exists
+    // (not `null`, which retracts), and endorses nobody.
+    if (!list.isPublic) {
+      return { ownerId: list.ownerOxyUserId, memberIds: [] };
+    }
     const members = await getDb()
       .select({ oxyUserId: accountListMembers.oxyUserId })
       .from(accountListMembers)

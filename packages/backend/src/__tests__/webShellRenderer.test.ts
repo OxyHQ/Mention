@@ -11,6 +11,7 @@ import {
   renderShellWithOg,
   mapHomepageOg,
   mapProfileOg,
+  lcpPreloadHtml,
   mapPostOg,
   mapReplyComment,
   type OgData,
@@ -348,6 +349,27 @@ describe('mapPostOg', () => {
     expect(mapPostOg(repost, 'b1', SAFE).description).toBe('the boosted original body');
   });
 
+  it('never borrows the quoted post’s words or media for a quote’s card', () => {
+    const quoted = {
+      id: 'orig',
+      content: {
+        text: 'the quoted words',
+        media: [{ id: 'm', type: 'image', url: 'https://m/quoted.jpg' }],
+      },
+    };
+    const quote = {
+      ...base,
+      content: { text: '' },
+      originalPost: quoted,
+      quotedPost: quoted,
+    } as unknown as HydratedPost;
+
+    const og = mapPostOg(quote, 'q1', SAFE);
+
+    expect(JSON.stringify(og)).not.toContain('quoted.jpg');
+    expect(JSON.stringify(og)).not.toContain('the quoted words');
+  });
+
   it('prefers media url over thumb/poster/documents/avatar', () => {
     const post = {
       ...base,
@@ -414,6 +436,50 @@ describe('mapPostOg for search', () => {
     expect(og.description).toBe('A post by Nate (@nate) on Mention.');
   });
 
+  it("preloads the post's first image at the URL its media card requests", () => {
+    const og = mapPostOg(
+      post({
+        content: {
+          text: 'look',
+          media: [
+            {
+              id: 'm',
+              type: 'image',
+              url: 'https://cdn/p.jpg',
+              thumbUrl: 'https://cdn/p.jpg?variant=w320',
+            },
+          ],
+        },
+      }),
+      'p1',
+      SAFE,
+    );
+    expect(og.lcpImage).toBe('https://cdn/p.jpg?variant=w320');
+    expect(lcpPreloadHtml(og)).toBe(
+      '<link rel="preload" as="image" href="https://cdn/p.jpg?variant=w320" fetchpriority="high" data-mention-lcp>',
+    );
+  });
+
+  it('preloads nothing for a video, a text post or a gated post', () => {
+    const video = mapPostOg(
+      post({
+        content: { text: 'clip', media: [{ id: 'v', type: 'video', url: 'https://cdn/v.mp4' }] },
+      }),
+      'p1',
+      SAFE,
+    );
+    expect(lcpPreloadHtml(video)).toBe('');
+    expect(lcpPreloadHtml(mapPostOg(post({}), 'p1', SAFE))).toBe('');
+    const gated = mapPostOg(
+      post({
+        content: { text: 'x', media: [{ id: 'm', type: 'image', url: 'https://cdn/p.jpg' }] },
+      }),
+      'p1',
+      { requiresWarning: true },
+    );
+    expect(lcpPreloadHtml(gated)).toBe('');
+  });
+
   it('marks up the post the way search engines read a social posting', () => {
     const og = mapPostOg(post({}), 'p1', SAFE);
     expect(og.jsonLd).toEqual({
@@ -421,6 +487,24 @@ describe('mapPostOg for search', () => {
       '@type': 'SocialMediaPosting',
       url: 'https://mention.earth/p/p1',
       identifier: 'p1',
+      // The trail Google shows above the result: the site, the author, the post.
+      mainEntityOfPage: {
+        '@type': 'WebPage',
+        '@id': 'https://mention.earth/p/p1',
+        breadcrumb: {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Mention', item: 'https://mention.earth/' },
+            { '@type': 'ListItem', position: 2, name: 'Nate', item: 'https://mention.earth/@nate' },
+            {
+              '@type': 'ListItem',
+              position: 3,
+              name: 'hello world',
+              item: 'https://mention.earth/p/p1',
+            },
+          ],
+        },
+      },
       // `text`, not `articleBody`: the property a SocialMediaPosting is read by.
       text: 'hello world',
       datePublished: '2026-10-01T10:00:00.000Z',
@@ -677,8 +761,8 @@ describe('homepage social preview', () => {
     const html = renderShellWithOg(SHELL, home);
     expect(home.url).toBe(`${config.web.origin}/`);
     expect(html).toContain(`property="og:image" content="${config.web.origin}/og-image.jpg"`);
-    expect(html).toContain('property="og:image:width" content="1280"');
-    expect(html).toContain('property="og:image:height" content="720"');
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="630"');
     expect(html).toContain('property="og:image:type" content="image/jpeg"');
     expect(html).toContain('name="twitter:image:alt"');
     expect(html.slice(html.indexOf('<body'))).toBe(SHELL.slice(SHELL.indexOf('<body')));
@@ -692,7 +776,7 @@ describe('homepage social preview', () => {
     const image = readFileSync(resolve(__dirname, '../../../frontend/public/og-image.jpg'));
     expect([...image.subarray(0, 3)]).toEqual([255, 216, 255]);
     expect(createHash('sha256').update(image).digest('hex')).toBe(
-      'dd40609c5f18f558fd6ff4f50667bbc8eb7315fe6c6119f082de3c1a2720aaed',
+      '53f2916d2f7d25e4e1a5c8fab18bb9762bc97c78900d87a9ef5d2001b26e70cf',
     );
   });
 

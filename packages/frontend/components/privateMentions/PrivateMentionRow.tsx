@@ -1,13 +1,14 @@
-import { memo } from 'react';
-import { skipToken, useQueries } from '@tanstack/react-query';
+import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ListItem } from '@oxy.so/bloom/list';
 import type { ChatFace, ChatPreview } from '@oxy.so/bloom/chat-list';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { queryKeys } from '@oxy.so/services/ui/client';
+import { useEntities } from '@oxy.so/bloom-data';
+import { User as UserRecord } from '@oxy.so/services/ui/client';
 import type { User } from '@oxy.so/core';
 import type { PrivateMentionConversation } from '@mention/shared-types';
+import { toReaderText } from '@mention/shared-types/textEntities';
 import { useRouter } from '@/lib/navigation/router';
 import { displayNameOrHandle } from '@/utils/displayName';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
@@ -52,15 +53,11 @@ export const PrivateMentionRow = memo(function PrivateMentionRow({
   const router = useRouter();
   const { latestPost, participantIds, rootId, lastActivityAt } = conversation;
 
-  const cached = useQueries({
-    queries: participantIds.slice(0, MAX_FACES).map((id) => ({
-      queryKey: queryKeys.users.detail(id),
-      queryFn: skipToken,
-    })),
-  });
+  const faceIds = useMemo(() => participantIds.slice(0, MAX_FACES), [participantIds]);
+  const held = useEntities(UserRecord, faceIds);
 
-  const participants: Participant[] = participantIds.slice(0, MAX_FACES).map((id, index) => {
-    const user = cached[index]?.data as User | undefined;
+  const participants: Participant[] = faceIds.map((id, index) => {
+    const user = held[index];
     if (user) return user;
     if (latestPost.user?.id === id) return latestPost.user;
     return { id };
@@ -102,7 +99,9 @@ export const PrivateMentionRow = memo(function PrivateMentionRow({
         }))
       : undefined;
 
-  const text = latestPost.content?.text?.trim();
+  // The preview is plain text, so each `[@Label](target)` mention in the hydrated
+  // body becomes the label the post itself draws, not its markup.
+  const text = toReaderText(latestPost.content?.text ?? '').trim() || undefined;
   const hasMedia = (latestPost.content?.media?.length ?? 0) > 0;
   const fromViewer = Boolean(viewerId) && latestPost.user?.id === viewerId;
   const sender = fromViewer

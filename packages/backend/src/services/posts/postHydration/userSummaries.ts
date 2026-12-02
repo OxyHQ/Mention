@@ -10,6 +10,7 @@ import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
 import type { User as OxyUser } from '@oxy.so/core';
 import { isRetryableError } from '@oxy.so/core';
+import { trustScoreSchema } from '@oxy.so/contracts';
 import { chunk } from '@oxy.so/utils/text';
 import {
   mget as mgetUserSummaries,
@@ -32,7 +33,12 @@ import { degradedActorSummary } from '../../../utils/degradedActorSummary';
  * header). Centralized so the per-id and the bulk resolution paths cache
  * IDENTICAL output.
  */
-function toCachedUser(userId: string, userData: OxyUser): CachedUserSummary {
+function parseTrustScore(userData: OxyUser): number | undefined {
+  const parsed = trustScoreSchema.safeParse((userData as { trustScore?: unknown }).trustScore);
+  return parsed.success ? parsed.data : undefined;
+}
+
+export function toCachedUser(userId: string, userData: OxyUser): CachedUserSummary {
   const isFederated = Boolean(userData.isFederated) || userData.type === 'federated';
   const federation = userData.federation;
 
@@ -46,6 +52,10 @@ function toCachedUser(userId: string, userData: OxyUser): CachedUserSummary {
     // Bare Oxy file id (or a mirrored absolute URL) — never pre-resolved here.
     avatar: userData.avatar ?? null,
     verified: Boolean(userData.verified || userData.isVerified),
+    // The reputation percentage (0..100) Oxy derives from the account's reputation total
+    // and nothing else. It, not `verified`, is what the apps draw as a badge. Junk
+    // (a string, 101, 1.5) is dropped rather than clamped: absent reads as "unknown".
+    trustScore: parseTrustScore(userData),
     // The account classification, passed through UNCHANGED like every other Oxy
     // user field. It is what tells a renderer to link a channel's post to
     // `/c/<handle>`, and what `services/accounts/publishAsAccount` reads server-side.

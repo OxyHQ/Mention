@@ -3,7 +3,11 @@ import { Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { HydratedPost } from '@mention/shared-types';
 import { scheduledPostFixture } from '@/__fixtures__/scheduledPost';
-import ScheduledPostPreview from '../ScheduledPostPreview';
+import {
+  ScheduledPostPreview,
+  type ScheduledPostPreviewProps,
+} from '../ScheduledPostPreview.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The promise this screen makes is that what you see is what will publish, and
@@ -35,7 +39,23 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
+// The confirm-and-act helpers localize through the app's i18n at call time; here it is the same stub.
+jest.mock('@/lib/i18n', () => ({
+  __esModule: true,
+  default: {
+    t: (...args: unknown[]) =>
+      (
+        jest.requireMock('react-i18next') as {
+          useTranslation: () => { t: (...a: unknown[]) => string };
+        }
+      )
+        .useTranslation()
+        .t(...args),
+  },
+}));
+
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -49,8 +69,12 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiArrowRightSLine: () => null,
   RiCalendarLine: () => null,
   RiDeleteBinLine: () => null,
@@ -65,6 +89,7 @@ jest.mock('@oxy.so/bloom/page-header', () => {
   const react = jest.requireActual('react');
   const { Text: RNText, TouchableOpacity, View: RNView } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/page-header'),
     PageHeader: (props: {
       title: string;
       subtitle?: React.ReactNode;
@@ -89,6 +114,7 @@ jest.mock('@oxy.so/bloom/button', () => {
   const react = jest.requireActual('react');
   const { Text: RNText, TouchableOpacity } = jest.requireActual('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: (props: {
       children?: React.ReactNode;
       onPress?: () => void;
@@ -107,7 +133,10 @@ jest.mock('@oxy.so/bloom/button', () => {
       ),
   };
 });
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('@/utils/alerts', () => ({
   confirmDialog: (...args: unknown[]) => mockConfirm(...args),
 }));
@@ -142,19 +171,21 @@ function post(scheduledFor: Date | null = FUTURE_AT): HydratedPost {
   return scheduledPostFixture({ scheduledFor });
 }
 
-function renderPreview(overrides: Partial<React.ComponentProps<typeof ScheduledPostPreview>> = {}) {
+function renderPreview(overrides: Partial<ScheduledPostPreviewProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ScheduledPostPreview
-        post={post()}
-        onBack={() => {}}
-        onEdit={() => {}}
-        onPublishNow={async () => {}}
-        onCancel={async () => {}}
-        onCancelled={() => {}}
-        {...overrides}
-      />,
+      toElement(
+        ScheduledPostPreview({
+          post: post(),
+          onBack: () => {},
+          onEdit: () => {},
+          onPublishNow: async () => {},
+          onCancel: async () => {},
+          onCancelled: () => {},
+          ...overrides,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('ScheduledPostPreview failed to render');

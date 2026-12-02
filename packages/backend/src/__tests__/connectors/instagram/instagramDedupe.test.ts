@@ -68,7 +68,16 @@ vi.mock('../../../services/posts/PostHydrationService', () => ({
 }));
 vi.mock('../../../utils/oxyHelpers', () => ({
   getServiceOxyClient: () => ({
-    users: { get: vi.fn(), getMany: vi.fn(async () => []) },
+    users: {
+      get: vi.fn(),
+      getMany: vi.fn(async () => []),
+      // A Delete asks who owns the post: the imported account is a remote one.
+      lookupMany: vi.fn(async (ids: string[]) => ({
+        found: ids.map((id) => ({ id, type: 'federated' })),
+        missing: [],
+        failed: [],
+      })),
+    },
     serviceRequest: vi.fn(),
   }),
 }));

@@ -86,6 +86,7 @@ jest.mock('@/stores/threadHoverStore', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { textSecondary: '#8899a6', border: '#e1e8ed' } }),
 }));
 jest.mock('@oxy.so/bloom/hooks', () => ({ useImagePreload: () => undefined }));
@@ -141,7 +142,7 @@ jest.mock('@/hooks/usePostLanguage', () => ({
   }),
 }));
 
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: () => undefined }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: () => undefined }));
 jest.mock('@/utils/feedTelemetry', () => ({ reportFeedInteraction: () => undefined }));
 
 jest.mock('@oxy.so/core', () => ({

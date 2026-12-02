@@ -988,6 +988,188 @@
       "when": 1795573385870,
       "tag": "0140_posts_triggers_ignore_repost_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1795878111382,
+      "tag": "0141_federated_actors_sweep_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1795878309840,
+      "tag": "0142_federated_actors_autovacuum",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1795918350825,
+      "tag": "0143_accent_insensitive_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1795960993826,
+      "tag": "0144_posts_written_by_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1795968645436,
+      "tag": "0145_post_media_video_media_id_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 146,
+      "version": "7",
+      "when": 1795968645437,
+      "tag": "0146_post_engagement_ranks",
+      "breakpoints": true
+    },
+    {
+      "idx": 147,
+      "version": "7",
+      "when": 1795968645438,
+      "tag": "0147_posts_engagement_rank_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1795968645439,
+      "tag": "0148_posts_fillfactor",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1795968645440,
+      "tag": "0149_posts_engagement_rank_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1795983860609,
+      "tag": "0150_post_origin_engagement",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1795983870107,
+      "tag": "0151_likes_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1795983871760,
+      "tag": "0152_validate_likes_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1795984781599,
+      "tag": "0153_likes_provenance_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1796008673297,
+      "tag": "0154_erasure_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 155,
+      "version": "7",
+      "when": 1796017312196,
+      "tag": "0155_federated_media_cache_file_id_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1796032275749,
+      "tag": "0156_post_boost_pots",
+      "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1796032275750,
+      "tag": "0157_validate_post_boost_pots",
+      "breakpoints": true
+    },
+    {
+      "idx": 158,
+      "version": "7",
+      "when": 1796034276654,
+      "tag": "0158_post_boost_impressions",
+      "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1796034276655,
+      "tag": "0159_validate_post_boost_impressions",
+      "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1796037710380,
+      "tag": "0160_quality_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 161,
+      "version": "7",
+      "when": 1796037710381,
+      "tag": "0161_quality_store_fks",
+      "breakpoints": true
+    },
+    {
+      "idx": 162,
+      "version": "7",
+      "when": 1796037710382,
+      "tag": "0162_validate_quality_store_fks",
+      "breakpoints": true
+    },
+    {
+      "idx": 163,
+      "version": "7",
+      "when": 1796037710383,
+      "tag": "0163_post_engagement_ranks_has_video",
+      "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1796037710384,
+      "tag": "0164_post_media_has_video_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1796045502074,
+      "tag": "0165_user_settings_show_in_trends",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1796045506938,
+      "tag": "0166_trending_person_type",
+      "breakpoints": true
     }
   ]
 }

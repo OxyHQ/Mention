@@ -1,5 +1,5 @@
 import commerceRoutes from './routes/commerce';
-import { postWriteRateLimiter } from './middleware/security';
+import { mediaRateLimiter, postWriteRateLimiter } from './middleware/security';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
@@ -27,6 +27,7 @@ import labelerRoutes from './routes/labeler.routes';
 import statisticsRoutes, { publicStatisticsRouter } from './routes/statistics.routes';
 import profileSettingsRoutes from './routes/profileSettings';
 import profileDesignRoutes from './routes/profileDesign';
+import profileByHandleRoutes from './routes/profileByHandle.routes';
 import profileConnectionsRoutes from './routes/profileConnections';
 import profileMediaRoutes from './routes/profileMedia';
 import subscriptionsRoutes from './routes/subscriptions';
@@ -48,7 +49,7 @@ import communitiesRoutes from './routes/communities.routes';
 import { membershipRoutes, publicMembershipRoutes } from './routes/memberships';
 import { requireCommunitiesPreview } from './services/communities/communityPreview';
 import reportsRoutes from './routes/reports.routes';
-import promotionsRoutes from './routes/promotions.routes';
+import postBoostRoutes from './routes/postBoost.routes';
 import communityNotesRoutes from './routes/communityNotes.routes';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdSourceWebhook.routes';
 import { createOxyAccountEventsRoutes } from './routes/oxyAccountEvents.routes';
@@ -148,6 +149,9 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use('/feed', optionalAuth, feedRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
   publicApi.use('/profile/design', profileDesignRoutes);
+  // A profile by handle, federated ones included: the web app asks here, never
+  // Oxy, so remote discovery starts server-side under Mention's instance policy.
+  publicApi.use('/profile/by-handle', optionalAuth, profileByHandleRoutes);
   publicApi.use('/profile/connections', profileConnectionsRoutes);
   publicApi.use('/commerce', commerceRoutes);
   // An article body is as readable as the post it belongs to, and the
@@ -175,6 +179,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));
   authenticatedApi.use('/posts/intent-media', intentMediaRoutes);
+  authenticatedApi.use('/posts', postBoostRoutes);
   authenticatedApi.use('/posts', postsRouter);
   authenticatedApi.use(
     '/publishing/v1',
@@ -210,7 +215,6 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   authenticatedApi.use('/communities', requireCommunitiesPreview, communitiesRoutes);
   authenticatedApi.use('/membership-communities', membershipRoutes);
   authenticatedApi.use('/reports', reportsRoutes);
-  authenticatedApi.use('/promotions', promotionsRoutes);
   // Writing and rating a note are acts of a person, and CrowdSource is told who
   // by an id it has to be able to trust — so the session, not the body, names
   // the principal. That is the whole reason this is not a public mount.
@@ -233,7 +237,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
     federationContent: federationContentRoutes,
     media: express
       .Router()
-      .use(postWriteRateLimiter, createOptionalMcpAuth(), optionalAuth, mediaRoutes),
+      .use(mediaRateLimiter, createOptionalMcpAuth(), optionalAuth, mediaRoutes),
     crowdSourceWebhook: createCrowdSourceWebhookRoutes(),
     oxyAccountEvents: createOxyAccountEventsRoutes(),
     oxyFileEvents: createOxyFileEventsRoutes(),

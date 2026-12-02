@@ -47,6 +47,7 @@ as metric labels.
 | `/feed` | Optional viewer | Unified feeds, feed preferences, and interactions |
 | `/posts` | Mixed | Public reads and authenticated post commands |
 | `/profile/design` | Public | Public profile presentation |
+| `/profile/by-handle` | Optional viewer | A profile by handle, federated included; remote discovery runs server-side, never from the browser |
 | `/profile/connections` | Optional viewer | A profile's followers/following, with a federated account's mirrored remote graph |
 | `/articles` | Public | Long-form content |
 | `/trending` | Public | Trending content |
@@ -82,7 +83,7 @@ on the public-read router but enforce the current viewer themselves.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/feed/mtn` | Fetch a page for a validated descriptor |
-| POST | `/feed/mtn/interactions` | Record bounded ranking interactions |
+| POST | `/feed/mtn/interactions` | Record bounded ranking interactions and video playback summaries |
 | POST | `/feed/mtn/interstitial-events` | Record interstitial events |
 | GET | `/feed/modules` | Fetch feed modules |
 | GET / PUT | `/feed/preferences` | Read or update viewer preferences; GET also returns `customFeedTitles` (pinned custom feed id → title, readable feeds only) |
@@ -99,6 +100,11 @@ The `descriptor` selects the source and pagination behavior. Examples include
 `following`, `for_you`, `explore`, `videos`, `saved`,
 `author|<oxyUserId>|<tab>`, `hashtag|...`, `topic|...`, and `list|...`.
 Cursors are opaque to clients.
+
+Watch requests one page of suggestions with
+`GET /feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<postId>`.
+The anchor must be readable by the requesting viewer. The response omits the
+anchor and has no continuation cursor.
 
 ## Posts
 
@@ -132,6 +138,7 @@ Authenticated commands and viewer data:
 | POST | `/posts/translate-draft` | Translate draft content |
 | GET | `/posts/:id/edit-source` | Fetch the owner's canonical raw edit source |
 | GET | `/posts/:id/likes` | List likes |
+| GET | `/posts/:id/likes/origin`, `/posts/:id/reposts/origin` | The people an imported post's own network lists, after the list above (offered by its `origin: true`) |
 | GET | `/posts/:id/boosts` | List boosts |
 | PUT | `/posts/:id` | Edit a post |
 | PATCH | `/posts/:id/settings` | Change post settings |
@@ -139,6 +146,9 @@ Authenticated commands and viewer data:
 | DELETE | `/posts/:id` | Delete a post |
 | POST / DELETE | `/posts/:id/like` | Like or unlike |
 | POST / DELETE | `/posts/:id/save` | Save or unsave |
+| POST / DELETE | `/posts/:id/less-like-this` | "Show less like this" on another account's public post, or take it back; shapes only the caller's recommendations ([feed ranking](./feed-ranking.md#show-less-like-this-quality_feedback)) |
+| GET | `/posts/less-like-this/availability` | `{ enabled }`: whether the app should offer it |
+| GET | `/posts/less-like-this/mine` | The caller's standing taps, newest first (`?cursor`, `limit` up to 50): `{ items: [{ postId, saidAt, post? }], nextCursor? }` |
 | POST | `/posts/:id/translate` | Translate a post on an explicit reader action; caches the machine variant under its exact BCP-47 tag |
 
 Post `content.sources` cite HTTP or HTTPS documents, with optional titles and

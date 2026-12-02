@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 /**
@@ -17,7 +18,8 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
-import { OxyAuthPrompt, useAuth, useAuthStore } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
+import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import {
   useInfiniteQuery,
   useMutation,
@@ -28,7 +30,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error as ErrorComponent } from '@/components/Error';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
 import { SEO } from '@/components/SEO';
@@ -38,6 +40,7 @@ import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 import { normalizeApiError } from '@/utils/apiError';
 import { Button } from '@oxy.so/bloom/button';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PAGE_LIMIT = 50;
 const SKELETON_ROWS = 6;
@@ -74,9 +77,9 @@ export default function ActivitySubscriptionsScreen() {
       // SDK runtime at dispatch, rather than the render that created this action.
       const controller = new AbortController();
       const cancelIfViewerChanged = () => {
-        if (!viewerId || useAuthStore.getState().user?.id !== viewerId) controller.abort();
+        if (!viewerId || currentAccountId() !== viewerId) controller.abort();
       };
-      const stopWatching = useAuthStore.subscribe(cancelIfViewerChanged);
+      const stopWatching = subscribeAccount(cancelIfViewerChanged);
       try {
         cancelIfViewerChanged();
         if (controller.signal.aborted) throw new Error(t('subscription.error'));
@@ -186,16 +189,18 @@ export default function ActivitySubscriptionsScreen() {
   const listEmpty = useMemo(
     () => (
       <View className="py-6">
-        <EmptyState
-          title={t('subscription.list.empty.title', {
-            defaultValue: 'No activity notifications',
-          })}
-          subtitle={t('subscription.list.empty.subtitle', {
-            defaultValue:
-              "Open someone's profile and tap the bell to get notified whenever they post.",
-          })}
-          sticker="subscriptions"
-        />
+        {toElement(
+          EmptyState({
+            title: t('subscription.list.empty.title', {
+              defaultValue: 'No activity notifications',
+            }),
+            subtitle: t('subscription.list.empty.subtitle', {
+              defaultValue:
+                "Open someone's profile and tap the bell to get notified whenever they post.",
+            }),
+            illustration: 'notifications',
+          }),
+        )}
       </View>
     ),
     [t],
@@ -215,7 +220,8 @@ export default function ActivitySubscriptionsScreen() {
 
     if (!canUsePrivateApi) {
       return (
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="activity"
           label={t('subscription.list.signInRequired', {
             defaultValue: 'Sign in to manage activity notifications',
           })}

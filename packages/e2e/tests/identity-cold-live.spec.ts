@@ -12,7 +12,7 @@ interface ActorReply {
   actor: { oxyUserId: string; handle: string; externalId: string } | null;
 }
 interface ProfileReply {
-  data: { id: string; username: string; bio?: string };
+  profile: { id: string; username: string; bio?: string };
 }
 
 test('cold public discovery preserves one Oxy identity and source profile', async ({
@@ -72,15 +72,14 @@ test('cold public discovery preserves one Oxy identity and source profile', asyn
     const profileResponse = page.waitForResponse((response) => {
       const url = new URL(response.url());
       return (
-        url.origin === 'https://api.oxy.so' &&
-        url.pathname === '/profiles/resolve' &&
+        url.pathname.endsWith('/profile/by-handle') &&
         url.searchParams.get('handle') === actor.handle
       );
     });
     await page.getByText(`@${actor.handle}`, { exact: true }).first().click();
     const profileHttp = await profileResponse;
     expect(profileHttp.status()).toBe(200);
-    const { data: profile }: ProfileReply = await profileHttp.json();
+    const { profile }: ProfileReply = await profileHttp.json();
     expect(profile.id).toBe(canonicalId);
     expect(profile.username).toBe(canonicalHandle);
     expect(profile.bio).toContain(evidence.expectedBioText);

@@ -39,7 +39,8 @@ import {
   feedRowStyles,
 } from './feedRows';
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
-import { NewPostsPill } from './NewPostsPill';
+import { NewPostsPill } from './NewPostsPill.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // FlashList v2 auto-measures every row, so no estimate is needed. `drawDistance`
 // is the one render-ahead lever that still applies, and it is measured in
@@ -684,11 +685,13 @@ const Feed = (props: FeedProps) => {
             className="absolute left-0 right-0"
             style={{ top: screenScroll.contentInsets.top + NEW_POSTS_PILL_GAP }}
           >
-            <NewPostsPill
-              count={newPosts.count}
-              overflow={newPosts.overflow}
-              onPress={showNewPosts}
-            />
+            {toElement(
+              NewPostsPill({
+                count: newPosts.count,
+                overflow: newPosts.overflow,
+                onPress: showNewPosts,
+              }),
+            )}
           </View>
         ) : null}
       </View>

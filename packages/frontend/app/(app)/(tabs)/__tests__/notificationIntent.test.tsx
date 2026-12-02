@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { NotificationIntent } from '@/types/notificationIntent';
+import { signInAs, signOutForTests } from '@/test-support/accountScope';
 
 let mockUserId: string | null = 'A';
 let mockEpoch = 1;
@@ -24,7 +25,29 @@ type RowActions = {
 };
 const mockRows: Record<string, RowActions> = {};
 const mockToast = jest.fn();
-const mockAuthListeners = new Set<() => void>();
+/** Account-scope subscriptions still open: every surface must release its own. */
+const mockAuthListeners = new Set<object>();
+/** The rendered viewer (`useAuth`, the session) and the session's account, moved together. */
+function setViewer(id: string | null) {
+  mockUserId = id;
+  signInAs(id);
+}
+// The real account scope, with its subscriptions counted.
+jest.mock('@/lib/accountScope', () => {
+  const actual = jest.requireActual('@/lib/accountScope');
+  return {
+    ...actual,
+    subscribeAccount: (listener: () => void) => {
+      const subscription = {};
+      mockAuthListeners.add(subscription);
+      const unsubscribe = actual.subscribeAccount(listener);
+      return () => {
+        mockAuthListeners.delete(subscription);
+        unsubscribe();
+      };
+    },
+  };
+});
 const mockTokenListeners = new Set<() => void>();
 const mockT = (key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? key;
 const mockAuth = {
@@ -50,14 +73,7 @@ const mockAuth = {
 };
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ ...mockAuth, user: { id: mockUserId } }),
-  OxyAuthPrompt: () => null,
-  useAuthStore: {
-    getState: () => ({ user: mockUserId ? { id: mockUserId } : null }),
-    subscribe: (listener: () => void) => {
-      mockAuthListeners.add(listener);
-      return () => mockAuthListeners.delete(listener);
-    },
-  },
+  OxySignInButton: () => null,
 }));
 jest.mock('@/services/notificationService', () => ({
   notificationService: {
@@ -98,30 +114,42 @@ jest.mock('@/components/NotificationsList', () => {
   };
 });
 jest.mock('@oxy.so/bloom/error-boundary', () => ({
+  ...jest.requireActual('@oxy.so/bloom/error-boundary'),
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/screen', () => {
   const React = require('react');
   return {
+    ...jest.requireActual('@oxy.so/bloom/screen'),
     Screen: ({ children, header }: { children: React.ReactNode; header: React.ReactNode }) =>
       React.createElement(React.Fragment, null, header, children),
   };
 });
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: ({ actions }: { actions: React.ReactNode }) => actions,
 }));
 jest.mock('@oxy.so/bloom/button', () => {
   const React = require('react');
-  return { Button: (props: Record<string, unknown>) => React.createElement('button', props) };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button: (props: Record<string, unknown>) => React.createElement('button', props),
+  };
 });
 jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
   Tabs: ({ children }: { children: React.ReactNode }) => children,
   TabsTrigger: () => null,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { border: '', primary: '', textSecondary: '' } }),
 }));
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: mockT }) }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/hooks/useUnreadCount', () => ({ useUnreadCount: () => 1 }));
@@ -129,10 +157,60 @@ jest.mock('@/hooks/useNotificationFilter', () => ({
   useNotificationFilter: () => ({ activeTab: 'all', selectTab: jest.fn() }),
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
-jest.mock('@/components/notifications/NotificationSkeleton', () => ({
-  NotificationSkeleton: () => null,
-}));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/notifications/NotificationSkeleton.bloom', () => {
+  // `NotificationSkeleton`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({
+    NotificationSkeleton: () => null,
+  }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, NotificationSkeleton: asView(mod.NotificationSkeleton) };
+});
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/components/Error', () => ({ Error: () => null }));
 jest.mock('@/utils/userEnrichment', () => ({ prewarmUsersByIds: jest.fn() }));
 jest.mock('@/components/settings/settingsRoutes', () => ({ requestSettings: jest.fn() }));
@@ -198,7 +276,7 @@ function ui() {
   );
 }
 beforeEach(() => {
-  mockUserId = 'A';
+  setViewer('A');
   mockEpoch = 1;
   mockAuthListeners.clear();
   mockTokenListeners.clear();
@@ -225,6 +303,7 @@ afterEach(() => {
   const current = renderer;
   if (current) act(() => current.unmount());
   client.clear();
+  signOutForTests();
 });
 
 it('keeps a same-viewer offline mutation queued and sends it after reconnecting', async () => {
@@ -279,7 +358,7 @@ function markAllButton() {
 }
 async function switchAwayAndReturn(kind: 'switch' | 'aba' | 'logout' | 'relogin') {
   mockEpoch++;
-  mockUserId = kind === 'logout' || kind === 'relogin' ? null : 'B';
+  setViewer(kind === 'logout' || kind === 'relogin' ? null : 'B');
   const current = renderer;
   if (!current) throw new Error('Screen is not mounted');
   act(() => {
@@ -288,7 +367,7 @@ async function switchAwayAndReturn(kind: 'switch' | 'aba' | 'logout' | 'relogin'
   renderer = undefined;
   if (kind === 'aba' || kind === 'relogin') {
     mockEpoch++;
-    mockUserId = 'A';
+    setViewer('A');
   } else if (kind === 'logout') return;
   if (!mockUserId) throw new Error('Expected a signed-in fixture');
   seed(client, mockUserId, [{ ...notification('new'), recipientId: mockUserId }]);
@@ -361,7 +440,7 @@ it('aborts the owned confirmation on logout without unmounting the screen', asyn
   const signal = (mockConfirm.mock.calls[0][0] as { signal: AbortSignal }).signal;
   expect(signal.aborted).toBe(false);
   await act(async () => {
-    mockUserId = null;
+    setViewer(null);
     mockEpoch++;
     for (const listener of mockTokenListeners) listener();
     await tick();
@@ -386,8 +465,8 @@ for (const change of ['viewer', 'epoch', 'unmount'] as const) {
     const signal = (mockConfirm.mock.calls[0][0] as { signal: AbortSignal }).signal;
     await act(async () => {
       if (change === 'viewer') {
-        mockUserId = 'B';
-        for (const listener of mockAuthListeners) listener();
+        // The runtime's switch: the scope tells its subscribers synchronously.
+        setViewer('B');
       } else if (change === 'epoch') {
         mockEpoch++;
         for (const listener of mockTokenListeners) listener();
@@ -462,7 +541,7 @@ it('keeps the confirmation owned after its answer until its visual exit finishes
   expect(mockMarkAll).toHaveBeenCalledTimes(1);
   expect(signal.aborted).toBe(false);
   await act(async () => {
-    mockUserId = 'B';
+    setViewer('B');
     mockEpoch++;
     for (const listener of mockTokenListeners) listener();
     await tick();
@@ -561,7 +640,7 @@ it('still reports and resynchronizes an ordinary read error', async () => {
 it('refuses a stale row action before the previous screen unmounts', async () => {
   await mount();
   mockEpoch++;
-  mockUserId = 'B';
+  setViewer('B');
   await act(async () => {
     mockRows.one.onMarkAsRead(['one']);
     await tick();
@@ -962,9 +1041,9 @@ it('an old rendered row cannot recapture a new epoch after ABA without a render'
   const oldRow = mockRows.one;
   const initial = oldRow.captureIntent();
   expect(initial).toEqual({ viewerId: 'A', epoch: 1 });
-  mockUserId = 'B';
+  setViewer('B');
   mockEpoch++;
-  mockUserId = 'A';
+  setViewer('A');
   mockEpoch++;
   expect(oldRow.captureIntent()).toBeNull();
   await act(async () => {

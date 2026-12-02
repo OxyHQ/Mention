@@ -13,6 +13,7 @@ import { gifs } from '../../../db/schema/discovery';
 import { logger } from '../../../utils/logger';
 import { SsrfRejection, safeFetch } from '@oxy.so/core/server';
 import { mediaFetchOptions } from '../../../utils/mediaFetch';
+import { truncateText } from '../../../utils/truncateText';
 import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 import { describeOxyError, oxyErrorStatus } from '../oxyFiles/oxyErrors';
 import { isAllowedKlipyHost } from './gifMediaProxy';
@@ -23,6 +24,7 @@ import {
   GIF_IMPORT_CONCURRENCY,
   GIF_IMPORT_MAX_BYTES,
   GIF_LIBRARY_WRITE_ENABLED,
+  GIF_NORMALIZE_MAX_LENGTH,
   GIF_SEARCH_TERM_MAX,
   GIF_STOPWORDS,
   GIF_TEMP_DIR_PREFIX,
@@ -90,8 +92,10 @@ export interface GifImportCandidate {
 // ---------------------------------------------------------------------------
 
 /**
- * Normalize free text into search-term tokens: lowercase, strip diacritics and
+ * Normalize free text into search-term tokens: decompose (so fullwidth and
+ * mathematical letters become plain ones), strip diacritics, lowercase, strip
  * punctuation, split on whitespace, drop stop words / empty / over-long tokens.
+ * Lower-casing comes AFTER decomposing: `𝐃` has no lower case until it is `D`.
  *
  * This is the ONLY place stemming-free token hygiene happens, and BOTH the stored
  * terms and every query go through it, and that is what makes search exact:
@@ -102,10 +106,10 @@ export interface GifImportCandidate {
  */
 export function normalizeToTerms(input: string | undefined | null): string[] {
   if (!input || typeof input !== 'string') return [];
-  return input
-    .toLowerCase()
+  return truncateText(input, GIF_NORMALIZE_MAX_LENGTH)
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .map((token) => token.trim())

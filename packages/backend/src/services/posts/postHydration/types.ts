@@ -37,12 +37,14 @@ export interface RawPost {
    * Stage-A classification subdoc. Only the canonical multi-language array is
    * read during hydration (surfaced to the DTO as `metadata.languages`).
    */
-  postClassification?: { languages?: string[]; sensitive?: boolean };
+  postClassification?: { languages?: string[]; sensitive?: boolean; hashtagsNorm?: string[] };
   stats?: {
     likesCount?: number;
     downvotesCount?: number;
     boostsCount?: number;
     commentsCount?: number;
+    /** The reposts among `boostsCount` that arrived from another network. */
+    federatedBoostsCount?: number;
     viewsCount?: number;
     savesCount?: number;
   };
@@ -162,6 +164,12 @@ export interface HydrationOptions {
    * number, wasted on every feed request that does not.
    */
   includeQuoteCounts?: boolean;
+  /**
+   * Somebody opened this post: its origin's totals are re-read ahead of the
+   * feed's (`connectors/originEngagement/refresh`). Every hydration asks for the
+   * imported posts it serves, with or without this.
+   */
+  originTotalsPriority?: boolean;
   /**
    * Attach the community note CrowdSource shows under each post, when there is
    * one.

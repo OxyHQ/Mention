@@ -1,5 +1,5 @@
 import { adultSafetyFixture } from './helpers/adultSafety';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
 
 /**
  * The MTN feed controller resolves a FeedDefinition and runs the FeedEngine for
@@ -11,13 +11,18 @@ const engineRun = vi.fn(async (_definition?: unknown, _context?: Record<string, 
   slices: [],
   items: [{ id: 'p1', user: { id: 'u1', username: 'ana' } }],
   hasMore: false,
-  nextCursor: undefined,
+  nextCursor: undefined as string | undefined,
   totalCount: 1,
 }));
 vi.mock('../mtn/feed/engine/FeedEngine', () => ({
   feedEngine: {
     run: (...a: unknown[]) => engineRun(...(a as [])),
   },
+}));
+
+const canReadWatchAnchor = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('../services/posts/access/postReadAccess', () => ({
+  canRequestReadPost: canReadWatchAnchor,
 }));
 
 vi.mock('../runtime/oxyClient', () => ({
@@ -89,6 +94,11 @@ vi.mock('../services/feed/UserPreferenceService', () => ({
     getUserBehavior: vi.fn(async () => undefined),
     getTopRegion: vi.fn(() => undefined),
   },
+}));
+
+const getSeenPostIds = vi.hoisted(() => vi.fn(async (_userId: string) => ['seen-post']));
+vi.mock('../services/feed/FeedSeenPostsService', () => ({
+  feedSeenPostsService: { getSeenPostIds },
 }));
 
 // Driveable anon-feed cache: read defaults to a miss so the engine still runs
@@ -213,6 +223,41 @@ describe('MtnFeedController.getFeed → engine', () => {
     expect(engineRun).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['for_you', 'adult', true],
+    ['videos', 'adult', true],
+    ['media', 'adult', true],
+    ['following', 'adult', false],
+    ['explore', 'adult', false],
+    ['saved', 'adult', false],
+    ['for_you', 'teen', false],
+  ])(
+    'prefetches seen posts only if %s for %s uses them (%s)',
+    async (descriptor, ageBand, enabled) => {
+      const res = makeRes();
+      const viewerId = 'seen-budget-viewer';
+      await mtnFeedController.getFeed(
+        {
+          accessToken: 'test-viewer-session',
+          query: { descriptor },
+          user: { id: viewerId, ageBand },
+        } as never,
+        res as never,
+      );
+
+      expect(res.statusCode).toBe(200);
+      expect(engineRun).toHaveBeenCalledOnce();
+      const prefetch = engineRun.mock.calls[0]?.[1]?.seenPostIdsPrefetch;
+      if (enabled) {
+        expect(getSeenPostIds).toHaveBeenCalledExactlyOnceWith(viewerId);
+        await expect(prefetch).resolves.toEqual(['seen-post']);
+      } else {
+        expect(getSeenPostIds).not.toHaveBeenCalled();
+        expect(prefetch).toBeUndefined();
+      }
+    },
+  );
+
   it('runs the engine for a for_you descriptor and returns the response', async () => {
     const req = { query: { descriptor: 'for_you' }, user: undefined } as never;
     const res = makeRes();
@@ -223,10 +268,61 @@ describe('MtnFeedController.getFeed → engine', () => {
     expect(body.data.items).toHaveLength(1);
   });
 
+  it('uses the readable Watch anchor for one anonymous shelf without touching the catalog cache', async () => {
+    const req = { query: { descriptor: 'videos', relatedTo: 'watch-post' } } as never;
+    const res = makeRes();
+    engineRun.mockResolvedValueOnce({
+      slices: [],
+      items: [{ id: 'p1', user: { id: 'u1', username: 'ana' } }],
+      hasMore: true,
+      nextCursor: 'another-page',
+      totalCount: 1,
+    });
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(canReadWatchAnchor).toHaveBeenCalledWith(req, 'watch-post');
+    expect(engineRun.mock.calls[0]?.[0]).toMatchObject({
+      execution: { seenPosts: false, sessionPagination: false, threadGrouping: false },
+    });
+    expect(engineRun.mock.calls[0]?.[1]).toMatchObject({
+      videoFilters: { orientation: 'landscape', relatedTo: 'watch-post' },
+    });
+    expect(anonCache.buildKey).not.toHaveBeenCalled();
+    expect(anonCache.write).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect((res.body as { data: unknown }).data).toMatchObject({ hasMore: false });
+    expect((res.body as { data: unknown }).data).not.toHaveProperty('nextCursor');
+  });
+
+  it('returns 404 for an inaccessible Watch anchor before candidate generation', async () => {
+    const req = { query: { descriptor: 'videos', relatedTo: 'hidden-post' } } as never;
+    const res = makeRes();
+    canReadWatchAnchor.mockResolvedValueOnce(false);
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(res.statusCode).toBe(404);
+    expect(engineRun).not.toHaveBeenCalled();
+  });
+
   it.each([
-    ['explore', 'mtn:quote-v2:explore-v4'],
-    ['media', 'mtn:quote-v2:media-v2'],
-    ['for_you', 'mtn:quote-v2'],
+    { descriptor: 'videos', relatedTo: ['first', 'second'] },
+    { descriptor: 'videos', relatedTo: 'anchor', cursor: 'a-page' },
+    { descriptor: 'videos', relatedTo: 'anchor', orientation: 'portrait' },
+    { descriptor: 'for_you', relatedTo: 'anchor' },
+  ])('rejects invalid Watch shelf parameters: %j', async (query) => {
+    const res = makeRes();
+    await mtnFeedController.getFeed({ query } as never, res as never);
+    expect(res.statusCode).toBe(400);
+    expect(canReadWatchAnchor).not.toHaveBeenCalled();
+    expect(engineRun).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['explore', 'mtn:quote-v2:explore-v4:reco-v1'],
+    ['media', 'mtn:quote-v2:media-v2:reco-v1'],
+    ['for_you', 'mtn:quote-v2:reco-v1'],
     ['following', 'mtn:quote-v2'],
   ])(
     'versions anonymous %s quote hydration while preserving ranking cutovers',
@@ -313,7 +409,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
 
     await mtnFeedController.getFeed(req, res as never);
 
-    expect(syncOnProfileView).toHaveBeenCalledWith('fed1');
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true, crawler: false });
     const body = res.body as { data: { pending?: boolean } };
     expect(body.data.pending).toBe(true);
   });
@@ -329,7 +425,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
 
     await mtnFeedController.getFeed(req, res as never);
 
-    expect(syncOnProfileView).toHaveBeenCalledWith('fed1');
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true, crawler: false });
   });
 
   it('leaves the page un-pending when the author has nothing left to sync', async () => {
@@ -359,7 +455,7 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
     await mtnFeedController.getFeed(req, res as never);
 
     expect(syncOnProfileView).not.toHaveBeenCalled();
-    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1');
+    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: true, crawler: false });
     const body = res.body as { data: { pending?: boolean } };
     expect(body.data.pending).toBeUndefined();
   });
@@ -426,6 +522,39 @@ describe('MtnFeedController.getFeed → federated profile sync-on-view', () => {
     // answer for the whole TTL, long after the posts have landed.
     expect(anonCache.write).not.toHaveBeenCalled();
   });
+
+  it('tells the sync a crawler is looking, and keeps its empty profile page from people', async () => {
+    engineReturnsEmpty();
+    const req = {
+      headers: {
+        'user-agent': 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
+      },
+      query: { descriptor: 'author|fed1' },
+      user: undefined,
+    } as never;
+    const res = makeRes();
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(syncOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: false, crawler: true });
+    // The crawler's view imported nothing: the next signed-out reader builds the
+    // page and starts the import.
+    expect(anonCache.write).not.toHaveBeenCalled();
+  });
+
+  it("keeps a crawler's profile page that has posts", async () => {
+    const req = {
+      headers: { 'x-verified-bot': '1' },
+      query: { descriptor: 'author|fed1' },
+      user: undefined,
+    } as never;
+    const res = makeRes();
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(refreshOnProfileView).toHaveBeenCalledWith('fed1', { signedIn: false, crawler: true });
+    expect(anonCache.write).toHaveBeenCalledOnce();
+  });
 });
 
 describe('MtnFeedController.getFeed → anonymous cache', () => {
@@ -437,13 +566,14 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     await mtnFeedController.getFeed(req, res as never);
 
     expect(anonCache.buildKey).toHaveBeenCalledWith(
-      expect.objectContaining({ namespace: 'mtn:quote-v2', type: 'for_you' }),
+      expect.objectContaining({ namespace: 'mtn:quote-v2:reco-v1', type: 'for_you' }),
     );
     expect(anonCache.read).toHaveBeenCalledWith(
       'anon-key',
       expect.objectContaining({ accepted: expect.any(Array) }),
       expect.any(Number),
     );
+    expect(anonCache.readStale).not.toHaveBeenCalled();
     expect(engineRun).toHaveBeenCalledOnce();
     // The freshly built page is persisted for the next anonymous viewer.
     expect(anonCache.write).toHaveBeenCalledWith(
@@ -549,7 +679,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       hasMore: false,
       totalCount: 1,
     };
-    anonCache.read.mockResolvedValueOnce(cached);
+    anonCache.read.mockResolvedValueOnce({ freshness: 'fresh', page: cached });
     const req = { query: { descriptor: 'for_you' }, user: undefined } as never;
     const res = makeRes();
 
@@ -565,8 +695,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     const anon = { query: { descriptor: 'for_you' }, user: undefined } as never;
 
     it('answers with the stale page, then rebuilds and writes without a second answer', async () => {
-      anonCache.read.mockResolvedValueOnce(null);
-      anonCache.readStale.mockResolvedValueOnce(stale);
+      anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
       const settle = vi.fn();
       anonCache.claimBuild.mockReturnValueOnce({ role: 'lead', settle });
       const res = makeRes();
@@ -576,13 +705,13 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(res.body).toEqual({ success: true, data: stale });
       expect(res.sent).toBe(1);
       expect(engineRun).toHaveBeenCalledOnce();
+      expect(anonCache.readStale).not.toHaveBeenCalled();
       expect(anonCache.write).toHaveBeenCalledOnce();
       expect(settle).toHaveBeenCalledWith(expect.objectContaining({ page: expect.any(Object) }));
     });
 
     it('does not build a second copy while another request is refreshing', async () => {
-      anonCache.read.mockResolvedValueOnce(null);
-      anonCache.readStale.mockResolvedValueOnce(stale);
+      anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
       anonCache.claimBuild.mockReturnValueOnce({
         role: 'join',
         result: new Promise(() => {}),
@@ -597,8 +726,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     });
 
     it('keeps the stale page and answers once when the refresh fails', async () => {
-      anonCache.read.mockResolvedValueOnce(null);
-      anonCache.readStale.mockResolvedValueOnce(stale);
+      anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
       anonCache.claimBuild.mockReturnValueOnce({ role: 'lead', settle: vi.fn() });
       engineRun.mockRejectedValueOnce(new Error('statement timeout'));
       const res = makeRes();
@@ -609,6 +737,71 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(res.sent).toBe(1);
       expect(res.statusCode).toBe(200);
       expect(anonCache.write).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Explore after a change of recommendation rules', () => {
+    const previous = { slices: [], items: [{ id: 'oldRules' }], hasMore: false, totalCount: 1 };
+    const explore = (cursor?: string) =>
+      ({ query: { descriptor: 'explore', cursor }, user: undefined }) as never;
+
+    /** Only the pre-rules namespace holds a page. */
+    function keepOnlyThePreviousPage(): void {
+      anonCache.buildKey.mockImplementation(
+        ((input: { namespace: string }) => input.namespace) as never,
+      );
+      anonCache.read.mockResolvedValue(null);
+      anonCache.readStale.mockImplementation((async (key: string) =>
+        key === 'mtn:quote-v2:explore-v4' ? previous : null) as never);
+    }
+
+    afterEach(() => {
+      anonCache.buildKey.mockImplementation(() => 'anon-key');
+      anonCache.readStale.mockImplementation(async () => null);
+    });
+
+    it('stands in with the previous first page while a screened one is built', async () => {
+      keepOnlyThePreviousPage();
+      const res = makeRes();
+
+      await mtnFeedController.getFeed(explore(), res as never);
+
+      expect(res.body).toEqual({ success: true, data: previous });
+      expect(res.sent).toBe(1);
+      expect(anonCache.readStale).toHaveBeenLastCalledWith(
+        'mtn:quote-v2:explore-v4',
+        expect.anything(),
+        { withoutContinuation: true },
+      );
+      expect(engineRun).toHaveBeenCalledOnce();
+      expect(anonCache.write).toHaveBeenCalledWith(
+        'mtn:quote-v2:explore-v4:reco-v1',
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it('never stands in for a later page', async () => {
+      keepOnlyThePreviousPage();
+
+      await mtnFeedController.getFeed(explore('fs1:next'), makeRes() as never);
+
+      expect(anonCache.readStale).not.toHaveBeenCalled();
+    });
+
+    it('builds live when the previous page cannot be re-authorized', async () => {
+      keepOnlyThePreviousPage();
+      anonCache.readStale.mockImplementation((async (key: string) => {
+        if (key === 'mtn:quote-v2:explore-v4') throw new Error('safety unavailable');
+        return null;
+      }) as never);
+      const res = makeRes();
+
+      await mtnFeedController.getFeed(explore(), res as never);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.sent).toBe(1);
+      expect(engineRun).toHaveBeenCalledOnce();
     });
   });
 

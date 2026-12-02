@@ -1,10 +1,10 @@
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
 import { useDeckSync } from '@/components/deck/useDeckSync';
-import { DeckAddPanel } from '@/components/deck/DeckAddPanel';
+import { DeckAddPanel } from '@/components/deck/DeckAddPanel.bloom';
 import { useDeckSettings, deckRouteForSource } from '@/components/deck/deckSettings';
 import { isDefaultLeadingDeckPanel } from '@/components/deck/deckEntry';
-import { useLayoutEffect } from 'react';
+import { Suspense, useLayoutEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ExperimentalStack, Slot, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -32,6 +32,8 @@ import { RealtimePostsBridge } from '@/components/RealtimePostsBridge';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
 import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { RightBar } from '@/components/RightBar';
+import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoContext';
+import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
 import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
@@ -41,6 +43,7 @@ import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels'
 import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
 
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -52,8 +55,13 @@ function KeyboardShortcutsHost() {
 export default function AppLayout() {
   const { t } = useTranslation();
   useDeckSync();
-  const sidebar = useMentionSidebar();
   const { selectTab } = useTabPager();
+  const composeAction = {
+    icon: RiQuillPenLine,
+    label: t('sidebar.compose'),
+    onPress: () => selectTab('write'),
+  };
+  const sidebar = useMentionSidebar(composeAction);
   const activeDeckPanel = useDeckSettings((state) => state.activePanel);
   const deckRevealPanel = useDeckSettings((state) => state.revealPanel);
   const deckViewer = useDeckSettings((state) => state.viewer);
@@ -139,6 +147,13 @@ export default function AppLayout() {
   };
   const pathname = usePathname();
   const onVideosRoute = pathname === '/videos';
+  const onWatchRoute = pathname.startsWith('/watch/');
+  const mainEngagement =
+    isAuthResolved && engagementState.viewer === engagementViewer
+      ? engagementState.panels.main
+      : undefined;
+  const videoEngagementOpen =
+    onVideosRoute && mainEngagement?.destination.route === '/videos' && mainEngagement.isOpen;
   const deckAvailable = useDeckAvailable();
   const deckOpen = (pathname === '/deck' || deckEnabled) && deckAvailable;
   const firstDeckId = deckOrder[0];
@@ -176,6 +191,8 @@ export default function AppLayout() {
               now structural instead of a stack-attachment detail. */}
           <ExperimentalStack.Screen name="(tabs)" />
           <ExperimentalStack.Screen name="compose" />
+          <ExperimentalStack.Screen name="watch/[id]" />
+          <ExperimentalStack.Screen name="video-upload" />
           <ExperimentalStack.Screen name="p/[id]/reposts" />
           <ExperimentalStack.Screen name="p/[id]/boost" />
         </ExperimentalStack>
@@ -196,7 +213,7 @@ export default function AppLayout() {
   // sheets and bloom's native portal outlet render their content above this
   // route, so anything mounted at this depth is invisible to them.
   return (
-    <>
+    <WatchPlaybackProvider pathname={pathname}>
       {/* Connection loss shows as a Bloom toast — see @oxy.so/bloom/connection-status.
           It replaced an app-local banner that pushed the whole screen down. */}
       <ConnectionStatusToasts />
@@ -212,11 +229,11 @@ export default function AppLayout() {
           presentation="framed"
           drawer="reveal"
           sidebar={sidebar}
-          // The sidebar's compose row and the bar's FAB: the composer page.
+          // The bottom bar's icon-only action opens the same composer page as the sidebar.
           primaryAction={{
-            icon: RiQuillPenLine,
-            accessibilityLabel: t('sidebar.compose'),
-            onPress: () => selectTab('write'),
+            icon: composeAction.icon,
+            accessibilityLabel: composeAction.label,
+            onPress: composeAction.onPress,
           }}
           header={null}
           gutter={8}
@@ -238,7 +255,7 @@ export default function AppLayout() {
                 }
               : undefined,
             revealPanel: deckOpen ? deckRevealPanel : undefined,
-            trailingAction: deckOpen ? <DeckAddPanel /> : undefined,
+            trailingAction: deckOpen ? toElement(DeckAddPanel()) : undefined,
             widths: Object.fromEntries(
               Object.entries(deckPanels).map(([id, panel]) => [id, panel.width]),
             ),
@@ -263,7 +280,7 @@ export default function AppLayout() {
                   // including the Deck entry link that opens the home route.
                   keepMounted: true,
                   bottomBar: bottomContent === 'sign-in' ? <SignInBanner /> : undefined,
-                  width: deckOpen ? 390 : onVideosRoute ? 978 : 620,
+                  width: deckOpen ? 390 : videoEngagementOpen ? 978 : 620,
                   minWidth: deckOpen ? 390 : 0,
                   maxWidth: deckOpen ? 390 : undefined,
                   resizable: false,
@@ -284,7 +301,8 @@ export default function AppLayout() {
               {
                 id: 'context',
                 role: 'context',
-                visible: !deckOpen && !onVideosRoute,
+                visible: !deckOpen && !videoEngagementOpen,
+                keepMounted: onVideosRoute,
                 errorBoundary: { onError: reportBoundaryError },
                 sticky: true,
                 width: 350,
@@ -292,7 +310,16 @@ export default function AppLayout() {
                 appearance: 'plain',
                 chrome: 'none',
                 scroll: 'content',
-                content: <RightBar />,
+                content:
+                  onWatchRoute || onVideosRoute ? (
+                    <Suspense fallback={null}>
+                      {onWatchRoute ? <WatchVideoRail /> : <VideoSuggestions />}
+                    </Suspense>
+                  ) : (
+                    <WatchBrowseRail>
+                      <RightBar />
+                    </WatchBrowseRail>
+                  ),
               },
               ...deckOrder
                 .filter((id) => deckPanels[id])
@@ -368,6 +395,6 @@ export default function AppLayout() {
       <BootMilestone name="route-mounted" />
       <WelcomeRedirectGate />
       {Platform.OS === 'web' && <KeyboardShortcutsHost />}
-    </>
+    </WatchPlaybackProvider>
   );
 }

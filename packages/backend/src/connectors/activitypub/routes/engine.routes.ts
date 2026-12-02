@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import { type Request, Router } from 'express';
 import { authorsMayFederate } from '../../../services/posts/access/postPublicationPolicy';
 import rateLimit from 'express-rate-limit';
 import type { User } from '@oxy.so/core';
@@ -17,8 +17,13 @@ import { getPublicKey } from '../crypto';
 import { buildLocalActorObject, loadProfileBanner } from '../actorObject';
 import { actorService } from '../actor.service';
 import { inboxProcessingService } from '../inbox.service';
-import { enqueueInboxActivity } from '../../../queue/producers';
+import { buildInboundSignaturePolicy } from '../inboundSignaturePolicy';
+import { answerRefusedDeliveries, enqueueInboxDelivery } from '../../../queue/inboxBackpressure';
 import { webfingerCacheKey } from '../webfingerCache';
+import { withWebfingerAliasDomains } from '../webfingerAliasDomains';
+import { withWebfingerHandleDomain } from '../webfingerHandleDomain';
+import { federationHandlePolicy } from '../federationHandleDomain';
+import { config } from '../../../config';
 import {
   FEDERATION_DOMAIN,
   FEDERATION_ENABLED,
@@ -32,6 +37,7 @@ import {
   getFediverseSharingStateByUsername,
 } from '../../../services/federation/fediverseSharing';
 import { isErasedActorHandle } from '../../../services/accounts/accountErasure/erasedAccounts';
+import { instanceActorPageRedirect } from './instanceActorPage';
 
 /**
  * Mention's binding of the shared `@oxy.so/federation` webfinger + actor + inbox
@@ -112,49 +118,63 @@ async function resolvePublicFederatingUser(username: string) {
   return profile.allowed && publish ? user : null;
 }
 
-/** WebFinger + host-meta discovery router. */
-export const webfingerRouter = createWebfingerRouter({
-  domain: FEDERATION_DOMAIN,
-  federationEnabled: FEDERATION_ENABLED,
-  httpCacheTtlSeconds: 0,
-  urls: federationUrls,
-  resolveUser: resolvePublicFederatingUser,
-  consent: {
-    isSharingEnabledFromUser: (user) => isFediverseSharingEnabledFromUser(user),
-    getSharingStateByUsername: (username) => getFediverseSharingStateByUsername(username),
-  },
-  // An account Oxy told us was deleted answers 410, which is what makes Mastodon
-  // drop its copy (`services/accountErasure`, docs/account-erasure.md).
-  isActorGone: (username) => isErasedActorHandle(username),
-  cache: {
-    get: async (username) => {
-      if (!(await resolvePublicFederatingUser(username))) return null;
-      const redis = getRedisClient();
-      if (!redis?.isReady) return null;
-      try {
-        const cached = await redis.get(webfingerCacheKey(username));
-        if (!cached) return null;
-        // Keep authority errors outside the Redis fail-soft block below.
-        return JSON.parse(cached) as WebfingerJrd;
-      } catch {
-        // Redis unavailable / malformed entry — treat as a cache miss.
-        return null;
-      }
-    },
-    set: (username, jrd) => {
-      const redis = getRedisClient();
-      if (redis?.isReady) {
-        redis
-          .setEx(webfingerCacheKey(username), WEBFINGER_CACHE_TTL, JSON.stringify(jrd))
-          .catch(() => {});
-      }
-    },
-  },
-  logger: { error: (message, detail) => logger.error(message, detail) },
-});
+/**
+ * WebFinger + host-meta discovery router. It also answers `acct:` resources on the
+ * web alias hosts (`mention.org`) with the SAME JRD as the federation domain's:
+ * subject and links stay on FEDERATION_DOMAIN (`webfingerAliasDomains.ts`).
+ *
+ * An account switched to the handle domain (`FEDERATION_HANDLE_DOMAIN`, off by
+ * default) answers with its handle there instead, its actor id unchanged
+ * (`webfingerHandleDomain.ts`). The rewrite happens after the cache below, which
+ * keeps holding the engine's own answer.
+ */
+export const webfingerRouter = withWebfingerHandleDomain(
+  withWebfingerAliasDomains(
+    createWebfingerRouter({
+      domain: FEDERATION_DOMAIN,
+      federationEnabled: FEDERATION_ENABLED,
+      httpCacheTtlSeconds: 0,
+      urls: federationUrls,
+      resolveUser: resolvePublicFederatingUser,
+      consent: {
+        isSharingEnabledFromUser: (user) => isFediverseSharingEnabledFromUser(user),
+        getSharingStateByUsername: (username) => getFediverseSharingStateByUsername(username),
+      },
+      // An account Oxy told us was deleted answers 410, which is what makes Mastodon
+      // drop its copy (`services/accountErasure`, docs/account-erasure.md).
+      isActorGone: (username) => isErasedActorHandle(username),
+      cache: {
+        get: async (username) => {
+          if (!(await resolvePublicFederatingUser(username))) return null;
+          const redis = getRedisClient();
+          if (!redis?.isReady) return null;
+          try {
+            const cached = await redis.get(webfingerCacheKey(username));
+            if (!cached) return null;
+            // Keep authority errors outside the Redis fail-soft block below.
+            return JSON.parse(cached) as WebfingerJrd;
+          } catch {
+            // Redis unavailable / malformed entry — treat as a cache miss.
+            return null;
+          }
+        },
+        set: (username, jrd) => {
+          const redis = getRedisClient();
+          if (redis?.isReady) {
+            redis
+              .setEx(webfingerCacheKey(username), WEBFINGER_CACHE_TTL, JSON.stringify(jrd))
+              .catch(() => {});
+          }
+        },
+      },
+      logger: { error: (message, detail) => logger.error(message, detail) },
+    }),
+    { domain: FEDERATION_DOMAIN, aliasDomains: config.federation.webfingerAliasDomains },
+  ),
+  { policy: federationHandlePolicy, urls: federationUrls, webOrigin: config.web.origin },
+);
 
-/** Actor GET + inbox POST + followers/following router. */
-export const actorRouter = createActorRouter({
+const engineActorRouter = createActorRouter({
   domain: FEDERATION_DOMAIN,
   federationEnabled: FEDERATION_ENABLED,
   httpCacheTtlSeconds: 0,
@@ -177,9 +197,28 @@ export const actorRouter = createActorRouter({
     // origin Host to api.mention.earth while Mastodon signs over mention.earth
     // (forwarded in X-Forwarded-Host). Reconstruct the signed `host` line from it.
     trustForwardedHost: true,
-    enqueueInboxActivity: (job) => enqueueInboxActivity(job),
-    processInboxActivity: (activity, verifiedActorUri) =>
-      inboxProcessingService.processInboxActivity(activity, verifiedActorUri),
+    // What a signature must cover (`FEDERATION_SIGNATURE_POLICY`). The hosts
+    // are the ones this service takes deliveries on: every actor document
+    // advertises its inboxes on the federation domain, and the API host serves
+    // the same `/ap` routes directly.
+    signaturePolicy: buildInboundSignaturePolicy({
+      mode: config.federation.signaturePolicy,
+      expectedHosts: [
+        config.federation.domain,
+        config.federation.actorDomain,
+        new URL(config.web.apiOrigin).host,
+      ],
+    }),
+    enqueueInboxActivity: (job) => enqueueInboxDelivery(job),
+    // The path with no queue: a `Delete` that cannot be applied yet is retried
+    // here instead of being lost (`queue/inboxInline`). Loaded on use, so the
+    // router does not pull the queue and database layers in with it.
+    processInboxActivity: async (activity, verifiedActorUri) => {
+      const { processInboxInline } = await import('../../../queue/inboxInline.js');
+      await processInboxInline({ activity, verifiedActorUri }, (job) =>
+        inboxProcessingService.processInboxActivity(job.activity, job.verifiedActorUri),
+      );
+    },
   },
   fetchFollowPage,
   // A community's moderators — its active members, as Oxy publishes them — for
@@ -195,3 +234,15 @@ export const actorRouter = createActorRouter({
       detail === undefined ? logger.error(message) : logger.error(message, detail),
   },
 });
+
+/** Actor GET + inbox POST + followers/following router. */
+export const actorRouter = Router()
+  .get(
+    '/users/:username',
+    instanceActorPageRedirect({
+      federationEnabled: FEDERATION_ENABLED,
+      wantsActivityPub: (accept) => isActivityPubAccept(accept),
+      homeUrl: `${config.web.origin}/`,
+    }),
+  )
+  .use(answerRefusedDeliveries, engineActorRouter);

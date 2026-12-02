@@ -13,6 +13,7 @@ import type { AuthorFeedFilter } from '@mention/shared-types';
 /** How a trend's posts are ordered: newest first, or ranked by engagement. */
 export type TrendSort = 'latest' | 'top';
 import { getDiscoveryGateSelection, getPhase2bSignalSelection } from '../../../config';
+import { WEIGHTED_TOPIC_AFFINITY } from '../../../services/feed/ranking/signalContext';
 import type { FeedDefinition, ModuleRef } from '../engine/types';
 
 function enabled(module: string, params?: Record<string, unknown>): ModuleRef {
@@ -38,7 +39,7 @@ const ALL_RANKING_SIGNALS: ModuleRef[] = [
  *
  * Env values:
  * - unset / `default` / `on` → the conservative default subset below
- * - `off` / `false` / `0` → no Phase 2b signals (legacy ranking)
+ * - `off` / `false` / `0` → no Phase 2b signals
  * - comma-separated ids → explicit subset (e.g. `penalizeSeen,socialProof`)
  *
  * PHASE 5 — the default subset activates the useful, conservative, bounded
@@ -112,9 +113,9 @@ export function resolvePhase2bSignals(): ModuleRef[] {
   return parsePhase2bSignalIds().map((id) => enabled(id));
 }
 
-/** Preset ranking signals = always-on catalog + env-gated Phase 2b subset. */
+/** Ranking signals shared by the personalized For You and Videos presets. */
 function buildPresetRankingSignals(): ModuleRef[] {
-  return [...ALL_RANKING_SIGNALS, ...resolvePhase2bSignals()];
+  return [...ALL_RANKING_SIGNALS, ...resolvePhase2bSignals(), enabled(WEIGHTED_TOPIC_AFFINITY)];
 }
 
 /**
@@ -292,6 +293,7 @@ export const forYouDefinition: FeedDefinition = {
     // (following/affinity/lists) content keeps a floor. On a thin follow graph the
     // cap is unmet and discovery backfills; `neverBlank` + popular fallback intact.
     maxDiscoveryShare: MtnConfig.feed.forYou.maxDiscoveryShare,
+    recommendation: {},
   },
 };
 
@@ -372,6 +374,7 @@ export const exploreDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: { variedForEveryone: true },
   },
 };
 
@@ -405,6 +408,7 @@ export const videosDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: {},
   },
 };
 
@@ -427,6 +431,7 @@ export const mediaDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: {},
   },
 };
 
@@ -448,6 +453,7 @@ export const trendingDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
+    recommendation: { variedForEveryone: true },
   },
 };
 
@@ -489,6 +495,7 @@ export const friendsPopularDefinition: FeedDefinition = {
     hydrateMaxDepth: 1,
     threadGrouping: true,
     replyContext: false,
+    recommendation: {},
   },
 };
 

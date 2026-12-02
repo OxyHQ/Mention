@@ -21,8 +21,9 @@ export function viewerCacheId(viewerId: ViewerId): string {
 
 /**
  * Mention-owned data that is identical for every caller. Canonical Oxy identity
- * objects are intentionally not duplicated here: callers must use
- * `@oxy.so/services`' `queryKeys.users.*` for those public identity records only.
+ * objects are intentionally not duplicated here: they live in `@oxy.so/services`'
+ * `User` (the account's bloom-data store), read with its `useUserById` or
+ * `useEntity(User, id)` and written through `lib/actorCache`.
  */
 export const publicQueryKeys = {
   commerceProducts: (query: string) => [...PUBLIC_ROOT, 'commerce-products', query] as const,
@@ -47,6 +48,8 @@ export const publicQueryKeys = {
   profileLinkMentions: (urls: readonly string[]) =>
     [...PUBLIC_ROOT, 'profile-link-mentions', [...urls].sort().join('\n')] as const,
   marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
+  /** What earns reputation: Oxy's public `GET /reputation/rules`, the same for everyone. */
+  reputationRules: () => [...PUBLIC_ROOT, 'reputation-rules'] as const,
   /**
    * One post's correction trail. Public because the endpoint is: a publication's
    * corrections are addressed to whoever read the post, so the answer does not
@@ -65,6 +68,8 @@ export const publicQueryKeys = {
    * of it is a separate, viewer-scoped key.
    */
   topicCatalogue: (query: string) => [...PUBLIC_ROOT, 'topic-catalogue', query] as const,
+  /** What the shared catalogue has learned is related to one topic; the same for every reader. */
+  topicRelated: (slug: string) => [...PUBLIC_ROOT, 'topic-related', slug] as const,
   trendingHistory: () => [...PUBLIC_ROOT, 'trending-history'] as const,
   /**
    * The generated summary of one trend, keyed by its TERM (the stable identity)
@@ -136,6 +141,19 @@ export const viewerQueryKeys = {
     ['mention', 'viewer', viewerCacheId(viewerId), 'minimal-profile', handle] as const,
   postAccess: (viewerId: ViewerId, postId: string) =>
     ['mention', 'viewer', viewerCacheId(viewerId), 'post-access', postId] as const,
+  watchVideo: (viewerId: ViewerId, postId: string, language?: string) =>
+    [...viewerQueryKeys.all(viewerId), 'watch-video', postId, language ?? null] as const,
+  watchCatalog: (viewerId: ViewerId, language: string) =>
+    [...viewerQueryKeys.all(viewerId), 'watch-catalog', language] as const,
+  watchClips: (viewerId: ViewerId, language: string) =>
+    [...viewerQueryKeys.all(viewerId), 'watch-clips', language] as const,
+  videoSuggestions: (viewerId: ViewerId, postId: string | undefined, language?: string) =>
+    [
+      ...viewerQueryKeys.all(viewerId),
+      'video-suggestions',
+      postId ?? null,
+      language ?? null,
+    ] as const,
   composeMedia: (
     viewerId: ViewerId,
     privateReady: boolean,
@@ -271,6 +289,12 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.communityNotesRoot(viewerId), 'written'] as const,
   communityNotesRated: (viewerId: ViewerId) =>
     [...viewerQueryKeys.communityNotesRoot(viewerId), 'rated'] as const,
+  /** Whether "show less like this" is offered to this viewer. */
+  lessLikeThisAvailability: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'less-like-this', 'availability'] as const,
+  /** The posts this viewer asked to see less of. */
+  lessLikeThisList: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'less-like-this', 'mine'] as const,
   feedsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'feeds'] as const,
   /**
    * One `<Feed>`'s loaded pages (`hooks/useFeedQuery`): a feed type, the
@@ -610,6 +634,9 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'recommendations', 'infinite', excludeTypesCsv] as const,
   newestUsers: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'newest-users'] as const,
   viewerFollowing: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'following'] as const,
+  /** The profiles of a few of the accounts the viewer follows (the video tab's faces). */
+  followingProfiles: (viewerId: ViewerId, ids: readonly string[]) =>
+    [...viewerQueryKeys.viewerFollowing(viewerId), 'profiles', ids.join(',')] as const,
   postActivity: (viewerId: ViewerId, userId: string | null | undefined) =>
     [...viewerQueryKeys.all(viewerId), 'post-activity', userId ?? ''] as const,
   /** Syra podcast shows the viewer is subscribed to (the podcast card's save button). */
@@ -617,6 +644,9 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'syra-podcast-subscriptions'] as const,
   federatedProfile: (viewerId: ViewerId, handle: string) =>
     [...viewerQueryKeys.all(viewerId), 'federated-profile', handle] as const,
+  /** A handle Oxy answered under another username, which the SDK's index cannot find. */
+  renamedProfile: (viewerId: ViewerId, handle: string) =>
+    [...viewerQueryKeys.all(viewerId), 'renamed-profile', handle] as const,
   liveUsers: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'live-users'] as const,
   profileMediaSearch: (viewerId: ViewerId, type: string, query: string) =>
     [...viewerQueryKeys.all(viewerId), 'profile-media-search', type, query] as const,

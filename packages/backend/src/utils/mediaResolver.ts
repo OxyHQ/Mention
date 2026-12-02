@@ -87,6 +87,11 @@ export interface ResolvedMedia {
 
 /** Backend route that proxies remote media through our own origin. */
 const MEDIA_PROXY_PATH = '/media/proxy';
+/**
+ * The query of a proxy URL whose media is streamed and never queued for a copy.
+ * Unsigned: asking for it costs nothing and only spares a write.
+ */
+export const MEDIA_PROXY_UNCACHED = { param: 'cache', value: 'none' } as const;
 /** Backend route that extracts a poster frame for remote videos. */
 const MEDIA_POSTER_PATH = '/media/poster';
 
@@ -294,6 +299,17 @@ export function resolveAvatarUrl(ref?: string | null): string | undefined {
     );
     return ref;
   }
+}
+
+/**
+ * The picture of somebody who only appears in a list read from another network
+ * (`connectors/originEngagement`): served through `/media/proxy`, which hides the
+ * reader from the remote server, and never queued for a copy
+ * ({@link MEDIA_PROXY_UNCACHED}), so showing a list writes nothing.
+ */
+export function resolveUncachedAvatarUrl(url: string): string | undefined {
+  if (!isAbsoluteHttpUrl(url)) return undefined;
+  return `${buildProxyUrl(MEDIA_PROXY_PATH, url)}&${MEDIA_PROXY_UNCACHED.param}=${MEDIA_PROXY_UNCACHED.value}`;
 }
 
 /**

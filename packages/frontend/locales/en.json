@@ -714,7 +714,14 @@
       "loadError": "Couldn't load this list",
       "loadErrorMessage": "Check your connection and try again.",
       "noReposts": "No reposts yet",
-      "noLikes": "No likes yet"
+      "noLikes": "No likes yet",
+      "originPartial": "This network doesn't share the full list, so some people may be missing.",
+      "originUnavailable": "Couldn't load people from other networks.",
+      "originTruncated": "Only some of the people are shown.",
+      "originNotShared": "List not available",
+      "openFailed": "Couldn't open this profile",
+      "originNoneShown": "Nobody to show",
+      "originFiltered": "Some people aren't shown to you."
     },
     "pinned": "Pinned",
     "replyingTo": "Replying to",
@@ -752,7 +759,8 @@
       "label": "Job"
     },
     "inCommunity": "in !{{handle}}",
-    "sources": "Sources"
+    "sources": "Sources",
+    "imageWithoutAlt": "Image"
   },
   "navigation": {
     "menu": "Navigation menu",
@@ -948,9 +956,6 @@
     "communityLabel": "Community",
     "memorial": "In memoriam",
     "locked": "Approves followers",
-    "fields": {
-      "verified": "Verified"
-    },
     "activity": "Activity",
     "followedBy": {
       "one": "Followed by {{name1}}",
@@ -1024,6 +1029,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "No matching organizations",
       "add": "Add experience",
       "edit": "Edit experience",
       "editRole": "Edit {{title}}",
@@ -1102,11 +1108,11 @@
       "details": "Account details",
       "connectedVia": "Connected via",
       "dateJoined": "Date joined",
-      "since": "Since {{date}}",
       "usernameChanges": "Username changes",
-      "verification": "Verification",
-      "verifiedAccount": "Verified account",
-      "website": "Website"
+      "website": "Website",
+      "trust": "Trust",
+      "trustScore": "Trust score",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Who May Know"
@@ -1207,6 +1213,8 @@
       "searchEnginesDesc": "Let search engines like Google show your profile and posts in their results. When this is off, they stay public on Mention.",
       "showLikes": "Show my likes on my profile",
       "showLikesDesc": "Show the posts you have liked in a Likes tab on your profile. Your like still appears on each post you like.",
+      "showInTrends": "Appear in trends",
+      "showInTrendsDesc": "Let your account show up in the trends when many people are mentioning it. Private accounts and accounts under 18 never do.",
       "allowTags": "Allow tags",
       "allowTagsDesc": "Let others tag you in posts",
       "allowMentions": "Allow mentions",
@@ -1645,6 +1653,7 @@
     }
   },
   "sidebar": {
+    "watch": "Watch",
     "home": "Home",
     "profile": "Profile",
     "explore": "Explore",
@@ -1673,6 +1682,7 @@
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "No participants yet",
     "title": "Live Rooms",
     "createRoom": "Create Room",
     "signInRequired": "Sign in to join live rooms",
@@ -2154,6 +2164,11 @@
       "threshold": "Threshold",
       "signInRequired": "Sign in to tune your For You feed",
       "signInRequiredDesc": "Adjust which quality, engagement, and content filters shape your discovery feed.",
+      "lessLikeThis": {
+        "title": "Posts you asked to see less of",
+        "unavailable": "This post is no longer available",
+        "loadFailed": "Could not load them"
+      },
       "categories": {
         "quality": "Quality",
         "engagement": "Engagement",
@@ -2216,6 +2231,8 @@
     "thankYou": "Thank you for helping keep our community safe."
   },
   "widgets": {
+    "emptyTrends": "No trending topics right now",
+    "emptyRooms": "No live rooms right now",
     "notifications": "Notifications Widget",
     "savedPosts": "Saved Posts Widget",
     "profileStats": "Profile Stats Widget",
@@ -2391,6 +2408,12 @@
     "deletePost": "Delete post",
     "deleteConfirmMessage": "Are you sure you want to delete this post? This action cannot be undone.",
     "cancel": "Cancel",
+    "lessLikeThis": "Show less like this",
+    "lessLikeThisDone": "Got it. Thanks for telling us.",
+    "lessLikeThisUndo": "Undo",
+    "lessLikeThisUndone": "Undone. The post returns when the feed refreshes.",
+    "lessLikeThisFailed": "Could not save that. Try again.",
+    "lessLikeThisUndoFailed": "Could not undo that. Try again.",
     "reportPost": "Report post",
     "copyLink": "Copy link",
     "muteUser": "Mute @{{username}}",
@@ -2696,6 +2719,7 @@
     "moreCollectionProducts": "Load more · {{title}}"
   },
   "memberships": {
+    "noReports": "No reports yet",
     "benefitRead": "Read member content",
     "benefitDiscuss": "Participate in discussions",
     "benefitVote": "Vote in polls",
@@ -2783,6 +2807,11 @@
     "empty": "No communities yet."
   },
   "videos": {
+    "browse": "Explore videos",
+    "browseAll": "All",
+    "clips": "Clips",
+    "openClips": "Open clips",
+    "reel": "Video",
     "addThought": "Add a thought…",
     "unavailable": "Video unavailable",
     "shared_a_post": "shared a post",
@@ -2801,6 +2830,23 @@
     "original_audio": "Original audio",
     "previous": "Previous video",
     "next": "Next video",
+    "upload": "Upload video",
+    "uploadTitle": "Video title",
+    "uploadDescription": "Description",
+    "chooseFile": "Choose video file",
+    "replaceFile": "Change video file",
+    "publish": "Publish video",
+    "noSuggestions": "No horizontal videos to suggest yet.",
+    "playbackPosition": "Playback position",
+    "playbackSpeed": "Playback speed: {{rate}}×",
+    "backTenSeconds": "Back 10 seconds",
+    "forwardTenSeconds": "Forward 10 seconds",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "fullscreen": "Full screen",
+    "viewCount_one": "{{formattedCount}} view",
+    "viewCount_other": "{{formattedCount}} views",
+    "suggestions": "Suggested videos",
     "replies": "Replies",
     "addComment": "Add a comment...",
     "like": "Like",
@@ -2970,7 +3016,6 @@
     "external": {
       "follow": "Follow",
       "following": "Following",
-      "requested": "Requested",
       "followFailed": "Could not follow this account"
     },
     "error": {
@@ -3039,6 +3084,10 @@
       "daysAgo": "{{count}}d"
     },
     "peopleCount": "{{formatted}} people",
+    "person": {
+      "kind": "Person",
+      "mentionedBy": "Mentioned by {{formatted}} people"
+    },
     "postCount": "{{formatted}} posts",
     "category": {
       "news": "News",
@@ -3510,7 +3559,8 @@
       "withOxy": "Sign In with Oxy"
     },
     "banner": {
-      "signIn": "Sign In",
+      "createAccount": "Create account",
+      "signIn": "Sign in",
       "title": "Don’t miss what’s happening",
       "subtitle": "People on Mention are the first to know."
     }
@@ -3564,6 +3614,19 @@
     "empty": {
       "title": "No private mentions yet",
       "subtitle": "Posts only you and the people mentioned can see will appear here. Start one from the composer by choosing \"Private mention\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Trust badge",
+      "thisAccount": "This account has earned {{score}}% trust.",
+      "meaning": "The badge shows reputation an account has earned: by being endorsed by people who are trusted, by being a verified real person, and by helping moderate.",
+      "scale": "The badge shows a percentage from 1% to 100%, earned through reputation. The higher it is, the bluer the badge.",
+      "notForSale": "Nobody can buy this badge or be given it. It is not for sale and staff cannot award it. It only reflects reputation that was earned.",
+      "noBadge": "No badge means no reputation yet. It is not a sign of bad standing.",
+      "yourScore": "To read your own score, look at the badge beside your name on your profile, or open Trust under About. It rises as you earn reputation.",
+      "earnTitle": "What earns reputation",
+      "done": "Got it"
     }
   }
 }

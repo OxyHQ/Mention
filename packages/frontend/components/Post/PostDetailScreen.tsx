@@ -14,7 +14,7 @@ import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiEqualizerLine } from '@oxy.so/bloom/icons/RiEqualizerLine';
 import { useRouter } from '@/lib/navigation/router';
 import { usePostReadAccess } from '@/hooks/usePostReadAccess';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import Feed from '@/components/Feed/Feed';
@@ -35,7 +35,7 @@ import {
   usePostSelector,
 } from '@/stores/postsStore';
 import { presentSheet } from '@/utils/sheet';
-import ReplyPreferencesSheet from '@/components/ReplyPreferencesSheet';
+import { ReplyPreferencesSheet } from '@/components/ReplyPreferencesSheet.bloom';
 import type { FeedType, HydratedPost, Reply, FeedRepost as Boost } from '@mention/shared-types';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -45,12 +45,14 @@ import { feedService } from '@/services/feedService';
 import { socketService } from '@/services/socketService';
 import { SEO } from '@/components/SEO';
 import { WEB_BASE_URL } from '@/config';
-import { readServerSEO } from '@/lib/seoHandoff';
+import { readServerSEO, serverDocumentPathIs } from '@/lib/seoHandoff';
 import { isPrivateMention, postAcceptsReplies } from '@/utils/postReplies';
+import { isPostWarned } from '@/utils/postWarning';
 import { Admonition } from '@oxy.so/bloom/admonition';
-import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice';
+import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice.bloom';
 import { createLogger } from '@oxy.so/core/logger';
 import { getFollowingCachedPost } from '@/modules/mention-widgets';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type PostDetailEntity = HydratedPost | Reply | Boost;
 
@@ -58,6 +60,10 @@ const postDetailLogger = createLogger('PostDetail');
 
 /** Breathing room (px) below the last reply, before the pinned composer / screen edge. */
 const FEED_BOTTOM_PADDING = 16;
+
+/** The thread continuation trigger's roomier padding on native; the web keeps Bloom's. */
+const continuationTriggerStyle =
+  Platform.OS === 'web' ? undefined : { paddingHorizontal: 12, paddingVertical: 12 };
 
 interface PostDetailScreenProps {
   postId: string;
@@ -205,7 +211,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
   const feedContentStyle = useMemo(() => ({ paddingBottom: FEED_BOTTOM_PADDING }), []);
 
   const openReplyPreferences = useCallback(() => {
-    void presentSheet(() => <ReplyPreferencesSheet />);
+    void presentSheet(() => toElement(ReplyPreferencesSheet()));
   }, []);
 
   const handleOpenReply = useCallback(() => {
@@ -440,11 +446,15 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         ('status' in post.metadata &&
           post.metadata.status &&
           post.metadata.status !== 'published') ||
-        post.metadata?.isSensitive ||
-        post.metadata?.spoilerText),
+        isPostWarned(post)),
   );
-  const authoritativeSEO =
-    initialSEO?.url === postUrl && !locallyRestricted ? initialSEO : undefined;
+  // The server's document describes this post when its canonical is this post,
+  // or — for a federated copy, whose canonical is its origin's page — when the
+  // document was served for this post's own path.
+  const describesThisPost =
+    initialSEO !== undefined &&
+    (initialSEO.url === postUrl || serverDocumentPathIs(initialSEO, `/p/${String(id)}`));
+  const authoritativeSEO = describesThisPost && !locallyRestricted ? initialSEO : undefined;
   const postAuthor = post?.user?.name?.displayName || t('common.someone');
   const postTitle =
     authoritativeSEO?.title ||
@@ -463,7 +473,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
     const hasContinuations = continuations.length > 0;
     return (
       <View>
-        <RestrictedPostNotice status={post.metadata?.status} />
+        {toElement(RestrictedPostNotice({ status: post.metadata?.status }))}
         {/* A private mention says who can see it before anything else in the
             thread; replies here stay inside the conversation (server-enforced). */}
         {isPrivateMention(post) ? (
@@ -511,14 +521,14 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
             value={continuationsExpanded ? 'continuations' : undefined}
             onValueChange={(value) => setCollapsedThreadId(value ? null : id)}
           >
-            <AccordionItem value="continuations" className="border-0">
-              <AccordionTrigger className="px-3 py-3" textStyle={{ fontSize: 13 }}>
+            <AccordionItem value="continuations">
+              <AccordionTrigger style={continuationTriggerStyle} textStyle={{ fontSize: 13 }}>
                 {t('post.threadContinuation', {
                   defaultValue: 'Thread continuation ({{count}})',
                   count: continuations.length,
                 })}
               </AccordionTrigger>
-              <AccordionContent contentClassName="p-0">
+              <AccordionContent>
                 {continuations.map((continuation, index) => {
                   const isLast = index === continuations.length - 1;
                   return (
@@ -601,13 +611,15 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         bottomBarPlacement="overlay"
         bottomBarKeyboardBehavior="follow"
       >
-        <EmptyState
-          error={{
-            title: t('safety.contentUnavailable'),
-            message: t('safety.retryDescription'),
-            onRetry: access.retry,
-          }}
-        />
+        {toElement(
+          EmptyState({
+            error: {
+              title: t('safety.contentUnavailable'),
+              message: t('safety.retryDescription'),
+              onRetry: access.retry,
+            },
+          }),
+        )}
       </Screen>
     );
   }
@@ -667,6 +679,9 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         type="article"
         ready={Boolean(post)}
         robots={authoritativeSEO?.robots || 'noindex,nofollow'}
+        canonical={
+          authoritativeSEO && authoritativeSEO.url !== postUrl ? authoritativeSEO.url : undefined
+        }
         jsonLd={authoritativeSEO?.jsonLd}
         author={postAuthor}
         publishedTime={post && 'metadata' in post ? post.metadata?.createdAt : undefined}

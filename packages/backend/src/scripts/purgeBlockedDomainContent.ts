@@ -49,9 +49,10 @@
  *     ({@link materializeEngagementTombstone}), so the local author's like count
  *     drops in lockstep instead of being left permanently inflated by engagement
  *     from an instance we no longer accept.
- *   - A blocked actor's BOOST of a surviving local post is deleted with the same
- *     guarded `stats.boostsCount` / `stats.federatedBoostsCount` decrements the
- *     live `Undo(Announce)` path performs.
+ *   - A blocked actor's BOOST of a surviving local post, and its REPLY to one, is
+ *     deleted through the same owner as every other post delete
+ *     (`db/posts/postCounters`), which takes it off that post's counters in the
+ *     same transaction.
  *   - A local post whose THREAD ROOT was removed is KEPT, `threadId` left
  *     dangling — the same reasoning as a reply, and `buildContext` simply emits a
  *     thread id that resolves to nothing.
@@ -63,11 +64,6 @@
  *     A report asking for this content to be removed is satisfied by removing it,
  *     and one left behind names an id no moderation surface can load. Rows about
  *     the ACTOR are retained, which is consistent: the identity survives too.
- *   - `stats.commentsCount` on a surviving post whose reply we removed is
- *     deliberately NOT adjusted. Mention's own `deletePost` does not adjust it
- *     either, so a reply count can already exceed the replies on screen; making
- *     this script the only writer of a counter nothing else maintains would put
- *     it in a state no other code path can produce. Reported, not silently fixed.
  *
  * THE OXY IDENTITY IS RETAINED
  *   Deleting the Oxy `User` behind a federated actor would claim the account is
@@ -95,6 +91,11 @@
  *                       blocked. Cached BYTES in our S3 are deleted before the
  *                       row, so a purge never orphans an object it can no longer
  *                       name.
+ *   (after 1–3)       — the removed media leaves Cloudflare's edge on both API
+ *                       hosts: each removed remote URL off the domain by its own
+ *                       cache tag, sent 100 to a call as they gather, and each
+ *                       domain by one tag at the end (`services/media/mediaEdgePurge.ts`).
+ *                       Queued, never awaited past the queue; never fails the run.
  *   4. `anchors`      — the `FederatedActor` rows themselves, LAST. An anchor is
  *                       the only record a re-run can find an actor by, so it
  *                       outlives every step that can fail; and by running after
@@ -104,7 +105,8 @@
  *
  * SAFETY
  *   - `DRY_RUN=1` is fully supported and writes NOTHING: every destructive step
- *     funnels through {@link countOrDelete}, which counts instead.
+ *     funnels through {@link countOrDelete}, which counts instead; the posts
+ *     themselves are counted from the rows the batch captured.
  *   - A mutating run requires `CONFIRM_ADMIN_MUTATION=purgeBlockedDomainContent`.
  *   - Bounded batches throughout; never one unbounded `deleteMany` over the
  *     corpus.
@@ -162,11 +164,12 @@ import { bookmarks, entityFollows, likes, postSubscriptions } from '../db/schema
 import { notifications, notificationsAboutPosts } from '../db/schema/discovery';
 import { posts } from '../db/schema/posts';
 import {
-  postAuthorships,
-  postMedia,
-  postMentions,
-  postRecentRepliers,
-} from '../db/schema/postContent';
+  deletePostRows,
+  inPostRemovalTransaction,
+  repliedPostId,
+  repostedPostId,
+} from '../db/posts/postCounters';
+import { postAuthorships, postMentions, postRecentRepliers } from '../db/schema/postContent';
 import { polls } from '../db/schema/polls';
 import { articles } from '../db/schema/articles';
 import { postgates, threadgates } from '../db/schema/gates';
@@ -197,11 +200,22 @@ import { canonicalFederationHost } from '@oxy.so/federation';
 import { getBlockedDomainPolicy } from '../connectors/activitypub/federationBlockPolicy';
 import { OWN_DOMAINS } from '../connectors/activitypub/ownDomain';
 import { materializeEngagementTombstone } from '../services/engagement/PostEngagementCommandService';
-import { deleteCachedMedia, isMediaCacheEnabled } from '../services/media/mediaCache/oxyMediaStore';
+import { releaseCacheFiles } from '../services/media/mediaCache/cacheFileGuard';
+import { isMediaCacheEnabled } from '../services/media/mediaCache/oxyMediaStore';
+import {
+  mediaEdgePurgeZoneIds,
+  planMediaEdgePurge,
+  purgeMediaEdge,
+  type MediaEdgePurgeInput,
+} from '../services/media/mediaEdgePurge';
+import { mediaPurgeTags } from '../services/media/mediaEdgeTags';
+import { CLOUDFLARE_PURGE_MAX_TAGS } from '../services/webshell/cloudflarePurgeClient';
+import { remoteMediaUrlsOfPosts } from '../db/posts/postMediaRemoteUrls';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
 import {
   DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
   assertActorAnchorSafeToDelete,
   assertPostsSafeToDelete,
   collectPostCascadeResidue,
@@ -261,6 +275,9 @@ export const CASCADED_POST_REFERENCES: readonly PostReferenceProbeName[] = [
   // counter anywhere but on the post that is being destroyed. The residue check
   // re-runs the probe afterwards, so the claim is verified rather than asserted.
   'post_corrections.post_id',
+  // Cascade with the post: a copy of the blocked origin's own totals, and what
+  // was judged and said about it.
+  ...POST_DESCRIPTION_REFERENCES,
 ];
 
 /** Cursor scope names — one resumable territory per phase. */
@@ -434,8 +451,10 @@ export interface PurgeCounts {
   /** Likes a blocked actor left on a SURVIVING post (counter-preserving teardown). */
   likesByBlockedActors: number;
   bookmarksByBlockedActors: number;
-  /** Surviving posts whose boost counters were repaired after a boost was removed. */
+  /** Removed boosts taken off a SURVIVING post's counters. */
   boostCountersRepaired: number;
+  /** Removed replies taken off a SURVIVING post's reply counter. */
+  replyCountersRepaired: number;
   /** `PostRecentReplier` projections deleted with their post. */
   recentReplierProjections: number;
   /** Surviving projections a blocked actor was pulled out of. */
@@ -484,6 +503,7 @@ const COUNT_KEYS: readonly (keyof PurgeCounts)[] = [
   'likesByBlockedActors',
   'bookmarksByBlockedActors',
   'boostCountersRepaired',
+  'replyCountersRepaired',
   'recentReplierProjections',
   'recentReplierEntriesPulled',
   'mentionsDelinked',
@@ -540,6 +560,16 @@ export interface PurgeReport {
   /** Per-domain breakdown, so a review can see which domain costs what. */
   byDomain: Map<string, PurgeCounts>;
   issues: RunIssues;
+  /**
+   * The federated media this run took (or, dry, would take) off Cloudflare's
+   * edge: cache tags, and Cloudflare calls queued for them (one per zone per 100
+   * tags). `refused` counts calls a full queue turned away. Not an issue the run
+   * fails on: a purge that is not made leaves the media to expire from the edge
+   * (a day, a poster a week), and its alarm fires (oxy-infra runbook 73).
+   */
+  edgePurge: { tags: number; calls: number; refused: number };
+  /** Tags gathered and not yet sent (see `purgeEdgeMedia`). */
+  edgePurgePending: Set<string>;
 }
 
 /** The per-domain bucket, created on first use. */
@@ -566,8 +596,9 @@ function record(report: PurgeReport, domain: string, key: keyof PurgeCounts, del
  *
  * This is the SINGLE place a row is removed, which is what makes the dry-run
  * guarantee checkable rather than a claim: no other code path in this module
- * calls `db.delete`, except the three repository functions that ARE one
- * (`deleteActorsByUris`, `deleteFollowsFor`, `deleteMediaCacheRowsByUrls`).
+ * calls `db.delete`, except the repository functions that ARE one
+ * (`deleteActorsByUris`, `deleteFollowsFor`, `deleteMediaCacheRowsByUrls`, and
+ * `deletePostRows`, which moves the counters with the posts).
  *
  * `returning` is what makes the live count real — a delete without it hands back
  * a driver result whose shape is the driver's business, and a wrong read of it
@@ -635,7 +666,9 @@ interface PostRow {
   id: string;
   type: string;
   oxyUserId: string | null;
-  boostOf: string | null;
+  repostOf: string | null;
+  isReply: boolean;
+  parentPostId: string | null;
   federationActivityId: string | null;
   federationUrl: string | null;
   federationActorUri: string | null;
@@ -647,7 +680,7 @@ interface PostRow {
  * The projection, as a drizzle select shape.
  *
  * `media` is NOT on it: media is a child TABLE (`post_media`), so the remote
- * URLs are a query — see {@link remoteMediaUrlsFor}. `post_media.remote_url`
+ * URLs are a query — see `remoteMediaUrlsOfPosts`. `post_media.remote_url`
  * keeps the origin URL after the media cache has rewritten `media_id` to an Oxy
  * file id.
  */
@@ -655,38 +688,15 @@ const POST_CASCADE_COLUMNS = {
   id: posts.id,
   type: posts.type,
   oxyUserId: posts.oxyUserId,
-  boostOf: posts.repostOf,
+  repostOf: posts.repostOf,
+  isReply: posts.isReply,
+  parentPostId: posts.parentPostId,
   federationActivityId: posts.federationActivityId,
   federationUrl: posts.federationUrl,
   federationActorUri: posts.federationActorUri,
   contentPollId: posts.contentPollId,
   contentArticleId: posts.contentArticleId,
 } as const;
-
-/**
- * Every remote media URL a batch of posts references.
- *
- * BOTH columns, because they hold the same URL at different points in the media
- * cache's life: `media_id` carries a raw remote URL until the cache rewrites it
- * to an Oxy file id, at which point the origin moves to `remote_url`. Reading
- * only the first would
- * find the bytes of posts the cache never got to and miss exactly the ones it
- * DID cache, which are the ones with bytes in our S3.
- */
-async function remoteMediaUrlsFor(postIds: readonly string[]): Promise<string[]> {
-  if (postIds.length === 0) return [];
-  const rows = await getDb()
-    .select({ mediaId: postMedia.mediaId, remoteUrl: postMedia.remoteUrl })
-    .from(postMedia)
-    .where(inArray(postMedia.postId, [...postIds]));
-
-  const urls = new Set<string>();
-  for (const row of rows) {
-    if (/^https?:\/\//i.test(row.mediaId)) urls.add(row.mediaId);
-    if (row.remoteUrl && /^https?:\/\//i.test(row.remoteUrl)) urls.add(row.remoteUrl);
-  }
-  return [...urls];
-}
 
 /** The AP uris a post is addressable by, for the deletion preflight. */
 function postUris(post: PostRow): string[] {
@@ -696,13 +706,82 @@ function postUris(post: PostRow): string[] {
 }
 
 /**
+ * Take removed media off Cloudflare's edge (`services/media/mediaEdgePurge.ts`),
+ * on both API hosts, once its rows are gone.
+ *
+ * The tags are GATHERED across the run and sent 100 at a time, the most one
+ * call carries, then the rest with the domains' own tags at the end
+ * ({@link flushEdgeMedia}). Batches are 200 URLs, so sending each batch's tags
+ * on its own would make up to 2 small calls per zone per batch, each outside the
+ * pacing of the others; gathered, a run's calls are paced as one and stay
+ * inside Free's tag-purge rate (`queue/constants.ts`).
+ *
+ * A dry run counts what it would queue. Never throws, and never fails the run: a
+ * purge that cannot be queued or made is logged and alarmed on by the purge
+ * itself, and the edge copy expires on its own.
+ */
+async function purgeEdgeMedia(
+  input: MediaEdgePurgeInput,
+  options: PurgeOptions,
+  report: PurgeReport,
+): Promise<void> {
+  for (const tag of mediaPurgeTags(input)) report.edgePurgePending.add(tag);
+  while (report.edgePurgePending.size >= CLOUDFLARE_PURGE_MAX_TAGS) {
+    const full = [...report.edgePurgePending].slice(0, CLOUDFLARE_PURGE_MAX_TAGS);
+    for (const tag of full) report.edgePurgePending.delete(tag);
+    await sendEdgeMedia({ tags: full }, options, report);
+  }
+}
+
+/** Send whatever the run gathered, with these domains' own tags. */
+async function flushEdgeMedia(
+  domains: readonly string[],
+  options: PurgeOptions,
+  report: PurgeReport,
+): Promise<void> {
+  const tags = [...report.edgePurgePending];
+  report.edgePurgePending.clear();
+  await sendEdgeMedia({ tags, domains }, options, report);
+}
+
+async function sendEdgeMedia(
+  input: MediaEdgePurgeInput,
+  options: PurgeOptions,
+  report: PurgeReport,
+): Promise<void> {
+  try {
+    const pacedFrom = report.edgePurge.calls / Math.max(1, mediaEdgePurgeZoneIds().length);
+    if (options.dryRun) {
+      const plan = planMediaEdgePurge(input, pacedFrom);
+      report.edgePurge.tags += plan.tags.length;
+      report.edgePurge.calls += plan.calls.length;
+      return;
+    }
+    const queued = await purgeMediaEdge(input, 'media_domain_block', {
+      priority: 'sweep',
+      pacedFrom,
+    });
+    report.edgePurge.tags += queued.tags;
+    report.edgePurge.calls += queued.calls;
+    if (!queued.accepted) report.edgePurge.refused += 1;
+  } catch (error) {
+    report.edgePurge.refused += 1;
+    logger.warn(`[${SCRIPT_NAME}] media edge purge could not be queued`, {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
  * Delete the cached bytes and the cache rows for a set of remote media URLs.
  *
  * The S3 object goes FIRST and the row only follows once every object for it is
  * confirmed gone — the same ordering the TTL eviction job uses, and for the same
  * reason: a row deleted before its bytes is an object nothing can ever name
  * again. A row with no cached object (`pending`/`failed`/`evicted`) has nothing
- * to delete and is removed directly.
+ * to delete and is removed directly. A cached object another (non-purged)
+ * record still holds is kept, under the same lock and holders lookup as the
+ * eviction job (`services/media/mediaCache/cacheFileGuard.ts`).
  */
 async function purgeMediaForUrls(
   urls: readonly string[],
@@ -715,7 +794,13 @@ async function purgeMediaForUrls(
 
   for (const batch of chunk([...new Set(urls)], POST_BATCH_SIZE)) {
     const rows = await findMediaCacheRowsByUrls(batch);
-    if (rows.length === 0) continue;
+    // Every URL, cached by us or not: the edge may hold the 302 to our copy or
+    // the remote bytes the proxy streamed. A URL under `domain` is covered by the
+    // domain's own tag, sent once the run is done, so only the others are named.
+    if (rows.length === 0) {
+      await purgeEdgeMedia({ urls: batch, coveredDomains: [domain] }, options, report);
+      continue;
+    }
 
     const removable: string[] = [];
     for (const row of rows) {
@@ -750,97 +835,55 @@ async function purgeMediaForUrls(
         continue;
       }
 
-      const results = await Promise.allSettled(fileIds.map((id) => deleteCachedMedia(id)));
-      const failed = results.filter(
-        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      // Under each file's lock, and only the files no OTHER record holds
+      // (`releaseCacheFiles`): Oxy keeps one cache file per content hash, so a
+      // non-blocked entry, a GIF or a post may show the same bytes. Only the
+      // content being purged — this batch's cache rows — is excluded from that
+      // check. A file kept for another holder is not this purge's to delete; the
+      // blocked row still goes, and the file follows once its holder lets go.
+      const release = await releaseCacheFiles(fileIds, { excludeRemoteUrls: batch }).catch(
+        (error: unknown) => ({ outcome: 'failed' as const, reason: error }),
       );
-      if (failed.length > 0) {
+      if (release.outcome !== 'released') {
+        const reason =
+          release.outcome === 'failed'
+            ? release.reason
+            : new Error(`cache delete ${release.outcome}`);
         logger.warn(`[${SCRIPT_NAME}] cached media delete failed; keeping its row for retry`, {
           domain,
-          failedCount: failed.length,
+          failedCount: fileIds.length,
           // The REASONS, not just the count. `assertAdminRunComplete` correctly
           // fails the run on a single survivor, so without these the operator is
           // handed a failure they cannot act on: the rejection is settled,
           // counted, and thrown away. Observed in production — nine objects
           // survived an otherwise complete purge and the log could say only that
           // they had.
-          reasons: failed.map((result) =>
-            result.reason instanceof Error ? result.reason.message : String(result.reason),
-          ),
+          reasons: [reason instanceof Error ? reason.message : String(reason)],
         });
-        issues.mediaObjectDeleteFailed += failed.length;
+        issues.mediaObjectDeleteFailed += fileIds.length;
         continue;
       }
-      record(report, domain, 'mediaObjects', fileIds.length);
+      if (release.kept.length > 0) {
+        logger.info(`[${SCRIPT_NAME}] kept a cached file another record still holds`, {
+          domain,
+          keptCount: release.kept.length,
+        });
+      }
+      record(report, domain, 'mediaObjects', release.deleted.length);
       removable.push(row.remoteUrl);
     }
 
-    if (removable.length === 0) continue;
-    record(
-      report,
-      domain,
-      'mediaCacheRows',
-      options.dryRun
-        ? await countMediaCacheRowsByUrls(removable)
-        : await deleteMediaCacheRowsByUrls(removable),
-    );
-  }
-}
-
-/**
- * Repair the denormalized boost counters on posts that SURVIVE this purge but
- * lose a boost to it.
- *
- * Mirrors the live `Undo(Announce)` teardown exactly: two independently guarded
- * `$gt: 0` decrements, so neither counter can underflow and a `federatedBoostsCount`
- * that legitimately lags (posts predating the field) never blocks the
- * `boostsCount` decrement beside it.
- */
-async function repairRepostCounters(
-  removed: readonly PostRow[],
-  removedIds: ReadonlySet<string>,
-  options: PurgeOptions,
-  report: PurgeReport,
-  domain: string,
-): Promise<void> {
-  // There is no id-shape guard here, deliberately: `posts.id` is `text` and
-  // holds either id space (legacy 24-hex and uuid v7), so nothing is
-  // uncastable and a shape guard would only skip boost counter repairs while
-  // the run still reported success.
-  const survivingTargets = removed
-    .filter((post) => post.boostOf !== null && !removedIds.has(post.boostOf))
-    .map((post) => ({
-      boostOf: String(post.boostOf),
-      federated: post.federationActorUri !== null || post.federationActivityId !== null,
-    }));
-  if (survivingTargets.length === 0) return;
-
-  const db = getDb();
-  for (const target of survivingTargets) {
-    if (options.dryRun) {
-      // The post must still exist for a decrement to be meaningful; counting the
-      // same predicate the live write uses keeps the dry-run figure honest.
-      const [row] = await db
-        .select({ id: posts.id })
-        .from(posts)
-        .where(and(eq(posts.id, target.boostOf), gt(posts.statsRepostsCount, 0)))
-        .limit(1);
-      record(report, domain, 'boostCountersRepaired', row ? 1 : 0);
-      continue;
+    if (removable.length > 0) {
+      record(
+        report,
+        domain,
+        'mediaCacheRows',
+        options.dryRun
+          ? await countMediaCacheRowsByUrls(removable)
+          : await deleteMediaCacheRowsByUrls(removable),
+      );
     }
-
-    const updated = await db
-      .update(posts)
-      .set({ statsRepostsCount: sql`${posts.statsRepostsCount} - 1` })
-      .where(and(eq(posts.id, target.boostOf), gt(posts.statsRepostsCount, 0)))
-      .returning({ id: posts.id });
-    record(report, domain, 'boostCountersRepaired', updated.length);
-    if (target.federated) {
-      await db
-        .update(posts)
-        .set({ statsFederatedRepostsCount: sql`${posts.statsFederatedRepostsCount} - 1` })
-        .where(and(eq(posts.id, target.boostOf), gt(posts.statsFederatedRepostsCount, 0)));
-    }
+    await purgeEdgeMedia({ urls: batch, coveredDomains: [domain] }, options, report);
   }
 }
 
@@ -981,7 +1024,6 @@ async function purgePostBatch(
   }
 
   await measureSurvivingDependents(removedIdStrings, removedIdSet, report, domain);
-  await repairRepostCounters(removed, removedIdSet, options, report, domain);
 
   /**
    * Engagement and side tables FIRST, so nothing can be left pointing at a post
@@ -1165,37 +1207,41 @@ async function purgePostBatch(
   // `posts.id`, so after the delete there is nothing left to read them from and
   // the bytes in our S3 would be unnameable.
   await purgeMediaForUrls(
-    await remoteMediaUrlsFor(removedIdStrings),
+    await remoteMediaUrlsOfPosts(removedIdStrings),
     options,
     report,
     domain,
     issues,
   );
 
-  // Boosts before their originals: a boost outliving its target for even part of
-  // a run is the one shape that renders as a dead placeholder. (`posts.repost_of`
-  // is `ON DELETE CASCADE`, so the database would take them either way — but
-  // then the run could not report how many, which is the same reason the side
-  // tables above are deleted explicitly.)
-  const repostIds = reposts.map((post) => post.id);
-  if (repostIds.length > 0) {
-    record(
-      report,
-      domain,
-      'boostsByOthers',
-      await countOrDelete(posts, posts.id, inArray(posts.id, repostIds), options.dryRun),
-    );
-  }
-  const removedSeeds = await countOrDelete(
-    posts,
-    posts.id,
-    inArray(
-      posts.id,
-      seeds.map((post) => post.id),
-    ),
-    options.dryRun,
-  );
+  // ONE statement for the seeds and their boosts: a boost outliving its target
+  // for even part of a run is the one shape that renders as a dead placeholder.
+  // (`posts.repost_of` is `ON DELETE CASCADE`, so the database would take them
+  // either way — but then the run could not report how many, which is the same
+  // reason the side tables above are deleted explicitly.) The counters on
+  // surviving posts move in the same transaction.
+  const gone = options.dryRun
+    ? removed
+    : await inPostRemovalTransaction((tx) =>
+        deletePostRows(tx, inArray(posts.id, removedIdStrings)),
+      );
+  const seedIds = new Set(seeds.map((post) => post.id));
+  const removedSeeds = gone.filter((post) => seedIds.has(post.id)).length;
+  const onSurvivor = (target: string | null) => target !== null && !removedIdSet.has(target);
+  record(report, domain, 'boostsByOthers', gone.length - removedSeeds);
   record(report, domain, seedCountKey, removedSeeds);
+  record(
+    report,
+    domain,
+    'boostCountersRepaired',
+    gone.filter((post) => onSurvivor(repostedPostId(post))).length,
+  );
+  record(
+    report,
+    domain,
+    'replyCountersRepaired',
+    gone.filter((post) => onSurvivor(repliedPostId(post))).length,
+  );
 
   // The gate above could only check the probes this cascade did NOT claim. Now
   // that the posts are gone, re-run the CLAIMED ones with nothing acknowledged:
@@ -1933,6 +1979,8 @@ export async function purgeBlockedDomainContent(
     totals: emptyCounts(),
     byDomain: new Map(),
     issues,
+    edgePurge: { tags: 0, calls: 0, refused: 0 },
+    edgePurgePending: new Set(),
   };
 
   // Read BEFORE phase 1 removes anything, so the orphan phase can tell a post
@@ -1953,10 +2001,21 @@ export async function purgeBlockedDomainContent(
     federatedActors: await countActors({}),
   };
 
-  await purgeBlockedActorContent(domains, options, report, issues);
-  await purgeOrphanBlockedPosts(domains, blockedOwnerIds, options, report, issues);
-  await purgeBlockedMediaCache(domains, options, report, issues);
-  await dropBlockedActorAnchors(domains, options, report, issues);
+  try {
+    await purgeBlockedActorContent(domains, options, report, issues);
+    await purgeOrphanBlockedPosts(domains, blockedOwnerIds, options, report, issues);
+    await purgeBlockedMediaCache(domains, options, report, issues);
+    await dropBlockedActorAnchors(domains, options, report, issues);
+  } finally {
+    // Every response the edge holds for media on these domains and their
+    // subdomains, whatever URL or API host it was cached under: one tag per
+    // domain, so a domain is a call per zone however much it held. Sent for
+    // every domain in scope, not only those with rows: the proxy streams media
+    // it never cached, and a re-run of a finished purge still empties the edge.
+    // In `finally`, so a run that fails part-way still sends the URL tags it
+    // gathered: their posts are gone, and a re-run could not find them again.
+    await flushEdgeMedia([...domains], options, report);
+  }
 
   return report;
 }
@@ -2108,6 +2167,10 @@ async function main(): Promise<void> {
     logger.info(
       `[${SCRIPT_NAME}] ${options.dryRun ? 'WOULD-remove' : 'removed'} totals`,
       Object.fromEntries(COUNT_KEYS.map((key) => [key, report.totals[key]])),
+    );
+    logger.info(
+      `[${SCRIPT_NAME}] ${options.dryRun ? 'WOULD-purge' : 'queued'} media edge purge`,
+      report.edgePurge,
     );
     logger.info(`[${SCRIPT_NAME}] done`, {
       dryRun: options.dryRun,

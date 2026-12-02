@@ -79,8 +79,10 @@ vi.mock('../utils/cache', async (importOriginal) => {
   };
 });
 
-vi.mock('../utils/oxyHelpers', () => ({
-  getServiceOxyClient: () => ({
+const { profileLaneReads } = vi.hoisted(() => ({ profileLaneReads: vi.fn() }));
+
+vi.mock('../utils/oxyHelpers', () => {
+  const client = (lane?: boolean) => ({
     users: {
       byUsername: getProfileByUsername,
       getMany: getUsersByIds,
@@ -89,10 +91,17 @@ vi.mock('../utils/oxyHelpers', () => ({
     serviceRequest,
     withCallOptions: (options: unknown) => {
       callOptions(options);
+      if (lane) profileLaneReads();
       return { users: { byUsername: byUsernameInScope } };
     },
-  }),
-}));
+  });
+  return {
+    getServiceOxyClient: () => client(),
+    // The profile page's own Oxy queue (`runtime/oxyClient.ts`): the same
+    // stand-in, counted so a test can tell which queue a read waited in.
+    getWebShellProfileClient: () => client(true),
+  };
+});
 
 import { config } from '../config';
 import webShellRoutes from '../routes/webShell.routes';
@@ -101,11 +110,14 @@ import * as shellCache from '../services/webshell/webShellOgCache';
 import { mapPostOg } from '../services/webshell/webShellRenderer';
 import { invalidateOxyAuthorVisibility } from '../services/accounts/oxyAuthorVisibilityCache';
 import { logger } from '../utils/logger';
+import * as profileReadBudget from '../services/webshell/profileReadBudget';
+import * as postRenderBudget from '../services/webshell/postRenderBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, userSettings } from '../db/schema';
 import { eq } from 'drizzle-orm';
+import { PostVisibility } from '@mention/shared-types';
 import type { PostRecordInput } from '../db/posts/postRecord';
 import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
@@ -113,7 +125,7 @@ const scope = postScope('web-shell');
 const AUTHOR = scope.user('author');
 
 const SHELL =
-  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Mention</title></head>' +
+  '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="mention-first-frame" content="1"><title>Mention</title></head>' +
   '<body><div id="root"></div><script src="/_expo/static/js/web/entry.js" defer></script></body></html>';
 
 /** An id that matches no row — the "missing post" case, and a browser fast-path probe. */
@@ -125,6 +137,14 @@ function profileJsonLd(html: string): Record<string, unknown> {
     /<script data-mention-seo="true" type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
   if (!match) throw new Error('no JSON-LD in the document');
   return JSON.parse(match[1]) as Record<string, unknown>;
+}
+
+/** The document with the server's first-frame layer taken out. */
+function withoutFirstFrame(html: string): string {
+  return html.replace(
+    /<div id="mention-prerender" data-mention-prerender>[\s\S]*?<\/main><\/div>/,
+    '',
+  );
 }
 
 function makeApp() {
@@ -197,6 +217,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   authorVisibilityStore.clear();
+  // The suite has no Redis, so the budget counts in-process; every test starts a fresh minute.
+  profileReadBudget.resetProfileReadBudgetForTests();
+  postRenderBudget.resetPostRenderBudgetForTests();
 });
 
 afterEach(async () => {
@@ -206,6 +229,29 @@ afterEach(async () => {
 afterAll(async () => {
   await closePostgres();
 });
+
+/**
+ * The rules of the robots.txt group that names `agent` (RFC 9309: a group is
+ * its `User-agent` lines and the rules after them, up to the next group).
+ */
+function robotsGroup(text: string, agent: string): string | undefined {
+  const groups: Array<{ agents: string[]; rules: string[] }> = [];
+  let current: { agents: string[]; rules: string[] } | undefined;
+  for (const line of text.split('\n')) {
+    const agentMatch = /^User-agent:\s*(.+)$/i.exec(line);
+    if (agentMatch) {
+      if (!current || current.rules.length > 0) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(agentMatch[1].trim());
+    } else if (current && /^(Allow|Disallow):/i.test(line)) {
+      current.rules.push(line);
+    }
+  }
+  const group = groups.find((candidate) => candidate.agents.includes(agent));
+  return group ? `${group.rules.join('\n')}\n` : undefined;
+}
 
 describe('webShell routes (integration)', () => {
   beforeEach(() => {
@@ -259,9 +305,155 @@ describe('webShell routes (integration)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/plain');
     expect(res.text).toContain('User-agent: *');
-    expect(res.text).toContain('Content-Signal: search=yes,ai-train=no,use=reference');
+    // The account's Content-Signal comes once, from Cloudflare's managed block.
+    expect(res.text).not.toContain('Content-Signal');
+    expect(res.text).toContain('User-agent: GPTBot\nDisallow: /');
     expect(res.text).toContain('Allow: /');
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
+    // Unbounded and signed-in URL spaces are not crawled.
+    expect(res.text).toContain('Disallow: /search\n');
+    expect(res.text).toContain('Disallow: /@*/followers\n');
+    expect(res.text).toContain('Disallow: /p/*/quotes\n');
+    // Federated profiles are indexed, and federated posts must stay crawlable
+    // for their `noindex` to be seen.
+    const everyone = robotsGroup(res.text, '*');
+    expect(everyone).not.toMatch(/Disallow: \/@\*@/);
+    expect(robotsGroup(res.text, 'Googlebot')).toBeUndefined();
+  });
+
+  it('keeps the SEO tools off federated profiles, with every rule of the `*` group', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.origin).hostname);
+
+    const everyone = robotsGroup(res.text, '*') ?? '';
+    const ahrefs = robotsGroup(res.text, 'AhrefsBot') ?? '';
+    expect(ahrefs).toContain('Disallow: /@*@*\n');
+    expect(ahrefs).not.toMatch(/^Disallow: \/$/m);
+    // A crawler obeys only the group naming it, so nothing of `*` may be lost.
+    for (const rule of everyone.split('\n').filter((line) => line.startsWith('Disallow: '))) {
+      expect(ahrefs.split('\n')).toContain(rule);
+    }
+  });
+
+  it('keeps the SEO tools off the API host and nobody else', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+
+    expect(robotsGroup(res.text, 'AhrefsBot')).toMatch(/^Disallow: \/$/m);
+    expect(robotsGroup(res.text, 'AhrefsBot')).not.toMatch(/^Allow: /m);
+    expect(robotsGroup(res.text, '*')).not.toMatch(/^Disallow: \/$/m);
+    expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
+  });
+
+  describe('the IndexNow key file', () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const indexNow = config.indexNow as { key?: string };
+    const configured = indexNow.key;
+
+    afterEach(() => {
+      indexNow.key = configured;
+    });
+
+    it('serves exactly the key at /<key>.txt, and nothing at any other guess', async () => {
+      indexNow.key = KEY;
+      const app = makeApp();
+
+      const res = await request(app).get(`/${KEY}.txt`);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/plain');
+      expect(res.text).toBe(KEY);
+
+      for (const guess of [
+        `/${KEY.slice(1)}0.txt`,
+        '/abcdefgh.txt',
+        `/${KEY}.txt/`,
+        `/x/${KEY}.txt`,
+      ]) {
+        expect((await request(app).get(guess)).status).toBe(404);
+      }
+    });
+
+    it('serves nothing without a key, and robots.txt never blocks the file', async () => {
+      indexNow.key = undefined;
+      expect((await request(makeApp()).get(`/${KEY}.txt`)).status).toBe(404);
+
+      const robots = await request(makeApp()).get('/robots.txt');
+      const star = robots.text.split('\n\n')[0];
+      const blocking = star
+        .split('\n')
+        .filter((line) => line.startsWith('Disallow: '))
+        .map((line) => line.slice('Disallow: '.length))
+        .filter((rule) => `/${KEY}.txt`.startsWith(rule.replace(/\*.*$/, '')) && rule !== '');
+      expect(blocking).toEqual([]);
+    });
+  });
+
+  it('gives every search engine the same rules: none is singled out', async () => {
+    const res = await request(makeApp()).get('/robots.txt');
+    // RFC 9309 groups: the agents a group names, and the rules under them.
+    const groups: { agents: string[]; rules: string[] }[] = [];
+    for (const line of res.text.split('\n')) {
+      const [field, ...rest] = line.split(':');
+      const value = rest.join(':').trim();
+      if (/^user-agent$/i.test(field.trim())) {
+        const last = groups.at(-1);
+        if (last && last.rules.length === 0) last.agents.push(value.toLowerCase());
+        else groups.push({ agents: [value.toLowerCase()], rules: [] });
+      } else if (/^(dis)?allow$/i.test(field.trim())) {
+        groups.at(-1)?.rules.push(`${field.trim()}: ${value}`);
+      }
+    }
+    const groupOf = (agent: string) =>
+      groups.find((group) => group.agents.includes(agent.toLowerCase())) ??
+      groups.find((group) => group.agents.includes('*'));
+    const star = groupOf('*');
+    for (const engine of [
+      'Googlebot',
+      'Bingbot',
+      'YandexBot',
+      'Yeti',
+      'SeznamBot',
+      'Applebot',
+      'DuckDuckBot',
+      'Qwantbot',
+    ]) {
+      expect(groupOf(engine)).toBe(star);
+    }
+    expect(star?.rules).toContain('Allow: /');
+    expect(star?.rules.some((rule) => rule.startsWith('Disallow: /@*@'))).toBe(false);
+  });
+
+  it('sends a page with click-tracking parameters to the same URL without them', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const res = await request(makeApp())
+      .get('/@nate?utm_source=x&tab=media&fbclid=abc')
+      .set('Host', host);
+
+    expect(res.status).toBe(301);
+    expect(res.headers.location).toBe('/@nate?tab=media');
+
+    const bare = await request(makeApp()).get('/p/1?utm_medium=social').set('Host', host);
+    expect(bare.status).toBe(301);
+    expect(bare.headers.location).toBe('/p/1');
+  });
+
+  it('never redirects an ActivityPub fetch or the API host for tracking parameters', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const ap = await request(makeApp())
+      .get('/@nate?utm_source=x')
+      .set('Host', host)
+      .set('Accept', 'application/activity+json');
+    expect(ap.status).toBe(302);
+    expect(ap.headers.location).toContain('/ap/users/nate');
+
+    const api = await request(makeApp())
+      .get('/@nate?utm_source=x')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+    expect(api.status).toBe(200);
   });
 
   it('retires old numeric sitemap shards without falling through to HTML', async () => {
@@ -448,7 +640,7 @@ describe('webShell routes (integration)', () => {
     expect(cardTags).not.toContain('files.remote.social/avatars');
   });
 
-  it('serves profile metadata without modifying the SPA body to a browser', async () => {
+  it("serves profile metadata, leaving the app's own body unmodified, to a browser", async () => {
     stubFetch({
       ok: true,
       body: { data: { username: 'nate', name: { displayName: 'Nate' }, bio: 'bio' } },
@@ -467,8 +659,12 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@nate">',
     );
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="index,follow">',
+    );
     expect(res.text).toContain('<div id="root"></div>');
-    expect(res.text.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
+    // The app's own body is untouched; the first frame is a layer ahead of it.
+    expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
       SHELL.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0],
     );
     expect(res.text).toContain('rel="preconnect"');
@@ -562,6 +758,95 @@ describe('webShell routes (integration)', () => {
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@aida_quilcue@x.com">',
     );
     expect(res.text).toContain('"@type":"ProfilePage"');
+    // Mention holds no actor row for it, so nothing says its origin lets
+    // search engines in: served, not indexed.
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+    // A copy of another server's account gets no first frame.
+    expect(res.text).not.toContain('mention-prerender');
+  });
+
+  // 2026-12-01: a crawl of ~12,700 federated profiles filled the process's one
+  // Oxy queue, and every other Oxy call of the process was refused with it.
+  it("reads a profile page's profile through the page's own Oxy queue", async () => {
+    stubFetch({ ok: true, body: { data: { username: 'lane_reader@x.com' } } });
+
+    const res = await request(makeApp()).get('/@lane_reader@x.com');
+
+    expect(res.status).toBe(200);
+    expect(profileLaneReads).toHaveBeenCalledTimes(1);
+    expect(callOptions).toHaveBeenCalledWith({ deadline: 2500, retry: false });
+  });
+
+  it("answers 503 without asking Oxy once the minute's profile read budget is spent", async () => {
+    const draw = vi.spyOn(profileReadBudget, 'drawProfileRead').mockResolvedValueOnce(false);
+    stubFetch({ ok: true, body: { data: { username: 'over_budget@x.com' } } });
+
+    const refused = await request(makeApp()).get('/@over_budget@x.com');
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(byUsernameInScope).not.toHaveBeenCalled();
+
+    // Nothing was remembered: the next minute's request reads the profile.
+    const served = await request(makeApp()).get('/@over_budget@x.com');
+    expect(served.status).toBe(200);
+    expect(byUsernameInScope).toHaveBeenCalledTimes(1);
+    draw.mockRestore();
+  });
+
+  it('answers 503 with Retry-After when the profile queue is full, and caches nothing', async () => {
+    byUsernameInScope.mockRejectedValueOnce(new Error('Request queue is full'));
+    stubFetch({ ok: true, body: { data: { username: 'queue_full@x.com' } } });
+
+    const refused = await request(makeApp()).get('/@queue_full@x.com');
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(refused.headers['cache-control']).toBe('no-store');
+
+    // Nothing was remembered: the next request reads the profile and is served.
+    const served = await request(makeApp()).get('/@queue_full@x.com');
+    expect(served.status).toBe(200);
+  });
+
+  it('serves a federated profile flagged by Oxy as noindex,follow', async () => {
+    stubFetch({
+      ok: true,
+      body: { data: { username: 'remote', isFederated: true, type: 'federated' } },
+    });
+
+    const res = await request(makeApp()).get('/@remote');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+    expect(res.text).toContain(
+      '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@remote">',
+    );
+  });
+
+  it("serves a local profile's first frame, and none for a colour it cannot paint", async () => {
+    stubFetch({
+      ok: true,
+      body: { data: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' }, bio: 'Hola' } },
+    });
+    const plain = await request(makeApp()).get('/@nate');
+    expect(plain.status).toBe(200);
+    expect(plain.text).toContain('<div id="mention-prerender" data-mention-prerender>');
+    expect(plain.text).toContain('<h1 class="mp-pf-name"><a href="/@nate">Nate</a></h1>');
+    expect(plain.text).toContain('Hola</p>');
+
+    // A colour whose palette the release does not serve: no frame at all.
+    stubFetch({
+      ok: true,
+      body: {
+        data: { id: AUTHOR, username: 'nate2', name: { displayName: 'Nate' }, color: '#ff0088' },
+      },
+    });
+    const seeded = await request(makeApp()).get('/@nate2');
+    expect(seeded.status).toBe(200);
+    expect(seeded.text).not.toContain('mention-prerender');
   });
 
   it("tells search engines a local profile's public post count", async () => {
@@ -655,6 +940,95 @@ describe('webShell routes (integration)', () => {
     } finally {
       await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
     }
+  });
+
+  describe("a federated profile's indexing", () => {
+    const actorUri = `https://origin.example/users/${AUTHOR}`;
+    const handle = `${AUTHOR}@origin.example`;
+
+    async function serveRemoteProfile(
+      values: Partial<typeof federatedActors.$inferInsert>,
+      path = `/@${handle}`,
+    ) {
+      await getDb()
+        .insert(federatedActors)
+        .values({
+          protocol: 'activitypub',
+          uri: actorUri,
+          username: AUTHOR,
+          domain: 'origin.example',
+          acct: handle,
+          networkAcct: handle,
+          type: 'Person',
+          oxyUserId: AUTHOR,
+          discoverable: true,
+          indexable: true,
+          lastFetchedAt: new Date(),
+          ...values,
+        });
+      stubFetch({
+        ok: true,
+        body: {
+          data: {
+            id: AUTHOR,
+            username: handle,
+            name: { displayName: 'Origin Person' },
+            bio: 'Writes about rivers',
+            type: 'federated',
+            isFederated: true,
+            federation: { actorUri, domain: 'origin.example' },
+          },
+        },
+      });
+      return request(makeApp()).get(path);
+    }
+
+    afterEach(async () => {
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+    });
+
+    it('is indexed with a self-canonical on the web origin when its origin allows it', async () => {
+      const res = await serveRemoteProfile({});
+
+      expect(res.status).toBe(200);
+      const self = `https://mention.earth/@${handle}`;
+      expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${self}">`);
+      expect(res.text).toContain(
+        `<meta data-mention-seo="true" property="og:url" content="${self}">`,
+      );
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="index,follow">',
+      );
+      expect(res.text).toContain(
+        '<title data-mention-seo="true">Origin Person (@' + handle + ') on Mention</title>',
+      );
+      const page = profileJsonLd(res.text);
+      expect(page.url).toBe(self);
+      expect(page.mainEntity).toMatchObject({
+        sameAs: [actorUri],
+        description: 'Writes about rivers',
+      });
+    });
+
+    it('stays noindex when its origin keeps it out of search engines', async () => {
+      for (const optOut of [{ indexable: null }, { indexable: false }, { discoverable: false }]) {
+        const res = await serveRemoteProfile(optOut);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain(
+          '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+        );
+        await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+      }
+    });
+
+    it('keeps its sub-tabs noindex', async () => {
+      const res = await serveRemoteProfile({}, `/@${handle}/media`);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+      );
+    });
   });
 
   it('serves a federated profile that hides from signed-out readers as unavailable', async () => {
@@ -842,6 +1216,67 @@ describe('webShell routes (integration)', () => {
     );
   });
 
+  // 2026-11-24..28: crawlers made 99% of the post pages rendered, nearly all
+  // cold, and nothing bounded how fast they spent Mention's Oxy allowance.
+  it("answers 503 before asking Oxy anything once the post pages' budget is spent", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender').mockResolvedValueOnce(false);
+
+    const refused = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(refused.headers['cache-control']).toBe('no-store');
+    expect(postHydrationService.hydratePosts).not.toHaveBeenCalled();
+    expect(byUsernameInScope).not.toHaveBeenCalled();
+
+    // The next one is served, and drew its own token.
+    const served = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(served.status).toBe(200);
+    expect(draw).toHaveBeenCalledTimes(2);
+    draw.mockRestore();
+  });
+
+  it("lets only the edge's verified-bot header, never a User-Agent, take the reserve", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender');
+
+    await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: false });
+
+    await request(makeApp())
+      .get(`/p/${postId}`)
+      .set('User-Agent', 'Googlebot/2.1')
+      .set(config.federation.crawlerSignalHeader, '1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: true });
+    draw.mockRestore();
+  });
+
+  it('takes no token for a page whose card is cached, and one for its refresh', async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const held = vi.spyOn(shellCache, 'hasShellCached').mockResolvedValue(true);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender');
+    // The suite has no Redis, so the "cached" card is computed: the refresh path.
+    const res = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(res.status).toBe(200);
+    expect(draw).toHaveBeenCalledTimes(1);
+
+    // Refused, a refresh computed inline (the card left the cache between the
+    // check and the read) fails like an outage: 503, nothing cached. Behind a
+    // stale card it is only a refresh skipped (the cache serves the stale card).
+    draw.mockResolvedValueOnce(false);
+    const refused = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(refused.status).toBe(503);
+    held.mockRestore();
+    draw.mockRestore();
+  });
+
   it('serves the shell with post OG for a crawler /p/:id request', async () => {
     stubPublicAuthor();
     const postId = await seedOgPost();
@@ -887,7 +1322,7 @@ describe('webShell routes (integration)', () => {
     );
   });
 
-  it('serves post metadata without modifying the SPA body to a browser', async () => {
+  it("serves post metadata, leaving the app's own body unmodified, to a browser", async () => {
     stubPublicAuthor();
     const postId = await seedOgPost();
 
@@ -906,7 +1341,8 @@ describe('webShell routes (integration)', () => {
       '<meta data-mention-seo="true" property="og:title" content="Nate on Mention: &quot;hi there&quot;">',
     );
     expect(res.text).toContain('<div id="root"></div>');
-    expect(res.text.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
+    // The app's own body is untouched; the first frame is a layer ahead of it.
+    expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
       SHELL.match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0],
     );
     expect(vi.mocked(postHydrationService.hydratePosts)).toHaveBeenCalled();
@@ -1011,6 +1447,79 @@ describe('webShell post OG sensitivity gate', () => {
     });
 
     expect((await crawl(postId)).text).not.toContain('og:image');
+  });
+
+  it("serves a federated post noindex,follow, canonical on its origin's page", async () => {
+    const origin = 'https://origin.example/@someone/110000000000000001';
+    const postId = await seedOgPost({
+      federation: { activityId: `https://origin.example/activities/${scope.name}-1`, url: origin },
+    });
+    mockHydrated(postId);
+
+    const res = await crawl(postId);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+    expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${origin}">`);
+    // A shared link still opens on Mention.
+    expect(res.text).toContain(
+      `<meta data-mention-seo="true" property="og:url" content="https://mention.earth/p/${postId}">`,
+    );
+  });
+
+  it('keeps a federated post without an origin page canonical on Mention', async () => {
+    const postId = await seedOgPost({
+      federation: { activityId: `https://origin.example/activities/${scope.name}-2` },
+    });
+    mockHydrated(postId);
+
+    const res = await crawl(postId);
+
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+    );
+    expect(res.text).toContain(
+      `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/p/${postId}">`,
+    );
+  });
+
+  it("still indexes Mention's own post", async () => {
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+
+    const res = await crawl(postId);
+
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="index,follow">',
+    );
+  });
+
+  it('serves an ungated public post with its first frame, and a gated one without', async () => {
+    const open = await seedOgPost();
+    mockHydrated(open, { content: { text: 'plain words for everyone' } } as Partial<HydratedPost>);
+    const page = await crawl(open);
+    expect(page.text).toContain('<div id="mention-prerender" data-mention-prerender>');
+    expect(page.text).toContain('plain words for everyone');
+    // Signed-in readers never see it (their view is their own), by a hashed gate.
+    expect(page.text).toContain('<script data-mention-frame-gate>');
+    expect(page.text.indexOf('id="mention-prerender"')).toBeLessThan(
+      page.text.indexOf('id="root"'),
+    );
+
+    const gated = await seedGatedPost({ metadata: { isSensitive: true } });
+    const gatedPage = await crawl(gated);
+    expect(gatedPage.text).not.toContain('mention-prerender');
+    expect(gatedPage.text).not.toContain(SENSITIVE_BODY);
+  });
+
+  it('serves no first frame for a post that is not public', async () => {
+    const postId = await seedOgPost({ visibility: PostVisibility.PRIVATE });
+    mockHydrated(postId);
+    const res = await crawl(postId);
+    expect(res.text).not.toContain('mention-prerender');
+    expect(res.text).not.toContain('hi there');
   });
 
   it('emits NO og:image for a post tagged with an NSFW hashtag', async () => {
@@ -1319,5 +1828,109 @@ describe('webShell post OG sensitivity gate', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="twitter:card" content="summary_large_image">',
     );
+  });
+});
+
+/**
+ * `/p/<id>` content negotiation. Pasting a Mention post link into another
+ * server's search (Mastodon's `ResolveURLService`) fetches the link with an
+ * ActivityPub `Accept`; it used to get the HTML page and found nothing. It now
+ * gets one 302 to the post's object, whose id stays on mention.earth on both web
+ * hosts, while browsers and crawlers keep the page.
+ */
+describe('webShell post ActivityPub negotiation', () => {
+  /** What Mastodon 4.x sends when it resolves a pasted URL. */
+  const MASTODON_SEARCH = {
+    Accept:
+      'application/activity+json, application/ld+json; profile="https://www.w3.org/ns/activitystreams", text/html;q=0.1',
+    'User-Agent': 'http.rb/5.2.0 (Mastodon/4.5.0; +https://mastodon.example/)',
+  };
+
+  function fetchAs(postId: string, host: string, headers: Record<string, string>) {
+    return request(makeApp()).get(`/p/${postId}`).set('Host', host).set(headers);
+  }
+
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    stubPublicAuthor();
+  });
+
+  it.each(['mention.org', 'mention.earth'])(
+    'resolves a Mastodon search fetch on %s to the Note id on mention.earth',
+    async (host) => {
+      const postId = await seedOgPost();
+
+      const res = await fetchAs(postId, host, MASTODON_SEARCH);
+
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${postId}`);
+      expect(res.headers.vary).toContain('Accept');
+      // Never stored by an edge or a client cache under the page's URL.
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).not.toContain('<div id="root">');
+      expect(postHydrationService.hydratePosts).not.toHaveBeenCalled();
+    },
+  );
+
+  it('negotiates on a bare profiled ld+json Accept too', async () => {
+    const postId = await seedOgPost();
+    const res = await fetchAs(postId, 'mention.org', {
+      Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${postId}`);
+  });
+
+  it('still serves the page to a browser and a crawler, varying on Accept', async () => {
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    for (const headers of [
+      {
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/125 Safari/537.36',
+      },
+      { 'User-Agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' },
+    ]) {
+      const res = await fetchAs(postId, 'mention.org', headers);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/html');
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers.vary).toContain('Accept');
+    }
+  });
+
+  it('sends a repost to the object it reposts', async () => {
+    const originalId = await seedOgPost();
+    const repostId = await seedOgPost({ type: PostType.REPOST, boostOf: originalId });
+    const res = await fetchAs(repostId, 'mention.org', MASTODON_SEARCH);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(`https://mention.earth/ap/users/nate/posts/${originalId}`);
+  });
+
+  it('sends a copy of a remote post to the remote object, never a Mention id', async () => {
+    const remote = `https://origin.example/users/someone/statuses/${scope.name}-1`;
+    const postId = await seedOgPost({
+      federation: { activityId: remote, url: 'https://origin.example/@someone/1' },
+    });
+    const res = await fetchAs(postId, 'mention.org', MASTODON_SEARCH);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(remote);
+  });
+
+  it('answers 404, naming no author, for a post the page would not show', async () => {
+    const privateId = await seedOgPost({ visibility: PostVisibility.PRIVATE });
+    const draftId = await seedOgPost({ status: 'draft' });
+    const hiddenAuthorId = await seedOgPost({ oxyUserId: scope.user('hidden') });
+    getUsersByIds.mockImplementation(async (ids) =>
+      ids.filter((id) => id !== scope.user('hidden')).map((id) => ({ id, username: 'nate' })),
+    );
+    for (const postId of [privateId, draftId, hiddenAuthorId, ABSENT_POST_ID]) {
+      const res = await fetchAs(postId, 'mention.org', MASTODON_SEARCH);
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).not.toContain('nate');
+    }
   });
 });

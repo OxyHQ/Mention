@@ -14,11 +14,12 @@ import {
   PROFILE_AVATAR_OVERLAP,
   PROFILE_BANNER_HEIGHT,
 } from './ProfilePageHeader';
-import { ProfileSkeleton } from './ProfileSkeleton';
+import { ProfileSkeleton } from './ProfileSkeleton.bloom';
 import { ProfileTabs } from './ProfileTabs';
 import { shouldFeedOwnProfileScroll, shouldGridOwnProfileScroll } from './types';
 import type { ProfileTabsProps } from './types';
 import type { ProfileChrome } from './hooks/useProfileChrome';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -210,7 +211,7 @@ function ProfileShellBody({
       {IS_WEB ? (
         <>
           {/* Flat, fixed slots: `children` stays the last child in every state. */}
-          {active && loading ? <ProfileSkeleton variant={skeletonVariant} /> : null}
+          {active && loading ? toElement(ProfileSkeleton({ variant: skeletonVariant })) : null}
           {active && !loading && !profileData ? (
             <ProfileUnavailable notFound={notFound} onRetry={onRetry} />
           ) : null}
@@ -219,7 +220,7 @@ function ProfileShellBody({
           {children ?? (drawing && tabs ? <ProfileTabs {...tabs} /> : null)}
         </>
       ) : loading ? (
-        <ProfileSkeleton variant={skeletonVariant} />
+        toElement(ProfileSkeleton({ variant: skeletonVariant }))
       ) : !profileData ? (
         <ProfileUnavailable notFound={notFound} onRetry={onRetry} />
       ) : (

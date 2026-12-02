@@ -4,6 +4,7 @@ import type {
   HydratedPostSummary,
   SlicedFeedResponse,
 } from '@mention/shared-types';
+import { showsSensitivePost } from '../../mtn/feed/feedSafety';
 import { loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { UNRATED_MATERIAL_ITEM } from '../moderation/contentAccessBatcher';
@@ -134,7 +135,11 @@ async function rehydrate<T extends FeedResponse | SlicedFeedResponse>(
     maxDepth: 2,
     requestLanguages,
   });
-  const byId = new Map(fresh.map((post) => [post.id, post]));
+  // The cached page was gated for a reader who opted into nothing; what changed
+  // since is gated the same way.
+  const byId = new Map(
+    fresh.filter((post) => !showsSensitivePost(post)).map((post) => [post.id, post]),
+  );
   const items = response.items.flatMap((post) => {
     const current = byId.get(post.id);
     return current ? [current] : [];

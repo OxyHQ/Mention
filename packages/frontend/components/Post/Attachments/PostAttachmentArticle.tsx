@@ -15,7 +15,8 @@ const PostAttachmentArticle: React.FC<PostAttachmentArticleProps> = ({
   body,
   onPress,
   style,
-  className,
+  // The card's width: 200px unless the row gives it one (`w-full` when alone).
+  className = 'w-[200px]',
 }) => {
   const trimmedTitle = title?.trim();
   const trimmedBody = body?.trim();
@@ -23,7 +24,7 @@ const PostAttachmentArticle: React.FC<PostAttachmentArticleProps> = ({
   return (
     <TouchableOpacity
       className={cn(
-        'w-[200px] min-h-[140px] border border-border bg-card rounded-[14px] p-4 justify-between',
+        'min-h-[140px] border border-border bg-card rounded-[14px] p-4 justify-between',
         className,
       )}
       style={style}

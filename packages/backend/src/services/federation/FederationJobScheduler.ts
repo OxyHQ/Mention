@@ -8,11 +8,22 @@ import {
   claimOutboxBackfill,
   findActorsWithOutboxByUris,
   findOutboxBackfillCandidates,
+  findFollowedBackfillCandidates,
   findStaleActorsForRefresh,
   updateOutboxBackfill,
   type OutboxBackfillCandidate,
   type OutboxBackfillPatch,
+  type OutboxSyncActorRef,
+  type StaleActorRef,
 } from '../../db/federation/actorRepository';
+import { MtnConfig } from '@mention/shared-types';
+import {
+  missedByPush,
+  planFollowedPolls,
+  recordFollowedPoll,
+  type FollowedPollPlan,
+} from '../../connectors/activitypub/followedPollSchedule';
+import { actorsAwaitingRetry, recordActorRefreshAttempt } from './actorRefreshBackoff';
 import { distinctRemoteActorUris, existsFollow } from '../../db/federation/followRepository';
 import { discoveryAdmission } from '../../connectors/activitypub/importAdmission';
 import { config } from '../../config';
@@ -21,6 +32,7 @@ import {
   findUnmigratedDeliveries,
   getNextRetryTime,
   markDeliveriesMigrated,
+  deleteMigratedDeliveries,
   recordDeliveryAttempt,
 } from '../../db/federation/deliveryQueueRepository';
 import {
@@ -39,7 +51,9 @@ import {
   MEDIA_CACHE_WORKER_INTERVAL_MS,
 } from '../media/mediaCache/constants';
 import { isQueueEnabled } from '../../queue/connection';
-import { getPeriodicQueue } from '../../queue/queues';
+import { getDeliveryQueue, getPeriodicQueue } from '../../queue/queues';
+import { queueAdmissionMode } from '../../queue/admissionMode';
+import { settleDeliveryOverflow } from '../../queue/deliveryOverflow';
 import { enqueueDeliveryWithJobId } from '../../queue/producers';
 import {
   PERIODIC_REFRESH_STALE_ACTORS,
@@ -66,7 +80,10 @@ import {
   FLUSH_ENDORSEMENT_OUTBOX_INTERVAL_MS,
   FLUSH_AFFINITY_EVENTS_INTERVAL_MS,
   INSTAGRAM_GRAPH_SYNC_INTERVAL_MS,
+  DELIVERY_DRAIN_INTERVAL_MS,
   DELIVERY_DRAIN_PAGE_SIZE,
+  DELIVERY_DRAIN_WINDOW_MS,
+  DELIVERY_OVERFLOW_SETTLE_MS,
 } from '../../queue/constants';
 import type { PeriodicTaskName } from '../../queue/types';
 import { interestScoreService } from '../feed/InterestScoreService';
@@ -83,6 +100,9 @@ const DELIVERY_RETRY_INTERVAL_MS = 60 * 1000; // 1 minute
 
 /** Legacy startup delay before the initial outbox sync + recent backfill run. */
 const INITIAL_SYNC_STARTUP_DELAY_MS = 30 * 1000; // 30 seconds
+
+/** Candidates one followed outbox read takes: the newest page. */
+const FOLLOWED_OUTBOX_LIMIT = 20;
 
 /** Max number of stale actors refreshed per scheduled run. */
 const ACTOR_REFRESH_BATCH_SIZE = 50;
@@ -101,6 +121,8 @@ const OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE = 10;
 
 /** Per-actor distributed lock TTL for recent outbox backfill. */
 const OUTBOX_RECENT_BACKFILL_LOCK_MS = 10 * 60 * 1000;
+/** Followed accounts each run walks on top of the general batch (`findFollowedBackfillCandidates`). */
+const OUTBOX_FOLLOWED_BACKFILL_BATCH_SIZE = 10;
 
 class FederationJobScheduler {
   private actorRefreshInterval: ReturnType<typeof setInterval> | null = null;
@@ -136,6 +158,12 @@ class FederationJobScheduler {
   private isFederatedBannerMirrorsRunning = false;
   private isRemoteGraphMirrorRunning = false;
 
+  /** Enforced queue capacity: hands waiting `federation_delivery_queue` rows to the queue. */
+  private deliveryDrainInterval: ReturnType<typeof setInterval> | null = null;
+  /** Counts leadership terms, so a drain ends with the one that started it. */
+  private drainTerm = 0;
+  private drainingTerm: number | null = null;
+
   /** True when this scheduler registered BullMQ repeatable jobs (queue mode). */
   private usingQueue = false;
 
@@ -158,9 +186,16 @@ class FederationJobScheduler {
       void this.registerRepeatableJobs().catch((err) =>
         logger.error('Failed to register federation repeatable jobs:', err),
       );
-      void this.drainPendingTableDeliveries().catch((err) =>
-        logger.error('Failed to drain pending table deliveries into BullMQ:', err),
-      );
+      this.drainTableDeliveries();
+      // An enforced full queue turns deliveries away to the table; they return as
+      // it empties. Otherwise nothing refuses them and the drain at start is enough.
+      if (queueAdmissionMode() === 'enforce') {
+        this.deliveryDrainInterval = setInterval(
+          () => this.drainTableDeliveries(DELIVERY_DRAIN_WINDOW_MS),
+          DELIVERY_DRAIN_INTERVAL_MS,
+        );
+        this.deliveryDrainInterval.unref?.();
+      }
       logger.info('Federation job scheduler started (BullMQ queue mode)');
       return;
     }
@@ -405,29 +440,55 @@ class FederationJobScheduler {
     logger.info('Federation repeatable jobs registered');
   }
 
+  /** One drain at a time; a failure is reported and the next tick tries again. */
+  private drainTableDeliveries(windowMs?: number): void {
+    const term = this.drainTerm;
+    if (this.drainingTerm === term) return;
+    this.drainingTerm = term;
+    void this.drainPendingTableDeliveries(term, windowMs)
+      .catch((err) => logger.error('Failed to drain pending table deliveries into BullMQ:', err))
+      .finally(() => {
+        if (this.drainingTerm === term) this.drainingTerm = null;
+      });
+  }
+
   /**
    * Drain any `federation_delivery_queue` rows left in `pending` (written by an
-   * older build or while the queue was unavailable) into the BullMQ delivery
-   * queue, then mark them migrated so a re-run never re-enqueues the same row.
+   * older build, or while the queue was unavailable or full) into the BullMQ
+   * delivery queue, oldest first, then mark them migrated so a re-run never
+   * re-enqueues the same row. Under enforced capacity they are deleted instead,
+   * and the first refusal ends the pass: a later row must not overtake it.
    *
    * Idempotency: each row is enqueued with a STABLE jobId derived from its
    * `id`, so even if the process dies between enqueue and mark, re-running the
    * drain maps the same row to the same BullMQ job and BullMQ dedupes it. No
    * pending delivery is dropped.
    */
-  private async drainPendingTableDeliveries(): Promise<void> {
+  private async drainPendingTableDeliveries(term: number, windowMs?: number): Promise<void> {
+    const enforced = queueAdmissionMode() === 'enforce';
+    const startedAt = Date.now();
+    const since = windowMs === undefined ? undefined : new Date(startedAt - windowMs);
     let totalDrained = 0;
+    // Whether the pass saw the end of the table with nothing left that it could take.
+    let drained = false;
 
     // Page through pending, not-yet-migrated rows to bound memory.
-    for (;;) {
-      const rows = await findUnmigratedDeliveries(DELIVERY_DRAIN_PAGE_SIZE);
+    while (term === this.drainTerm) {
+      const rows = await findUnmigratedDeliveries(DELIVERY_DRAIN_PAGE_SIZE, undefined, since);
 
-      if (rows.length === 0) break;
+      if (rows.length === 0) {
+        drained = true;
+        break;
+      }
 
       const migratedIds: string[] = [];
+      let refused = false;
+      let failed = false;
       for (const row of rows) {
+        // Leadership lost: the next leader drains the rest.
+        if (term !== this.drainTerm) break;
         const jobId = `delivery:migrated:${row.id}`;
-        const enqueued = await enqueueDeliveryWithJobId(
+        const outcome = await enqueueDeliveryWithJobId(
           {
             activityJson: row.activityJson,
             targetInbox: row.targetInbox,
@@ -439,25 +500,39 @@ class FederationJobScheduler {
           logger.warn('[FedDeliver] drain enqueue failed', {
             error: message,
           });
-          return false;
+          return 'unavailable' as const;
         });
 
-        if (enqueued) {
+        if (outcome === 'queued') {
           migratedIds.push(row.id);
+        } else if (outcome === 'unavailable') {
+          failed = true;
+        } else if (outcome !== 'payload-size') {
+          // Data no job may carry would block the rows behind it for good; any
+          // other refusal is room that has to appear first.
+          refused = true;
+          break;
         }
       }
 
       if (migratedIds.length > 0) {
-        await markDeliveriesMigrated(migratedIds);
+        await (enforced ? deleteMigratedDeliveries : markDeliveriesMigrated)(migratedIds);
         totalDrained += migratedIds.length;
       }
 
-      // If nothing in this page could be enqueued (queue unavailable), stop to
-      // avoid an infinite loop over the same rows.
-      if (migratedIds.length === 0) break;
+      // Nothing in this page could be taken: stop rather than read it again.
+      if (refused || migratedIds.length === 0) break;
 
       // Last partial page → done.
-      if (rows.length < DELIVERY_DRAIN_PAGE_SIZE) break;
+      if (rows.length < DELIVERY_DRAIN_PAGE_SIZE) {
+        drained = !failed;
+        break;
+      }
+    }
+
+    if (enforced && drained && term === this.drainTerm) {
+      const queue = getDeliveryQueue();
+      if (queue) await settleDeliveryOverflow(queue, startedAt - DELIVERY_OVERFLOW_SETTLE_MS);
     }
 
     if (totalDrained > 0) {
@@ -471,6 +546,11 @@ class FederationJobScheduler {
     // by BullMQ and finish on whichever worker holds them.
     if (this.usingQueue) {
       this.usingQueue = false;
+      this.drainTerm += 1;
+      if (this.deliveryDrainInterval) {
+        clearInterval(this.deliveryDrainInterval);
+        this.deliveryDrainInterval = null;
+      }
       void this.removeRepeatableJobs().catch((err) =>
         logger.error('Failed to remove federation repeatable jobs:', err),
       );
@@ -570,11 +650,14 @@ class FederationJobScheduler {
 
   /**
    * Refresh stale (>24h) actor profiles so their avatar/banner/display name stay
-   * current. Covers BOTH followed actors AND any federated actor that has been
-   * resolved/viewed locally (i.e. has an oxyUserId, meaning a Mention user can
-   * land on its profile). The avatar refresh is FORCED so Oxy re-downloads and
-   * replaces the federated avatar, and the banner is re-synced as part of the
-   * full fetch.
+   * current. Serves the actors local users follow first, then remote followers and
+   * any actor that has been resolved/viewed locally (i.e. has an oxyUserId, meaning
+   * a Mention user can land on its profile). An ActivityPub refresh FORCES the
+   * avatar, so Oxy re-downloads and replaces it, and the banner is re-synced as
+   * part of the full fetch; a Bluesky one is its profile read.
+   *
+   * An account whose refresh fails waits, longer each time
+   * (`actorRefreshBackoff.ts`), so the dead ones do not fill every batch.
    *
    * Public so the BullMQ periodic worker can invoke it; also called by the
    * legacy in-process interval path.
@@ -582,16 +665,18 @@ class FederationJobScheduler {
   async refreshStaleActors(): Promise<void> {
     const staleThreshold = new Date(Date.now() - ACTOR_STALE_MS);
 
-    // Actors that have active follows (followed in either direction).
-    const followedUris = await distinctRemoteActorUris({ statuses: ['accepted'] });
+    const [followedUris, followerUris, waitingUris] = await Promise.all([
+      distinctRemoteActorUris({ direction: 'outbound', statuses: ['accepted'] }),
+      distinctRemoteActorUris({ direction: 'inbound', statuses: ['accepted'] }),
+      actorsAwaitingRetry(),
+    ]);
 
-    // Refresh anything that is stale AND either followed or has been resolved
-    // locally (oxyUserId set ⇒ a Mention user can view this profile). This keeps
-    // viewed-but-not-followed profiles fresh too. Batched to avoid fan-out storms.
+    // Batched to avoid fan-out storms.
     const staleActors = await findStaleActorsForRefresh(
       staleThreshold,
       followedUris,
       ACTOR_REFRESH_BATCH_SIZE,
+      { followerUris, excludeUris: waitingUris, skipAtproto: !atprotoConnector.enabled },
     );
 
     if (staleActors.length === 0) return;
@@ -602,19 +687,38 @@ class FederationJobScheduler {
 
     // Bounded concurrency to avoid overwhelming remote servers.
     const CONCURRENCY = 3;
+    let failed = 0;
     for (let i = 0; i < staleActors.length; i += CONCURRENCY) {
       const batch = staleActors.slice(i, i + CONCURRENCY);
-      await Promise.allSettled(
-        batch.map((actor) =>
-          // forceAvatarRefresh=true → Oxy re-downloads/replaces the avatar.
-          activityPubConnector.fetchRemoteActor(actor.uri, true, actor.acct).catch((err) => {
-            const message = err instanceof Error ? err.message : String(err);
-            logger.debug('[FedSync] failed to refresh actor', {
-              error: message,
-            });
-          }),
-        ),
+      await Promise.all(
+        batch.map(async (actor) => {
+          const refreshed = await this.refreshStaleActor(actor);
+          if (!refreshed) failed++;
+          await recordActorRefreshAttempt(actor.uri, refreshed);
+        }),
       );
+    }
+    logger.info('[FedSync] actor refresh completed', {
+      attempted: staleActors.length,
+      failed,
+      waiting: waitingUris.length,
+    });
+  }
+
+  /** Re-read one profile through its own protocol. Whether it was stored. */
+  private async refreshStaleActor(actor: StaleActorRef): Promise<boolean> {
+    try {
+      if (actor.protocol === 'atproto') {
+        return Boolean((await atprotoConnector.fetchProfile(actor.uri))?.oxyUserId);
+      }
+      // forceAvatarRefresh=true → Oxy re-downloads/replaces the avatar.
+      const stored = await activityPubConnector.fetchRemoteActor(actor.uri, true, actor.acct);
+      // A document stored under ANOTHER URI leaves this row as stale as before.
+      return stored?.uri === actor.uri;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      logger.debug('[FedSync] failed to refresh actor', { error: message });
+      return false;
     }
   }
 
@@ -649,6 +753,13 @@ class FederationJobScheduler {
     }
   }
 
+  /**
+   * Read followed actors' outboxes. With the poll backoff enforced, an account
+   * the inbox demonstrably delivers waits longer between reads
+   * (`connectors/activitypub/followedPollSchedule.ts`); in `shadow` everyone is
+   * still read every tick and the log counts the reads that would have waited,
+   * and the posts push missed among them.
+   */
   private async syncFollowedActivityPubOutboxes(): Promise<void> {
     const followedActorUris = await distinctRemoteActorUris({
       direction: 'outbound',
@@ -657,26 +768,92 @@ class FederationJobScheduler {
 
     if (followedActorUris.length === 0) return;
 
+    const mode = config.federation.followedPollBackoff;
+    // The tick's own time: a wait measured from it lands on a later tick.
+    const now = Date.now();
+    const plans =
+      mode === 'off'
+        ? new Map<string, FollowedPollPlan>()
+        : await planFollowedPolls(followedActorUris, now);
+    const waiting = followedActorUris.filter((uri) => plans.get(uri)?.due === false);
+    const skipped = new Set(mode === 'enforce' ? waiting : []);
+
     // `{ outboxUrl: { $ne: null } }` becomes `outbox_url IS NOT NULL` — the
     // total predicate. `<> null` would be NULL for every row and select none.
-    const actors = await findActorsWithOutboxByUris(followedActorUris);
+    const actors = await findActorsWithOutboxByUris(
+      followedActorUris.filter((uri) => !skipped.has(uri)),
+    );
 
-    if (actors.length === 0) return;
-
-    logger.info(`[FedSync] Syncing outbox posts for ${actors.length} followed actors`);
+    let missed = 0;
+    if (actors.length > 0) {
+      logger.info(`[FedSync] Syncing outbox posts for ${actors.length} followed actors`);
+    }
 
     // Bounded concurrency to avoid overwhelming remote servers
     const CONCURRENCY = 3;
     for (let i = 0; i < actors.length; i += CONCURRENCY) {
       const batch = actors.slice(i, i + CONCURRENCY);
       await Promise.allSettled(
-        batch.map((actor) =>
-          activityPubConnector
-            .syncOutboxPosts(actor, 20, 'followed_outbox')
-            .catch((err) => logger.debug('[FedSync] outbox sync failed', err)),
-        ),
+        batch.map(async (actor) => {
+          try {
+            if (await this.readFollowedOutbox(actor, plans.get(actor.uri), now)) missed++;
+          } catch (err) {
+            logger.debug('[FedSync] outbox sync failed', err);
+          }
+        }),
       );
     }
+
+    if (mode !== 'off') {
+      // A log line, not a counter: Mention's Prometheus counters are not scraped.
+      logger.info('[FedSync] followed poll backoff', {
+        mode,
+        followed: followedActorUris.length,
+        read: actors.length,
+        waiting: waiting.length,
+        missed,
+      });
+    }
+  }
+
+  /**
+   * One followed actor's read, and what it means for the next one.
+   *
+   * @returns whether a wait (honoured or only counted) had let a post through
+   *   that push should have delivered.
+   */
+  private async readFollowedOutbox(
+    actor: OutboxSyncActorRef,
+    plan: FollowedPollPlan | undefined,
+    now: number,
+  ): Promise<boolean> {
+    const { catchUpLimit, dueSlackMs, minPollIntervalMs, missGraceMs } =
+      MtnConfig.federation.followedPollBackoff.activityPub;
+    // After a wait, one page may not reach back to the previous read: this one
+    // pages until it does. Decided before reading, since the posts push missed
+    // can sit under newer ones it delivered.
+    const waitedSince =
+      config.federation.followedPollBackoff === 'enforce' &&
+      plan?.state &&
+      now - plan.state.readAt > minPollIntervalMs + dueSlackMs
+        ? plan.state.readAt
+        : undefined;
+    const result = await activityPubConnector.syncOutboxPostsDetailed(actor, {
+      importReason: 'followed_outbox',
+      ...(waitedSince === undefined
+        ? { limit: FOLLOWED_OUTBOX_LIMIT }
+        : { limit: catchUpLimit, readBackTo: new Date(waitedSince - missGraceMs) }),
+    });
+    if (!plan) return false;
+    const poll = {
+      failed: !result.shouldStampCooldown,
+      publishedAt: result.importedPublishedAt ?? [],
+    };
+    const missed = missedByPush(plan, poll, now);
+    // A read `shadow` made during a wait is one `enforce` would not have: it
+    // moves the schedule only when it found something missed.
+    if (plan.due || missed) await recordFollowedPoll(plan, poll, now);
+    return missed && (plan.state?.intervalMs ?? 0) > minPollIntervalMs;
   }
 
   /**
@@ -716,8 +893,26 @@ class FederationJobScheduler {
   }
 
   private async advanceActivityPubOutboxBackfills(): Promise<void> {
+    // Followed accounts first, in a share of their own: a follow asks for the
+    // account's history, whatever discovery had decided, and the general walk
+    // would reach it only after every account that never ran.
+    const followed = await findFollowedBackfillCandidates(new Date(), {
+      fullLimit: OUTBOX_RECENT_BACKFILL_LIMIT,
+      raceMarginMs: OUTBOX_RECENT_BACKFILL_LOCK_MS,
+      limit: OUTBOX_FOLLOWED_BACKFILL_BATCH_SIZE,
+    });
+    if (followed.length > 0) {
+      logger.info('[FedSync] advancing followed backfills', { count: followed.length });
+    }
+    for (const actor of followed) {
+      await this.runRecentOutboxBackfillForActor(actor, { followedShare: true });
+    }
+
+    const walked = new Set(followed.map((actor) => actor.id));
     const now = new Date();
-    const actors = await findOutboxBackfillCandidates(now, OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE);
+    const actors = (
+      await findOutboxBackfillCandidates(now, OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE)
+    ).filter((actor) => !walked.has(actor.id));
 
     if (actors.length === 0) return;
 
@@ -728,7 +923,19 @@ class FederationJobScheduler {
     }
   }
 
-  private async runRecentOutboxBackfillForActor(actor: OutboxBackfillCandidate): Promise<void> {
+  /**
+   * One run of one actor's walk.
+   *
+   * In the followed share it never writes `pending` or `failed`: an empty profile
+   * polls for a `pending` walk, so a walk reopened by a follow keeps `complete`
+   * (a saved cursor says it is under way) and an unfinished one keeps the status
+   * it had, until the walk ends. A build without the followed share leaves such a
+   * row alone, or resumes it from its cursor.
+   */
+  private async runRecentOutboxBackfillForActor(
+    actor: OutboxBackfillCandidate,
+    { followedShare = false }: { followedShare?: boolean } = {},
+  ): Promise<void> {
     const outboxUrl = actor.outboxUrl;
     if (!outboxUrl) return;
 
@@ -736,26 +943,26 @@ class FederationJobScheduler {
     const outboxChanged = Boolean(
       previousState?.outboxUrl && previousState.outboxUrl !== outboxUrl,
     );
-    const previousProcessedCount = outboxChanged
-      ? 0
-      : Math.max(0, previousState?.processedCount ?? 0);
-    const previousImportedCount = outboxChanged
-      ? 0
-      : Math.max(0, previousState?.importedCount ?? 0);
-    const previousExistingCount = outboxChanged
-      ? 0
-      : Math.max(0, previousState?.existingCount ?? 0);
-    const previousPageCount = outboxChanged ? 0 : Math.max(0, previousState?.pageCount ?? 0);
+    const finishedBefore = previousState?.status === 'complete';
+    // Read from the newest post: a moved outbox, and a finished walk a follow reopens.
+    const restart = outboxChanged || (followedShare && finishedBefore && !previousState?.cursorUrl);
+    const previousProcessedCount = restart ? 0 : Math.max(0, previousState?.processedCount ?? 0);
+    const previousImportedCount = restart ? 0 : Math.max(0, previousState?.importedCount ?? 0);
+    const previousExistingCount = restart ? 0 : Math.max(0, previousState?.existingCount ?? 0);
+    const previousPageCount = restart ? 0 : Math.max(0, previousState?.pageCount ?? 0);
 
     // Which accounts discovery copies, and how much of them (importAdmission.ts).
     // In `shadow` the decision is only counted; `off` is the old behaviour.
     const mode = config.federation.discoveryAdmission;
+    const followedLocally = await existsFollow({
+      remoteActorUri: actor.uri,
+      direction: 'outbound',
+      statuses: ['accepted'],
+    });
+    // Unfollowed since it was selected: the general walk's again.
+    if (followedShare && !followedLocally) return;
     const admission = discoveryAdmission({
-      followedLocally: await existsFollow({
-        remoteActorUri: actor.uri,
-        direction: 'outbound',
-        statuses: ['accepted'],
-      }),
+      followedLocally,
       actorUri: actor.uri,
       fullLimit: OUTBOX_RECENT_BACKFILL_LIMIT,
     });
@@ -783,7 +990,7 @@ class FederationJobScheduler {
       return;
     }
 
-    if (!outboxChanged && previousProcessedCount >= backfillLimit) {
+    if (!restart && previousProcessedCount >= backfillLimit) {
       await updateOutboxBackfill(actor.id, {
         status: 'complete',
         outboxUrl,
@@ -799,16 +1006,22 @@ class FederationJobScheduler {
     const now = new Date();
     const lockUntil = new Date(now.getTime() + OUTBOX_RECENT_BACKFILL_LOCK_MS);
     const claimPatch: OutboxBackfillPatch = {
-      status: 'pending',
+      ...(followedShare ? {} : { status: 'pending' }),
       outboxUrl,
       lockedUntil: lockUntil,
       lastRunAt: now,
       lastError: null,
     };
 
+    // A `pending` left from the outbox it moved from would now count for this one.
+    if (followedShare && outboxChanged && previousState?.status === 'pending') {
+      claimPatch.status = null;
+    }
+
     // The remote MOVED its outbox: the stored counters describe a collection
     // that no longer exists, so the whole cursor is reset rather than resumed.
-    if (outboxChanged) {
+    // A reopened walk resets the same way.
+    if (restart) {
       claimPatch.cursorItemOffset = 0;
       claimPatch.processedCount = 0;
       claimPatch.importedCount = 0;
@@ -836,8 +1049,8 @@ class FederationJobScheduler {
         importReason: 'discovery_backfill',
         filterContent: admission.filterContent,
         maxPages: OUTBOX_RECENT_BACKFILL_MAX_PAGES_PER_RUN,
-        startPageUrl: outboxChanged ? undefined : previousState?.cursorUrl,
-        startItemOffset: outboxChanged ? 0 : (previousState?.cursorItemOffset ?? 0),
+        startPageUrl: restart ? undefined : previousState?.cursorUrl,
+        startItemOffset: restart ? 0 : (previousState?.cursorItemOffset ?? 0),
       },
     );
 
@@ -863,18 +1076,19 @@ class FederationJobScheduler {
     };
 
     if (isPermanentlyUnavailableOutboxReason(result.reason)) {
-      patch.status = 'unavailable';
+      // A reopened walk that cannot go on is simply over; the actor stays `complete`.
+      if (!(followedShare && finishedBefore)) patch.status = 'unavailable';
       patch.completedAt = new Date();
       patch.cursorUrl = null;
     } else if (!result.shouldStampCooldown) {
-      patch.status = 'failed';
+      if (!followedShare) patch.status = 'failed';
       patch.lastError = result.reason ?? 'unknown';
     } else if (processedCount >= backfillLimit || result.reachedEnd || !result.nextCursor) {
       patch.status = 'complete';
       patch.completedAt = new Date();
       patch.cursorUrl = null;
     } else {
-      patch.status = 'pending';
+      if (!followedShare) patch.status = 'pending';
       patch.cursorUrl = result.nextCursor.url;
       patch.cursorItemOffset = result.nextCursor.itemOffset;
       patch.completedAt = null;
@@ -882,7 +1096,8 @@ class FederationJobScheduler {
 
     await updateOutboxBackfill(actor.id, patch);
     logger.info('[FedSync] recent backfill completed', {
-      status: String(patch.status),
+      status: String(patch.status ?? previousState?.status ?? 'unstarted'),
+      followedShare,
       processedCount,
       processingLimit: backfillLimit,
       importedCount,
