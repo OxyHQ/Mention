@@ -37,7 +37,11 @@
     {
       "id": "providers",
       "why": "Boot order, auth routing and account-switch teardown — the components that are logic.",
-      "include": ["components/providers/**/*.ts", "components/providers/**/*.tsx"]
+      "include": [
+        "components/providers/**/*.ts",
+        "components/providers/**/*.tsx",
+        "components/providers/**/*.bloom"
+      ]
     },
     {
       "id": "hooks",
@@ -80,7 +84,7 @@
   "criticalPaths": {
     "authentication, session and account switching": [
       "components/providers/AccountSwitchReset.tsx",
-      "components/providers/AuthRouter.tsx",
+      "components/providers/AuthRouter.bloom",
       "stores/identityUpdates.ts",
       "lib/actorCache.ts"
     ],

@@ -26,6 +26,7 @@ interface CapturedHeaderProps {
   children?: React.ReactNode;
   contextTop?: React.ReactNode;
   boostedBy?: PostUser;
+  date?: string;
   authors?: HydratedAuthor[];
   onPressCollaborators?: () => void;
 }
@@ -281,6 +282,26 @@ describe('PostItem author dialog heading', () => {
     render(<PostItem post={postWith([owner])} />);
     expect(lastHeader().onPressCollaborators).toBeUndefined();
   });
+});
+
+it('omits the creation timestamp from the scheduled preview card', () => {
+  const post = postWith([owner]);
+  render(<PostItem post={post} />);
+  expect(lastHeader().date).toBe(post.metadata.createdAt);
+
+  render(
+    <PostItem
+      post={{
+        ...post,
+        metadata: {
+          ...post.metadata,
+          status: 'scheduled',
+          scheduledFor: '2099-01-01T12:00:00.000Z',
+        },
+      }}
+    />,
+  );
+  expect(lastHeader().date).toBeUndefined();
 });
 
 describe('PostItem boost wiring', () => {

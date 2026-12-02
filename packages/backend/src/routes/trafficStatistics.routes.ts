@@ -17,6 +17,7 @@ import {
   recordTrafficEventBatch,
 } from '../controllers/trafficStatistics.controller';
 import { RedisStore } from '../middleware/rateLimitStore';
+import { requireInsightsEntitlement } from '../middleware/insightsEntitlement';
 import { statisticsRateLimiter } from '../middleware/security';
 import { hashedIpKey } from '../utils/ipKey';
 
@@ -43,4 +44,9 @@ export const trafficEventsRouter = express.Router();
 trafficEventsRouter.post('/events', trafficEventsRateLimiter, recordTrafficEventBatch);
 
 export const trafficInsightsRouter = express.Router();
-trafficInsightsRouter.get('/traffic', statisticsRateLimiter, getTrafficInsights);
+trafficInsightsRouter.get(
+  '/traffic',
+  statisticsRateLimiter,
+  requireInsightsEntitlement,
+  getTrafficInsights,
+);

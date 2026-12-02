@@ -1,4 +1,5 @@
 import { USER_PROFILE_COLOR_PRESETS } from '@oxy.so/contracts/client';
+import type { MentionPlusFeatures } from '@mention/shared-types/post';
 import {
   FREE_COLOR_NAMES,
   HANDLE_COLOR_NAMES,
@@ -50,12 +51,17 @@ export function entitledColorNames(viewer: ColorViewer): readonly AppColorName[]
   return [
     ...FREE_COLOR_NAMES,
     ...HANDLE_COLOR_NAMES.filter((name) => name === handle),
-    ...(viewer.mentionMono ? PREMIUM_COLOR_NAMES.filter((name) => name === 'mono') : []),
+    ...(viewer.mentionMono ? PREMIUM_COLOR_NAMES : []),
   ].filter((name) => supported.has(name));
 }
 
 export function isColorEntitled(name: AppColorName, viewer: ColorViewer): boolean {
   return entitledColorNames(viewer).includes(name);
+}
+
+/** Deck historically offered premium colors independently of the account theme. */
+export function canUseDeckColor(name: AppColorName, plus?: MentionPlusFeatures): boolean {
+  return !plus?.enforced || plus.hasPlus || !PREMIUM_COLOR_NAMES.includes(name);
 }
 
 /** Oxy resolves individual and configured product sources; generic premium is not authority. */

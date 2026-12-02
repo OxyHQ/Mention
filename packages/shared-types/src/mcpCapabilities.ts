@@ -175,6 +175,7 @@ export const MENTION_TOOL_POLICIES: Readonly<Record<string, MentionToolPolicy>> 
     rollback: 'none',
   }),
   'update-post': effect('PUT', '/posts/{id}', 'publish', 'social.posts.update', post),
+  'schedule-post': effect('PATCH', '/posts/{id}/schedule', 'publish', 'social.posts.publish', post),
   'move-post-to-lane': write(
     'PATCH',
     '/posts/{id}/lane',

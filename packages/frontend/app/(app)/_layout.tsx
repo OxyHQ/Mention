@@ -20,11 +20,13 @@ import { RiQuillPenLine } from '@oxy.so/bloom/icons/RiQuillPenLine';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
 import { DeckColumn, DeckColumnHeaderActions } from '@/components/deck/DeckColumn';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
+import { canUseDeckColor } from '@/lib/colorEntitlement';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { registerPanelSurface } from '@/components/shell/panelSurface';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 
 import { stackSceneLayout } from '@oxy.so/bloom/panel-routing/expo-router';
-import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal';
+import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal.bloom';
 import RegisterPush from '@/components/RegisterPushToken';
 import { PushNotificationOpener } from '@/components/PushNotificationOpener';
 import { AppIconBadge } from '@/components/AppIconBadge';
@@ -50,7 +52,9 @@ const IS_WEB = Platform.OS === 'web';
 
 function KeyboardShortcutsHost() {
   const { showHelpModal, setShowHelpModal } = useKeyboardShortcuts();
-  return <KeyboardShortcutsModal visible={showHelpModal} onClose={() => setShowHelpModal(false)} />;
+  return toElement(
+    KeyboardShortcutsModal({ visible: showHelpModal, onClose: () => setShowHelpModal(false) }),
+  );
 }
 
 export default function AppLayout() {
@@ -62,6 +66,7 @@ export default function AppLayout() {
     },
   };
   useDeckSync();
+  const plus = useMentionPlusFeatures();
   const { selectTab } = useTabPager();
   const composeAction = {
     icon: RiQuillPenLine,
@@ -340,7 +345,10 @@ export default function AppLayout() {
                       errorBoundary: panelErrorBoundary,
                       width: panel.width,
                       appearance: panel.appearance,
-                      colorPreset: panel.colorPreset,
+                      colorPreset:
+                        panel.colorPreset && canUseDeckColor(panel.colorPreset, plus)
+                          ? panel.colorPreset
+                          : undefined,
                       minWidth: 300,
                       maxWidth: 620,
                       resizable: panel.resizable,

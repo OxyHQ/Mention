@@ -1,5 +1,24 @@
 import { contractTest as test, expect } from '../fixtures';
 import { API_ORIGIN, APP_ORIGIN } from '../environment';
+import type { Page } from '@playwright/test';
+
+// The signed-out banner offers only "Create account" (the owner's choice), so Sign in is reached
+// through the sidebar: always visible on desktop, inside the navigation drawer on a phone.
+async function openSignIn(page: Page, viewport: string) {
+  if (viewport === 'phone') {
+    await page.getByRole('button', { name: 'Navigation menu' }).click();
+    // The fixed sidebar and the drawer both render the button; the drawer is the one that opens.
+    await page
+      .getByTestId('mention-shell-navigation-drawer')
+      .getByTestId('sidebar-sign-in')
+      .click();
+    return;
+  }
+  await page
+    .getByRole('button', { name: /sign in/i })
+    .first()
+    .click();
+}
 
 const isScreenChunk = (url: URL) =>
   url.origin === APP_ORIGIN && /\/screenComponents-.*\.js$/.test(url.pathname);
@@ -62,10 +81,7 @@ for (const viewport of [
           });
           await route.fallback();
         });
-        await page
-          .getByRole('button', { name: /sign in/i })
-          .first()
-          .click();
+        await openSignIn(page, viewport.name);
         await expect.poll(() => requested).toBe(true);
         await expect.poll(() => typeof release).toBe('function');
         await expect(page.getByRole('progressbar', { name: 'Loading...' })).toBeVisible();
@@ -87,10 +103,7 @@ for (const viewport of [
       await page.goto('/');
       await expect(page.getByTestId('mention-shell-panels-main-surface-bounds')).toBeVisible();
       await page.waitForLoadState('networkidle');
-      await page
-        .getByRole('button', { name: /sign in/i })
-        .first()
-        .click();
+      await openSignIn(page, viewport.name);
       await page.getByRole('button', { name: 'Try again' }).click();
       await expect(page.getByText('Email or username', { exact: true })).toBeVisible();
       expect(attempts).toBeGreaterThanOrEqual(2);
@@ -115,10 +128,7 @@ for (const viewport of [
         await page.goto('/');
         await expect(page.getByTestId('mention-shell-panels-main-surface-bounds')).toBeVisible();
         await page.waitForLoadState('networkidle');
-        await page
-          .getByRole('button', { name: /sign in/i })
-          .first()
-          .click();
+        await openSignIn(page, viewport.name);
         await expect.poll(() => requested).toBe(true);
         await expect(page.getByRole('progressbar', { name: 'Loading...' })).toBeVisible();
         await page.getByRole('button', { name: 'Cancel' }).click();

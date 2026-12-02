@@ -2,7 +2,8 @@ import React from 'react';
 import { Text, TextInput, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { MentionTextInputHandle } from '@/components/MentionTextInput';
-import VariantEditor from '../VariantEditor';
+import { VariantEditor } from '../VariantEditor.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 // Keep the renderer boundary isolated; the account policy has its own contract tests.
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
@@ -28,7 +29,9 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
+// The rest of the module is real: a `.bloom` view paints from `readThemePaint`.
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { border: '#333', primary: '#70f', textSecondary: '#777' } }),
 }));
 
@@ -84,32 +87,34 @@ it('keeps the toolbar mounted and wires the active rendition input', () => {
 
   act(() => {
     renderer = TestRenderer.create(
-      <VariantEditor
-        itemId="main"
-        tag="es"
-        item={emptyItem}
-        primaryText="Hello"
-        sharedMedia={[{ id: 'shared-image', type: 'image' }]}
-        hasArticle
-        userAvatar={undefined}
-        isFocused
-        isPosting={false}
-        isTranslating={false}
-        getFileDownloadUrl={(id) => id}
-        mentions={[]}
-        onMentionValueChange={onMentionValueChange}
-        onFocus={onFocus}
-        onTranslate={onTranslate}
-        onSharedAltPress={jest.fn()}
-        onOwnAltPress={jest.fn()}
-        onPickOwnMedia={onPickOwnMedia}
-        onRemoveOwnMedia={jest.fn()}
-        onUseSharedMedia={jest.fn()}
-        onArticlePress={onArticlePress}
-        onArticleReset={jest.fn()}
-        textInputRef={ref}
-        toolbar={<Text>Persistent toolbar</Text>}
-      />,
+      toElement(
+        VariantEditor({
+          itemId: 'main',
+          tag: 'es',
+          item: emptyItem,
+          primaryText: 'Hello',
+          sharedMedia: [{ id: 'shared-image', type: 'image' }],
+          hasArticle: true,
+          userAvatar: undefined,
+          isFocused: true,
+          isPosting: false,
+          isTranslating: false,
+          getFileDownloadUrl: (id) => id,
+          mentions: [],
+          onMentionValueChange,
+          onFocus,
+          onTranslate,
+          onSharedAltPress: jest.fn(),
+          onOwnAltPress: jest.fn(),
+          onPickOwnMedia,
+          onRemoveOwnMedia: jest.fn(),
+          onUseSharedMedia: jest.fn(),
+          onArticlePress,
+          onArticleReset: jest.fn(),
+          textInputRef: ref,
+          toolbar: Embed(<Text>Persistent toolbar</Text>),
+        }),
+      ),
     );
   });
 

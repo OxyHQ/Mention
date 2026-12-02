@@ -64,7 +64,7 @@ export const ProfileContent = memo(function ProfileContent({
     <View
       style={{
         paddingHorizontal: LAYOUT.DEFAULT_PADDING,
-        paddingBottom: LAYOUT.DEFAULT_PADDING,
+        paddingBottom: LAYOUT.SUMMARY_PADDING_BOTTOM,
       }}
     >
       {identity}

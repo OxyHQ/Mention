@@ -259,6 +259,11 @@ section of each switch's own document says what it does and what to measure.
 circuit breaker holds through, and its value comes from the breaker's log
 ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
 
+`MENTION_INSIGHTS_PLUS_REQUIRED` defaults to `false`. Keep it off during the
+Mention Plus legal hold. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` is an optional
+comma-separated list of exact Oxy account IDs for the official accounts used
+by Soshie. Confirm these accounts are configured before enabling enforcement.
+
 A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
 `SWITCH_ENV_<NAME>` binding, and to `switch_values` in
 `.github/scripts/optional-task-bindings.sh`; the backend test
@@ -342,9 +347,10 @@ Three things prevent it, and none is sufficient alone:
   Worker no longer has.
 - **The previous release's hashed files ship with the next one.**
   `capture-live-static.sh` reads the release live on the Worker (the document,
-  then every chunk name in every script, transitively) and
-  `carry-previous-static.sh` copies it in before promotion (so N ships N and
-  N-1, never N-2). The source is the live origin, not a stored artifact: an
+  then every chunk and `/assets` name in every script and stylesheet,
+  transitively) and `carry-previous-static.sh` copies its `_expo/static` and
+  `assets` files in before promotion (so N ships N and N-1, never N-2; fonts and
+  images included, since the previous document preloads its own fonts). The source is the live origin, not a stored artifact: an
   artifact that was never kept left the carry empty and the smoke failed on the
   old document's stylesheet. It is best-effort: with nothing live, the release
   ships only its own assets.

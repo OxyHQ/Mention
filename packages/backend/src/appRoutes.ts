@@ -3,6 +3,7 @@ import { mediaRateLimiter, postWriteRateLimiter } from './middleware/security';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
+import { getMentionPlusFeatures } from './controllers/mentionPlusFeatures.controller';
 import { config } from './config';
 import { createDeploymentAdmission } from './middleware/deployment-admission';
 import express, { type RequestHandler } from 'express';
@@ -28,6 +29,7 @@ import statisticsRoutes, { publicStatisticsRouter } from './routes/statistics.ro
 import { trafficEventsRouter, trafficInsightsRouter } from './routes/trafficStatistics.routes';
 import profileSettingsRoutes from './routes/profileSettings';
 import profileDesignRoutes from './routes/profileDesign';
+import profileBadgeRoutes from './routes/profileBadge';
 import profileByHandleRoutes from './routes/profileByHandle.routes';
 import profileConnectionsRoutes from './routes/profileConnections';
 import profileMediaRoutes from './routes/profileMedia';
@@ -135,6 +137,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use(createMentionCapabilityEffectIdempotency());
   const mcpEffectIdempotency = createMcpEffectIdempotency();
   publicApi.use(mcpEffectIdempotency);
+  publicApi.get('/plus/features', getMentionPlusFeatures);
   publicApi.use('/hashtags', hashtagsRoutes);
   publicApi.use('/apple-podcasts', applePodcastRateLimiter, applePodcastRoutes);
   // `/search/overview` on the PUBLIC api, one mount before the authenticated
@@ -148,8 +151,10 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // and the lanes that need identity report their own status.
   publicApi.use('/search', optionalAuth, searchOverviewRoutes);
   publicApi.use('/feed', optionalAuth, feedRoutes);
+  publicApi.use('/posts', postBoostRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
   publicApi.use('/profile/design', profileDesignRoutes);
+  publicApi.use('/profile/badge', profileBadgeRoutes);
   // A profile by handle, federated ones included: the web app asks here, never
   // Oxy, so remote discovery starts server-side under Mention's instance policy.
   publicApi.use('/profile/by-handle', optionalAuth, profileByHandleRoutes);
@@ -183,7 +188,6 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));
   authenticatedApi.use('/posts/intent-media', intentMediaRoutes);
-  authenticatedApi.use('/posts', postBoostRoutes);
   authenticatedApi.use('/posts', postsRouter);
   authenticatedApi.use(
     '/publishing/v1',

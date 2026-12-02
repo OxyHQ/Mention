@@ -487,6 +487,7 @@ export function usePersonProfileView({
             name={profileData.design.displayName}
             handle={profileData.username}
             trustScore={profileTrustScore}
+            accountId={profileData.id}
             isFederated={profileData.isFederated}
             kind={profileData.kind}
             // The profile is the ONE surface that opts the marker in: a reader

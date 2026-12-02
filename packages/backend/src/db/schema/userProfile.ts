@@ -255,6 +255,8 @@ export const userSettings = pgTable(
       .notNull()
       .default('openPost'),
     appearanceCollapseLongBio: boolean().notNull().default(true),
+    /** Null uses the default gold color when the account qualifies. */
+    appearanceGoldReputationCheck: boolean(),
 
     /** An Oxy file id for the profile banner. Mention-owned; emitted as AP `image`. */
     profileHeaderImage: text(),

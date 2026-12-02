@@ -179,6 +179,7 @@ const RepostScreen: React.FC = () => {
                   name={originalPost.user.name?.displayName}
                   handle={getNormalizedUserHandle(originalPost.user) ?? undefined}
                   trustScore={originalPost.user.trustScore}
+                  accountId={originalPost.user.isFederated ? undefined : originalPost.user.id}
                   variant="small"
                   style={{ handle: { fontSize: 13 } }}
                 />

@@ -314,14 +314,24 @@ describe('fediverseSharing gates — user-scoped AP/discovery surfaces', () => {
       expect(res.body).toEqual(NOT_FOUND_BODY);
     });
 
-    // Mastodon's `accounts cull` HEADs each actor id and follows redirects; the
-    // instance actor has no `/@instance` page, so it must not be sent to one.
-    it('sends a page request for the instance actor home, and still serves it to ActivityPub', async () => {
-      const page = await request(apApp).head('/ap/users/instance').expect(302);
+    it('serves bare HEAD directly on the old actor host and redirects an explicit HTML GET', async () => {
+      const page = await request(apApp)
+        .get('/ap/users/instance')
+        .set('Accept', 'text/html')
+        .expect(302);
       expect(page.headers.location).toMatch(/^https:\/\/[^/]+\/$/);
 
-      const person = await request(apApp).head('/ap/users/alice').expect(302);
-      expect(person.headers.location).toBe(`https://${DOMAIN}/@alice`);
+      mocks.isFediverseSharingEnabledFromUser.mockReturnValue(true);
+      const instance = await request(apApp).head('/ap/users/instance').expect(200);
+      const person = await request(apApp).head('/ap/users/alice').expect(200);
+      expect(instance.headers.location).toBeUndefined();
+      expect(person.headers.location).toBeUndefined();
+      const source = await request(apApp)
+        .get('/ap/users/instance')
+        .set('Host', DOMAIN)
+        .set('Accept', 'text/html')
+        .expect(200);
+      expect(source.body.id).toBe(`https://${DOMAIN}/ap/users/instance`);
 
       const actor = await request(apApp)
         .get('/ap/users/instance')

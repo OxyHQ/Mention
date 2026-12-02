@@ -1,4 +1,4 @@
-import { TopicPicker } from "@/components/interests/TopicPicker"
+import { TopicPicker } from "@/components/interests/LazyTopicPicker"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { Search } from "@oxy.so/bloom/search"
 import { useAuth } from "@oxy.so/services/ui/client"

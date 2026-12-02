@@ -35,6 +35,20 @@
     "noReports": "Здесь появятся новые жалобы на контент, которые нужно проверить."
   },
   "plus": {
+    "settings": {
+      "cancel": "Отменить подписку",
+      "renews": "Продление {{date}}",
+      "canceled": "Отмена запланирована. Доступ к Plus до {{date}}.",
+      "status": "Проверьте платёж.",
+      "noSubscription": "Нет отдельной подписки Plus.",
+      "loadFailed": "Не удалось загрузить подписку Plus.",
+      "cancelFailed": "Не удалось отменить подписку. Попробуйте ещё раз.",
+      "withdraw": "Отказаться от договора здесь",
+      "confirmWithdrawal": "Подтвердить отказ от договора",
+      "withdrawalReceived": "Отказ получен. Подтверждение придёт по электронной почте.",
+      "withdrawalFailed": "Не удалось отправить отказ. Попробуйте ещё раз.",
+      "firstRenewal": "Первое продление при подписке сегодня: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Я прошу Mention активировать Plus сейчас. Я понимаю, что при отказе от договора в течение 14 дней заплачу за уже использованные дни и что потеряю право на отказ, если услуга будет полностью оказана в этот срок.",
+      "taxInclusiveSuffix": {
+        "month": "/ месяц, включая налоги",
+        "year": "/ год, включая налоги"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Посмотреть Mention Plus",
+    "benefitSchedule": "Планировать публикации",
+    "benefitEdit": "Редактировать публикации в течение 24 часов",
+    "freeBenefitEdit": "Редактировать публикации в течение 30 минут",
+    "benefitVideo": "Загружать видео длительностью до 20 минут в 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -388,6 +412,7 @@
     "draftPreviewEdit": "Продолжить писать",
     "draftPreviewThread": "Первый пост треда, дальше ещё {{count}}",
     "schedule": {
+      "requiresPlus": "Для планирования публикаций нужен Mention Plus.",
       "a11y": "Запланировать этот пост",
       "now": "Сейчас",
       "chipA11y": "Запланировано на {{time}}. Нажмите, чтобы изменить.",
@@ -645,6 +670,7 @@
       "title": "Изменить пост",
       "loading": "Загрузка поста...",
       "loadFailed": "Не удалось загрузить пост",
+      "plusEditingNotice": "Вы редактируете публикацию. Сохраните изменения в течение 24 часов с момента её создания.",
       "loadForEditFailed": "Не удалось загрузить пост для редактирования",
       "notFound": "Пост не найден"
     },
@@ -950,6 +976,9 @@
     "processing": "Обработка..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Подтверждён по репутации · подписчик Plus"
+    },
     "editProfile": "Редактировать профиль",
     "followsYou": "Подписан(а) на вас",
     "tabs": {
@@ -1223,6 +1252,7 @@
     "signOut": "Выйти",
     "signOutMessage": "Вы уверены, что хотите выйти?",
     "aboutMention": {
+      "legal": "Правовая информация",
       "version": "Версия {{version}}",
       "build": "Сборка",
       "buildVersion": "Информация о сборке недоступна",
@@ -1413,6 +1443,10 @@
       "title": "Цветовой режим"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Золотая отметка верификации",
+        "description": "Показывать отметку репутации золотым цветом, пока действует подписка Mention Plus."
+      },
       "postTextLength": {
         "default": "По умолчанию",
         "more": "Больше",
@@ -1595,6 +1629,10 @@
   },
   "common": {
     "copied": "Скопировано",
+    "legal": {
+      "terms": "Условия использования",
+      "privacy": "Политика конфиденциальности"
+    },
     "remove": "Удалить",
     "tryAgain": "Попробовать снова",
     "loadMore": "Загрузить ещё",
@@ -1768,8 +1806,7 @@
   },
   "rightBar": {
     "about": "О нас",
-    "privacy": "Конфиденциальность",
-    "terms": "Условия",
+    "oxyTerms": "Условия Oxy",
     "cookies": "Cookie"
   },
   "agora": {
@@ -2919,6 +2956,8 @@
     "openClips": "Открыть клипы",
     "reel": "Видео",
     "upload": "Загрузить видео",
+    "freeUploadLimits": "Загружайте видео длительностью до 3 минут в 720p.",
+    "plusUploadLimits": "Загружайте видео длительностью до 20 минут в 1080p.",
     "uploadTitle": "Название видео",
     "uploadDescription": "Описание",
     "chooseFile": "Выбрать видеофайл",
@@ -3674,6 +3713,9 @@
     "placeholder": "Поиск по Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "При регистрации вы принимаете документы Mention «{{terms}}» и «{{privacy}}»."
+    },
     "signIn": {
       "createAccount": "Создать аккаунт",
       "valueProp": "Подписывайтесь на людей в Mention и по всему федиверсу с одного аккаунта.",

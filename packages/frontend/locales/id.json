@@ -35,6 +35,20 @@
     "noReports": "Laporan konten baru akan muncul di sini untuk ditinjau."
   },
   "plus": {
+    "settings": {
+      "cancel": "Batalkan langganan",
+      "renews": "Diperpanjang pada {{date}}",
+      "canceled": "Pembatalan dijadwalkan. Plus berakhir pada {{date}}.",
+      "status": "Pembayaran perlu diperiksa.",
+      "noSubscription": "Tidak ada langganan Plus mandiri.",
+      "loadFailed": "Langganan Plus gagal dimuat.",
+      "cancelFailed": "Langganan gagal dibatalkan. Coba lagi.",
+      "withdraw": "Tarik diri dari kontrak di sini",
+      "confirmWithdrawal": "Konfirmasi penarikan diri",
+      "withdrawalReceived": "Permintaan penarikan diri diterima. Periksa email untuk tanda terima.",
+      "withdrawalFailed": "Permintaan penarikan diri gagal dikirim. Coba lagi.",
+      "firstRenewal": "Perpanjangan pertama jika berlangganan hari ini: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Saya meminta Mention untuk memulai Plus sekarang. Saya memahami bahwa jika saya menarik diri dalam 14 hari, saya akan membayar untuk hari-hari penggunaan layanan, dan bahwa saya akan kehilangan hak penarikan diri jika layanan telah diberikan sepenuhnya dalam periode tersebut.",
+      "taxInclusiveSuffix": {
+        "month": "/ bulan, termasuk pajak",
+        "year": "/ tahun, termasuk pajak"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Lihat Mention Plus",
+    "benefitSchedule": "Jadwalkan postingan",
+    "benefitEdit": "Edit postingan dalam 24 jam",
+    "freeBenefitEdit": "Edit postingan dalam 30 menit",
+    "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "Lanjut menulis",
     "draftPreviewThread": "Postingan pertama dari {{count}} lainnya di utas ini",
     "schedule": {
+      "requiresPlus": "Penjadwalan postingan memerlukan Mention Plus.",
       "a11y": "Jadwalkan postingan ini",
       "now": "Sekarang",
       "chipA11y": "Dijadwalkan untuk {{time}}. Ketuk untuk mengubah.",
@@ -643,6 +668,7 @@
       "title": "Edit postingan",
       "loading": "Memuat postingan...",
       "loadFailed": "Gagal memuat postingan",
+      "plusEditingNotice": "Anda sedang mengedit postingan. Simpan perubahan dalam 24 jam sejak postingan dibuat.",
       "loadForEditFailed": "Gagal memuat postingan untuk diedit",
       "notFound": "Postingan tidak ditemukan"
     },
@@ -922,6 +948,9 @@
     "processing": "Memproses..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Terverifikasi berdasarkan reputasi · pelanggan Plus"
+    },
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "Keluar",
     "signOutMessage": "Yakin ingin keluar?",
     "aboutMention": {
+      "legal": "Informasi Hukum",
       "version": "Versi {{version}}",
       "build": "Build",
       "buildVersion": "Info build tidak tersedia",
@@ -1373,6 +1403,10 @@
       "title": "Mode warna"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Centang verifikasi emas",
+        "description": "Tampilkan centang reputasi dalam warna emas selama Anda memiliki Mention Plus."
+      },
       "postTextLength": {
         "default": "Bawaan",
         "more": "Lebih banyak",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "Disalin",
+    "legal": {
+      "terms": "Ketentuan Layanan",
+      "privacy": "Kebijakan Privasi"
+    },
     "remove": "Hapus",
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "Tentang",
-    "privacy": "Privasi",
-    "terms": "Ketentuan",
+    "oxyTerms": "Ketentuan Oxy",
     "cookies": "Cookie"
   },
   "agora": {
@@ -2867,6 +2904,8 @@
     "openClips": "Buka klip",
     "reel": "Video",
     "upload": "Unggah video",
+    "freeUploadLimits": "Unggah video hingga 3 menit dan 720p.",
+    "plusUploadLimits": "Unggah video hingga 20 menit dan 1080p.",
     "uploadTitle": "Judul video",
     "uploadDescription": "Deskripsi",
     "chooseFile": "Pilih berkas video",
@@ -3606,6 +3645,9 @@
     "placeholder": "Cari di Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Dengan mendaftar, Anda menyetujui {{terms}} dan {{privacy}} Mention."
+    },
     "signIn": {
       "createAccount": "Buat akun",
       "valueProp": "Ikuti orang di Mention dan di seluruh fediverse dengan satu akun.",

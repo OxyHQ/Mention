@@ -37,6 +37,7 @@ export interface AppearanceSettings {
   postTextExpand?: PostTextExpand;
   postReadMoreAction?: PostReadMoreAction;
   collapseLongBio?: boolean;
+  goldReputationCheck?: boolean;
 }
 
 /**

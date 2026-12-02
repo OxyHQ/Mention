@@ -17,11 +17,13 @@
  * returning null breaks (1).
  */
 import type React from 'react';
+import { useSyncExternalStore } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Slot } from 'expo-router';
 import AppSplashScreen from '@/components/AppSplashScreen';
-import { AuthRouter } from '../AuthRouter';
+import { AuthRouter } from '../AuthRouter.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 let mockIsAuthResolved = false;
 let mockIsAuthenticated = false;
@@ -71,13 +73,29 @@ jest.mock('@/lib/webTelemetry', () => ({
 
 const mockUseAuth = useAuth as jest.Mock;
 
+// `useAuth` is a subscription in the app: a resolved session draws the router
+// again by itself (the view is memoized, so a parent update with the same props
+// does not). The mock keeps that: `resolveAuth()` publishes a new snapshot.
+const authListeners = new Set<() => void>();
+let authSnapshot = { isAuthResolved: false, isAuthenticated: false };
+const readAuth = () => authSnapshot;
+const subscribeAuth = (listener: () => void) => {
+  authListeners.add(listener);
+  return () => authListeners.delete(listener);
+};
+const publishAuth = () => {
+  authSnapshot = { isAuthResolved: mockIsAuthResolved, isAuthenticated: mockIsAuthenticated };
+  for (const listener of authListeners) listener();
+};
+
 const has = (renderer: TestRenderer.ReactTestRenderer, type: React.ElementType) =>
   renderer.root.findAllByType(type).length > 0;
 
 const render = () => {
   let renderer: TestRenderer.ReactTestRenderer;
+  authSnapshot = { isAuthResolved: mockIsAuthResolved, isAuthenticated: mockIsAuthenticated };
   act(() => {
-    renderer = TestRenderer.create(<AuthRouter />);
+    renderer = TestRenderer.create(toElement(AuthRouter()));
   });
   return renderer!;
 };
@@ -94,10 +112,7 @@ describe('AuthRouter boot gate', () => {
     mockIsAuthenticated = false;
     mockSegments = [];
     jest.clearAllMocks();
-    mockUseAuth.mockImplementation(() => ({
-      isAuthResolved: mockIsAuthResolved,
-      isAuthenticated: mockIsAuthenticated,
-    }));
+    mockUseAuth.mockImplementation(() => useSyncExternalStore(subscribeAuth, readAuth));
   });
 
   it('renders the boot visual, not nothing, while auth is unresolved', () => {
@@ -120,7 +135,7 @@ describe('AuthRouter boot gate', () => {
 
     mockIsAuthResolved = true;
     act(() => {
-      renderer.update(<AuthRouter />);
+      publishAuth();
     });
 
     // Resolved: the swap runs and the boot visual is gone.

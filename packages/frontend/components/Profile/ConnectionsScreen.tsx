@@ -24,7 +24,6 @@ import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { useAuth, type CacheableUser } from '@oxy.so/services/ui/client';
-import { Error as ErrorComponent } from '@/components/Error.bloom';
 import { ProfileUnavailable } from '@/components/Profile/ProfileUnavailable';
 import { useProfileData, type ProfileData } from '@/hooks/useProfileData';
 import { resolveProfileColor, type ProfileColor } from '@oxy.so/bloom/color-presets';
@@ -503,12 +502,12 @@ function ConnectionsContent({
 
     if (activeError && !activeLoading) {
       return toElement(
-        ErrorComponent({
-          title: t('common.error', { defaultValue: 'Error' }),
-          message: activeError,
-          onRetry: refreshCurrent,
-          hideBackButton: true,
-          style: { flex: 1, paddingVertical: 40 },
+        EmptyState({
+          error: {
+            title: t('common.error', { defaultValue: 'Error' }),
+            message: activeError,
+            onRetry: refreshCurrent,
+          },
         }),
       );
     }

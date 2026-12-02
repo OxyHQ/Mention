@@ -35,6 +35,20 @@
     "noReports": "New content reports will appear here for review."
   },
   "plus": {
+    "settings": {
+      "cancel": "Cancel subscription",
+      "renews": "Renews on {{date}}",
+      "canceled": "Cancellation scheduled. Plus ends on {{date}}.",
+      "status": "Payment needs attention.",
+      "noSubscription": "No standalone Plus subscription.",
+      "loadFailed": "Could not load your Plus subscription.",
+      "cancelFailed": "Could not cancel your subscription. Try again.",
+      "withdraw": "Withdraw from contract here",
+      "confirmWithdrawal": "Confirm withdrawal",
+      "withdrawalReceived": "Withdrawal received. Check your email for the acknowledgement.",
+      "withdrawalFailed": "Could not submit your withdrawal. Try again.",
+      "firstRenewal": "First renewal if you subscribe today: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "I ask Mention to start Plus now. I understand that if I withdraw within 14 days I pay for the days already used, and that I would lose my right of withdrawal if the service were fully provided within that time.",
+      "taxInclusiveSuffix": {
+        "month": "/ month, tax included",
+        "year": "/ year, tax included"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "View Mention Plus",
+    "benefitSchedule": "Schedule posts",
+    "benefitEdit": "Edit posts for up to 24 hours",
+    "freeBenefitEdit": "Edit posts for up to 30 minutes",
+    "benefitVideo": "Upload videos up to 20 minutes and 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "Continue writing",
     "draftPreviewThread": "First post of {{count}} more in this thread",
     "schedule": {
+      "requiresPlus": "Scheduling posts requires Mention Plus.",
       "a11y": "Schedule this post",
       "now": "Now",
       "chipA11y": "Scheduled for {{time}}. Tap to change.",
@@ -641,6 +666,7 @@
     },
     "edit": {
       "title": "Edit post",
+      "plusEditingNotice": "Editing post. Save your changes within 24 hours of creation.",
       "loading": "Loading post...",
       "loadFailed": "Failed to load post",
       "loadForEditFailed": "Failed to load post for editing",
@@ -922,6 +948,9 @@
     "processing": "Processing..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Verified by reputation · Plus subscriber"
+    },
     "editProfile": "Edit Profile",
     "followsYou": "Follows you",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "Sign out",
     "signOutMessage": "Are you sure you want to sign out?",
     "aboutMention": {
+      "legal": "Legal",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Build info not available",
@@ -1373,6 +1403,10 @@
       "title": "Color mode"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Gold reputation check",
+        "description": "Show your reputation check in gold while you have Mention Plus."
+      },
       "postTextLength": {
         "default": "Default",
         "more": "More",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "Copied",
+    "legal": {
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy"
+    },
     "remove": "Remove",
     "tryAgain": "Try again",
     "loadMore": "Load more",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "About",
-    "privacy": "Privacy",
-    "terms": "Terms",
+    "oxyTerms": "Oxy Terms",
     "cookies": "Cookies"
   },
   "agora": {
@@ -2886,6 +2923,8 @@
     "next": "Next video",
     "upload": "Upload video",
     "uploadTitle": "Video title",
+    "freeUploadLimits": "Upload videos up to 3 minutes and 720p.",
+    "plusUploadLimits": "Upload videos up to 20 minutes and 1080p.",
     "uploadDescription": "Description",
     "chooseFile": "Choose video file",
     "replaceFile": "Change video file",
@@ -3606,6 +3645,9 @@
     "placeholder": "Search Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "By signing up, you agree to Mention’s {{terms}} and {{privacy}}."
+    },
     "signIn": {
       "createAccount": "Create account",
       "valueProp": "Follow people on Mention and across the fediverse, from one account.",

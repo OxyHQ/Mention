@@ -35,6 +35,20 @@
     "noReports": "新的内容举报会显示在这里，供你审核。"
   },
   "plus": {
+    "settings": {
+      "cancel": "取消订阅",
+      "renews": "将于 {{date}} 续订",
+      "canceled": "已安排取消。Plus 将于 {{date}} 到期。",
+      "status": "请检查付款。",
+      "noSubscription": "没有独立的 Plus 订阅。",
+      "loadFailed": "无法加载你的 Plus 订阅。",
+      "cancelFailed": "无法取消订阅。请重试。",
+      "withdraw": "在此撤回合同",
+      "confirmWithdrawal": "确认撤回",
+      "withdrawalReceived": "已收到撤回申请。请查收确认邮件。",
+      "withdrawalFailed": "无法提交撤回申请。请重试。",
+      "firstRenewal": "今天订阅的首次续订日期：{{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "我请求 Mention 立即开通 Plus。我明白，如果我在 14 天内撤回合同，我需要支付已使用天数的费用；如果服务在这段时间内已全部提供，我将失去撤回权。",
+      "taxInclusiveSuffix": {
+        "month": "/ 月，含税",
+        "year": "/ 年，含税"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "查看 Mention Plus",
+    "benefitSchedule": "定时发布帖子",
+    "benefitEdit": "在 24 小时内编辑帖子",
+    "freeBenefitEdit": "在 30 分钟内编辑帖子",
+    "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "继续撰写",
     "draftPreviewThread": "此串文中还有 {{count}} 条，这是第一条",
     "schedule": {
+      "requiresPlus": "定时发布帖子需要 Mention Plus。",
       "a11y": "为这条帖子设置定时",
       "now": "现在",
       "chipA11y": "已定时于 {{time}} 发布，点按可修改。",
@@ -643,6 +668,7 @@
       "title": "编辑帖子",
       "loading": "正在加载帖子…",
       "loadFailed": "加载帖子失败",
+      "plusEditingNotice": "你正在编辑帖子。请在创建帖子后的 24 小时内保存更改。",
       "loadForEditFailed": "加载待编辑的帖子失败",
       "notFound": "未找到帖子"
     },
@@ -922,6 +948,9 @@
     "processing": "处理中…"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "凭信誉获得认证 · Plus 订阅者"
+    },
     "editProfile": "编辑资料",
     "followsYou": "关注了你",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "退出登录",
     "signOutMessage": "确定要退出登录吗？",
     "aboutMention": {
+      "legal": "法律信息",
       "version": "版本 {{version}}",
       "build": "构建版本",
       "buildVersion": "构建信息不可用",
@@ -1373,6 +1403,10 @@
       "title": "配色模式"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "金色认证标记",
+        "description": "在订阅 Mention Plus 期间，以金色显示你的信誉认证标记。"
+      },
       "postTextLength": {
         "default": "默认",
         "more": "更多",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "已复制",
+    "legal": {
+      "terms": "服务条款",
+      "privacy": "隐私政策"
+    },
     "remove": "移除",
     "tryAgain": "重试",
     "loadMore": "加载更多",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "关于",
-    "privacy": "隐私",
-    "terms": "条款",
+    "oxyTerms": "Oxy 条款",
     "cookies": "Cookie"
   },
   "agora": {
@@ -2867,6 +2904,8 @@
     "openClips": "打开短片",
     "reel": "视频",
     "upload": "上传视频",
+    "freeUploadLimits": "上传最长 3 分钟、最高 720p 的视频。",
+    "plusUploadLimits": "上传最长 20 分钟、最高 1080p 的视频。",
     "uploadTitle": "视频标题",
     "uploadDescription": "描述",
     "chooseFile": "选择视频文件",
@@ -3606,6 +3645,9 @@
     "placeholder": "搜索 Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "注册即表示您同意 Mention 的《{{terms}}》和《{{privacy}}》。"
+    },
     "signIn": {
       "createAccount": "创建账号",
       "valueProp": "用一个账号关注 Mention 和整个联邦宇宙中的人。",

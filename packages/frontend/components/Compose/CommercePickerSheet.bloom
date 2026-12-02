@@ -1,0 +1,147 @@
+import { ListSkeleton } from "@/components/loading/ContentSkeleton"
+import { publicQueryKeys, viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { commerceService } from "@/services/commerceService"
+import { commerceReferenceKey } from "@/utils/commerceReferences"
+import { MAX_COMMERCE_ATTACHMENTS, type CommerceReference } from "@mention/shared-types/commerce"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { nextUnvisitedCursor } from "@oxy.so/utils/paging"
+import { useInfiniteQuery } from "@tanstack/react-query"
+import { clearTimeout, setTimeout } from "js"
+import { FlatList } from "react-native"
+
+public struct CommercePickerSheet: View {
+  var accountId: String? = none
+  let selected: [CommerceReference]
+  let onSelect: (CommerceReference) -> Unit
+  let onClose: () -> Unit
+  let { user } = useAuth()
+  @State private var query = ""
+  @State private var term = ""
+  @State private var mode: "products" | "collections" = "products"
+
+  let products = useInfiniteQuery(
+    queryKey: publicQueryKeys.commerceProducts(term),
+    initialPageParam: none,
+    queryFn: { arg in
+      let { pageParam } = arg
+      return commerceService.products(query: (!term.isEmpty ? term : none), cursor: pageParam)
+    },
+    getNextPageParam: {
+      page, _pages, _pageParam, pageParams in
+      nextUnvisitedCursor(page.nextCursor, pageParams)
+    },
+    enabled: mode == "products",
+    staleTime: 30000,
+  )
+  let collections = useInfiniteQuery(
+    queryKey: viewerQueryKeys.commerceCatalog(user?.id, accountId, none, "collections"),
+    initialPageParam: none,
+    queryFn: { arg in
+      let { pageParam } = arg
+      return commerceService.storeCollections(accountId ?? "", pageParam)
+    },
+    getNextPageParam: {
+      page, _pages, _pageParam, pageParams in
+      nextUnvisitedCursor(page.nextCursor, pageParams)
+    },
+    enabled: mode == "collections" && (accountId != none && !accountId.isEmpty),
+    staleTime: 30000,
+  )
+  let current = mode == "products" ? products : collections
+  let rows: [{ ref: CommerceReference, title: String }] = mode ==
+    "products" ? (products.data?.pages?.flatMap { page in page.items } ??
+    []) : (collections.data?.pages?.flatMap { page in page.items } ?? [])
+  let selectedKeys = Set(selected.map(commerceReferenceKey))
+
+  var body: some View {
+    VStack {
+      RawText(String(localized: "commerce.attach", defaultValue: "Add products or collections"))
+      .foregroundStyle(.foreground)
+      .font("18")
+      .leading("28px")
+      .weight(.bold)
+      RawText(
+        String(
+          localized: "commerce.limit",
+          count: selected.count,
+          args: ["max": "\(MAX_COMMERCE_ATTACHMENTS)"],
+          defaultValue: "{count} of {max} attached",
+        ),
+      )
+      .foregroundStyle(.muted)
+      HStack(spacing: .sm) {
+        Button(Text(String(localized: "commerce.products", defaultValue: "Products")))
+        .onPress { mode = "products" }
+        if let accountId = accountId {
+          if !accountId.isEmpty {
+            Button(
+              Text(
+                String(localized: "commerce.collections", defaultValue: "Your store collections"),
+              ),
+            )
+            .onPress { mode = "collections" }
+          }
+        }
+      }
+      if mode == "products" {
+        Search($query)
+        .label(String(localized: "commerce.search", defaultValue: "Search Mercaria products"))
+        .onClearText { query = "" }
+      }
+      if current.isLoading {
+        ListSkeleton()
+      } else if current.isError {
+        EmptyState(
+          compact: true,
+          illustration: "unavailable",
+          title: String(localized: "commerce.catalogUnavailable"),
+          action: {
+            label: String(localized: "common.retry"),
+            onPress: { task { try await current.refetch() } },
+          },
+        )
+      } else {
+        FlatList(
+          data: rows,
+          keyExtractor: { item in commerceReferenceKey(item.ref) },
+          className: "max-h-[340px]",
+          keyboardShouldPersistTaps: "handled",
+          renderItem: { arg in
+            let { item } = arg
+            (Row(item.title)
+              .disabled(
+                selectedKeys.contains(commerceReferenceKey(item.ref)) ||
+                  selected.count >= MAX_COMMERCE_ATTACHMENTS,
+              )
+              .onPress {
+                onSelect(item.ref)
+                onClose()
+              })
+          },
+          onEndReached: {
+            if current.hasNextPage && !current.isFetchingNextPage {
+              task { try await current.fetchNextPage() }
+            }
+          },
+          ListEmptyComponent: EmptyState(
+            compact: true,
+            illustration: "commerce",
+            title: String(localized: "commerce.empty", defaultValue: "No items found"),
+          ),
+        )
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .background(.background)
+    .spacing(.md)
+    .task(id: query) {
+      // A plain timer, as the .tsx had: `sleep` would add the language's Concurrency module to
+      // the composer's chunk, and a module two lazy chunks share is hoisted into the boot chunk.
+      let timer = setTimeout({ term = query.trimmed() }, 300)
+      defer { clearTimeout(timer) }
+      await Task.cancellation
+    }
+  }
+}
