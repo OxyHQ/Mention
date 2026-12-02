@@ -1,6 +1,6 @@
 import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import React, { useCallback, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Switch } from '@oxy.so/bloom/switch';
@@ -195,9 +195,5 @@ function CreateListScreen() {
 }
 
 export default function AvailableCreateListScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <CreateListScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<CreateListScreen />) }));
 }

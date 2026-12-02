@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 /**
@@ -31,7 +31,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { Error as ErrorComponent } from '@/components/Error';
+import { Error as ErrorComponent } from '@/components/Error.bloom';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
 import { SEO } from '@/components/SEO';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -219,34 +219,34 @@ export default function ActivitySubscriptionsScreen() {
     }
 
     if (!canUsePrivateApi) {
-      return (
-        <SignInEmptyState
-          illustration="activity"
-          label={t('subscription.list.signInRequired', {
+      return toElement(
+        SignInEmptyState({
+          illustration: 'activity',
+          label: t('subscription.list.signInRequired', {
             defaultValue: 'Sign in to manage activity notifications',
-          })}
-          description={t('subscription.list.signInRequiredDesc', {
+          }),
+          description: t('subscription.list.signInRequiredDesc', {
             defaultValue: 'Choose which accounts notify you when they post.',
-          })}
-        />
+          }),
+        }),
       );
     }
 
     if (error && subscriptions.length === 0) {
-      return (
-        <ErrorComponent
-          title={t('subscription.list.error.title', {
+      return toElement(
+        ErrorComponent({
+          title: t('subscription.list.error.title', {
             defaultValue: 'Failed to load your subscriptions',
-          })}
-          message={t('subscription.list.error.message', {
+          }),
+          message: t('subscription.list.error.message', {
             defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
-          })}
-          onRetry={() => {
+          }),
+          onRetry: () => {
             void refetch();
-          }}
-          hideBackButton
-          style={{ flex: 1 }}
-        />
+          },
+          hideBackButton: true,
+          style: { flex: 1 },
+        }),
       );
     }
 

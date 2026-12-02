@@ -1,4 +1,3 @@
-import { type BloomIcon } from "@/components/settings/RowIcon"
 import { useThreadPreferencesStore, type VoteStyle } from "@/hooks/useThreadPreferences"
 import { Button } from "@oxy.so/bloom/button"
 import { RiArrowUpSLine } from "@oxy.so/bloom/icons/RiArrowUpSLine"

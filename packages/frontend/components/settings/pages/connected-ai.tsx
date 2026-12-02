@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -117,14 +117,17 @@ export default function ConnectedAiScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('mcp.connections.signInRequired', {
-            defaultValue: 'Sign in to manage connected apps',
-          })}
-          description={t('mcp.connections.signInRequiredDesc', {
-            defaultValue: 'Sign in to review and revoke AI apps connected to your Mention account.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('mcp.connections.signInRequired', {
+              defaultValue: 'Sign in to manage connected apps',
+            }),
+            description: t('mcp.connections.signInRequiredDesc', {
+              defaultValue:
+                'Sign in to review and revoke AI apps connected to your Mention account.',
+            }),
+          }),
+        )}
       </View>
     );
   }

@@ -446,13 +446,13 @@ class MtnFeedController {
           requestLanguages,
           anonFreshMsFor(descriptor),
         );
-        if (cached) {
-          res.json({ success: true, data: cached });
+        if (cached?.freshness === 'fresh') {
+          res.json({ success: true, data: cached.page });
           return;
         }
         // Past freshness but still kept: answer with it NOW and let one request
         // rebuild it. Nobody waits for a build, and nobody builds a second copy.
-        let stale = await anonFeedCache.readStale(anonCacheKey, requestLanguages);
+        let stale = cached?.page ?? null;
         // Just after a rule change nothing is kept under the current rules yet:
         // the previous first page stands in while this request builds one.
         const previousNamespace = cursor

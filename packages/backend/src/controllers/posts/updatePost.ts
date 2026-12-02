@@ -22,6 +22,7 @@ import {
 } from '../../db/posts/postRepository';
 import { POST_CLASSIFICATION_PENDING, type PostRecord } from '../../db/posts/postRecord';
 import { baselineContentClassifier } from '../../services/moderation/BaselineContentClassifier';
+import { carriesOnlyText } from '../../services/moderation/contentClassification/linkOnly';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import {
   PostVisibility,
@@ -372,6 +373,18 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
         renditions: declaredVariants,
         sensitive: post.federation?.sensitive ?? post.metadata.isSensitive,
         isFederated: post.federation != null,
+        // `content` is not finished yet: a location, source or article this
+        // request adds further down counts as well.
+        bodyOnly:
+          !post.quoteOf &&
+          !post.federation?.spoilerText &&
+          !contentLocation &&
+          !sources?.length &&
+          !req.body.article &&
+          carriesOnlyText({
+            ...content,
+            variants: [...(content.variants ?? []), ...declaredVariants],
+          }),
       });
       // A fresh Stage-A baseline with status reset to `pending`, and the Stage-B
       // fields reset WITH it: `attempts` back to 0, the AI `scores`/`sentiment`/
