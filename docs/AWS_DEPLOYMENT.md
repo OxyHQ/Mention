@@ -359,6 +359,16 @@ Three things prevent it, and none is sufficient alone:
   artifact that was never kept left the carry empty and the smoke failed on the
   old document's stylesheet. It is best-effort: with nothing live, the release
   ships only its own assets.
+- **A retired release's hashed files stay fetchable for 7 days.**
+  Before the carry, `archive-retired-static.sh` puts every file of the live
+  release that the new one does not ship (nearly all chunks: their hashes
+  change every build) into the R2 bucket `mention-web-static`, through R2's S3
+  API with the deploy token's own key pair. The bucket's lifecycle rule deletes
+  an object 7 days after its upload (oxy-infra runbook 61), and every upload
+  restarts that count. The shell Worker reads the bucket (binding
+  `RETIRED_STATIC`) only when its own assets miss a `/_expo/static/` or
+  `/assets/` path, so a document up to 7 days old still boots, not just one
+  release back. Best-effort like the carry: a failed upload is a warning.
 - **The post-deploy smoke checks the promise, not a sample of it.**
   `smoke-frontend.sh` samples the document repeatedly and requires every
   `/_expo/static/` script and stylesheet any sample names to answer 200, not

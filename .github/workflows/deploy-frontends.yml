@@ -508,14 +508,25 @@ jobs:
       # stylesheet (runs 38672618926, 38678276819). Nothing accumulates (N ships N
       # and N-1). Best-effort by design: with nothing live the release ships only
       # its own assets. This is protection, not a gate.
+      #
+      # Before the carry, the live release's files that this release does not
+      # ship itself (nearly all its chunks: their hashes change every build) go
+      # to the R2 bucket `mention-web-static`, which deletes each 7 days after
+      # its upload. The shell Worker serves from there only what its own assets
+      # miss, so a document up to 7 days old still finds its chunks, not just
+      # one release back (`archive-retired-static.sh`). Best-effort too: a
+      # failure is a warning.
       - name: Carry the previous release's assets forward
         if: steps.current_release.outputs.current == 'true'
         env:
           WEB_SHELL_ACCESS_KEY: ${{ secrets.MENTION_SHELL_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           previous_dir="$RUNNER_TEMP/previous-static"
           bash .github/scripts/capture-live-static.sh https://shell.mention.earth "$previous_dir"
+          bash .github/scripts/archive-retired-static.sh packages/frontend/dist "$previous_dir"
           bash .github/scripts/carry-previous-static.sh packages/frontend/dist "$previous_dir"
 
       # A WORKER, not a Pages project — and for Mention that is not a tidiness
