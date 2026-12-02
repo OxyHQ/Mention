@@ -1,5 +1,3 @@
-import { useRouter } from "@/lib/navigation/router"
-
 /// Right-rail search box — the same Bloom `Search` field the search screen uses, so
 /// both entry points share one input chrome (pill radius, magnifier, clear button,
 /// focus/hover states) instead of a look-alike pressable.
@@ -14,7 +12,6 @@ import { useRouter } from "@/lib/navigation/router"
 /// carries its own bottom margin — wrapping it in a spacing `View` instead would
 /// make that wrapper the sticky containing block and leave it nothing to travel.
 public struct SearchBar: View {
-  let router = useRouter()
   @State private var query = ""
 
   // The sticky bar has to be opaque in the RAIL's colour, and the rail is not
@@ -22,16 +19,12 @@ public struct SearchBar: View {
   // panel's colour from outside the panel; this asks the surface it is
   // actually on.
 
-  // Same declarative `{pathname, params}` navigation the `/search/<query>` deep
-  // link uses (`app/(app)/search/[query].tsx`) — expo-router owns the encoding.
+  // The term goes as navigate's `q` query param, which navigate encodes, as the
+  // `/search/<query>` deep link (`app/(app)/search/[query].tsx`) does.
   // A blank submit goes to the bare route rather than a trailing `?q=`.
   func handleSubmit() {
     let term = query.trimmed()
-    if !term.isEmpty {
-      router.push({ pathname: "/search", params: { q: term } })
-    } else {
-      router.push("/search")
-    }
+    if !term.isEmpty { navigate("/search", q: term)() } else { navigate("/search")() }
   }
 
   var body: some View {

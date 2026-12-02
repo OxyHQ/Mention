@@ -1,4 +1,3 @@
-import { useRouter } from "@/lib/navigation/router"
 import { RiArrowLeftLine } from "@oxy.so/bloom/icons/RiArrowLeftLine"
 import { useContentSafeAreaInsets } from "@oxy.so/bloom/layout"
 import { View, type ViewStyle } from "react-native"
@@ -15,14 +14,13 @@ public struct Error: View {
   var style: ViewStyle? = none
   let titleOrDefault = title ?? "Something went wrong"
   let messageOrDefault = message ?? "An unexpected error occurred. Please try again."
-  let router = useRouter()
   let insets = useContentSafeAreaInsets()
 
   func handleGoBack() {
     if let onGoBack = onGoBack {
       onGoBack()
-    } else if router.canGoBack() {
-      router.back()
+    } else if canDismiss() {
+      dismiss()
     } else {
       navigate("/")()
     }
@@ -44,7 +42,7 @@ public struct Error: View {
         },
         footer: hideBackButton ? none : (Button {
           Icon(RiArrowLeftLine)
-          Text(router.canGoBack() ? "Go back" : "Go home")
+          Text(canDismiss() ? "Go back" : "Go home")
         }
           .style("subtle")
           .tint("neutral")
