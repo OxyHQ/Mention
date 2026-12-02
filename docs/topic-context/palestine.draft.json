@@ -1,0 +1,524 @@
+{
+  "id": "palestine",
+  "enabled": false,
+  "defaultLocale": "en",
+  "match": {
+    "terms": {
+      "en": [],
+      "es": []
+    },
+    "hashtags": [],
+    "surfaces": ["search", "hashtag", "trend", "feed"]
+  },
+  "content": {
+    "es": {
+      "body": "Según el Ministerio de Sanidad de Gaza, citado por la ONU (OCHA), han muerto 74.710 personas en Gaza desde octubre de 2023 (a 18 nov 2026). La IPC (ONU) confirmó hambruna en la gobernación de Gaza en agosto de 2025; en julio de 2026 clasificó toda la Franja en «Crisis» (fase 3). En 2024 la CIJ ordenó a Israel medidas para prevenir actos de genocidio; el caso sigue abierto. La CPI emitió órdenes de arresto contra Netanyahu y Gallant por presuntos crímenes de guerra y de lesa humanidad; no han sido juzgados. Israel rechaza esas acusaciones. En España se debate: Pedro Sánchez habló de «detener el genocidio en Gaza» (8 sep 2025) y el diputado Gabriel Rufián llamó a Netanyahu «asesino» (25 mar 2026).",
+      "sources": [
+        {
+          "label": "OCHA oPt – snapshot 18 nov 2026",
+          "url": "https://www.ochaopt.org/content/reported-impact-snapshot-gaza-strip-18-november-2026"
+        },
+        {
+          "label": "IPC – snapshot 23 jul 2026",
+          "url": "https://www.un.org/unispal/wp-content/uploads/2026/07/IPC_Gaza_Strip_Acute_Food_Insecurity_Malnutrition_Apr_Dec2026_Special_Snapshot.pdf"
+        },
+        {
+          "label": "OMS/FAO/UNICEF/WFP – hambruna ago 2025",
+          "url": "https://www.who.int/news/item/22-08-2025-famine-confirmed-for-first-time-in-gaza"
+        },
+        {
+          "label": "CIJ – caso 192",
+          "url": "https://www.icj-cij.org/case/192"
+        },
+        {
+          "label": "CPI – órdenes de arresto 21 nov 2024",
+          "url": "https://www.icc-cpi.int/news/situation-state-palestine-icc-pre-trial-chamber-i-rejects-state-israels-challenges"
+        },
+        {
+          "label": "Moncloa 8 sep 2025",
+          "url": "https://www.lamoncloa.gob.es/presidente/intervenciones/paginas/2025/20250908-declaracion-pg-medidas-genocidio-gaza.aspx"
+        },
+        {
+          "label": "Europa Press 25 mar 2026",
+          "url": "https://www.europapress.es/nacional/noticia-rufian-afea-feijoo-haga-ridiculo-no-plantar-cara-asesino-netanyahu-pedofilo-trump-20260325112729.html"
+        },
+        {
+          "label": "Posición de Israel (PMO, 21 nov 2024)",
+          "url": "https://www.gov.il/en/pages/spoke-hague211124"
+        }
+      ]
+    },
+    "en": {
+      "body": "According to Gaza's Ministry of Health, cited by the UN (OCHA), 74,710 people have been killed in Gaza since October 2023 (as of 18 Nov 2026). The IPC (UN) confirmed famine in Gaza Governorate in August 2025; in July 2026 it classified the whole Strip as \"Crisis\" (Phase 3). In 2024 the ICJ ordered Israel to take measures to prevent acts of genocide; the case remains open. The ICC issued arrest warrants for Netanyahu and Gallant over alleged war crimes and crimes against humanity; neither has been tried. Israel rejects these accusations. In Spain the issue is debated: Pedro Sánchez spoke of \"stopping the genocide in Gaza\" (8 Sep 2025) and MP Gabriel Rufián called Netanyahu a \"murderer\" (25 Mar 2026).",
+      "sources": [
+        {
+          "label": "OCHA oPt – snapshot 18 nov 2026",
+          "url": "https://www.ochaopt.org/content/reported-impact-snapshot-gaza-strip-18-november-2026"
+        },
+        {
+          "label": "IPC – snapshot 23 jul 2026",
+          "url": "https://www.un.org/unispal/wp-content/uploads/2026/07/IPC_Gaza_Strip_Acute_Food_Insecurity_Malnutrition_Apr_Dec2026_Special_Snapshot.pdf"
+        },
+        {
+          "label": "OMS/FAO/UNICEF/WFP – hambruna ago 2025",
+          "url": "https://www.who.int/news/item/22-08-2025-famine-confirmed-for-first-time-in-gaza"
+        },
+        {
+          "label": "CIJ – caso 192",
+          "url": "https://www.icj-cij.org/case/192"
+        },
+        {
+          "label": "CPI – órdenes de arresto 21 nov 2024",
+          "url": "https://www.icc-cpi.int/news/situation-state-palestine-icc-pre-trial-chamber-i-rejects-state-israels-challenges"
+        },
+        {
+          "label": "Moncloa 8 sep 2025",
+          "url": "https://www.lamoncloa.gob.es/presidente/intervenciones/paginas/2025/20250908-declaracion-pg-medidas-genocidio-gaza.aspx"
+        },
+        {
+          "label": "Europa Press 25 mar 2026",
+          "url": "https://www.europapress.es/nacional/noticia-rufian-afea-feijoo-haga-ridiculo-no-plantar-cara-asesino-netanyahu-pedofilo-trump-20260325112729.html"
+        },
+        {
+          "label": "Posición de Israel (PMO, 21 nov 2024)",
+          "url": "https://www.gov.il/en/pages/spoke-hague211124"
+        }
+      ]
+    }
+  },
+  "stats": [
+    {
+      "id": "killed",
+      "value": "74.710",
+      "label": {
+        "es": "muertos reportados en Gaza",
+        "en": "reported deaths in Gaza"
+      },
+      "headerText": {
+        "es": "74.710 muertos reportados en Gaza desde oct 2023 · Ministerio de Sanidad de Gaza, vía OCHA · a 18 nov 2026",
+        "en": "74,710 reported deaths in Gaza since Oct 2023 · Gaza Ministry of Health, via OCHA · as of 18 Nov 2026"
+      },
+      "sourceName": {
+        "es": "Ministerio de Sanidad de Gaza vía OCHA",
+        "en": "Gaza Ministry of Health via OCHA"
+      },
+      "sourceUrl": "https://www.ochaopt.org/sites/default/files/Gaza_Reported_Impact_Snapshot_18_November_2026.pdf",
+      "asOf": "2026-11-18",
+      "sourceAccounts": [
+        {
+          "platform": "x",
+          "handle": "@ochaopt",
+          "url": "https://x.com/ochaopt"
+        }
+      ],
+      "reports": [
+        {
+          "sourceName": "OCHA (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S1503%29"
+        }
+      ],
+      "metadata": {
+        "valueRaw": 74710,
+        "sourcesRef": "A1",
+        "note": "Cifra acumulada reportada por el Ministerio de Sanidad de Gaza (autoridades de facto); OCHA la recoge atribuida y sin verificar por la ONU.",
+        "sourceAccountVerification": [
+          {
+            "handle": "@ochaopt",
+            "official": true,
+            "verifiedVia": "link on https://www.ochaopt.org (homepage fetched 2 Dec 2026)"
+          }
+        ],
+        "fediverseBridges": {
+          "enabled": false,
+          "entries": [
+            {
+              "fediverse_bridge_unofficial": "@ochaopt@bird.makeup",
+              "note": "Read-only replica of the X account run by bird.makeup; NOT an official account of the organisation."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "children",
+      "value": "21.976",
+      "label": {
+        "es": "niños entre los muertos identificados",
+        "en": "children among identified deaths"
+      },
+      "headerText": {
+        "es": "21.976 niños entre los 74.237 muertos identificados · Ministerio de Sanidad de Gaza, vía OCHA · desglose a 7 oct 2026 (publicado 18 nov 2026)",
+        "en": "21,976 children among 74,237 identified deaths · Gaza Ministry of Health, via OCHA · breakdown as of 7 Oct 2026 (published 18 Nov 2026)"
+      },
+      "sourceName": {
+        "es": "Ministerio de Sanidad de Gaza vía OCHA",
+        "en": "Gaza Ministry of Health via OCHA"
+      },
+      "sourceUrl": "https://www.ochaopt.org/sites/default/files/Gaza_Reported_Impact_Snapshot_18_November_2026.pdf",
+      "asOf": "2026-10-07",
+      "sourceAccounts": [
+        {
+          "platform": "x",
+          "handle": "@ochaopt",
+          "url": "https://x.com/ochaopt"
+        },
+        {
+          "platform": "x",
+          "handle": "@UNICEFpalestine",
+          "url": "https://x.com/UNICEFpalestine"
+        },
+        {
+          "platform": "x",
+          "handle": "@unicef",
+          "url": "https://x.com/unicef"
+        }
+      ],
+      "reports": [
+        {
+          "sourceName": "OCHA (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S1503%29"
+        },
+        {
+          "sourceName": "UNICEF (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S1979%29"
+        }
+      ],
+      "metadata": {
+        "valueRaw": 21976,
+        "sourcesRef": "A3",
+        "note": "Solo cuenta fallecidos plenamente identificados (74.237 de 74.710); por eso la fecha es 7 oct 2026.",
+        "sourceAccountVerification": [
+          {
+            "handle": "@ochaopt",
+            "official": true,
+            "verifiedVia": "link on https://www.ochaopt.org (homepage fetched 2 Dec 2026)"
+          },
+          {
+            "handle": "@UNICEFpalestine",
+            "official": true,
+            "verifiedVia": "link on https://www.unicef.org/sop (fetched 2 Dec 2026)"
+          },
+          {
+            "handle": "@unicef",
+            "official": true,
+            "verifiedVia": "link on https://www.unicef.org/sop (fetched 2 Dec 2026)"
+          }
+        ],
+        "fediverseBridges": {
+          "enabled": false,
+          "entries": [
+            {
+              "fediverse_bridge_unofficial": "@ochaopt@bird.makeup",
+              "note": "Read-only replica of the X account run by bird.makeup; NOT an official account of the organisation."
+            },
+            {
+              "fediverse_bridge_unofficial": "@UNICEFpalestine@bird.makeup",
+              "note": "Read-only replica of the X account run by bird.makeup; NOT an official account of the organisation."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "injured",
+      "value": "176.131",
+      "label": {
+        "es": "heridos reportados",
+        "en": "reported injured"
+      },
+      "headerText": {
+        "es": "176.131 heridos reportados en Gaza · Ministerio de Sanidad de Gaza, vía OCHA · a 18 nov 2026",
+        "en": "176,131 reported injured in Gaza · Gaza Ministry of Health, via OCHA · as of 18 Nov 2026"
+      },
+      "sourceName": {
+        "es": "Ministerio de Sanidad de Gaza vía OCHA",
+        "en": "Gaza Ministry of Health via OCHA"
+      },
+      "sourceUrl": "https://www.ochaopt.org/sites/default/files/Gaza_Reported_Impact_Snapshot_18_November_2026.pdf",
+      "asOf": "2026-11-18",
+      "sourceAccounts": [
+        {
+          "platform": "x",
+          "handle": "@ochaopt",
+          "url": "https://x.com/ochaopt"
+        }
+      ],
+      "reports": [
+        {
+          "sourceName": "OCHA (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S1503%29"
+        }
+      ],
+      "metadata": {
+        "valueRaw": 176131,
+        "sourcesRef": "A2",
+        "note": "",
+        "sourceAccountVerification": [
+          {
+            "handle": "@ochaopt",
+            "official": true,
+            "verifiedVia": "link on https://www.ochaopt.org (homepage fetched 2 Dec 2026)"
+          }
+        ],
+        "fediverseBridges": {
+          "enabled": false,
+          "entries": [
+            {
+              "fediverse_bridge_unofficial": "@ochaopt@bird.makeup",
+              "note": "Read-only replica of the X account run by bird.makeup; NOT an official account of the organisation."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "displaced",
+      "value": "1,43 M",
+      "label": {
+        "es": "personas viven en tiendas de campaña (68 %)",
+        "en": "people living in tents (68%)"
+      },
+      "headerText": {
+        "es": "1,43 millones de personas viven en tiendas de campaña (68 % de 2,1 M) · OCHA · 16 nov 2026",
+        "en": "1.43 million people living in tents (68% of 2.1M) · OCHA · 16 Nov 2026"
+      },
+      "sourceName": {
+        "es": "OCHA (estimación con Real Good Research)",
+        "en": "OCHA (estimate with Real Good Research)"
+      },
+      "sourceUrl": "https://www.ochaopt.org/sites/default/files/Gaza_2026_Nov_16_2026.pdf",
+      "asOf": "2026-11-16",
+      "sourceAccounts": [
+        {
+          "platform": "x",
+          "handle": "@ochaopt",
+          "url": "https://x.com/ochaopt"
+        },
+        {
+          "platform": "x",
+          "handle": "@UNICEFpalestine",
+          "url": "https://x.com/UNICEFpalestine"
+        }
+      ],
+      "reports": [
+        {
+          "sourceName": "OCHA (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S1503%29"
+        }
+      ],
+      "metadata": {
+        "valueRaw": 1430000,
+        "sourcesRef": "A5",
+        "note": "Alternativa más amplia, también verificada: ~1,7 M desplazados (≈80 %), UNICEF HSR nº48 citando a OCHA, a 30 jun 2026 (sources.md A6). Las dos cifras miden cosas distintas; no mezclar.",
+        "sourceAccountVerification": [
+          {
+            "handle": "@ochaopt",
+            "official": true,
+            "verifiedVia": "link on https://www.ochaopt.org (homepage fetched 2 Dec 2026)"
+          },
+          {
+            "handle": "@UNICEFpalestine",
+            "official": true,
+            "verifiedVia": "link on https://www.unicef.org/sop (fetched 2 Dec 2026)"
+          }
+        ],
+        "fediverseBridges": {
+          "enabled": false,
+          "entries": [
+            {
+              "fediverse_bridge_unofficial": "@ochaopt@bird.makeup",
+              "note": "Read-only replica of the X account run by bird.makeup; NOT an official account of the organisation."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "food_insecurity",
+      "value": "1,2 M",
+      "label": {
+        "es": "personas en inseguridad alimentaria grave (IPC fase 3 o peor)",
+        "en": "people in severe food insecurity (IPC Phase 3 or worse)"
+      },
+      "headerText": {
+        "es": "Más de 1,2 millones de personas (59 %) en Crisis o peor, 212.000 en Emergencia; sin hambruna clasificada · IPC (ONU) · 16 abr–30 jun 2026, publicado 23 jul 2026",
+        "en": "Over 1.2 million people (59%) in Crisis or worse, 212,000 in Emergency; no area classified Famine · IPC (UN) · 16 Apr–30 Jun 2026, published 23 Jul 2026"
+      },
+      "sourceName": {
+        "es": "IPC (Clasificación Integrada de Fases de la Seguridad Alimentaria)",
+        "en": "IPC (Integrated Food Security Phase Classification)"
+      },
+      "sourceUrl": "https://www.un.org/unispal/wp-content/uploads/2026/07/IPC_Gaza_Strip_Acute_Food_Insecurity_Malnutrition_Apr_Dec2026_Special_Snapshot.pdf",
+      "asOf": "2026-06-30",
+      "sourceAccounts": [
+        {
+          "platform": "x",
+          "handle": "@theIPCinfo",
+          "url": "https://x.com/theIPCinfo"
+        },
+        {
+          "platform": "x",
+          "handle": "@WFP",
+          "url": "https://x.com/WFP"
+        },
+        {
+          "platform": "x",
+          "handle": "@ochaopt",
+          "url": "https://x.com/ochaopt"
+        }
+      ],
+      "reports": [
+        {
+          "sourceName": "IPC (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S3495%29"
+        },
+        {
+          "sourceName": "WFP (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S1741%29"
+        }
+      ],
+      "metadata": {
+        "valueRaw": 1200000,
+        "sourcesRef": "A7",
+        "note": "IMPORTANTE: NO hay hoy población en fase 5 (hambruna) según el IPC de jul 2026: toda la Franja está en fase 3. La hambruna se confirmó en ago 2025 (histórico, sources.md A10). No poner 'personas en hambruna' en la ficha: sería falso a fecha de hoy. Proyección jul–dic 2026: >1,4 M (67 %).",
+        "sourceAccountVerification": [
+          {
+            "handle": "@theIPCinfo",
+            "official": true,
+            "verifiedVia": "IPC LinkedIn page lists twitter.com/theipcinfo; ipcinfo.org homepage shows no social links (search-tool result, medium confidence)"
+          },
+          {
+            "handle": "@WFP",
+            "official": true,
+            "verifiedVia": "link on https://www.wfp.org/countries/palestine (fetched 2 Dec 2026)"
+          },
+          {
+            "handle": "@ochaopt",
+            "official": true,
+            "verifiedVia": "link on https://www.ochaopt.org (homepage fetched 2 Dec 2026)"
+          }
+        ],
+        "fediverseBridges": {
+          "enabled": false,
+          "entries": [
+            {
+              "fediverse_bridge_unofficial": "@WFP@bird.makeup",
+              "note": "Read-only replica of the X account run by bird.makeup; NOT an official account of the organisation."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "child_malnutrition",
+      "value": "74.200",
+      "label": {
+        "es": "niños con desnutrición aguda previstos (mayo 2026–abr 2027)",
+        "en": "children expected to suffer acute malnutrition (May 2026–Apr 2027)"
+      },
+      "headerText": {
+        "es": "74.200 niños de 6–59 meses con desnutrición aguda previstos, 11.432 graves · IPC (ONU) · proyección mayo 2026–abr 2027, publicado 23 jul 2026",
+        "en": "74,200 children aged 6–59 months expected to suffer acute malnutrition, 11,432 severe · IPC (UN) · projection May 2026–Apr 2027, published 23 Jul 2026"
+      },
+      "sourceName": {
+        "es": "IPC (ONU)",
+        "en": "IPC (UN)"
+      },
+      "sourceUrl": "https://www.un.org/unispal/wp-content/uploads/2026/07/IPC_Gaza_Strip_Acute_Food_Insecurity_Malnutrition_Apr_Dec2026_Special_Snapshot.pdf",
+      "asOf": "2026-07-23",
+      "sourceAccounts": [
+        {
+          "platform": "x",
+          "handle": "@unicef",
+          "url": "https://x.com/unicef"
+        },
+        {
+          "platform": "x",
+          "handle": "@UNICEFpalestine",
+          "url": "https://x.com/UNICEFpalestine"
+        },
+        {
+          "platform": "x",
+          "handle": "@theIPCinfo",
+          "url": "https://x.com/theIPCinfo"
+        }
+      ],
+      "reports": [
+        {
+          "sourceName": "IPC (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S3495%29"
+        },
+        {
+          "sourceName": "WFP (ReliefWeb)",
+          "rssUrl": "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC180%29_%28S1741%29"
+        }
+      ],
+      "metadata": {
+        "valueRaw": 74200,
+        "sourcesRef": "A8",
+        "note": "Es una estimación/proyección del IPC, no un recuento. Dato UNICEF complementario: 19.425 niños admitidos a tratamiento ene–jun 2026 (A9). El IPC clasifica la desnutrición aguda en 'Alerta' (fase 2) jul–dic 2026.",
+        "sourceAccountVerification": [
+          {
+            "handle": "@unicef",
+            "official": true,
+            "verifiedVia": "link on https://www.unicef.org/sop (fetched 2 Dec 2026)"
+          },
+          {
+            "handle": "@UNICEFpalestine",
+            "official": true,
+            "verifiedVia": "link on https://www.unicef.org/sop (fetched 2 Dec 2026)"
+          },
+          {
+            "handle": "@theIPCinfo",
+            "official": true,
+            "verifiedVia": "IPC LinkedIn page lists twitter.com/theipcinfo; ipcinfo.org homepage shows no social links (search-tool result, medium confidence)"
+          }
+        ],
+        "fediverseBridges": {
+          "enabled": false,
+          "entries": [
+            {
+              "fediverse_bridge_unofficial": "@UNICEFpalestine@bird.makeup",
+              "note": "Read-only replica of the X account run by bird.makeup; NOT an official account of the organisation."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "donations": [
+    {
+      "ngoName": "Médicos Sin Fronteras (MSF España)",
+      "label": {
+        "es": "Donar a Médicos Sin Fronteras (MSF España)",
+        "en": "Donate to Médicos Sin Fronteras (MSF España)"
+      },
+      "url": "https://www.msf.es/colabora/dona/dg/gaza-wpi"
+    },
+    {
+      "ngoName": "Oxfam Intermón",
+      "label": {
+        "es": "Donar a Oxfam Intermón",
+        "en": "Donate to Oxfam Intermón"
+      },
+      "url": "https://www.oxfamintermon.org/es/emergencia/crisis-gaza"
+    },
+    {
+      "ngoName": "Acción contra el Hambre",
+      "label": {
+        "es": "Donar a Acción contra el Hambre",
+        "en": "Donate to Acción contra el Hambre"
+      },
+      "url": "https://accioncontraelhambre.org/es/landing/ayuda-emergencia-gaza"
+    }
+  ],
+  "metadata": {
+    "status": "BORRADOR: no publicar sin aprobación de Nate",
+    "generated": "2026-12-02",
+    "preparedBy": "Legalus",
+    "updateRule": "Actualizar solo desde la fuente primaria, con fecha; si no se puede verificar una cifra, quitar la ficha. Revisar cada semana (OCHA publica sitrep semanal y snapshot cada ~2 semanas).",
+    "displayRule": "Ficha = solo valor + etiqueta. Al tocar: cabecera con header_text_* y feed de posts de source_accounts.",
+    "feedRule": "Mostrar solo posts publicados por las cuentas de source_accounts, sin reordenar ni etiquetar por postura. Cuentas oficiales verificadas en X; no se ha verificado ninguna cuenta oficial en el fediverso. fediverse_bridges son réplicas no oficiales (bird.makeup): usar solo si Nate lo aprueba y rotulando 'réplica'.",
+    "bridgesDecision": "Legalus rejects the unofficial bird.makeup replicas: they stay disabled and are never fetched or shown."
+  }
+}

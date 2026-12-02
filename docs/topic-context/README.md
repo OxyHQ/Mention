@@ -1,0 +1,79 @@
+# Palestine topic draft
+
+`palestine.draft.json` is the draft of the first topic context notice. It is
+**not loaded by anything**: it lives under `docs/`, the backend's topic list
+(`packages/backend/src/services/topicContext/topics/index.ts`) is empty, and the
+draft has `"enabled": false`. `TOPIC_CONTEXT_ENABLED` is unset in production.
+A test (`topicSchema.test.ts`) checks that the file validates against the schema
+and that it stays disabled and unpublished.
+
+Content was prepared and verified by Legal (Legalus, 2 Dec 2026) and is used as
+supplied: the paragraph of each language is the "Texto final", the eight
+sources are the "Enlaces bajo el recuadro" with their labels, and the six stats
+are `stats.json`'s tiles in its order. Fields the schema does not model are kept
+in each `metadata` for audit.
+
+## What is in it
+
+- **Text**: `content.es.body` and `content.en.body`. There is no `title`.
+- **Sources**: the eight mandatory links. Legal supplied the labels in Spanish
+  only, so both languages carry them as written. One link was `http://` in
+  Legal's file (`gov.il`, Israel's position); it is `https://` here because
+  every link must be https (decision recorded in the pull request).
+- **Stats**: `killed`, `children`, `injured`, `displaced`, `food_insecurity`,
+  `child_malnutrition`. `value` is the display string exactly as supplied;
+  `valueRaw`, `sourcesRef`, `note` and the account verification are in the stat's
+  `metadata`. `headerText` is the exact string shown above the feed.
+- **Source accounts**: Legal verified official accounts **on X only**; no official
+  fediverse account is verified. Mention cannot read X, so each stat's screen
+  shows its header, its reports and links to those accounts' pages, with a
+  "no posts available yet" note. No X scraper or integration is built.
+- **bird.makeup replicas** are unofficial and **rejected**: they are kept only as
+  disabled metadata (`metadata.fediverseBridges`), never fetched or shown.
+- **Reports** (official ReliefWeb RSS feeds, each verified to answer
+  `application/rss+xml` on 2 Dec 2026): OCHA (`S1503`) for `killed`, `injured`,
+  `displaced`; OCHA and UNICEF (`S1979`) for `children`; IPC (`S3495`, ReliefWeb
+  organisation `ipc-0`) and WFP (`S1741`) for `food_insecurity` and
+  `child_malnutrition`. All use country `PC180`.
+- **Donations**, the three approved organisations, each opening its own page:
+  Médicos Sin Fronteras (MSF España), Oxfam Intermón (the Gaza emergency page,
+  not the transparency page) and Acción contra el Hambre. No UNICEF or UNRWA
+  links. The button labels ("Donar a …", "Donate to …") were written for the
+  draft from the organisation names and need Legal's confirmation.
+- **No match terms or hashtags.** `match.terms` and `match.hashtags` are empty,
+  so the topic matches nothing until Legal supplies the keywords and hashtags per
+  language. No topic-level `asOf` is set either: the text carries its own dates
+  ("a 18 nov 2026").
+
+## Publishing it (only after Nate approves)
+
+1. Legal supplies `match.terms` (per language) and `match.hashtags`, and
+   confirms the labels above.
+2. Open a pull request that copies the file to
+   `packages/backend/src/services/topicContext/topics/palestine.json` with
+   `"enabled": true`, and adds it to `topics/index.ts`.
+3. After it is merged and deployed, set the repository variable
+   `TOPIC_CONTEXT_ENABLED` to `true` and run **Deploy backend config**.
+
+See [Topic context notices](../topic-context.md) for the details and for turning
+it back off.
+
+## Legal's internal notes (not shown to readers)
+
+Verbatim from `context-box.md` ("Decisiones de redacción"); they are not part of
+the notice.
+
+- **«Dictador» no está.** No se halló ninguna cita verificable que llame «dictador» a Netanyahu (ver `sources.md`, final). «Asesino» sí, atribuido a Gabriel Rufián (C2).
+- **Genocidio/crímenes:** solo como atribución. Sánchez usa «genocidio» (C1); la CIJ **no** ha concluido genocidio (solo medidas provisionales y «derechos plausibles», B1–B4); la Comisión de la ONU sí lo concluyó (B6) pero no habla en nombre de la ONU: si se menciona, ponerlo como «según una comisión de investigadores independientes designada por el Consejo de Derechos Humanos». Por límite de palabras no entra en el texto corto; puede ir en la pantalla de la ficha.
+- **CPI:** «presuntos crímenes»; la Sala halló «motivos razonables para creer» (B5). Nadie ha sido juzgado ni condenado.
+- **Equidad:** frase de rechazo de Israel (C4/C5). Los 1.200 israelíes muertos el 7-oct y los rehenes no caben en 120 palabras; OCHA los recoge en el mismo snapshot («Over 1,200 reported fatalities», fuente: medios israelíes citando fuentes oficiales). Recomiendo añadir una línea «Hamás atacó Israel el 7 oct 2023; OCHA cita más de 1.200 muertos israelíes (a 18 nov 2026)» si Nate quiere reforzar la neutralidad.
+- **Hambruna:** la IPC **ya no** clasifica hambruna (jul 2026); el texto lo dice en pasado y con fecha. No escribir «niños pasando hambre» como hecho actual sin cifra IPC/UNICEF con fecha.
+- **Cifras de Gaza:** siempre «según el Ministerio de Sanidad de Gaza, citado por OCHA»; OCHA aclara que lo gestionan autoridades de facto y no está verificado por la ONU.
+
+Notes on the tiles, also from Legal:
+
+1. «Personas en fase 5/hambruna» se ha sustituido por «fase 3 o peor»: a fecha de hoy el IPC no clasifica a nadie en fase 5 (toda la Franja está en fase 3). Poner «hambruna» como cifra actual sería falso.
+2. Desplazados: hay dos cifras verificadas que miden cosas distintas: 1,43 M en tiendas (OCHA, 16 nov 2026) y ~1,7 M desplazados (UNICEF citando a OCHA, 30 jun 2026). Se usa la más reciente y primaria; la otra queda en `note`.
+3. Como la ficha solo muestra número + etiqueta, la etiqueta incluye «reportados» / «previstos» y la cifra de Sanidad de Gaza nunca debe aparecer sin la cabecera de atribución al tocarla. La pantalla de destino debe abrirse con la cabecera completa (`header_text_*`) antes del feed.
+4. Feed: cuentas oficiales verificadas en X: @ochaopt, @UNICEFpalestine, @unicef, @WFP y @theIPCinfo (confianza media: figura en el LinkedIn del IPC). No se ha verificado ninguna cuenta oficial en el fediverso/Mastodon. `bird.makeup` ofrece réplicas no oficiales: solo con aprobación de Nate y rotuladas como réplica (Legal later rejected them).
+5. Actualización: solo desde la fuente primaria y con fecha; si una cifra no puede verificarse, se quita la ficha.
