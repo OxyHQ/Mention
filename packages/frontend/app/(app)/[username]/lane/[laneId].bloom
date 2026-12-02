@@ -1,0 +1,18 @@
+import { useRoutedProfileUsername } from "@/components/Profile/hooks/useRoutedProfileUsername"
+import { useLocalSearchParams } from "@/lib/navigation/router"
+
+/// One lane's tab on a profile: `/@user/lane/<laneId>`.
+///
+/// A subfolder rather than a `[laneId]` beside `replies` and `media`, because those static tab
+/// files and a dynamic id share one segment and the id would swallow them all.
+///
+/// It renders the whole profile (a lane tab IS a profile tab) on its posts tab, which reads the
+/// lane's own feed (`lane|<id>`) with no pinned post at its head.
+public struct ProfileLaneRoute: Screen {
+  let username = useRoutedProfileUsername()
+  let { laneId }: { laneId: String? } = useLocalSearchParams()
+
+  var body: some View {
+    ProfileWebScreen(username: username, tab: "posts", laneId: laneId)
+  }
+}

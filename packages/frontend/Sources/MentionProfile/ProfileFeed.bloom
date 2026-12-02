@@ -76,3 +76,29 @@ public func profilePinnedPost(_ client: HTTPClient, _ userId: String) async -> H
     return try HydratedPost.decode(item, "HydratedPost")
   } catch { return none }
 }
+
+/// A lane of a publisher that has a tab (`Lane`, `GET /lanes?ownerId=`): the id it routes by and
+/// the name its tab shows.
+public struct ProfileLane: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// `GET /lanes`'s answer: the lanes, in the success envelope.
+struct ProfileLanesAnswer: Codable, Equatable {
+  var data: [ProfileLane]? = none
+}
+
+/// The publisher's lanes that have a tab (`lanesService.listForOwner`), newest first. The same for
+/// every reader, so it reads signed out; a failed read is no lane tabs, never an error.
+public func profileLanes(_ client: HTTPClient, _ ownerId: String) async -> [ProfileLane] {
+  if ownerId.isEmpty { return [] }
+  do {
+    let answer = try await signedOut(client).get(
+      "/lanes",
+      as: ProfileLanesAnswer.self,
+      query: ["ownerId": ownerId],
+    )
+    return answer.data ?? []
+  } catch { return [] }
+}

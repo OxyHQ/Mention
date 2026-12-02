@@ -417,8 +417,8 @@ describe('surfaces — only the profile arms the FEDIVERSE marker', () => {
     'components/AccountBadge.tsx': 'defines the opt-in',
     'components/Profile/types.ts': 'declares the prop on UserNameProps',
     'components/UserName.tsx': 'forwards its own prop through; opts nothing in itself',
-    'components/Profile/hooks/usePersonProfileView.tsx':
-      'THE opt-in — the profile is where the explainer belongs, and this is where the profile builds its identity block for both platforms',
+    'components/Profile/ProfileWebScreen.bloom':
+      "THE opt-in — the profile is where the explainer belongs: the web host hands it to MentionProfile's ProfileScreen (`onExplainNetwork:`)",
     'components/__tests__/AccountBadge.test.tsx': 'this test',
   };
 
@@ -438,7 +438,7 @@ describe('surfaces — only the profile arms the FEDIVERSE marker', () => {
   it('the opt-in reaches the badge rather than only being mentioned', () => {
     // The rot check above is satisfied by a comment. This one is not.
     const profile = sources.find(
-      (entry) => entry.rel === stem('components/Profile/hooks/usePersonProfileView.tsx'),
+      (entry) => entry.rel === stem('components/Profile/ProfileWebScreen.bloom'),
     );
     expect(profile?.text).toMatch(/onExplainNetwork(=\{|: )/);
   });

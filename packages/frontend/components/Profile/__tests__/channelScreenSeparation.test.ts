@@ -85,18 +85,19 @@ describe('channel and person profiles are separate screens', () => {
 
   it('keeps the poke on the person profile menu, so the check above is not vacuous', () => {
     // Without this, deleting the poke everywhere would satisfy the assertion
-    // above while removing the feature.
-    expect(read('components', 'Profile', 'PersonProfileMoreMenu.tsx')).toMatch(/usePoke/);
+    // above while removing the feature. The person's controls are the web's slot in
+    // MentionProfile's header (`ProfileViewerControls.bloom`).
+    expect(read('components', 'Profile', 'ProfileViewerControls.bloom')).toMatch(/usePoke/);
   });
 
   it('imports usePoke from exactly one component', () => {
     const importers = SOURCE_FILES.filter((file) =>
-      /from '\.\/hooks\/usePoke'|from '@\/components\/Profile\/hooks\/usePoke'/.test(
+      /from ['"]\.\/hooks\/usePoke['"]|from ['"]@\/components\/Profile\/hooks\/usePoke['"]/.test(
         readFileSync(file, 'utf8'),
       ),
     ).map((f) => f.slice(FRONTEND.length + 1));
 
-    expect(importers).toEqual([join('components', 'Profile', 'PersonProfileMoreMenu.tsx')]);
+    expect(importers).toEqual([join('components', 'Profile', 'ProfileViewerControls.bloom')]);
   });
 
   /**
@@ -104,22 +105,22 @@ describe('channel and person profiles are separate screens', () => {
    * duplicated: two screens each deciding where to redirect can build a bounce
    * loop between them. Every screen must reach it through the shared helper.
    *
-   * There are three of them because the person profile is a platform pair — on
-   * web its chrome belongs to the `[username]` layout and the screen is only the
-   * tab's content (`ProfileChromeFrame.web.tsx`) — and BOTH halves redirect,
-   * because a layout may not: it must render its navigator in every branch, and
-   * a `<Redirect/>` renders null. `usePersonProfileView` counts as reaching the
-   * helper; it is `useProfileAccount` with the rest of the page around it, and
-   * it passes `canonicalHref` straight through.
+   * There are two: the channel's screen, and the person's (MentionProfile's
+   * `ProfileScreen`, whose web host redirects through the helper once the
+   * account is read). A layout may not redirect: it must render its navigator in
+   * every branch, and a `<Redirect/>` renders null.
    */
   it('routes every profile screen through the one canonicalization', () => {
-    for (const screen of ['ProfileScreen.tsx', 'ProfileScreen.web.tsx', 'ChannelScreen.tsx']) {
-      const source = code(read('components', screen));
-      expect(source).toMatch(/useProfileAccount\(|usePersonProfileView\(/);
-      expect(source).toMatch(/canonicalHref/);
-      // A screen that builds its own redirect target has left the shared rule.
-      expect(source).not.toMatch(/<Redirect href={`/);
-    }
+    const channel = code(read('components', 'ChannelScreen.tsx'));
+    expect(channel).toMatch(/useProfileAccount\(/);
+    expect(channel).toMatch(/canonicalHref/);
+    expect(channel).not.toMatch(/<Redirect href={`/);
+    const person = code(read('components', 'Profile', 'ProfileWebScreen.bloom'));
+    expect(person).toMatch(/host\.canonical\(/);
+    expect(person).not.toMatch(/router\.replace\("\/c\//);
+    expect(code(read('components', 'Profile', 'hooks', 'usePersonProfileHost.ts'))).toMatch(
+      /canonicalProfileHref\(/,
+    );
   });
 
   /**
@@ -170,10 +171,10 @@ describe('a channel has its own about page', () => {
   });
 
   it('keeps the person profile on the person family, so the check is not vacuous', () => {
-    // The person profile's summary is built in `usePersonProfileView`, which is
-    // where both platforms read it from — the screen files compose it.
-    const source = code(read('components', 'Profile', 'hooks', 'usePersonProfileView.tsx'));
-    expect(source).toMatch(/const aboutHref: Href = `\/@\$\{handle\}\/about`/);
+    // The person profile's about press is its web host's: the account's own sub-route.
+    const source = code(read('components', 'Profile', 'ProfileWebScreen.bloom'));
+    expect(source).toMatch(/onAbout: \{ router\.push\(sub\("about"\)\) \}/);
+    expect(source).toContain('"/@\\(handle())/\\(path)"');
   });
 
   it('serves both routes from ONE screen component', () => {

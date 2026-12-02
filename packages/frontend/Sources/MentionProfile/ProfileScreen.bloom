@@ -86,6 +86,9 @@ public struct ProfileScreen: View {
   /// Open another tab as the host's own route (the web's `/@handle/<tab>`). None: the screen
   /// switches its list in place (Android).
   var onSelectTab: ((String) -> Void)? = none
+  /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
+  /// with Lanes. None: no Lanes tab.
+  var onManageLanes: (() -> Void)? = none
   /// An account category's label in the reader's language (the web's Oxy locales); none draws no
   /// category line.
   var categoryLabel: ((String) -> String?)? = none
@@ -94,8 +97,10 @@ public struct ProfileScreen: View {
   /// The pinned post at the head of the posts tab (the web's PostItem with its Pinned line). None:
   /// the pinned post through `row:`.
   var pinnedRow: ((HydratedPost) -> View)? = none
-  /// The tabs whose content is the host's (the web's shop, jobs, experience and writers), and its
-  /// view of one for the account. A tab neither draws: the same place on mention.org.
+  /// The tabs whose content is the host's (the web's shop, jobs, experience and writers, and its
+  /// feed tabs, drawn with its own Feed until the feed's rows are Bloom's), and its view of one for
+  /// the account. The screen reads nothing for a host's tab. A tab neither draws: the same place on
+  /// mention.org.
   var hostTabs: [String] = []
   /// What the Feeds, Lists and Starter Packs tabs draw while the host keeps the reader out of them
   /// (the web's SupervisedFeatureGate: checking, failed, or a supervised account). None: the cards.
@@ -107,6 +112,11 @@ public struct ProfileScreen: View {
   /// design once read (none for a profile that could not be shown), and the tab shown. None: no
   /// head (Android).
   var seo: ((ProfileUser?, ProfileDesign?, String) -> View)? = none
+  /// The account, once read: the web canonicalizes its address here (a channel on `/@handle`
+  /// goes to `/c/handle`, `canonicalProfileHref`).
+  var onAccount: (ProfileUser) -> Void = { _ in }
+  /// The reader's own profile as the root of its tab (the app's "You"): no back.
+  var isRoot: Bool = false
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -136,8 +146,20 @@ public struct ProfileScreen: View {
   @State private var top: String? = none
   /// A pull to refresh is reading the page again.
   @State private var refreshing: Bool = false
+  /// The publisher's lanes that have a tab, spliced into the strip after Posts.
+  @State private var lanes: [ProfileLane] = []
 
-  func active() -> String { chosen ?? tab ?? "posts" }
+  /// The tab shown: one chosen in place, else the route's lane (`lane:<id>`) or tab, else posts.
+  func active() -> String {
+    if let key = chosen { return key }
+    if let lane = laneId { return profileLaneTabKey(lane) }
+    return tab ?? "posts"
+  }
+
+  /// The host draws this tab (`tabView:` has a view for it); a lane's tab is its posts tab.
+  func hostTab(_ key: String) -> Bool {
+    tabView != none && hostTabs.contains(profileTabSurface(key))
+  }
 
   /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
@@ -176,8 +198,15 @@ public struct ProfileScreen: View {
   /// The account's posts are kept from this reader: a private profile that isn't theirs.
   func isHidden() -> Bool { isPrivate() && !isOwn() }
 
+  /// The strip (`buildProfileTabDescriptors`): Likes on the reader's own profile or when the
+  /// account shows them, the lanes after Posts, and Lanes at the end of the reader's own.
   func tabs() -> [ProfileTabItem] {
-    profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
+    profileTabs(
+      kind: user?.kind,
+      showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
+      lanes: lanes,
+      manageLanes: isOwn() && onManageLanes != none,
+    )
   }
 
   /// The next page of the active tab's posts, or its first when the tab changed (`fresh`). A grid
@@ -193,11 +222,14 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
     let grid = profileGridTabs.contains(filter)
-    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isHidden()) { return }
+    let feed = profileFeedTabs.contains(profileTabSurface(filter))
+    if (!feed && !grid) || (hidden ?? isHidden()) || hostTab(filter) {
+      return
+    }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
-      let source = fresh ? filter : paging
+      let source = fresh ? profileTabSurface(filter) : paging
       var page = grid ? try await profileMediaPage(
         client,
         account.id,
@@ -208,17 +240,17 @@ public struct ProfileScreen: View {
         account.id,
         source,
         after: fresh ? none : next,
-        lane: source == "posts" ? laneId : none,
+        lane: source == "posts" ? profileTabLane(filter) : none,
       )
-      var feed = source
+      var paged = source
       if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(client, account.id, "posts", limit: 60)
-        feed = "posts"
+        paged = "posts"
       }
       if (key ?? active()) == filter {
         posts = fresh ? page.posts : posts + page.posts
         postsTab = filter
-        paging = feed
+        paging = paged
         next = page.nextCursor
         ended = page.nextCursor == none
       }
@@ -234,13 +266,18 @@ public struct ProfileScreen: View {
   }
 
   /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once per visit.
-  func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
+  func readCards(
+    read: ProfileUser? = none,
+    tab: String? = none,
+    hidden: Bool? = none,
+    open: Bool = false,
+  ) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
     if !profileCollectionTabs.contains(key) || (hidden ?? isHidden()) || collectionGate != none {
       return
     }
-    let found = await profileCollectionCards(client, account.id, key)
+    let found = await profileCollectionCards(open ? signedOut(client) : client, account.id, key)
     if (tab ?? active()) == key {
       cards = found
       cardsTab = key
@@ -258,7 +295,7 @@ public struct ProfileScreen: View {
   ) async {
     guard let account = read ?? user else { return }
     if (tab ?? active()) != "posts" ||
-      laneId != none ||
+      hostTab("posts") ||
       (hidden ?? isHidden()) ||
       (pinnedRead && !again) {
       return
@@ -277,25 +314,35 @@ public struct ProfileScreen: View {
   }
 
   /// Read the account, its design and the tab's first page. Again (`again`, a pull to refresh):
-  /// the page stays drawn while it reads, and a failed read keeps it.
-  func readProfile(again: Bool = false) async {
-    if !again { load = .loading }
+  /// the page stays drawn while it reads, and a failed read keeps it. A session the API refuses
+  /// (401: a lapsed bearer) reads the page signed out (`open`) rather than drawing the error: the
+  /// public profile is the same page, without the reader's relationship.
+  func readProfile(again: Bool = false, open: Bool = false) async {
+    if !again && !open { load = .loading }
+    let api = open ? signedOut(client) : client
     do {
-      guard let found = try await profileByHandle(client, username) else {
+      guard let found = try await profileByHandle(api, username) else {
         load = .notFound
         return
       }
       user = found
+      onAccount(found)
       var read: ProfileDesign? = none
-      do { read = try await profileDesign(client, found.id) } catch { read = none }
+      do { read = try await profileDesign(api, found.id) } catch { read = none }
       design = read
       load = .loaded
       // A private profile's posts are hidden from everyone but the reader it belongs to.
       let hidden = profileIsPrivate(read) && !(viewerId == found.id && !profileIsFederated(found))
       await readPinned(read: found, tab: active(), hidden: hidden, again: again)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
-      await readCards(read: found, tab: active(), hidden: hidden)
+      await readCards(read: found, tab: active(), hidden: hidden, open: open)
+      // The lanes' tabs, after the tab's first page: a federated account has none here.
+      lanes = profileIsFederated(found) ? [] : await profileLanes(api, found.id)
     } catch {
+      if !open, HTTPError.cast(error)?.status == 401, client.headers["Authorization"] != none {
+        await readProfile(again: again, open: true)
+        return
+      }
       print("BLOOM_NATIVE profile error \(error.message)")
       if !again { load = .failed }
     }
@@ -316,6 +363,11 @@ public struct ProfileScreen: View {
   }
 
   func select(_ key: String) {
+    // Lanes is a place, not a tab: the reader's lane management.
+    if key == PROFILE_MANAGE_LANES {
+      if let manage = onManageLanes { manage() }
+      return
+    }
     // The tab shown, pressed again (or its stat): back to its top, the strip pinned.
     if key == active() {
       jumpToStrip()
@@ -341,12 +393,6 @@ public struct ProfileScreen: View {
     }
   }
 
-  /// The host draws this tab (`tabView:` has a view for it).
-  func hostTab(_ key: String) -> Bool {
-    if profileFeedTabs.contains(key) || profileGridTabs.contains(key) { return false }
-    return tabView != none && hostTabs.contains(key)
-  }
-
   func rows() -> [ProfileRow] {
     var out = [ProfileRow(id: "\u{0}tabs")]
     let key = active()
@@ -364,7 +410,7 @@ public struct ProfileScreen: View {
       }
     } else if hostTab(key) {
       out.append(ProfileRow(id: "\u{0}host:\(key)", host: key))
-    } else if !profileFeedTabs.contains(key) && !profileGridTabs.contains(key) {
+    } else if !profileFeedTabs.contains(profileTabSurface(key)) && !profileGridTabs.contains(key) {
       out
       .append(
         ProfileRow(
@@ -444,6 +490,8 @@ public struct ProfileScreen: View {
   var body: some View {
     ZStack {
       if let account = user {
+        // The column's width, never its rows': a ZStack's child is as wide as its content on the web.
+        VStack(spacing: .none) {
         VirtualList(
           rows(),
           {
@@ -507,6 +555,8 @@ public struct ProfileScreen: View {
         // A tab opens at the top with the summary showing, as a tab's own route does on the web
         // (`app/(app)/[username]/<tab>`): the list is the tab's.
         .id("list:\(active())")
+        }
+        .frame(width: .full, height: .full)
       } else if load == .notFound {
         ProfileUnavailable(
           notFound: true,
@@ -526,14 +576,18 @@ public struct ProfileScreen: View {
     // has the band; while it loads or fails the header keeps its room.
     .headerPlacement(user != nil ? .overlay : .inset)
     .onBack { onBack() }
+    .navigationBarBackButtonHidden(isRoot)
     .toolbar {
       // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
       // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
       // link and "View on <instance>" moved into the header's "…" menu.
       // Neither on the reader's own profile.
       if let account = user {
+        // Outlined and neutral (ProfilePageHeader's).
         if !isOwn() {
           Button(Icon(.sparkling))
+          .style(.outline)
+          .tint(.neutral)
           .label(
             String(
               localized: "profile.actions.askAlia",
@@ -689,6 +743,8 @@ struct ProfileSummary: View {
           account: user,
         )
         .padding(.horizontal, .lg)
+        // The row's width (the controls at its end): a leading column does not stretch it on the web.
+        .frame(width: .full)
         ProfileContent(
           user: user,
           design: design,
@@ -709,10 +765,21 @@ struct ProfileSummary: View {
         if let more = below { more(user) }
       }
       .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
+      // The stack's width: a ZStack's child is as wide as its content on the web.
+      .frame(width: .full)
     }
     .alignment(.top)
     .background(.surfaceFill)
   }
+}
+
+/// `client` without the reader's bearer: the same server and language, signed out.
+func signedOut(_ client: HTTPClient) -> HTTPClient {
+  var open = HTTPClient(baseURL: client.baseURL, timeoutSeconds: client.timeoutSeconds)
+  for (name, value) in client.headers {
+    if name.lowercased() != "authorization" { open = open.adding(header: name, value: value) }
+  }
+  return open
 }
 
 /// Whether the account hides its posts from readers who aren't let in (`isProfilePrivate`): private

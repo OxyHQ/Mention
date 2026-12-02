@@ -6,9 +6,13 @@ const read = (relativePath: string) => readFileSync(join(FRONTEND, relativePath)
 
 describe('Edit Profile presentation', () => {
   it('opens Edit profile as a Settings page from the profile button and the direct route', () => {
-    const header = read('components/Profile/ProfileHeader.tsx');
+    // The profile's Edit profile press is its web host's (MentionProfile's header draws it).
+    const host = read('components/Profile/ProfileWebScreen.bloom');
     const route = read('app/(app)/edit-profile.tsx');
-    expect(header).toMatch(/requestSettings\('\/settings\/edit-profile'\)/);
+    expect(host).toMatch(/onEditProfile: \{ host\.openSettings\("\/settings\/edit-profile"\) \}/);
+    expect(read('components/Profile/hooks/usePersonProfileHost.ts')).toMatch(
+      /requestSettings\(path\)/,
+    );
     expect(route).toMatch(/createSettingsRoute\('edit-profile'\)/);
     expect(read('components/settings/settingsRoutes.ts')).toMatch(/'edit-profile'/);
   });

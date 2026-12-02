@@ -549,11 +549,10 @@ function ConnectionsContent({
       onEndReached={listKind !== null ? loadMoreConnections : undefined}
     />
   );
-  return Platform.OS === 'web' ? (
-    list
-  ) : (
+  // Its own header on every platform: the `[username]` layout draws no profile chrome.
+  return (
     <Screen
-      scroll="content"
+      scroll={Platform.OS === 'web' ? 'auto' : 'content'}
       colorPreset={color?.colorPreset}
       seed={color?.seed}
       header={toElement(ConnectionsHeader({ username, profileData }))}

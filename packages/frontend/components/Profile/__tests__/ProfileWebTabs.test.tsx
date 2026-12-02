@@ -26,6 +26,7 @@ jest.mock('../ProfileTabs', () => ({
     return <T testID="jobs">{p.employerOxyUserId}</T>;
   },
 }));
+jest.mock('@/components/sharedRouteScreens', () => ({ LazyProfileShop: 'LazyProfileShop' }));
 jest.mock('../ProfileExperience', () => ({
   ProfileExperience: (p: { profileId: string }) => {
     const { Text: T } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -58,7 +59,12 @@ async function draw(tab: string, isOwnProfile = false) {
 }
 
 it('names the tabs it draws', () => {
-  expect(profileWebTabs).toEqual(['jobs', 'experience', 'writers']);
+  expect(profileWebTabs).toEqual(['jobs', 'experience', 'writers', 'shop']);
+});
+
+it("draws a seller's shop, its own list", async () => {
+  const tree = await draw('shop');
+  expect(tree.root.findByType('LazyProfileShop' as never).props.accountId).toBe('u1');
 });
 
 it("draws an organization's jobs behind the gate", async () => {
