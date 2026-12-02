@@ -44,6 +44,13 @@ func privateViewerId(_ id: String?, anonymous: String) -> String? {
   return none
 }
 
+/// Deletes the previous viewer's search history; a failure is only logged.
+func clearSearchHistory(_ viewerId: String) async {
+  do { try await searchService.clearSearchHistory(viewerId) } catch let error {
+    logger.warn("Failed to clear search history after account change", error: error)
+  }
+}
+
 /// Clears everything the previous identity left in this process.
 func clearRuntimeState(
   _ previousViewerId: String?,
@@ -84,12 +91,7 @@ func clearRuntimeState(
 
   if let previousViewerId = previousViewerId, previousViewerId != "" {
     resetRecommendationFiltersViewer(previousViewerId)
-    _ = Task.run {
-      _ in
-      do { try await searchService.clearSearchHistory(previousViewerId) } catch let error {
-        logger.warn("Failed to clear search history after account change", error: error)
-      }
-    }
+    _ = clearSearchHistory(previousViewerId)
   }
 }
 

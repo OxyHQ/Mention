@@ -653,6 +653,65 @@ describe('AccountSwitchReset identity boundary', () => {
     });
   });
 
+  it('closes an open gate when the next viewer cache cannot be trusted', () => {
+    let renderer: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(renderBoundary());
+    });
+    expect(mockChildRender).toHaveBeenLastCalledWith('viewer-a');
+    expect(bootVisualShown(renderer!)).toBe(false);
+
+    mockClaimViewerCache.mockReturnValue({
+      reset: true,
+      previousViewerId: 'viewer-a',
+      trusted: false,
+    });
+    mockUser = { id: 'viewer-b' };
+    mockChildRender.mockClear();
+    act(() => {
+      renderer!.update(renderBoundary());
+    });
+
+    expect(mockChildRender).not.toHaveBeenCalledWith('viewer-b');
+    expect(bootVisualShown(renderer!)).toBe(true);
+
+    act(() => {
+      renderer!.unmount();
+    });
+  });
+
+  it('keeps descendants gated while a signed-in account has no id yet', () => {
+    mockUser = { id: '   ' };
+    let renderer: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(renderBoundary());
+    });
+
+    expect(mockChildRender).not.toHaveBeenCalled();
+    expect(mockClaimViewerCache).not.toHaveBeenCalled();
+    expect(bootVisualShown(renderer!)).toBe(true);
+
+    act(() => {
+      renderer!.unmount();
+    });
+  });
+
+  it('draws nothing once open when it is given no children', () => {
+    let renderer: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        toElement(AccountSwitchReset({ fallback: Embed(<BootVisual />) })),
+      );
+    });
+
+    expect(bootVisualShown(renderer!)).toBe(false);
+    expect(renderer!.toJSON()).toBeNull();
+
+    act(() => {
+      renderer!.unmount();
+    });
+  });
+
   it('reports the languages renditions resolve against, per resolved viewer', () => {
     // Unresolved auth names no viewer, so nothing is reported yet.
     mockIsAuthResolved = false;

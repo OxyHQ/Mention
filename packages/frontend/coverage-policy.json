@@ -83,7 +83,7 @@
   },
   "criticalPaths": {
     "authentication, session and account switching": [
-      "components/providers/AccountSwitchReset.tsx",
+      "components/providers/AccountSwitchReset.bloom",
       "components/providers/AuthRouter.bloom",
       "stores/identityUpdates.ts",
       "lib/actorCache.ts"
@@ -200,7 +200,7 @@
       "functions": 100,
       "lines": 100
     },
-    "./components/providers/AccountSwitchReset.tsx": {
+    "./components/providers/AccountSwitchReset.bloom": {
       "statements": 98.03,
       "branches": 93.18,
       "functions": 100,
