@@ -1,6 +1,6 @@
 // What a post row draws, read from the post the server sends (MentionTypes' `HydratedPost`): the
 // author, the body's runs (its links, mentions, tags and cashtags, cut with "Read more"), the age,
-// the counts, the reader's state, the media, a link's card, the quoted post, the repost and reply
+// the counts, the reader's state, the media, the link cards, the quoted post, the repost and reply
 // context lines and the author's content warning. PostItem.tsx's derivations, in Bloom, so the
 // row is one source for the web (React, DOM) and the native app (Kotlin).
 
@@ -64,8 +64,10 @@ struct ItemLink: Equatable {
   var site: String = ""
   var description: String? = none
   var image: String? = none
-  /// The address as the body wrote it: the body leaves it out (`withoutCardLinks`).
-  var source: String = ""
+  /// Every address in the body this card shows, as the body wrote it: the body leaves them out
+  /// (`withoutCardLinks`). Two addresses of one resource are one card; none for a document the body
+  /// does not name.
+  var sources: [String] = []
   /// The title is the document's own (not the address standing in for one).
   var titled: Bool = false
 }
@@ -175,20 +177,6 @@ func itemRunsOn(_ c: Character, _ sigil: Character) -> Bool {
   return false
 }
 
-/// The punctuation a link or a handle does not end on (`trimUrlTrailingPunctuation`).
-func itemTrailing(_ c: Character) -> Bool {
-  c == "." ||
-    c == "," ||
-    c == "!" ||
-    c == "?" ||
-    c == ":" ||
-    c == ";" ||
-    c == ")" ||
-    c == "'" ||
-    c == "\"" ||
-    c == "-"
-}
-
 /// The body's runs as `LinkifiedText` segments it: addresses (`url`, opened outside), mentions,
 /// tags and cashtags (`route`, the app's paths), the rest plain.
 func itemLinkify(_ text: String) -> [ItemRun] {
@@ -256,48 +244,9 @@ func itemBodyRuns(_ text: String, full: Bool, more: String) -> [ItemRun] {
   return runs
 }
 
-/// The body's first address, as `itemLinkify` cuts it (its first `url` run), without linkifying
-/// the rest: an address starts a word (the text's start, or after a space or "("), which no
-/// mention, tag or earlier address runs over, so only the `h` characters are tested.
-func itemFirstURL(_ text: String) -> String? {
-  let chars = text.characters
-  let n = chars.count
-  var i = 0
-  while i < n {
-    if chars[i] == "h" && (i == 0 || chars[i - 1] == "(" || chars[i - 1].isWhitespace) {
-      var probe = ""
-      var k = i
-      while k < n && k < i + 8 {
-        probe = probe + chars[k]
-        k = k + 1
-      }
-      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
-        var link = ""
-        var j = i
-        while j < n && !chars[j].isWhitespace {
-          link = link + chars[j]
-          j = j + 1
-        }
-        while link.count > 0 && itemTrailing(link.characters.last ?? "") { link = link.dropLast() }
-        return link
-      }
-    }
-    i = i + 1
-  }
-  return none
-}
-
-/// The address a link card is for: the body's first address, else the first resolved document;
-/// none when it names the quoted post (the quote's card is the embed).
-func itemCard(_ firstURL: String?, _ documents: [Document], quoted: [String]) -> ItemLink? {
-  let document = documents.first(
-    where: {
-      $0.canonicalUrl == firstURL || ($0.requestedUrl != none && $0.requestedUrl == firstURL)
-    },
-  ) ??
-    (firstURL == none ? documents.first : none)
-  guard let url = document?.canonicalUrl ?? firstURL else { return none }
-  if quoted.contains(url) { return none }
+/// A link's card: the document's title, site, description and cover when it has one, else the
+/// address standing in for its title.
+func itemLink(_ url: String, _ document: Document?, sources: [String]) -> ItemLink {
   let parsed = URL.parse(url)
   let host = (parsed?.host ?? "").droppingPrefix("www.")
   let path = parsed?.path ?? ""
@@ -310,9 +259,25 @@ func itemCard(_ firstURL: String?, _ documents: [Document], quoted: [String]) ->
     site: site == title ? "" : site,
     description: document?.description,
     image: document?.imageUrl,
-    source: firstURL ?? "",
+    sources: sources,
     titled: !(document?.title ?? "").isEmpty,
   )
+}
+
+/// The link cards a post shows (`itemLinkPlans`), each with its document's title, site,
+/// description and cover.
+func itemLinkCards(_ urls: [String], _ documents: [Document], quoted: [String]) -> [ItemLink] {
+  let plans = itemLinkPlans(urls, itemDocAddresses(documents), quoted: quoted)
+  return plans.map { plan in
+    var document: Document? = none
+    if let i = plan.document { document = documents[i] }
+    return itemLink(plan.url, document, sources: plan.sources)
+  }
+}
+
+/// A post's documents as the link cards read them: their two addresses.
+func itemDocAddresses(_ documents: [Document]) -> [ItemDocAddress] {
+  documents.map { ItemDocAddress(canonical: $0.canonicalUrl, requested: $0.requestedUrl ?? "") }
 }
 
 /// The text's lines.
@@ -424,6 +389,8 @@ public struct ItemCell: Equatable {
   public var media: Int = 0
   /// A commerce cell's reference.
   public var ref: String = ""
+  /// A link cell's index in the row's `links`.
+  public var link: Int = 0
 }
 
 /// The attachment row's cells in `PostAttachmentsRow`'s order: what the post's descriptors name, in
@@ -492,7 +459,7 @@ func itemCells(_ shown: ItemParts, _ row: ItemData) -> [ItemCell] {
     cells.append(ItemCell(kind: "vibbrEvent"))
   }
   if hasJob && !has("job") { cells.append(ItemCell(kind: "job")) }
-  if row.link != none { cells.append(ItemCell(kind: "link")) }
+  for (i, _) in row.links.enumerated() { cells.append(ItemCell(kind: "link", link: i)) }
   return cells
 }
 
@@ -506,7 +473,8 @@ struct ItemData: Equatable {
   var createdAt: String = ""
   var runs: [ItemRun] = []
   var media: [ItemMedia] = []
-  var link: ItemLink? = none
+  /// The link cards (`itemLinkCards`), one cell each.
+  var links: [ItemLink] = []
   /// The link plays inline (`PostAttachmentExternalEmbed`): the row's only attachment, not
   /// sensitive. The reader's choice for its provider is the caller's (`hiddenEmbeds`).
   var embed: ItemEmbed? = none
@@ -562,7 +530,7 @@ struct ItemData: Equatable {
       a.time == b.time &&
       a.runs == b.runs &&
       a.media == b.media &&
-      a.link == b.link &&
+      a.links == b.links &&
       a.embed == b.embed &&
       a.cells == b.cells &&
       a.quote == b.quote &&
@@ -619,9 +587,15 @@ func itemData(
     }
   }
   let rawText = shown.content.text ?? ""
-  let card = itemCard(itemFirstURL(rawText), shown.documents, quoted: post.quotedPostUrls ?? [])
-  // The body leaves out what the card (or the quote's embed) shows.
-  let bodyText = itemWithoutLinks(rawText, [card?.source ?? ""] + (post.quotedPostUrls ?? []))
+  let quotedURLs = post.quotedPostUrls ?? []
+  let cards = itemLinkCards(itemURLs(rawText), shown.documents, quoted: quotedURLs)
+  // The body leaves out what the cards (or the quote's embed) show.
+  var shownURLs: [String] = []
+  for card in cards { shownURLs = shownURLs + card.sources }
+  let bodyText = itemWithoutLinks(
+    rawText,
+    shownURLs + itemQuotedLinks(itemDocAddresses(shown.documents), quotedURLs),
+  )
   let runs = itemBodyRuns(bodyText, full: full, more: more)
   var row = ItemData(
     id: shown.id,
@@ -656,7 +630,7 @@ func itemData(
   row.lane = reposter == none ? post.lane : none
   row.isPrivate = shown.metadata.visibility == .DIRECT
   row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
-  row.link = card
+  row.links = cards
   row.pollId = shown.content.pollId
   row.poll = shown.attachments.poll ?? shown.content.poll
   // PostAttachmentsRow draws an article with a title or a body. PostItem.tsx reads it from the
@@ -675,7 +649,7 @@ func itemData(
   if let room = shown.attachments.room ?? shown.content.room { row.room = itemRoom(room) }
   row.cells = itemCells(shown, row)
   // PostAttachmentsRow plays the link inline only when it is the row's only item.
-  if let link = card {
+  if let link = cards.first {
     if row.cells.count == 1 && !row.sensitive { row.embed = itemEmbed(link.url) }
   }
   row.quoteGone = post.quotedPostUnavailable ?? false
