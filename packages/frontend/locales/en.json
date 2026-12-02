@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Check your connection and try again.",
+    "feedProfiles": {
+      "title": "No profiles in this feed",
+      "body": "Profiles will appear here when the feed’s creator adds them."
+    },
+    "feedTopics": {
+      "title": "No topics in this feed",
+      "body": "Any topics the feed’s creator adds will appear here."
+    },
+    "feedReviews": {
+      "title": "No reviews yet",
+      "body": "Tried this feed? Share what you found helpful.",
+      "failed": "Couldn’t load reviews",
+      "write": "Write a review"
+    },
+    "trending": {
+      "title": "No trending topics in this period",
+      "body": "Choose a different time range or check back later.",
+      "failed": "Couldn’t load trending topics"
+    },
+    "gifSearch": "Try a different word, reaction, or phrase.",
+    "podcastSearch": "Try the show name, host, or a shorter keyword.",
+    "notesToRate": "Check back when more notes are ready for community review.",
+    "notesRated": "Notes you rate will appear here.",
+    "notesWritten": "Notes you submit from a post will appear here.",
+    "accountsSearch": "Try a different name or the exact username.",
+    "noBlocked": "Accounts you block will appear here. You can unblock them from this list.",
+    "noMuted": "Accounts you mute will appear here. You can unmute them from this list.",
+    "shopSearch": "Try a shorter search or clear the filters to see everything in this shop.",
+    "shopProducts": "Products will appear here when the shop adds them.",
+    "shopCollections": "Collections will appear here when the shop publishes them.",
+    "shopShelf": "This collection will show products when the seller adds them.",
+    "noReports": "New content reports will appear here for review."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",
@@ -1306,6 +1341,11 @@
       "tagsMentions": {
         "signInRequired": "Sign in to manage tags and mentions",
         "signInRequiredDesc": "Control who can tag or mention you in posts."
+      },
+      "analytics": {
+        "section": "Usage statistics",
+        "title": "Share anonymous usage statistics",
+        "description": "Count profile visits and link clicks anonymously from this device. Only daily totals are kept, never who you are. Off unless you turn it on."
       }
     },
     "livePresence": {

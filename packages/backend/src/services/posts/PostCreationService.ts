@@ -46,6 +46,7 @@ import { getRuntimeSocketServer } from '../../runtime/socketServer';
 import { trackBackgroundWork } from '../../runtime/backgroundWork';
 import { getPostFederator, registerPostCreator } from '../serviceRegistry';
 import { baselineContentClassifier } from '../moderation/BaselineContentClassifier';
+import { carriesOnlyText } from '../moderation/contentClassification/linkOnly';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { postCollaborationService } from './PostCollaborationService';
 import {
@@ -223,6 +224,12 @@ export interface CreatePostParams {
   // the federation ingest paths so the deterministic classifier can flag RSS/bot
   // mirrors. Absent for native posts (neutral).
   actorType?: string;
+  /**
+   * The source post carries something `content` does not show (a poll stored
+   * after the post, a file this server dropped, a quote it could not resolve),
+   * so the classifier must not read the body as the whole post.
+   */
+  carriesMoreThanBody?: boolean;
   // Caller-supplied username enables outbound ActivityPub federation delivery.
   // When omitted, federation delivery is skipped.
   senderUsername?: string;
@@ -341,6 +348,13 @@ export async function classifyPostBaseline(
       isFederated,
       instanceDomain: params.instanceDomain,
       actorType: params.actorType,
+      bodyOnly:
+        !params.carriesMoreThanBody &&
+        !params.quoteOf &&
+        !params.boostOf &&
+        !params.federation?.spoilerText &&
+        params.status !== 'incomplete' &&
+        carriesOnlyText(params.content),
     });
 
     // Populate the Stage-A deterministic fields but LEAVE status 'pending' so

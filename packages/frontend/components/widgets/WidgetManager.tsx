@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { WhoToFollowWidget } from './WhoToFollowWidget.bloom';
 import { TrendsWidget } from './TrendsWidget';
 import { LiveRoomsWidget } from './LiveRoomsWidget';
-import { TopicRailWidgets } from '../topic/TopicWidgets';
+import { TopicRailWidgets } from '../topic/LazyTopicWidgets';
 import { createLogger } from '@oxy.so/core/logger';
 import { toElement } from '@oxy.so/bloom-language/core';
 

@@ -1,6 +1,6 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import type { BloomIcon } from '@/components/settings/RowIcon';
+import type { BloomIcon } from '@/components/settings/RowIcon.bloom';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import {
   getLivePresencePreference,
@@ -15,6 +15,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface PresenceOption {
   value: LiveVisibility;
@@ -90,14 +91,16 @@ export default function LivePresenceScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('settings.livePresence.signInRequired', {
-            defaultValue: 'Sign in to manage your live presence',
-          })}
-          description={t('settings.livePresence.signInRequiredDesc', {
-            defaultValue: 'Choose when others see you live in a room.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.livePresence.signInRequired', {
+              defaultValue: 'Sign in to manage your live presence',
+            }),
+            description: t('settings.livePresence.signInRequiredDesc', {
+              defaultValue: 'Choose when others see you live in a room.',
+            }),
+          }),
+        )}
       </View>
     );
   }

@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Vérifie ta connexion et réessaie.",
+    "feedProfiles": {
+      "title": "Aucun profil dans ce fil",
+      "body": "Les profils apparaîtront ici lorsque la personne qui a créé le fil en ajoutera."
+    },
+    "feedTopics": {
+      "title": "Aucun sujet dans ce fil",
+      "body": "Les sujets apparaîtront ici lorsque la personne qui a créé le fil en ajoutera."
+    },
+    "feedReviews": {
+      "title": "Aucun avis pour le moment",
+      "body": "Tu as testé ce fil ? Dis-nous ce qui t'a été utile.",
+      "failed": "Impossible de charger les avis",
+      "write": "Écrire un avis"
+    },
+    "trending": {
+      "title": "Aucun sujet tendance sur cette période",
+      "body": "Choisis une autre période ou reviens plus tard.",
+      "failed": "Impossible de charger les tendances"
+    },
+    "gifSearch": "Essaie un autre mot, une autre réaction ou une autre expression.",
+    "podcastSearch": "Essaie le nom de l'émission, de la personne qui l'anime ou un mot-clé plus court.",
+    "notesToRate": "Reviens quand d'autres notes seront prêtes à être examinées par la communauté.",
+    "notesRated": "Les notes que tu évalues apparaîtront ici.",
+    "notesWritten": "Les notes que tu proposes depuis une publication apparaîtront ici.",
+    "accountsSearch": "Essaie un autre nom ou le nom d'utilisateur exact.",
+    "noBlocked": "Les comptes que tu bloques apparaîtront ici. Tu peux les débloquer depuis cette liste.",
+    "noMuted": "Les comptes que tu mets en sourdine apparaîtront ici. Tu peux réactiver leurs publications depuis cette liste.",
+    "shopSearch": "Essaie une recherche plus courte ou efface les filtres pour afficher toute la boutique.",
+    "shopProducts": "Les produits apparaîtront ici quand la boutique les ajoutera.",
+    "shopCollections": "Les collections apparaîtront ici quand la boutique les publiera.",
+    "shopShelf": "Cette collection affichera les produits lorsque le vendeur les ajoutera.",
+    "noReports": "Les nouveaux signalements de contenu apparaîtront ici pour examen."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",
@@ -1326,6 +1361,11 @@
       "tagsMentions": {
         "signInRequired": "Connecte-toi pour gérer les tags et mentions",
         "signInRequiredDesc": "Choisis qui peut te taguer ou te mentionner dans des posts."
+      },
+      "analytics": {
+        "section": "Statistiques d'utilisation",
+        "title": "Partager des statistiques d'utilisation anonymes",
+        "description": "Compte anonymement les visites de profils et les clics sur les liens depuis cet appareil. Seuls des totaux quotidiens sont conservés, jamais votre identité. Désactivé sauf si vous l'activez."
       }
     },
     "livePresence": {

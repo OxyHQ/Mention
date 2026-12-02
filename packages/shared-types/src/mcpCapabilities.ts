@@ -153,6 +153,18 @@ export const MENTION_TOOL_POLICIES: Readonly<Record<string, MentionToolPolicy>> 
     true,
   ),
   'search-gifs': read('/gifs/search', 'social.media.read', ['mention_account', 'media'], true),
+  // Insights: the ACTIVE account's own analytics (`req.user.id` after mcpAuth)
+  // plus instance-wide aggregates. Its own capability, so a grant to read posts
+  // never implies one to read their performance; grants issued before it existed
+  // lack it until the connection is re-authorized.
+  'get-account-insights': read('/statistics/user', 'social.insights.read', account),
+  'get-top-posts': read('/statistics/user', 'social.insights.read', post, true),
+  'get-post-insights': read('/statistics/post/{postId}', 'social.insights.read', post),
+  'get-platform-stats': read('/statistics/platform', 'social.insights.read', account),
+  'get-account-activity': read('/statistics/user/activity', 'social.insights.read', account),
+  'get-follower-stats': read('/statistics/followers', 'social.insights.read', account),
+  // Anonymous, opt-in daily counters for the active account (#2371).
+  'get-traffic-insights': read('/statistics/traffic', 'social.insights.read', post),
   whoami: mcpOnly(read('/mcp/bundles/me', 'social.accounts.read', account)),
   'list-accounts': mcpOnly(read('/mcp/bundles/accounts', 'social.accounts.read', account)),
 

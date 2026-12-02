@@ -83,7 +83,7 @@ on the public-read router but enforce the current viewer themselves.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/feed/mtn` | Fetch a page for a validated descriptor |
-| POST | `/feed/mtn/interactions` | Record bounded ranking interactions |
+| POST | `/feed/mtn/interactions` | Record bounded ranking interactions and video playback summaries |
 | POST | `/feed/mtn/interstitial-events` | Record interstitial events |
 | GET | `/feed/modules` | Fetch feed modules |
 | GET / PUT | `/feed/preferences` | Read or update viewer preferences; GET also returns `customFeedTitles` (pinned custom feed id → title, readable feeds only) |
@@ -100,6 +100,11 @@ The `descriptor` selects the source and pagination behavior. Examples include
 `following`, `for_you`, `explore`, `videos`, `saved`,
 `author|<oxyUserId>|<tab>`, `hashtag|...`, `topic|...`, and `list|...`.
 Cursors are opaque to clients.
+
+Watch requests one page of suggestions with
+`GET /feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<postId>`.
+The anchor must be readable by the requesting viewer. The response omits the
+anchor and has no continuation cursor.
 
 ## Posts
 
@@ -310,14 +315,53 @@ Authenticated statistics routes:
 | Method | Path |
 | --- | --- |
 | GET | `/statistics/user` |
+| GET | `/statistics/user/activity` |
 | GET | `/statistics/post/:postId` |
 | GET | `/statistics/followers` |
 | GET | `/statistics/engagement` |
 | GET | `/statistics/weekly-summary` |
 | POST | `/statistics/post/:postId/view` |
+| GET | `/statistics/traffic?days=` |
 
 The public activity route is
 `GET /statistics/user/:userId/activity`.
+
+`GET /statistics/user` reports the lifetime counters of the posts created in a
+window. `GET /statistics/user/activity?days=` (1-400, default 30) reports what
+happened to any of the account's posts inside the last `days` UTC days, by
+event date: feed impressions, views deduped per (viewer, post, UTC day), reach
+(distinct signed-in viewers) and post opens from `feed_interactions`, and likes
+made on Mention, reposts, replies and quotes received, all excluding the
+account's own actions, with a daily series and the previous period.
+
+- Up to 30 days the answer is read from the raw rows (`source: "events"`) and
+  `totals.reach` is the window's distinct viewers.
+- Longer windows come from the daily summaries in `account_activity_daily`
+  (`source: "daily-summaries"`), kept 13 months, plus the raw rows for days not
+  summarised yet. Distinct viewers do not add up across days, so `totals.reach`
+  and `totals.uniqueViewers` are `null`; each day keeps its own `reach`. Days
+  never summarised are left out of `daily`, and `coverage` (`since`,
+  `daysCovered`, `complete`) says how much of the window is there. `previous`
+  is all `null` unless every day of it was summarised.
+- Summaries are kept for the accounts that ask for a long window: the first such
+  read starts tracking the account, and a rollup job then summarises the days
+  the raw telemetry still holds (about 88) and every day after, for as long as
+  the account keeps asking at least every 30 days.
+
+`GET /statistics/post/:postId` reports `reach` and `uniqueViewers` as the post's
+distinct signed-in feed viewers over the last 30 days (`reachWindowDays`). Only
+counts are returned, never viewer identities.
+
+Anonymous traffic counters (profile visits and clicks on links in posts):
+`POST /statistics/events` takes a batch of up to 20
+`{ type: 'profile_visit', profileId, fromPostId? }` or
+`{ type: 'link_click', postId }` events, signed in or not, and answers 202. The
+app sends them only from devices whose owner turned on "Share anonymous usage
+statistics" (Settings → Privacy, off by default). The server counts a public,
+published, local target at most once per viewer per UTC day (a salted, daily
+HMAC marker in Redis; nothing without Redis), ignores the author's own visits
+and clicks, and keeps only daily totals for 13 months.
+`GET /statistics/traffic?days=1..400` returns the active account's counts.
 
 ## Notifications
 

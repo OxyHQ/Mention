@@ -18,9 +18,30 @@ import {
   DropdownMenuTrigger,
 } from "@oxy.so/bloom/dropdown-menu"
 import { writeClipboardText } from "@oxy.so/bloom/hooks"
-import { useTheme } from "@oxy.so/bloom/theme"
 import { toast } from "@oxy.so/bloom/toast"
 import { useAuth } from "@oxy.so/services/ui/client"
+
+/// What the profile's "…" button needs: the menu's name and its groups, built on open.
+public struct ProfileMoreMenuProps {
+  @jsNull let profileData: ProfileData?
+  // Whether the viewer OPERATES this account — may speak with its voice. Being
+  // the account is one case of it; running a channel, organization, project or
+  // bot is the rest. Callers compute it as
+  // `isOwnProfile || useOperatesAccount(...)`, never as an id comparison alone.
+  let viewerOperatesAccount: Bool
+  // Curation rows (lists, starter packs) are withheld when false.
+  var showAccountActions: Bool = true
+  // Public rows that work without a session.
+  var onShare: (() -> Unit)? = none
+  var shareUrl: String? = none
+  var aboutHref: Href? = none
+  // `DropdownMenuItem`s shown ABOVE the shared ones, for actions that are about
+  // RUNNING this account rather than about the viewer's relationship to it. A
+  // channel's operator gets its settings here.
+  var leadingItems: View? = none
+  // The "…" button that opens the menu.
+  let children: View
+}
 
 /// The shared profile menu. Public actions work without a session. Curation
 /// requires a private session, and guest moderation actions open sign-in.
@@ -33,7 +54,6 @@ public struct ProfileMoreMenu: View {
   var aboutHref: Href? = none
   var leadingItems: View? = none
   let children: View
-  let theme = useTheme()
   let router = useRouter()
   let { oxyServices, canUsePrivateApi, isAuthenticated, user } = useAuth()
   let { signInAccount } = useAccountEntry()

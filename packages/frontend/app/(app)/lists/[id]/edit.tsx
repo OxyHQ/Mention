@@ -3,7 +3,7 @@ import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
@@ -28,7 +28,7 @@ import { logger } from '@oxy.so/core/logger';
 import { actorWriter } from '@/lib/actorCache';
 import type { User } from '@oxy.so/core';
 import { displayNameOrHandle } from '@/utils/displayName';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 interface MemberProfile {
   id: string;
@@ -334,9 +334,5 @@ function EditListMembersScreen() {
 }
 
 export default function AvailableEditListMembersScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <EditListMembersScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<EditListMembersScreen />) }));
 }

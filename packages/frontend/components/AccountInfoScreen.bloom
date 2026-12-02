@@ -6,12 +6,10 @@ import {
 } from "@/components/Profile/hooks/useProfileAccount"
 import { useRoutedProfileUsername } from "@/components/Profile/hooks/useRoutedProfileUsername"
 import { profileRouteFamily, type ProfileRouteFamily } from "@/components/Profile/profileRoute"
-import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
 import { showTrustInfo } from "@/components/Trust/TrustInfoDialog"
 import { default as UserName } from "@/components/UserName"
 import { ZoomableAvatar } from "@/components/ZoomableAvatar"
 import { DetailSkeleton } from "@/components/loading/ContentSkeleton"
-import { RowIcon } from "@/components/settings/RowIcon"
 import { useAccountCategoryLabel } from "@/hooks/useAccountCategoryLabel"
 import { type ProfileData } from "@/hooks/useProfileData"
 import { Redirect } from "@/lib/navigation/router"
@@ -28,7 +26,6 @@ import { RiHashtag } from "@oxy.so/bloom/icons/RiHashtag"
 import { RiLinkM } from "@oxy.so/bloom/icons/RiLinkM"
 import { RiMapPinLine } from "@oxy.so/bloom/icons/RiMapPinLine"
 import { Screen } from "@oxy.so/bloom/screen"
-import { useTheme } from "@oxy.so/bloom/theme"
 import { AccountTrustBadge } from "@/components/AccountBadge"
 
 #if os(web)
@@ -123,7 +120,6 @@ private struct AccountInfoContent: View {
   let profileLoading: Bool
   let notFound: Bool
   let onRetry: () -> Promise<Unit>
-  let theme = useTheme()
   let categoryLabel = useAccountCategoryLabel()
 
   // Format join date

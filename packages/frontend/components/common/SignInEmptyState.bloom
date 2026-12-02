@@ -1,0 +1,19 @@
+import { type EmptyStateIllustration } from "@/lib/emptyStateIllustrations"
+import { OxySignInButton } from "@oxy.so/services/ui/client"
+
+public struct SignInEmptyState: View {
+  let label: String
+  var description: String? = none
+  var illustration: EmptyStateIllustration? = none
+  let illustrationOrDefault = illustration ?? "access"
+
+  var body: some View {
+    EmptyState(
+      illustration: illustrationOrDefault,
+      title: label,
+      subtitle: description,
+      footer: OxySignInButton(variant: "contained", style: { maxWidth: "100%" }),
+      testID: "auth-prompt",
+    )
+  }
+}

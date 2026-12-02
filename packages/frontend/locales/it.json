@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Controlla la connessione e riprova.",
+    "feedProfiles": {
+      "title": "Nessun profilo in questo feed",
+      "body": "I profili appariranno qui quando chi ha creato il feed li aggiungerà."
+    },
+    "feedTopics": {
+      "title": "Nessun argomento in questo feed",
+      "body": "Gli argomenti appariranno qui quando chi ha creato il feed li aggiungerà."
+    },
+    "feedReviews": {
+      "title": "Ancora nessuna recensione",
+      "body": "Hai provato questo feed? Racconta cosa ti è stato utile.",
+      "failed": "Impossibile caricare le recensioni",
+      "write": "Scrivi una recensione"
+    },
+    "trending": {
+      "title": "Nessuna tendenza in questo periodo",
+      "body": "Scegli un altro intervallo di tempo o torna più tardi.",
+      "failed": "Impossibile caricare le tendenze"
+    },
+    "gifSearch": "Prova con un'altra parola, reazione o espressione.",
+    "podcastSearch": "Prova con il nome del programma, di chi lo conduce o con una parola chiave più breve.",
+    "notesToRate": "Torna quando ci saranno altre note da far esaminare alla comunità.",
+    "notesRated": "Le note che valuti appariranno qui.",
+    "notesWritten": "Le note che invii a partire da un post appariranno qui.",
+    "accountsSearch": "Prova un altro nome o il nome utente esatto.",
+    "noBlocked": "Gli account che blocchi appariranno qui. Puoi sbloccarli da questo elenco.",
+    "noMuted": "Gli account che silenzi appariranno qui. Puoi riattivarli da questo elenco.",
+    "shopSearch": "Usa una ricerca più breve o rimuovi i filtri per vedere tutto il negozio.",
+    "shopProducts": "I prodotti appariranno qui quando il negozio li aggiungerà.",
+    "shopCollections": "Le raccolte appariranno qui quando il negozio le pubblicherà.",
+    "shopShelf": "I prodotti appariranno in questa raccolta quando il venditore li aggiungerà.",
+    "noReports": "Le nuove segnalazioni di contenuti da esaminare appariranno qui."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",
@@ -1326,6 +1361,11 @@
       "tagsMentions": {
         "signInRequired": "Accedi per gestire tag e menzioni",
         "signInRequiredDesc": "Controlla chi può taggarti o menzionarti nei post."
+      },
+      "analytics": {
+        "section": "Statistiche di utilizzo",
+        "title": "Condividi statistiche di utilizzo anonime",
+        "description": "Conta in modo anonimo le visite ai profili e i clic sui link da questo dispositivo. Vengono conservati solo i totali giornalieri, mai chi sei. Disattivato finché non lo attivi."
       }
     },
     "livePresence": {

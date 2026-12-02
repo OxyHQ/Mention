@@ -34,10 +34,10 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Button } from '@oxy.so/bloom/button';
 import { useReselectReloadKey } from '@/hooks/useReselectReloadKey';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { pinnedPostQueryOptions } from './pinnedPostQuery';
 import { LazyProfileShop } from '@/components/sharedRouteScreens';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const ProfileExperience = lazy(() =>
   import('./ProfileExperience').then((module) => ({ default: module.ProfileExperience })),
@@ -124,14 +124,16 @@ export const ProfileTabs = memo(function ProfileTabs({
 
   // Starter Packs tab
   if (tab === 'starter_packs') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileStarterPacks
-          profileId={profileId}
-          isOwnProfile={isOwnProfile}
-          viewerId={user?.id}
-        />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileStarterPacks
+            profileId={profileId}
+            isOwnProfile={isOwnProfile}
+            viewerId={user?.id}
+          />,
+        ),
+      }),
     );
   }
 
@@ -147,52 +149,59 @@ export const ProfileTabs = memo(function ProfileTabs({
       />
     );
   if (tab === 'jobs') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileJobs
-          employerOxyUserId={profileId}
-          isOwnProfile={isOwnProfile}
-          viewerId={user?.id}
-        />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileJobs
+            employerOxyUserId={profileId}
+            isOwnProfile={isOwnProfile}
+            viewerId={user?.id}
+          />,
+        ),
+      }),
     );
   }
 
   if (tab === 'experience') {
-    return (
-      <SupervisedFeatureGate allowSupervised={isOwnProfile && user?.id === profileId}>
-        <Suspense fallback={<ListSkeleton />}>
-          <ProfileExperience profileId={profileId} isOwnProfile={isOwnProfile} />
-        </Suspense>
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <Suspense fallback={<ListSkeleton />}>
+            <ProfileExperience profileId={profileId} isOwnProfile={isOwnProfile} />
+          </Suspense>,
+        ),
+        allowSupervised: isOwnProfile && user?.id === profileId,
+      }),
     );
   }
 
   // Lists tab
   if (tab === 'lists') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileLists profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileLists profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />,
+        ),
+      }),
     );
   }
 
   // Feeds tab
   if (tab === 'feeds') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileFeeds profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileFeeds profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />,
+        ),
+      }),
     );
   }
 
   // Writers tab — a channel's masthead. The strip only carries it for a channel
   // that names its writers, so reaching here already means the list exists.
   if (tab === 'writers') {
-    return (
-      <SupervisedFeatureGate>
-        {toElement(ProfileWriters({ channelOxyUserId: profileId }))}
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({ children: ProfileWriters({ channelOxyUserId: profileId }) }),
     );
   }
 

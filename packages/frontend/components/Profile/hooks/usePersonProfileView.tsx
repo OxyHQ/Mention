@@ -33,11 +33,12 @@ import { shareLink } from '@/utils/shareLink';
 import { webUrl } from '@/utils/webUrl';
 import { SEO } from '@/components/SEO';
 import { useProfileSEOPolicy } from '@/hooks/useProfileSEOPolicy';
+import { useReportProfileVisit } from '@/hooks/useReportProfileVisit';
 import { WEB_BASE_URL } from '@/config';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
 import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
 import { trustScoreOf } from '@/utils/trustScore';
-import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
+import { SuggestedUsers } from '@/components/suggestions/LazySuggestedUsers';
 import UserName from '@/components/UserName';
 
 import { AccountCategoryLine } from '../AccountCategoryLine.bloom';
@@ -222,6 +223,11 @@ export function usePersonProfileView({
   const showsLikes =
     viewerOwnsProfile(profileData, currentUser?.id, isFederated) ||
     profileData?.privacy?.showLikes === true;
+  // One anonymous visit per opened local profile, only with analytics consent (#2371).
+  useReportProfileVisit(profileData?.id, {
+    isOwnProfile: viewerOwnsProfile(profileData, currentUser?.id, isFederated),
+    isFederated: isFederated || profileData?.isFederated === true,
+  });
   const storefront = useCommerceStorefront(profileData?.isFederated ? undefined : profileData?.id);
   const shopLabel =
     storefront.isSuccess && storefront.data.state === 'available'

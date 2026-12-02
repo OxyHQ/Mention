@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Comprueba tu conexión y vuelve a intentarlo.",
+    "feedProfiles": {
+      "title": "Este feed no incluye perfiles",
+      "body": "Aquí aparecerán los perfiles que añada la persona que creó el feed."
+    },
+    "feedTopics": {
+      "title": "Este feed no incluye temas",
+      "body": "Aquí aparecerán los temas que añada la persona que creó el feed."
+    },
+    "feedReviews": {
+      "title": "Todavía no hay reseñas",
+      "body": "¿Has probado este feed? Cuenta qué te resultó útil.",
+      "failed": "No se pudieron cargar las reseñas",
+      "write": "Escribir una reseña"
+    },
+    "trending": {
+      "title": "No hay tendencias en este periodo",
+      "body": "Elige otro intervalo de tiempo o vuelve más tarde.",
+      "failed": "No se pudieron cargar las tendencias"
+    },
+    "gifSearch": "Prueba con otra palabra, reacción o frase.",
+    "podcastSearch": "Prueba con el nombre del programa, el de quien lo presenta o una palabra más corta.",
+    "notesToRate": "Vuelve cuando haya más notas pendientes de revisión.",
+    "notesRated": "Aquí aparecerán las notas que valores.",
+    "notesWritten": "Aquí aparecerán las notas que envíes desde una publicación.",
+    "accountsSearch": "Prueba con otro nombre o con el nombre de usuario exacto.",
+    "noBlocked": "Aquí aparecerán las cuentas que bloquees. Puedes desbloquearlas desde esta lista.",
+    "noMuted": "Aquí aparecerán las cuentas que silencies. Puedes dejar de silenciarlas desde esta lista.",
+    "shopSearch": "Usa una búsqueda más corta o quita los filtros para ver todo lo que ofrece la tienda.",
+    "shopProducts": "Aquí aparecerán los productos que añada la tienda.",
+    "shopCollections": "Aquí aparecerán las colecciones que publique la tienda.",
+    "shopShelf": "Aquí aparecerán los productos que el vendedor añada a esta colección.",
+    "noReports": "Aquí aparecerán los nuevos reportes de contenido pendientes de revisión."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Sonidos de prueba activados",
@@ -1326,6 +1361,11 @@
       "tagsMentions": {
         "signInRequired": "Inicia sesión para gestionar las etiquetas y menciones",
         "signInRequiredDesc": "Controla quién puede etiquetarte o mencionarte en las publicaciones."
+      },
+      "analytics": {
+        "section": "Estadísticas de uso",
+        "title": "Compartir estadísticas de uso anónimas",
+        "description": "Cuenta de forma anónima las visitas a perfiles y los clics en enlaces desde este dispositivo. Solo se guardan totales diarios, nunca quién eres. Desactivado salvo que lo actives."
       }
     },
     "livePresence": {

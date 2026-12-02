@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Periksa koneksi lalu coba lagi.",
+    "feedProfiles": {
+      "title": "Tidak ada profil di feed ini",
+      "body": "Profil akan muncul di sini setelah ditambahkan oleh pembuat feed."
+    },
+    "feedTopics": {
+      "title": "Tidak ada topik di feed ini",
+      "body": "Topik yang ditambahkan pembuat feed akan muncul di sini."
+    },
+    "feedReviews": {
+      "title": "Belum ada ulasan",
+      "body": "Sudah mencoba feed ini? Ceritakan hal yang menurutmu bermanfaat.",
+      "failed": "Ulasan tidak dapat dimuat",
+      "write": "Tulis ulasan"
+    },
+    "trending": {
+      "title": "Tidak ada topik tren dalam periode ini",
+      "body": "Pilih rentang waktu lain atau cek kembali nanti.",
+      "failed": "Topik tren tidak dapat dimuat"
+    },
+    "gifSearch": "Coba kata, reaksi, atau frasa lain.",
+    "podcastSearch": "Coba nama acara, nama pembawa acara, atau kata kunci yang lebih pendek.",
+    "notesToRate": "Cek kembali saat ada lebih banyak catatan yang siap ditinjau komunitas.",
+    "notesRated": "Catatan yang kamu nilai akan muncul di sini.",
+    "notesWritten": "Catatan yang kamu kirim dari sebuah postingan akan muncul di sini.",
+    "accountsSearch": "Coba nama lain atau nama pengguna yang persis.",
+    "noBlocked": "Akun yang kamu blokir akan muncul di sini. Kamu bisa membuka blokirnya dari daftar ini.",
+    "noMuted": "Akun yang kamu senyapkan akan muncul di sini. Kamu bisa membatalkan pembisuan dari daftar ini.",
+    "shopSearch": "Coba pencarian yang lebih singkat atau hapus filter untuk melihat seluruh isi toko.",
+    "shopProducts": "Produk akan muncul di sini saat toko menambahkannya.",
+    "shopCollections": "Koleksi akan muncul di sini saat toko menerbitkannya.",
+    "shopShelf": "Produk akan muncul dalam koleksi ini setelah penjual menambahkannya.",
+    "noReports": "Laporan konten baru akan muncul di sini untuk ditinjau."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",
@@ -1306,6 +1341,11 @@
       "tagsMentions": {
         "signInRequired": "Masuk untuk mengelola tag dan sebutan",
         "signInRequiredDesc": "Atur siapa yang bisa menandai atau menyebutmu di postingan."
+      },
+      "analytics": {
+        "section": "Statistik penggunaan",
+        "title": "Bagikan statistik penggunaan anonim",
+        "description": "Hitung kunjungan profil dan klik tautan dari perangkat ini secara anonim. Hanya total harian yang disimpan, tidak pernah siapa Anda. Nonaktif kecuali Anda menyalakannya."
       }
     },
     "livePresence": {

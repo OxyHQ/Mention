@@ -1,5 +1,5 @@
 import { Screen } from '@oxy.so/bloom/screen';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader.bloom';
 import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
 import {
@@ -36,7 +36,7 @@ import { webUrl } from '@/utils/webUrl';
 import { getErrorMessage } from '@/utils/apiError';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchProfileConnections } from '@/services/profileConnectionsService';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   mutualTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
@@ -130,11 +130,7 @@ function toProfileCardData(item: ConnectionUser): ProfileCardData | null {
 }
 
 export default function ConnectionsScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <AuthorizedConnectionsScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<AuthorizedConnectionsScreen />) }));
 }
 function AuthorizedConnectionsScreen() {
   const cleanUsername = useRoutedProfileUsername();

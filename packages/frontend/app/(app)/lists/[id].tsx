@@ -1,5 +1,5 @@
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, RefreshControl, Platform, TouchableOpacity, Pressable } from 'react-native';
@@ -36,7 +36,7 @@ import { webUrl } from '@/utils/webUrl';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { trustScoreOf } from '@/utils/trustScore';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 interface ListOwner {
   _id?: string;
@@ -539,11 +539,7 @@ function ListMembers({
 }
 
 export default function AvailableListDetailScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <ListDetailAccess />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<ListDetailAccess />) }));
 }
 
 function ListDetailAccess() {

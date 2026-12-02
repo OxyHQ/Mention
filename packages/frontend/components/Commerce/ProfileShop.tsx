@@ -159,12 +159,15 @@ export function ProfileShop({
       }
     }
   };
-  const emptyShop = () =>
+  const emptyShop = (
+    subtitleKey: string,
+    illustration: 'commerce' | 'search' | 'collections' = 'commerce',
+  ) =>
     toElement(
       EmptyState({
-        illustration: 'commerce',
+        illustration,
         title: t('commerce.empty'),
-        subtitle: t('commerce.profileEmptyDescription'),
+        subtitle: t(subtitleKey),
       }),
     );
   if (store.isPending) append('loading', <ListSkeleton />);
@@ -283,7 +286,7 @@ export function ProfileShop({
       else {
         const refs = shelf.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
         if (refs.length) appendCards(refs, `featured-${collection.ref.id}-`);
-        else append(`featured-${collection.ref.id}-empty`, emptyShop());
+        else append(`featured-${collection.ref.id}-empty`, emptyShop('emptyStates.shopShelf'));
         if (shelf.hasNextPage)
           append(
             `featured-${collection.ref.id}-more`,
@@ -313,7 +316,14 @@ export function ProfileShop({
           EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
         ),
       );
-    else if (!productRefs.length) append('products-empty', emptyShop());
+    else if (!productRefs.length)
+      append(
+        'products-empty',
+        emptyShop(
+          showCuration ? 'emptyStates.shopProducts' : 'emptyStates.shopSearch',
+          showCuration ? 'commerce' : 'search',
+        ),
+      );
     else appendCards(productRefs);
     if (products.hasNextPage)
       append(
@@ -345,7 +355,8 @@ export function ProfileShop({
             EmptyState({ illustration: 'unavailable', title: t('commerce.catalogUnavailable') }),
           ),
         );
-      else if (!collectionRefs.length) append('collections-empty', emptyShop());
+      else if (!collectionRefs.length)
+        append('collections-empty', emptyShop('emptyStates.shopCollections', 'collections'));
       else appendCards(collectionRefs);
       if (collections.hasNextPage)
         append(

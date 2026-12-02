@@ -3,11 +3,13 @@ import {
   getUserStatistics,
   getUserActivity,
   getPostInsights,
+  getPlatformStatistics,
   trackPostView,
   getFollowerChanges,
   getEngagementRatios,
   getWeeklySummary,
 } from '../controllers/statistics.controller';
+import { getAccountActivity } from '../controllers/statisticsActivity.controller';
 import { postViewRateLimiter, statisticsRateLimiter } from '../middleware/security';
 
 const router = express.Router();
@@ -25,7 +27,13 @@ router.use(statisticsRateLimiter);
 // All routes on THIS router require authentication (handled by the oxy.auth()
 // gate applied to the authenticated API group in appRoutes.ts).
 router.get('/user', getUserStatistics);
+// What happened to the account's posts inside a window, by event date: up to 30
+// days from the raw telemetry, longer windows (max 400 days) from the daily
+// summaries.
+router.get('/user/activity', getAccountActivity);
 router.get('/post/:postId', getPostInsights);
+// Instance-wide aggregates (the NodeInfo figures), served from their caches.
+router.get('/platform', getPlatformStatistics);
 // The one WRITE here, and the only route that hits the database on every single
 // call, so it carries a second, tighter bound of its own on top of the router's. See
 // `postViewRateLimiter` for the ceiling and why it is not the feed's.

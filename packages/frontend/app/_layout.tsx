@@ -49,6 +49,7 @@ import {
 import { registerSocketBfcacheRelease } from '@/lib/socketBfcache';
 import { initializeWebTelemetry } from '@/lib/webTelemetry';
 import { registerPendingDocuments } from '@/stores/pendingDocuments';
+import { installTrafficTransport } from '@/lib/trafficTransport';
 import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
 
 // Styles
@@ -67,6 +68,10 @@ startHomeFeedBootRead();
 // and register web chunk recovery before the first route can lazy-load.
 enableFreeze(true);
 registerChunkErrorRecovery();
+
+// Anonymous traffic reports (#2371) reach the API through this; each one still
+// waits on the device's analytics consent (`lib/analyticsConsent.ts`).
+installTrafficTransport();
 
 // NATIVE ONLY: hold the OS splash until the route tree has laid out — released by
 // <NativeSplashRelease> below, its only owner — making the held OS splash the single

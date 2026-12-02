@@ -4,7 +4,7 @@ import { useDeckSync } from '@/components/deck/useDeckSync';
 import { DeckAddPanel } from '@/components/deck/DeckAddPanel.bloom';
 import { useDeckSettings, deckRouteForSource } from '@/components/deck/deckSettings';
 import { isDefaultLeadingDeckPanel } from '@/components/deck/deckEntry';
-import { useLayoutEffect } from 'react';
+import { Suspense, useLayoutEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ExperimentalStack, Slot, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -28,12 +28,11 @@ import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal';
 import RegisterPush from '@/components/RegisterPushToken';
 import { PushNotificationOpener } from '@/components/PushNotificationOpener';
 import { AppIconBadge } from '@/components/AppIconBadge';
-import { RealtimePostsBridge } from '@/components/RealtimePostsBridge';
+import { RealtimePostsBridge } from '@/components/RealtimePostsBridge.bloom';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
 import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { RightBar } from '@/components/RightBar';
-import { VideoSuggestions } from '@/components/videos/VideoSuggestions';
-import { WatchVideoRail } from '@/components/videos/WatchVideoDetails';
+import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoContext';
 import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
@@ -225,7 +224,7 @@ export default function AppLayout() {
       {/* Connection loss shows as a Bloom toast — see @oxy.so/bloom/connection-status.
           It replaced an app-local banner that pushed the whole screen down. */}
       <ConnectionStatusToasts />
-      <RealtimePostsBridge />
+      {toElement(RealtimePostsBridge())}
       <RealtimeNotificationsBridge />
       {/* Ungated on purpose: the public socket is what makes trending realtime
           for signed-out visitors, who cannot connect to the two above at all. */}
@@ -318,15 +317,16 @@ export default function AppLayout() {
                 appearance: 'plain',
                 chrome: 'none',
                 scroll: 'content',
-                content: onWatchRoute ? (
-                  <WatchVideoRail />
-                ) : onVideosRoute ? (
-                  <VideoSuggestions />
-                ) : (
-                  <WatchBrowseRail>
-                    <RightBar />
-                  </WatchBrowseRail>
-                ),
+                content:
+                  onWatchRoute || onVideosRoute ? (
+                    <Suspense fallback={null}>
+                      {onWatchRoute ? <WatchVideoRail /> : <VideoSuggestions />}
+                    </Suspense>
+                  ) : (
+                    <WatchBrowseRail>
+                      <RightBar />
+                    </WatchBrowseRail>
+                  ),
               },
               ...deckOrder
                 .filter((id) => deckPanels[id])

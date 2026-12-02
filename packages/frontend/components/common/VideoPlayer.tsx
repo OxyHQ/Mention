@@ -39,6 +39,10 @@ interface VideoPlayerProps {
   controlsLayout?: 'default' | 'watch';
   /** Begins a persistent Watch session after the video actually plays. */
   onPlaybackStart?: () => void;
+  playbackObserver?: {
+    render: (player: ExpoVideoPlayer) => React.ReactNode;
+    onSeek: () => void;
+  };
   /**
    * Played once if `src` fails to load — the original upload behind an adaptive
    * stream, so a ladder that turns out to be broken degrades to the file
@@ -187,6 +191,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   src,
   controlsLayout = 'default',
   onPlaybackStart,
+  playbackObserver,
   fallbackSrc,
   concealed = false,
   style,
@@ -487,6 +492,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
         setIsSeeking(true);
         setCurrentTime(seekTime);
+        playbackObserver?.onSeek();
         player.currentTime = seekTime;
 
         // Small delay to let the seek settle
@@ -499,12 +505,13 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
       scheduleHideControls();
     },
-    [player, duration, scheduleHideControls],
+    [player, duration, playbackObserver, scheduleHideControls],
   );
 
   const skip = (seconds: number) => {
     if (duration <= 0) return;
     const next = Math.max(0, Math.min(duration, player.currentTime + seconds));
+    playbackObserver?.onSeek();
     player.currentTime = next;
     setCurrentTime(next);
     scheduleHideControls();
@@ -547,6 +554,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   return (
     <View ref={containerRef} style={[styles.container, style]}>
+      {playbackObserver?.render(player)}
       {flightHostId === undefined ? (
         <PlaybackVideoView
           ref={videoViewRef}
