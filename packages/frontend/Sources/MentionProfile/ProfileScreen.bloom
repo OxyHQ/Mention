@@ -273,7 +273,7 @@ public struct ProfileScreen: View {
         out.append(ProfileRow(id: "videos:\(i)", videos: Array(videos[i..<end])))
         i = end
       }
-      if videos.isEmpty && ended {
+      if videos.isEmpty && (ended || !reading) {
         out
         .append(
           ProfileRow(
@@ -285,7 +285,7 @@ public struct ProfileScreen: View {
     } else if postsTab == key && profileGridTabs.contains(key) {
       let grid = profileMediaRows(profileMediaCells(posts))
       for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
-      if grid.isEmpty && ended {
+      if grid.isEmpty && (ended || !reading) {
         out
         .append(
           ProfileRow(
@@ -299,7 +299,7 @@ public struct ProfileScreen: View {
       }
     } else if postsTab == key {
       for p in posts { out.append(ProfileRow(id: p.id, post: p)) }
-      if posts.isEmpty && ended {
+      if posts.isEmpty && (ended || !reading) {
         out
         .append(
           ProfileRow(
