@@ -710,8 +710,11 @@ public final class PostItemRow {
   }
 
   /// The row, while it is `post`'s as it is now and says the ages it would say at `now`.
-  func row(_ post: HydratedPost, now: Date) -> ItemData? {
-    key == itemKey(post) && itemFresh(data, now: now) ? data : none
+  func row(_ post: HydratedPost, now: Date) -> ItemData? { fits(post, now: now) ? data : none }
+
+  /// It is still `post`'s row at `now`: the feed keeps it across a rebuild, else builds a new one.
+  public func fits(_ post: HydratedPost, now: Date) -> Bool {
+    key == itemKey(post) && itemFresh(data, now: now)
   }
 }
 
