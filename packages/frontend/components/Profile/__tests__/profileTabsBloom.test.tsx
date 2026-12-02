@@ -1,4 +1,5 @@
 import 'react-native-gesture-handler/jestSetup';
+import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -159,6 +160,14 @@ const collections: Record<string, unknown> = {
 
 let failCollections = false;
 const calls: string[] = [];
+/** Every tree a test draws, unmounted after it: a mounted screen's tasks would outlive the run
+ * (CI's in-band Jest never exited and ran out of heap with them left mounted). */
+const mounted: TestRenderer.ReactTestRenderer[] = [];
+function create(element: React.ReactElement) {
+  const drawn = TestRenderer.create(element);
+  mounted.push(drawn);
+  return drawn;
+}
 function answer(url: string): [number, unknown] {
   const { pathname: path, searchParams } = new URL(url);
   calls.push(path);
@@ -171,6 +180,12 @@ function answer(url: string): [number, unknown] {
   if (path in collections) return failCollections ? [500, {}] : [200, collections[path]];
   return [200, {}];
 }
+
+afterEach(() => {
+  act(() => {
+    for (const tree of mounted.splice(0)) tree.unmount();
+  });
+});
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -197,7 +212,7 @@ type Props = Parameters<typeof ProfileScreen>[0];
 async function draw(tab: string) {
   let tree!: TestRenderer.ReactTestRenderer;
   await act(async () => {
-    tree = TestRenderer.create(
+    tree = create(
       <GestureHandlerRootView>
         {toElement(
           ProfileScreen({
@@ -306,7 +321,7 @@ it.each(['followers', 'following', 'in-common', 'who-may-know'])(
     }) as typeof fetch;
     let tree!: TestRenderer.ReactTestRenderer;
     await act(async () => {
-      tree = TestRenderer.create(
+      tree = create(
         <GestureHandlerRootView>
           {toElement(ConnectionsScreen({ username: 'nate', list, onList: jest.fn() } as never))}
         </GestureHandlerRootView>,
@@ -334,7 +349,7 @@ it.each([
 ])('draws a person row', async (profile, props, shown) => {
   let tree!: TestRenderer.ReactTestRenderer;
   await act(async () => {
-    tree = TestRenderer.create(
+    tree = create(
       <GestureHandlerRootView>
         {toElement(
           ProfileCard({
