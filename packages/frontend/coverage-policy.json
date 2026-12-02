@@ -37,7 +37,11 @@
     {
       "id": "providers",
       "why": "Boot order, auth routing and account-switch teardown — the components that are logic.",
-      "include": ["components/providers/**/*.ts", "components/providers/**/*.tsx", "components/providers/**/*.bloom"]
+      "include": [
+        "components/providers/**/*.ts",
+        "components/providers/**/*.tsx",
+        "components/providers/**/*.bloom"
+      ]
     },
     {
       "id": "hooks",
