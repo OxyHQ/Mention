@@ -95,6 +95,8 @@ struct ItemQuote: Equatable {
   let runs: [ItemRun]
   let time: String
   var media: [ItemMedia] = []
+  /// When it was posted, which `time` is read from.
+  var createdAt: String = ""
 
   static func == (a: Self, b: Self) -> Bool {
     a.id == b.id &&
@@ -254,10 +256,40 @@ func itemBodyRuns(_ text: String, full: Bool, more: String) -> [ItemRun] {
   return runs
 }
 
+/// The body's first address, as `itemLinkify` cuts it (its first `url` run), without linkifying
+/// the rest: an address starts a word (the text's start, or after a space or "("), which no
+/// mention, tag or earlier address runs over, so only the `h` characters are tested.
+func itemFirstURL(_ text: String) -> String? {
+  let chars = text.characters
+  let n = chars.count
+  var i = 0
+  while i < n {
+    if chars[i] == "h" && (i == 0 || chars[i - 1] == "(" || chars[i - 1].isWhitespace) {
+      var probe = ""
+      var k = i
+      while k < n && k < i + 8 {
+        probe = probe + chars[k]
+        k = k + 1
+      }
+      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
+        var link = ""
+        var j = i
+        while j < n && !chars[j].isWhitespace {
+          link = link + chars[j]
+          j = j + 1
+        }
+        while link.count > 0 && itemTrailing(link.characters.last ?? "") { link = link.dropLast() }
+        return link
+      }
+    }
+    i = i + 1
+  }
+  return none
+}
+
 /// The address a link card is for: the body's first address, else the first resolved document;
 /// none when it names the quoted post (the quote's card is the embed).
-func itemCard(_ runs: [ItemRun], _ documents: [Document], quoted: [String]) -> ItemLink? {
-  let firstURL = runs.first(where: { $0.kind == "url" })?.href
+func itemCard(_ firstURL: String?, _ documents: [Document], quoted: [String]) -> ItemLink? {
   let document = documents.first(
     where: {
       $0.canonicalUrl == firstURL || ($0.requestedUrl != none && $0.requestedUrl == firstURL)
@@ -470,6 +502,8 @@ struct ItemData: Equatable {
   let user: PostUser
   let author: ItemAuthor
   let time: String
+  /// When the post shown was posted, which `time` is read from.
+  var createdAt: String = ""
   var runs: [ItemRun] = []
   var media: [ItemMedia] = []
   var link: ItemLink? = none
@@ -585,7 +619,7 @@ func itemData(
     }
   }
   let rawText = shown.content.text ?? ""
-  let card = itemCard(itemLinkify(rawText), shown.documents, quoted: post.quotedPostUrls ?? [])
+  let card = itemCard(itemFirstURL(rawText), shown.documents, quoted: post.quotedPostUrls ?? [])
   // The body leaves out what the card (or the quote's embed) shows.
   let bodyText = itemWithoutLinks(rawText, [card?.source ?? ""] + (post.quotedPostUrls ?? []))
   let runs = itemBodyRuns(bodyText, full: full, more: more)
@@ -596,6 +630,7 @@ func itemData(
     time: itemAge(shown.metadata.createdAt, now: now),
   )
   row.runs = runs
+  row.createdAt = shown.metadata.createdAt
   row.isEdited = shown.metadata.isEdited ?? false
   // PostHeader's repost mark (`showBoost`) reads the SHOWN post's own `repost`: a repost drawn as its
   // original, under its "Reposted by" line, has none; a repost drawn as itself has it.
@@ -655,9 +690,56 @@ func itemData(
       runs: itemBodyRuns(quoted.content.text ?? "", full: false, more: more),
       time: itemAge(quoted.metadata.createdAt, now: now),
       media: itemMedia(quoted.attachments.media ?? quoted.content.media ?? []),
+      createdAt: quoted.metadata.createdAt,
     )
   }
   return row
+}
+
+/// A feed row's data built ahead of its draw, once per post (the feed builds it with its rows, as
+/// FeedIsland did): reading a post's row (its links, runs, cells, media and quote) on every draw
+/// is what a scroll pays for each row it brings in. PostItem draws it while it is its post's and
+/// its ages are the ones it would write, else it reads the row itself.
+public final class PostItemRow {
+  private let key: String
+  private let data: ItemData
+
+  init(key: String, data: ItemData) {
+    self.key = key
+    self.data = data
+  }
+
+  /// The row, while it is `post`'s as it is now and says the ages it would say at `now`.
+  func row(_ post: HydratedPost, now: Date) -> ItemData? {
+    key == itemKey(post) && itemFresh(data, now: now) ? data : none
+  }
+}
+
+/// What can change in a post under one id, as PostItem's `==` compares it: its edit, the reader's
+/// state, its counts, its lane, its note and a repost's original.
+func itemKey(_ post: HydratedPost) -> String {
+  let e = post.engagement
+  let v = post.viewerState
+  let state = "\(v.isLiked ? 1 : 0)\(v.isReposted ? 1 : 0)\(v.isSaved ? 1 : 0)"
+  let counts = "\(itemCount(e.likes)),\(itemCount(e.reposts)),\(itemCount(e.replies)),\(itemCount(e.saves)),\(itemCount(e.quotes))"
+  let refs = "\(post.lane?.id ?? ""),\(post.communityNote?.id ?? ""),\(post.repost?.originalPost?.id ?? "")"
+  return "\(post.id)|\(post.metadata.updatedAt)|\(state)|\(counts)|\(refs)"
+}
+
+/// A feed row of `post` (the cut body, a repost drawn as its original), its ages at `now`.
+public func postItemRow(_ post: HydratedPost, now: Date? = none) -> PostItemRow {
+  let more = String(localized: "profile.bio.readMore", defaultValue: "Read more")
+  return PostItemRow(
+    key: itemKey(post),
+    data: itemData(post, now: now ?? Date.now, full: false, more: more),
+  )
+}
+
+/// The row still says the ages it would say at `now` (an age moves on while the row is kept).
+func itemFresh(_ row: ItemData, now: Date) -> Bool {
+  if row.time != itemAge(row.createdAt, now: now) { return false }
+  guard let quote = row.quote else { return true }
+  return quote.time == itemAge(quote.createdAt, now: now)
 }
 
 /// The compact count the action bar writes ("1.5K"): Mention's `formatCompactNumber`.
