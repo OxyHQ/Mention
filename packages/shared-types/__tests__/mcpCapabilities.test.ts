@@ -117,7 +117,7 @@ describe('Mention MCP capability routes', () => {
     }
   });
 
-  test('keeps all 103 tool policies in the one shared registry', () => {
-    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(103);
+  test('keeps all 104 tool policies in the one shared registry', () => {
+    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(104);
   });
 });

@@ -25,6 +25,7 @@ import jobMetricsRoutes from './routes/jobMetrics';
 import customFeedsRoutes from './routes/customFeeds.routes';
 import labelerRoutes from './routes/labeler.routes';
 import statisticsRoutes, { publicStatisticsRouter } from './routes/statistics.routes';
+import { trafficEventsRouter, trafficInsightsRouter } from './routes/trafficStatistics.routes';
 import profileSettingsRoutes from './routes/profileSettings';
 import profileDesignRoutes from './routes/profileDesign';
 import profileByHandleRoutes from './routes/profileByHandle.routes';
@@ -174,6 +175,9 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // at all. The disclosure gate itself is inside the route.
   publicApi.use('/channels', optionalAuth, channelWritersRoutes);
   publicApi.use('/membership-communities', optionalAuth, publicMembershipRoutes);
+  // Anonymous traffic counters (#2371). Ahead of the public statistics router so
+  // an event spends only its own limiter, not that router's as well.
+  publicApi.use('/statistics', optionalAuth, trafficEventsRouter);
   publicApi.use('/statistics', optionalAuth, publicStatisticsRouter);
 
   const authenticatedApi = express.Router();
@@ -188,6 +192,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   );
   authenticatedApi.use('/lists', listsRoutes);
   authenticatedApi.use('/notifications', notificationsRouter);
+  authenticatedApi.use('/statistics', trafficInsightsRouter);
   authenticatedApi.use('/statistics', statisticsRoutes);
   authenticatedApi.use('/search', searchRoutes);
   authenticatedApi.use('/labelers', labelerRoutes);

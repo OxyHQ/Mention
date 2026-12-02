@@ -17,6 +17,7 @@ import { registerProfileTools } from '../tools/profile.js';
 import { registerSearchTools } from '../tools/search.js';
 import { registerSocialTools } from '../tools/social.js';
 import { registerStarterPackTools } from '../tools/starter-packs.js';
+import { registerTrafficInsightsTools } from '../tools/traffic-insights.js';
 import { MENTION_TOOL_POLICIES } from './tool-policies.js';
 import { MentionToolRegistry } from './tool-registry.js';
 
@@ -42,6 +43,7 @@ function buildRegistry(): MentionToolRegistry {
   registerAccountTools(registry);
   registerMediaTools(registry);
   registerInsightsTools(registry);
+  registerTrafficInsightsTools(registry);
   registry.assertComplete();
   return registry;
 }

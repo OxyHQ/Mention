@@ -39,6 +39,7 @@ import { RiCornerDownRightLine } from '@oxy.so/bloom/icons/RiCornerDownRightLine
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import { usePostInteractions } from './postInteractions';
+import { noteProfileVisitOrigin } from '@/lib/trafficReporter';
 import { showRepostMenu } from './showRepostMenu';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
@@ -489,7 +490,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const authorId = author?.id;
   const prefetchAuthorProfile = useCallback(() => {
     interactions.prefetchProfile(authorId);
-  }, [interactions, authorId]);
+    // Lets the profile's anonymous visit count credit this post (#2371).
+    noteProfileVisitOrigin(authorId, viewPostId);
+  }, [interactions, authorId, viewPostId]);
   const goToAuthorProfile = useCallback(() => {
     if (authorHref) {
       prefetchAuthorProfile();

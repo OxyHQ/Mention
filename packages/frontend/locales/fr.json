@@ -1351,6 +1351,11 @@
       "tagsMentions": {
         "signInRequired": "Connecte-toi pour gérer les tags et mentions",
         "signInRequiredDesc": "Choisis qui peut te taguer ou te mentionner dans des posts."
+      },
+      "analytics": {
+        "section": "Statistiques d'utilisation",
+        "title": "Partager des statistiques d'utilisation anonymes",
+        "description": "Compte anonymement les visites de profils et les clics sur les liens depuis cet appareil. Seuls des totaux quotidiens sont conservés, jamais votre identité. Désactivé sauf si vous l'activez."
       }
     },
     "livePresence": {

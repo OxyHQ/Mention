@@ -1351,6 +1351,11 @@
       "tagsMentions": {
         "signInRequired": "Inicia sessão para gerires etiquetas e menções",
         "signInRequiredDesc": "Controla quem te pode etiquetar ou mencionar em publicações."
+      },
+      "analytics": {
+        "section": "Estatísticas de uso",
+        "title": "Compartilhar estatísticas de uso anônimas",
+        "description": "Conta de forma anônima as visitas a perfis e os cliques em links deste dispositivo. Só são guardados totais diários, nunca quem você é. Desativado, a menos que você ative."
       }
     },
     "livePresence": {

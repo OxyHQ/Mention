@@ -1331,6 +1331,11 @@
       "tagsMentions": {
         "signInRequired": "Sign in to manage tags and mentions",
         "signInRequiredDesc": "Control who can tag or mention you in posts."
+      },
+      "analytics": {
+        "section": "Usage statistics",
+        "title": "Share anonymous usage statistics",
+        "description": "Count profile visits and link clicks anonymously from this device. Only daily totals are kept, never who you are. Off unless you turn it on."
       }
     },
     "livePresence": {

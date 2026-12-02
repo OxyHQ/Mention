@@ -1331,6 +1331,11 @@
       "tagsMentions": {
         "signInRequired": "Melde dich an, um Markierungen und Erwähnungen zu verwalten",
         "signInRequiredDesc": "Steuere, wer dich in Beiträgen markieren oder erwähnen darf."
+      },
+      "analytics": {
+        "section": "Nutzungsstatistiken",
+        "title": "Anonyme Nutzungsstatistiken teilen",
+        "description": "Profilbesuche und Link-Klicks von diesem Gerät werden anonym gezählt. Gespeichert werden nur Tagessummen, nie wer du bist. Aus, bis du es einschaltest."
       }
     },
     "livePresence": {

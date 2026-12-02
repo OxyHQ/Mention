@@ -190,6 +190,13 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'Private Deck settings, navigation and scroll belong only to the erased account.',
   },
   {
+    table: 'profile_daily_metrics',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'Anonymous daily visit counts for the erased account’s profile; with the profile gone they describe nothing.',
+  },
+  {
     table: 'event_attendance',
     column: 'oxyUserId',
     disposition: 'delete-entry',

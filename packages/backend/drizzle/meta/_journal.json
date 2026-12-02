@@ -1170,6 +1170,20 @@
       "when": 1796045506938,
       "tag": "0166_trending_person_type",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796182042592,
+      "tag": "0167_traffic_daily_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796182061794,
+      "tag": "0168_validate_post_daily_link_metrics_fk",
+      "breakpoints": true
     }
   ]
 }

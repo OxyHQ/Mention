@@ -62,6 +62,7 @@ import {
 } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
 import { postQuality, qualitySignals } from '../../db/schema/quality';
+import { postDailyLinkMetrics } from '../../db/schema/traffic';
 import { postEvaluations } from '../../db/schema/postEvaluations';
 import { laneMutes, lanes } from '../../db/schema/channels';
 import { mcpConnections } from '../../db/schema/mcp';
@@ -193,6 +194,7 @@ export const POST_REFERENCE_PROBE_NAMES = [
   'post_origin_engagement.post_id',
   'post_quality.post_id',
   'quality_signals.post_id',
+  'post_daily_link_metrics.post_id',
 ] as const;
 
 export type PostReferenceProbeName = (typeof POST_REFERENCE_PROBE_NAMES)[number];
@@ -206,6 +208,8 @@ export const POST_DESCRIPTION_REFERENCES = [
   'post_origin_engagement.post_id',
   'post_quality.post_id',
   'quality_signals.post_id',
+  // Anonymous counts of link clicks and profile visits on the post.
+  'post_daily_link_metrics.post_id',
 ] as const satisfies readonly PostReferenceProbeName[];
 
 /** What a caller's own cascade covers, so the preflight can stop demanding it. */
@@ -338,6 +342,12 @@ function buildPostReferenceProbes(
       anyRow(postQuality, postQuality.postId, inArray(postQuality.postId, idStrings)),
     'quality_signals.post_id': () =>
       anyRow(qualitySignals, qualitySignals.id, inArray(qualitySignals.postId, idStrings)),
+    'post_daily_link_metrics.post_id': () =>
+      anyRow(
+        postDailyLinkMetrics,
+        postDailyLinkMetrics.postId,
+        inArray(postDailyLinkMetrics.postId, idStrings),
+      ),
   };
 }
 

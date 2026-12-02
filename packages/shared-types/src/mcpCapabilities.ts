@@ -161,6 +161,8 @@ export const MENTION_TOOL_POLICIES: Readonly<Record<string, MentionToolPolicy>> 
   'get-top-posts': read('/statistics/user', 'social.insights.read', post, true),
   'get-post-insights': read('/statistics/post/{postId}', 'social.insights.read', post),
   'get-platform-stats': read('/statistics/platform', 'social.insights.read', account),
+  // Anonymous, opt-in daily counters for the active account (#2371).
+  'get-traffic-insights': read('/statistics/traffic', 'social.insights.read', post),
   whoami: mcpOnly(read('/mcp/bundles/me', 'social.accounts.read', account)),
   'list-accounts': mcpOnly(read('/mcp/bundles/accounts', 'social.accounts.read', account)),
 

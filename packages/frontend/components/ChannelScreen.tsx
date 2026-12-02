@@ -28,6 +28,7 @@ import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import { SEO } from '@/components/SEO';
 import { useProfileSEOPolicy } from '@/hooks/useProfileSEOPolicy';
+import { useReportProfileVisit } from '@/hooks/useReportProfileVisit';
 import { WEB_BASE_URL } from '@/config';
 import { galleryProfilePermalink } from '@/utils/gallerySharePermalink';
 import { shareLink } from '@/utils/shareLink';
@@ -119,6 +120,11 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
   // The tab row pins over the scrolling channel feed, so it paints the colour
   // of the column it is in rather than naming `card`.
   const surfaceFill = useSurfaceFill();
+  // One anonymous visit per opened channel page, only with analytics consent (#2371).
+  useReportProfileVisit(profileData?.id, {
+    isOwnProfile: false,
+    isFederated: profileData?.isFederated === true,
+  });
 
   const seoPolicy = useProfileSEOPolicy(
     profileData?.privacy?.profileVisibility,

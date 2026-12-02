@@ -18,6 +18,10 @@ import { toElement } from '@oxy.so/bloom-language';
 
 const mockApi = { get: jest.fn(), put: jest.fn() };
 
+// The analytics-consent switch on this page reads device storage.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('@/utils/api', () => ({
   authenticatedClient: {
     get: (...args: unknown[]) => mockApi.get(...args),

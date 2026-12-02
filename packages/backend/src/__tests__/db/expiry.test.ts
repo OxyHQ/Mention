@@ -105,6 +105,9 @@ describe('the sweep registry', () => {
       'oxy_file_reference_sync',
       // Released file states, kept a month to order late redeliveries.
       'oxy_file_states',
+      // Anonymous daily traffic counters, kept thirteen months (#2371).
+      'post_daily_link_metrics',
+      'profile_daily_metrics',
       // A trigger-maintained 30-day read model; the triggers only ever add.
       'topic_affinity_posts',
       // The largest rows in the schema — a whole batch of nodes and edges in two

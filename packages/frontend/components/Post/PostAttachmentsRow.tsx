@@ -1052,6 +1052,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
               image={item.image}
               siteName={item.siteName}
               author={item.author}
+              postId={postId}
             />
           );
         }
@@ -1066,6 +1067,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
             author={item.author}
             coverFill={!isSingleItem}
             style={cardCellStyle(280)}
+            postId={postId}
           />
         );
       }

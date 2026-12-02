@@ -89,3 +89,6 @@ export * from './deck';
 export * from './membership';
 export type { SerializedMute, MutedUsersResponse } from './mute';
 export * from './applePodcast';
+
+// Anonymous daily traffic counters (profile visits, post link clicks; #2371)
+export * from './trafficInsights';
