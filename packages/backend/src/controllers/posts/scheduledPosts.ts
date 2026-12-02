@@ -3,12 +3,13 @@
  * publishing a scheduled post ahead of its time or a draft at all.
  */
 
-import { respondWithApiError } from '../../utils/error';
+import { ApiError, respondWithApiError } from '../../utils/error';
 import type { Response } from 'express';
 import { and, asc, eq, inArray } from 'drizzle-orm';
+import { z } from 'zod';
 import { getDb } from '../../db/postgres';
 import { posts as postsTable } from '../../db/schema/posts';
-import { CHRONO_DESC, findPostRecords } from '../../db/posts/postRepository';
+import { CHRONO_DESC, findPostRecords, loadPostRecord } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { postCreationService } from '../../services/posts/PostCreationService';
@@ -18,7 +19,104 @@ import { hydrationOptionsFor } from '../../utils/hydrationOptions';
 import { callerOxyUser, callerAccountAccess } from '../../utils/oxyHelpers';
 import { listOperatedChannelIds } from '../../services/accounts/publishAsAccount';
 import { postManagementRefusal } from '../../services/posts/access/postManagementAccess';
+import {
+  assertStoredPostCanPublish,
+  PostPublicationPolicyError,
+} from '../../services/posts/access/postPublicationPolicy';
+import { invalidateMany as invalidatePostDetailCaches } from '../../services/posts/postDetailCache';
 import { loadScheduledChain, parentHasPublished } from '../../services/scheduling/scheduledChain';
+
+const scheduleTimestamp = z.iso.datetime({ offset: true });
+
+/** Change the queue state of an existing post while preserving its content and ID. */
+export const updatePostSchedule = async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return res.status(401).json({ message: 'Unauthorized' });
+
+    const { status, scheduledFor: timestamp } = req.body ?? {};
+    if (status !== 'draft' && status !== 'scheduled') {
+      return res.status(400).json({ message: 'status must be scheduled or draft' });
+    }
+    let scheduledFor: Date | null = null;
+    if (status === 'scheduled') {
+      if (!scheduleTimestamp.safeParse(timestamp).success) {
+        return res
+          .status(400)
+          .json({ message: 'scheduledFor must be an ISO 8601 date-time with a time zone' });
+      }
+      scheduledFor = new Date(timestamp);
+      if (scheduledFor.getTime() <= Date.now()) {
+        return res.status(400).json({ message: 'scheduledFor must be in the future' });
+      }
+    } else if (timestamp !== undefined) {
+      return res.status(400).json({ message: 'Omit scheduledFor when returning a post to draft' });
+    }
+
+    const post = await loadPostRecord(String(req.params.id));
+    if (!post?.oxyUserId) return res.status(404).json({ message: 'Post not found' });
+    const ownerId = post.oxyUserId;
+    const refusal = await postManagementRefusal({
+      post,
+      callerId: userId,
+      accountAccess: callerAccountAccess(req),
+    });
+    if (refusal) return res.status(refusal.status).json({ message: refusal.message });
+    const previousStatus = post.status;
+    if (previousStatus !== 'draft' && previousStatus !== 'scheduled') {
+      return res.status(409).json({ message: 'Only draft or scheduled posts can change schedule' });
+    }
+
+    if (scheduledFor) await assertStoredPostCanPublish(post);
+    const chain =
+      previousStatus === 'scheduled' ? await loadScheduledChain(post.id, ownerId) : null;
+    if (chain && !chain.ok) {
+      return res
+        .status(409)
+        .json({ message: 'This post continues another account’s scheduled thread' });
+    }
+    const postIds = chain?.postIds ?? [post.id];
+    if (!postIds.includes(post.id)) {
+      return res.status(409).json({ message: 'The post changed. Reload it and try again.' });
+    }
+    if (scheduledFor && scheduledFor.getTime() <= Date.now()) {
+      return res.status(400).json({ message: 'scheduledFor must be in the future' });
+    }
+
+    // The owner and prior status guard the write against publication and other
+    // queue changes. Any conflict rolls back the entire scheduled thread.
+    await getDb().transaction(async (tx) => {
+      const rows = await tx
+        .update(postsTable)
+        .set({ status, scheduledFor })
+        .where(
+          and(
+            inArray(postsTable.id, postIds),
+            eq(postsTable.oxyUserId, ownerId),
+            eq(postsTable.status, previousStatus),
+          ),
+        )
+        .returning({ id: postsTable.id });
+      if (rows.length !== postIds.length) {
+        throw new ApiError(
+          409,
+          'The post changed. Reload it and try again.',
+          'POST_SCHEDULE_CONFLICT',
+        );
+      }
+    });
+
+    await invalidatePostDetailCaches(postIds);
+    return res.json({ id: post.id, status, scheduledFor: scheduledFor?.toISOString() ?? null });
+  } catch (error) {
+    if (respondWithApiError(res, error)) return;
+    if (error instanceof PostPublicationPolicyError) {
+      return res.status(error.status).json({ message: error.message });
+    }
+    logger.error('Error changing post schedule', error);
+    return res.status(500).json({ message: 'Error changing post schedule' });
+  }
+};
 
 /**
  * The server drafts this caller can act on, newest first: their own, plus those

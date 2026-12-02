@@ -63,6 +63,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  lte,
   ne,
   or,
   sql,
@@ -1174,8 +1175,9 @@ export async function claimUnpublishedPost(
   postId: string,
   ownerId: string | undefined,
   from: ClaimablePostStatus = 'scheduled',
-  db: DatabaseOrTransaction = getDb(),
+  dueBy?: Date,
 ): Promise<PostRecord | null> {
+  const db = getDb();
   const [claimed] = await db
     .update(posts)
     .set({
@@ -1193,6 +1195,8 @@ export async function claimUnpublishedPost(
           ? [or(eq(posts.isReply, false), isNotNull(posts.parentPostId))]
           : []),
         ...(ownerId ? [eq(posts.oxyUserId, ownerId)] : []),
+        // A sweep may have read this row just before the author rescheduled it.
+        dueBy ? lte(posts.scheduledFor, dueBy) : undefined,
       ),
     )
     .returning({ id: posts.id });
