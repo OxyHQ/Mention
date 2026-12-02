@@ -1,5 +1,5 @@
 import CommerceSettingsPage from './pages/commerce';
-import PlusSettingsPage from './pages/plus';
+import { PlusSettingsPage } from './pages/plus.bloom';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
 import { DeckSettingsPage } from './pages/deck.bloom';
 import { useTranslation } from 'react-i18next';
@@ -71,7 +71,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     plus: {
       title: 'Plus',
-      content: <PlusSettingsPage />,
+      content: toElement(PlusSettingsPage()),
     },
     'edit-profile': {
       title: t('profile.editProfile'),
