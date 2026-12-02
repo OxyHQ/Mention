@@ -944,6 +944,9 @@
     "processing": "处理中…"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "凭信誉获得认证 · Plus 订阅者"
+    },
     "editProfile": "编辑资料",
     "followsYou": "关注了你",
     "movedTo": "此账号已迁移至 @{{handle}}",
@@ -1389,6 +1392,10 @@
       "title": "配色模式"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "金色认证标记",
+        "description": "在订阅 Mention Plus 期间，以金色显示你的信誉认证标记。"
+      },
       "postTextLength": {
         "default": "默认",
         "more": "更多",

@@ -1000,6 +1000,9 @@
     "processing": "جارٍ المعالجة..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "موثّق بالسمعة · مشترك في Plus"
+    },
     "editProfile": "تعديل الملف الشخصي",
     "followsYou": "يتابعك",
     "movedTo": "انتقل هذا الحساب إلى @{{handle}}",
@@ -1469,6 +1472,10 @@
       "title": "وضع الألوان"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "علامة التحقق الذهبية",
+        "description": "اعرض علامة التحقق بالسمعة باللون الذهبي ما دام اشتراكك في Mention Plus نشطًا."
+      },
       "postTextLength": {
         "default": "افتراضي",
         "more": "أطول",

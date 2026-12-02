@@ -958,6 +958,9 @@
     "processing": "S'està processant..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Verificat per reputació · subscriptor de Plus"
+    },
     "editProfile": "Edita el perfil",
     "followsYou": "Et segueix",
     "movedTo": "Aquest compte s'ha traslladat a @{{handle}}",
@@ -1409,6 +1412,10 @@
       "title": "Mode de color"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Marca de verificació daurada",
+        "description": "Mostra la teva marca de verificació per reputació en daurat mentre tinguis Mention Plus."
+      },
       "postTextLength": {
         "default": "Per defecte",
         "more": "Més",

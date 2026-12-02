@@ -120,6 +120,7 @@
     "hooks/useRefSync.ts": {"statements":[5,5],"branches":[0,0],"functions":[2,2],"lines":[5,5]},
     "hooks/useReloadOnFeedRuleChange.ts": {"statements":[14,14],"branches":[4,4],"functions":[5,5],"lines":[13,13]},
     "hooks/useReportProfileVisit.ts": {"statements":[0,4],"branches":[0,6],"functions":[0,2],"lines":[0,3]},
+    "hooks/useReputationCheck.ts": {"statements":[5,5],"branches":[4,4],"functions":[2,2],"lines":[4,4]},
     "hooks/useReselectReloadKey.ts": {"statements":[6,6],"branches":[0,0],"functions":[3,3],"lines":[5,5]},
     "hooks/useRevealOwnNewPost.ts": {"statements":[13,13],"branches":[8,8],"functions":[5,5],"lines":[10,10]},
     "hooks/useRoomManager.ts": {"statements":[0,10],"branches":[0,0],"functions":[0,5],"lines":[0,10]},

@@ -944,6 +944,9 @@
     "processing": "प्रोसेस हो रहा है..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "प्रतिष्ठा के आधार पर सत्यापित · Plus सदस्य"
+    },
     "editProfile": "प्रोफ़ाइल संपादित करें",
     "followsYou": "आपको फ़ॉलो करते हैं",
     "movedTo": "यह खाता @{{handle}} पर चला गया है",
@@ -1389,6 +1392,10 @@
       "title": "कलर मोड"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "सुनहरा सत्यापन चिह्न",
+        "description": "जब तक आपका Mention Plus सक्रिय है, अपना प्रतिष्ठा सत्यापन चिह्न सुनहरे रंग में दिखाएँ।"
+      },
       "postTextLength": {
         "default": "डिफ़ॉल्ट",
         "more": "अधिक",

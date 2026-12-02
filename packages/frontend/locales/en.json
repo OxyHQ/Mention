@@ -944,6 +944,9 @@
     "processing": "Processing..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Verified by reputation · Plus subscriber"
+    },
     "editProfile": "Edit Profile",
     "followsYou": "Follows you",
     "movedTo": "This account has moved to @{{handle}}",
@@ -1389,6 +1392,10 @@
       "title": "Color mode"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Gold reputation check",
+        "description": "Show your reputation check in gold while you have Mention Plus."
+      },
       "postTextLength": {
         "default": "Default",
         "more": "More",

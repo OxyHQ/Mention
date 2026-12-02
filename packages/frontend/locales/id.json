@@ -944,6 +944,9 @@
     "processing": "Memproses..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Terverifikasi berdasarkan reputasi · pelanggan Plus"
+    },
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
     "movedTo": "Akun ini telah pindah ke @{{handle}}",
@@ -1389,6 +1392,10 @@
       "title": "Mode warna"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Centang verifikasi emas",
+        "description": "Tampilkan centang reputasi dalam warna emas selama Anda memiliki Mention Plus."
+      },
       "postTextLength": {
         "default": "Bawaan",
         "more": "Lebih banyak",

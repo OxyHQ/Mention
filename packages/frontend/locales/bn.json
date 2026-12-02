@@ -944,6 +944,9 @@
     "processing": "প্রক্রিয়া করা হচ্ছে..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "সুনামের ভিত্তিতে যাচাইকৃত · Plus গ্রাহক"
+    },
     "editProfile": "প্রোফাইল সম্পাদনা",
     "followsYou": "আপনাকে ফলো করেন",
     "movedTo": "এই অ্যাকাউন্টটি @{{handle}}-এ সরানো হয়েছে",
@@ -1389,6 +1392,10 @@
       "title": "কালার মোড"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "সোনালি যাচাই চিহ্ন",
+        "description": "Mention Plus সাবস্ক্রিপশন সক্রিয় থাকা পর্যন্ত সুনামের যাচাই চিহ্নটি সোনালি রঙে দেখান।"
+      },
       "postTextLength": {
         "default": "ডিফল্ট",
         "more": "আরও বেশি",

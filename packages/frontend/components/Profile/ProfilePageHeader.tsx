@@ -37,7 +37,11 @@ export function ProfilePageHeader({
   return (
     <PageHeader
       title={
-        <UserName name={profileData.design.displayName} trustScore={trustScoreOf(profileData)} />
+        <UserName
+          name={profileData.design.displayName}
+          trustScore={trustScoreOf(profileData)}
+          accountId={profileData.isFederated ? undefined : profileData.id}
+        />
       }
       titleReveal="onDock"
       presentation="floating"

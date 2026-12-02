@@ -958,6 +958,9 @@
     "processing": "Procesando..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Verificado por reputación · suscriptor Plus"
+    },
     "editProfile": "Editar Perfil",
     "followsYou": "Te sigue",
     "movedTo": "Esta cuenta se ha mudado a @{{handle}}",
@@ -1409,6 +1412,10 @@
       "title": "Modo de color"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Marca de verificación dorada",
+        "description": "Muestra en dorado tu marca de verificación por reputación mientras tengas Mention Plus."
+      },
       "postTextLength": {
         "default": "Predeterminada",
         "more": "Más",

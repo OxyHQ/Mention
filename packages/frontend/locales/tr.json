@@ -944,6 +944,9 @@
     "processing": "İşleniyor..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "İtibarla doğrulanmış · Plus abonesi"
+    },
     "editProfile": "Profili düzenle",
     "followsYou": "Seni takip ediyor",
     "movedTo": "Bu hesap @{{handle}} adresine taşındı",
@@ -1389,6 +1392,10 @@
       "title": "Renk modu"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Altın doğrulama işareti",
+        "description": "Mention Plus aboneliğiniz sürdüğü sürece itibar işaretinizi altın renginde gösterin."
+      },
       "postTextLength": {
         "default": "Varsayılan",
         "more": "Daha fazla",
