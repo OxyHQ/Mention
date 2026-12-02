@@ -551,11 +551,11 @@ the loader and both lazy wrappers have `.native` forks that import directly.
 
 Measured `initialJavascriptGzipBytes` on CI's `build:analyze` export:
 
-| Build                          | Bytes     | vs main | Headroom to 2,044,723 |
-| ------------------------------ | --------- | ------- | --------------------- |
-| main 8193cc5a3                 | 2,047,750 |         | −3,027                |
-| Watch split only               | 2,045,463 | −2,287  | −740                  |
-| #2363 (with #2339 and #2362)   | 2,042,621 | −5,129  | 2,102                 |
+| Build                        | Bytes     | vs main | Headroom to 2,044,723 |
+| ---------------------------- | --------- | ------- | --------------------- |
+| main 8193cc5a3               | 2,047,750 |         | −3,027                |
+| Watch split only             | 2,045,463 | −2,287  | −740                  |
+| #2363 (with #2339 and #2362) | 2,042,621 | −5,129  | 2,102                 |
 
 ### Reanimated's layout animations and the feed's first request (2026-10-15)
 
