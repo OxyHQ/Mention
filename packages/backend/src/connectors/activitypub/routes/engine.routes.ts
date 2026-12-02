@@ -259,6 +259,18 @@ const moveInbox = federationMoveInbox({
 
 /** Actor GET + inbox POST + followers/following router. */
 export const actorRouter = Router()
+  .use((req, _res, next) => {
+    // The source host must keep serving its actor and object IDs during the Move.
+    // A profile redirect from here crosses to the destination through the web apex.
+    if (
+      FEDERATION_DOMAIN === MENTION_MOVE_SOURCE &&
+      req.hostname === MENTION_MOVE_SOURCE &&
+      (req.method === 'GET' || req.method === 'HEAD')
+    ) {
+      req.headers.accept = AP_CONTENT_TYPE;
+    }
+    next();
+  })
   .get('/users/:username', (req, _res, next) => {
     // Mastodon's cull uses a bare HEAD that must remain on the old actor host.
     // An explicit HTML GET still opens the person's profile.

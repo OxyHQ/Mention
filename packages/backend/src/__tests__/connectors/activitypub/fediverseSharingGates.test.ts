@@ -326,6 +326,12 @@ describe('fediverseSharing gates — user-scoped AP/discovery surfaces', () => {
       const person = await request(apApp).head('/ap/users/alice').expect(200);
       expect(instance.headers.location).toBeUndefined();
       expect(person.headers.location).toBeUndefined();
+      const source = await request(apApp)
+        .get('/ap/users/instance')
+        .set('Host', DOMAIN)
+        .set('Accept', 'text/html')
+        .expect(200);
+      expect(source.body.id).toBe(`https://${DOMAIN}/ap/users/instance`);
 
       const actor = await request(apApp)
         .get('/ap/users/instance')
