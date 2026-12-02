@@ -146,7 +146,7 @@
     "@lottiefiles/dotlottie-web": "0.83.2",
     "@mention/shared-types": "workspace:*",
     "@oxy.so/allo-sdk": "^1.0.0",
-    "@oxy.so/app-preset": "6.9.1",
+    "@oxy.so/app-preset": "6.9.2",
     "@oxy.so/bloom": "catalog:",
     "@oxy.so/bloom-avatar-native": "0.1.2",
     "@oxy.so/bloom-data": "catalog:",
