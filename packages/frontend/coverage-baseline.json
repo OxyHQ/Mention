@@ -188,6 +188,7 @@
     "lib/payments/localProviderTest.ts": {"statements":[39,39],"branches":[65,71],"functions":[4,4],"lines":[34,34]},
     "lib/payments/merchantInstallmentPreview.ts": {"statements":[16,17],"branches":[34,35],"functions":[7,7],"lines":[15,16]},
     "lib/payments/peableWire.ts": {"statements":[13,13],"branches":[26,26],"functions":[3,3],"lines":[12,12]},
+    "lib/payments/plusBilling.ts": {"statements":[9,9],"branches":[6,6],"functions":[4,4],"lines":[9,9]},
     "lib/payments/plusCheckout.ts": {"statements":[36,36],"branches":[58,59],"functions":[10,10],"lines":[32,32]},
     "lib/payments/plusCheckoutStorage.ts": {"statements":[23,25],"branches":[8,10],"functions":[7,7],"lines":[19,19]},
     "lib/precacheActorsFromPosts.ts": {"statements":[15,15],"branches":[18,18],"functions":[1,1],"lines":[10,10]},

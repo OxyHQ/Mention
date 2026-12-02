@@ -52,7 +52,7 @@ function Subscriptions({ accountId, sessionId }: { accountId: string; sessionId:
     gcTime: 0,
   });
   const withdrawals = useQuery({
-    queryKey: [...viewerQueryKeys.mentionPlusSubscriptions(accountId, sessionId), 'withdrawals'],
+    queryKey: viewerQueryKeys.mentionPlusWithdrawals(accountId, sessionId),
     queryFn: () =>
       authenticatedApiCall(oxyServices, sessionId, () => getPlusWithdrawals(accountId)),
     retry: false,

@@ -18,7 +18,7 @@ import {
 } from '@peable.to/sdk/checkout/ui';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
 import { getPlusCheckoutReview, startPlusCheckout } from '@/lib/payments/plusBilling';
-import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
   checkoutUrl,
   includesPlus,
@@ -72,7 +72,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
   const offer = operation?.offer ?? currentOffer;
   const binding = operation?.binding ?? currentBinding;
   const checkoutReview = useQuery({
-    queryKey: ['mention-plus-checkout-review'],
+    queryKey: publicQueryKeys.mentionPlusCheckoutReview(),
     queryFn: getPlusCheckoutReview,
     enabled: purchaseAvailable && canUsePrivateApi,
     staleTime: 0,
