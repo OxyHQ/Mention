@@ -16,9 +16,7 @@ import {
   sheetSourceFromUrl,
   type SheetPreparedCheckout,
 } from '@peable.to/sdk/checkout/ui';
-import { MENTION_PLUS_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
-import { Link } from '@/lib/navigation/router';
 import { loadPlusCheckoutRuntime } from '@/lib/payments/loadPlusCheckoutRuntime';
 import type { getPlusCheckoutReview } from '@/lib/payments/plusBilling';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -30,6 +28,8 @@ import {
   type PlusOffer,
   type PlusOfferBinding,
 } from '@/lib/payments/plusCheckout';
+import { MENTION_PLUS_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
+import { Link } from '@/lib/navigation/router';
 
 const OUTCOME_POLL_MS = 3000;
 type Outcome = 'pending' | 'fulfilled' | 'closed' | 'review' | null;
