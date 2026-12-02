@@ -15,7 +15,6 @@ import { Card } from "@oxy.so/bloom/card"
 import { Divider } from "@oxy.so/bloom/divider"
 import { RiBookmarkFill } from "@oxy.so/bloom/icons/RiBookmarkFill"
 import { RiBookmarkLine } from "@oxy.so/bloom/icons/RiBookmarkLine"
-import { useTheme } from "@oxy.so/bloom/theme"
 import { toast } from "@oxy.so/bloom/toast"
 import { logger } from "@oxy.so/core/logger"
 
@@ -91,7 +90,6 @@ private func mentionAppPath(_ canonicalUrl: String) -> String? {
 public struct ExternalJobReportSheet: View {
   let clarityJobId: String
   let onClose: () -> Unit
-  let theme = useTheme()
   @State private var submitting: JobReportReason? = none
 
   func submit(_ reason: JobReportReason) async {
@@ -165,7 +163,6 @@ public struct JobDiscoveryResultCard: View {
   let onToggleSave: (JobSearchResult) -> Unit
   let onReport: (JobSearchResult) -> Unit
   let router = useRouter()
-  let theme = useTheme()
   let vocabulary = useJobVocabulary()
 
   let isFirstParty = job.source.type == "first_party"

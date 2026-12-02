@@ -5,7 +5,6 @@ import { confirmDialog } from "@/utils/alerts"
 import { formatScheduledLabel } from "@/utils/dateUtils"
 import { isPastDue, scheduledDate } from "@/utils/postSchedule"
 import { type HydratedPost } from "@mention/shared-types"
-import { useTheme } from "@oxy.so/bloom/theme"
 import { toast } from "@oxy.so/bloom/toast"
 import { getNormalizedUserHandle } from "@oxy.so/core"
 import { createLogger } from "@oxy.so/core/logger"
@@ -102,7 +101,6 @@ public struct ScheduledPostsList: View {
   let onPreview: (HydratedPost) -> Unit
   let onEdit: (HydratedPost) -> Unit
   let onCancel: (String) -> Promise<Unit>
-  let theme = useTheme()
   @State private var cancellingId: String? = none
 
   func handleCancel(_ post: HydratedPost) async throws {
