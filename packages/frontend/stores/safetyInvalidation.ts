@@ -1,6 +1,11 @@
 import { queryClient } from '@/lib/queryClient';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { createFeedRuleSignal } from './feedRuleSignal';
+import {
+  SafetyFilters$$shared as store,
+  SafetyFilters$changed,
+  SafetyFilters$isStale,
+  SafetyFilters$reset,
+} from '@/Sources/MentionFeedRules/SafetyFilters.bloom';
 
 /**
  * The single authority for "the viewer changed a safety rule, so what they are
@@ -39,7 +44,15 @@ import { createFeedRuleSignal } from './feedRuleSignal';
  */
 
 /** When the viewer last changed a safety rule, and the mounted feeds to tell. */
-const signal = createFeedRuleSignal();
+// The signal is `Sources/MentionFeedRules/SafetyFilters.bloom` (Android reads it too); this file is
+// its TS facade. The keyed half reaches the app's query client, set once here.
+store.invalidateCaches = () => {
+  void queryClient.invalidateQueries({
+    predicate: (query) =>
+      viewerQueryKeys.isFamily(query.queryKey, 'search') ||
+      viewerQueryKeys.isFamily(query.queryKey, 'notifications'),
+  });
+};
 
 /**
  * Whether a feed cache retained at `retainedAt` predates the viewer's current
@@ -56,7 +69,7 @@ const signal = createFeedRuleSignal();
  * see.
  */
 export function isFeedCacheStaleForSafety(retainedAt: number): boolean {
-  return signal.isStale(retainedAt);
+  return SafetyFilters$isStale(store, retainedAt);
 }
 
 /**
@@ -64,7 +77,7 @@ export function isFeedCacheStaleForSafety(retainedAt: number): boolean {
  * waiting for a remount. Returns an unsubscribe function.
  */
 export function subscribeToSafetyFilterChanges(listener: () => void): () => void {
-  return signal.subscribe(listener);
+  return store.$subscribe(['generation'], listener);
 }
 
 /**
@@ -74,16 +87,7 @@ export function subscribeToSafetyFilterChanges(listener: () => void): () => void
  * it.
  */
 export function invalidateSafetyFilters(): void {
-  // The two React Query families the server filters with these rules. Search
-  // excludes sensitive at the query level and drops muted results after
-  // hydration; notifications withhold a gated preview and remove a muted row.
-  void queryClient.invalidateQueries({
-    predicate: (query) =>
-      viewerQueryKeys.isFamily(query.queryKey, 'search') ||
-      viewerQueryKeys.isFamily(query.queryKey, 'notifications'),
-  });
-
-  signal.notify();
+  SafetyFilters$changed(store);
 }
 
 /**
@@ -92,5 +96,5 @@ export function invalidateSafetyFilters(): void {
  * switch unmounts them itself.
  */
 export function resetSafetyInvalidation(): void {
-  signal.reset();
+  SafetyFilters$reset(store);
 }
