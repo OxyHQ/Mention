@@ -2,7 +2,7 @@ import { z } from 'zod/v4';
 import { api, formatApiError } from '../lib/api-client.js';
 import { withAuthGuard } from '../lib/auth-guard.js';
 import type { MentionToolRegistrar } from '../lib/tool-registry.js';
-import { ACTIVITY_MAX_DAYS, type AccountActivityResponse } from './insights-activity.js';
+import { ACTIVITY_REACH_MAX_DAYS, type AccountActivityResponse } from './insights-activity.js';
 
 /**
  * Read-only analytics for the ACTIVE account (the one `switch-account` selected;
@@ -73,7 +73,7 @@ export interface PlatformStatisticsResponse {
 }
 
 const METRIC_SEMANTICS =
-  'Impressions are feed views counted once per viewer per post per 24 h. The window selects posts CREATED in it; their counts are lifetime totals, not events that happened in the window. Reach is different: distinct signed-in viewers who got ANY of the account’s posts in a feed during the window (feed impressions by signed-in viewers; excludes the author; anonymous and direct-link views are not counted); it is null for windows over 90 days, the telemetry kept. get-account-activity reports every figure by event date.';
+  'Impressions are feed views counted once per viewer per post per 24 h. The window selects posts CREATED in it; their counts are lifetime totals, not events that happened in the window. Reach is different: distinct signed-in viewers who got ANY of the account’s posts in a feed during the window (feed impressions by signed-in viewers; excludes the author; anonymous and direct-link views are not counted); it is null for windows over 30 days. get-account-activity reports every figure by event date.';
 
 const daysSchema = z
   .number()
@@ -126,7 +126,7 @@ function formatAccountInsights(insights: ReturnType<typeof accountInsights>): st
     `Engagement rate: ${overview.engagementRate}% of impressions`,
     `Average interactions per post: ${overview.averageInteractionsPerPost}`,
     overview.reach === null
-      ? 'Reach: not available for windows over 90 days'
+      ? `Reach: not available for windows over ${ACTIVITY_REACH_MAX_DAYS} days`
       : `Reach (distinct signed-in feed viewers of any of your posts in the window): ${overview.reach}`,
   ];
   const types = Object.entries(postsByType);
@@ -204,7 +204,7 @@ function formatPostInsights(insights: ReturnType<typeof postInsights>): string {
     `Interactions: ${insights.interactions} (${insights.engagementRate}% of impressions)`,
     insights.uniqueViewers === null
       ? 'Unique viewers: not measured'
-      : `Unique viewers: ${insights.uniqueViewers} (distinct signed-in feed viewers, last ${insights.reachWindowDays ?? 90} days, excluding the author; anonymous and direct-link views are not counted)`,
+      : `Unique viewers: ${insights.uniqueViewers} (distinct signed-in feed viewers, last ${insights.reachWindowDays ?? 30} days, excluding the author; anonymous and direct-link views are not counted)`,
   ].join('\n');
 }
 
@@ -235,11 +235,11 @@ export function registerInsightsTools(server: MentionToolRegistrar): void {
     { days: daysSchema },
     withAuthGuard(async ({ days }) => {
       try {
-        // Reach is an event-window figure, read from the activity route while
-        // the window fits inside the telemetry kept.
+        // Reach is an event-window figure, read from the activity route for the
+        // windows it has a distinct-viewer total for.
         const [stats, activity] = await Promise.all([
           api.get<UserStatisticsResponse>('/statistics/user', { days }),
-          (days ?? 30) <= ACTIVITY_MAX_DAYS
+          (days ?? 30) <= ACTIVITY_REACH_MAX_DAYS
             ? // Reach is an extra: an API that cannot answer it (an older
               // deploy, a timeout) leaves it null rather than failing the tool.
               api
@@ -293,7 +293,7 @@ export function registerInsightsTools(server: MentionToolRegistrar): void {
 
   server.tool(
     'get-post-insights',
-    'Lifetime analytics for one post the active account owns or operates: impressions, likes, replies, reposts, quotes, shares and engagement rate, plus reach (= uniqueViewers): feed impressions by signed-in viewers, counted as distinct viewers over the last 90 days (reachWindowDays); excludes the author; anonymous and direct-link views are not counted.',
+    'Lifetime analytics for one post the active account owns or operates: impressions, likes, replies, reposts, quotes, shares and engagement rate, plus reach (= uniqueViewers): feed impressions by signed-in viewers, counted as distinct viewers over the last 30 days (reachWindowDays); excludes the author; anonymous and direct-link views are not counted.',
     { postId: z.string().min(1).describe('The post id') },
     withAuthGuard(async ({ postId }) => {
       try {
