@@ -148,7 +148,7 @@ import ComposeIdentityHeader from '@/components/Compose/ComposeIdentityHeader';
 import ComposeThreadItem from '@/components/Compose/ComposeThreadItem';
 import PublishAsDialog from '@/components/Compose/PublishAsDialog';
 import { publishPostWithRepost } from '@/components/Compose/publishPost';
-import VariantEditor from '@/components/Compose/VariantEditor';
+import { VariantEditor } from '@/components/Compose/VariantEditor.bloom';
 import PostItem from '@/components/Feed/PostItem';
 import { buildEditPost, buildMainPost, buildThreadPost } from '@/utils/postBuilder';
 import {
@@ -213,7 +213,7 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
@@ -279,8 +279,34 @@ const CommunityPickerSheet = lazy(() =>
 const EmojiPickerSheet = lazy(() => import('@/components/Compose/EmojiPickerSheet'));
 const SourcesSheet = lazy(() => import('@/components/Compose/SourcesSheet'));
 const ScheduleSheet = lazy(() => import('@/components/Compose/ScheduleSheet'));
-const PodcastPickerSheet = lazy(() => import('@/components/Compose/PodcastPickerSheet'));
-const CommercePickerSheet = lazy(() => import('@/components/Compose/CommercePickerSheet'));
+const PodcastPickerSheet = lazy(() =>
+  import('@/components/Compose/PodcastPickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.PodcastPickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.PodcastPickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.PodcastPickerSheet as (...args: unknown[]) => ReturnType<typeof m.PodcastPickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
+const CommercePickerSheet = lazy(() =>
+  import('@/components/Compose/CommercePickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.CommercePickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.CommercePickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.CommercePickerSheet as (...args: unknown[]) => ReturnType<typeof m.CommercePickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
 const JobPickerSheet = lazy(() => import('@/components/Compose/JobPickerSheet'));
 
 // Pre-computed stable style objects using layout constants
@@ -3954,150 +3980,154 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                    rendition; post-level actions still remain reachable here so
                    switching language never collapses the composer UI. */
                   <>
-                    <VariantEditor
-                      itemId={MAIN_ITEM_ID}
-                      tag={activeTag}
-                      item={getVariantItem(variants, activeTag, MAIN_ITEM_ID)}
-                      primaryText={postContent}
-                      sharedMedia={mediaIds}
-                      hasArticle={hasArticleContent}
-                      account={user ?? undefined}
-                      userAvatar={user?.avatar ?? undefined}
-                      isFocused={focusedItemId === MAIN_ITEM_ID || threadItems.length === 0}
-                      isPosting={isPosting}
-                      isTranslating={translatingItemId === MAIN_ITEM_ID}
-                      getFileDownloadUrl={getFileDownloadUrl}
-                      mentions={mentions}
-                      onMentionValueChange={handleVariantMentionValueChange}
-                      onFocus={handleVariantFocus}
-                      onTranslate={handleTranslateVariant}
-                      onSharedAltPress={handleVariantSharedAltPress}
-                      onOwnAltPress={handleVariantOwnAltPress}
-                      onPickOwnMedia={handlePickVariantMedia}
-                      onRemoveOwnMedia={handleRemoveVariantMedia}
-                      onUseSharedMedia={handleUseSharedMedia}
-                      onArticlePress={openVariantArticleEditor}
-                      onArticleReset={resetVariantArticle}
-                      textInputRef={(el) => handleVariantTextInputRef(MAIN_ITEM_ID, el)}
-                      toolbar={
-                        <View style={styles.toolbarWrapper}>
-                          <ComposeToolbar
-                            contentPaddingLeft={BOTTOM_LEFT_PAD}
-                            onMediaPress={() => handlePickVariantMedia(MAIN_ITEM_ID)}
-                            onPollPress={() => {
-                              setActiveTag(variants.primaryTag);
-                              focusPollCreator();
-                            }}
-                            onLocationPress={requestLocation}
-                            onGifPress={() => handleVariantGifPress(MAIN_ITEM_ID)}
-                            onEmojiPress={() => handleVariantEmojiPress(MAIN_ITEM_ID)}
-                            onSourcesPress={openSourcesSheet}
-                            onArticlePress={() => openVariantArticleEditor(MAIN_ITEM_ID)}
-                            onEventPress={openEventEditor}
-                            onRoomPress={handleMainRoomPress}
-                            onCommercePress={() => openCommercePicker()}
-                            onPodcastPress={openPodcastPicker}
-                            onJobPress={canAttachJob ? openJobPicker : undefined}
-                            onCollaboratorsPress={
-                              collaboratorsEligible
-                                ? () => {
-                                    setActiveTag(variants.primaryTag);
-                                    handleCollaboratorsPress();
-                                  }
-                                : undefined
-                            }
-                            hasCollaborators={collaborators.length > 0}
-                            collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
-                            onLanePress={laneEligible ? handleLanePress : undefined}
-                            hasLane={Boolean(laneId)}
-                            hasLocation={!!location}
-                            isGettingLocation={isGettingLocation}
-                            hasPoll={showPollCreator}
-                            hasMedia={
-                              mediaIds.length > 0 ||
-                              getVariantItem(variants, activeTag, MAIN_ITEM_ID).media.mode ===
-                                'override'
-                            }
-                            hasSources={sources.length > 0}
-                            hasArticle={hasArticleContent}
-                            hasEvent={hasEventContent}
-                            hasRoom={hasRoomContent}
-                            hasPodcast={hasPodcastContent}
-                            hasJob={hasJobContent}
-                            hasSourceErrors={invalidSources}
-                            disabled={isPosting}
-                          />
-                        </View>
-                      }
-                    />
-                    {threadItems.map((item) => (
-                      <VariantEditor
-                        key={`variant-${activeTag}-${item.id}`}
-                        itemId={item.id}
-                        tag={activeTag}
-                        item={getVariantItem(variants, activeTag, item.id)}
-                        primaryText={item.text}
-                        sharedMedia={item.mediaIds}
-                        hasArticle={articleHasContent(item.article)}
-                        account={user ?? undefined}
-                        userAvatar={user?.avatar ?? undefined}
-                        isFocused={focusedItemId === item.id}
-                        isPosting={isPosting}
-                        isTranslating={translatingItemId === item.id}
-                        getFileDownloadUrl={getFileDownloadUrl}
-                        mentions={item.mentions}
-                        onMentionValueChange={handleVariantMentionValueChange}
-                        onFocus={handleVariantFocus}
-                        onTranslate={handleTranslateVariant}
-                        onSharedAltPress={handleVariantSharedAltPress}
-                        onOwnAltPress={handleVariantOwnAltPress}
-                        onPickOwnMedia={handlePickVariantMedia}
-                        onRemoveOwnMedia={handleRemoveVariantMedia}
-                        onUseSharedMedia={handleUseSharedMedia}
-                        onArticlePress={openVariantArticleEditor}
-                        onArticleReset={resetVariantArticle}
-                        textInputRef={(el) => handleVariantTextInputRef(item.id, el)}
-                        toolbar={
+                    {toElement(
+                      VariantEditor({
+                        itemId: MAIN_ITEM_ID,
+                        tag: activeTag,
+                        item: getVariantItem(variants, activeTag, MAIN_ITEM_ID),
+                        primaryText: postContent,
+                        sharedMedia: mediaIds,
+                        hasArticle: hasArticleContent,
+                        account: user ?? undefined,
+                        userAvatar: user?.avatar ?? undefined,
+                        isFocused: focusedItemId === MAIN_ITEM_ID || threadItems.length === 0,
+                        isPosting,
+                        isTranslating: translatingItemId === MAIN_ITEM_ID,
+                        getFileDownloadUrl,
+                        mentions,
+                        onMentionValueChange: handleVariantMentionValueChange,
+                        onFocus: handleVariantFocus,
+                        onTranslate: handleTranslateVariant,
+                        onSharedAltPress: handleVariantSharedAltPress,
+                        onOwnAltPress: handleVariantOwnAltPress,
+                        onPickOwnMedia: handlePickVariantMedia,
+                        onRemoveOwnMedia: handleRemoveVariantMedia,
+                        onUseSharedMedia: handleUseSharedMedia,
+                        onArticlePress: openVariantArticleEditor,
+                        onArticleReset: resetVariantArticle,
+                        textInputRef: (el) => handleVariantTextInputRef(MAIN_ITEM_ID, el),
+                        toolbar: Embed(
                           <View style={styles.toolbarWrapper}>
                             <ComposeToolbar
-                              onMediaPress={() => handlePickVariantMedia(item.id)}
+                              contentPaddingLeft={BOTTOM_LEFT_PAD}
+                              onMediaPress={() => handlePickVariantMedia(MAIN_ITEM_ID)}
                               onPollPress={() => {
                                 setActiveTag(variants.primaryTag);
-                                openThreadPollCreator(item.id);
+                                focusPollCreator();
                               }}
-                              onLocationPress={() => requestThreadLocation(item.id)}
-                              onGifPress={() => handleVariantGifPress(item.id)}
-                              onEmojiPress={() => handleVariantEmojiPress(item.id)}
-                              onSourcesPress={() => handleThreadSourcesPress(item.id)}
-                              onArticlePress={() => openVariantArticleEditor(item.id)}
-                              onEventPress={() => openThreadEventEditor(item.id)}
-                              onRoomPress={() => handleThreadRoomPress(item.id)}
-                              onCommercePress={() => openCommercePicker(item.id)}
-                              onPodcastPress={() => openThreadPodcastPicker(item.id)}
-                              onLanePress={
-                                threadLaneEligible
-                                  ? () => handleThreadLanePress(item.id)
+                              onLocationPress={requestLocation}
+                              onGifPress={() => handleVariantGifPress(MAIN_ITEM_ID)}
+                              onEmojiPress={() => handleVariantEmojiPress(MAIN_ITEM_ID)}
+                              onSourcesPress={openSourcesSheet}
+                              onArticlePress={() => openVariantArticleEditor(MAIN_ITEM_ID)}
+                              onEventPress={openEventEditor}
+                              onRoomPress={handleMainRoomPress}
+                              onCommercePress={() => openCommercePicker()}
+                              onPodcastPress={openPodcastPicker}
+                              onJobPress={canAttachJob ? openJobPicker : undefined}
+                              onCollaboratorsPress={
+                                collaboratorsEligible
+                                  ? () => {
+                                      setActiveTag(variants.primaryTag);
+                                      handleCollaboratorsPress();
+                                    }
                                   : undefined
                               }
-                              hasLocation={!!item.location}
-                              hasPoll={item.showPollCreator}
+                              hasCollaborators={collaborators.length > 0}
+                              collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
+                              onLanePress={laneEligible ? handleLanePress : undefined}
+                              hasLane={Boolean(laneId)}
+                              hasLocation={!!location}
+                              isGettingLocation={isGettingLocation}
+                              hasPoll={showPollCreator}
                               hasMedia={
-                                item.mediaIds.length > 0 ||
-                                getVariantItem(variants, activeTag, item.id).media.mode ===
+                                mediaIds.length > 0 ||
+                                getVariantItem(variants, activeTag, MAIN_ITEM_ID).media.mode ===
                                   'override'
                               }
-                              hasSources={item.sources.length > 0}
-                              hasArticle={Boolean(item.article)}
-                              hasEvent={Boolean(item.event)}
-                              hasRoom={Boolean(item.room)}
-                              hasPodcast={Boolean(item.podcast)}
-                              hasLane={Boolean(item.laneId)}
+                              hasSources={sources.length > 0}
+                              hasArticle={hasArticleContent}
+                              hasEvent={hasEventContent}
+                              hasRoom={hasRoomContent}
+                              hasPodcast={hasPodcastContent}
+                              hasJob={hasJobContent}
+                              hasSourceErrors={invalidSources}
                               disabled={isPosting}
                             />
-                          </View>
-                        }
-                      />
-                    ))}
+                          </View>,
+                        ),
+                      }),
+                    )}
+                    {threadItems.map((item) =>
+                      toElement(
+                        VariantEditor({
+                          itemId: item.id,
+                          tag: activeTag,
+                          item: getVariantItem(variants, activeTag, item.id),
+                          primaryText: item.text,
+                          sharedMedia: item.mediaIds,
+                          hasArticle: articleHasContent(item.article),
+                          account: user ?? undefined,
+                          userAvatar: user?.avatar ?? undefined,
+                          isFocused: focusedItemId === item.id,
+                          isPosting,
+                          isTranslating: translatingItemId === item.id,
+                          getFileDownloadUrl,
+                          mentions: item.mentions,
+                          onMentionValueChange: handleVariantMentionValueChange,
+                          onFocus: handleVariantFocus,
+                          onTranslate: handleTranslateVariant,
+                          onSharedAltPress: handleVariantSharedAltPress,
+                          onOwnAltPress: handleVariantOwnAltPress,
+                          onPickOwnMedia: handlePickVariantMedia,
+                          onRemoveOwnMedia: handleRemoveVariantMedia,
+                          onUseSharedMedia: handleUseSharedMedia,
+                          onArticlePress: openVariantArticleEditor,
+                          onArticleReset: resetVariantArticle,
+                          textInputRef: (el) => handleVariantTextInputRef(item.id, el),
+                          toolbar: Embed(
+                            <View style={styles.toolbarWrapper}>
+                              <ComposeToolbar
+                                onMediaPress={() => handlePickVariantMedia(item.id)}
+                                onPollPress={() => {
+                                  setActiveTag(variants.primaryTag);
+                                  openThreadPollCreator(item.id);
+                                }}
+                                onLocationPress={() => requestThreadLocation(item.id)}
+                                onGifPress={() => handleVariantGifPress(item.id)}
+                                onEmojiPress={() => handleVariantEmojiPress(item.id)}
+                                onSourcesPress={() => handleThreadSourcesPress(item.id)}
+                                onArticlePress={() => openVariantArticleEditor(item.id)}
+                                onEventPress={() => openThreadEventEditor(item.id)}
+                                onRoomPress={() => handleThreadRoomPress(item.id)}
+                                onCommercePress={() => openCommercePicker(item.id)}
+                                onPodcastPress={() => openThreadPodcastPicker(item.id)}
+                                onLanePress={
+                                  threadLaneEligible
+                                    ? () => handleThreadLanePress(item.id)
+                                    : undefined
+                                }
+                                hasLocation={!!item.location}
+                                hasPoll={item.showPollCreator}
+                                hasMedia={
+                                  item.mediaIds.length > 0 ||
+                                  getVariantItem(variants, activeTag, item.id).media.mode ===
+                                    'override'
+                                }
+                                hasSources={item.sources.length > 0}
+                                hasArticle={Boolean(item.article)}
+                                hasEvent={Boolean(item.event)}
+                                hasRoom={Boolean(item.room)}
+                                hasPodcast={Boolean(item.podcast)}
+                                hasLane={Boolean(item.laneId)}
+                                disabled={isPosting}
+                              />
+                            </View>,
+                          ),
+                        }),
+                        `variant-${activeTag}-${item.id}`,
+                      ),
+                    )}
                   </>
                 )}
 
