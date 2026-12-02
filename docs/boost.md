@@ -13,18 +13,22 @@ a free repost in existing fields and URLs.
 | `BOOST_ENABLED`              | `false` | Enables the Boost API, balances and paid ranking. With the switch off, the paid endpoints return 404 and the feed skips paid weighting and impression accounting. |
 | `BOOST_LABEL_ENABLED`        | `false` | Separately gates the dormant disclosure payload, why API and public transparency API. Keep this false for the approved Boost UI.                                  |
 
-Keep both switches off in production until Legal has published the applicable Terms and
-approved the release, the frontend controls are deployed, and the Oxy billing gateway has
-been verified. With Oxy checkout unavailable, purchases return `503 payment_unavailable`.
+Keep `BOOST_ENABLED` and Oxy checkout off through deployment and initial smoke tests.
+Before authorizing live purchasing, verify that Mention Annex A section A6 is live, the
+frontend controls are deployed, and the Oxy billing gateway has been verified.
+Keep `BOOST_LABEL_ENABLED` off after rollout.
+[Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
+
 Oxy owns the separate `BILLING_MENTION_BOOST_CHECKOUT_ENABLED` switch for new purchases
-and `BILLING_MENTION_BOOST_TERMS_VERSION` for the published terms. The Oxy workload
-declaration, checkout contract and prerequisites are tracked in the billing PR.
+and `BILLING_MENTION_BOOST_TERMS_VERSION` for the published terms. With Oxy checkout
+unavailable, purchases return `503 payment_unavailable`. The Oxy workload declaration,
+checkout contract and prerequisites are tracked in the billing PR.
 [Oxy one-time Boost billing](https://github.com/OxyHQ/oxy/pull/2496).
 
 ### Production rollout
 
-Once the backend and frontend changes are deployed and the release prerequisites
-above are met:
+After the initial smoke tests and release checks pass, wait for the owner to confirm
+the flag-flip order. When that order calls for enabling Mention Boost:
 
 1. In the Mention GitHub repository, open **Settings → Secrets and variables →
    Actions → Variables**. Set the repository variable `BOOST_ENABLED` to
@@ -94,7 +98,6 @@ the `oxy-api` audience. Foreground checkout and withdrawal requests require the 
 own signed-in session. Mention keeps the session bearer at the API boundary. Oxy and its
 checkout show the gross total and applicable taxes before payment and on the order summary.
 The consent text refers to Annex A section A6 under Mention's terms.
-[Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
 
 The leader polls Oxy by the stored operation key after the payment sheet closes. Only a
 verified settlement matching the stored payer, post, amount, and currency funds delivery.
