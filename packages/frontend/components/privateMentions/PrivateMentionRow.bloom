@@ -3,10 +3,12 @@ import { displayNameOrHandle } from "@/utils/displayName"
 import { type PostUser, type PrivateMentionConversation } from "@mention/shared-types"
 import { toReaderText } from "@mention/shared-types/textEntities"
 import { useEntities } from "@oxy.so/bloom-data"
+import { toElement } from "@oxy.so/bloom-language/core"
 import { type ChatFace, type ChatPreview } from "@oxy.so/bloom/chat-list"
 import { RiLockLine } from "@oxy.so/bloom/icons/RiLockLine"
 import { ListItem } from "@oxy.so/bloom/list"
 import { formatRelativeTime, useBloomLocale } from "@oxy.so/bloom/locale"
+import { useTheme } from "@oxy.so/bloom/theme"
 import { User as UserRecord } from "@oxy.so/services/ui/client"
 import { useTranslation } from "react-i18next"
 
@@ -133,6 +135,7 @@ public struct PrivateMentionRow: View {
     locale,
     style: "short",
   )
+  let theme = useTheme()
   let badge = t("privateMentions.badge", defaultValue: "Private mention")
 
   var body: some View {
@@ -142,7 +145,9 @@ public struct PrivateMentionRow: View {
         avatar: faces != none ? none : participants.first?.avatar,
         faces: faces,
         kind: faces != none ? "group" : "direct",
-        marker: Icon(RiLockLine).size("14").foreground("muted"),
+        // A React element: ListItem draws `marker` itself, and a language node inside a TS
+        // prop object reaches it unconverted.
+        marker: toElement(RiLockLine(width: 14, height: 14, fill: theme.colors.textSecondary)),
         preview: preview,
         time: time,
       },
