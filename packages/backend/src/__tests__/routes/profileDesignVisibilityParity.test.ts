@@ -80,7 +80,10 @@ vi.mock('../../services/accounts/publishAsAccount', () => ({
   assertCanPublishAsAccount: vi.fn(async () => null),
 }));
 
-vi.mock('@oxy.so/core/server', () => ({
+vi.mock('@oxy.so/core/server', async (importOriginal) => ({
+  // Partial: the settings router now reaches code (federation's own-domain) that imports more of
+  // core/server, such as registrableApex, so keep the real module and override only these two.
+  ...(await importOriginal<typeof import('@oxy.so/core/server')>()),
   requireOxyAuth: (req: express.Request, res: express.Response, next: express.NextFunction) => {
     if (!currentViewer) {
       res.status(401).json({ error: 'Unauthorized' });
