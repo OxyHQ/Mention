@@ -3,7 +3,9 @@ import { useFeedRankingStaleness } from '../useFeedRankingStaleness';
 import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 
 it('withdraws old evidence synchronously, keeps it withdrawn on failed refresh, and restores only a fresh read', () => {
-  const clock = jest.spyOn(Date, 'now').mockReturnValue(100);
+  // The ranking signal stamps its changes with Bloom's `Date.now` (`new Date()`), so the test
+  // moves the system clock, not `Date.now` alone.
+  jest.useFakeTimers({ now: 100 });
   let value = false;
   function Probe({
     viewerId,
@@ -24,7 +26,7 @@ it('withdraws old evidence synchronously, keeps it withdrawn on failed refresh, 
   if (!renderer) throw new Error('Probe did not mount');
   const tree = renderer;
   expect(value).toBe(false);
-  clock.mockReturnValue(200);
+  jest.setSystemTime(200);
   act(() => notifyFeedRankingChanged('social-viewer-a'));
   expect(value).toBe(true);
   act(() => tree.update(<Probe viewerId="social-viewer-a" readAt={101} />));
@@ -38,5 +40,5 @@ it('withdraws old evidence synchronously, keeps it withdrawn on failed refresh, 
   act(() => notifyFeedRankingChanged('social-viewer-a'));
   expect(value).toBe(false);
   act(() => tree.unmount());
-  clock.mockRestore();
+  jest.useRealTimers();
 });
