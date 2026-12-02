@@ -61,6 +61,8 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { videoSourceFor } from '@/utils/videoSource';
 import type { HydratedPost } from '@mention/shared-types';
+import type { PromotionPost } from '@/types/boost';
+import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
 import {
   readMediaAspectRatio,
   readMediaDurationSec,
@@ -279,7 +281,7 @@ interface MediaRef {
 
 type ReelContentFit = 'cover' | 'contain';
 
-interface VideoPost extends HydratedPost {
+interface VideoPost extends PromotionPost {
   contentFit: ReelContentFit;
   mediaIndex: number;
   videoUrl: string;
@@ -1081,6 +1083,16 @@ const VideoItem = memo<VideoItemProps>(
             <PostActions
               presentation="video"
               t={t}
+              promotionAction={
+                item.promotionBalance ? (
+                  <LazyBoostAction
+                    postId={item.id}
+                    authorId={item.user?.id}
+                    balance={item.promotionBalance}
+                    video
+                  />
+                ) : undefined
+              }
               engagement={{
                 ...item.engagement,
                 replies: cachedActivePost?.engagement.replies ?? item.engagement.replies,
