@@ -684,7 +684,6 @@
     "components/Jobs/JobLocationField.tsx": [63,54,20,59],
     "components/Jobs/OrganizationJobRow.bloom": [22,40,4,21],
     "components/Jobs/jobForm.ts": [44,54,5,40],
-    "components/LabelBadge.tsx": [13,12,1,13],
     "components/ListCard.tsx": [16,33,4,14],
     "components/Lists/AddToListSheet.tsx": [56,31,19,50],
     "components/Memberships/MembershipComposer.tsx": [68,58,21,63],
