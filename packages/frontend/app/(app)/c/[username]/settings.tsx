@@ -1,11 +1,3 @@
-import { LazyOperatedAccountSettingsScreen } from '@/components/sharedRouteScreens';
-import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
-
-/**
- * A CHANNEL's settings, for its operators. The screen is shared with a
- * community's (`/@<handle>/settings`); see `OperatedAccountSettingsScreen`.
- */
-export default function ChannelSettingsRoute() {
-  const handle = useRoutedProfileUsername();
-  return <LazyOperatedAccountSettingsScreen kind="channel" handle={handle} />;
-}
+// `/c/[username]/settings`: the screen is `settings.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './settings.bloom';
