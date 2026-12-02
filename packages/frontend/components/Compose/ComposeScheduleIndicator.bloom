@@ -1,5 +1,6 @@
 import { formatTimeAgo } from "@/utils/dateUtils"
 import { useHaptics } from "@oxy.so/bloom/hooks"
+import { PressableScale } from "@oxy.so/bloom/pressable-scale"
 import { Text } from "react-native"
 
 // The chosen publish time, already formatted SHORT by the composer, or `null`
@@ -39,42 +40,36 @@ public struct ComposeScheduleIndicator: View {
   let haptic = useHaptics()
 
   var body: some View {
-    VStack {
-      // The SAME classes `PostHeader` gives the label this stands in for, so
-      // the row does not change shape when a time is picked. Never a
-      // hand-built `${theme.colors.primary}1A`: the accent roles resolve to
-      // `rgb(...)`, so appending hex alpha yields a string react-native-web
-      // reads back as FULLY OPAQUE.
-      Text(
-        className: "text-muted-foreground text-[15px] leading-tight web:whitespace-nowrap",
-        style: { opacity: disabledOrDefault ? 0.5 : 1 },
-      ) {
-        RawText("·")
-        RawText(
-          scheduledLabel ??
-            formatTimeAgo(
-              // Read from the same helper `PostHeader` uses for a dateless row, so
-              // the unscheduled word here and the one a box would otherwise show
-              // cannot drift apart.
-              "",
-            ),
-        )
-      }
-    }
-    .shrink(.never)
-    .onPress {
-      haptic("light")
-      onPress()
-    }
-    .disabled(disabledOrDefault)
-    .role(.button)
-    .label(
-      scheduledLabel != none && !scheduledLabel.isEmpty ? String(
+    // Bloom's `PressableScale`, as the .tsx had: the language's `.pressScale()` would load its
+    // motion engine into the composer's chunk, and the shared motion modules into boot with it.
+    PressableScale(
+      onPress: {
+        haptic("light")
+        onPress()
+      },
+      disabled: disabledOrDefault,
+      // `flexShrink: 0` keeps the time whole: the identity line lets the `@handle` give way
+      // first, since the composer shows the viewer their OWN handle.
+      style: { flexShrink: 0 },
+      accessibilityRole: "button",
+      // The label carries the STATE, not just the action: the visible text is only a date.
+      accessibilityLabel: scheduledLabel != none && !scheduledLabel.isEmpty ? String(
         localized: "compose.schedule.chipA11y",
         args: ["time": "\(scheduledLabel)"],
         defaultValue: "Scheduled for {time}. Tap to change.",
       ) : String(localized: "compose.schedule.a11y", defaultValue: "Schedule this post"),
-    )
-    .pressScale()
+    ) {
+      // The SAME classes `PostHeader` gives the label this stands in for, so the row does not
+      // change shape when a time is picked.
+      Text(
+        className: "text-muted-foreground text-[15px] leading-tight web:whitespace-nowrap",
+        style: { opacity: disabledOrDefault ? 0.5 : 1 },
+      ) {
+        // `formatTimeAgo("")` is the word `PostHeader` uses for a dateless row.
+        RawText("·")
+        RawText(" ")
+        RawText(scheduledLabel ?? formatTimeAgo(""))
+      }
+    }
   }
 }
