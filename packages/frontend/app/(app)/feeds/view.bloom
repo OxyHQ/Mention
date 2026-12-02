@@ -2,7 +2,6 @@ import { default as Feed } from "@/components/Feed/Feed"
 import { SEO } from "@/components/SEO"
 import { EmptyState } from "@/components/common/EmptyState"
 import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
-import { useLocalSearchParams } from "@/lib/navigation/router"
 import { type FeedType } from "@mention/shared-types/feed"
 import { PRESET_FEEDS } from "@mention/shared-types/mtn/presetFeeds"
 import { useAuth } from "@oxy.so/services/ui/client"
@@ -23,7 +22,8 @@ import { useAuth } from "@oxy.so/services/ui/client"
 private let PASS_THROUGH_DESCRIPTOR_PREFIXES = ["feedgen|", "trend|"]
 
 public struct PresetFeedViewScreen: Screen {
-  let { descriptor, title }: { descriptor: String?, title: String? } = useLocalSearchParams()
+  let descriptor: String?
+  let title: String?
   let { canUsePrivateApi, isPrivateApiPending } = useAuth()
 
   // A PARAMETRIZED descriptor carries its own content in the descriptor

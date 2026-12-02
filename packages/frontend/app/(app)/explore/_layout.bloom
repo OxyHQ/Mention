@@ -54,7 +54,7 @@ public struct ExploreLayout: Screen {
             .shape(.circle)
             .style(.subtle)
             .tint(.neutral)
-            .onPress { router.push("/search") }
+            .onPress(navigate("/search"))
             .label(String(localized: "common.search")),
         )
         .inPage(),

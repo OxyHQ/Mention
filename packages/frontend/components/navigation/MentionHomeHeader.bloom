@@ -1,4 +1,3 @@
-import { useRouter } from "@/lib/navigation/router"
 import { useAskGemie } from "@gemies/sdk/ask"
 import { GemieAvatarIcon } from "@gemies/sdk/avatar"
 import { useAppShell } from "@oxy.so/bloom/app-shell/hooks"
@@ -8,7 +7,6 @@ import { RiMenuLine } from "@oxy.so/bloom/icons/RiMenuLine"
 import { useTabPager } from "@oxy.so/bloom/tab-pager"
 
 public struct MentionHomeHeader: View {
-  let router = useRouter()
   let shell = useAppShell()
   let { selectDestination } = useTabPager()
 
@@ -46,7 +44,7 @@ public struct MentionHomeHeader: View {
           Button(Icon(.search))
           .shape(.circle)
           .label(String(localized: "common.search"))
-          .onPress { router.push("/search") }
+          .onPress(navigate("/search"))
         }
       },
     )
@@ -60,7 +58,7 @@ public struct MentionHomeHeader: View {
         Button(Icon(.notification3))
         .shape(.circle)
         .label(String(localized: "notifications.title"))
-        .onPress { router.push("/notifications") }
+        .onPress(navigate("/notifications"))
       },
     )
     .inPage()
