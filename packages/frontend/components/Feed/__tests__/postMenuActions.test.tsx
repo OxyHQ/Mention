@@ -4,6 +4,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { buildPostMenuActions, type PostMenuDeps, type PostMenuParams } from '../postMenuActions';
 import { presentSheet } from '@/utils/sheet';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import TestRenderer, { act } from 'react-test-renderer';
 
 /**
  * Which actions the ⋯ menu offers, and for whom. The menu is built on press
@@ -64,6 +65,20 @@ jest.mock('@/services/lanesService', () => ({
   },
 }));
 const mockReport = { reportPost: jest.fn(async () => true) };
+// Jest cannot run `import()`: each lazy sheet draws a stand-in that keeps the props it was handed.
+let mockReportModalProps:
+  | { onClose: () => void; onSubmit: (categories: string[], details: string) => Promise<void> }
+  | undefined;
+jest.mock('react', () => {
+  const R = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...R,
+    lazy: () => (props: NonNullable<typeof mockReportModalProps>) => {
+      mockReportModalProps = props;
+      return null;
+    },
+  };
+});
 jest.mock('@/services/reportService', () => ({
   get reportService() {
     return mockReport;
@@ -416,6 +431,27 @@ describe('what the actions do', () => {
       expect(presentSheetMock).toHaveBeenCalledTimes(1);
       expect(presentSheetMock.mock.calls[0][0](surface)).toBeTruthy();
     }
+  });
+
+  it('reports the post from the report sheet, and says when it failed', async () => {
+    mockReportModalProps = undefined;
+    presentSheetMock.mockClear();
+    find(build({ viewPost: makePost() }), 'postActions.reportPost').onPress();
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    await act(async () => {
+      renderer = TestRenderer.create(presentSheetMock.mock.calls[0][0](surface));
+    });
+    const sheet = mockReportModalProps as NonNullable<typeof mockReportModalProps>;
+    expect(sheet).toBeDefined();
+    await sheet.onSubmit(['spam'], 'details');
+    expect(mockReport.reportPost).toHaveBeenCalledWith('p1', ['spam'], 'details');
+    expect(mockToast).toHaveBeenCalledWith('postActions.thankYouReport', { type: 'success' });
+    mockReport.reportPost.mockResolvedValueOnce(false);
+    await sheet.onSubmit(['spam'], '');
+    expect(mockToast).toHaveBeenCalledWith('postActions.failedToSubmitReport', { type: 'error' });
+    sheet.onClose();
+    expect(surface.dismiss).toHaveBeenCalledTimes(1);
+    act(() => renderer?.unmount());
   });
 
   it('routes edit to the composer', () => {
