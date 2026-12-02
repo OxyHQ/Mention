@@ -10,16 +10,30 @@ import { authenticatedClient } from '@/utils/api';
 import { presentCancelableSheet } from '@/utils/sheet';
 import { confirmDialog } from '@/utils/alerts';
 import { catalogText, catalogTranslationMock } from '@/test-support/catalog';
+import { Link } from '@/lib/navigation/router';
+import mockSpanish from '@/locales/es.json';
 import PostActions from '../../PostActions';
 import { BoostAction } from '../BoostAction';
 import BoostSheet from '../BoostSheet';
 import type { BoostDetails, PromotionAmount } from '@/types/boost';
 
-jest.mock('react-i18next', () =>
-  jest
-    .requireActual<typeof import('@/test-support/catalog')>('@/test-support/catalog')
-    .catalogTranslationMock(),
-);
+let mockLanguage: 'en' | 'es' = 'en';
+jest.mock('react-i18next', () => {
+  const catalog =
+    jest.requireActual<typeof import('@/test-support/catalog')>('@/test-support/catalog');
+  const t = (key: string, values?: Record<string, unknown>) => {
+    const spanish: Record<string, string> = {
+      'promotion.declaration': mockSpanish.promotion.declaration,
+      'promotion.immediateStart': mockSpanish.promotion.immediateStart,
+      'promotion.termsLink': mockSpanish.promotion.termsLink,
+    };
+    const own = mockLanguage === 'es' ? spanish[key] : undefined;
+    return own
+      ? own.replace('{{terms}}', String(values?.terms ?? ''))
+      : catalog.catalogText(key, values);
+  };
+  return { useTranslation: () => ({ t, i18n: { language: mockLanguage } }) };
+});
 jest.mock('@/hooks/useVoteStyle', () => ({ useVoteStyle: () => 'heart' }));
 jest.mock('@/utils/api', () => ({
   authenticatedClient: { get: jest.fn(), post: jest.fn() },
@@ -84,6 +98,7 @@ const actions = () =>
   );
 
 beforeEach(() => {
+  mockLanguage = 'en';
   get.mockReset().mockImplementation(async (url) => {
     if (url === `${endpoint}/checkout`) return { data: review };
     throw new Error(`Unexpected GET ${url}`);
@@ -166,9 +181,13 @@ async function enterAmount(value: string) {
   await act(async () => renderer.root.findAllByType(TextFieldInput)[0].props.onChangeText(value));
 }
 
+const immediateStartCopy = () =>
+  catalogText('promotion.immediateStart', { terms: catalogText('promotion.termsLink') });
+
 function checkbox(key: string) {
+  const text = key === 'promotion.immediateStart' ? immediateStartCopy() : catalogText(key);
   const found = renderer.root
-    .findAll((element) => element.props.label === catalogText(key))
+    .findAll((element) => (element.props.label ?? element.props.accessibilityLabel) === text)
     .find((element) => typeof element.props.onCheckedChange === 'function');
   if (!found) throw new Error(`Missing checkbox ${key}`);
   return found;
@@ -204,6 +223,57 @@ it('shows payer identities in server order with cursor pagination and no duplica
   expect(payerNames()).toEqual(['Ana', '@bruno']);
   expect(button('promotion.moreBoosters')).toBeUndefined();
 });
+
+it.each([
+  [
+    'en',
+    'Terms',
+    'I accept the Terms and want the boost to start now; I understand that, once it has been applied, I lose the right to withdraw.',
+  ],
+  [
+    'es',
+    'Términos',
+    'Acepto los Términos y quiero que el impulso empiece ya; sé que, una vez aplicado, pierdo el derecho a desistir.',
+  ],
+] as const)(
+  'renders the approved %s consent copy with an inline Terms link to A6 Boost',
+  async (language, word, copy) => {
+    mockLanguage = language;
+    await renderSheet();
+    const consent = renderer.root.findByProps({ accessibilityLabel: copy });
+    const [termsLink, ...others] = renderer.root.findAllByType(Link);
+    const [beforeTerms, , afterTerms] = termsLink.parent?.props.children ?? [];
+
+    expect(others).toHaveLength(0);
+    expect(consent.props.checked).toBe(false);
+    expect(consent.props.onCheckedChange).toEqual(expect.any(Function));
+    expect(consent.findAllByType(Link)).toHaveLength(0);
+    expect(termsLink.props.children).toBe(word);
+    expect(`${beforeTerms}${word}${afterTerms}`).toBe(copy);
+    expect(termsLink.props.href).toBe(
+      'https://oxy.so/transparency/legal/terms/#section-24-heading-6',
+    );
+    expect(termsLink.props.target).toBe('_blank');
+    expect(termsLink.props.rel).toBe('noopener noreferrer');
+    expect(
+      termsLink.findAllByProps({ href: termsLink.props.href }).map((node) => ({
+        role: node.props.role ?? node.props.accessibilityRole,
+        interactive: typeof (node.props.onClick ?? node.props.onPress) === 'function',
+      })),
+    ).toContainEqual({ role: 'link', interactive: true });
+    const boxes = renderer.root.findAll(
+      (node) => typeof node.props.onCheckedChange === 'function' && node.props.checked === false,
+    );
+    expect(new Set(boxes.map((box) => box.props.onCheckedChange)).size).toBe(2);
+    const political = boxes.find((box) => box.props.label);
+    if (!political) throw new Error('Missing political checkbox');
+    expect(political.props.checked).toBe(false);
+    expect(political.props.label).toBe(
+      language === 'es' ? mockSpanish.promotion.declaration : catalogText('promotion.declaration'),
+    );
+    expect(political.props.accessibilityLabel).not.toBe(copy);
+  },
+);
 
 it('requires a valid amount and both unchecked declarations before initiating checkout', async () => {
   post.mockRejectedValueOnce({ status: 503, code: 'payment_unavailable' });
