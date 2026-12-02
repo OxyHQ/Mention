@@ -54,9 +54,16 @@ public struct ProfileScreen: View {
   var onAsk: (String) -> Void = { _ in }
   /// Share the profile's address.
   var onShare: (String) -> Void = { _ in }
+  /// Copy the profile's address (the host's clipboard); none draws no Copy link row.
+  var onCopyLink: ((String) -> Void)? = none
   /// Open a place a card names (`/feeds/:id`, `/lists/:id`, `/starter-packs/:id`, `/@handle`), a
   /// web path the host maps to its route. None: the same place on mention.org.
   var onPlace: ((String) -> Void)? = none
+  /// The top bar's actions after Ask Alia (the web's bell and Allo message, with a session).
+  var headerActions: ((ProfileUser) -> View)? = none
+  /// The header's "…" menu for `account`, drawn by a host with the reader's session; none draws
+  /// `ProfileMenu`, whose account rows ask to sign in.
+  var moreMenu: ((ProfileUser) -> View)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -84,6 +91,25 @@ public struct ProfileScreen: View {
   /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
     "https://mention.org/@\(user?.username ?? profileHandleKey(username))"
+  }
+
+  /// The header's "…" menu: the host's (with the reader's session), else `ProfileMenu`. This
+  /// build has no reader of its own, so the profile is never the reader's.
+  func headerMenu(_ account: ProfileUser) -> View {
+    if let host = moreMenu {
+      host(account)
+    } else {
+      ProfileMenu(
+        account: account,
+        shareUrl: profileWebURL(),
+        onShare: onShare,
+        onCopyLink: onCopyLink,
+        onAbout: onAbout ??
+          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+        onSignIn: onSignIn,
+        onOpenURL: { href in if let url = URL(string: href) { openURL(url) } },
+      )
+    }
   }
 
   func isPrivate() -> Bool { design?.privacy?.profileVisibility == "private" }
@@ -301,6 +327,7 @@ public struct ProfileScreen: View {
           ProfileSummary(
             user: account,
             design: design,
+            menu: headerMenu(account),
             onConnections: onConnections,
             // The about screen: the host's route, else the same page on mention.org.
             onAbout: onAbout ??
@@ -325,7 +352,11 @@ public struct ProfileScreen: View {
         // (`app/(app)/[username]/<tab>`): the list is the tab's.
         .id("list:\(active())")
       } else if load == .notFound {
-        ProfileUnavailable(notFound: true, onRetry: { Task { await readProfile() } })
+        ProfileUnavailable(
+          notFound: true,
+          onRetry: { Task { await readProfile() } },
+          onBack: onBack,
+        )
       } else if load == .failed {
         ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
       } else {
@@ -349,8 +380,9 @@ public struct ProfileScreen: View {
         .titleReveal(.onDock)
         .onBack { onBack() }
         .toolbar {
-          // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
-          // group of open on its home instance (a federated account) and share.
+          // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account,
+          // then the host's own (the web's bell and Allo message, with the reader's session). Share,
+          // copy link and "View on <instance>" moved into the header's "…" menu.
           if let account = user {
             Button(Icon(.sparkling))
             .label(
@@ -361,28 +393,7 @@ public struct ProfileScreen: View {
               ),
             )
             .onPress { onAsk(account.username) }
-            ButtonGroup {
-              if let actor = account.federation?.actorUri {
-                Button(Icon(.externalLink))
-                .label(
-                  String(
-                    localized: "profile.actions.openOnInstance",
-                    args: ["handle": account.username],
-                    defaultValue: "Open @{handle} on their home instance",
-                  ),
-                )
-                .onPress { if let url = URL(string: actor) { openURL(url) } }
-              }
-              Button(Icon(.upload2))
-              .label(
-                String(
-                  localized: "profile.actions.share",
-                  args: ["handle": account.username],
-                  defaultValue: "Share @{handle}'s profile",
-                ),
-              )
-              .onPress { onShare(profileWebURL()) }
-            }
+            if let actions = headerActions { actions(account) }
           }
         },
     )
@@ -444,6 +455,8 @@ struct ProfileListCell: View {
 struct ProfileSummary: View {
   let user: ProfileUser
   var design: ProfileDesign? = none
+  /// The header's "…" menu.
+  var menu: View? = none
   var onConnections: (ConnectionList) -> Void = { _ in }
   var onAbout: (() -> Void)? = none
   var onSignIn: () -> Void = {}
@@ -470,6 +483,7 @@ struct ProfileSummary: View {
           isOwnProfile: false,
           // Signed out, React Native draws no follow (the header's sign-in banner asks instead).
           hasAccount: true,
+          moreMenu: menu,
         )
         .padding(.horizontal, .lg)
         ProfileContent(
@@ -493,11 +507,15 @@ struct ProfileSummary: View {
   }
 }
 
-/// No profile to show (`ProfileUnavailable`): not found, or the read failed (a retry, never "not
-/// found" for an outage).
+/// No profile to show (`ProfileUnavailable`): not found (with Go Back), or the read failed (a
+/// retry, never "not found" for an outage). The web's draws Mention's illustrations (`notFound`,
+/// `offline`) above the words; a pure view has no illustration set yet. Its buttons are the empty
+/// state's (`EmptyState`'s action and retry), in the default style.
 public struct ProfileUnavailable: View {
   let notFound: Bool
   var onRetry: () -> Void = {}
+  /// Go Back from "not found"; none draws no button.
+  var onBack: (() -> Void)? = none
 
   var body: some View {
     VStack(alignment: .center, spacing: .md) {
@@ -512,6 +530,9 @@ public struct ProfileUnavailable: View {
           ),
         )
         .foregroundStyle(.muted)
+        if let back = onBack {
+          Button(String(localized: "common.goBack", defaultValue: "Go Back")).onPress { back() }
+        }
       } else {
         Text(String(localized: "common.error", defaultValue: "Something went wrong"))
         .font(.lg)
@@ -523,10 +544,7 @@ public struct ProfileUnavailable: View {
           ),
         )
         .foregroundStyle(.muted)
-        Button(String(localized: "common.retry", defaultValue: "Try again"))
-        .style(.subtle)
-        .tint(.neutral)
-        .onPress { onRetry() }
+        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { onRetry() }
       }
     }
     .padding(.horizontal, .lg)

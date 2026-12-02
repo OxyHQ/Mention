@@ -1,11 +1,11 @@
 // A person's profile header (`components/Profile/ProfileHeader.tsx`), as a pure view: the same file
 // on the web and on Android. The 90 avatar overlaps the banner on the left, cut out of it by a ring
 // in the surface fill, and it shrinks as the profile scrolls. The controls sit on the right: Edit
-// profile, Analytics and Settings on the reader's own profile; on another's, the poke, the
-// interaction actions and the follow.
+// profile, Analytics, Settings and the "…" menu on the reader's own profile; on another's, the
+// follow and the "…" menu (#2325 moved the poke into that menu).
 //
-// The screen gives it values and actions, not hooks: whether the account is live, whether the
-// reader has poked, and the follow button (Mention's `FollowButton`) as a view.
+// The screen gives it values and actions, not hooks: whether the account is live, the follow
+// button (Mention's `FollowButton`) and the menu as views.
 
 /// The banner band's height (`PROFILE_BANNER_HEIGHT`).
 public let PROFILE_BANNER_HEIGHT = 170.0
@@ -88,19 +88,19 @@ public struct ProfileHeader: View {
   var isSelf: Bool = false
   /// There is an account to act on (`profileId`).
   var hasAccount: Bool = true
-  /// Not a federated account: a poke reaches it.
-  var canPoke: Bool = false
-  var poked: Bool = false
-  var pokeLoading: Bool = false
-  var onPoke: () -> Void = {}
   var onEditProfile: () -> Void = {}
   var onInsights: () -> Void = {}
   var onSettings: () -> Void = {}
   var onAvatarPress: (() -> Void)? = none
-  /// The bell and the message, in the poke's group (`interactionActions`).
-  var interactionActions: View? = none
   /// The follow button (`FollowButtonComponent`).
   var followButton: View? = none
+  /// The "…" button with the profile's menu (`moreAction`): last in the owner's group, after the
+  /// follow on another's profile.
+  var moreMenu: View? = none
+  /// Another's profile: the host's own controls for `account` in place of the follow (the web's,
+  /// drawn with the reader's session); the menu follows them.
+  var controls: ((ProfileUser) -> View)? = none
+  var account: ProfileUser? = none
   /// The live presence dot at the avatar's corner (`PresenceIndicator`), another's profile only.
   var presence: View? = none
   /// While the account is live, its live avatar (`LiveAvatar`, 90 with its ring) in place of the
@@ -144,27 +144,20 @@ public struct ProfileHeader: View {
             ButtonGroup {
               Button(Icon(.lineChart)).label("Analytics").onPress { onInsights() }
               Button(Icon(.settings)).label("Settings").onPress { onSettings() }
+              if let more = moreMenu { more }
             }
             .testID("profile-owner-actions")
           }
           .wrap()
           .justify(.end)
-        } else if hasAccount {
+        } else {
           HStack(alignment: .center, spacing: .sm) {
-            if canPoke || interactionActions != none {
-              ButtonGroup {
-                if canPoke {
-                  Button(Icon(.hand))
-                  .disabled(pokeLoading)
-                  .pressed(poked)
-                  .label(poked ? "Unpoke" : "Poke")
-                  .onPress { onPoke() }
-                }
-                if let actions = interactionActions { actions }
-              }
-              .testID("profile-interaction-actions")
+            if let own = controls, let shown = account {
+              own(shown)
+            } else if hasAccount {
+              if let follow = followButton { follow }
             }
-            if let follow = followButton { follow }
+            if let more = moreMenu { more }
           }
           .wrap()
           .justify(.end)
@@ -174,6 +167,6 @@ public struct ProfileHeader: View {
       .margin(.leading, .md)
     }
     .justify(.between)
-    .margin(.bottom, "10")
+    .margin(.bottom, "6")
   }
 }
