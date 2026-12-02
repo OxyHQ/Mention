@@ -274,6 +274,8 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "plusTerms": "Mention Plus koşulları",
+      "paidServicesTerms": "Oxy ücretli hizmet koşulları",
       "immediateStart": "Mention’dan Plus’ı şimdi başlatmasını istiyorum. 14 gün içinde cayarsam hizmeti kullandığım günler için ödeme yapacağımı ve hizmet bu süre içinde tamamen sunulursa cayma hakkımı kaybedeceğimi anlıyorum.",
       "taxInclusiveSuffix": {
         "month": "/ ay, vergiler dahil",

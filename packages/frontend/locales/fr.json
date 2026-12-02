@@ -274,6 +274,8 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "plusTerms": "Conditions de Mention Plus",
+      "paidServicesTerms": "Conditions des services payants d’Oxy",
       "immediateStart": "Je demande à Mention d’activer Plus maintenant. Je comprends que si je me rétracte dans les 14 jours, je paierai les jours déjà utilisés, et que je perdrais mon droit de rétractation si le service était entièrement fourni dans ce délai.",
       "taxInclusiveSuffix": {
         "month": "/ mois, taxes incluses",

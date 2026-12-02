@@ -274,6 +274,8 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "plusTerms": "Mention Plus की शर्तें",
+      "paidServicesTerms": "Oxy की सशुल्क सेवाओं की शर्तें",
       "immediateStart": "मैं Mention से Plus अभी शुरू करने का अनुरोध करता हूँ। मैं समझता हूँ कि अगर मैं 14 दिनों के भीतर अनुबंध से हटता हूँ, तो उपयोग किए गए दिनों के लिए भुगतान करूँगा, और अगर उस अवधि में सेवा पूरी तरह प्रदान कर दी गई तो अनुबंध से हटने का अपना अधिकार खो दूँगा।",
       "taxInclusiveSuffix": {
         "month": "/ माह, कर सहित",

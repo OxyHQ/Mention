@@ -274,6 +274,8 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "plusTerms": "Mention Plus terms",
+      "paidServicesTerms": "Oxy paid services terms",
       "immediateStart": "I ask Mention to start Plus now. I understand that if I withdraw within 14 days I pay for the days already used, and that I would lose my right of withdrawal if the service were fully provided within that time.",
       "taxInclusiveSuffix": {
         "month": "/ month, tax included",

@@ -16,7 +16,9 @@ import {
   sheetSourceFromUrl,
   type SheetPreparedCheckout,
 } from '@peable.to/sdk/checkout/ui';
+import { MENTION_PLUS_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
+import { Link } from '@/lib/navigation/router';
 import { loadPlusCheckoutRuntime } from '@/lib/payments/loadPlusCheckoutRuntime';
 import type { getPlusCheckoutReview } from '@/lib/payments/plusBilling';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -284,6 +286,26 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     style: 'currency',
     currency: price.currency,
   }).format(plusPriceMajorUnits(price));
+  const termsLinks = (
+    <View className="gap-1">
+      <Link
+        href={MENTION_PLUS_TERMS_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline"
+      >
+        {t('plus.payment.plusTerms')}
+      </Link>
+      <Link
+        href={OXY_PAID_SERVICES_TERMS_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline"
+      >
+        {t('plus.payment.paidServicesTerms')}
+      </Link>
+    </View>
+  );
   return (
     <PeableSheetCheckout
       preparation={{
@@ -318,13 +340,16 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
         ...(!canUsePrivateApi
           ? {
               renderAdditionalDetails: () => (
-                <Button
-                  onPress={() => {
-                    void signIn();
-                  }}
-                >
-                  {t('plus.payment.signIn')}
-                </Button>
+                <View className="gap-3">
+                  {termsLinks}
+                  <Button
+                    onPress={() => {
+                      void signIn();
+                    }}
+                  >
+                    {t('plus.payment.signIn')}
+                  </Button>
+                </View>
               ),
             }
           : {
@@ -345,6 +370,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
                       {t(checkoutReview.isError ? 'plus.payment.notReady' : 'common.loading')}
                     </Text>
                   )}
+                  {termsLinks}
                   {review && (
                     <Checkbox
                       label={t('plus.payment.immediateStart')}

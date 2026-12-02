@@ -4,6 +4,7 @@ import { Linking, Platform } from 'react-native';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
 import type { PeableSheetCheckout, SheetCheckoutDetails } from '@peable.to/sdk/checkout/ui';
 import { PlusPaymentSheet } from '../PlusPaymentSheet';
+import { Link } from '@/lib/navigation/router';
 import type { PlusOffer } from '@/lib/payments/plusCheckout';
 
 let mockProps: ComponentProps<typeof PeableSheetCheckout> | undefined;
@@ -220,6 +221,10 @@ it('opens the canonical item and subscription review immediately without creatin
   });
   expect(preparation().canContinue).toBe(false);
   expect(renderer.root.findByType(Checkbox).props.checked).toBe(false);
+  expect(renderer.root.findAllByType(Link).map((link) => link.props.href)).toEqual([
+    'https://oxy.so/transparency/legal/terms/#section-24-heading-5',
+    'https://oxy.so/transparency/legal/terms/#section-12',
+  ]);
   await expect(prepare()).rejects.toThrow('plus.payment.failed');
   expect(renderer.root.findAllByType('button')).toHaveLength(0);
   expect(mockAccess).not.toHaveBeenCalled();
