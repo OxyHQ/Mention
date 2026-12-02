@@ -14,7 +14,6 @@ import { DuplicateReportError, createReport } from '../services/moderation/Repor
 import { viewerOperatesAccount } from '../services/accounts/operatedAccountAccess';
 import { callerAccountAccess } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
-import { pauseBoostForReportedPost } from '../services/monetization/promotion/boostPot';
 
 const router = Router();
 
@@ -199,13 +198,6 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       categories,
       details,
     });
-
-    // A report against a promoted post pauses its promotion while it is looked at.
-    if (reportedType === 'post') {
-      await pauseBoostForReportedPost(reportedId).catch((error) => {
-        logger.warn("Failed to pause a reported post's promotion", { error });
-      });
-    }
 
     logger.info('Report created', {
       type: reportedType,
