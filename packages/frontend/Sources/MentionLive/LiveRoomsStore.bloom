@@ -72,7 +72,7 @@ public final class LiveRoomsStore {
   public func startPolling() -> Int {
     let lease = nextLeaseId
     nextLeaseId += 1
-    pollLeases.append(lease)
+    pollLeases = pollLeases + [lease]
     if poll != none { return lease }
     _ = Task.run { _ in await self.fetchLiveRooms() }
     poll = Task.run {
