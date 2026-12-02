@@ -38,28 +38,19 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-async function expectPinnedPaint(control: Locator) {
+async function expectPinnedPaint(control: Locator, fill: Locator) {
   await expect(control).toBeVisible();
+  await expect(fill).toHaveCSS('opacity', '1');
   const geometry = await control.evaluate((node) => {
-    let element: HTMLElement | null = node as HTMLElement;
-    let hasOpaqueBackground = false;
-    while (element) {
-      const style = getComputedStyle(element);
-      if (style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent') {
-        hasOpaqueBackground = true;
-      }
-      if (style.position === 'sticky') {
-        const box = node.getBoundingClientRect();
-        return { hasOpaqueBackground, top: box.top, bottom: box.bottom };
-      }
-      element = element.parentElement;
-    }
-    return null;
+    const sticky = node.closest('[data-testid="search-sticky-tabs"]');
+    if (!sticky || getComputedStyle(sticky).position !== 'sticky') return null;
+    const { top, bottom } = node.getBoundingClientRect();
+    return { top, bottom };
   });
   expect(geometry).not.toBeNull();
   expect(geometry?.top).toBeGreaterThanOrEqual(0);
   expect(geometry?.bottom).toBeLessThan(220);
-  expect(geometry?.hasOpaqueBackground).toBe(true);
+  await expect(fill).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 }
 
 async function expectSearchFieldAboveTabs(field: Locator, tabs: Locator) {
@@ -97,8 +88,7 @@ for (const width of [390, 1440]) {
         .toBeGreaterThan(1600);
       await page.evaluate(() => window.scrollTo(0, 700));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
-      await expectPinnedPaint(tabs);
-      await expect(tabsFill).toHaveCSS('opacity', '1');
+      await expectPinnedPaint(tabs, tabsFill);
       const titleFill = page.getByTestId('search-page-header-docked-fill');
       const titleFillColor = await titleFill.evaluate(
         (node) => getComputedStyle(node).backgroundColor,
@@ -206,7 +196,7 @@ test('search header stays painted within the Deck column', async ({ page, candid
     element.scrollTop = 700;
   });
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(500);
-  await expectPinnedPaint(tabs);
+  await expectPinnedPaint(tabs, column.getByTestId('search-tabs-dock-fill'));
   await expectSearchFieldAboveTabs(search, tabs);
   await tabs.getByRole('tab', { name: 'Users', exact: true }).click();
   await expect(tabs.getByRole('tab', { name: 'Users', exact: true })).toHaveAttribute(

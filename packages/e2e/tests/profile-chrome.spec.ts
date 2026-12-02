@@ -330,6 +330,9 @@ test('old federated profile links open the verified move destination', async ({
       },
     }),
   );
+  await page.route(`**/profile/connections/${oldId}/followers**`, (route) =>
+    route.fulfill({ json: { items: [], hasMore: false } }),
+  );
   await page.goto(`/@${old}/followers`);
   await expect(page).toHaveURL((url) => url.pathname === `/@${destination}`);
   await expect(page.getByRole('heading', { name: 'Current profile', exact: true })).toBeVisible();
