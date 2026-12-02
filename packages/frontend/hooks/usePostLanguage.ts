@@ -146,10 +146,10 @@ export function usePostLanguage(
           );
           return;
         }
-        patch({ selectedTag: null, isTranslating: false });
+        patch({ selectedTag: undefined, isTranslating: false });
         toast(t('translation.failed'), { type: 'error' });
       } catch (error: unknown) {
-        patch({ selectedTag: null, isTranslating: false });
+        patch({ selectedTag: undefined, isTranslating: false });
         const status = (error as { response?: { status?: number } })?.response?.status;
         toast(t(status === 429 ? 'translation.rateLimited' : 'translation.failed'), {
           type: 'error',
@@ -162,7 +162,7 @@ export function usePostLanguage(
   const selectLanguage = useCallback(
     (tag: string) => {
       if (tag === servedTag) {
-        patchPostTranslation(postId, () => ({ selectedTag: null }));
+        patchPostTranslation(postId, () => ({ selectedTag: undefined }));
         return;
       }
       patchPostTranslation(postId, () => ({ selectedTag: tag }));
@@ -176,8 +176,8 @@ export function usePostLanguage(
   );
 
   const toggleReaderTranslation = useCallback(() => {
-    if (selectedTag !== null) {
-      patchPostTranslation(postId, () => ({ selectedTag: null }));
+    if (selectedTag !== undefined) {
+      patchPostTranslation(postId, () => ({ selectedTag: undefined }));
       return;
     }
     const target = resolveTranslateTarget(options, readerLanguages);
@@ -194,14 +194,14 @@ export function usePostLanguage(
 
   const activeTag = selectedTag ?? servedTag;
   const activeOption = activeTag ? options.find((option) => option.tag === activeTag) : undefined;
-  const displayText = selectedTag !== null ? (activeOption?.text ?? null) : null;
+  const displayText = selectedTag !== undefined ? (activeOption?.text ?? null) : null;
 
   return {
     options,
     activeTag,
     displayText,
     isTranslating,
-    isTranslated: selectedTag !== null && activeOption?.source === 'machine',
+    isTranslated: selectedTag !== undefined && activeOption?.source === 'machine',
     canTranslate,
     selectLanguage,
     toggleReaderTranslation,
