@@ -1,0 +1,338 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { DEFAULT_FEED_SETTINGS, useFeedSettings, type FeedSettings } from "@/hooks/useFeedSettings"
+import { confirmDialog } from "@/utils/alerts"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useTranslation } from "react-i18next"
+
+private let PRESETS: [String: { name: String, settings: Partial<FeedSettings> }] = [
+  "mostRecent": {
+    name: "Most Recent",
+    settings: {
+      diversity: { enabled: false, sameAuthorPenalty: 1, sameTopicPenalty: 1 },
+      recency: { halfLifeHours: 72, maxAgeHours: 336 },
+      quality: { boostHighQuality: false },
+    },
+  },
+  "mostEngaged": {
+    name: "Most Engaged",
+    settings: {
+      diversity: { enabled: true, sameAuthorPenalty: 0.98, sameTopicPenalty: 0.98 },
+      recency: { halfLifeHours: 12, maxAgeHours: 168 },
+      quality: { boostHighQuality: true },
+    },
+  },
+  "balanced": { name: "Balanced", settings: DEFAULT_FEED_SETTINGS },
+  "diverse": {
+    name: "Diverse",
+    settings: {
+      diversity: { enabled: true, sameAuthorPenalty: 0.85, sameTopicPenalty: 0.8 },
+      recency: { halfLifeHours: 24, maxAgeHours: 168 },
+      quality: { boostHighQuality: true },
+    },
+  },
+]
+
+/// The presets in the order the page lists them.
+private let PRESET_KEYS = ["mostRecent", "mostEngaged", "balanced", "diverse"]
+
+public struct FeedSettingsScreen: View {
+  let { t } = useTranslation()
+
+  let { isAuthenticated } = useAuth()
+
+  // Server state is the only state — every control below writes straight
+  // through, so there is no draft to reconcile and no save button.
+  let { settings, isLoading, isSaving, preview, save } = useFeedSettings()
+
+  // Merge a partial change onto the current settings.
+  func merged(_ updates: Partial<FeedSettings>) -> FeedSettings {
+    ({
+      ..settings,
+      ..updates,
+      following: { ..settings.following, ..(updates.following ?? {}) },
+      diversity: { ..settings.diversity, ..(updates.diversity ?? {}) },
+      recency: { ..settings.recency, ..(updates.recency ?? {}) },
+      quality: { ..settings.quality, ..(updates.quality ?? {}) },
+    })
+  }
+
+  // A discrete control (toggle, preset) — persist immediately.
+  func commit(_ updates: Partial<FeedSettings>) { save(merged(updates)) }
+
+  // A slider mid-drag. `onValueChange` fires every frame, so showing the value
+  // and persisting it are separate: this only moves the displayed value, and the
+  // matching `onSlidingComplete` persists once on release.
+  func previewChange(_ updates: Partial<FeedSettings>) { preview(merged(updates)) }
+
+  func applyPreset(_ presetKey: String) {
+    guard let preset = PRESETS[presetKey] else { return }
+    save(
+      {
+        ..DEFAULT_FEED_SETTINGS,
+        ..preset.settings,
+        following: settings.following,
+        diversity: { ..DEFAULT_FEED_SETTINGS.diversity, ..(preset.settings.diversity ?? {}) },
+        recency: { ..DEFAULT_FEED_SETTINGS.recency, ..(preset.settings.recency ?? {}) },
+        quality: { ..DEFAULT_FEED_SETTINGS.quality, ..(preset.settings.quality ?? {}) },
+      },
+    )
+  }
+
+  func resetToDefaults() async throws {
+    let confirmed = try await confirmDialog(
+      title: t("settings.feed.resetToDefaults"),
+      message: t("settings.feed.resetToDefaultsMessage"),
+      okText: t("common.reset"),
+      cancelText: t("common.cancel"),
+      destructive: true,
+    )
+    if confirmed { save(DEFAULT_FEED_SETTINGS) }
+  }
+
+  var body: some View {
+    if !isAuthenticated {
+      VStack {
+        SignInEmptyState(
+          illustration: "discovery",
+          label: t("settings.feed.signInRequired", defaultValue: "Sign in to customize your feed"),
+          description: t(
+            "settings.feed.signInRequiredDesc",
+            defaultValue: "Tune the algorithm, diversity, and recency to your taste.",
+          ),
+        )
+      }
+      .spacing("lg")
+    } else if isLoading {
+      VStack { SettingsSkeleton() }.spacing("lg")
+    } else {
+      VStack {
+        if isSaving { Loading().style("inline").size("sm") }
+        VStack {
+          SettingsSection(
+            t("settings.feed.following.title"),
+            GroupedSection(
+              GroupedSectionItem(t("settings.feed.following.order"))
+                .wrapControl()
+                .description(t("settings.feed.following.description"))
+                .trailing(
+                  SettingsSelect(
+                    t("settings.feed.following.order"),
+                    Binding(
+                      get: settings.following.sort,
+                      set: { sort in commit({ following: { sort: sort } }) },
+                    ),
+                    [
+                      { value: "chronological", label: t("settings.feed.following.chronological") },
+                      { value: "relevance", label: t("settings.feed.following.relevance") },
+                    ],
+                  ),
+                ),
+            ),
+          )
+          // Presets
+          SettingsSection(
+            t("settings.feed.presets.title"),
+            GroupedSection(
+              PRESET_KEYS.map {
+                key in
+                (GroupedSectionItem((PRESETS[key]?.name ?? key))
+                  .wrapControl()
+                  .description(t("settings.feed.presets.\(key)Desc"))
+                  .trailing(
+                    Button(Text(t("common.open", defaultValue: "Open")))
+                      .size("sm")
+                      .style("subtle")
+                      .tint("neutral")
+                      .onPress { applyPreset(key) }
+                      .label((PRESETS[key]?.name ?? key)),
+                  )
+                  .id(key))
+              },
+            ),
+          )
+          // Diversity
+          SettingsSection(
+            t("settings.feed.diversity.title"),
+            GroupedSection(
+              GroupedSectionItem(t("settings.feed.diversity.enabled"))
+                .wrapControl()
+                .description(t("settings.feed.diversity.enabledDesc"))
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: settings.diversity.enabled,
+                      set: {
+                        value in
+                        commit({ diversity: { ..settings.diversity, enabled: value } })
+                      },
+                    ),
+                  ).label(t("settings.feed.diversity.enabled")),
+                ),
+            ),
+          )
+          if settings.diversity.enabled {
+            VStack {
+              VStack {
+                Slider(
+                  Binding(
+                    get: settings.diversity.sameAuthorPenalty,
+                    set: {
+                      value in
+                      previewChange(
+                        { diversity: { ..settings.diversity, sameAuthorPenalty: value } },
+                      )
+                    },
+                  ),
+                  t("settings.feed.diversity.sameAuthorPenalty"),
+                )
+                .onCommit {
+                  value: Float in
+                  commit({ diversity: { ..settings.diversity, sameAuthorPenalty: value } })
+                }
+                .bounds(0.5, 1)
+                .step(0.01)
+                .valueFormat { v in v.toFixed(2) }
+                RawText(t("settings.feed.diversity.sameAuthorPenaltyDesc"))
+                .font("xs")
+                .leading("16px")
+                .margin("top", "xs")
+                .foreground("muted")
+              }
+              VStack {
+                Slider(
+                  Binding(
+                    get: settings.diversity.sameTopicPenalty,
+                    set: {
+                      value in
+                      previewChange(
+                        { diversity: { ..settings.diversity, sameTopicPenalty: value } },
+                      )
+                    },
+                  ),
+                  t("settings.feed.diversity.sameTopicPenalty"),
+                )
+                .onCommit {
+                  value: Float in
+                  commit({ diversity: { ..settings.diversity, sameTopicPenalty: value } })
+                }
+                .bounds(0.5, 1)
+                .step(0.01)
+                .valueFormat { v in v.toFixed(2) }
+                RawText(t("settings.feed.diversity.sameTopicPenaltyDesc"))
+                .font("xs")
+                .leading("16px")
+                .margin("top", "xs")
+                .foreground("muted")
+              }
+            }
+            .padding("vertical", "md")
+            .spacing("lg")
+          }
+          // Recency
+          SettingsSection(
+            t("settings.feed.recency.title"),
+            GroupedSection(
+              VStack {
+                VStack {
+                  Slider(
+                    Binding(
+                      get: settings.recency.halfLifeHours,
+                      set: {
+                        value in
+                        previewChange(
+                          { recency: { ..settings.recency, halfLifeHours: value.rounded() } },
+                        )
+                      },
+                    ),
+                    t("settings.feed.recency.halfLifeHours"),
+                  )
+                  .onCommit {
+                    value: Float in
+                    commit({ recency: { ..settings.recency, halfLifeHours: value.rounded() } })
+                  }
+                  .bounds(6, 72)
+                  .step(1)
+                  .valueFormat { v: Float in "\(v.rounded()) \(t("settings.feed.recency.hours"))" }
+                  RawText(t("settings.feed.recency.halfLifeHoursDesc"))
+                  .font("xs")
+                  .leading("16px")
+                  .margin("top", "xs")
+                  .foreground("muted")
+                }
+                VStack {
+                  Slider(
+                    Binding(
+                      get: settings.recency.maxAgeHours,
+                      set: {
+                        value in
+                        previewChange(
+                          { recency: { ..settings.recency, maxAgeHours: value.rounded() } },
+                        )
+                      },
+                    ),
+                    t("settings.feed.recency.maxAgeHours"),
+                  )
+                  .onCommit {
+                    value: Float in
+                    commit({ recency: { ..settings.recency, maxAgeHours: value.rounded() } })
+                  }
+                  .bounds(24, 336)
+                  .step(24)
+                  .valueFormat {
+                    v: Float in
+                    "\((v / 24).rounded()) \(t("settings.feed.recency.days"))"
+                  }
+                  RawText(t("settings.feed.recency.maxAgeHoursDesc"))
+                  .font("xs")
+                  .leading("16px")
+                  .margin("top", "xs")
+                  .foreground("muted")
+                }
+              }
+                .padding("vertical", "md")
+                .spacing("lg"),
+            ),
+          )
+          // Quality
+          SettingsSection(
+            t("settings.feed.quality.title"),
+            GroupedSection(
+              GroupedSectionItem(t("settings.feed.quality.boostHighQuality"))
+                .wrapControl()
+                .description(t("settings.feed.quality.boostHighQualityDesc"))
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: settings.quality.boostHighQuality,
+                      set: {
+                        value in
+                        commit({ quality: { ..settings.quality, boostHighQuality: value } })
+                      },
+                    ),
+                  ).label(t("settings.feed.quality.boostHighQuality")),
+                ),
+            ),
+          )
+          // Reset
+          SettingsSection(
+            none,
+            GroupedSection(
+              GroupedSectionItem(t("settings.feed.resetToDefaults"))
+                .wrapControl()
+                .trailing(
+                  Button(Text(t("common.open", defaultValue: "Open")))
+                    .size("sm")
+                    .style("subtle")
+                    .tint("danger")
+                    .onPress(resetToDefaults)
+                    .label(t("settings.feed.resetToDefaults")),
+                ),
+            ),
+          )
+        }
+        .spacing("lg")
+      }
+      .spacing("lg")
+    }
+  }
+}
