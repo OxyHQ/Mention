@@ -25,7 +25,13 @@ jest.mock('@/components/FollowButton', () => ({
     return null;
   },
 }));
-jest.mock('@/components/suggestions/SuggestedUsers', () => ({ SuggestedUsers: () => null }));
+// A `.bloom` view: called with its props, it hands back a node (an empty one here).
+jest.mock('@/components/suggestions/SuggestedUsers.bloom', () => {
+  const { Embed } = jest.requireActual<typeof import('@oxy.so/bloom-language/core')>(
+    '@oxy.so/bloom-language/core',
+  );
+  return { SuggestedUsers: () => Embed(null) };
+});
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

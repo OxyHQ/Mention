@@ -1,5 +1,6 @@
-import { type ComponentProps, lazy, Suspense, useState } from 'react';
-import type { SuggestedUsers as SuggestedUsersComponent } from './SuggestedUsers';
+import { lazy, Suspense, useState } from 'react';
+import { toElement } from '@oxy.so/bloom-language/core';
+import type { SuggestedUsers as SuggestedUsersView } from './SuggestedUsers.bloom';
 
 // Suggested people are drawn by screens in different async chunks (a profile,
 // a channel, the pokes page), so a static import from each would make Metro
@@ -10,10 +11,12 @@ import type { SuggestedUsers as SuggestedUsersComponent } from './SuggestedUsers
 // not followed yet) fetches no chunk until it is first shown, after which it
 // stays mounted so its dismissals are kept.
 const LoadedSuggestedUsers = lazy(() =>
-  import('./SuggestedUsers').then((module) => ({ default: module.SuggestedUsers })),
+  import('./SuggestedUsers.bloom').then((module) => ({
+    default: (props: SuggestedUsersProps) => toElement(module.SuggestedUsers(props)),
+  })),
 );
 
-type SuggestedUsersProps = ComponentProps<typeof SuggestedUsersComponent>;
+type SuggestedUsersProps = NonNullable<Parameters<typeof SuggestedUsersView>[0]>;
 
 export function SuggestedUsers(props: SuggestedUsersProps) {
   const visible = props.visible !== false;
