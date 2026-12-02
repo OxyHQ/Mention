@@ -223,6 +223,8 @@ export const viewerQueryKeys = {
       sessionId ?? null,
       canUsePrivateApi,
     ] as const,
+  mentionPlusFeatures: (viewerId: ViewerId, sessionId: string | null | undefined) =>
+    [...viewerQueryKeys.all(viewerId), 'mention-plus-features', sessionId ?? null] as const,
   postsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'posts'] as const,
   post: (viewerId: ViewerId, postId: string) =>
     [...viewerQueryKeys.postsRoot(viewerId), 'detail', postId] as const,

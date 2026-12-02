@@ -11,6 +11,7 @@ import {
   insertPostRecord,
   loadPostRecord,
   loadPostRecords,
+  lockPostContent,
   updatePostRecord,
 } from '../../db/posts/postRepository';
 import {
@@ -56,6 +57,7 @@ import {
   normalizeAuthorship,
 } from '../../utils/postAuthorship';
 import { mediaMetadataService } from '../media/MediaMetadataService';
+import { invalidatePostDetailCache } from './postDetailCache';
 import { enrichIngestedPosts } from './postEnrichment';
 import { authorVariants, declaredBaseLanguages, toStoredContent } from './postVariants';
 import { recordRecentReplierForPost } from './PostRecentReplierService';
@@ -784,6 +786,7 @@ class PostCreationService {
     postId: string;
     ownerId?: string;
     from?: ClaimablePostStatus;
+    validateDraft?: (draft: PostRecord) => Promise<void>;
   }): Promise<PostRecord | null> {
     const [pending] = await getDb()
       .select({
@@ -815,10 +818,28 @@ class PostCreationService {
     if (!candidate) return null;
     await assertStoredPostCanPublish(candidate);
 
-    const claimed = await claimUnpublishedPost(params.postId, params.ownerId, params.from);
+    const validateDraft = params.from === 'draft' ? params.validateDraft : undefined;
+    const claimed = validateDraft
+      ? await getDb().transaction(async (tx) => {
+          // A concurrent draft edit must not change the attachments between
+          // the video check and the publication claim.
+          await lockPostContent(tx, params.postId);
+          const draft = await loadPostRecord(params.postId, tx);
+          if (
+            !draft ||
+            draft.status !== 'draft' ||
+            (params.ownerId && draft.oxyUserId !== params.ownerId)
+          ) {
+            return null;
+          }
+          await validateDraft(draft);
+          return claimUnpublishedPost(params.postId, params.ownerId, 'draft', tx);
+        })
+      : await claimUnpublishedPost(params.postId, params.ownerId, params.from);
     if (!claimed) {
       return null;
     }
+    if (validateDraft) await invalidatePostDetailCache(claimed.id);
     return this.publishScheduledPost(claimed);
   }
 

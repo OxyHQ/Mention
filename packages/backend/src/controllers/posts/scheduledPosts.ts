@@ -4,6 +4,8 @@
  */
 
 import { respondWithApiError } from '../../utils/error';
+import { mentionPlusEnforced } from '../../services/accounts/mentionPlusFeatures';
+import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
 import type { Response } from 'express';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
@@ -156,6 +158,9 @@ export const publishScheduledPostNow = async (req: AuthRequest, res: Response) =
         postId: targetId,
         ownerId,
         from: 'draft',
+        ...(mentionPlusEnforced()
+          ? { validateDraft: (draft: PostRecord) => assertPostVideoLimits(req, [draft.content]) }
+          : {}),
       });
     } else {
       const chain = await loadScheduledChain(targetId, ownerId);
@@ -226,6 +231,7 @@ export const publishScheduledPostNow = async (req: AuthRequest, res: Response) =
 
     res.json(hydratedPosts[0]);
   } catch (error) {
+    if (respondWithApiError(res, error)) return;
     logger.error('Error publishing scheduled post', error);
     res.status(500).json({ message: 'Error publishing scheduled post' });
   }

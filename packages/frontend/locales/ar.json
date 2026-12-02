@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "عرض Mention Plus",
+    "benefitSchedule": "جدولة المنشورات",
+    "benefitEdit": "تعديل المنشورات خلال 24 ساعة",
+    "freeBenefitEdit": "تعديل المنشورات خلال 30 دقيقة",
+    "benefitVideo": "رفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -390,6 +395,7 @@
     "draftPreviewEdit": "متابعة الكتابة",
     "draftPreviewThread": "المنشور الأول من {{count}} أخرى في هذا الخيط",
     "schedule": {
+      "requiresPlus": "جدولة المنشورات تتطلب Mention Plus.",
       "a11y": "جدولة هذا المنشور",
       "now": "الآن",
       "chipA11y": "مجدول في {{time}}. اضغط للتغيير.",
@@ -647,6 +653,7 @@
       "title": "تعديل المنشور",
       "loading": "جارٍ تحميل المنشور...",
       "loadFailed": "فشل تحميل المنشور",
+      "plusEditingNotice": "أنت تعدّل منشورًا. احفظ تغييراتك خلال 24 ساعة من إنشائه.",
       "loadForEditFailed": "فشل تحميل المنشور للتعديل",
       "notFound": "المنشور غير موجود"
     },
@@ -2957,6 +2964,8 @@
     "openClips": "فتح المقاطع القصيرة",
     "reel": "فيديو",
     "upload": "رفع فيديو",
+    "freeUploadLimits": "ارفع فيديوهات تصل مدتها إلى 3 دقائق وبدقة 720p.",
+    "plusUploadLimits": "ارفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p.",
     "uploadTitle": "عنوان الفيديو",
     "uploadDescription": "الوصف",
     "chooseFile": "اختر ملف فيديو",

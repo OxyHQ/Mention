@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "View Mention Plus",
+    "benefitSchedule": "Schedule posts",
+    "benefitEdit": "Edit posts for up to 24 hours",
+    "freeBenefitEdit": "Edit posts for up to 30 minutes",
+    "benefitVideo": "Upload videos up to 20 minutes and 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +391,7 @@
     "draftPreviewEdit": "Continue writing",
     "draftPreviewThread": "First post of {{count}} more in this thread",
     "schedule": {
+      "requiresPlus": "Scheduling posts requires Mention Plus.",
       "a11y": "Schedule this post",
       "now": "Now",
       "chipA11y": "Scheduled for {{time}}. Tap to change.",
@@ -641,6 +647,7 @@
     },
     "edit": {
       "title": "Edit post",
+      "plusEditingNotice": "Editing post. Save your changes within 24 hours of creation.",
       "loading": "Loading post...",
       "loadFailed": "Failed to load post",
       "loadForEditFailed": "Failed to load post for editing",
@@ -2872,6 +2879,8 @@
     "next": "Next video",
     "upload": "Upload video",
     "uploadTitle": "Video title",
+    "freeUploadLimits": "Upload videos up to 3 minutes and 720p.",
+    "plusUploadLimits": "Upload videos up to 20 minutes and 1080p.",
     "uploadDescription": "Description",
     "chooseFile": "Choose video file",
     "replaceFile": "Change video file",

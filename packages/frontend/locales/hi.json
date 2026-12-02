@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus देखें",
+    "benefitSchedule": "पोस्ट शेड्यूल करें",
+    "benefitEdit": "24 घंटे के भीतर पोस्ट संपादित करें",
+    "freeBenefitEdit": "30 मिनट के भीतर पोस्ट संपादित करें",
+    "benefitVideo": "20 मिनट और 1080p तक के वीडियो अपलोड करें",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +391,7 @@
     "draftPreviewEdit": "लिखना जारी रखें",
     "draftPreviewThread": "इस थ्रेड में {{count}} और पोस्ट में से पहली",
     "schedule": {
+      "requiresPlus": "पोस्ट शेड्यूल करने के लिए Mention Plus चाहिए।",
       "a11y": "इस पोस्ट को शेड्यूल करें",
       "now": "अभी",
       "chipA11y": "{{time}} के लिए शेड्यूल किया गया। बदलने के लिए टैप करें।",
@@ -643,6 +649,7 @@
       "title": "पोस्ट संपादित करें",
       "loading": "पोस्ट लोड हो रही है...",
       "loadFailed": "पोस्ट लोड करने में विफल",
+      "plusEditingNotice": "आप पोस्ट संपादित कर रहे हैं। पोस्ट बनाने के 24 घंटे के भीतर बदलाव सहेजें।",
       "loadForEditFailed": "संपादन के लिए पोस्ट लोड करने में विफल",
       "notFound": "पोस्ट नहीं मिली"
     },
@@ -2853,6 +2860,8 @@
     "openClips": "छोटे वीडियो खोलें",
     "reel": "वीडियो",
     "upload": "वीडियो अपलोड करें",
+    "freeUploadLimits": "3 मिनट और 720p तक के वीडियो अपलोड करें।",
+    "plusUploadLimits": "20 मिनट और 1080p तक के वीडियो अपलोड करें।",
     "uploadTitle": "वीडियो का शीर्षक",
     "uploadDescription": "विवरण",
     "chooseFile": "वीडियो फ़ाइल चुनें",

@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Ver Mention Plus",
+    "benefitSchedule": "Agendar publicações",
+    "benefitEdit": "Editar publicações por até 24 horas",
+    "freeBenefitEdit": "Editar publicações por até 30 minutos",
+    "benefitVideo": "Enviar vídeos de até 20 minutos e 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -387,6 +392,7 @@
     "draftPreviewEdit": "Continuar a escrever",
     "draftPreviewThread": "Primeira publicação de mais {{count}} neste tópico",
     "schedule": {
+      "requiresPlus": "Para agendar publicações, é necessário ter o Mention Plus.",
       "a11y": "Agendar esta publicação",
       "now": "Agora",
       "chipA11y": "Agendada para {{time}}. Toca para alterar.",
@@ -644,6 +650,7 @@
       "title": "Editar publicação",
       "loading": "A carregar a publicação...",
       "loadFailed": "Falha ao carregar a publicação",
+      "plusEditingNotice": "Você está editando uma publicação. Salve as alterações em até 24 horas após a criação.",
       "loadForEditFailed": "Falha ao carregar a publicação para edição",
       "notFound": "Publicação não encontrada"
     },
@@ -2879,6 +2886,8 @@
     "openClips": "Abrir clipes",
     "reel": "Vídeo",
     "upload": "Enviar vídeo",
+    "freeUploadLimits": "Envie vídeos de até 3 minutos e 720p.",
+    "plusUploadLimits": "Envie vídeos de até 20 minutos e 1080p.",
     "uploadTitle": "Título do vídeo",
     "uploadDescription": "Descrição",
     "chooseFile": "Escolher arquivo de vídeo",

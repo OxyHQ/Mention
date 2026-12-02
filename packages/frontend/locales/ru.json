@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Посмотреть Mention Plus",
+    "benefitSchedule": "Планировать публикации",
+    "benefitEdit": "Редактировать публикации в течение 24 часов",
+    "freeBenefitEdit": "Редактировать публикации в течение 30 минут",
+    "benefitVideo": "Загружать видео длительностью до 20 минут в 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -388,6 +393,7 @@
     "draftPreviewEdit": "Продолжить писать",
     "draftPreviewThread": "Первый пост треда, дальше ещё {{count}}",
     "schedule": {
+      "requiresPlus": "Для планирования публикаций нужен Mention Plus.",
       "a11y": "Запланировать этот пост",
       "now": "Сейчас",
       "chipA11y": "Запланировано на {{time}}. Нажмите, чтобы изменить.",
@@ -645,6 +651,7 @@
       "title": "Изменить пост",
       "loading": "Загрузка поста...",
       "loadFailed": "Не удалось загрузить пост",
+      "plusEditingNotice": "Вы редактируете публикацию. Сохраните изменения в течение 24 часов с момента её создания.",
       "loadForEditFailed": "Не удалось загрузить пост для редактирования",
       "notFound": "Пост не найден"
     },
@@ -2905,6 +2912,8 @@
     "openClips": "Открыть клипы",
     "reel": "Видео",
     "upload": "Загрузить видео",
+    "freeUploadLimits": "Загружайте видео длительностью до 3 минут в 720p.",
+    "plusUploadLimits": "Загружайте видео длительностью до 20 минут в 1080p.",
     "uploadTitle": "Название видео",
     "uploadDescription": "Описание",
     "chooseFile": "Выбрать видеофайл",

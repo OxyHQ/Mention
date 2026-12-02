@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus দেখুন",
+    "benefitSchedule": "পোস্টের সময় নির্ধারণ করুন",
+    "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
+    "freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
+    "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +391,7 @@
     "draftPreviewEdit": "লেখা চালিয়ে যান",
     "draftPreviewThread": "এই থ্রেডের আরও {{count}}টির মধ্যে প্রথম পোস্ট",
     "schedule": {
+      "requiresPlus": "পোস্টের সময় নির্ধারণ করতে Mention Plus প্রয়োজন।",
       "a11y": "এই পোস্টের সময় নির্ধারণ করুন",
       "now": "এখন",
       "chipA11y": "{{time}}-এর জন্য নির্ধারিত। বদলাতে ট্যাপ করুন।",
@@ -643,6 +649,7 @@
       "title": "পোস্ট সম্পাদনা করুন",
       "loading": "পোস্ট লোড হচ্ছে...",
       "loadFailed": "পোস্ট লোড করা যায়নি",
+      "plusEditingNotice": "পোস্ট সম্পাদনা করছেন। পোস্ট তৈরির ২৪ ঘণ্টার মধ্যে পরিবর্তনগুলো সংরক্ষণ করুন।",
       "loadForEditFailed": "সম্পাদনার জন্য পোস্ট লোড করা যায়নি",
       "notFound": "পোস্ট পাওয়া যায়নি"
     },
@@ -2853,6 +2860,8 @@
     "openClips": "ছোট ভিডিও খুলুন",
     "reel": "ভিডিও",
     "upload": "ভিডিও আপলোড করুন",
+    "freeUploadLimits": "৩ মিনিট ও ৭২০পি পর্যন্ত ভিডিও আপলোড করুন।",
+    "plusUploadLimits": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন।",
     "uploadTitle": "ভিডিওর শিরোনাম",
     "uploadDescription": "বিবরণ",
     "chooseFile": "ভিডিও ফাইল বেছে নিন",

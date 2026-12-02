@@ -13,6 +13,7 @@ import { vibbrEventFromText } from '@mention/shared-types/vibbr';
 import { HomiioCaseCard } from '@/components/Post/Attachments/HomiioCaseCard';
 import { VibbrEventCard } from '@/components/Post/Attachments/VibbrEventCard';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { usePrivateMediaUrls } from '@/hooks/usePrivateMediaUrls';
 import type React from 'react';
 import {
@@ -59,8 +60,10 @@ import { feedService } from '@/services/feedService';
 import type { CreatePostRequest, HydratedPost, PostUser } from '@mention/shared-types';
 import { COMMUNITY_POST_TITLE_MAX_LENGTH } from '@mention/shared-types/community';
 import {
+  FREE_POST_EDIT_MINUTES,
   MAX_POST_COLLABORATORS,
   MEDIA_VARIANT_AVATAR,
+  PLUS_POST_EDIT_MINUTES,
   PostVisibility,
 } from '@mention/shared-types/post';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -309,6 +312,8 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
     usePublicationContinuation();
   const communitiesPreview = useCommunitiesPreview();
   const supervision = useSupervisionState();
+  const plus = useMentionPlusFeatures();
+  const scheduleRequiresPlus = plus?.canSchedule === false;
   const mentionSearchCache = useCreateMentionSearchCache();
   const { createPost, createThread, createReply, cachePosts, repostPost } = usePostsStore(
     useShallow((state) => ({
@@ -371,6 +376,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   // same identity read that decides the edit rule), so the notice and the rule
   // cannot disagree.
   const [editingChannelPost, setEditingChannelPost] = useState(false);
+  const [editWindowMinutes, setEditWindowMinutes] = useState(FREE_POST_EDIT_MINUTES);
   const [editCollabEligible, setEditCollabEligible] = useState(false);
   const [replyToPost, setReplyToPost] = useState<HydratedPost | null>(null);
   const [replyLoading, setReplyLoading] = useState(false);
@@ -1261,6 +1267,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
         // case where it applies the 30-minute window, so the banner saying so is
         // the correct reading rather than a fallback.
         setEditingChannelPost(source.authorKind === 'channel');
+        setEditWindowMinutes(source.editWindowMinutes ?? FREE_POST_EDIT_MINUTES);
         if (stillScheduled && source.scheduledFor) {
           const publishAt = new Date(source.scheduledFor);
           if (!Number.isNaN(publishAt.getTime())) {
@@ -1268,8 +1275,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           }
         }
       } catch (e) {
+        if (cancelled) return;
         logger.error('Failed to load post for editing', e);
-        toast(t('compose.edit.loadForEditFailed'), { type: 'error' });
+        const { code } = normalizeApiError(e);
+        toast(
+          code === 'MENTION_PLUS_REQUIRED'
+            ? t('compose.schedule.requiresPlus')
+            : t('compose.edit.loadForEditFailed'),
+          { type: 'error' },
+        );
       } finally {
         if (!cancelled) setEditLoading(false);
       }
@@ -1916,6 +1930,19 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
         retainDraft();
         return;
       }
+      if (
+        normalized.code === 'MENTION_PLUS_REQUIRED' ||
+        normalized.code === 'MENTION_PLUS_ACCESS_UNAVAILABLE' ||
+        normalized.code === 'POST_EDIT_WINDOW_EXPIRED' ||
+        normalized.code === 'MEDIA_CHECK_UNAVAILABLE' ||
+        normalized.code === 'MEDIA_UNAVAILABLE' ||
+        normalized.code?.startsWith('VIDEO_')
+      ) {
+        requestStarted = false;
+        if (isCurrentOwner()) toast(normalized.message, { type: 'error' });
+        retainDraft();
+        return;
+      }
       logger.error('Failed to publish post', undefined, {
         reason,
         status: normalized.status,
@@ -2394,8 +2421,30 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
   // Wrapper for openScheduleSheet to pass ScheduleSheet component
   const handleSchedulePress = useCallback(() => {
+    if (scheduleRequiresPlus) {
+      if (scheduledAt && !editingScheduledPost) {
+        clearSchedule();
+        return;
+      }
+      void confirmDialog({
+        title: t('compose.schedule.requiresPlus'),
+        okText: t('plus.viewPlan'),
+        cancelText: t('common.cancel'),
+      }).then((viewPlan) => {
+        if (viewPlan) router.push('/plus');
+      });
+      return;
+    }
     openScheduleSheet(ScheduleSheet);
-  }, [openScheduleSheet]);
+  }, [
+    clearSchedule,
+    editingScheduledPost,
+    openScheduleSheet,
+    scheduledAt,
+    scheduleRequiresPlus,
+    router,
+    t,
+  ]);
 
   /**
    * When everything written here goes out, drawn in EVERY box's identity row.
@@ -3323,10 +3372,12 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                               defaultValue:
                                 'Editing a published post. There is no time limit, and your change is recorded in this post’s public correction history.',
                             })
-                          : t('compose.editingNotice', {
-                              defaultValue:
-                                'Editing post — changes must be saved within 30 minutes of creation.',
-                            })}
+                          : editWindowMinutes === PLUS_POST_EDIT_MINUTES
+                            ? t('compose.edit.plusEditingNotice')
+                            : t('compose.editingNotice', {
+                                defaultValue:
+                                  'Editing post — changes must be saved within 30 minutes of creation.',
+                              })}
                 </Text>
               </View>
             )}

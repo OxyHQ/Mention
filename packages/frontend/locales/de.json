@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus ansehen",
+    "benefitSchedule": "Beiträge planen",
+    "benefitEdit": "Beiträge bis zu 24 Stunden lang bearbeiten",
+    "freeBenefitEdit": "Beiträge bis zu 30 Minuten lang bearbeiten",
+    "benefitVideo": "Videos mit bis zu 20 Minuten Länge und 1080p hochladen",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +391,7 @@
     "draftPreviewEdit": "Weiterschreiben",
     "draftPreviewThread": "Erster Beitrag von {{count}} weiteren in diesem Thread",
     "schedule": {
+      "requiresPlus": "Zum Planen von Beiträgen ist Mention Plus erforderlich.",
       "a11y": "Diesen Beitrag planen",
       "now": "Jetzt",
       "chipA11y": "Geplant für {{time}}. Tippe, um das zu ändern.",
@@ -643,6 +649,7 @@
       "title": "Beitrag bearbeiten",
       "loading": "Beitrag wird geladen …",
       "loadFailed": "Beitrag konnte nicht geladen werden",
+      "plusEditingNotice": "Du bearbeitest einen Beitrag. Speichere deine Änderungen innerhalb von 24 Stunden nach der Erstellung.",
       "loadForEditFailed": "Beitrag konnte nicht zum Bearbeiten geladen werden",
       "notFound": "Beitrag nicht gefunden"
     },
@@ -2853,6 +2860,8 @@
     "openClips": "Clips öffnen",
     "reel": "Video",
     "upload": "Video hochladen",
+    "freeUploadLimits": "Lade Videos mit bis zu 3 Minuten Länge und 720p hoch.",
+    "plusUploadLimits": "Lade Videos mit bis zu 20 Minuten Länge und 1080p hoch.",
     "uploadTitle": "Videotitel",
     "uploadDescription": "Beschreibung",
     "chooseFile": "Videodatei auswählen",

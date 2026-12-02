@@ -339,6 +339,11 @@
         "title": "Decisión de cuotas"
       }
     },
+    "viewPlan": "Ver Mention Plus",
+    "benefitSchedule": "Programa publicaciones",
+    "benefitEdit": "Edita publicaciones durante 24 horas",
+    "freeBenefitEdit": "Edita publicaciones durante 30 minutos",
+    "benefitVideo": "Sube vídeos de hasta 20 minutos y 1080p",
     "benefitMono": "Tema monocromático",
     "benefitMonoDescription": "Personaliza Mention con el tema Mono."
   },
@@ -387,6 +392,7 @@
     "draftPreviewEdit": "Seguir escribiendo",
     "draftPreviewThread": "Primera publicación de {{count}} más en este hilo",
     "schedule": {
+      "requiresPlus": "Para programar publicaciones necesitas Mention Plus.",
       "a11y": "Programar esta publicación",
       "now": "Ahora",
       "chipA11y": "Programada para {{time}}. Toca para cambiar.",
@@ -642,6 +648,7 @@
     },
     "edit": {
       "title": "Editar publicación",
+      "plusEditingNotice": "Estás editando una publicación. Guarda los cambios en las 24 horas posteriores a su creación.",
       "loading": "Cargando publicación...",
       "loadFailed": "No se pudo cargar la publicación",
       "loadForEditFailed": "No se pudo cargar la publicación para editarla",
@@ -2899,6 +2906,8 @@
     "next": "Video siguiente",
     "upload": "Subir vídeo",
     "uploadTitle": "Título del vídeo",
+    "freeUploadLimits": "Sube vídeos de hasta 3 minutos y 720p.",
+    "plusUploadLimits": "Sube vídeos de hasta 20 minutos y 1080p.",
     "uploadDescription": "Descripción",
     "chooseFile": "Elegir archivo de vídeo",
     "replaceFile": "Cambiar archivo de vídeo",

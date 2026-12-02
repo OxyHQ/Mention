@@ -339,6 +339,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mostra Mention Plus",
+    "benefitSchedule": "Programa publicacions",
+    "benefitEdit": "Edita publicacions durant 24 hores",
+    "freeBenefitEdit": "Edita publicacions durant 30 minuts",
+    "benefitVideo": "Puja vídeos de fins a 20 minuts i 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -387,6 +392,7 @@
     "draftPreviewEdit": "Continua escrivint",
     "draftPreviewThread": "Primera publicació de {{count}} més en aquest fil",
     "schedule": {
+      "requiresPlus": "Per programar publicacions cal Mention Plus.",
       "a11y": "Programa aquesta publicació",
       "now": "Ara",
       "chipA11y": "Programada per a {{time}}. Toca-ho per canviar-ho.",
@@ -644,6 +650,7 @@
       "title": "Edita la publicació",
       "loading": "S'està carregant la publicació...",
       "loadFailed": "No s'ha pogut carregar la publicació",
+      "plusEditingNotice": "Estàs editant una publicació. Desa els canvis en les 24 hores posteriors a la seva creació.",
       "loadForEditFailed": "No s'ha pogut carregar la publicació per editar-la",
       "notFound": "No s'ha trobat la publicació"
     },
@@ -2879,6 +2886,8 @@
     "openClips": "Obre els clips",
     "reel": "Vídeo",
     "upload": "Puja un vídeo",
+    "freeUploadLimits": "Puja vídeos de fins a 3 minuts i 720p.",
+    "plusUploadLimits": "Puja vídeos de fins a 20 minuts i 1080p.",
     "uploadTitle": "Títol del vídeo",
     "uploadDescription": "Descripció",
     "chooseFile": "Tria un fitxer de vídeo",

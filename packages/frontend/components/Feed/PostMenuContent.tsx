@@ -24,6 +24,7 @@ import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { useRouter } from '@/lib/navigation/router';
 import { buildPostMenuActions, type PostMenuEntry } from './postMenuActions';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { currentPost, usePostInteractions } from './postInteractions';
 
 interface PostMenuContentProps {
@@ -66,6 +67,7 @@ export function PostMenuContent({
   const { viewerState, community } = post;
   const permissions = post.permissions ?? {};
   const isOwner = viewerState?.isOwner ?? false;
+  const plus = useMentionPlusFeatures(isOwner && canUsePrivateApi);
 
   // A moderator of the community hosted here the post is written in gets its
   // moderation actions. Who moderates is the account graph's answer (an active
@@ -83,6 +85,7 @@ export function PostMenuContent({
     {
       viewPost: post,
       isOwner,
+      editWindowMinutes: plus?.editWindowMinutes,
       isPostDetail,
       canViewInsights: permissions.canViewInsights ?? isOwner,
       canStopSharing: permissions.canStopSharing ?? false,
