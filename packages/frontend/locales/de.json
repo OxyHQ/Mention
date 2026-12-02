@@ -3017,6 +3017,7 @@
     }
   },
   "search": {
+    "seeAll": "Alle ansehen",
     "filters": {
       "label": "Beiträge filtern",
       "media": "Mit Medien",

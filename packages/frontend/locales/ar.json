@@ -3129,6 +3129,7 @@
     "dayCount_many": "{{count}} يومًا"
   },
   "search": {
+    "seeAll": "عرض الكل",
     "filters": {
       "label": "تصفية المنشورات",
       "media": "تحتوي على وسائط",

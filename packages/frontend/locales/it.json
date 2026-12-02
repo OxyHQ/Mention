@@ -3045,6 +3045,7 @@
     "dayCount_many": "{{count}} giorni"
   },
   "search": {
+    "seeAll": "Vedi tutti",
     "filters": {
       "label": "Filtra i post",
       "media": "Con contenuti multimediali",

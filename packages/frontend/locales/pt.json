@@ -3045,6 +3045,7 @@
     "dayCount_many": "{{count}} dias"
   },
   "search": {
+    "seeAll": "Ver tudo",
     "filters": {
       "label": "Filtrar publicações",
       "media": "Com mídia",
