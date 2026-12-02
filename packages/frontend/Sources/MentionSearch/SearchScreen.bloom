@@ -685,6 +685,8 @@ public struct SearchScreen: View {
         let page = try await fetchTrends(
           client: mentionPublicClient(language: locale.identifier),
           limit: 10,
+          // As RN's store: the reader's languages as `lang` select the list server-side.
+          languages: locale.identifier == "" ? [] : [locale.identifier],
         )
         trends = page.trends
       } catch {

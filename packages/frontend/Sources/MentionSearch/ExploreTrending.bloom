@@ -289,7 +289,13 @@ public struct ExploreTrending: View {
       loading = true
       let client = mentionPublicClient(language: locale.identifier)
       do {
-        let current = try await fetchTrends(client: client, limit: 10)
+        // RN's store sends the reader's languages as `lang` (signed out: the interface language),
+        // which selects the list server-side.
+        let current = try await fetchTrends(
+          client: client,
+          limit: 10,
+          languages: locale.identifier == "" ? [] : [locale.identifier],
+        )
         live = current.trends
         summary = current.summary
       } catch { if isCancelled(error) { return } }
