@@ -104,7 +104,7 @@ describe('viewer-owned polling stores', () => {
     expect(useTrendsStore.getState().trends.map((item) => item.id)).toEqual(['hashtag:B']);
   });
 
-  it('starts fresh polling after reset and ignores delayed old cleanup', () => {
+  it('starts fresh polling after reset and ignores delayed old cleanup', async () => {
     jest.useFakeTimers();
     try {
       mockGetLiveRooms.mockResolvedValue([]);
@@ -116,7 +116,8 @@ describe('viewer-owned polling stores', () => {
       expect(mockGetLiveRooms).toHaveBeenCalledTimes(2);
 
       useLiveRoomsStore.getState().stopPolling(oldRoomsSubscription);
-      jest.advanceTimersByTime(300_000);
+      // The store's poll reads after its sleep resolves, a microtask after the timer fires.
+      await jest.advanceTimersByTimeAsync(300_000);
       expect(mockGetLiveRooms).toHaveBeenCalledTimes(3);
       useLiveRoomsStore.getState().stopPolling(newRoomsSubscription);
 
