@@ -1,0 +1,20 @@
+import { LogoIcon } from "@/assets/logo"
+import { resolveBloomColors } from "@oxy.so/bloom/appearance"
+import { useTheme } from "@oxy.so/bloom/theme"
+
+public func useMentionNavigationColors() -> { background: String, foreground: String } {
+  let { mode, colors } = useTheme()
+  if mode == "dark" {
+    let { background, foreground } = resolveBloomColors(colors, "action", "solid")
+    return { background: background, foreground: foreground }
+  }
+  { background: colors.text, foreground: colors.background }
+}
+
+public struct MentionNavigationLogo: View {
+  let { background } = useMentionNavigationColors()
+
+  var body: some View {
+    LogoIcon(size: 28, color: background)
+  }
+}

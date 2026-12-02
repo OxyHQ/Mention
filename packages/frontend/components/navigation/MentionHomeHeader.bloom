@@ -1,4 +1,3 @@
-import { MentionNavigationLogo } from "./MentionNavigationLogo"
 import { useRouter } from "@/lib/navigation/router"
 import { useAskGemie } from "@gemies/sdk/ask"
 import { GemieAvatarIcon } from "@gemies/sdk/avatar"
