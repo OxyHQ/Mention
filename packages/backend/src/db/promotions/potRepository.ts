@@ -6,6 +6,11 @@ import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { postBoostAds, postBoostContributions, postBoostDecisions } from '../schema/promotions';
 import { posts } from '../schema/posts';
 import { postRestrictions } from '../../services/monetization/promotion/eligibility';
+import type {
+  BoostPayment,
+  BoostWithdrawal,
+  BoostWithdrawalState,
+} from '../../services/monetization/promotion/checkoutGateway';
 import { isAheadOfSchedule } from '../../services/monetization/promotion/pacing';
 
 export type BoostContributionRow = typeof postBoostContributions.$inferSelect;
@@ -136,19 +141,6 @@ export async function createPendingContribution(input: {
   });
 }
 
-export type BoostPayment = {
-  state: 'pending' | 'fulfilled' | 'closed';
-  intentId: string;
-  operationKey: string;
-  accountId: string;
-  postId: string;
-  amount: number;
-  currency: 'EUR';
-  checkoutUrl?: string;
-  paidAt?: string;
-  withdrawalDeadline?: string;
-};
-
 /** Apply only a result obtained from the authenticated payment gateway. */
 export async function applyPayment(id: string, payment: BoostPayment): Promise<boolean> {
   return getDb().transaction(async (tx) => {
@@ -171,10 +163,9 @@ export async function applyPayment(id: string, payment: BoostPayment): Promise<b
       return false;
 
     const now = new Date();
-    const paidAt = payment.paidAt ? new Date(payment.paidAt) : null;
-    const withdrawalDeadline = payment.withdrawalDeadline
-      ? new Date(payment.withdrawalDeadline)
-      : null;
+    const paidAt = payment.state === 'fulfilled' ? new Date(payment.paidAt) : null;
+    const withdrawalDeadline =
+      payment.state === 'fulfilled' ? new Date(payment.withdrawalDeadline) : null;
     if (
       payment.state === 'fulfilled' &&
       (!paidAt ||
@@ -503,13 +494,6 @@ export async function listWithdrawableContributions(
   return { items, hasMore: rows.length > size };
 }
 
-export interface BoostWithdrawal {
-  operationKey: string;
-  withdrawalId: string;
-  undeliveredAmountMicros: number;
-  requestedAt: string;
-}
-
 /** Freeze the balance exactly once before we call billing. Retries reuse the frozen request. */
 export async function reserveWithdrawal(
   id: string,
@@ -566,14 +550,19 @@ export async function reserveWithdrawal(
   });
 }
 
-export async function saveWithdrawalState(
-  id: string,
-  state: 'pending' | 'refunded' | 'manual_review',
-) {
+export async function saveWithdrawalState(id: string, state: BoostWithdrawalState) {
   await getDb()
     .update(postBoostAds)
     .set({ withdrawalState: state })
-    .where(and(eq(postBoostAds.id, id), sql`${postBoostAds.withdrawalState} = 'pending'`));
+    .where(
+      and(
+        eq(postBoostAds.id, id),
+        inArray(
+          postBoostAds.withdrawalState,
+          state === 'refunded' ? ['pending', 'manual_review'] : ['pending'],
+        ),
+      ),
+    );
 }
 
 export function listPendingPayments() {
@@ -602,8 +591,8 @@ export async function listPendingWithdrawals() {
     })
     .from(postBoostAds)
     .innerJoin(postBoostContributions, eq(postBoostAds.id, postBoostContributions.id))
-    .where(eq(postBoostAds.withdrawalState, 'pending'))
-    .orderBy(postBoostAds.withdrawalRequestedAt)
+    .where(inArray(postBoostAds.withdrawalState, ['pending', 'manual_review']))
+    .orderBy(postBoostContributions.updatedAt, postBoostAds.id)
     .limit(25);
 }
 
@@ -614,6 +603,13 @@ export async function notePaymentPoll(id: string) {
     .where(
       and(eq(postBoostContributions.id, id), eq(postBoostContributions.status, 'pending_payment')),
     );
+}
+
+export async function noteWithdrawalPoll(id: string) {
+  await getDb()
+    .update(postBoostContributions)
+    .set({ updatedAt: new Date() })
+    .where(and(eq(postBoostContributions.id, id), eq(postBoostContributions.status, 'paid')));
 }
 
 export async function hasRemovableBoost(postId: string) {

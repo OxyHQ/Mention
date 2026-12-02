@@ -148,6 +148,7 @@ const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
   { name: 'syncFollowedAtprotoAccounts', call: /\bsyncFollowedAtprotoAccounts\s*\(/ },
   // The history walk takes the next due actors of the whole table and writes their progress.
   { name: 'syncRecentOutboxBackfills', call: /\.syncRecentOutboxBackfills\s*\(/ },
+  { name: 'recoverBoostPayments', call: /\brecoverBoostPayments\s*\(/ },
   // The remote graph mirror sweep: due crawls and the table-wide edge expiry.
   { name: 'syncRemoteGraphMirror', call: /\bsyncRemoteGraphMirror\s*\(/ },
 

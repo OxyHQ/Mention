@@ -15,10 +15,9 @@ a free repost in existing fields and URLs.
 
 Keep both switches off in production until Legal has published the applicable Terms and
 approved the release, the frontend controls are deployed, and the Oxy billing gateway has
-been wired and verified. Mention currently returns `503 payment_unavailable` for otherwise
-valid purchases and withdrawals. It does not create a checkout or charge. Oxy owns the
-separate `BILLING_MENTION_BOOST_CHECKOUT_ENABLED` switch for new purchases and
-`BILLING_MENTION_BOOST_TERMS_VERSION` for the published terms. The Oxy workload
+been verified. With Oxy checkout unavailable, purchases return `503 payment_unavailable`.
+Oxy owns the separate `BILLING_MENTION_BOOST_CHECKOUT_ENABLED` switch for new purchases
+and `BILLING_MENTION_BOOST_TERMS_VERSION` for the published terms. The Oxy workload
 declaration, checkout contract and prerequisites are tracked in the billing PR.
 [Oxy one-time Boost billing](https://github.com/OxyHQ/oxy/pull/2496).
 
@@ -88,17 +87,26 @@ acknowledgement, reviewed terms and checkout idempotency key before asking Oxy t
 checkout. A pending session cannot fund a top-up. An authenticated Oxy settlement must
 match the saved payer, post, amount and currency.
 
-The Oxy gateway must use the same Oxy merchant and billing transport as Plus, with a
-one-time intake endpoint and status lookup bound to the payer through first-party
-`actingFor`. Oxy and its checkout need to show the gross total and applicable taxes
-before payment and on the order summary. Mention persists the confirmation only after
-the required checkbox is checked. Approval of the Oxy checkout, tax and refund path is a
-release prerequisite. Oxy's FairCoin path also needs the approved Treasury
-repayment and tax reversal procedure.
+Mention calls Oxy's one-time checkout and status endpoints as its registered first-party
+workload. The ADR 0066 `oxy:mention-boost` write declaration on the Oxy side covers review,
+checkout, settlement polling, and withdrawals. Each call acts for the verified payer with
+the `oxy-api` audience. Foreground checkout and withdrawal requests require the payer's
+own signed-in session. Mention keeps the session bearer at the API boundary. Oxy and its
+checkout show the gross total and applicable taxes before payment and on the order summary.
+The consent text refers to Annex A section A6 under Mention's terms.
+[Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24).
+
+The leader polls Oxy by the stored operation key after the payment sheet closes. Only a
+verified settlement matching the stored payer, post, amount, and currency funds delivery.
+If the original response was lost, it checks that same key before replaying the frozen
+checkout request. Oxy billing, tax and refund setup remain release prerequisites. Oxy's
+FairCoin path also needs the approved Treasury repayment and tax reversal procedure.
 
 The withdrawal endpoint records the consumer's request, freezes further delivery of that
 top-up and records the unused amount. It uses the Oxy billing operation and a durable
-withdrawal ID for idempotent refund and email acknowledgement. The original verified
+withdrawal ID for idempotent refund and email acknowledgement. The billing request
+reports the frozen undelivered share in EUR micros. Oxy rounds it to cents once, and
+Mention verifies the echoed refund and request bindings before accepting the result. The original verified
 payment timestamp sets a 14-day withdrawal deadline. Delivery stops on author removal
 without initiating a refund, and the payer retains the withdrawal path for any eligible
 unused balance. A payer-only account endpoint retains that path when the originating
@@ -113,7 +121,8 @@ These paths are relative to the Mention API mount.
   Pass `cursor` for the payer list or `withdrawalsCursor` for top-ups. The response exposes
   `boostersNextCursor` and `withdrawalsNextCursor` when more rows exist. Payers blocked or
   muted by the viewer and identities Oxy no longer resolves are omitted.
-- `GET /posts/:id/boost/checkout` returns the checkout review when billing is available.
+- `GET /posts/:id/boost/checkout` returns the checkout review and `termsUrl` when billing
+  is available.
 - `POST /posts/:id/boost/contributions` validates the purchase and returns the pending
   contribution and checkout handoff when billing is available. Policy rejections return
   `422` and include `details.reasons` and `details.decisionId`.
