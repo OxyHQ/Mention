@@ -1,0 +1,35 @@
+import { WidgetManager } from "./widgets/WidgetManager"
+import { useTopicRailStore } from "@/stores/topicRailStore"
+import { useAppShellPanel } from "@oxy.so/bloom/app-shell"
+import { Activity } from "react"
+import { View } from "react-native"
+
+#if os(web)
+private let isWeb = true
+#else
+private let isWeb = false
+#endif
+
+public struct RightBar: View {
+  let panel = useAppShellPanel()
+  let visible = panel.visibilityReady != false && panel.active != false
+
+  var body: some View {
+    Activity(mode: visible ? "visible" : "hidden") { RightBarContent() }
+  }
+}
+
+private struct RightBarContent: View {
+  let topicTerm = useTopicRailStore { state in state.term }
+
+  var body: some View {
+    View(
+      // No column `gap` — each child owns its own bottom margin, see `BaseWidget`.
+      className: "flex-col px-[14px] pt-4",
+    ) {
+      SearchBar()
+      WidgetManager(screenId: "home", topicTerm: topicTerm)
+      if isWeb { RightBarFooter().id("footer") }
+    }
+  }
+}
