@@ -174,3 +174,11 @@ export const MENTION_PLUS_UI_PREVIEW =
   typeof __DEV__ !== 'undefined' &&
   __DEV__ &&
   process.env.EXPO_PUBLIC_MENTION_PLUS_UI_PREVIEW === 'true';
+
+/**
+ * A store smoke screen (`components/bench/<Name>SmokeEntry`, `EXPO_PUBLIC_SMOKE=<name>`): one store
+ * driven on fixture data over the app, signed out, for crash checks on a release build. Smoke only,
+ * never merged. `app/_layout.tsx` compares the variable inline, so a build without it folds the
+ * screen away.
+ */
+export const SMOKE_SCREEN = Boolean(process.env.EXPO_PUBLIC_SMOKE);
