@@ -4,6 +4,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { buildPostMenuActions, type PostMenuDeps, type PostMenuParams } from '../postMenuActions';
 import { presentSheet } from '@/utils/sheet';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
 /**
@@ -66,14 +67,21 @@ jest.mock('@/services/lanesService', () => ({
 }));
 const mockReport = { reportPost: jest.fn(async () => true) };
 // Jest cannot run `import()`: each lazy sheet draws a stand-in that keeps the props it was handed.
-let mockReportModalProps:
-  | { onClose: () => void; onSubmit: (categories: string[], details: string) => Promise<void> }
-  | undefined;
+interface ReportModalProps {
+  onClose: () => void;
+  onSubmit: (categories: string[], details: string) => Promise<void>;
+}
+let mockReportModalProps: ReportModalProps | undefined;
+/** The props the report sheet's stand-in last drew with (read through a call, not narrowed). */
+function reportModalProps(): ReportModalProps {
+  if (!mockReportModalProps) throw new Error('the report sheet was not drawn');
+  return mockReportModalProps;
+}
 jest.mock('react', () => {
   const R = jest.requireActual<typeof import('react')>('react');
   return {
     ...R,
-    lazy: () => (props: NonNullable<typeof mockReportModalProps>) => {
+    lazy: () => (props: ReportModalProps) => {
       mockReportModalProps = props;
       return null;
     },
@@ -439,10 +447,11 @@ describe('what the actions do', () => {
     find(build({ viewPost: makePost() }), 'postActions.reportPost').onPress();
     let renderer: TestRenderer.ReactTestRenderer | undefined;
     await act(async () => {
-      renderer = TestRenderer.create(presentSheetMock.mock.calls[0][0](surface));
+      renderer = TestRenderer.create(
+        presentSheetMock.mock.calls[0][0](surface) as React.ReactElement,
+      );
     });
-    const sheet = mockReportModalProps as NonNullable<typeof mockReportModalProps>;
-    expect(sheet).toBeDefined();
+    const sheet = reportModalProps();
     await sheet.onSubmit(['spam'], 'details');
     expect(mockReport.reportPost).toHaveBeenCalledWith('p1', ['spam'], 'details');
     expect(mockToast).toHaveBeenCalledWith('postActions.thankYouReport', { type: 'success' });
