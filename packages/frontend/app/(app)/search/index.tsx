@@ -1224,7 +1224,6 @@ function SearchIndex() {
             <TrendsWidget
               variant="inline"
               surface="search"
-              showAvatars
               empty={
                 searchHistory.length === 0
                   ? toElement(
