@@ -61,6 +61,15 @@ interface MentionTextInputProps
   style?: StyleProp<TextStyle>;
 }
 
+// The pickers are `.bloom` views drawn as JSX. A plain call in the render
+// (`toElement(View({ … }))`) hands the view callbacks that close over refs, and the
+// React Compiler reads that as a ref read during render: it would skip this
+// component and run its hand-written hooks again. JSX props it can compile.
+const HashtagPickerView = (props: Parameters<typeof HashtagPicker>[0]) =>
+  toElement(HashtagPicker(props));
+const MentionPickerView = (props: Parameters<typeof MentionPicker>[0]) =>
+  toElement(MentionPicker(props));
+
 const MentionTextInput = memo(
   forwardRef<MentionTextInputHandle, MentionTextInputProps>(
     (
@@ -422,28 +431,24 @@ const MentionTextInput = memo(
 
           {hashtags.length > 0 && (
             <View style={styles.pickerContainer}>
-              {toElement(
-                HashtagPicker({
-                  hashtags,
-                  activeIndex: activeHashtagIndex,
-                  onActiveIndexChange: setActiveHashtagIndex,
-                  onSelect: handleHashtagSelect,
-                }),
-              )}
+              <HashtagPickerView
+                hashtags={hashtags}
+                activeIndex={activeHashtagIndex}
+                onActiveIndexChange={setActiveHashtagIndex}
+                onSelect={handleHashtagSelect}
+              />
             </View>
           )}
 
           {showMentionPicker && mentionQuery.length > 0 && (
             <View style={styles.pickerContainer}>
-              {toElement(
-                MentionPicker({
-                  users: pickerUsers,
-                  loading: pickerLoading,
-                  activeIndex,
-                  onActiveIndexChange: setActiveIndex,
-                  onSelect: handleMentionSelect,
-                }),
-              )}
+              <MentionPickerView
+                users={pickerUsers}
+                loading={pickerLoading}
+                activeIndex={activeIndex}
+                onActiveIndexChange={setActiveIndex}
+                onSelect={handleMentionSelect}
+              />
             </View>
           )}
         </View>
