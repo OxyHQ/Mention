@@ -101,14 +101,27 @@ struct ItemQuote: Equatable {
   var media: [ItemMedia] = []
   /// When it was posted, which `time` is read from.
   var createdAt: String = ""
+  /// Its headline (`content.title`); empty: none.
+  var title: String = ""
+  /// The address its title opens (`content.linkUrl`); none: the title is plain.
+  var titleLink: String? = none
 
   static func == (a: Self, b: Self) -> Bool {
     a.id == b.id &&
       a.author == b.author &&
+      a.title == b.title &&
+      a.titleLink == b.titleLink &&
       a.runs == b.runs &&
       a.time == b.time &&
       a.media == b.media
   }
+}
+
+/// The address a post's title opens (PostItem's `titleLinkUrl`): its `linkUrl` under a title, none
+/// without one.
+func itemTitleLink(_ content: PostContent) -> String? {
+  let link = content.linkUrl ?? ""
+  return (content.title ?? "").isEmpty || link.isEmpty ? none : link
 }
 
 /// The parts of a post a row draws: shared by `HydratedPost` and `HydratedPostSummary` (a repost's
@@ -474,6 +487,11 @@ struct ItemData: Equatable {
   let time: String
   /// When the post shown was posted, which `time` is read from.
   var createdAt: String = ""
+  /// The headline apart from the body (`content.title`: a Lemmy post's, or a community post's);
+  /// empty: none.
+  var title: String = ""
+  /// The address the title opens (`content.linkUrl`, a link post's), none: the title is plain.
+  var titleLink: String? = none
   var runs: [ItemRun] = []
   var media: [ItemMedia] = []
   /// The link cards (`itemLinkCards`), one cell each.
@@ -531,6 +549,8 @@ struct ItemData: Equatable {
     a.id == b.id &&
       a.author == b.author &&
       a.time == b.time &&
+      a.title == b.title &&
+      a.titleLink == b.titleLink &&
       a.runs == b.runs &&
       a.media == b.media &&
       a.links == b.links &&
@@ -607,6 +627,8 @@ func itemData(
     time: itemAge(shown.metadata.createdAt, now: now),
   )
   row.runs = runs
+  row.title = shown.content.title ?? ""
+  row.titleLink = itemTitleLink(shown.content)
   row.createdAt = shown.metadata.createdAt
   row.isEdited = shown.metadata.isEdited ?? false
   // PostHeader's repost mark (`showBoost`) reads the SHOWN post's own `repost`: a repost drawn as its
@@ -668,6 +690,8 @@ func itemData(
       time: itemAge(quoted.metadata.createdAt, now: now),
       media: itemMedia(quoted.attachments.media ?? quoted.content.media ?? []),
       createdAt: quoted.metadata.createdAt,
+      title: quoted.content.title ?? "",
+      titleLink: itemTitleLink(quoted.content),
     )
   }
   return row
