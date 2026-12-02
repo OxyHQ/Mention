@@ -235,3 +235,70 @@ it("draws the host's gate in place of a collection tab's cards, and reads none",
   expect(tree.root.findAllByProps({ testID: 'gate' }).length).toBeGreaterThan(0);
   expect(calls.some((c) => c.startsWith('/feeds') || c.startsWith('/lists'))).toBe(false);
 });
+
+it("gives the host's head the account, its design and the tab once read", async () => {
+  const seo = jest.fn(() => null);
+  await draw({ tab: 'media', seo } as Partial<Props>);
+  const [account, read, tab] = seo.mock.calls.at(-1) as unknown as [
+    { id: string },
+    { oxyUserId: string },
+    string,
+  ];
+  expect(account.id).toBe('u1');
+  expect(read.oxyUserId).toBe('u1');
+  expect(tab).toBe('media');
+});
+
+it("gives the host's head no account for a profile that could not be shown", async () => {
+  profile = null as unknown as Record<string, unknown>;
+  const seo = jest.fn(() => null);
+  const tree = await draw({ seo } as Partial<Props>);
+  expect(texts(tree)).toContain('Profile not found');
+  expect(seo).toHaveBeenCalled();
+  expect((seo.mock.calls.at(-1) as unknown[])[0] ?? null).toBeNull();
+});
+
+it("opens another tab as the host's route, and jumps to the strip for the tab shown", async () => {
+  const onSelectTab = jest.fn();
+  const tree = await draw({ onSelectTab } as Partial<Props>);
+  const strip = tree.root.find(
+    (n) => typeof n.props.onValueChange === 'function' && n.props.value === 'posts',
+  );
+  calls.length = 0;
+  await act(async () => {
+    strip.props.onValueChange('posts');
+  });
+  // The tab shown, pressed again: no route, no read, its posts kept.
+  expect(onSelectTab).not.toHaveBeenCalled();
+  expect(calls).toEqual([]);
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+  await act(async () => {
+    strip.props.onValueChange('replies');
+  });
+  expect(onSelectTab).toHaveBeenCalledWith('replies');
+});
+
+it('reads the account, the pinned post and the first page again on a pull, the page kept', async () => {
+  pinned = post('pin');
+  const tree = await draw({
+    pinnedRow: (p: { id: string }) => <Text testID={`pinned-${p.id}`}>{p.id}</Text>,
+  } as Partial<Props>);
+  const list = tree.root.find((n) => typeof n.props.onRefresh === 'function');
+  calls.length = 0;
+  pinned = post('pin2');
+  await act(async () => {
+    list.props.onRefresh();
+  });
+  for (let i = 0; i < 10; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  expect(calls).toEqual([
+    '/profile/by-handle',
+    '/profile/design/u1',
+    '/feed/user/u1/pinned',
+    '/feed/mtn',
+  ]);
+  expect(tree.root.findAllByProps({ testID: 'pinned-pin2' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+});
