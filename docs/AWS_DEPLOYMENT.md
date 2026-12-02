@@ -264,6 +264,10 @@ Mention Plus legal hold. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` is an optional
 comma-separated list of exact Oxy account IDs for the official accounts used
 by Soshie. Confirm these accounts are configured before enabling enforcement.
 
+`TOPIC_CONTEXT_ENABLED` defaults to `false` and stays unset in production until
+the content owner approves a topic: the context card is served only while this
+and the topic's own `enabled` are both true ([topic context](./topic-context.md)).
+
 A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
 `SWITCH_ENV_<NAME>` binding, and to `switch_values` in
 `.github/scripts/optional-task-bindings.sh`; the backend test

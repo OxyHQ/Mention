@@ -45,6 +45,7 @@ const SWITCH_SAMPLES = {
   FEDERATION_ORIGIN_TOTALS_DISPLAY: 'on',
   QUALITY_ACCOUNT_REVIEW: 'false',
   MENTION_INSIGHTS_PLUS_REQUIRED: 'true',
+  TOPIC_CONTEXT_ENABLED: 'true',
 };
 
 const AWS_STUB = `#!/usr/bin/env bash
@@ -208,6 +209,11 @@ for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
       values.MENTION_INSIGHTS_PLUS_REQUIRED,
       vars.MENTION_INSIGHTS_PLUS_REQUIRED ?? 'false',
       `${context}: Plus insights enforcement must default to false`,
+    );
+    assert.equal(
+      values.TOPIC_CONTEXT_ENABLED,
+      vars.TOPIC_CONTEXT_ENABLED ?? 'false',
+      `${context}: topic context notices must default to false`,
     );
     for (const name of optional) {
       assert.equal(values[name], vars[name], `${context}: ${name}`);

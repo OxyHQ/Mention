@@ -10,6 +10,7 @@ import {
   nativeEngagementFilter,
   customMuteWordsFilter,
   keywordDenylistFilter,
+  keywordAllowlistFilter,
 } from '../mtn/feed/engine/filters';
 import type { CandidatePost, FeedEngineContext } from '../mtn/feed/engine/types';
 import { BASELINE_CLASSIFIER_VERSION } from '../services/moderation/BaselineContentClassifier';
@@ -332,6 +333,23 @@ describe('validateForYouTuning', () => {
  * candidate), so without these tests "matches nothing" is indistinguishable from
  * "nothing to match".
  */
+describe('keywordAllowlist', () => {
+  const allowed = (p: CandidatePost, keywords: string[]) =>
+    keywordAllowlistFilter.keep!(p, EMPTY_CTX, { keywords });
+  const aboutExample = post({
+    content: { variants: [{ tag: 'en', source: 'author', text: 'An example-keyword post' }] },
+  });
+
+  it('keeps a post that mentions a keyword and drops one that does not', () => {
+    expect(allowed(aboutExample, ['example-keyword'])).toBe(true);
+    expect(allowed(aboutExample, ['other'])).toBe(false);
+  });
+
+  it('keeps everything when it has no keywords', () => {
+    expect(allowed(aboutExample, [])).toBe(true);
+  });
+});
+
 describe('customMuteWords / keywordDenylist — every rendition, not just the primary', () => {
   const muted = (p: CandidatePost, words: string[]) =>
     customMuteWordsFilter.keep!(p, EMPTY_CTX, { words });
