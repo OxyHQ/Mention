@@ -1,0 +1,22 @@
+import { useRoutedProfileUsername } from "@/components/Profile/hooks/useRoutedProfileUsername"
+import { LazyOperatedAccountSettingsScreen } from "@/components/sharedRouteScreens"
+import { CommunitiesPreviewGate } from "@/hooks/useCommunitiesPreview"
+
+/// A COMMUNITY's settings, for its moderators. A community is a person-family
+/// page (`/@<handle>`), so its settings live under that family; the screen is
+/// shared with a channel's (`/c/<handle>/settings`), see
+/// `OperatedAccountSettingsScreen`. Any other account here gets the screen's
+/// operator-only answer.
+private struct CommunitySettingsScreen: View {
+  let handle = useRoutedProfileUsername()
+
+  var body: some View {
+    LazyOperatedAccountSettingsScreen(kind: "community", handle: handle)
+  }
+}
+
+public struct CommunitySettingsRoute: Screen {
+  var body: some View {
+    CommunitiesPreviewGate() { CommunitySettingsScreen() }.ownScreen()
+  }
+}

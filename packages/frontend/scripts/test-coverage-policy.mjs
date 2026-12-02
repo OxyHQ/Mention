@@ -409,6 +409,24 @@ const cases = [
     expectOutput: 'classified nowhere',
   },
   {
+    // A component moved to Bloom's own language is still a domain file: the
+    // checker collects `.bloom` sources as Jest's collectCoverageFrom does.
+    name: 'a new unclassified .bloom domain file fails',
+    mutate: (state, root) => {
+      state.policy.domains[0].include.push('stores/**/*.bloom');
+      state.baseCommitPolicy.domains[0].include.push('stores/**/*.bloom');
+      write(root, 'stores/BrandNew.bloom', 'public let y = 2\n');
+      state.report[join(root, 'stores/BrandNew.bloom')] = entryFrom({
+        statements: 0,
+        branches: 0,
+        functions: 0,
+        lines: 0,
+      });
+    },
+    expectFailure: true,
+    expectOutput: 'stores/BrandNew.bloom',
+  },
+  {
     name: 'a schema-1 working baseline is refused, not misread as counts',
     mutate: (state) => {
       state.baseline = percentageBaselineFile();

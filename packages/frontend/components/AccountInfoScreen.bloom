@@ -26,7 +26,6 @@ import { RiHashtag } from "@oxy.so/bloom/icons/RiHashtag"
 import { RiLinkM } from "@oxy.so/bloom/icons/RiLinkM"
 import { RiMapPinLine } from "@oxy.so/bloom/icons/RiMapPinLine"
 import { Screen } from "@oxy.so/bloom/screen"
-import { useTheme } from "@oxy.so/bloom/theme"
 import { TrustBadge } from "@oxy.so/bloom/trust-badge"
 
 #if os(web)
@@ -121,7 +120,6 @@ private struct AccountInfoContent: View {
   let profileLoading: Bool
   let notFound: Bool
   let onRetry: () -> Promise<Unit>
-  let theme = useTheme()
   let categoryLabel = useAccountCategoryLabel()
 
   // Format join date
