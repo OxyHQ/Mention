@@ -1,9 +1,26 @@
 import type React from 'react';
 import { Modal } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { EventEditor } from '../EventEditor';
+import { EventEditor } from '../EventEditor.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mockDialogProps: Record<string, unknown>[] = [];
+
+/**
+ * The Save the editor hands the Dialog header, drawn: the header holds the view as an element,
+ * so its own props are the view's; the button it draws carries `disabled` and `onPress`.
+ */
+const headerSave = (): { disabled?: boolean; onPress: () => void } => {
+  const right = (mockDialogProps.at(-1)?.header as { right: React.ReactElement }).right;
+  let drawn!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    drawn = TestRenderer.create(right);
+  });
+  const button = drawn.root.find(
+    (n) => n.props.testID === 'eventEditorSave' && typeof n.props.onPress === 'function',
+  );
+  return button.props as { disabled?: boolean; onPress: () => void };
+};
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -54,7 +71,10 @@ jest.mock('@oxy.so/bloom/text-field', () => {
     TextFieldHint: ({ children, testID }: { children?: React.ReactNode; testID?: string }) => (
       <Text testID={testID ?? 'eventEditorNameHint'}>{children}</Text>
     ),
-    TextFieldInput: (props: Record<string, unknown>) => <TextInput {...props} />,
+    // The language's TextField hands the input `onValueChange`; the tests type through `onChangeText`.
+    TextFieldInput: ({ onValueChange, ...props }: Record<string, unknown>) => (
+      <TextInput onChangeText={onValueChange as never} {...props} />
+    ),
   };
 });
 jest.mock('@oxy.so/bloom/button', () => {
@@ -69,10 +89,16 @@ jest.mock('@oxy.so/bloom/button', () => {
 });
 jest.mock('@oxy.so/bloom/textarea', () => {
   const { TextInput } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Textarea: (props: Record<string, unknown>) => <TextInput multiline {...props} /> };
+  return {
+    Textarea: ({ onValueChange, ...props }: Record<string, unknown>) => (
+      <TextInput multiline onChangeText={onValueChange as never} {...props} />
+    ),
+  };
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  // The language reads the theme module's paint; only the hook is stubbed.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -99,19 +125,21 @@ const renderEditor = (
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <EventEditor
-        visible
-        name={name}
-        date={date}
-        location=""
-        description=""
-        onNameChange={noop}
-        onDateChange={onDateChange}
-        onLocationChange={noop}
-        onDescriptionChange={noop}
-        onSave={onSave}
-        onClose={noop}
-      />,
+      toElement(
+        EventEditor({
+          visible: true,
+          name,
+          date,
+          location: '',
+          description: '',
+          onNameChange: noop,
+          onDateChange,
+          onLocationChange: noop,
+          onDescriptionChange: noop,
+          onSave,
+          onClose: noop,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('EventEditor failed to render');
@@ -216,14 +244,10 @@ describe('EventEditor date field', () => {
           (n) => n.props.testID === 'eventEditorTimeError' && typeof n.type === 'string',
         ),
       ).toHaveLength(1);
-      const save = (
-        mockDialogProps.at(-1)?.header as {
-          right: React.ReactElement<{ disabled?: boolean; onPress: () => void }>;
-        }
-      ).right;
-      expect(save.props.disabled).toBe(true);
+      const save = headerSave();
+      expect(save.disabled).toBe(true);
       // Even a press that slips past `disabled` must not close the editor.
-      save.props.onPress();
+      act(() => save.onPress());
       expect(onSave).not.toHaveBeenCalled();
 
       act(() => tree.unmount());
@@ -251,13 +275,9 @@ describe('EventEditor date field', () => {
         (n) => n.props.testID === 'eventEditorTimeError' && typeof n.type === 'string',
       ),
     ).toHaveLength(0);
-    const save = (
-      mockDialogProps.at(-1)?.header as {
-        right: React.ReactElement<{ disabled?: boolean; onPress: () => void }>;
-      }
-    ).right;
-    expect(save.props.disabled).toBe(false);
-    save.props.onPress();
+    const save = headerSave();
+    expect(save.disabled).toBe(false);
+    act(() => save.onPress());
     expect(onSave).toHaveBeenCalledTimes(1);
 
     act(() => tree.unmount());
@@ -303,19 +323,21 @@ describe('EventEditor surface', () => {
     let tree: TestRenderer.ReactTestRenderer | undefined;
     act(() => {
       tree = TestRenderer.create(
-        <EventEditor
-          visible
-          name="Launch party"
-          date={new Date(2026, 4, 3, 18, 45).toISOString()}
-          location=""
-          description=""
-          onNameChange={noop}
-          onDateChange={noop}
-          onLocationChange={noop}
-          onDescriptionChange={noop}
-          onSave={noop}
-          onClose={onClose}
-        />,
+        toElement(
+          EventEditor({
+            visible: true,
+            name: 'Launch party',
+            date: new Date(2026, 4, 3, 18, 45).toISOString(),
+            location: '',
+            description: '',
+            onNameChange: noop,
+            onDateChange: noop,
+            onLocationChange: noop,
+            onDescriptionChange: noop,
+            onSave: noop,
+            onClose,
+          }),
+        ),
       );
     });
 
@@ -332,21 +354,22 @@ describe('EventEditor surface', () => {
     const onNameChange = jest.fn();
     let tree: TestRenderer.ReactTestRenderer | undefined;
 
-    const render = (visible: boolean) => (
-      <EventEditor
-        visible={visible}
-        name="Launch party"
-        date={new Date(2026, 4, 3, 18, 45).toISOString()}
-        location="Berlin"
-        description="Bring cake"
-        onNameChange={onNameChange}
-        onDateChange={noop}
-        onLocationChange={noop}
-        onDescriptionChange={noop}
-        onSave={noop}
-        onClose={noop}
-      />
-    );
+    const render = (visible: boolean) =>
+      toElement(
+        EventEditor({
+          visible,
+          name: 'Launch party',
+          date: new Date(2026, 4, 3, 18, 45).toISOString(),
+          location: 'Berlin',
+          description: 'Bring cake',
+          onNameChange,
+          onDateChange: noop,
+          onLocationChange: noop,
+          onDescriptionChange: noop,
+          onSave: noop,
+          onClose: noop,
+        }),
+      );
 
     act(() => {
       tree = TestRenderer.create(render(true));
@@ -373,15 +396,11 @@ describe('EventEditor surface', () => {
 
 describe('EventEditor name requirement', () => {
   // The Save button is handed to the Dialog header, so the recorded props are
-  // where it lives.
-  const lastHeaderAction = () => {
-    const props = mockDialogProps[mockDialogProps.length - 1];
-    return (props.header as { right: React.ReactElement<{ disabled?: boolean }> }).right;
-  };
+  // where it lives (`headerSave` draws it).
 
   it('keeps Save disabled and says why while the event has no name', () => {
     const tree = renderEditor(new Date(2026, 4, 3).toISOString(), noop, '   ');
-    expect(lastHeaderAction().props.disabled).toBe(true);
+    expect(headerSave().disabled).toBe(true);
     expect(
       tree.root.findAll(
         (n) => n.props.testID === 'eventEditorNameHint' && typeof n.type === 'string',
@@ -392,7 +411,7 @@ describe('EventEditor name requirement', () => {
 
   it('enables Save and drops the hint once the event is named', () => {
     const tree = renderEditor(new Date(2026, 4, 3).toISOString(), noop, 'Launch party');
-    expect(lastHeaderAction().props.disabled).toBe(false);
+    expect(headerSave().disabled).toBe(false);
     expect(
       tree.root.findAll(
         (n) => n.props.testID === 'eventEditorNameHint' && typeof n.type === 'string',
@@ -407,28 +426,28 @@ it.each(['0', '-1', '2.5', '1000001'])('refuses invalid optional capacity %s', (
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <EventEditor
-        visible
-        name="Meeting"
-        date={new Date(Date.now() + 86400000).toISOString()}
-        location=""
-        description=""
-        capacity={capacity}
-        onCapacityChange={() => {}}
-        onNameChange={() => {}}
-        onDateChange={() => {}}
-        onLocationChange={() => {}}
-        onDescriptionChange={() => {}}
-        onSave={save}
-        onClose={() => {}}
-      />,
+      toElement(
+        EventEditor({
+          visible: true,
+          name: 'Meeting',
+          date: new Date(Date.now() + 86400000).toISOString(),
+          location: '',
+          description: '',
+          capacity,
+          onCapacityChange: () => {},
+          onNameChange: () => {},
+          onDateChange: () => {},
+          onLocationChange: () => {},
+          onDescriptionChange: () => {},
+          onSave: save,
+          onClose: () => {},
+        }),
+      ),
     );
   });
-  const header = mockDialogProps[mockDialogProps.length - 1].header as {
-    right: React.ReactElement<{ disabled: boolean; onPress(): void }>;
-  };
-  expect(header.right.props.disabled).toBe(true);
-  act(() => header.right.props.onPress());
+  const saveButton = headerSave();
+  expect(saveButton.disabled).toBe(true);
+  act(() => saveButton.onPress());
   expect(save).not.toHaveBeenCalled();
   act(() => tree.unmount());
 });

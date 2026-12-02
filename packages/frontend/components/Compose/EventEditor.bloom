@@ -1,0 +1,237 @@
+import { formatTimeInput } from "@/utils/dateUtils"
+import { DatePicker } from "@oxy.so/bloom/date-picker"
+import { TextField as TSTextField, TextFieldHint, TextFieldInput } from "@oxy.so/bloom/text-field"
+
+/// Strict 24h `HH:mm` — `99:99`, `25:00` and half-typed values are not times.
+private let TIME_PATTERN = try! Regex("^([01]?\\d|2[0-3]):([0-5]\\d)\$")
+
+// ISO date string
+
+/// The composer's event-attachment editor.
+///
+/// Renders through bloom's `Dialog` for the same reason as its sibling
+/// `ArticleEditor`: a hand-rolled RN `<Modal>` opens a native window that sits
+/// outside the design system's ordering, so anything opened from inside it — the
+/// date calendar here, a confirm prompt — has no way to paint above it. It also
+/// lets the Dialog own the safe-area insets, the keyboard avoidance, the scroll
+/// container and the header/close affordance this used to rebuild by hand.
+///
+/// Every event field is controlled by the composer, which owns the draft, so an
+/// open/close/reopen cycle cannot lose what was typed. The date and time are
+/// Bloom's `DatePicker` and `TimeField`, which own their own popup/draft state.
+///
+/// An event needs a name to be one. Save stays disabled until it has one and the
+/// name field says so — Save used to accept a nameless event and silently attach
+/// nothing, which read as a saved event that then could not be posted.
+public struct EventEditor: View {
+  var capacity: String? = none
+  var onCapacityChange: ((String) -> Unit)? = none
+  let visible: Bool
+  let name: String
+  let date: String
+  let location: String
+  let description: String
+  let onNameChange: (String) -> Unit
+  let onDateChange: (String) -> Unit
+  let onLocationChange: (String) -> Unit
+  let onDescriptionChange: (String) -> Unit
+  let onSave: () -> Unit
+  let onClose: () -> Unit
+  let invalidCapacity = capacity != none &&
+    capacity.trimmed() != "" &&
+    (!(capacity.firstMatch(of: try! Regex("^\\d+\$")) != none) ||
+      (capacity.trimmed().isEmpty ? 0.0 : (Float(capacity) ?? Double.nan)) < 1 ||
+      (capacity.trimmed().isEmpty ? 0.0 : (Float(capacity) ?? Double.nan)) > 1000000)
+  let missingName = name.trimmed().utf16.count == 0
+  let eventDate = {
+    let parsed = !date.isEmpty ? ((try? Date(date, strategy: .iso8601)) ??
+      Date(millisecondsSince1970: .nan)) : Date.now
+    parsed.millisecondsSince1970.isNaN ? Date.now : parsed
+  }()
+
+  // Bloom's pickers speak local-midnight days and 24h "HH:mm" times; the
+  // stored value stays one ISO timestamp, so each half merges into the other.
+  let eventDay = Calendar.current.startOfDay(eventDate)
+  let eventTime = formatTimeInput(eventDate)
+
+  func handleDateChange(_ selectedDate: Date?) {
+    if selectedDate == none { return }
+
+    // The picker reports midnight of the chosen day; keep the time the
+    // user already set on the event.
+    var merged = selectedDate
+    merged = Calendar.current.date(
+      year: merged.components().year,
+      month: merged.components().month,
+      day: merged.components().day,
+      hour: eventDate.components().hour,
+      minute: eventDate.components().minute,
+      second: eventDate.components().second,
+    )
+    onDateChange(merged.iso8601)
+  }
+
+  // The time is TYPED, so what is in the box is not always a time. The draft is
+  // kept as typed (never reverted behind the author's back) and only a valid
+  // one reaches the event; an invalid one blocks Save and says why.
+  @State private var timeDraft = eventTime
+  @State private var syncedTime = eventTime
+  // bloom: review: TS adjusted state while drawing; here an effect does it after the render (one render with the earlier state)
+
+  @State private var wasVisible = visible
+  // bloom: review: TS adjusted state while drawing; here an effect does it after the render (one render with the earlier state)
+
+  let timeInvalid = !TIME_PATTERN.isMatch(timeDraft.trimmed())
+
+  func handleTimeChange(_ text: String) {
+    timeDraft = text
+    let match_ = TIME_PATTERN.firstMatch(in: text.trimmed())
+    if match_ == none { return }
+    var merged = eventDate
+    merged = Calendar.current.date(
+      year: merged.components().year,
+      month: merged.components().month,
+      day: merged.components().day,
+      hour: (Int(match_.group(1) ?? "") ?? 0),
+      minute: (Int(match_.group(2) ?? "") ?? 0),
+      second: 0,
+    )
+    onDateChange(merged.iso8601)
+  }
+
+  func handleSave() {
+    if (missingName || timeInvalid) || invalidCapacity { return }
+    onSave()
+  }
+
+  let saveAction = Button(Text(String(localized: "common.save")))
+    .style(.solid)
+    .tint(.accent)
+    .size(.sm)
+    .disabled(missingName || (timeInvalid || invalidCapacity))
+    .onPress(handleSave)
+    .testID("eventEditorSave")
+
+  var body: some View {
+    Dialog(
+      VStack {
+        if let onCapacityChange = onCapacityChange {
+          TextField(
+            Binding(get: capacity, set: onCapacityChange),
+            String(
+              localized: "events.capacity",
+              defaultValue: "Capacity (leave empty for unlimited)",
+            ),
+          )
+          .keyboard(.numberPad)
+          .testID("eventEditorCapacity")
+        }
+        VStack {
+          TextField(
+            Binding(get: name, set: onNameChange),
+            String(localized: "compose.event.namePlaceholder", defaultValue: "Event name"),
+          )
+          .maxLength(100)
+          .testID("eventEditorName")
+          if missingName {
+            TextFieldHint() {
+              String(
+                localized: "compose.event.nameRequired",
+                defaultValue: "Give the event a name to attach it.",
+              )
+            }
+          }
+        }
+        HStack(spacing: .md) {
+          Field(
+            String(localized: "compose.event.date", defaultValue: "Date"),
+            DatePicker(
+              value: eventDay,
+              onChange: handleDateChange,
+              accessibilityLabel: String(localized: "compose.event.date", defaultValue: "Date"),
+              testID: "eventEditorDatePicker",
+            ),
+          )
+          .grow()
+          VStack {
+            TSTextField() {
+              TextFieldInput(
+                label: String(localized: "compose.event.time", defaultValue: "Time"),
+                value: timeDraft,
+                onChangeText: handleTimeChange,
+                placeholder: "HH:mm",
+                inputMode: "numeric",
+                maxLength: 5,
+                ..["aria-invalid": (timeInvalid ? timeInvalid : none)],
+                testID: "eventEditorTimeField",
+              )
+            }
+          }
+          .frame(width: "120")
+        }
+        if timeInvalid {
+          VStack {
+            TextFieldHint(invalid: true) {
+              String(
+                localized: "compose.event.timeInvalid",
+                defaultValue: "Enter a valid time, like 20:30.",
+              )
+            }
+          }
+          .testID("eventEditorTimeError")
+        }
+        TextField(
+          Binding(get: location, set: onLocationChange),
+          String(
+            localized: "compose.event.locationPlaceholder",
+            defaultValue: "Location (optional)",
+          ),
+        )
+        .maxLength(200)
+        TextEditor(Binding(get: description, set: onDescriptionChange))
+        .label(
+          String(
+            localized: "compose.event.descriptionPlaceholder",
+            defaultValue: "Description (optional)",
+          ),
+        )
+        .placeholder(
+          String(
+            localized: "compose.event.descriptionPlaceholder",
+            defaultValue: "Description (optional)",
+          ),
+        )
+        .rows(4)
+        .maxLength(500)
+      }
+        .padding(.bottom, .xxl)
+        .spacing(.lg),
+    )
+    .presentAt(.bottom, { md: "center" })
+    .frame(maxWidth: "640")
+    .maxHeightRatio(0.92)
+    .header(
+      {
+        title: String(localized: "compose.event.editorTitle", defaultValue: "Create event"),
+        largeTitle: false,
+        right: saveAction,
+      },
+    )
+    .testID("eventEditorDialog")
+    .presented(Binding(get: visible, set: { _ in onClose() }))
+    .onChange(of: eventTime) {
+      _, _ in
+      if syncedTime != eventTime {
+        syncedTime = eventTime
+        timeDraft = eventTime
+      }
+    }
+    .onChange(of: visible) {
+      _, _ in
+      if wasVisible != visible {
+        wasVisible = visible
+        if visible { timeDraft = eventTime }
+      }
+    }
+  }
+}

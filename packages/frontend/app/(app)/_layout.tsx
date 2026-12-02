@@ -33,7 +33,7 @@ import { AppIconBadge } from '@/components/AppIconBadge';
 import { RealtimePostsBridge } from '@/components/RealtimePostsBridge.bloom';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
 import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
-import { RightBar } from '@/components/RightBar';
+import { RightBar } from '@/components/RightBar.bloom';
 import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoContext';
 import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
@@ -321,9 +321,7 @@ export default function AppLayout() {
                       {onWatchRoute ? <WatchVideoRail /> : <VideoSuggestions />}
                     </Suspense>
                   ) : (
-                    <WatchBrowseRail>
-                      <RightBar />
-                    </WatchBrowseRail>
+                    <WatchBrowseRail>{toElement(RightBar())}</WatchBrowseRail>
                   ),
               },
               ...deckOrder
