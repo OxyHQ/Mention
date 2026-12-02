@@ -60,6 +60,11 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 jest.mock('@oxy.so/core', () => ({ reputationCategoryLabel: (_l: string, id: string) => id }));
 jest.mock('@/components/AccountBadge', () => ({ AccountTrustBadge: () => null }));
+// The step artwork is lazy JSON; it is not what these tests are about.
+jest.mock('@/assets/illustrations/ThemedIllustration', () => ({
+  IllustrationSlot: () => null,
+  lazyIllustration: () => () => null,
+}));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { Text };
@@ -129,6 +134,24 @@ jest.mock('@oxy.so/bloom/button', () => {
   };
 });
 
+/**
+ * The explainer is its own module, loaded through the host's one `import()` with
+ * the first request, so it stays out of the web boot chunk. This counts the loads
+ * and can fail the next one. The host keeps a loaded explainer for the rest of the
+ * file, so the tests below run in order: nothing loaded, a failed load, then the
+ * loaded explainer.
+ */
+const mockContentLoads = jest.fn();
+let mockFailNextLoad = false;
+jest.mock('../TrustInfoDialogContent', () => {
+  mockContentLoads();
+  if (mockFailNextLoad) {
+    mockFailNextLoad = false;
+    throw new Error('chunk failed to load');
+  }
+  return jest.requireActual('../TrustInfoDialogContent');
+});
+
 import { TrustInfoDialogProvider, showTrustInfo } from '../TrustInfoDialog';
 import enStrings from '@/locales/en.json';
 
@@ -143,12 +166,31 @@ function mount(): ReactTestRenderer {
 }
 
 describe('the trust explainer host', () => {
-  it('renders nothing and translates nothing until asked', () => {
+  it('renders nothing, translates nothing and loads no explainer until asked', () => {
     mockTranslate.mockClear();
     const renderer = mount();
 
     expect(renderer.toJSON()).toBeNull();
     expect(mockTranslate).not.toHaveBeenCalled();
+    expect(mockContentLoads).not.toHaveBeenCalled();
+  });
+
+  it('opens nothing when the explainer fails to load, and loads it again on the next request', async () => {
+    const renderer = mount();
+    mockFailNextLoad = true;
+
+    await TestRenderer.act(async () => {
+      showTrustInfo();
+    });
+    expect(mockContentLoads).toHaveBeenCalledTimes(1);
+    expect(renderer.toJSON()).toBeNull();
+
+    await TestRenderer.act(async () => {
+      showTrustInfo();
+    });
+    expect(mockContentLoads).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(renderer.toJSON())).toContain(COPY.meaning);
+    renderer.unmount();
   });
 
   it('navigates the explanation, shows the account score and earning rules, and resets on reopen', () => {
