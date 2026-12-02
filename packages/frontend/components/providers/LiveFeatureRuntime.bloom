@@ -1,0 +1,55 @@
+import { type CreateRoomSheetProps } from "@/components/rooms/createRoomTypes"
+import { liveRoomRuntimeController } from "@/context/LiveRoomContext"
+import { liveConfig } from "@/lib/liveConfig"
+import { initLiveKit } from "@/lib/livekit"
+import {
+  CreateRoomSheet,
+  LiveConfigProvider,
+  LiveRoomProvider,
+  useLiveRoom as useSyraLiveRoom,
+} from "@syra.fm/sdk/live"
+
+// Native WebRTC globals are registered only when this async feature chunk loads.
+private let liveKitReady = initLiveKit()
+
+/// Binds the SDK's live room controller to Mention's runtime controller while
+/// it is mounted.
+struct LiveRoomControllerBridge: View {
+  let syraController = useSyraLiveRoom()
+
+  var body: some View {
+    Group()
+    .task(id: syraController) {
+      let unbind = liveRoomRuntimeController.bindRuntime(syraController)
+      defer { unbind() }
+      await Task.cancellation
+    }
+  }
+}
+
+/// The live feature runtime: the SDK's config and room providers, loaded on
+/// demand by `LiveFeatureHost`.
+public struct LiveFeatureRuntime: View {
+  var body: some View {
+    LiveConfigProvider(config: liveConfig) { LiveRoomProvider { LiveRoomControllerBridge() } }
+  }
+}
+
+/// The SDK's create-room sheet inside the live config, loaded on demand by
+/// `LiveCreateRoomSheet`.
+public struct LiveCreateRoomRuntime: View {
+  let props: CreateRoomSheetProps
+
+  var body: some View {
+    LiveConfigProvider(config: liveConfig) {
+      CreateRoomSheet(
+        onClose: props.onClose,
+        onRoomCreated: props.onRoomCreated,
+        mode: props.mode,
+        ScrollViewComponent: props.ScrollViewComponent,
+        hideFooter: props.hideFooter,
+        onFormStateChange: props.onFormStateChange,
+      )
+    }
+  }
+}
