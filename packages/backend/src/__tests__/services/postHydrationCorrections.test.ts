@@ -90,7 +90,7 @@ vi.mock('../../db/postgres', () => {
 vi.mock('../../db/posts/postRepository', () => ({
   loadPostRecords: async () => [],
   findPostRecords: async () => [],
-  findRepostedPostIds: async () => new Map(),
+  loadViewerPostInteractions: async () => [],
   countQuotesOf: async () => new Map(),
   CHRONO_DESC: [],
 }));

@@ -340,18 +340,18 @@ const FeedsScreen: React.FC = () => {
   /*
    * Live trends, offered as feeds under the curated shelf.
    *
-   * Read from the store rather than fetched: every other trending surface
-   * already shares it, so this screen costs no request, inherits the reader's
-   * language ordering, and honours the trends they hid.
+   * Share the live trends subscription with the other surfaces so this screen
+   * inherits the reader's language ordering and honours the trends they hid.
    */
   const trends = useTrendsStore((state) => state.trends);
   const hiddenTrendIds = useTrendsStore((state) => state.hiddenTrendIds);
-  const fetchTrends = useTrendsStore((state) => state.fetchTrends);
-  const hasFetchedTrends = useTrendsStore((state) => state.hasFetched);
+  const startPolling = useTrendsStore((state) => state.startPolling);
+  const stopPolling = useTrendsStore((state) => state.stopPolling);
 
   useEffect(() => {
-    if (!hasFetchedTrends) void fetchTrends();
-  }, [fetchTrends, hasFetchedTrends]);
+    const subscriptionId = startPolling();
+    return () => stopPolling(subscriptionId);
+  }, [startPolling, stopPolling]);
 
   const trendFeeds = useMemo(
     () => trends.filter((trend) => !hiddenTrendIds.includes(trend.id)).slice(0, TREND_FEED_LIMIT),
