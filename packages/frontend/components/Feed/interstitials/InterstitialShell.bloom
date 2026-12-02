@@ -9,6 +9,7 @@ import { useIsScreenNotMobile } from "@/hooks/useOptimizedMediaQuery"
 import { useRouter, type Href } from "@/lib/navigation/router"
 import { Button as TSButton } from "@oxy.so/bloom/button"
 import { Carousel, CarouselItem } from "@oxy.so/bloom/carousel"
+import { PressableScale } from "@oxy.so/bloom/pressable-scale"
 import { createTokenStyles } from "@oxy.so/bloom/theme"
 import { StyleSheet } from "react-native"
 
@@ -161,10 +162,16 @@ private struct SeeMoreCard: View {
   let label: String
   let onPress: () -> Unit
   let seeMoreStyles = useSeeMoreStyles()
-  let textStyles = useTextStyles()
 
   var body: some View {
-    VStack {
+    // Bloom's `PressableScale`, as the .tsx had: the language's `.pressScale()` would load its
+    // motion engine into this lazy chunk, and the shared motion modules into boot with it.
+    PressableScale(
+      onPress: onPress,
+      style: seeMoreStyles.card,
+      accessibilityRole: "button",
+      accessibilityLabel: label,
+    ) {
       VStack { Icon(.arrowRight).size("18").foregroundStyle(.primary) }
       .frame(height: "36", width: "36")
       .background("primary/10")
@@ -173,17 +180,5 @@ private struct SeeMoreCard: View {
       .justify(.center)
       Text(label).weight(.semibold).font("14").leading("24px").foregroundStyle(.primary)
     }
-    .background(.surface)
-    .border(none, .thin)
-    .borderColor(.border)
-    .corner(.md)
-    .align(.center)
-    .justify(.center)
-    .spacing(.sm)
-    .grow()
-    .onPress(onPress)
-    .role(.button)
-    .label(label)
-    .pressScale()
   }
 }
