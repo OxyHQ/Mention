@@ -28,7 +28,11 @@ import {
   type PlusOffer,
   type PlusOfferBinding,
 } from '@/lib/payments/plusCheckout';
-import { MENTION_PLUS_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
+import {
+  MENTION_PLUS_TERMS_URL,
+  OXY_ANNEX_D_TERMS_URL,
+  OXY_PAID_SERVICES_TERMS_URL,
+} from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
 
 const OUTCOME_POLL_MS = 3000;
@@ -303,6 +307,14 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
         className="text-primary underline"
       >
         {t('plus.payment.paidServicesTerms')}
+      </Link>
+      <Link
+        href={OXY_ANNEX_D_TERMS_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline"
+      >
+        {t('plus.payment.annexD')}
       </Link>
     </View>
   );

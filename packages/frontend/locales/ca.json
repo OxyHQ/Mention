@@ -276,6 +276,7 @@
       "yearlyPrice": "{{price}} / year, tax included",
       "plusTerms": "Condicions de Mention Plus",
       "paidServicesTerms": "Condicions dels serveis de pagament d’Oxy",
+      "annexD": "Annex D (Oxy One)",
       "immediateStart": "Demano a Mention que activi Plus ara. Entenc que, si desisteixo en un termini de 14 dies, pagaré pels dies ja utilitzats, i que perdria el dret de desistiment si el servei es prestés íntegrament dins d’aquest termini.",
       "taxInclusiveSuffix": {
         "month": "/ mes, impostos inclosos",

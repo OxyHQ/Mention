@@ -276,6 +276,7 @@
       "yearlyPrice": "{{price}} / year, tax included",
       "plusTerms": "شروط Mention Plus",
       "paidServicesTerms": "شروط خدمات Oxy المدفوعة",
+      "annexD": "الملحق D (Oxy One)",
       "immediateStart": "أطلب من Mention بدء Plus الآن. أفهم أنني إذا انسحبت خلال 14 يومًا فسأدفع مقابل الأيام التي استخدمت فيها الخدمة، وأنني سأفقد حقي في الانسحاب إذا قُدّمت الخدمة بالكامل خلال تلك المدة.",
       "taxInclusiveSuffix": {
         "month": "/ شهر، شامل الضريبة",

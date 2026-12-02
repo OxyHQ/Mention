@@ -276,6 +276,7 @@
       "yearlyPrice": "{{price}} / year, tax included",
       "plusTerms": "Условия Mention Plus",
       "paidServicesTerms": "Условия платных услуг Oxy",
+      "annexD": "Приложение D (Oxy One)",
       "immediateStart": "Я прошу Mention активировать Plus сейчас. Я понимаю, что при отказе от договора в течение 14 дней заплачу за уже использованные дни и что потеряю право на отказ, если услуга будет полностью оказана в этот срок.",
       "taxInclusiveSuffix": {
         "month": "/ месяц, включая налоги",

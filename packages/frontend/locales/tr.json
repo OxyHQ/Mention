@@ -276,6 +276,7 @@
       "yearlyPrice": "{{price}} / year, tax included",
       "plusTerms": "Mention Plus koşulları",
       "paidServicesTerms": "Oxy ücretli hizmet koşulları",
+      "annexD": "Ek D (Oxy One)",
       "immediateStart": "Mention’dan Plus’ı şimdi başlatmasını istiyorum. 14 gün içinde cayarsam hizmeti kullandığım günler için ödeme yapacağımı ve hizmet bu süre içinde tamamen sunulursa cayma hakkımı kaybedeceğimi anlıyorum.",
       "taxInclusiveSuffix": {
         "month": "/ ay, vergiler dahil",

@@ -276,6 +276,7 @@
       "yearlyPrice": "{{price}} / year, tax included",
       "plusTerms": "Mention Plusの利用規約",
       "paidServicesTerms": "Oxyの有料サービス利用規約",
+      "annexD": "付属書D（Oxy One）",
       "immediateStart": "MentionにPlusを今すぐ開始するよう求めます。14日以内に契約を撤回した場合は利用済みの日数分を支払い、その期間内にサービスが完全に提供された場合は撤回権を失うことを理解しています。",
       "taxInclusiveSuffix": {
         "month": "／月（税込）",

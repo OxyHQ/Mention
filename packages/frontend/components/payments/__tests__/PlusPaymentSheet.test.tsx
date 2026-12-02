@@ -224,6 +224,7 @@ it('opens the canonical item and subscription review immediately without creatin
   expect(renderer.root.findAllByType(Link).map((link) => link.props.href)).toEqual([
     'https://oxy.so/transparency/legal/terms/#section-24-heading-5',
     'https://oxy.so/transparency/legal/terms/#section-12',
+    'https://oxy.so/transparency/legal/terms/#section-26',
   ]);
   await expect(prepare()).rejects.toThrow('plus.payment.failed');
   expect(renderer.root.findAllByType('button')).toHaveLength(0);
