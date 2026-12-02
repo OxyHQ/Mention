@@ -9,7 +9,7 @@ import {
   loadTransportCopies,
   releaseTransportCopy,
 } from '../../db/posts/postTransportCopyRepository';
-import { isApActorType } from '@oxy.so/federation';
+import { AP_CONTEXT, createUrlBuilders, isApActorType } from '@oxy.so/federation';
 import { createInboundDispatcher, type InboundDispatcherConfig } from '@oxy.so/federation/node';
 import { logger } from '../../utils/logger';
 import { enrichIngestedPosts } from '../../services/posts/postEnrichment';
@@ -23,7 +23,7 @@ import {
   markOutboundRejected,
   upsertInboundAccepted,
 } from '../../db/federation/followRepository';
-import { getDb } from '../../db/postgres';
+import { getDb, type Transaction } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import {
   CHRONO_DESC,
@@ -104,6 +104,15 @@ import { deleteFederatedPostSubtree } from '../../services/federation/FederatedP
 import { isAccountHere } from '../../services/federation/remoteAccountClassifier';
 import { applyInboundMove } from './move.service';
 import { bridgeFollowEdge } from './followBridge';
+import { createHash } from 'node:crypto';
+import { hasFederationMoveIntent } from './federationMoveIntent';
+import {
+  MENTION_MOVE_DESTINATION,
+  MENTION_MOVE_SOURCE,
+  MOVE_FOLLOW_ID_PREFIX,
+  readMoveFollow,
+  withMoveFollowLock,
+} from './federationMoveFollow';
 import { crawlRemoteGraphForInteraction } from '../remoteGraphMirror';
 import {
   addressedLocalCommunity,
@@ -253,8 +262,31 @@ export class InboxProcessingService {
    * engine dispatcher. Kept as an instance method so the BullMQ worker + the
    * connector facade keep calling `inboxProcessingService.processInboxActivity`.
    */
-  processInboxActivity(activity: Record<string, unknown>, verifiedActorUri: string): Promise<void> {
-    return inboundDispatcher.processInboxActivity(activity, verifiedActorUri);
+  async processInboxActivity(
+    activity: Record<string, unknown>,
+    verifiedActorUri: string,
+  ): Promise<void> {
+    if (config.federation.actorDomain === MENTION_MOVE_SOURCE) {
+      const follow = readMoveFollow(activity, verifiedActorUri);
+      if (follow?.domain === MENTION_MOVE_DESTINATION) return;
+      if (config.redis.configured && follow?.domain === MENTION_MOVE_SOURCE) {
+        const account = await resolveOxyUser(follow.username);
+        const accountId = String(account?._id || account?.id || '');
+        const target = createUrlBuilders(MENTION_MOVE_DESTINATION).actor(follow.username);
+        if (accountId && (await hasFederationMoveIntent(accountId, MENTION_MOVE_SOURCE, target))) {
+          // The old actor stops taking new follows once it starts moving.
+          if (follow.type === 'Follow') return;
+          await withMoveFollowLock(accountId, verifiedActorUri, async (tx) => {
+            await moveFollowDispatcher(accountId, follow.id, tx).processInboxActivity(
+              activity,
+              verifiedActorUri,
+            );
+          });
+          return;
+        }
+      }
+    }
+    await inboundDispatcher.processInboxActivity(activity, verifiedActorUri);
   }
 
   /**
@@ -1569,6 +1601,11 @@ const inboundDispatcherConfig: InboundDispatcherConfig = {
     },
     findInboundFollow: async (remoteActorUri, localUserId) => {
       const follow = await findInboundFollow(remoteActorUri, localUserId || undefined);
+      if (
+        config.federation.actorDomain === MENTION_MOVE_SOURCE &&
+        follow?.activityId?.startsWith(MOVE_FOLLOW_ID_PREFIX)
+      )
+        return null;
       return follow === null ? null : { _id: follow.id, localUserId: follow.localUserId };
     },
     deleteFollowById: (id) => deleteFollowById(String(id)),
@@ -1649,3 +1686,91 @@ const inboundDispatcherConfig: InboundDispatcherConfig = {
 };
 
 const inboundDispatcher = createInboundDispatcher(inboundDispatcherConfig);
+
+function moveFollowDispatcher(
+  accountId: string,
+  storedFollowId: string,
+  tx: Transaction,
+  delivery = inboundDispatcherConfig.delivery,
+  actorResolver = inboundDispatcherConfig.actorResolver,
+) {
+  return createInboundDispatcher({
+    ...inboundDispatcherConfig,
+    delivery,
+    actorResolver,
+    onInboundFollowAccepted: undefined,
+    identity: {
+      ...inboundDispatcherConfig.identity,
+      async resolveUserByUsername(username) {
+        const account = await resolveOxyUser(username);
+        return account && String(account._id || account.id) === accountId ? account : null;
+      },
+    },
+    refusesFollower: (target, follower) => isBannedFromCommunity(target, follower, tx),
+    follows: {
+      ...inboundDispatcherConfig.follows,
+      upsertInboundAccepted: (localId, remoteActor) =>
+        upsertInboundAccepted(localId, remoteActor, storedFollowId, tx),
+      findInboundFollow: async (remoteActor) => {
+        const edge = await findInboundFollow(remoteActor, accountId, tx);
+        return edge?.activityId === storedFollowId
+          ? { _id: edge.id, localUserId: edge.localUserId }
+          : null;
+      },
+      deleteFollowById: (id) => deleteFollowById(String(id), tx),
+      findActorOxyUserId: async (uri) => (await findActorByUri(uri, tx))?.oxyUserId ?? null,
+    },
+  });
+}
+
+/**
+ * The migration inbox calls this only after checking the signature and the
+ * exact destination actor. The newer Follow replaces the old row atomically.
+ * The response goes directly through this identity's signer after commit.
+ */
+export async function processMoveDestinationFollow(
+  accountId: string,
+  activity: Record<string, unknown>,
+  verifiedActor: string,
+  follow: NonNullable<ReturnType<typeof readMoveFollow>>,
+): Promise<void> {
+  if (isBlockedDomain(new URL(verifiedActor).hostname)) return;
+  const remote =
+    follow.type === 'Follow' ? await actorService.getOrFetchActor(verifiedActor) : null;
+  const inbox = remote?.inboxUrl ?? remote?.sharedInboxUrl;
+  if (follow.type === 'Follow' && !inbox) throw new Error('Move follower inbox is unavailable');
+  let accept: Record<string, unknown> | undefined;
+  await withMoveFollowLock(accountId, verifiedActor, async (tx) => {
+    const dispatcher = moveFollowDispatcher(
+      accountId,
+      `${MOVE_FOLLOW_ID_PREFIX}${follow.id}`,
+      tx,
+      {
+        sendAccept: async () => {
+          const responseId = createHash('sha256')
+            .update(verifiedActor)
+            .update('\0')
+            .update(follow.id)
+            .digest('hex');
+          accept = {
+            '@context': AP_CONTEXT,
+            id: `${follow.target}/accepts/${responseId}`,
+            type: 'Accept',
+            actor: follow.target,
+            object: { id: follow.id, type: 'Follow', actor: verifiedActor, object: follow.target },
+          };
+        },
+        sendReject: async () => undefined,
+      },
+      { getOrFetchActor: async () => remote },
+    );
+    await dispatcher.processInboxActivity(activity, verifiedActor);
+  });
+  if (
+    accept &&
+    inbox &&
+    !(await deliveryService.deliverActivity(accept, inbox, accountId, follow.username))
+  ) {
+    throw new Error('Unable to deliver the Move follow Accept');
+  }
+}

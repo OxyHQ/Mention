@@ -25,15 +25,15 @@
  *  1. `DRY_RUN` defaults to `true`: it checks and counts, sends nothing.
  *  2. `assertAdminMutationAllowed` refuses a sending run until the operator names
  *     the script back.
- *  3. Idempotent: the move is recorded per account (Redis) after it is queued; a
- *     second run sends nothing for it. The activity id is deterministic, so a
- *     re-send after a killed run is the same activity to a receiver.
+ *  3. Claim each Move atomically in Redis before enqueueing. A claim without
+ *     a completion record requires reconciliation; reruns never resend it.
  *  4. Paced: `BATCH_SIZE` accounts per batch, `PAUSE_MS` between batches, none
  *     while the delivery queue holds more than `MAX_DELIVERY_BACKLOG` jobs.
  *     Mastodon allows a move once per 30 days per account, so a wrong send cannot
  *     be repeated: use `DRY_RUN` and a QA account (`MOVE_ACCOUNTS=<name>`) first.
  *  5. One run at a time (a Redis lock); a sending run without Redis is refused.
  *  6. `MAX_RUNTIME_MS` stops it between batches with exit 75 (run it again).
+ *  7. Set `MOVE_LOG_PATH` to preserve the account decisions as JSON Lines.
  *
  *   MOVE_TARGET_DOMAIN=mention.org MOVE_ACCOUNTS=<qa-user> \
  *     bun packages/backend/dist/src/scripts/moveFederationAccounts.js
@@ -42,6 +42,8 @@
  */
 
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { open } from 'node:fs/promises';
 import {
   INSTANCE_ACTOR_USERNAME,
   createUrlBuilders,
@@ -49,6 +51,7 @@ import {
   normalizeActorUsername,
 } from '@oxy.so/federation';
 import { ALL_HANDLE_DOMAIN_ACCOUNTS, config } from '../config';
+import { moveIntentKey } from '../connectors/activitypub/federationMoveIntent';
 import {
   hasRemoteFollowers,
   pageLocalUsersWithRemoteFollowers,
@@ -77,6 +80,8 @@ export type MoveOptions = AnnounceOptions;
 
 export interface MoveStore {
   all(): Promise<Map<string, string>>;
+  intents(): Promise<Map<string, string>>;
+  claim(oxyUserId: string, targetActorUri: string): Promise<boolean>;
   set(oxyUserId: string, targetActorUri: string): Promise<void>;
   lock(): Promise<boolean>;
   unlock(): Promise<void>;
@@ -104,6 +109,26 @@ export interface MoveDependencies {
   deliveryBacklog(): Promise<number | null>;
   sleep(ms: number): Promise<void>;
   now(): number;
+  logAccount(event: MoveAccountEvent): Promise<void>;
+}
+
+interface MoveAccountEvent {
+  status:
+    | 'unresolvable'
+    | 'noRemoteFollowers'
+    | 'alreadyMoved'
+    | 'sharingOff'
+    | 'targetNotReady'
+    | 'wouldMove'
+    | 'claimed'
+    | 'queued'
+    | 'uncertain';
+  username?: string;
+  oxyUserId?: string;
+  from?: string;
+  to?: string;
+  remoteFollowers?: number;
+  followerHosts?: Record<string, number>;
 }
 
 export interface MoveResult {
@@ -117,6 +142,7 @@ export interface MoveResult {
   unresolvable: number;
   noRemoteFollowers: number;
   failed: number;
+  uncertain: number;
   stopped: boolean;
 }
 
@@ -149,9 +175,13 @@ async function collectCandidates(deps: MoveDependencies, result: MoveResult): Pr
   } else {
     for (const username of deps.accounts) {
       const account = await deps.resolveListedAccount(username);
-      if (account === null) result.unresolvable += 1;
-      else if (!account.hasRemoteFollowers) result.noRemoteFollowers += 1;
-      else ids.add(account.oxyUserId);
+      if (account === null) {
+        result.unresolvable += 1;
+        await deps.logAccount({ status: 'unresolvable', username });
+      } else if (!account.hasRemoteFollowers) {
+        result.noRemoteFollowers += 1;
+        await deps.logAccount({ status: 'noRemoteFollowers', username, remoteFollowers: 0 });
+      } else ids.add(account.oxyUserId);
     }
   }
   return [...ids];
@@ -174,6 +204,7 @@ async function waitForDeliveryRoom(
 async function moveBatch(
   ids: readonly string[],
   recorded: Map<string, string>,
+  intents: Map<string, string>,
   deps: MoveDependencies,
   options: MoveOptions,
   result: MoveResult,
@@ -183,55 +214,80 @@ async function moveBatch(
     const username = normalizeActorUsername(usernames.get(id) ?? '');
     if (!username || username === INSTANCE_ACTOR_USERNAME) {
       result.unresolvable += 1;
+      await deps.logAccount({ status: 'unresolvable', oxyUserId: id });
       continue;
     }
     const target = targetActorUri(deps, username);
-    if (recorded.get(id) === target) {
+    const oldActor = createUrlBuilders(deps.actorDomain).actor(username);
+    const followerHosts = await deps.remoteFollowerHosts(id);
+    const account = {
+      username,
+      oxyUserId: id,
+      from: oldActor,
+      to: target,
+      remoteFollowers: Object.values(followerHosts).reduce((sum, n) => sum + n, 0),
+      followerHosts,
+    };
+    const recordedTarget = recorded.get(id);
+    if (recordedTarget && new URL(recordedTarget).host === deps.targetDomain) {
       result.alreadyMoved += 1;
+      await deps.logAccount({ ...account, status: 'alreadyMoved' });
+      continue;
+    }
+    if (intents.has(id)) {
+      result.uncertain += 1;
+      await deps.logAccount({ ...account, status: 'uncertain' });
+      continue;
+    }
+    if (!account.remoteFollowers) {
+      result.noRemoteFollowers += 1;
+      await deps.logAccount({ ...account, status: 'noRemoteFollowers' });
       continue;
     }
     if (!(await deps.isSharingEnabled(id))) {
       result.sharingOff += 1;
+      await deps.logAccount({ ...account, status: 'sharingOff' });
       continue;
     }
-    const oldActor = createUrlBuilders(deps.actorDomain).actor(username);
     if (!(await deps.targetReady(username, oldActor, target))) {
       result.targetNotReady += 1;
+      await deps.logAccount({ ...account, status: 'targetNotReady' });
       logger.warn(`[${SCRIPT_NAME}] target actor is not ready; nothing sent`, {
         username,
         target,
       });
       continue;
     }
-    const followerHosts = await deps.remoteFollowerHosts(id);
-    logger.info(`[${SCRIPT_NAME}] candidate`, {
-      username,
-      from: oldActor,
-      to: target,
-      remoteFollowers: Object.values(followerHosts).reduce((sum, n) => sum + n, 0),
-      followerHosts,
-    });
     if (options.dryRun) {
       result.wouldMove += 1;
+      await deps.logAccount({ ...account, status: 'wouldMove' });
       continue;
     }
+    if (!(await deps.store.claim(id, target))) {
+      result.uncertain += 1;
+      await deps.logAccount({ ...account, status: 'uncertain' });
+      continue;
+    }
+    await deps.logAccount({ ...account, status: 'claimed' });
     try {
       await deps.sendMove(
         id,
         username,
         buildMoveActivity(deps.actorDomain, deps.targetDomain, username),
       );
+      await deps.store.set(id, target);
     } catch (error) {
       result.failed += 1;
-      logger.warn(`[${SCRIPT_NAME}] move failed; the next run retries it`, {
+      await deps.logAccount({ ...account, status: 'uncertain' });
+      logger.warn(`[${SCRIPT_NAME}] queue outcome requires reconciliation`, {
         oxyUserId: id,
         reason: error instanceof Error ? error.message : String(error),
       });
       continue;
     }
-    await deps.store.set(id, target);
     recorded.set(id, target);
     result.moved += 1;
+    await deps.logAccount({ ...account, status: 'queued' });
   }
 }
 
@@ -255,6 +311,7 @@ export async function moveFederationAccounts(
     unresolvable: 0,
     noRemoteFollowers: 0,
     failed: 0,
+    uncertain: 0,
     stopped: false,
   };
   if (!options.dryRun && !(await deps.store.lock())) {
@@ -263,6 +320,7 @@ export async function moveFederationAccounts(
   try {
     const deadline = deps.now() + options.maxRuntimeMs;
     const recorded = await deps.store.all();
+    const intents = await deps.store.intents();
     const candidates = await collectCandidates(deps, result);
     result.candidates = candidates.length;
     for (let start = 0; start < candidates.length; start += options.batchSize) {
@@ -274,6 +332,7 @@ export async function moveFederationAccounts(
       await moveBatch(
         candidates.slice(start, start + options.batchSize),
         recorded,
+        intents,
         deps,
         options,
         result,
@@ -292,19 +351,30 @@ export async function moveFederationAccounts(
 }
 
 /** The record of sent moves in Redis. */
-export function redisMoveStore(redis: RedisClientType): MoveStore {
+export function redisMoveStore(
+  redis: RedisClientType,
+  sourceDomain: string,
+  targetDomain: string,
+): MoveStore {
+  const intentKey = moveIntentKey(sourceDomain, targetDomain);
+  const lockToken = randomUUID();
   return {
     all: async () => new Map(Object.entries(await redis.hGetAll(MOVES_SENT_KEY))),
+    intents: async () => new Map(Object.entries(await redis.hGetAll(intentKey))),
+    claim: async (id, target) => Boolean(await redis.hSetNX(intentKey, id, target)),
     set: async (oxyUserId, targetActorUri) => {
       await redis.hSet(MOVES_SENT_KEY, oxyUserId, targetActorUri);
     },
     lock: async () =>
-      (await redis.set(RUN_LOCK_KEY, String(process.pid), {
+      (await redis.set(RUN_LOCK_KEY, lockToken, {
         NX: true,
         EX: RUN_LOCK_TTL_SECONDS,
       })) === 'OK',
     unlock: async () => {
-      await redis.del(RUN_LOCK_KEY);
+      await redis.eval(
+        'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) end',
+        { keys: [RUN_LOCK_KEY], arguments: [lockToken] },
+      );
     },
   };
 }
@@ -355,6 +425,7 @@ export function actorListsAlias(
 async function productionDependencies(
   redis: RedisClientType,
   selection: ReturnType<typeof moveSelectionFromEnv>,
+  logAccount: MoveDependencies['logAccount'],
 ): Promise<MoveDependencies> {
   const [
     { deliveryService },
@@ -375,7 +446,8 @@ async function productionDependencies(
     actorDomain: config.federation.actorDomain,
     targetDomain: selection.targetDomain,
     accounts: selection.accounts,
-    store: redisMoveStore(redis),
+    store: redisMoveStore(redis, config.federation.actorDomain, selection.targetDomain),
+    logAccount,
     async *followedLocalIdPages() {
       let after = '';
       for (;;) {
@@ -453,13 +525,28 @@ async function main(): Promise<number> {
   if (!redis.isReady) {
     await once(redis, 'ready', { signal: AbortSignal.timeout(REDIS_READY_TIMEOUT_MS) });
   }
-  logger.info(`[${SCRIPT_NAME}] starting`, { ...options, targetDomain: selection.targetDomain });
-  const result = await moveFederationAccounts(
-    options,
-    await productionDependencies(redis, selection),
-  );
-  if (result.failed > 0) return 1;
-  return result.stopped ? EXIT_BACKFILL_STOPPED : 0;
+  const path = process.env.MOVE_LOG_PATH?.trim() || 'move-federation-accounts.jsonl';
+  const log = await open(path, 'a', 0o600);
+  try {
+    logger.info(`[${SCRIPT_NAME}] starting`, {
+      ...options,
+      targetDomain: selection.targetDomain,
+      path,
+    });
+    const result = await moveFederationAccounts(
+      options,
+      await productionDependencies(redis, selection, async (event) => {
+        const entry = { at: new Date().toISOString(), dryRun: options.dryRun, ...event };
+        await log.appendFile(`${JSON.stringify(entry)}\n`);
+        await log.sync();
+        logger.info(`[${SCRIPT_NAME}] account`, entry);
+      }),
+    );
+    if (result.failed > 0 || result.uncertain > 0) return 1;
+    return result.stopped ? EXIT_BACKFILL_STOPPED : 0;
+  } finally {
+    await log.close();
+  }
 }
 
 if (require.main === module) {

@@ -16,7 +16,7 @@ import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 import { getPublicKey } from '../crypto';
 import { buildLocalActorObject, loadProfileBanner } from '../actorObject';
 import { actorService } from '../actor.service';
-import { inboxProcessingService } from '../inbox.service';
+import { inboxProcessingService, processMoveDestinationFollow } from '../inbox.service';
 import { buildInboundSignaturePolicy } from '../inboundSignaturePolicy';
 import { answerRefusedDeliveries, enqueueInboxDelivery } from '../../../queue/inboxBackpressure';
 import { webfingerCacheKey } from '../webfingerCache';
@@ -38,6 +38,9 @@ import {
 } from '../../../services/federation/fediverseSharing';
 import { isErasedActorHandle } from '../../../services/accounts/accountErasure/erasedAccounts';
 import { instanceActorPageRedirect } from './instanceActorPage';
+import { hasFederationMoveIntent } from '../federationMoveIntent';
+import { MENTION_MOVE_DESTINATION, MENTION_MOVE_SOURCE } from '../federationMoveFollow';
+import { federationMoveInbox } from './federationMoveInbox';
 
 /**
  * Mention's binding of the shared `@oxy.so/federation` webfinger + actor + inbox
@@ -235,8 +238,37 @@ const engineActorRouter = createActorRouter({
   },
 });
 
+const moveIdentity =
+  config.runtime.processRole === 'backend' &&
+  config.federation.actorDomain === MENTION_MOVE_DESTINATION &&
+  config.federation.alsoKnownAsDomain === MENTION_MOVE_SOURCE;
+
+const moveInbox = federationMoveInbox({
+  enabled: FEDERATION_ENABLED,
+  fetchPublicKey: (keyId, options) => actorService.fetchPublicKey(keyId, options),
+  async resolveMovingAccount(username, target) {
+    const account = await resolvePublicFederatingUser(username);
+    if (!account || !isFediverseSharingEnabledFromUser(account)) return null;
+    const accountId = String(account._id || account.id || '');
+    return accountId && (await hasFederationMoveIntent(accountId, MENTION_MOVE_SOURCE, target))
+      ? accountId
+      : null;
+  },
+  processFollow: processMoveDestinationFollow,
+});
+
 /** Actor GET + inbox POST + followers/following router. */
 export const actorRouter = Router()
+  .get('/users/:username', (req, _res, next) => {
+    // Mastodon's cull uses a bare HEAD that must remain on the old actor host.
+    // An explicit HTML GET still opens the person's profile.
+    if (
+      FEDERATION_DOMAIN === MENTION_MOVE_SOURCE &&
+      (req.method === 'HEAD' || !req.headers.accept || req.headers.accept === '*/*')
+    )
+      req.headers.accept = AP_CONTENT_TYPE;
+    next();
+  })
   .get(
     '/users/:username',
     instanceActorPageRedirect({
@@ -245,4 +277,8 @@ export const actorRouter = Router()
       homeUrl: `${config.web.origin}/`,
     }),
   )
+  .post(['/users/:username/inbox', '/inbox'], (req, res, next) => {
+    if (moveIdentity) return moveInbox(req, res, next);
+    next();
+  })
   .use(answerRefusedDeliveries, engineActorRouter);
