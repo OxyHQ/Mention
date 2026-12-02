@@ -1,5 +1,5 @@
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
-import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
+import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry.bloom';
 import { useDeckSync } from '@/components/deck/useDeckSync';
 import {
   DeckAddPanel,
@@ -37,15 +37,15 @@ import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoC
 import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
-import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
+import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate.bloom';
 import { BootMilestone } from '@/components/BootMilestone';
 import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
-import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
+import { reportBoundaryError } from '@/components/AppRootErrorBoundary.bloom';
 import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels';
 import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
 
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -181,9 +181,7 @@ export default function AppLayout() {
   const centerContent = (
     <>
       {IS_WEB ? (
-        <DeckHomeEntry>
-          <Slot />
-        </DeckHomeEntry>
+        toElement(DeckHomeEntry({ children: Embed(<Slot />) }))
       ) : (
         <ExperimentalStack screenOptions={{ headerShown: false }} screenLayout={stackSceneLayout}>
           {/* The five root tabs, as ONE stack screen. Everything else in this
@@ -401,7 +399,7 @@ export default function AppLayout() {
       </PostReplyNavigationContext.Provider>
       <NativeNotificationEffects />
       <BootMilestone name="route-mounted" />
-      <WelcomeRedirectGate />
+      {toElement(WelcomeRedirectGate())}
       {Platform.OS === 'web' && <KeyboardShortcutsHost />}
     </WatchPlaybackProvider>
   );

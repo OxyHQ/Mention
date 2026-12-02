@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { ErrorBoundary } from '@oxy.so/bloom/error-boundary';
 import { Screen } from '@oxy.so/bloom/screen';
-import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
+import { reportBoundaryError } from '@/components/AppRootErrorBoundary.bloom';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 
 // Load the Deck route registry and controls together when the workspace opens.

@@ -1,6 +1,6 @@
 import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider.bloom';
-import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
+import { reportBoundaryError } from '@/components/AppRootErrorBoundary.bloom';
 import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy.bloom';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Suspense, useState } from 'react';

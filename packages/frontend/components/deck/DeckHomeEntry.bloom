@@ -1,0 +1,17 @@
+import { useDeckSettings } from "./deckSettings"
+import { useDeckHome } from "./useDeckHome"
+import { usePathname } from "expo-router"
+
+/// Mount only at the root shell; panel routes must never inherit this policy.
+public struct DeckHomeEntry: View {
+  let children: View
+  let deckHome = useDeckHome()
+  let pathname = usePathname()
+
+  var body: some View {
+    children
+    .task(id: (pathname, deckHome)) {
+      if pathname == "/" && deckHome { useDeckSettings.getState().setDeckEnabled(true) }
+    }
+  }
+}

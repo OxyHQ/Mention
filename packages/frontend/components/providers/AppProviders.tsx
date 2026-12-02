@@ -16,7 +16,7 @@ import { GemieAvatarIcon } from '@gemies/sdk/avatar';
 import type { OxyServices } from '@oxy.so/core';
 import { createStickersClient } from '@oxy.so/stickers';
 import { StickersProvider } from '@oxy.so/stickers/react';
-import { AppRootErrorBoundary } from '@/components/AppRootErrorBoundary';
+import { AppRootErrorBoundary } from '@/components/AppRootErrorBoundary.bloom';
 import AppSplashScreen from '@/components/AppSplashScreen';
 import { BootMilestone } from '@/components/BootMilestone';
 import { AccountSwitchReset } from '@/components/providers/AccountSwitchReset.bloom';
@@ -181,38 +181,42 @@ export const AppProviders = memo(function AppProviders({
                       reaches it; its services are bound by
                       <PostInteractionsBinder />. */}
                           <PostInteractionsProvider>
-                            <AppRootErrorBoundary>
-                              <LiveRoomControllerProvider>
-                                {children}
-                                {/*
-                                 * No <ToastOutlet /> here on purpose. Bloom's toast
-                                 * stack must be mounted exactly once — every mount
-                                 * subscribes to the same store and renders the same
-                                 * rows, so a second outlet shows every toast twice.
-                                 * OxyProvider above already mounts one at the app
-                                 * root, and it carries Bloom's defaults.
-                                 */}
-                                {/*
-                                 * Bloom's imperative surface stack. OxyProvider mounts
-                                 * the one <SurfaceProvider>, above these providers;
-                                 * this host takes its stack over, so every sheet,
-                                 * menu and confirm() (presentSheet, showActionMenu,
-                                 * confirmDialog) renders inside the app's contexts.
-                                 */}
-                                <SurfaceHost />
-                                <PostInteractionsBinder />
-                                <FediverseInfoDialogProvider />
-                                {toElement(ChannelInfoDialogProvider())}
-                                <TrustInfoDialogProvider />
-                                <LiveFeatureHost />
-                                {/*
-                                 * The one live-presence poll. Inside
-                                 * AccountSwitchReset so it is viewer-scoped and
-                                 * torn down with the previous identity.
-                                 */}
-                                <LivePresencePoller />
-                              </LiveRoomControllerProvider>
-                            </AppRootErrorBoundary>
+                            {toElement(
+                              AppRootErrorBoundary({
+                                children: Embed(
+                                    <LiveRoomControllerProvider>
+                                      {children}
+                                      {/*
+                                       * No <ToastOutlet /> here on purpose. Bloom's toast
+                                       * stack must be mounted exactly once — every mount
+                                       * subscribes to the same store and renders the same
+                                       * rows, so a second outlet shows every toast twice.
+                                       * OxyProvider above already mounts one at the app
+                                       * root, and it carries Bloom's defaults.
+                                       */}
+                                      {/*
+                                       * Bloom's imperative surface stack. OxyProvider mounts
+                                       * the one <SurfaceProvider>, above these providers;
+                                       * this host takes its stack over, so every sheet,
+                                       * menu and confirm() (presentSheet, showActionMenu,
+                                       * confirmDialog) renders inside the app's contexts.
+                                       */}
+                                      <SurfaceHost />
+                                      <PostInteractionsBinder />
+                                      <FediverseInfoDialogProvider />
+                                      {toElement(ChannelInfoDialogProvider())}
+                                      <TrustInfoDialogProvider />
+                                      <LiveFeatureHost />
+                                      {/*
+                                       * The one live-presence poll. Inside
+                                       * AccountSwitchReset so it is viewer-scoped and
+                                       * torn down with the previous identity.
+                                       */}
+                                      <LivePresencePoller />
+                                    </LiveRoomControllerProvider>,
+                                ),
+                              }),
+                            )}
                           </PostInteractionsProvider>
                         </>,
                       ),
