@@ -26,7 +26,7 @@ import { PwaHead } from '@/components/PwaHead';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MentionAskProvider, useMentionAskBridge } from '@/context/MentionAskProvider';
 import { MentionSettingsProvider } from '@/components/settings/MentionSettingsProvider';
-import { AuthRouter } from '@/components/providers/AuthRouter';
+import { AuthRouter } from '@/components/providers/AuthRouter.bloom';
 import { OverlayInertBoundary, PortalOutlet, PortalProvider } from '@oxy.so/bloom/portal';
 import { MediaFlightLayer } from '@oxy.so/bloom/media-flight';
 
@@ -54,6 +54,7 @@ import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
 
 // Styles
 import '../global.css';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Install the app's level + scrubbing sink on the shared SDK logger before any
 // route can emit a line.
@@ -225,9 +226,7 @@ export default function RootLayout() {
                       sits beside the inert boundary, not in it, and portals into
                       the outlet below. */}
                     <MentionAskProvider askRef={aliaRef}>
-                      <OverlayInertBoundary>
-                        <AuthRouter />
-                      </OverlayInertBoundary>
+                      <OverlayInertBoundary>{toElement(AuthRouter())}</OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />
                     {/* The shared media surface that carries a playing video across a
