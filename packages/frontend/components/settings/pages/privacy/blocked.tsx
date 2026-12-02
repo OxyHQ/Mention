@@ -55,6 +55,7 @@ export default function BlockedUsersScreen() {
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<BlockedUser[]>([]);
   const [searching, setSearching] = useState(false);
@@ -71,6 +72,7 @@ export default function BlockedUsersScreen() {
 
     try {
       setLoading(true);
+      setLoadFailed(false);
       blockedLogger.debug('Loading blocked users...');
       // Bound to the account asking, before the first request leaves.
       const actors = actorWriter();
@@ -113,11 +115,11 @@ export default function BlockedUsersScreen() {
       blockedLogger.error('Error loading blocked users', error, {
         responseData: err.response?.data,
       });
-      void showSettingsAlert(t('common.error'), t('settings.privacy.failedToLoadBlockedUsers'));
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [t, oxyServices]);
+  }, [oxyServices]);
 
   React.useEffect(() => {
     if (canUsePrivateApi) void loadBlockedUsers();
@@ -350,6 +352,7 @@ export default function BlockedUsersScreen() {
               compact: true,
               illustration: 'search',
               title: t('settings.privacy.noUsersFound'),
+              subtitle: t('emptyStates.accountsSearch'),
             }),
           )}
 
@@ -357,11 +360,22 @@ export default function BlockedUsersScreen() {
           <GroupedSection>
             {loading ? (
               <ListSkeleton />
+            ) : loadFailed ? (
+              toElement(
+                EmptyState({
+                  error: {
+                    title: t('settings.privacy.failedToLoadBlockedUsers'),
+                    message: t('emptyStates.tryAgain'),
+                    onRetry: loadBlockedUsers,
+                  },
+                }),
+              )
             ) : blockedUsers.length === 0 ? (
               <View className="py-4">
                 {toElement(
                   EmptyState({
                     title: t('settings.privacy.noBlockedUsers'),
+                    subtitle: t('emptyStates.noBlocked'),
                     illustration: 'privacy',
                   }),
                 )}

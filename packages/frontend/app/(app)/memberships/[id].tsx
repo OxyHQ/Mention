@@ -532,6 +532,7 @@ function MembershipManagement({
                 compact: true,
                 illustration: 'privacy',
                 title: t('memberships.noReports'),
+                subtitle: t('emptyStates.noReports'),
               }),
             )
           ) : (

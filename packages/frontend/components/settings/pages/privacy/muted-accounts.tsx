@@ -104,6 +104,7 @@ export default function MutedAccountsScreen() {
               {toElement(
                 EmptyState({
                   title: t('settings.privacy.mutedAccounts.empty'),
+                  subtitle: t('emptyStates.noMuted'),
                   illustration: 'privacy',
                 }),
               )}

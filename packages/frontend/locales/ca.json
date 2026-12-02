@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Comprova la connexió i torna-ho a provar.",
+    "feedProfiles": {
+      "title": "Aquest feed no té cap perfil",
+      "body": "Els perfils apareixeran aquí quan la persona que ha creat el feed els afegeixi."
+    },
+    "feedTopics": {
+      "title": "Aquest feed no té cap tema",
+      "body": "Els temes que afegeixi la persona que ha creat el feed apareixeran aquí."
+    },
+    "feedReviews": {
+      "title": "Encara no hi ha ressenyes",
+      "body": "Has provat aquest feed? Explica què t'ha estat útil.",
+      "failed": "No s'han pogut carregar les ressenyes",
+      "write": "Escriu una ressenya"
+    },
+    "trending": {
+      "title": "No hi ha tendències durant aquest període",
+      "body": "Tria un altre interval o torna més tard.",
+      "failed": "No s'han pogut carregar les tendències"
+    },
+    "gifSearch": "Prova una altra paraula, reacció o frase.",
+    "podcastSearch": "Prova el nom del programa, de qui el presenta o una paraula més curta.",
+    "notesToRate": "Torna quan hi hagi més notes pendents de revisió de la comunitat.",
+    "notesRated": "Les notes que valoris apareixeran aquí.",
+    "notesWritten": "Les notes que enviïs des d'una publicació apareixeran aquí.",
+    "accountsSearch": "Prova un altre nom o el nom d'usuari exacte.",
+    "noBlocked": "Els comptes que bloquegis apareixeran aquí. Els pots desbloquejar des d'aquesta llista.",
+    "noMuted": "Els comptes que silenciïs apareixeran aquí. Pots deixar de silenciar-los des d'aquesta llista.",
+    "shopSearch": "Fes una cerca més curta o esborra els filtres per veure tota la botiga.",
+    "shopProducts": "Els productes apareixeran aquí quan la botiga els afegeixi.",
+    "shopCollections": "Les col·leccions apareixeran aquí quan la botiga les publiqui.",
+    "shopShelf": "Aquesta col·lecció mostrarà els productes quan el venedor els afegeixi.",
+    "noReports": "Les noves denúncies de contingut apareixeran aquí perquè es puguin revisar."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",
