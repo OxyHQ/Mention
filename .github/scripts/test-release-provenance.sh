@@ -82,6 +82,11 @@ printf '{"workflow_runs":[%s]}' "$(run_json 24 merge_group success OxyHQ/Mention
 # The index answers empty and the newest-runs read fails: red, not "no".
 fixture recent-down '{"workflow_runs":[]}'
 touch "$work/recent-down/fail-recent"
+# The index lists the queue run and its CI complete is red: a definite no.
+# The newest-runs list must not be read (it fails here, so reading it would
+# turn a clean "not verified" into an error).
+fixture red-gate-no-scan "{\"workflow_runs\":[$(run_json 25 merge_group failure)]}" 25 "$(jobs_json failure)"
+touch "$work/red-gate-no-scan/fail-recent"
 
 # Prints "<exit> <outputs>".
 run() {
@@ -154,6 +159,7 @@ expect 'predicate-stale-index' '0 [22] verified=true ' "$(run_predicate stale-in
 expect 'predicate-stale-index-other-sha' '0 [] verified=false ' "$(run_predicate stale-index-other-sha)"
 expect 'predicate-recent-down' '1 [] ' "$(run_predicate recent-down)"
 expect 'recent-down-push-fails' '1 ' "$(run recent-down "${push[@]}")"
+expect 'predicate-red-gate-no-scan' '0 [] verified=false ' "$(run_predicate red-gate-no-scan)"
 
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures release-provenance case(s) failed" >&2

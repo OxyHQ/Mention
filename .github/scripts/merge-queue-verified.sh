@@ -88,9 +88,14 @@ candidates() {
 # lag the runs by many minutes: on 2026-12-02 it answered empty for two
 # queue-merged commits whose green merge_group runs had finished 13 and 30
 # minutes earlier, so their pushes released nothing and production stayed
-# behind main. The unfiltered list of the newest runs did not lag. So a "no"
-# from the index is checked against the newest runs, and then asked once more
-# after a short wait, before it counts as "not verified".
+# behind main. The unfiltered list of the newest runs did not lag. So an
+# EMPTY answer from the index is checked against the newest runs, and then
+# asked once more after a short wait, before it counts as "not verified".
+#
+# Only an empty answer: once either list holds this SHA's merge_group run, the
+# lag question is settled, and a run whose latest `CI complete` is not green
+# is a definite no. It prints `-` for that, so the caller neither scans further
+# nor waits to ask again.
 verify() {
   local answer page ids found
   answer="$(gh api --paginate \
@@ -99,12 +104,14 @@ verify() {
   # shellcheck disable=SC2086 # run ids are integers
   found="$(first_green $ids)"
   [[ -n "$found" ]] && { echo "$found"; return 0; }
+  [[ -n "$ids" ]] && { echo -; return 0; }
   for ((page = 1; page <= recent_pages; page++)); do
     answer="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100&page=$page")"
     ids="$(candidates <<<"$answer")"
     # shellcheck disable=SC2086
     found="$(first_green $ids)"
     [[ -n "$found" ]] && { echo "$found"; return 0; }
+    [[ -n "$ids" ]] && { echo -; return 0; }
     [[ "$(jq '.workflow_runs | length' <<<"$answer")" -lt 100 ]] && break
   done
   return 0
@@ -115,6 +122,7 @@ if [[ -z "$verified_run" && "$retry_delay" != 0 ]]; then
   sleep "$retry_delay"
   verified_run="$(verify)"
 fi
+[[ "$verified_run" == - ]] && verified_run=""
 
 if [[ -n "$verified_run" ]]; then
   echo "Merge-queue verified: CI run $verified_run tested $DEPLOY_SHA in merge_group and '$required_job' passed." >&2
