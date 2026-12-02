@@ -1331,6 +1331,11 @@
       "tagsMentions": {
         "signInRequired": "Etiketleri ve bahsetmeleri yönetmek için giriş yap",
         "signInRequiredDesc": "Gönderilerde seni kimlerin etiketleyebileceğini veya senden bahsedebileceğini belirle."
+      },
+      "analytics": {
+        "section": "Kullanım istatistikleri",
+        "title": "Anonim kullanım istatistiklerini paylaş",
+        "description": "Bu cihazdan yapılan profil ziyaretlerini ve bağlantı tıklamalarını anonim olarak sayar. Yalnızca günlük toplamlar tutulur, kim olduğunuz asla. Siz açmadıkça kapalıdır."
       }
     },
     "livePresence": {

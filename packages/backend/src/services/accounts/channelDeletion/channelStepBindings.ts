@@ -17,6 +17,7 @@ import {
 } from '../../../db/schema/memberships';
 import { eventAttendance } from '../../../db/schema/events';
 import { deckWorkspaces } from '../../../db/schema/deck';
+import { profileDailyMetrics } from '../../../db/schema/traffic';
 /**
  * THE TABLE — the ONE place a manifest step's Postgres shape is written down.
  *
@@ -324,6 +325,11 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: reports,
     where: accountEq(reports.reporter),
+  },
+  'profile_daily_metrics.oxyUserId|channel-account': {
+    phase: 'account',
+    table: profileDailyMetrics,
+    where: accountEq(profileDailyMetrics.oxyUserId),
   },
   'deck_workspaces.oxyUserId|channel-account': {
     phase: 'account',

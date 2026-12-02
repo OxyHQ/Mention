@@ -194,6 +194,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     action: 'database',
     why: 'Anonymous post metrics: ON DELETE CASCADE from posts.id when the channel post is destroyed.',
   },
+  {
+    table: 'post_daily_link_metrics',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'Anonymous link-click and profile-visit counts: ON DELETE CASCADE from posts.id when the channel post is destroyed.',
+  },
   // ---------------------------------------------------------------------------
   // PERFORMED BY POSTGRES. Deleting the channel's posts removes or clears every
   // row below inside the same statement.
@@ -879,6 +886,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     why:
       'Reports filed BY the channel; defensive, it cannot act. `moderation_outbox` rows for them cascade ' +
       'from `reports.id`, so the delivery job cannot be stranded.',
+  },
+  {
+    table: 'profile_daily_metrics',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "Anonymous daily visit counts for the channel's own profile, which is gone.",
   },
   {
     table: 'deck_workspaces',

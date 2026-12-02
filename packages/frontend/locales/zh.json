@@ -1331,6 +1331,11 @@
       "tagsMentions": {
         "signInRequired": "登录后即可管理标记与提及",
         "signInRequiredDesc": "控制谁能在帖子中标记或提及你。"
+      },
+      "analytics": {
+        "section": "使用统计",
+        "title": "分享匿名使用统计",
+        "description": "以匿名方式统计此设备上的个人资料访问和链接点击。只保存每日总数，绝不保存你是谁。除非你开启，否则保持关闭。"
       }
     },
     "livePresence": {

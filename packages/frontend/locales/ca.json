@@ -1351,6 +1351,11 @@
       "tagsMentions": {
         "signInRequired": "Inicia la sessió per gestionar les etiquetes i les mencions",
         "signInRequiredDesc": "Controla qui et pot etiquetar o mencionar a les publicacions."
+      },
+      "analytics": {
+        "section": "Estadístiques d'ús",
+        "title": "Comparteix estadístiques d'ús anònimes",
+        "description": "Compta de manera anònima les visites a perfils i els clics en enllaços des d'aquest dispositiu. Només es desen totals diaris, mai qui ets. Desactivat tret que l'activis."
       }
     },
     "livePresence": {

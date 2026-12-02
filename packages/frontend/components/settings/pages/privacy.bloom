@@ -106,6 +106,7 @@ private struct PrivacySettingsScreen: View {
               defaultValue: "Control who can see your profile, mention you, and more.",
             ),
           )
+          AnalyticsConsentSection()
         }
       } else if loading {
         VStack(spacing: .lg) { SettingsSkeleton() }
@@ -357,6 +358,7 @@ private struct PrivacySettingsScreen: View {
                 },
               ),
             )
+            AnalyticsConsentSection()
           }
           .spacing(.lg)
         }

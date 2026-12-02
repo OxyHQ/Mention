@@ -95,7 +95,7 @@ The four external connection-management tools (`whoami`, `list-accounts`,
 `link-account`, `switch-account`) remain MCP-only; a native agent never gains
 OAuth bundle administration through a Mention content grant.
 
-## MCP tools (105 total)
+## MCP tools (106 total)
 
 ### Accounts (auth required)
 
@@ -116,6 +116,7 @@ OAuth bundle administration through a Mention content grant.
 | `get-platform-stats`   | `GET /statistics/platform`                                | `social.insights.read` |
 | `get-account-activity` | `GET /statistics/user/activity?days=` (1-400, default 30) | `social.insights.read` |
 | `get-follower-stats`   | `GET /statistics/followers?days=` (1-400, default 30)     | `social.insights.read` |
+| `get-traffic-insights` | `GET /statistics/traffic?days=` (1-400, default 30)       | `social.insights.read` |
 
 The account tools read the active account (`switch-account`); the API takes it
 from the token, so no tool accepts an account id. In `get-account-insights` and
@@ -143,6 +144,13 @@ Reach and unique viewers carry the same telemetry definition everywhere:
 (`reachWindowDays`), and `get-account-insights` reports the account's reach over
 its window (`null` for windows over 30 days). Only counts are returned, never
 who viewed.
+
+`get-traffic-insights` returns the active account's profile visits per UTC day
+and the link clicks and profile visits each of its posts led to. They are
+anonymous daily counters (no visitor is stored or listed), reported only by
+devices that opted in to anonymous usage statistics (off by default), so they
+undercount, and they start at the deploy that added them. History is kept 13
+months.
 
 `get-platform-stats` returns the instance-wide figures `GET /nodeinfo/2.0`
 publishes, from the same caches: Oxy's registered-account total with `computedAt`

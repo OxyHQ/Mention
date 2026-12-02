@@ -1,9 +1,10 @@
 import type React from 'react';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { InlineMarkdown } from '@oxy.so/bloom/markdown';
 import { truncateInlineMarkdown } from '@oxy.so/bloom/markdown/inline';
 import { parsePostInlineMarkdown, postMentionForLink } from '@/utils/postInlineMarkdown';
 import { openExternalLink } from '@/utils/openExternalLink';
+import { reportLinkClick } from '@/lib/trafficReporter';
 import { Text } from 'react-native';
 import { LinkifiedText, MentionTextLink } from '../common/LinkifiedText';
 import { useRouter } from '@/lib/navigation/router';
@@ -52,6 +53,14 @@ const PostContentText: React.FC<Props> = ({
   quotedUrls,
 }) => {
   const router = useRouter();
+  // Counted (anonymously, only with analytics consent) without delaying the open.
+  const openLink = useCallback(
+    (url: string) => {
+      reportLinkClick(postId);
+      void openExternalLink(url);
+    },
+    [postId],
+  );
   // Keep navigation scoped to the containing panel. The translated suffix
   // remains in its own component so full rows need no translation subscription.
   const postTextExpand =
@@ -101,8 +110,8 @@ const PostContentText: React.FC<Props> = ({
     >
       <InlineMarkdown
         nodes={isExpanded ? parsed.nodes : preview.nodes}
-        onLinkPress={openExternalLink}
-        renderText={(text) => <LinkifiedText inline text={text} />}
+        onLinkPress={openLink}
+        renderText={(text) => <LinkifiedText inline text={text} onLinkPress={openLink} />}
         renderLink={({ url, label, children }) => {
           const mention = postMentionForLink(parsed.mentions, url, label);
           return mention ? (

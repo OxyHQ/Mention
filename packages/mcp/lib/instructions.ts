@@ -61,6 +61,7 @@ Tools that act on a person (\`mute-user\`, \`subscribe-to-user\`, \`poke-user\`,
 - Reach / unique viewers are feed impressions by signed-in viewers, counted as distinct viewers; they exclude the author, and anonymous and direct-link views are not counted. A null reach is unmeasured; do not estimate it.
 - \`get-follower-stats\` gives the active account's live follower count and one sampled count per UTC day: each day's change is NET (gains and losses are unknown), missing days are absent rather than zero, history starts when sampling began, and local follow timestamps do not exist.
 - If a local-user total is \`stale\`, say so and give its \`computedAt\`.
+- \`get-traffic-insights\` gives the active account's profile visits per day and link clicks / profile visits per post. They are anonymous, opt-in counts (consented devices only, so they undercount) that start at the deploy that added them; never present them as complete traffic.
 - These tools need \`social.insights.read\`; a connection made before it existed must reconnect to get it.
 
 ## Pagination

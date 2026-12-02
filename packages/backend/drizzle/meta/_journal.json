@@ -1184,6 +1184,20 @@
       "when": 1796186938903,
       "tag": "0168_account_activity_daily",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1796186938904,
+      "tag": "0169_traffic_daily_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 170,
+      "version": "7",
+      "when": 1796186938905,
+      "tag": "0170_validate_post_daily_link_metrics_fk",
+      "breakpoints": true
     }
   ]
 }

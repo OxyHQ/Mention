@@ -321,6 +321,7 @@ Authenticated statistics routes:
 | GET | `/statistics/engagement` |
 | GET | `/statistics/weekly-summary` |
 | POST | `/statistics/post/:postId/view` |
+| GET | `/statistics/traffic?days=` |
 
 The public activity route is
 `GET /statistics/user/:userId/activity`.
@@ -350,6 +351,17 @@ account's own actions, with a daily series and the previous period.
 `GET /statistics/post/:postId` reports `reach` and `uniqueViewers` as the post's
 distinct signed-in feed viewers over the last 30 days (`reachWindowDays`). Only
 counts are returned, never viewer identities.
+
+Anonymous traffic counters (profile visits and clicks on links in posts):
+`POST /statistics/events` takes a batch of up to 20
+`{ type: 'profile_visit', profileId, fromPostId? }` or
+`{ type: 'link_click', postId }` events, signed in or not, and answers 202. The
+app sends them only from devices whose owner turned on "Share anonymous usage
+statistics" (Settings → Privacy, off by default). The server counts a public,
+published, local target at most once per viewer per UTC day (a salted, daily
+HMAC marker in Redis; nothing without Redis), ignores the author's own visits
+and clicks, and keeps only daily totals for 13 months.
+`GET /statistics/traffic?days=1..400` returns the active account's counts.
 
 ## Notifications
 

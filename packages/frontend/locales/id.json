@@ -1331,6 +1331,11 @@
       "tagsMentions": {
         "signInRequired": "Masuk untuk mengelola tag dan sebutan",
         "signInRequiredDesc": "Atur siapa yang bisa menandai atau menyebutmu di postingan."
+      },
+      "analytics": {
+        "section": "Statistik penggunaan",
+        "title": "Bagikan statistik penggunaan anonim",
+        "description": "Hitung kunjungan profil dan klik tautan dari perangkat ini secara anonim. Hanya total harian yang disimpan, tidak pernah siapa Anda. Nonaktif kecuali Anda menyalakannya."
       }
     },
     "livePresence": {

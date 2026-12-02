@@ -16,6 +16,7 @@ import {
 } from '../../../db/schema/memberships';
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { deckWorkspaces } from '../../../db/schema/deck';
+import { profileDailyMetrics } from '../../../db/schema/traffic';
 import { eventAttendance } from '../../../db/schema/events';
 /**
  * THE STEPS: the one place an erasure-map entry's Postgres shape is written down.
@@ -523,6 +524,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     deckWorkspaces,
     deckWorkspaces.oxyUserId,
     accountIs(deckWorkspaces.oxyUserId),
+  ),
+  'profile_daily_metrics.oxyUserId': deleteRows(
+    'account',
+    profileDailyMetrics,
+    profileDailyMetrics.oxyUserId,
+    accountIs(profileDailyMetrics.oxyUserId),
   ),
   'membership_review_audits.operatorOxyUserId': replaceAccount(
     membershipReviewAudits,

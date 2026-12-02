@@ -129,6 +129,11 @@ import {
   accountQuality,
   qualitySignals,
 } from './schema/quality';
+import {
+  TRAFFIC_METRICS_RETENTION_SECONDS,
+  postDailyLinkMetrics,
+  profileDailyMetrics,
+} from './schema/traffic';
 
 /**
  * Every table whose rows expire. A table with an expiry column but no
@@ -318,6 +323,23 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       "A cache of what an account's recent posts look like. A note nobody has " +
       'recomputed in thirty days belongs to an account nobody asks about, and the ' +
       'next reader computes it again from the posts.',
+  },
+  {
+    table: profileDailyMetrics,
+    column: profileDailyMetrics.day,
+    retentionSeconds: TRAFFIC_METRICS_RETENTION_SECONDS,
+    reason:
+      'Anonymous daily profile-visit counts, kept thirteen months as approved for ' +
+      '#2371. The insights read bounds its own window by the same 400 days, so ' +
+      'nothing asks for a day the sweep has taken.',
+  },
+  {
+    table: postDailyLinkMetrics,
+    column: postDailyLinkMetrics.day,
+    retentionSeconds: TRAFFIC_METRICS_RETENTION_SECONDS,
+    reason:
+      'Anonymous daily link-click and post-started profile-visit counts per post, ' +
+      'kept thirteen months like the profile counts beside them.',
   },
   {
     table: engagementOutbox,
