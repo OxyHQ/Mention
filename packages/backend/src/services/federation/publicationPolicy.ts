@@ -17,7 +17,7 @@ import { and, eq } from 'drizzle-orm';
 import { postMatchesFederatedObjectSql } from '../../connectors/shared/upstreamPostKey';
 import { resolveMentionCommunity } from '../accounts/publishAsAccount';
 import { accountsWithClosedAudience } from '../../db/userProfile/profileAudience';
-import { hasFederationMoveIntent } from '../../connectors/activitypub/federationMoveIntent';
+import { hasFederationMoveIntent } from './federationMoveIntent';
 
 const AP_PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 

@@ -38,7 +38,7 @@ import {
 } from '../../../services/federation/fediverseSharing';
 import { isErasedActorHandle } from '../../../services/accounts/accountErasure/erasedAccounts';
 import { instanceActorPageRedirect } from './instanceActorPage';
-import { hasFederationMoveIntent } from '../federationMoveIntent';
+import { hasFederationMoveIntent } from '../../../services/federation/federationMoveIntent';
 import { MENTION_MOVE_DESTINATION, MENTION_MOVE_SOURCE } from '../federationMoveFollow';
 import { federationMoveInbox } from './federationMoveInbox';
 

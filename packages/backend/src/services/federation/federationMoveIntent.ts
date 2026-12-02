@@ -1,6 +1,6 @@
 import { getRedisClient } from '../../utils/redis';
 
-/** Separate from the completion record. A claim survives an uncertain enqueue. */
+/** The inbox, delivery policy, and Move runner share a claim that survives an uncertain enqueue. */
 export function moveIntentKey(sourceDomain: string, targetDomain: string): string {
   return `ap:federation-move:intent:${sourceDomain}:${targetDomain}`;
 }

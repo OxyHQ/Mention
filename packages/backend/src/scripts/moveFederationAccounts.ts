@@ -51,7 +51,7 @@ import {
   normalizeActorUsername,
 } from '@oxy.so/federation';
 import { ALL_HANDLE_DOMAIN_ACCOUNTS, config } from '../config';
-import { moveIntentKey } from '../connectors/activitypub/federationMoveIntent';
+import { moveIntentKey } from '../services/federation/federationMoveIntent';
 import {
   hasRemoteFollowers,
   pageLocalUsersWithRemoteFollowers,

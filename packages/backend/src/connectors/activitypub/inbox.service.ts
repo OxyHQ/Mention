@@ -105,7 +105,7 @@ import { isAccountHere } from '../../services/federation/remoteAccountClassifier
 import { applyInboundMove } from './move.service';
 import { bridgeFollowEdge } from './followBridge';
 import { createHash } from 'node:crypto';
-import { hasFederationMoveIntent } from './federationMoveIntent';
+import { hasFederationMoveIntent } from '../../services/federation/federationMoveIntent';
 import {
   MENTION_MOVE_DESTINATION,
   MENTION_MOVE_SOURCE,
