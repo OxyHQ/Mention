@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalUriHandler
 import bloom.mention.mentionnative.FeedMode
 import bloom.mention.mentionnative.MentionApp
 import bloom.mention.mentionnative.copyText
@@ -26,6 +27,8 @@ class MainActivity : ComponentActivity() {
     // A bench build (the fixture in its assets) reads the fixture and nothing else; any other build
     // reads Mention's API.
     val mode = if (BenchNetwork.install(this)) FeedMode.fixture else FeedMode.api
+    // A bench build logs the web links it would open instead of opening them (BenchUrls).
+    val bench = BenchUrls.isBench(this)
     AppGlyphs.register("mentionLogo", MentionLogo)
     // The app's string catalogs (`String(localized:)`), bundled in the APK's assets (Bloom #1421).
     so.oxy.bloom.std.registerBundledCatalogs(assets)
@@ -49,6 +52,7 @@ class MainActivity : ComponentActivity() {
       val page = palette?.card?.let { mapOf("page" to (it.toArgb().toLong() and 0xFFFFFFFFL)) }
       BloomThemeProvider(preset = look.preset, dark = dark, colors = page) {
         CompositionLocalProvider(
+          LocalUriHandler provides BenchUrls.handler(LocalUriHandler.current, bench),
           feedMode.local provides mode,
           // React Native's `MentionNavigationLogo`: the action tone in an explicit dark mode.
           logoAction.local provides (look.dark == true),
