@@ -223,6 +223,22 @@ describe('insights handlers', () => {
     expect(text(result)).toContain('feed viewers of any of your posts in the window): 25');
   });
 
+  test('get-account-insights leaves reach null when the activity route fails', async () => {
+    globalThis.fetch = (async (input: RequestInfo | URL) =>
+      new URL(String(input)).pathname === '/statistics/user'
+        ? new Response(JSON.stringify(USER_STATISTICS), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        : new Response(JSON.stringify({ message: 'Not found' }), {
+            status: 404,
+            headers: { 'content-type': 'application/json' },
+          })) as unknown as typeof fetch;
+    const result = await callAs(['social.insights.read'], 'get-account-insights', { days: 7 });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({ overview: { reach: null } });
+  });
+
   test('get-account-insights leaves reach null past the 90 days of telemetry', async () => {
     const captured = captureFetch(USER_STATISTICS);
     const result = await callAs(['social.insights.read'], 'get-account-insights', { days: 120 });

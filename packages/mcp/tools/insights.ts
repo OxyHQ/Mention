@@ -240,7 +240,11 @@ export function registerInsightsTools(server: MentionToolRegistrar): void {
         const [stats, activity] = await Promise.all([
           api.get<UserStatisticsResponse>('/statistics/user', { days }),
           (days ?? 30) <= ACTIVITY_MAX_DAYS
-            ? api.get<AccountActivityResponse>('/statistics/user/activity', { days })
+            ? // Reach is an extra: an API that cannot answer it (an older
+              // deploy, a timeout) leaves it null rather than failing the tool.
+              api
+                .get<AccountActivityResponse>('/statistics/user/activity', { days })
+                .catch(() => null)
             : Promise.resolve(null),
         ]);
         const insights = accountInsights(stats, activity?.totals.reach ?? null);
