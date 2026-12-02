@@ -46,7 +46,7 @@ jest.mock('../hooks/useJustFollowed', () => ({ useJustFollowed: () => false }));
 jest.mock('@/hooks/useOpenInAllo', () => ({ useOpenInAllo: () => jest.fn() }));
 jest.mock('@oxy.so/allo-sdk/links', () => ({ alloDirectMessageLinks: (id: string) => ({ id }) }));
 jest.mock('@/components/FollowButton', () => ({ FollowButton: () => null }));
-jest.mock('@/components/suggestions/SuggestedUsers', () => ({ SuggestedUsers: () => null }));
+jest.mock('@/components/suggestions/LazySuggestedUsers', () => ({ SuggestedUsers: () => null }));
 jest.mock('@/hooks/useSupervisionState', () => ({
   useSupervisionState: () => ({ ready: true, isError: false, supervised: false }),
 }));
