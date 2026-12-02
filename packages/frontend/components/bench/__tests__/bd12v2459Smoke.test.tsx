@@ -89,3 +89,22 @@ it('the mute button flips the drawn player and saves; the next video keeps the c
     consoleError.mockRestore();
   }
 }, 30_000);
+
+// 8a, 12-03: in the release build a newly shown player drew after the screen's fixed 30 ms
+// read, so the smoke reported "shows undefined" while the player drew "muted". The screen now
+// waits for the draw; a draw that lands late is still read.
+it('reads a player that draws later than 30 ms, and waits for the state it expects', async () => {
+  const { waitForDrawn } =
+    require('../Bd12v2459SmokeEntry') as typeof import('../Bd12v2459SmokeEntry');
+  const drawn = new Map<string, string>();
+  const read = (name: string) => drawn.get(name);
+
+  setTimeout(() => drawn.set('third video', 'muted'), 120);
+  await expect(waitForDrawn(read, 'third video')).resolves.toBe('muted');
+
+  drawn.set('first video', 'sound');
+  setTimeout(() => drawn.set('first video', 'muted'), 120);
+  await expect(waitForDrawn(read, 'first video', 'muted')).resolves.toBe('muted');
+
+  await expect(waitForDrawn(read, 'never shown', undefined, 50)).resolves.toBeUndefined();
+});

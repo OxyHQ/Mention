@@ -8,6 +8,10 @@
  * - NextVideo: with sound on, a second player drawn afterwards starts with sound; muted, a third
  *   starts muted; a fresh read of the saved choice (the next app start) keeps it.
  *
+ * A player's state is read once it has drawn (`waitForDrawn`), never after a fixed delay: in the
+ * release build a newly shown player's effect can land well after 30 ms (8a, 12-03: "shows
+ * undefined" while the screen drew "third video: muted").
+ *
  * The viewer's saved choice is put back when the screen leaves. Each case draws
  * `smoke:VideoMute(<case>) ok` or `smoke:FAIL VideoMute(<case>) <why>`; the last line is
  * `smoke:done <passed>/2`. No outbound links. Smoke only, never merged.
@@ -29,6 +33,25 @@ const later = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 
 /** What each mounted player last drew, written after it renders. */
 const drawnState = new Map<string, string>();
+
+/**
+ * Waits until `drawn(name)` is `expected` (or, without `expected`, until the player has drawn at
+ * all), polling every 10 ms for up to `timeoutMs`; resolves to what the player last drew.
+ */
+export async function waitForDrawn(
+  drawn: (name: string) => string | undefined,
+  name: string,
+  expected?: string,
+  timeoutMs = 3000,
+): Promise<string | undefined> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const state = drawn(name);
+    if (state !== undefined && (expected === undefined || state === expected)) return state;
+    if (Date.now() >= deadline) return state;
+    await later(10);
+  }
+}
 
 /** A video player on screen: draws the sound state it reads from the store. */
 function Player({ name }: { name: string }) {
@@ -53,11 +76,11 @@ async function runToggle(drawn: (name: string) => string | undefined): Promise<O
   for (const press of [1, 2]) {
     const before = store().isMuted;
     await store().toggleMuted();
-    await later(30);
     const now = store().isMuted;
     if (now === before) return `fail press ${press}: the sound did not change`;
-    if (drawn('first video') !== (now ? 'muted' : 'sound')) {
-      return `fail press ${press}: the drawn player shows ${drawn('first video')}`;
+    const shown = await waitForDrawn(drawn, 'first video', now ? 'muted' : 'sound');
+    if (shown !== (now ? 'muted' : 'sound')) {
+      return `fail press ${press}: the drawn player shows ${shown}`;
     }
     const saved = await Storage.get<boolean>(VIDEO_MUTE_STORAGE_KEY);
     if (saved !== now) return `fail press ${press}: saved ${String(saved)}, store ${String(now)}`;
@@ -66,19 +89,17 @@ async function runToggle(drawn: (name: string) => string | undefined): Promise<O
 }
 
 async function runNextVideo(
-  show: (name: string) => Promise<void>,
+  show: (name: string) => void,
   drawn: (name: string) => string | undefined,
 ): Promise<Outcome> {
   await store().setMuted(false);
-  await show('second video');
-  if (drawn('second video') !== 'sound') {
-    return `fail the next video after an unmute shows ${drawn('second video')}`;
-  }
+  show('second video');
+  const second = await waitForDrawn(drawn, 'second video');
+  if (second !== 'sound') return `fail the next video after an unmute shows ${second}`;
   await store().setMuted(true);
-  await show('third video');
-  if (drawn('third video') !== 'muted') {
-    return `fail the next video after a mute shows ${drawn('third video')}`;
-  }
+  show('third video');
+  const third = await waitForDrawn(drawn, 'third video');
+  if (third !== 'muted') return `fail the next video after a mute shows ${third}`;
   await store().loadMutedState();
   if (!store().isMuted) return 'fail a fresh read lost the mute';
   await store().setMuted(false);
@@ -100,12 +121,9 @@ export function Bd12v2459SmokeEntry() {
     const fail = (error: unknown): Outcome =>
       `fail ${error instanceof Error ? error.message : String(error)}`;
     const drawn = (name: string) => drawnState.get(name);
-    const show = async (name: string) => {
-      setPlayers((previous) => [...previous, name]);
-      await later(30);
-    };
+    const show = (name: string) => setPlayers((previous) => [...previous, name]);
     const run = async () => {
-      await later(30); // the first player draws first
+      await waitForDrawn(drawn, 'first video'); // the first player draws first
       savedBefore = (await Storage.get<boolean>(VIDEO_MUTE_STORAGE_KEY)) ?? null;
       const toggle = await runToggle(drawn).catch(fail);
       if (cancelled) return;
