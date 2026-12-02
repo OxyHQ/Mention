@@ -346,8 +346,16 @@ struct SidebarFooter: View {
 /// The signed-out reader's invitation (React Native's `SignInBanner`, the main panel's bottom bar
 /// in place of the tabs): a fade rising 96 above a solid block in the page's fill, the title and
 /// its line centred, then Create account (solid, inverted) and Sign in (plain).
+/// Mention's legal pages (React Native's `MENTION_TERMS_URL`, `MENTION_PRIVACY_URL`).
+let mentionTermsURL: String = "https://oxy.so/transparency/legal/mention-terms/"
+let mentionPrivacyURL: String = "https://oxy.so/transparency/legal/mention-privacy/"
+
+/// The signed-out banner (React Native's `SignInBanner`, Bloom's `BottomPromo`): the title, the
+/// subtitle with the sign-up legal notice under it (`SignupLegalNotice`: its two links open in the
+/// browser), and Create account.
 struct SignInBanner: View {
   @Environment(\.safeAreaInsets) private var safeArea
+  @Environment(\.openURL) private var openURL
 
   /// React Native's `paddingBottom: Math.max(20, safeAreaBottom)`.
   func bottomRoom() -> Double {
@@ -355,22 +363,59 @@ struct SignInBanner: View {
     return max(20.0, inset)
   }
 
+  func openLegal(_ href: String) {
+    if let url = URL(string: href) { openURL(url) }
+  }
+
+  /// `auth.signup.legalNotice` cut at its `{terms}` and `{privacy}`: the text before, between and
+  /// after them (the English notice when a locale's caption lacks either).
+  func legalParts() -> [String] {
+    let caption = String(localized: "auth.signup.legalNotice", defaultValue: "By signing up, you agree to Mention’s {terms} and {privacy}.")
+    if let t = caption.firstIndex(of: "{terms}"), let p = caption.firstIndex(of: "{privacy}"), t < p {
+      return [caption.prefix(t), caption.prefix(p).dropFirst(t + 7), caption.dropFirst(p + 9)]
+    }
+    return ["By signing up, you agree to Mention’s ", " and ", "."]
+  }
+
   var body: some View {
+    let parts = legalParts()
     VStack(spacing: .none) {
       EdgeScrim(.bottom).color(.surfaceFill).frame(width: .full, height: "96")
       VStack(spacing: .lg) {
         VStack(spacing: .xs) {
-          Text("Don’t miss what’s happening").font(.title2).weight(.bold).textAlign(.center).frame(width: .full)
-          Text("People on Mention are the first to know.")
-            .font(.body)
-            .foregroundStyle(.muted)
+          Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
+            .font(.title2)
+            .weight(.bold)
             .textAlign(.center)
             .frame(width: .full)
+          VStack(spacing: .none) {
+            Text(String(localized: "auth.banner.subtitle", defaultValue: "People on Mention are the first to know."))
+              .font(.body)
+              .foregroundStyle(.muted)
+              .textAlign(.center)
+              .frame(width: .full)
+            Text(
+              Text(parts[0]),
+              Text(String(localized: "common.legal.terms", defaultValue: "Terms of Service")).underline().onPress { openLegal(mentionTermsURL) },
+              Text(parts[1]),
+              Text(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy")).underline().onPress { openLegal(mentionPrivacyURL) },
+              Text(parts[2]),
+            )
+              .font(.xs)
+              // React Native nests the notice in the subtitle's text: its lines keep about the
+              // paragraph's leading (the 8a: 154 px for the three lines; 12 x 1.625 = 19.5), not text-xs's own.
+              .leading(.relaxed)
+              .foregroundStyle(.muted)
+              .textAlign(.center)
+              .frame(width: .full)
+          }
         }
-        VStack(spacing: .sm) {
-          Button("Create account").onPress { push(Route.signIn) }.tint(.neutral).inverted().size(.lg).frame(width: .full)
-          Button("Sign in").onPress { push(Route.signIn) }.buttonStyle(.plain).tint(.neutral).size(.lg).frame(width: .full)
-        }
+        Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
+          .onPress { push(Route.signIn) }
+          .tint(.neutral)
+          .inverted()
+          .size(.lg)
+          .frame(width: .full)
       }
       .padding(.horizontal, .lg)
       .padding(.bottom, bottomRoom())
