@@ -1,0 +1,158 @@
+import {
+  configurationMatchesBinding,
+  type CheckoutConfiguration,
+} from "@/lib/payments/checkoutConfiguration"
+import { checkoutMatchesReview, type CheckoutReview } from "@/lib/payments/checkoutReview"
+import {
+  observeEmbeddedSubscription,
+  prepareEmbeddedCheckout,
+  type EmbeddedCheckoutBinding,
+} from "@/lib/payments/embeddedCheckout"
+import { createLocalProviderTestBinding } from "@/lib/payments/localProviderTest"
+import { toast } from "@oxy.so/bloom/toast"
+import { intentSource, PeableSheetCheckout, type SheetOutcome } from "@peable.to/sdk/checkout/ui"
+import { AbortController, Error, clearInterval, setInterval } from "js"
+import { useTranslation } from "react-i18next"
+
+/// How often a settled local subscription is asked whether it is active.
+let OBSERVE_MS = 3000
+
+/// The local provider test: Mention Plus's subscription payment, prepared on
+/// the press, paid in Peable's sheet (`PeableSheetCheckout`, the one /plus and
+/// Mercaria use). Success is the subscription's own observation — active, its
+/// first invoice paid — never the payment alone. No operation starts on page view.
+public struct PreparedPlusCheckout: View {
+  let review: CheckoutReview
+  var configuration: CheckoutConfiguration? = none
+  let href: String
+  let operationKey: String
+  var initialBinding: EmbeddedCheckoutBinding? = none
+  let onClose: () -> Unit
+  let { t, i18n } = useTranslation()
+  @State private var binding: EmbeddedCheckoutBinding? = none
+  @State private var settled: ("complete" | "expired")? = none
+  @State private var active = false
+
+  // Expired is the gateway's own word; success is the subscription's observation.
+  let outcome: SheetOutcome = settled == "expired" ? "failed" : active ? "succeeded" : none
+  @State private var attempt = 0
+  let failureText = t("plus.checkout.providerTest.bootstrapFailed")
+  let retryText = t("common.retry")
+  @State private var failureMessage = Ref(failureText)
+  @State private var retryLabel = Ref(retryText)
+
+  // Keep the created binding through a transient validation-read failure: retry
+  // reads the same operation rather than creating another subscription.
+  @State private var created = Ref(initialBinding)
+  @State private var configurationRef = Ref(configuration)
+
+  let source = binding != none ? intentSource(binding.intentId, binding.clientSecret) : none
+
+  var body: some View {
+    Group {
+      if let binding, let source {
+        PeableSheetCheckout(
+          source: source,
+          gatewayUrl: binding.apiUrl,
+          locale: i18n.language,
+          expected: {
+            amount: "\(review.amountMinorUnits)",
+            currency: review.currency,
+            livemode: binding.livemode,
+          },
+          order: {
+            merchant: "Mention",
+            items: [
+              {
+                id: review.offerId,
+                name: "Mention Plus",
+                detail: t("plus.payment.cadence\(review.interval == "year" ? "Year" : "Month")"),
+                quantity: 1,
+                amountMinorUnits: review.amountMinorUnits,
+              },
+            ],
+            recurring: { interval: review.interval },
+          },
+          returnUrl: href,
+          onSettled: { next in settled = next },
+          outcome: outcome,
+          onUnavailable: {
+            toast(failureMessage.value, type: "error")
+            onClose()
+          },
+          onClose: onClose,
+        )
+      }
+    }
+    .task(id: failureText) { failureMessage.value = failureText }
+    .task(id: retryText) { retryLabel.value = retryText }
+    .task(id: configuration) { configurationRef.value = configuration }
+    // Retry deliberately reruns preparation with the same scoped operation key.
+    .task(id: (operationKey, review, attempt, href)) {
+      let controller = AbortController()
+      var failureToast: Foreign<"string | number">? = none
+      task {
+        do {
+          let pending = created.value ??
+            (try await createLocalProviderTestBinding(
+              operationKey,
+              href,
+              true,
+              controller.signal,
+              review.interval,
+            ))
+          if controller.signal.aborted { return }
+          created.value = pending
+          let ready = try await prepareEmbeddedCheckout(pending, controller.signal)
+          if controller.signal.aborted { return }
+          if !checkoutMatchesReview(ready, review) ||
+            (configurationRef.value != none &&
+              !configurationMatchesBinding(configurationRef.value!, ready)) {
+            throw Error("Checkout terms changed")
+          }
+          binding = ready
+        } catch {
+          if !controller.signal.aborted {
+            failureToast = toast(
+              failureMessage.value,
+              type: "error",
+              action: {
+                label: retryLabel.value,
+                onClick: { if !controller.signal.aborted { attempt = attempt + 1 } },
+              },
+            )
+          }
+        }
+      }
+      defer {
+        controller.abort()
+        if failureToast != none { toast.dismiss(failureToast) }
+      }
+      await Task.cancellation
+    }
+    // A paid first invoice alone is not an active subscription: observe until it is.
+    .task(id: (binding, settled)) {
+      if binding == none || settled != "complete" { return }
+      let current = binding
+      var disposed = false
+      let observe = {
+        task {
+          do {
+            let ready = try await observeEmbeddedSubscription(current)
+            if !disposed && ready { active = true }
+          } catch {
+
+            // The next observation retries; the sheet stays on "confirming".
+          }
+        }
+      }
+      observe()
+      let timer = setInterval(observe, OBSERVE_MS)
+      defer {
+        disposed = true
+        clearInterval(timer)
+      }
+      await Task.cancellation
+    }
+  }
+}
