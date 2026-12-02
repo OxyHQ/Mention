@@ -40,7 +40,7 @@
   "jest": {
     "preset": "jest-expo",
     "transform": {
-      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|emptyStateIllustrations|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|components[/\\\\](?:Fediverse|Trust)[/\\\\](?:Fediverse|Trust)InfoDialog\\.tsx|utils[/\\\\]notifications\\.ts|utils[/\\\\]videoPlaybackSessionLoader\\.web\\.ts|components[/\\\\]common[/\\\\]tagFieldLoader\\.web\\.ts|components[/\\\\]interests[/\\\\]topicPickerLoader\\.web\\.ts|components[/\\\\]common[/\\\\]inputGroupLoader\\.web\\.ts|lib[/\\\\]payments[/\\\\]loadPlusCheckoutRuntime\\.web\\.ts|components[/\\\\]Post[/\\\\]compactReplyComposerLoader\\.web\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
+      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|emptyStateIllustrations|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|components[/\\\\](?:Fediverse|Trust)[/\\\\](?:Fediverse|Trust)InfoDialog\\.tsx|utils[/\\\\]notifications\\.ts|utils[/\\\\]videoPlaybackSessionLoader\\.web\\.ts|components[/\\\\]common[/\\\\]tagFieldLoader\\.web\\.ts|components[/\\\\]interests[/\\\\]topicPickerLoader\\.web\\.ts|components[/\\\\]common[/\\\\]inputGroupLoader\\.web\\.ts|lib[/\\\\]payments[/\\\\]loadPlusCheckoutRuntime\\.web\\.ts|components[/\\\\]Post[/\\\\]compactReplyComposerLoader\\.web\\.ts|components[/\\\\]providers[/\\\\]LiveFeatureProviders\\.tsx|components[/\\\\]bench[/\\\\]Mc29r2470SmokeEntry\\.tsx)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
       "\\.bloom$": "<rootDir>/test-support/bloomTransform.js"
     },
     "moduleFileExtensions": [
