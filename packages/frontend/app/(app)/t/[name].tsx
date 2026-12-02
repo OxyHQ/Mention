@@ -5,6 +5,8 @@ import { Platform, View } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
 import { PageHeader } from '@oxy.so/bloom/page-header';
+import { HeaderDockProvider, StickySection } from '@oxy.so/bloom/layout';
+import { useSurfaceFill } from '@oxy.so/bloom/styles';
 
 import {
   DropdownMenu,
@@ -54,11 +56,14 @@ const useTextStyles = createTokenStyles((t) => ({
   summary: { fontSize: 14, lineHeight: 20, color: t.mutedForeground, marginBottom: 8 },
 }));
 
+const IS_WEB = Platform.OS === 'web';
+
 /** How the topic's posts are ordered. `top` is the default, as on the mock. */
 type TopicSort = 'top' | 'latest';
 
 export default function TrendScreen() {
   const textStyles = useTextStyles();
+  const surfaceFill = useSurfaceFill();
   // The TERM is the whole address. Everything shown about the trend is
   // resolved from it, never carried alongside it.
   const { name } = useLocalSearchParams<{ name: string }>();
@@ -67,6 +72,7 @@ export default function TrendScreen() {
 
   const term = name || '';
   const [sort, setSort] = useState<TopicSort>('top');
+  const [summaryHeight, setSummaryHeight] = useState<number>();
 
   /*
    * The label comes from the live trends the app already holds when the term
@@ -223,62 +229,91 @@ export default function TrendScreen() {
     </Button.Group>
   );
 
-  const listHeader = useMemo(
+  const topicSummary = useMemo(
     () => (
-      <View className="pb-2">
-        <TopicContextNotices surface="trend" query={term} />
-        <View className="px-4">
-          <Text style={textStyles.category}>
-            {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
-          </Text>
-          <Text style={textStyles.heading}>{heading}</Text>
-          {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
-          {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
-          {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
-          {/* Native has no right rail: the same widgets sit under the header. */}
-          {Platform.OS !== 'web' && term ? <TopicInlineWidgets term={term} /> : null}
-          <Tabs
-            value={sort}
-            onValueChange={(value) => setSort(value as TopicSort)}
-            variant="underline"
-            fullWidth
-            // Pressing the sort you are on reselects the screen: back to the top, then a reload.
-            pressOpenTab="reselect"
-            label={t('trend.topic.order', { defaultValue: 'Orden' })}
-          >
-            <TabsTrigger value="top" label={t('trend.topic.sortTop', { defaultValue: 'Top' })} />
-            <TabsTrigger
-              value="latest"
-              label={t('trend.topic.sortLatest', { defaultValue: 'Latest' })}
-            />
-          </Tabs>
-        </View>
+      <View
+        className="px-4 pb-2"
+        style={{ backgroundColor: surfaceFill }}
+        onLayout={IS_WEB ? undefined : (event) => setSummaryHeight(event.nativeEvent.layout.height)}
+      >
+        <Text style={textStyles.category}>
+          {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
+        </Text>
+        <Text style={textStyles.heading}>{heading}</Text>
+        {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
+        {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
+        {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
+        {/* Native has no right rail: the same widgets sit under the header. */}
+        {!IS_WEB && term ? <TopicInlineWidgets term={term} /> : null}
       </View>
     ),
-    [heading, summary, categoryLabel, updatedLabel, statsLabel, term, sort, t, textStyles],
+    [heading, summary, categoryLabel, updatedLabel, statsLabel, term, t, textStyles, surfaceFill],
   );
 
-  return (
-    <Screen
-      scroll="auto"
-      header={
-        <PageHeader
-          title={heading}
-          backLabel={t('common.back', { defaultValue: 'Back' })}
-          actions={headerActions}
+  const sortTabs = (
+    <StickySection testID="topic-sticky-tabs" offset={IS_WEB ? undefined : summaryHeight}>
+      <Tabs
+        value={sort}
+        onValueChange={(value) => setSort(value as TopicSort)}
+        variant="underline"
+        // Pressing the sort you are on reselects the screen: back to the top, then a reload.
+        pressOpenTab="reselect"
+        label={t('trend.topic.order', { defaultValue: 'Orden' })}
+      >
+        <TabsTrigger value="top" label={t('trend.topic.sortTop', { defaultValue: 'Top' })} />
+        <TabsTrigger
+          value="latest"
+          label={t('trend.topic.sortLatest', { defaultValue: 'Latest' })}
         />
-      }
-    >
-      <SEO
-        robots="index,follow"
-        title={t('seo.trend.title', { topic: heading, defaultValue: '{{topic}} - Mention' })}
-        description={t('seo.trend.description', {
-          topic: heading,
-          defaultValue: 'Posts about {{topic}} on Mention',
-        })}
-      />
+      </Tabs>
+    </StickySection>
+  );
 
-      <Feed type={feedType} listHeaderComponent={listHeader} />
-    </Screen>
+  // Below the sort tabs, so the summary above them keeps the height its sticky
+  // offset is measured from.
+  const topicNotice = <TopicContextNotices surface="trend" query={term} />;
+
+  return (
+    <HeaderDockProvider>
+      <Screen
+        scroll="auto"
+        header={
+          <PageHeader
+            title={heading}
+            backLabel={t('common.back', { defaultValue: 'Back' })}
+            actions={headerActions}
+            scrim="none"
+            titleReveal="always"
+            style={{ backgroundColor: surfaceFill }}
+          />
+        }
+      >
+        <SEO
+          robots="index,follow"
+          title={t('seo.trend.title', { topic: heading, defaultValue: '{{topic}} - Mention' })}
+          description={t('seo.trend.description', {
+            topic: heading,
+            defaultValue: 'Posts about {{topic}} on Mention',
+          })}
+        />
+
+        {IS_WEB ? (
+          <>
+            {topicSummary}
+            {sortTabs}
+            {topicNotice}
+            <Feed type={feedType} hideHeader />
+          </>
+        ) : (
+          <Feed
+            type={feedType}
+            hideHeader
+            listContentHeaderComponent={topicSummary}
+            listStickyHeaderComponent={sortTabs}
+            listLeadingComponent={topicNotice}
+          />
+        )}
+      </Screen>
+    </HeaderDockProvider>
   );
 }

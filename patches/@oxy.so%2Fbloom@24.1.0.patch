@@ -126,3 +126,135 @@ index b86e2c0c90776cad14d663338b5471dda6197f6a..e5648f230c4c7b61c65707b17482eea7
      disabled?: boolean;
    };
    /**
+diff --git a/lib/commonjs/app-shell/AppShellPanelLayout.js b/lib/commonjs/app-shell/AppShellPanelLayout.js
+--- a/lib/commonjs/app-shell/AppShellPanelLayout.js
++++ b/lib/commonjs/app-shell/AppShellPanelLayout.js
+@@ -86,6 +86,12 @@
+   minHeight: 0,
+   minWidth: 0
+ };
++// A nested document group fills the track its parent assigned, even when a taller
++// sibling sets that height. It keeps its natural height if larger.
++const DOCUMENT_FILL = {
++  minWidth: 0,
++  flexGrow: 1
++};
+ /** A layout group: bounded on both axes, growing and shrinking from its content. */
+ const GROUP_BOX = {
+   minHeight: 0,
+@@ -256,9 +262,7 @@
+     if (_reactNative.Platform.OS === "web") {
+       let t4;
+       if ($[2] !== document) {
+-        t4 = document ? {
+-          minWidth: 0
+-        } : FILL;
++        t4 = document ? DOCUMENT_FILL : FILL;
+         $[2] = document;
+         $[3] = t4;
+       } else {
+@@ -276,9 +280,7 @@
+       }
+       let t6;
+       if ($[6] !== document) {
+-        t6 = document ? {
+-          minWidth: 0
+-        } : FILL;
++        t6 = document ? DOCUMENT_FILL : FILL;
+         $[6] = document;
+         $[7] = t6;
+       } else {
+@@ -1719,7 +1721,7 @@
+                 containerType: document ? 'inline-size' : 'size',
+                 containerName: `${cssScope}-group`
+               } : {})
+-            }, document ? {} : FILL, !document && !viewportOwned && region?.flow === 'document' ? {
++            }, document ? DOCUMENT_FILL : FILL, !document && !viewportOwned && region?.flow === 'document' ? {
+               height: (0, _webViewStyle.webViewportHeightMinus)(region.viewportInset.top + region.viewportInset.bottom),
+               flexGrow: 0,
+               flexShrink: 0
+diff --git a/lib/module/app-shell/AppShellPanelLayout.js b/lib/module/app-shell/AppShellPanelLayout.js
+--- a/lib/module/app-shell/AppShellPanelLayout.js
++++ b/lib/module/app-shell/AppShellPanelLayout.js
+@@ -83,6 +83,12 @@
+   minHeight: 0,
+   minWidth: 0
+ };
++// A nested document group fills the track its parent assigned, even when a taller
++// sibling sets that height. It keeps its natural height if larger.
++const DOCUMENT_FILL = {
++  minWidth: 0,
++  flexGrow: 1
++};
+ /** A layout group: bounded on both axes, growing and shrinking from its content. */
+ const GROUP_BOX = {
+   minHeight: 0,
+@@ -253,9 +259,7 @@
+     if (Platform.OS === "web") {
+       let t4;
+       if ($[2] !== document) {
+-        t4 = document ? {
+-          minWidth: 0
+-        } : FILL;
++        t4 = document ? DOCUMENT_FILL : FILL;
+         $[2] = document;
+         $[3] = t4;
+       } else {
+@@ -273,9 +277,7 @@
+       }
+       let t6;
+       if ($[6] !== document) {
+-        t6 = document ? {
+-          minWidth: 0
+-        } : FILL;
++        t6 = document ? DOCUMENT_FILL : FILL;
+         $[6] = document;
+         $[7] = t6;
+       } else {
+@@ -1716,7 +1718,7 @@
+                 containerType: document ? 'inline-size' : 'size',
+                 containerName: `${cssScope}-group`
+               } : {})
+-            }, document ? {} : FILL, !document && !viewportOwned && region?.flow === 'document' ? {
++            }, document ? DOCUMENT_FILL : FILL, !document && !viewportOwned && region?.flow === 'document' ? {
+               height: webViewportHeightMinus(region.viewportInset.top + region.viewportInset.bottom),
+               flexGrow: 0,
+               flexShrink: 0
+diff --git a/src/app-shell/AppShellPanelLayout.tsx b/src/app-shell/AppShellPanelLayout.tsx
+--- a/src/app-shell/AppShellPanelLayout.tsx
++++ b/src/app-shell/AppShellPanelLayout.tsx
+@@ -134,6 +134,9 @@
+   minHeight: 0,
+   minWidth: 0,
+ };
++// A nested document group still fills the track its parent assigned, even when a
++// taller sibling sets that track's height. It keeps its natural height if larger.
++const DOCUMENT_FILL: ViewStyle = { minWidth: 0, flexGrow: 1 };
+ /** A layout group: bounded on both axes, growing and shrinking from its content. */
+ const GROUP_BOX: ViewStyle = {
+   minHeight: 0,
+@@ -266,13 +269,13 @@
+     const handle = useRef({ getScrollableNode: () => node.current as HTMLElement });
+     if (Platform.OS === 'web')
+       return (
+-        <View style={document ? { minWidth: 0 } : FILL} testID={testID}>
++        <View style={document ? DOCUMENT_FILL : FILL} testID={testID}>
+           <View
+             ref={(value) => {
+               node.current = value;
+             }}
+             style={[
+-              document ? { minWidth: 0 } : FILL,
++              document ? DOCUMENT_FILL : FILL,
+               {
+                 overflowX: enabled ? (horizontal ? 'auto' : 'hidden') : 'visible',
+                 overflowY: enabled ? (horizontal ? 'hidden' : 'auto') : 'visible',
+@@ -1748,7 +1751,7 @@
+                       }
+                     : {}),
+                 } as WebCssStyle,
+-                document ? {} : FILL,
++                document ? DOCUMENT_FILL : FILL,
+                 !document && !viewportOwned && region?.flow === 'document'
+                   ? {
+                       height: webViewportHeightMinus(

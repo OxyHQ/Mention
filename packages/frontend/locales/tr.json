@@ -3056,6 +3056,7 @@
     }
   },
   "search": {
+    "seeAll": "Tümünü gör",
     "filters": {
       "label": "Gönderileri filtrele",
       "media": "Medya içeren",

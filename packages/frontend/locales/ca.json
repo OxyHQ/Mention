@@ -3084,6 +3084,7 @@
     "dayCount_many": "{{count}} dies"
   },
   "search": {
+    "seeAll": "Mostra-ho tot",
     "filters": {
       "label": "Filtra publicacions",
       "media": "Amb multimèdia",

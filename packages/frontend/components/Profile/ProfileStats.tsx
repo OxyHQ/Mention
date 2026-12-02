@@ -4,7 +4,15 @@ import { StatItem, StatsRow } from '@/components/StatsRow';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import type { ProfileStatsProps } from './types';
 
-/** Unknown follow totals and registration dates are omitted. */
+const UNAVAILABLE_STAT = '—';
+
+function formatCount(value?: number): string {
+  return value !== undefined && Number.isFinite(value)
+    ? formatCompactNumber(value)
+    : UNAVAILABLE_STAT;
+}
+
+/** Keep the categories visible even when an account has missing data. */
 export const ProfileStats = memo(function ProfileStats({
   followingCount,
   followerCount,
@@ -18,7 +26,7 @@ export const ProfileStats = memo(function ProfileStats({
   boostsCount,
   repliesCount,
   reputationTotal,
-  showReplies = true,
+  canOpenReplies = true,
   onRepostsPress,
   onRepliesPress,
 }: ProfileStatsProps) {
@@ -27,46 +35,37 @@ export const ProfileStats = memo(function ProfileStats({
 
   return (
     <StatsRow testID="profile-stats">
-      {followerCount !== undefined && (
-        <StatItem
-          label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
-          value={formatCompactNumber(followerCount)}
-          href={followersHref}
-        />
-      )}
-      {followingCount !== undefined && (
-        <StatItem
-          label={t('profile.following')}
-          value={formatCompactNumber(followingCount)}
-          href={followingHref}
-        />
-      )}
       <StatItem
-        label={t('profile.stats.posts', { count: postsCount })}
-        value={formatCompactNumber(postsCount)}
+        label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
+        value={formatCount(followerCount)}
+        href={followersHref}
+      />
+      <StatItem
+        label={t('profile.following')}
+        value={formatCount(followingCount)}
+        href={followingHref}
+      />
+      <StatItem
+        label={t('profile.stats.posts', { count: postsCount ?? 0 })}
+        value={formatCount(postsCount)}
         onPress={onPostsPress}
       />
-      {showReplies && (
-        <StatItem
-          label={t('profile.stats.replies', { count: repliesCount })}
-          value={formatCompactNumber(repliesCount)}
-          onPress={onRepliesPress}
-        />
-      )}
       <StatItem
-        label={t('profile.stats.reposts', { count: boostsCount })}
-        value={formatCompactNumber(boostsCount)}
+        label={t('profile.stats.replies', { count: repliesCount ?? 0 })}
+        value={formatCount(repliesCount)}
+        onPress={canOpenReplies ? onRepliesPress : undefined}
+      />
+      <StatItem
+        label={t('profile.stats.reposts', { count: boostsCount ?? 0 })}
+        value={formatCount(boostsCount)}
         onPress={onRepostsPress}
       />
-      {reputationTotal !== undefined && reputationTotal > 0 && (
-        <StatItem
-          label={t('profile.stats.reputation')}
-          value={formatCompactNumber(reputationTotal)}
-        />
-      )}
-      {Number.isFinite(joinedYear) && (
-        <StatItem label={t('profile.joined')} value={String(joinedYear)} href={aboutHref} />
-      )}
+      <StatItem label={t('profile.stats.reputation')} value={formatCount(reputationTotal)} />
+      <StatItem
+        label={t('profile.joined')}
+        value={Number.isFinite(joinedYear) ? String(joinedYear) : UNAVAILABLE_STAT}
+        href={aboutHref}
+      />
     </StatsRow>
   );
 });

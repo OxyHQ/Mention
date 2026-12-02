@@ -50,9 +50,7 @@ export function StarterPacksTab() {
     return (
       <View style={styles.list}>
         {Array.from({ length: 3 }).map((_, i) => (
-          <View key={i} style={styles.cardWrapper}>
-            <StarterPackCardSkeleton />
-          </View>
+          <StarterPackCardSkeleton key={i} />
         ))}
       </View>
     );
@@ -79,12 +77,10 @@ export function StarterPacksTab() {
     const cardData = starterPackCardData(item);
 
     return (
-      <View style={styles.cardWrapper}>
-        <StarterPackCard
-          pack={cardData}
-          onPress={() => router.push(`/starter-packs/${item._id || item.id}`)}
-        />
-      </View>
+      <StarterPackCard
+        pack={cardData}
+        onPress={() => router.push(`/starter-packs/${item._id || item.id}`)}
+      />
     );
   };
 
@@ -111,9 +107,14 @@ export function StarterPacksTab() {
 }
 
 const styles = StyleSheet.create({
-  list: { paddingLeft: 16, paddingRight: 16, paddingTop: 8, paddingBottom: 32 },
-  cardWrapper: { marginBottom: 8 },
+  list: { paddingTop: 8, paddingBottom: 32 },
   emptyState: { paddingVertical: 36, paddingHorizontal: 20 },
-  createButton: { paddingVertical: 12, borderRadius: 20, alignItems: 'center', marginBottom: 16 },
+  createButton: {
+    paddingVertical: 12,
+    borderRadius: 20,
+    alignItems: 'center',
+    marginBottom: 8,
+    marginHorizontal: 16,
+  },
   createButtonText: { fontWeight: '700', fontSize: 15 },
 });
