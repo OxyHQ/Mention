@@ -125,7 +125,9 @@ public struct PostLaneSubmenu: View {
         onValueChange: { value in Task { await moveTo(value) } },
       ) {
         DropdownMenuRadioItem(value: noLane) { t("lanes.picker.none", defaultValue: "No lane") }
-        for lane in lanes { DropdownMenuRadioItem(value: lane.id) { lane.name }.id(lane.id) }
+        // Interpolated, so the row's label is a string: `{ lane.name }` went in as a child view,
+        // and the row came out with no name.
+        for lane in lanes { DropdownMenuRadioItem(value: lane.id) { "\(lane.name)" }.id(lane.id) }
       }
       if isLoading {
         DropdownMenuItem(disabled: true) { t("common.loading", defaultValue: "Loading…") }

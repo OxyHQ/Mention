@@ -114,6 +114,17 @@ it('saves reply settings as they change, and says when one is refused', async ()
   });
 });
 
+it('lists "No lane" and each of the author\'s lanes by name', () => {
+  const tree = render(toElement(PostLaneSubmenu({ post })));
+  const rows = tree.root
+    .findAllByType('DropdownMenuRadioItem' as never)
+    .map((row) => [row.props.value, row.props.children]);
+  expect(rows).toEqual([
+    ['', 'lanes.picker.none'],
+    ['l2', 'Dev notes'],
+  ]);
+});
+
 it('moves the post to the chosen lane, or off every lane, and says when it fails', async () => {
   const tree = render(toElement(PostLaneSubmenu({ post })));
   const group = () => tree.root.findByType('DropdownMenuRadioGroup' as never).props;
