@@ -1,0 +1,117 @@
+// The live audio rooms the right rail shows: one app-wide store on the web (React and the DOM) and
+// Android; TS reads it through `stores/liveRoomsStore.ts`, its facade.
+//
+// Realtime freshness comes from the `rooms:live:updated` socket signal (`refreshObservedLiveRooms`);
+// the poll is a slow safety net for when the socket is down, kept running while any surface holds
+// a lease on it (`startPolling`).
+
+/// How often a shown list is read again while the socket is quiet.
+private let liveRoomsPollInterval: Duration = .minutes(5)
+
+/// A live room, as the rail draws it.
+public struct LiveRoom {
+  public let _id: String
+  public let title: String
+  /// The host's user id.
+  public let host: String
+  /// The listeners' user ids.
+  public let participants: [String]
+}
+
+@Observable
+public final class LiveRoomsStore {
+  /// The app's one store.
+  public static let shared = LiveRoomsStore()
+
+  public private(set) var rooms: [LiveRoom] = []
+  public private(set) var hasFetched: Bool = false
+  /// The message of the last read the reader waited on that failed; `none` once one starts again.
+  public private(set) var error: String? = none
+  public private(set) var hiddenRoomIds: [String] = []
+
+  /// How the live rooms are read, set once as the app starts: TS's facade reads with the app's Syra
+  /// client, and hands an unchanged list back as the same value. No default: a default would put
+  /// an HTTP client on every web boot.
+  @ObservationIgnored public var reader: (() async throws -> [LiveRoom])? = none
+  /// What else a new viewer clears (TS's facade: the hides an older version kept without an owner).
+  @ObservationIgnored public var onReset: (() -> Unit)? = none
+
+  // An account switch (`resetViewerState`) moves the epoch: a read started for the previous viewer
+  // changes nothing. Lease ids keep a late stop from a previous viewer off the new viewer's count.
+  @ObservationIgnored private var viewerEpoch = 0
+  @ObservationIgnored private var pollLeases: [Int] = []
+  @ObservationIgnored private var nextLeaseId = 1
+  @ObservationIgnored private var poll: Task<Unit>? = none
+
+  /// Reads the list. A silent read (the poll, the socket) never clears or shows an error.
+  public func fetchLiveRooms(silent: Bool = false) async {
+    guard let read = reader else { return }
+    let epoch = viewerEpoch
+    if !silent { self.error = none }
+    do {
+      let next = try await read()
+      if epoch != viewerEpoch { return }
+      // Written, not compared: the reader hands an unchanged list back as the same value, and a
+      // write of the value already held changes nothing.
+      rooms = next
+      hasFetched = true
+    } catch {
+      if epoch != viewerEpoch || silent { return }
+      self.error = error.message
+      hasFetched = true
+    }
+  }
+
+  /// The `rooms:live:updated` socket signal: read again only while a surface observes the rooms.
+  public func refreshObservedLiveRooms() {
+    if !pollLeases.isEmpty { _ = Task.run { _ in await self.fetchLiveRooms(silent: true) } }
+  }
+
+  /// Holds the poll: the first lease reads now and every five minutes after, silently; the poll
+  /// stops when the last lease is given back (`stopPolling`). Returns the lease.
+  public func startPolling() -> Int {
+    let lease = nextLeaseId
+    nextLeaseId += 1
+    pollLeases = pollLeases + [lease]
+    if poll != none { return lease }
+    _ = Task.run { _ in await self.fetchLiveRooms() }
+    poll = Task.run {
+      signal in
+      while true {
+        try await sleep(for: liveRoomsPollInterval, cancellation: signal)
+        await self.fetchLiveRooms(silent: true)
+      }
+    }
+    return lease
+  }
+
+  /// Gives a lease back; the poll stops with the last one.
+  public func stopPolling(_ lease: Int) {
+    pollLeases = pollLeases.filter { $0 != lease }
+    if !pollLeases.isEmpty { return }
+    stopPoll()
+  }
+
+  /// Hides a room for this viewer.
+  public func hideRoom(_ id: String) {
+    if id.isEmpty || hiddenRoomIds.contains(id) { return }
+    hiddenRoomIds = hiddenRoomIds + [id]
+  }
+
+  /// A new viewer: nothing of the previous one's rooms, hides, reads or poll carries over.
+  public func resetViewerState() {
+    viewerEpoch += 1
+    pollLeases = []
+    stopPoll()
+    rooms = []
+    hasFetched = false
+    self.error = none
+    hiddenRoomIds = []
+    onReset?.()
+  }
+
+  private func stopPoll() {
+    if let running = poll { running.cancel() }
+    poll = none
+  }
+}
