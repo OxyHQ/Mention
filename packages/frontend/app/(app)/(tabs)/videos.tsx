@@ -28,7 +28,7 @@ import {
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
-import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
+import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble.bloom';
 import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
 import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
 import { postContentWarning } from '@/utils/postWarning';
@@ -1020,12 +1020,14 @@ const VideoItem = memo<VideoItemProps>(
           />
 
           <View style={styles.bottomInfo} pointerEvents="box-none">
-            {isActive && viewerState.isReposted && (
-              <VideoRepostBubble
-                visible
-                onAddThought={item.metadata.quotesDisabled ? undefined : () => onQuote(item.id)}
-              />
-            )}
+            {isActive &&
+              viewerState.isReposted &&
+              toElement(
+                VideoRepostBubble({
+                  visible: true,
+                  onAddThought: item.metadata.quotesDisabled ? undefined : () => onQuote(item.id),
+                }),
+              )}
             <View style={styles.userInfo} pointerEvents="box-none">
               <View style={styles.userHeaderRow} pointerEvents="box-none">
                 <Pressable onPress={handleProfilePress} style={styles.userHeader}>
