@@ -732,7 +732,6 @@
     "components/Post/EngagementList.bloom": [75,84,17,63],
     "components/Post/JobCard.tsx": [28,21,6,27],
     "components/Post/KnownLikersRow.tsx": [21,17,5,20],
-    "components/Post/OriginPersonRow.tsx": [30,10,6,28],
     "components/Post/PollCard.tsx": [50,39,10,43],
     "components/Post/PostActions.tsx": [9,34,2,8],
     "components/Post/PostArticleModal.tsx": [57,35,15,51],
