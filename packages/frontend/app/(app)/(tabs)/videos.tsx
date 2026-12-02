@@ -1082,10 +1082,8 @@ const VideoItem = memo<VideoItemProps>(
               presentation="video"
               t={t}
               engagement={{
-                likes: engagement.likes,
-                replies: engagement.replies,
+                ...engagement,
                 boosts: engagement.reposts,
-                saves: engagement.saves,
               }}
               isLiked={viewerState.isLiked}
               isBoosted={viewerState.isReposted}
