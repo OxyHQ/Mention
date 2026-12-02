@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import type { HydratedPost } from '@mention/shared-types';
-import { PostLaneSubmenu, PostReplySettingsSubmenu } from '../PostMenuSubmenus';
+import { PostLaneSubmenu, PostReplySettingsSubmenu } from '../PostMenuSubmenus.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mockUpdate = jest.fn();
 jest.mock('@/stores/postsStore', () => ({
@@ -97,7 +98,7 @@ function render(element: React.ReactElement) {
 beforeEach(() => jest.clearAllMocks());
 
 it('saves reply settings as they change, and says when one is refused', async () => {
-  const tree = render(<PostReplySettingsSubmenu post={post} />);
+  const tree = render(toElement(PostReplySettingsSubmenu({ post })));
   const items = () => tree.root.findByType('ReplySettingsMenuItems' as never).props;
   expect(items().replyPermission).toEqual(['anyone']);
 
@@ -114,7 +115,7 @@ it('saves reply settings as they change, and says when one is refused', async ()
 });
 
 it('moves the post to the chosen lane, or off every lane, and says when it fails', async () => {
-  const tree = render(<PostLaneSubmenu post={post} />);
+  const tree = render(toElement(PostLaneSubmenu({ post })));
   const group = () => tree.root.findByType('DropdownMenuRadioGroup' as never).props;
 
   await act(() => group().onValueChange('l2'));
